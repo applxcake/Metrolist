@@ -18,11 +18,14 @@ import coil3.request.SuccessResult
 import coil3.toBitmap
 import com.metrolist.android.R
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.playback.RemovedQueueItem
 import com.metrolist.android.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.android.playback.localizedQueueSourceTitle
 import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.AppleMusicArtworkService
+import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.api.lyrics.MusicVideoLyricsRetimer
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
@@ -37,6 +40,8 @@ import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isOfficialVideoType
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.repository.LOCAL_LYRICS_PROVIDER
+import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.MusicVideoQuality
@@ -62,7 +67,7 @@ class PlayerViewModel(
     private val playerConnection: PlayerConnection,
     private val imageLoader: ImageLoader,
     application: Application,
-    private val lyricsRepository: com.metrolist.shared.repository.LyricsRepository,
+    private val lyricsRepository: LyricsRepository,
     private val appleMusicArtworkService: AppleMusicArtworkService,
     private val animatedArtworkService: AnimatedArtworkService,
     private val musicVideoResolver: MusicVideoResolver,
@@ -86,6 +91,8 @@ class PlayerViewModel(
     private var counterpartFetchJob: Job? = null
     private var retimeLyricsJob: Job? = null
     private var preloadJob: Job? = null
+    private var lyricsRequestId = 0L
+    private var lyricsProviderResultsRequestId = 0L
 
     init {
         // Collect current song
@@ -99,6 +106,8 @@ class PlayerViewModel(
                     lyricsProviderResultsJob?.cancel()
                     counterpartFetchJob?.cancel()
                     retimeLyricsJob?.cancel()
+                    lyricsRequestId++
+                    lyricsProviderResultsRequestId++
                 }
 
                 val isSongLiked = song?.let { SongLikeState.isLiked(it.id) } ?: false
@@ -147,7 +156,6 @@ class PlayerViewModel(
                         lyricsOffsetMs = if (isNewSong) 0 else _uiState.value.lyricsOffsetMs,
                         lyricsProviderResults = if (isNewSong) emptyList() else _uiState.value.lyricsProviderResults,
                         isLyricsProviderResultsLoading = if (isNewSong) false else _uiState.value.isLyricsProviderResultsLoading,
-                        lyricsProviderResultsError = if (isNewSong) null else _uiState.value.lyricsProviderResultsError,
                         currentLyricLine = if (isNewSong) 0 else _uiState.value.currentLyricLine,
                         manualAiTranslationEnabled = if (isNewSong) false else _uiState.value.manualAiTranslationEnabled,
                         mvVideoId = if (isNewSong) null else _uiState.value.mvVideoId,
@@ -739,7 +747,7 @@ class PlayerViewModel(
 
     fun removeQueueItems(indices: Set<Int>) = playerConnection.removeQueueItems(indices)
 
-    fun restoreQueueItems(items: List<com.metrolist.android.playback.RemovedQueueItem>) {
+    fun restoreQueueItems(items: List<RemovedQueueItem>) {
         playerConnection.restoreQueueItems(items)
     }
 
@@ -808,90 +816,98 @@ class PlayerViewModel(
         forceAiTranslation: Boolean = false,
         prioritizeSubtitles: Boolean = false,
     ) {
-        lyricsFetchJob?.cancel()
+        val requestId = ++lyricsRequestId
+        val previousFetchJob = lyricsFetchJob
+        val previousRetimeJob = retimeLyricsJob
+        previousFetchJob?.cancel()
+        previousRetimeJob?.cancel()
         lyricsFetchJob =
             viewModelScope.launch {
+                previousFetchJob?.join()
+                previousRetimeJob?.join()
+                if (!isCurrentLyricsRequest(songId, requestId)) return@launch
                 _uiState.value = _uiState.value.copy(isLyricsLoading = true)
+                try {
+                    val userOrder = LyricsProvider.parseUserOrderFromStoredCsv(providerOrder)
+                    val enabledParsed = LyricsProvider.parseEnabledFromStoredCsv(enabledProviders)
+                    val baseProviders = LyricsProvider.preferredProvidersForFetch(userOrder, enabledParsed)
+                    val preferredProviders =
+                        if (prioritizeSubtitles) {
+                            listOf(LyricsProvider.YOUTUBESUBTITLE) + (baseProviders - LyricsProvider.YOUTUBESUBTITLE)
+                        } else {
+                            baseProviders
+                        }
 
-                val userOrder = LyricsProvider.parseUserOrderFromStoredCsv(providerOrder)
-                val enabledParsed = LyricsProvider.parseEnabledFromStoredCsv(enabledProviders)
+                    val result =
+                        lyricsRepository.getLyrics(
+                            videoId = songId,
+                            title = title,
+                            artist = artist,
+                            duration = duration,
+                            album = album,
+                            preferredProviders = preferredProviders,
+                            skipCache = skipCache,
+                        )
+                    val lyricsOffsetMs = lyricsRepository.getLyricsOffset(songId)
+                    if (!isCurrentLyricsRequest(songId, requestId)) return@launch
 
-                val baseProviders =
-                    LyricsProvider.preferredProvidersForFetch(userOrder, enabledParsed)
+                    val rawLyrics = result?.lyrics
+                    val lyricsDoc =
+                        withContext(Dispatchers.Default) {
+                            rawLyrics?.let(LyricsUtils::parseMlxDocument)
+                        }
+                    val parsedLyrics =
+                        lyricsDoc?.lines
+                            ?: withContext(Dispatchers.Default) {
+                                rawLyrics?.let(LyricsUtils::parseLyrics).orEmpty()
+                            }
+                    if (!isCurrentLyricsRequest(songId, requestId)) return@launch
 
-                val preferredProviders =
-                    if (prioritizeSubtitles) {
-                        listOf(LyricsProvider.YOUTUBESUBTITLE) + (baseProviders - LyricsProvider.YOUTUBESUBTITLE)
-                    } else {
-                        baseProviders
-                    }
-
-                val result =
-                    lyricsRepository.getLyrics(
-                        videoId = songId,
-                        title = title,
-                        artist = artist,
-                        duration = duration,
-                        album = album,
-                        preferredProviders = preferredProviders,
-                        skipCache = skipCache,
-                    )
-                val lyricsOffsetMs = lyricsRepository.getLyricsOffset(songId)
-
-                if (_uiState.value.currentSong?.id != songId) return@launch
-
-                val rawLyrics = result?.lyrics
-                val lyricsDoc =
-                    rawLyrics?.let {
-                        com.metrolist.shared.api.lyrics.LyricsUtils
-                            .parseMlxDocument(it)
-                    }
-                val parsedLyrics =
-                    lyricsDoc?.lines ?: rawLyrics?.let {
-                        com.metrolist.shared.api.lyrics.LyricsUtils
-                            .parseLyrics(it)
-                    } ?: emptyList()
-
-                _uiState.value =
-                    _uiState.value.copy(
-                        lyrics = parsedLyrics,
-                        lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
-                        rawLyrics = rawLyrics,
-                        isLyricsLoading = false,
-                        currentLyricLine = 0,
-                        lyricsProvider = result?.provider,
-                        lyricsOffsetMs = lyricsOffsetMs,
-                        manualAiTranslationEnabled = forceAiTranslation,
-                        mvLyricsRetimed = false,
-                    )
-
-                if (parsedLyrics.isEmpty()) return@launch
-
-                val enrichedLyrics = lyricsRepository.enrichLyricsEntries(songId, parsedLyrics, forceAiTranslation)
-                if (_uiState.value.currentSong?.id != songId) return@launch
-                if (enrichedLyrics != parsedLyrics) {
                     _uiState.value =
                         _uiState.value.copy(
-                            lyrics = enrichedLyrics,
+                            lyrics = parsedLyrics,
+                            lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
+                            rawLyrics = rawLyrics,
+                            currentLyricLine = 0,
+                            lyricsProvider = result?.provider,
+                            lyricsOffsetMs = lyricsOffsetMs,
                             manualAiTranslationEnabled = forceAiTranslation,
+                            mvLyricsRetimed = false,
                         )
-                }
+                    if (parsedLyrics.isEmpty()) return@launch
 
-                // MV lyrics retiming: align rich lyrics to the video timeline when playing a video song or in video mode.
-                retimeLyricsIfVideoModeActive(songId, forceAiTranslation)
+                    val enrichedLyrics = lyricsRepository.enrichLyricsEntries(songId, parsedLyrics, forceAiTranslation)
+                    if (!isCurrentLyricsRequest(songId, requestId)) return@launch
+                    if (enrichedLyrics != parsedLyrics) {
+                        _uiState.value =
+                            _uiState.value.copy(
+                                lyrics = enrichedLyrics,
+                                manualAiTranslationEnabled = forceAiTranslation,
+                            )
+                    }
+
+                    retimeLyricsIfVideoModeActive(songId, forceAiTranslation, requestId)
+                } finally {
+                    if (isCurrentLyricsRequest(songId, requestId)) {
+                        _uiState.value = _uiState.value.copy(isLyricsLoading = false)
+                    }
+                }
             }
     }
+
+    private fun isCurrentLyricsRequest(
+        songId: String,
+        requestId: Long,
+    ): Boolean = requestId == lyricsRequestId && _uiState.value.currentSong?.id == songId
 
     private fun retimeLyricsIfVideoModeActive(
         songId: String,
         forceAiTranslation: Boolean = _uiState.value.manualAiTranslationEnabled,
+        requestId: Long = lyricsRequestId,
     ) {
+        if (!isCurrentLyricsRequest(songId, requestId)) return
         val currentSong = _uiState.value.currentSong ?: return
-        if (currentSong.id != songId) return
         val rawLyrics = _uiState.value.rawLyrics ?: return
-        val lyricsDoc =
-            com.metrolist.shared.api.lyrics.LyricsUtils
-                .parseMlxDocument(rawLyrics) ?: return
         val isVideoContext = _uiState.value.isVideoModeActive
 
         Timber.d(
@@ -906,6 +922,10 @@ class PlayerViewModel(
                 retimeLyricsJob?.cancel()
                 retimeLyricsJob =
                     viewModelScope.launch {
+                        val lyricsDoc =
+                            withContext(Dispatchers.Default) {
+                                LyricsUtils.parseMlxDocument(rawLyrics)
+                            } ?: return@launch
                         val parsedLyrics = lyricsDoc.lines
                         val enrichedLyrics =
                             lyricsRepository.enrichLyricsEntries(
@@ -913,7 +933,7 @@ class PlayerViewModel(
                                 parsedLyrics,
                                 forceAiTranslation,
                             )
-                        if (_uiState.value.currentSong?.id == songId) {
+                        if (isCurrentLyricsRequest(songId, requestId)) {
                             _uiState.value =
                                 _uiState.value.copy(
                                     lyrics = enrichedLyrics,
@@ -929,6 +949,10 @@ class PlayerViewModel(
         retimeLyricsJob?.cancel()
         retimeLyricsJob =
             viewModelScope.launch {
+                val lyricsDoc =
+                    withContext(Dispatchers.Default) {
+                        LyricsUtils.parseMlxDocument(rawLyrics)
+                    } ?: return@launch
                 var positionMap = _uiState.value.mvPositionMap
                 var mvId = _uiState.value.mvVideoId
                 if (positionMap == null && mvId == null && !currentSong.isVideoSong) {
@@ -936,7 +960,7 @@ class PlayerViewModel(
                     if (resolved is MusicVideoResult.Found) {
                         positionMap = resolved.positionMap
                         mvId = resolved.videoId
-                        if (_uiState.value.currentSong?.id == songId) {
+                        if (isCurrentLyricsRequest(songId, requestId)) {
                             _uiState.value =
                                 _uiState.value.copy(
                                     mvVideoId = resolved.videoId,
@@ -954,8 +978,9 @@ class PlayerViewModel(
                 val retimedDoc =
                     if (positionMap != null) {
                         Timber.d("[LyricsRetimer] Android: applying CounterpartPositionMap")
-                        com.metrolist.shared.api.lyrics.MusicVideoLyricsRetimer
-                            .retimeLyricsWithPositionMap(lyricsDoc, positionMap)
+                        withContext(Dispatchers.Default) {
+                            MusicVideoLyricsRetimer.retimeLyricsWithPositionMap(lyricsDoc, positionMap)
+                        }
                     } else if (mvId != null) {
                         Timber.d("[LyricsRetimer] Android: querying Unison / subtitle cues for mvId=$mvId")
                         runCatching {
@@ -975,7 +1000,7 @@ class PlayerViewModel(
                         null
                     }
 
-                if (retimedDoc != null && _uiState.value.currentSong?.id == songId) {
+                if (retimedDoc != null && isCurrentLyricsRequest(songId, requestId)) {
                     Timber.d("[LyricsRetimer] Android: successfully retimed ${retimedDoc.lines.size} lines for $songId")
                     val enrichedRetimed =
                         lyricsRepository.enrichLyricsEntries(
@@ -983,7 +1008,7 @@ class PlayerViewModel(
                             retimedDoc.lines,
                             forceAiTranslation,
                         )
-                    if (_uiState.value.currentSong?.id == songId) {
+                    if (isCurrentLyricsRequest(songId, requestId)) {
                         _uiState.value =
                             _uiState.value.copy(
                                 lyrics = enrichedRetimed,
@@ -1006,6 +1031,7 @@ class PlayerViewModel(
         providerOrder: String = Settings.shared.lyricsProviderOrder,
         enabledProviders: String = Settings.shared.lyricsEnabledProviders,
     ) {
+        val requestId = ++lyricsProviderResultsRequestId
         lyricsProviderResultsJob?.cancel()
         lyricsProviderResultsJob =
             viewModelScope.launch {
@@ -1013,41 +1039,34 @@ class PlayerViewModel(
                     _uiState.value.copy(
                         lyricsProviderResults = emptyList(),
                         isLyricsProviderResultsLoading = true,
-                        lyricsProviderResultsError = null,
                     )
-                val preferredProviders =
-                    LyricsProvider.preferredProvidersForFetch(
-                        LyricsProvider.parseUserOrderFromStoredCsv(providerOrder),
-                        LyricsProvider.parseEnabledFromStoredCsv(enabledProviders),
-                    )
-                lyricsRepository
-                    .getProviderResultsFlow(
-                        videoId = songId,
-                        title = title,
-                        artist = artist,
-                        duration = duration,
-                        album = album,
-                        preferredProviders = preferredProviders,
-                    ).collect { result ->
-                        if (_uiState.value.currentSong?.id != songId) return@collect
-                        _uiState.value =
-                            _uiState.value.copy(
-                                lyricsProviderResults = _uiState.value.lyricsProviderResults + result,
-                                isLyricsProviderResultsLoading = true,
-                                lyricsProviderResultsError = null,
-                            )
-                    }
-                if (_uiState.value.currentSong?.id == songId) {
-                    _uiState.value =
-                        _uiState.value.copy(
-                            isLyricsProviderResultsLoading = false,
-                            lyricsProviderResultsError =
-                                if (_uiState.value.lyricsProviderResults.isEmpty()) {
-                                    "No provider results found"
-                                } else {
-                                    null
-                                },
+                try {
+                    val preferredProviders =
+                        LyricsProvider.preferredProvidersForFetch(
+                            LyricsProvider.parseUserOrderFromStoredCsv(providerOrder),
+                            LyricsProvider.parseEnabledFromStoredCsv(enabledProviders),
                         )
+                    lyricsRepository
+                        .getProviderResultsFlow(
+                            videoId = songId,
+                            title = title,
+                            artist = artist,
+                            duration = duration,
+                            album = album,
+                            preferredProviders = preferredProviders,
+                        ).collect { result ->
+                            if (requestId != lyricsProviderResultsRequestId || _uiState.value.currentSong?.id != songId) {
+                                return@collect
+                            }
+                            _uiState.value =
+                                _uiState.value.copy(
+                                    lyricsProviderResults = _uiState.value.lyricsProviderResults + result,
+                                )
+                        }
+                } finally {
+                    if (requestId == lyricsProviderResultsRequestId && _uiState.value.currentSong?.id == songId) {
+                        _uiState.value = _uiState.value.copy(isLyricsProviderResultsLoading = false)
+                    }
                 }
             }
     }
@@ -1056,18 +1075,29 @@ class PlayerViewModel(
         songId: String,
         result: LyricsProviderResult,
     ) {
-        lyricsFetchJob?.cancel()
+        val requestId = ++lyricsRequestId
+        val previousFetchJob = lyricsFetchJob
+        val previousRetimeJob = retimeLyricsJob
+        previousFetchJob?.cancel()
+        previousRetimeJob?.cancel()
+        _uiState.value = _uiState.value.copy(isLyricsLoading = false)
         lyricsFetchJob =
             viewModelScope.launch {
+                previousFetchJob?.join()
+                previousRetimeJob?.join()
+                if (!isCurrentLyricsRequest(songId, requestId)) return@launch
                 lyricsRepository.selectProviderResult(songId, result)
-                if (_uiState.value.currentSong?.id != songId) return@launch
+                if (!isCurrentLyricsRequest(songId, requestId)) return@launch
                 val document =
-                    com.metrolist.shared.api.lyrics.LyricsUtils
-                        .parseMlxDocument(result.lyrics)
+                    withContext(Dispatchers.Default) {
+                        LyricsUtils.parseMlxDocument(result.lyrics)
+                    }
                 val parsed =
                     document?.lines
-                        ?: com.metrolist.shared.api.lyrics.LyricsUtils
-                            .parseLyrics(result.lyrics)
+                        ?: withContext(Dispatchers.Default) {
+                            LyricsUtils.parseLyrics(result.lyrics)
+                        }
+                if (!isCurrentLyricsRequest(songId, requestId)) return@launch
                 _uiState.value =
                     _uiState.value.copy(
                         lyrics = parsed,
@@ -1076,12 +1106,14 @@ class PlayerViewModel(
                         lyricsProvider = result.providerName,
                         currentLyricLine = 0,
                         manualAiTranslationEnabled = false,
-                        isLyricsLoading = false,
+                        mvLyricsRetimed = false,
                     )
                 val enriched = lyricsRepository.enrichLyricsEntries(songId, parsed)
-                if (_uiState.value.currentSong?.id == songId && enriched != parsed) {
+                if (!isCurrentLyricsRequest(songId, requestId)) return@launch
+                if (enriched != parsed) {
                     _uiState.value = _uiState.value.copy(lyrics = enriched)
                 }
+                retimeLyricsIfVideoModeActive(songId, requestId = requestId)
             }
     }
 
@@ -1105,33 +1137,52 @@ class PlayerViewModel(
         songId: String,
         lyricsText: String,
     ) {
-        viewModelScope.launch {
-            lyricsRepository.saveCustomLyrics(songId, lyricsText)
-            if (_uiState.value.currentSong?.id != songId) return@launch
-            val lyricsDoc =
-                com.metrolist.shared.api.lyrics.LyricsUtils
-                    .parseMlxDocument(lyricsText)
-            val parsed =
-                lyricsDoc?.lines ?: com.metrolist.shared.api.lyrics.LyricsUtils
-                    .parseLyrics(lyricsText)
-            _uiState.value =
-                _uiState.value.copy(
-                    lyrics = parsed,
-                    lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
-                    rawLyrics = lyricsText,
-                    lyricsProvider = context.getString(R.string.local),
-                    currentLyricLine = 0,
-                )
-        }
+        val requestId = ++lyricsRequestId
+        val previousFetchJob = lyricsFetchJob
+        val previousRetimeJob = retimeLyricsJob
+        previousFetchJob?.cancel()
+        previousRetimeJob?.cancel()
+        _uiState.value = _uiState.value.copy(isLyricsLoading = false)
+        lyricsFetchJob =
+            viewModelScope.launch {
+                previousFetchJob?.join()
+                previousRetimeJob?.join()
+                if (!isCurrentLyricsRequest(songId, requestId)) return@launch
+                lyricsRepository.saveCustomLyrics(songId, lyricsText)
+                if (!isCurrentLyricsRequest(songId, requestId)) return@launch
+                val lyricsDoc =
+                    withContext(Dispatchers.Default) {
+                        LyricsUtils.parseMlxDocument(lyricsText)
+                    }
+                val parsed =
+                    lyricsDoc?.lines
+                        ?: withContext(Dispatchers.Default) {
+                            LyricsUtils.parseLyrics(lyricsText)
+                        }
+                if (!isCurrentLyricsRequest(songId, requestId)) return@launch
+                _uiState.value =
+                    _uiState.value.copy(
+                        lyrics = parsed,
+                        lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
+                        rawLyrics = lyricsText,
+                        lyricsProvider = LOCAL_LYRICS_PROVIDER,
+                        currentLyricLine = 0,
+                        mvLyricsRetimed = false,
+                    )
+                val enriched = lyricsRepository.enrichLyricsEntries(songId, parsed)
+                if (!isCurrentLyricsRequest(songId, requestId)) return@launch
+                if (enriched != parsed) {
+                    _uiState.value = _uiState.value.copy(lyrics = enriched)
+                }
+                retimeLyricsIfVideoModeActive(songId, requestId = requestId)
+            }
     }
 
     fun updateCurrentLyricLine(positionMs: Long) {
         val lyrics = _uiState.value.lyrics
         if (lyrics.isEmpty()) return
 
-        val lineIndex =
-            com.metrolist.shared.api.lyrics.LyricsUtils
-                .findCurrentLineIndex(lyrics, positionMs)
+        val lineIndex = LyricsUtils.findCurrentLineIndex(lyrics, positionMs)
 
         if (lineIndex != _uiState.value.currentLyricLine) {
             _uiState.value = _uiState.value.copy(currentLyricLine = lineIndex)
@@ -1152,7 +1203,6 @@ class PlayerViewModel(
         val lyricsOffsetMs: Int = 0,
         val lyricsProviderResults: List<LyricsProviderResult> = emptyList(),
         val isLyricsProviderResultsLoading: Boolean = false,
-        val lyricsProviderResultsError: String? = null,
         val currentLyricLine: Int = 0,
         val manualAiTranslationEnabled: Boolean = false,
         val isLyricsVisible: Boolean = false,

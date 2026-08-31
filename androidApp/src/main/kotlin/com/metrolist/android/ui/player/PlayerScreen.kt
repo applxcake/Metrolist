@@ -161,6 +161,7 @@ import com.metrolist.shared.constants.QueuePeekHeight
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.repository.isLocalLyricsProvider
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.PlayerType
@@ -1370,7 +1371,6 @@ fun PlayerScreen(
                         uiState.manualAiTranslationEnabled || uiState.lyrics.any { !it.translatedText.isNullOrBlank() },
                     providerResults = uiState.lyricsProviderResults,
                     isProviderResultsLoading = uiState.isLyricsProviderResultsLoading,
-                    providerResultsError = uiState.lyricsProviderResultsError,
                     onDismiss = { showLyricsMenu = false },
                     onManualAiTranslationChange = { enabled ->
                         currentSong?.let { song ->
@@ -2295,7 +2295,7 @@ internal fun LyricsViewWithPosition(
         },
         lyrics = lyrics,
         agents = agents,
-        provider = provider,
+        provider = if (isLocalLyricsProvider(provider)) stringResource(R.string.local) else provider,
         currentPosition = currentPosition,
         timingOffsetMs = timingOffsetMs,
         isPlaying = uiState.isPlaying,

@@ -2,7 +2,11 @@ package com.metrolist.shared.repository
 
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
+import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.api.lyrics.MlxBuilder
+import com.metrolist.shared.api.lyrics.MlxParser
+import com.metrolist.shared.api.lyrics.romanizer.LyricsRomanizer
+import com.metrolist.shared.db.entities.LyricsEntity
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsTimingKind
@@ -14,6 +18,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class LyricsRepositoryTest {
     @Test
@@ -95,6 +100,112 @@ class LyricsRepositoryTest {
         }
 
     @Test
+    fun unisonTimingRetimesTheSelectedDocumentWithoutReplacingIt() =
+        runBlocking {
+            val selected =
+                MlxBuilder()
+                    .meta("Selected provider")
+                    .song(title = "Selected title")
+                    .line(1_000, "first line")
+                    .line(3_000, "second line")
+                    .line(5_000, "third line")
+                    .build()
+            val unison =
+                MlxBuilder()
+                    .meta("Unison")
+                    .song(title = "Different metadata")
+                    .line(11_000, "first line")
+                    .line(13_000, "second line")
+                    .line(15_000, "third line")
+                    .build()
+            val fetcher = FakeLyricsFetcher(mapOf(LyricsProvider.UNISON to LyricsWithProvider(unison, "Unison")))
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+
+            client.use {
+                val selectedDocument = assertNotNull(LyricsUtils.parseMlxDocument(selected))
+                val result =
+                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getRetimedMvLyrics(
+                        videoId = "video",
+                        richLyrics = selectedDocument,
+                    )
+
+                assertNotNull(result)
+                assertEquals("Selected provider", result.meta.lyricSource)
+                assertEquals("Selected title", result.song.title)
+                assertEquals(selectedDocument.lines.map { it.text }, result.lines.map { it.text })
+                assertEquals(listOf(11_000L, 13_000L, 15_000L), result.lines.map { it.time })
+            }
+        }
+
+    @Test
+    fun differentSelectedDocumentsAreRetimedIndependently() =
+        runBlocking {
+            fun document(
+                source: String,
+                text: String,
+                offsetMs: Long,
+            ) = MlxBuilder()
+                .meta(source)
+                .line(1_000 + offsetMs, "$text one")
+                .line(3_000 + offsetMs, "$text two")
+                .line(5_000 + offsetMs, "$text three")
+                .build()
+
+            var calls = 0
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider? {
+                        if (provider != LyricsProvider.UNISON) return null
+                        calls++
+                        val text = if (calls == 1) "alpha" else "beta"
+                        return LyricsWithProvider(document("Unison", text, 10_000), "Unison")
+                    }
+                }
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+
+            client.use {
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client))
+                val first = assertNotNull(LyricsUtils.parseMlxDocument(document("First", "alpha", 0)))
+                val second = assertNotNull(LyricsUtils.parseMlxDocument(document("Second", "beta", 0)))
+
+                assertEquals("First", repository.getRetimedMvLyrics("video", first)?.meta?.lyricSource)
+                assertEquals("Second", repository.getRetimedMvLyrics("video", second)?.meta?.lyricSource)
+                assertEquals(2, calls)
+            }
+        }
+
+    @Test
+    fun cachedTranslationNotNeededIsAHit() {
+        val client = HttpClient(MockEngine { error("Translation client must not be called") })
+        client.use {
+            val repository = LyricsRepository(FakeLyricsFetcher(emptyMap()), LyricsTranslationClient(client))
+            val entity =
+                LyricsEntity(
+                    id = "video",
+                    lyrics = "lyrics",
+                    translationLanguage = "fr",
+                    translationMode = "Literal",
+                    translationSourceHash = "source",
+                    translationConfigKey = "config",
+                    translationNotNeeded = true,
+                )
+
+            val cached = repository.readCachedTranslation(entity, "fr", "Literal", "source", "config")
+
+            assertNotNull(cached)
+            assertNull(cached.result)
+            assertNull(repository.readCachedTranslation(entity, "de", "Literal", "source", "config"))
+        }
+    }
+
+    @Test
     fun timingKindRanksWordLineAndUnsyncedLyrics() {
         assertEquals(LyricsTimingKind.UNSYNCED, lyricsTimingKind(listOf(LyricsEntry(0, "Plain"))))
         assertEquals(LyricsTimingKind.LINE_SYNCED, lyricsTimingKind(listOf(LyricsEntry(1_000, "Line"))))
@@ -121,7 +232,7 @@ class LyricsRepositoryTest {
                     WordTimestamp("い", 1.2, 1.5, hasTrailingSpace = true),
                 )
             val result =
-                com.metrolist.shared.api.lyrics.romanizer.LyricsRomanizer.romanizeWords(
+                LyricsRomanizer.romanizeWords(
                     fullText = "あい",
                     line = "あい",
                     words = originalWords,
@@ -151,9 +262,7 @@ class LyricsRepositoryTest {
             [00:10.000~00:12.000]<00:10.000>a <00:11.000>i<00:12.000>
             """.trimIndent()
 
-        val doc =
-            com.metrolist.shared.api.lyrics.MlxParser
-                .parse(mlx)
+        val doc = MlxParser.parse(mlx)
         assertEquals(1, doc.lines.size)
         val line = doc.lines.first()
         assertEquals("あ い", line.text)

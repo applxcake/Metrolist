@@ -1,5 +1,7 @@
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
+import com.metrolist.shared.api.musicvideo.CounterpartSegment
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.MlxDocument
 import com.metrolist.shared.model.MlxMeta
@@ -23,7 +25,8 @@ class MusicVideoLyricsRetimerTest {
         text: String,
         endTime: Long? = null,
         words: List<WordTimestamp>? = null,
-    ) = LyricsEntry(time = time, text = text, endTime = endTime, words = words)
+        romanizedWords: List<WordTimestamp>? = null,
+    ) = LyricsEntry(time = time, text = text, endTime = endTime, words = words, romanizedWords = romanizedWords)
 
     private fun word(
         text: String,
@@ -129,6 +132,17 @@ class MusicVideoLyricsRetimerTest {
                         ),
                 ),
                 lineEntry(
+                    time = 9000L,
+                    text = "boundary line",
+                    endTime = 11000L,
+                    words =
+                        listOf(
+                            word("boundary", 9.5, 10.5),
+                            word("line", 10.5, 11.0),
+                        ),
+                    romanizedWords = listOf(word("romanized", 9.5, 10.5)),
+                ),
+                lineEntry(
                     time = 20000L,
                     text = "second line",
                     endTime = 23000L,
@@ -141,15 +155,15 @@ class MusicVideoLyricsRetimerTest {
             )
 
         val posMap =
-            com.metrolist.shared.api.musicvideo.CounterpartPositionMap(
+            CounterpartPositionMap(
                 segments =
                     listOf(
-                        com.metrolist.shared.api.musicvideo.CounterpartSegment(
+                        CounterpartSegment(
                             sourceStartMs = 0L,
                             targetStartMs = 15000L,
                             durationMs = 10000L,
                         ),
-                        com.metrolist.shared.api.musicvideo.CounterpartSegment(
+                        CounterpartSegment(
                             sourceStartMs = 10000L,
                             targetStartMs = 30000L,
                             durationMs = 20000L,
@@ -165,10 +179,17 @@ class MusicVideoLyricsRetimerTest {
         assertEquals(20.0, lines[0].words?.get(0)?.startTime ?: 0.0, 0.01)
         assertEquals(21.0, lines[0].words?.get(0)?.endTime ?: 0.0, 0.01)
 
-        assertEquals(40000L, lines[1].time)
-        assertEquals(43000L, lines[1].endTime)
-        assertEquals(40.0, lines[1].words?.get(0)?.startTime ?: 0.0, 0.01)
-        assertEquals(41.0, lines[1].words?.get(0)?.endTime ?: 0.0, 0.01)
+        assertEquals(24000L, lines[1].time)
+        assertEquals(31000L, lines[1].endTime)
+        assertEquals(24.5, lines[1].words?.get(0)?.startTime ?: 0.0, 0.01)
+        assertEquals(30.5, lines[1].words?.get(0)?.endTime ?: 0.0, 0.01)
+        assertEquals(24.5, lines[1].romanizedWords?.get(0)?.startTime ?: 0.0, 0.01)
+        assertEquals(30.5, lines[1].romanizedWords?.get(0)?.endTime ?: 0.0, 0.01)
+
+        assertEquals(40000L, lines[2].time)
+        assertEquals(43000L, lines[2].endTime)
+        assertEquals(40.0, lines[2].words?.get(0)?.startTime ?: 0.0, 0.01)
+        assertEquals(41.0, lines[2].words?.get(0)?.endTime ?: 0.0, 0.01)
     }
 
     @Test

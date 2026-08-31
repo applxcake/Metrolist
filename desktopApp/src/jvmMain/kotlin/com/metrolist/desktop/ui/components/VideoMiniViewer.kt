@@ -130,6 +130,7 @@ private fun VideoPreview(modifier: Modifier = Modifier) {
         VideoRenderer(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
+            onViewportSizeChanged = PlayerState::setVideoCropTargetSize,
         )
 
         if (PlayerState.isVideoResolving) {

@@ -873,7 +873,9 @@ object PlayerState {
         }
         // Apply initial volume to player
         player.setVolume((volume * 100).toInt())
-        player.setPlaybackSpeed(Settings.shared.playbackSpeed.coerceIn(0.5f, 2f))
+        val playbackSpeed = Settings.shared.playbackSpeed.coerceIn(0.5f, 2f)
+        player.setPlaybackSpeed(playbackSpeed)
+        videoPlayer.setPlaybackSpeed(playbackSpeed)
 
         scope.launch {
             snapshotFlow { Settings.shared.enableAppleMusicArtwork }
@@ -1848,7 +1850,27 @@ object PlayerState {
     fun setPlaybackSpeed(speed: Float) {
         val normalizedSpeed = speed.coerceIn(0.5f, 2f)
         Settings.shared.playbackSpeed = normalizedSpeed
+        applyPlaybackSpeed(normalizedSpeed)
+    }
+
+    internal fun applyPlaybackSpeed(speed: Float) {
+        val normalizedSpeed = speed.coerceIn(0.5f, 2f)
         player.setPlaybackSpeed(normalizedSpeed)
+        videoPlayer.setPlaybackSpeed(normalizedSpeed)
+    }
+
+    fun setVideoTargetSize(
+        width: Int,
+        height: Int,
+    ) {
+        videoPlayer.setTargetSize(width, height)
+    }
+
+    fun setVideoCropTargetSize(
+        width: Int,
+        height: Int,
+    ) {
+        videoPlayer.setTargetSize(width, height, fillViewport = true)
     }
 
     private fun startCrossfade(next: SongItem) {

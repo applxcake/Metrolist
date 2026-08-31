@@ -1180,11 +1180,12 @@ class FFmpegFrameGrabber : FrameGrabber {
     fun processImageToAddress(
         dstAddress: Long,
         dstStride: Int,
+        destinationWidth: Int,
+        destinationHeight: Int,
     ): Boolean {
-        if (dstAddress == 0L || dstStride <= 0) return false
-        val targetW = if (super.imageWidth > 0) super.imageWidth else video_c?.takeUnless { it.isNull }?.width() ?: return false
-        val targetH = if (super.imageHeight > 0) super.imageHeight else video_c?.takeUnless { it.isNull }?.height() ?: return false
-        if (targetW <= 0 || targetH <= 0) return false
+        if (dstAddress == 0L || dstStride <= 0 || destinationWidth <= 0 || destinationHeight <= 0) return false
+        val targetW = destinationWidth
+        val targetH = destinationHeight
         val pic = picture ?: return false
         if (pic.isNull) return false
 
@@ -1213,12 +1214,14 @@ class FFmpegFrameGrabber : FrameGrabber {
         val srcFmt = sourceFrame.format()
         val dstFmt = pixelFormat
 
-        // Guard against any invalid dimensions or formats to prevent native swscale assertions from crashing the JVM
+        // Guard against invalid dimensions, formats, and undersized native destinations.
         if (srcW <= 0 || srcH <= 0 || targetW <= 0 || targetH <= 0 ||
             !isValidSoftwareFormat(srcFmt) || !isValidSoftwareFormat(dstFmt)
         ) {
             return false
         }
+        val minimumStride = av_image_get_linesize(dstFmt, targetW, 0)
+        if (minimumStride <= 0 || dstStride < minimumStride) return false
 
         img_convert_ctx =
             sws_getCachedContext(
@@ -1246,7 +1249,7 @@ class FFmpegFrameGrabber : FrameGrabber {
         if (custom_target_ptr == null) {
             custom_target_ptr = CustomAddressPointer()
         }
-        custom_target_ptr!!.setDirectAddress(dstAddress, (dstStride * targetH).toLong())
+        custom_target_ptr!!.setDirectAddress(dstAddress, dstStride.toLong() * targetH)
 
         targetFrame.data(0, custom_target_ptr)
         targetFrame.linesize(0, dstStride)

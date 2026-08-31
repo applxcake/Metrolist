@@ -41,4 +41,36 @@ class MusicVideoPlaybackPolicyTest {
         assertFalse(shouldRetargetWarmedReplacement(11_999L, 10_000L))
         assertFalse(shouldRetargetWarmedReplacement(30_000L, 30_000L))
     }
+
+    @Test
+    fun videoReplacementPreloadsBeforeItsSurfaceIsTransferred() {
+        assertTrue(
+            shouldEnableVideoTrackForPreparation(
+                hasVideo = true,
+                preparingReplacement = true,
+                hasSurface = false,
+            ),
+        )
+        assertTrue(
+            shouldEnableVideoTrackForPreparation(
+                hasVideo = true,
+                preparingReplacement = false,
+                hasSurface = true,
+            ),
+        )
+        assertFalse(
+            shouldEnableVideoTrackForPreparation(
+                hasVideo = true,
+                preparingReplacement = false,
+                hasSurface = false,
+            ),
+        )
+        assertFalse(
+            shouldEnableVideoTrackForPreparation(
+                hasVideo = false,
+                preparingReplacement = true,
+                hasSurface = true,
+            ),
+        )
+    }
 }

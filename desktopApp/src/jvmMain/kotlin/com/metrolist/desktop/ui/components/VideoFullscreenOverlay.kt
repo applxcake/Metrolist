@@ -86,6 +86,7 @@ import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.close_video_fullscreen
 import com.metrolist.shared.generated.resources.copy_debug_info
 import com.metrolist.shared.generated.resources.copy_url_at_current_time
+import com.metrolist.shared.generated.resources.local
 import com.metrolist.shared.generated.resources.lyrics
 import com.metrolist.shared.generated.resources.lyrics_auto_scroll_btn
 import com.metrolist.shared.generated.resources.lyrics_provided_by
@@ -97,6 +98,7 @@ import com.metrolist.shared.generated.resources.stats_for_nerds
 import com.metrolist.shared.generated.resources.thumbnail
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
+import com.metrolist.shared.repository.isLocalLyricsProvider
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
@@ -318,7 +320,12 @@ fun VideoFullscreenOverlay(
                                 lyricsProvidedBy = { provider -> String.format(lyricsProvidedByFmt, provider) },
                                 lyrics = lyrics,
                                 agents = lyricsDoc?.agents ?: LyricsState.currentLyricsAgents,
-                                provider = LyricsState.currentLyricsProvider,
+                                provider =
+                                    if (isLocalLyricsProvider(LyricsState.currentLyricsProvider)) {
+                                        stringResource(Res.string.local)
+                                    } else {
+                                        LyricsState.currentLyricsProvider
+                                    },
                                 currentPosition = playerPos,
                                 timingOffsetMs = LyricsState.currentLyricsOffsetMs,
                                 isPlaying = PlayerState.isPlaying,
@@ -894,6 +901,7 @@ private fun VideoFullscreenDisplay(
         VideoRenderer(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Fit,
+            onViewportSizeChanged = PlayerState::setVideoTargetSize,
         )
 
         VideoContextMenu(

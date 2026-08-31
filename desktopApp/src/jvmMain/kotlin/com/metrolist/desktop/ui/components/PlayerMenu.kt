@@ -268,7 +268,7 @@ fun LyricsActionsMenuCard(
                     }
 
                     LyricsState.providerResults.isEmpty() -> {
-                        Text(LyricsState.providerResultsError ?: stringResource(Res.string.no_provider_results_found))
+                        Text(stringResource(Res.string.no_provider_results_found))
                     }
 
                     else -> {

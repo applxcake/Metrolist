@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -713,14 +714,14 @@ internal fun AppleWordAnimation(
             }
         }
 
-        val lastLinePosition = remember { mutableStateOf(-1L) }
+        val lastLinePosition = remember { longArrayOf(-1L) }
         val seekGeneration = remember { mutableStateOf(0) }
-        run {
-            val prev = lastLinePosition.value
-            if (prev >= 0L && kotlin.math.abs(currentPosition - prev) > 250L) {
+        SideEffect {
+            val previousPosition = lastLinePosition[0]
+            if (previousPosition >= 0L && kotlin.math.abs(currentPosition - previousPosition) > 250L) {
                 seekGeneration.value += 1
             }
-            lastLinePosition.value = currentPosition
+            lastLinePosition[0] = currentPosition
         }
 
         val clusterGrowStates: List<State<Float>> =

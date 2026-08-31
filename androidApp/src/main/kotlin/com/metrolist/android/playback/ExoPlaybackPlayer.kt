@@ -92,6 +92,12 @@ internal fun shouldRetargetWarmedReplacement(
     previousTargetPositionMs: Long,
 ): Boolean = abs(targetPositionMs - previousTargetPositionMs) > SWITCH_RETARGET_THRESHOLD_MS
 
+internal fun shouldEnableVideoTrackForPreparation(
+    hasVideo: Boolean,
+    preparingReplacement: Boolean,
+    hasSurface: Boolean,
+): Boolean = hasVideo && (preparingReplacement || hasSurface)
+
 /** Media3 audio backend for Android. */
 @OptIn(ExperimentalSabrApi::class)
 class ExoPlaybackPlayer(
@@ -500,6 +506,7 @@ class ExoPlaybackPlayer(
             surfaceName(surface),
         )
         activeVideoSurface = surface
+        setVideoTrackEnabled(exo, surface != null)
         applyVideoSurface(exo, surface)
     }
 
@@ -515,6 +522,7 @@ class ExoPlaybackPlayer(
             )
             activeVideoSurface = null
             removeVideoSurface(exo, surface)
+            setVideoTrackEnabled(exo, false)
         } else {
             Timber.tag(MUSIC_VIDEO_TAG).d(
                 "surface clear ignored player=%s instance=%d requested=%s active=%s",
@@ -733,6 +741,14 @@ class ExoPlaybackPlayer(
             nextVideoSource?.updatePlaybackPosition(initialTargetPosition)
 
             val candidate = if (prepareInBackground) createPlayer() else previousPlayer
+            setVideoTrackEnabled(
+                candidate,
+                shouldEnableVideoTrackForPreparation(
+                    hasVideo = preparedResource.hasVideo,
+                    preparingReplacement = prepareInBackground,
+                    hasSurface = activeVideoSurface != null,
+                ),
+            )
             var sourceCommitted = false
             try {
                 if (prepareInBackground) {
@@ -849,6 +865,7 @@ class ExoPlaybackPlayer(
                     activeVideoSource = nextVideoSource
                     sourceCommitted = true
                     attachPlayerListeners(candidate)
+                    setVideoTrackEnabled(candidate, preparedResource.hasVideo && surface != null)
                     applyVideoSurface(candidate, surface)
                     previousPlayer.release()
                 } else {
@@ -1313,6 +1330,17 @@ private fun hasSwitchBuffer(
 ): Boolean =
     bufferedPositionMs - targetPositionMs >= SWITCH_READY_BUFFER_MS ||
         (durationMs >= 0L && bufferedPositionMs >= durationMs)
+
+private fun setVideoTrackEnabled(
+    player: ExoPlayer,
+    enabled: Boolean,
+) {
+    player.trackSelectionParameters =
+        player.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !enabled)
+            .build()
+}
 
 private fun applyVideoSurface(
     player: ExoPlayer,

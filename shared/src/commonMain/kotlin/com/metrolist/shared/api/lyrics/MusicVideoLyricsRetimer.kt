@@ -5,6 +5,7 @@ import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.MlxDocument
 import com.metrolist.shared.model.WordTimestamp
 import kotlin.math.abs
+import kotlin.math.roundToLong
 
 /**
  * Retimes a rich audio-synced [MlxDocument] (LRCLib, BetterLyrics, etc.) to the video
@@ -37,10 +38,9 @@ object MusicVideoLyricsRetimer {
         val retimedLines =
             lyrics.lines.map { entry ->
                 val newTime = positionMap.mapPosition(entry.time)
-                val newEndTime = entry.endTime?.let { positionMap.mapPosition(it) }
-                val offsetSec = (newTime - entry.time) / 1000.0
-                val newWords = entry.words?.map { it.retime(offsetSec) }
-                val newRomanWords = entry.romanizedWords?.map { it.retime(offsetSec) }
+                val newEndTime = entry.endTime?.let(positionMap::mapPosition)
+                val newWords = entry.words?.map { it.retime(positionMap) }
+                val newRomanWords = entry.romanizedWords?.map { it.retime(positionMap) }
                 entry.copy(
                     time = newTime.coerceAtLeast(0L),
                     endTime = newEndTime?.coerceAtLeast(newTime.coerceAtLeast(0L) + 1L),
@@ -488,6 +488,15 @@ object MusicVideoLyricsRetimer {
             startTime = (startTime + offsetSec).coerceAtLeast(0.0),
             endTime = (endTime + offsetSec).coerceAtLeast(0.0),
         )
+
+    private fun WordTimestamp.retime(positionMap: CounterpartPositionMap): WordTimestamp {
+        val mappedStart = positionMap.mapPosition((startTime * 1000.0).roundToLong())
+        val mappedEnd = positionMap.mapPosition((endTime * 1000.0).roundToLong())
+        return copy(
+            startTime = mappedStart.coerceAtLeast(0L) / 1000.0,
+            endTime = mappedEnd.coerceAtLeast(mappedStart + 1L) / 1000.0,
+        )
+    }
 
     private val NOISE_TAG_REGEX =
         Regex(

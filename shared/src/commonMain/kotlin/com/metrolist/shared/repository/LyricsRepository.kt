@@ -17,6 +17,8 @@ import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.MlxDocument
 import com.metrolist.shared.settings.Settings
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -36,6 +39,10 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import com.metrolist.shared.model.LyricsWithProvider as LyricsWithProviderModel
+
+const val LOCAL_LYRICS_PROVIDER = "METROLIST_LOCAL"
+
+fun isLocalLyricsProvider(provider: String?): Boolean = provider == LOCAL_LYRICS_PROVIDER || provider == "Local"
 
 /**
  * Centralized repository for fetching and caching lyrics.
@@ -48,9 +55,6 @@ class LyricsRepository(
 ) {
     private val translationLocksGuard = Mutex()
     private val translationLocks = linkedMapOf<String, Mutex>()
-
-    /** In-memory cache for MV-retimed lyrics. Keyed by videoId. */
-    private val mvRetimedCache = linkedMapOf<String, MlxDocument>()
 
     suspend fun getLyrics(
         videoId: String,
@@ -227,13 +231,8 @@ class LyricsRepository(
         duration: Long? = null,
         album: String? = null,
     ): MlxDocument? {
-        val cacheKey = "$videoId|${richLyrics.lines.size}|${richLyrics.lines.firstOrNull()?.time ?: 0L}"
-        mvRetimedCache[cacheKey]?.let {
-            return it
-        }
-
         val unisonResult =
-            runCatching {
+            try {
                 lyricsClient.getLyrics(
                     title = title ?: richLyrics.song.title.orEmpty(),
                     artist = artist ?: richLyrics.song.artist.orEmpty(),
@@ -242,21 +241,22 @@ class LyricsRepository(
                     videoId = videoId,
                     provider = LyricsProvider.UNISON,
                 )
-            }.getOrNull()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
 
         if (unisonResult != null) {
-            val unisonDoc = LyricsUtils.parseMlxDocument(unisonResult.lyrics)
-            if (unisonDoc != null && unisonDoc.lines.isNotEmpty() && unisonDoc.lines.any { it.time > 0L }) {
-                if (mvRetimedCache.size >= MV_CACHE_MAX_ENTRIES) {
-                    mvRetimedCache.iterator().let { iter ->
-                        if (iter.hasNext()) {
-                            iter.next()
-                            iter.remove()
-                        }
+            val unisonDoc = withContext(Dispatchers.Default) { LyricsUtils.parseMlxDocument(unisonResult.lyrics) }
+            if (unisonDoc != null) {
+                val retimed =
+                    withContext(Dispatchers.Default) {
+                        MusicVideoLyricsRetimer.retimeLyrics(richLyrics, unisonDoc.toTranscriptCues())
                     }
+                if (retimed != null && retimed.score >= MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE) {
+                    return retimed.document
                 }
-                mvRetimedCache[cacheKey] = unisonDoc
-                return unisonDoc
             }
         }
 
@@ -268,38 +268,45 @@ class LyricsRepository(
             return null
         }
 
-        var bestResult: MusicVideoLyricsRetimer.RetimedLyricsResult? = null
-
-        for ((index, cues) in allCueTracks.withIndex()) {
-            val result = MusicVideoLyricsRetimer.retimeLyrics(richLyrics, cues) ?: continue
-            if (result.score >= MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE) {
-                if (bestResult == null || result.score > bestResult.score) {
-                    bestResult = result
+        val finalResult =
+            withContext(Dispatchers.Default) {
+                var bestResult: MusicVideoLyricsRetimer.RetimedLyricsResult? = null
+                for (cues in allCueTracks) {
+                    currentCoroutineContext().ensureActive()
+                    val result = MusicVideoLyricsRetimer.retimeLyrics(richLyrics, cues) ?: continue
+                    if (result.score >= MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE &&
+                        (bestResult == null || result.score > bestResult.score)
+                    ) {
+                        bestResult = result
+                    }
+                    if (result.score >= 0.85f) break
                 }
-            }
-            if (result.score >= 0.85f) {
-                break
-            }
-        }
+                bestResult
+            } ?: return null
 
-        val finalResult = bestResult ?: return null
-
-        if (mvRetimedCache.size >= MV_CACHE_MAX_ENTRIES) {
-            mvRetimedCache.iterator().let { iter ->
-                if (iter.hasNext()) {
-                    iter.next()
-                    iter.remove()
-                }
-            }
-        }
-        mvRetimedCache[cacheKey] = finalResult.document
         return finalResult.document
     }
 
-    /** Clears the MV retimed lyrics cache (call when the user changes lyrics settings). */
-    fun clearMvRetimedCache() {
-        mvRetimedCache.clear()
-    }
+    private fun MlxDocument.toTranscriptCues(): List<YouTubeTranscriptCue> =
+        lines.mapIndexedNotNull { index, line ->
+            val text =
+                line.words
+                    ?.filterNot { it.isBackground }
+                    ?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }
+                    ?.trim()
+                    ?.ifBlank { line.text }
+                    ?: line.text
+            if (text.isBlank() || line.time < 0L) {
+                null
+            } else {
+                val endMs = line.endTime ?: lines.getOrNull(index + 1)?.time ?: (line.time + 5_000L)
+                YouTubeTranscriptCue(
+                    text = text,
+                    startMs = line.time,
+                    durationMs = (endMs - line.time).coerceAtLeast(1L),
+                )
+            }
+        }
 
     suspend fun enrichLyricsEntries(
         videoId: String,
@@ -335,68 +342,78 @@ class LyricsRepository(
 
         if (Settings.shared.lyricsAiTranslationEnabled && targetLanguage.isNotBlank()) {
             val activationMode = Settings.shared.lyricsAiActivationMode
-            val aiResult =
+            val cachedTranslation =
                 loadCachedTranslation(videoId, targetLanguage, translationStyle, sourceHash, configKey)
-                    ?: if (activationMode == "Manual" && !forceAiTranslation) {
-                        null
-                    } else {
-                        val lockKey = "$videoId|$targetLanguage|$translationStyle|$sourceHash|$configKey"
-                        lockFor(lockKey).withLock {
+            val aiResult =
+                if (cachedTranslation != null) {
+                    cachedTranslation.result
+                } else if (activationMode == "Manual" && !forceAiTranslation) {
+                    null
+                } else {
+                    val lockKey = "$videoId|$targetLanguage|$translationStyle|$sourceHash|$configKey"
+                    lockFor(lockKey).withLock {
+                        val lockedCache =
                             loadCachedTranslation(videoId, targetLanguage, translationStyle, sourceHash, configKey)
-                                ?: translateAndCache(
-                                    videoId = videoId,
-                                    sourceLines = sourceLines,
-                                    targetLanguage = targetLanguage,
-                                    translationStyle = translationStyle,
-                                    sourceHash = sourceHash,
-                                    configKey = configKey,
-                                    skipLanguageDetection = forceAiTranslation || activationMode != "Automatic",
-                                )
+                        if (lockedCache != null) {
+                            lockedCache.result
+                        } else {
+                            translateAndCache(
+                                videoId = videoId,
+                                sourceLines = sourceLines,
+                                targetLanguage = targetLanguage,
+                                translationStyle = translationStyle,
+                                sourceHash = sourceHash,
+                                configKey = configKey,
+                                skipLanguageDetection = forceAiTranslation || activationMode != "Automatic",
+                            )
                         }
                     }
+                }
             if (aiResult != null) {
                 enriched =
-                    enriched.toMutableList().also { mutable ->
-                        nonEmpty.forEachIndexed { translationIndex, (entryIndex, entry) ->
-                            val translated = aiResult.translatedLines?.getOrNull(translationIndex)?.takeIf { it.isNotBlank() }
-                            val romanized = aiResult.romanizedLines?.getOrNull(translationIndex)?.takeIf { it.isNotBlank() }
-                            val aiWords = aiResult.romanizedWordsPerLine?.getOrNull(translationIndex)
-                            val wordRom =
-                                if (!romanized.isNullOrBlank() && !entry.words.isNullOrEmpty()) {
-                                    val guides =
-                                        if (!aiWords.isNullOrEmpty() && aiWords.size == entry.words.size) {
-                                            aiWords.map { LyricsRomanizer.stripAccents(it) }
-                                        } else {
-                                            entry.words.map { LyricsRomanizer.romanizeIsolatedWord(it.text) }
+                    withContext(Dispatchers.Default) {
+                        enriched.toMutableList().also { mutable ->
+                            nonEmpty.forEachIndexed { translationIndex, (entryIndex, entry) ->
+                                val translated = aiResult.translatedLines?.getOrNull(translationIndex)?.takeIf { it.isNotBlank() }
+                                val romanized = aiResult.romanizedLines?.getOrNull(translationIndex)?.takeIf { it.isNotBlank() }
+                                val aiWords = aiResult.romanizedWordsPerLine?.getOrNull(translationIndex)
+                                val wordRom =
+                                    if (!romanized.isNullOrBlank() && !entry.words.isNullOrEmpty()) {
+                                        val guides =
+                                            if (!aiWords.isNullOrEmpty() && aiWords.size == entry.words.size) {
+                                                aiWords.map { LyricsRomanizer.stripAccents(it) }
+                                            } else {
+                                                entry.words.map { LyricsRomanizer.romanizeIsolatedWord(it.text) }
+                                            }
+                                        val aligned = LyricsRomanizer.alignRomanizationAnchors(romanized, guides, entry.words)
+                                        entry.words.mapIndexed { i, w ->
+                                            w.copy(text = aligned.getOrNull(i)?.takeIf { it.isNotBlank() } ?: guides[i])
                                         }
-                                    val aligned = LyricsRomanizer.alignRomanizationAnchors(romanized, guides, entry.words)
-                                    entry.words.mapIndexed { i, w ->
-                                        w.copy(text = aligned.getOrNull(i)?.takeIf { it.isNotBlank() } ?: guides[i])
+                                    } else {
+                                        null
                                     }
-                                } else {
-                                    null
-                                }
-                            val mainRoman =
-                                wordRom
-                                    ?.filter { !it.isBackground }
-                                    ?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }
-                                    ?.trim()
-                                    ?.takeIf { it.isNotBlank() }
-                            mutable[entryIndex] =
-                                entry.copy(
-                                    translatedText = translated ?: entry.translatedText,
-                                    romanizedText =
-                                        if (!entry.romanizedText.isNullOrBlank()) {
-                                            entry.romanizedText
-                                        } else {
-                                            (
-                                                mainRoman
-                                                    ?: romanized
-                                                    ?: entry.romanizedText
-                                            )
-                                        },
-                                    romanizedWords = if (!entry.romanizedWords.isNullOrEmpty()) entry.romanizedWords else wordRom,
-                                )
+                                val mainRoman =
+                                    wordRom
+                                        ?.filter { !it.isBackground }
+                                        ?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }
+                                        ?.trim()
+                                        ?.takeIf { it.isNotBlank() }
+                                mutable[entryIndex] =
+                                    entry.copy(
+                                        translatedText = translated ?: entry.translatedText,
+                                        romanizedText =
+                                            if (!entry.romanizedText.isNullOrBlank()) {
+                                                entry.romanizedText
+                                            } else {
+                                                (
+                                                    mainRoman
+                                                        ?: romanized
+                                                        ?: entry.romanizedText
+                                                )
+                                            },
+                                        romanizedWords = if (!entry.romanizedWords.isNullOrEmpty()) entry.romanizedWords else wordRom,
+                                    )
+                            }
                         }
                     }
             }
@@ -410,50 +427,53 @@ class LyricsRepository(
                     pieces.getOrNull(0)?.takeIf { pieces.getOrNull(1)?.toBooleanStrictOrNull() ?: false }
                 }.toSet()
         if (Settings.shared.lyricsRomanizationEnabled && enabledLanguages.isNotEmpty()) {
-            val fullText = sourceLines.joinToString("\n")
-            val romanized = enriched.toMutableList()
-            nonEmpty.forEachIndexed { i, (index, entry) ->
-                if (!romanized[index].romanizedText.isNullOrBlank()) {
-                    // Preserve official provider transliteration
-                    return@forEachIndexed
-                }
-                val lineToRomanize = sourceLines[i]
-                if (!entry.words.isNullOrEmpty()) {
-                    val wordRoman =
-                        LyricsRomanizer.romanizeWords(
-                            fullText = fullText,
-                            line = lineToRomanize,
-                            words = entry.words,
-                            enabledLanguages = enabledLanguages,
-                            cyrillicByLine = Settings.shared.lyricsRomanizeCyrillicByLine,
-                        )
-                    if (wordRoman != null) {
-                        val mainRomanText =
-                            wordRoman.second
-                                .filter { !it.isBackground }
-                                .joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }
-                                .trim()
-                                .ifBlank { wordRoman.first }
-                        romanized[index] =
-                            romanized[index].copy(
-                                romanizedText = mainRomanText,
-                                romanizedWords = wordRoman.second,
-                            )
+            enriched =
+                withContext(Dispatchers.Default) {
+                    val fullText = sourceLines.joinToString("\n")
+                    val romanized = enriched.toMutableList()
+                    nonEmpty.forEachIndexed { i, (index, entry) ->
+                        if (!romanized[index].romanizedText.isNullOrBlank()) {
+                            // Preserve official provider transliteration
+                            return@forEachIndexed
+                        }
+                        val lineToRomanize = sourceLines[i]
+                        if (!entry.words.isNullOrEmpty()) {
+                            val wordRoman =
+                                LyricsRomanizer.romanizeWords(
+                                    fullText = fullText,
+                                    line = lineToRomanize,
+                                    words = entry.words,
+                                    enabledLanguages = enabledLanguages,
+                                    cyrillicByLine = Settings.shared.lyricsRomanizeCyrillicByLine,
+                                )
+                            if (wordRoman != null) {
+                                val mainRomanText =
+                                    wordRoman.second
+                                        .filter { !it.isBackground }
+                                        .joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }
+                                        .trim()
+                                        .ifBlank { wordRoman.first }
+                                romanized[index] =
+                                    romanized[index].copy(
+                                        romanizedText = mainRomanText,
+                                        romanizedWords = wordRoman.second,
+                                    )
+                            }
+                        } else {
+                            val roman =
+                                LyricsRomanizer.romanize(
+                                    fullText = fullText,
+                                    line = lineToRomanize,
+                                    enabledLanguages = enabledLanguages,
+                                    cyrillicByLine = Settings.shared.lyricsRomanizeCyrillicByLine,
+                                )
+                            if (!roman.isNullOrBlank()) {
+                                romanized[index] = romanized[index].copy(romanizedText = roman)
+                            }
+                        }
                     }
-                } else {
-                    val roman =
-                        LyricsRomanizer.romanize(
-                            fullText = fullText,
-                            line = lineToRomanize,
-                            enabledLanguages = enabledLanguages,
-                            cyrillicByLine = Settings.shared.lyricsRomanizeCyrillicByLine,
-                        )
-                    if (!roman.isNullOrBlank()) {
-                        romanized[index] = romanized[index].copy(romanizedText = roman)
-                    }
+                    romanized
                 }
-            }
-            enriched = romanized
         }
 
         return enriched
@@ -488,15 +508,26 @@ class LyricsRepository(
         translationStyle: String,
         sourceHash: String,
         configKey: String,
-    ): LyricsAiResult? {
+    ): CachedLyricsTranslation? {
         val entity = databaseDao?.lyrics(videoId)?.firstOrNull() ?: return null
+        return readCachedTranslation(entity, targetLanguage, translationStyle, sourceHash, configKey)
+    }
+
+    internal fun readCachedTranslation(
+        entity: LyricsEntity,
+        targetLanguage: String,
+        translationStyle: String,
+        sourceHash: String,
+        configKey: String,
+    ): CachedLyricsTranslation? {
         val valid =
             entity.translationLanguage == targetLanguage &&
                 entity.translationMode == translationStyle &&
                 entity.translationSourceHash == sourceHash &&
                 entity.translationConfigKey == configKey
-        if (!valid || entity.translationNotNeeded) return null
-        return decodeCachedTranslation(entity.translatedLyrics)
+        if (!valid) return null
+        if (entity.translationNotNeeded) return CachedLyricsTranslation(null)
+        return decodeCachedTranslation(entity.translatedLyrics)?.let(::CachedLyricsTranslation)
     }
 
     private suspend fun translateAndCache(
@@ -644,7 +675,7 @@ class LyricsRepository(
             LyricsEntity(
                 id = videoId,
                 lyrics = lyricsText,
-                provider = "Local",
+                provider = LOCAL_LYRICS_PROVIDER,
                 // Clear stale translation cache so it is re-evaluated if the user later
                 // re-enables AI translation.
                 translatedLyrics = "",
@@ -664,7 +695,6 @@ class LyricsRepository(
         const val LYRICS_QUALITY_UNSYNCED = 1
         const val LYRICS_QUALITY_LINE_SYNCED = 2
         const val LYRICS_QUALITY_WORD_SYNCED = 3
-        const val MV_CACHE_MAX_ENTRIES = 20
     }
 
     private fun lyricsQuality(lyrics: String): Int =
@@ -674,6 +704,10 @@ class LyricsRepository(
             LyricsTimingKind.UNSYNCED -> if (lyrics.isBlank()) LYRICS_QUALITY_EMPTY else LYRICS_QUALITY_UNSYNCED
         }
 }
+
+internal data class CachedLyricsTranslation(
+    val result: LyricsAiResult?,
+)
 
 internal fun lyricsTimingKind(entries: List<LyricsEntry>): LyricsTimingKind =
     when {

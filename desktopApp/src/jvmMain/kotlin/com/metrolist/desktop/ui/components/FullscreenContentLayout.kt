@@ -60,10 +60,12 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.close_fullscreen_player
 import com.metrolist.shared.generated.resources.copy
+import com.metrolist.shared.generated.resources.local
 import com.metrolist.shared.generated.resources.lyrics_auto_scroll_btn
 import com.metrolist.shared.generated.resources.lyrics_provided_by
 import com.metrolist.shared.generated.resources.no_lyrics_for_this_track
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.repository.isLocalLyricsProvider
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -234,7 +236,12 @@ private fun LyricsSection() {
             lyricsProvidedBy = { provider -> String.format(lyricsProvidedByFmt, provider) },
             lyrics = lyrics,
             agents = lyricsDoc?.agents ?: LyricsState.currentLyricsAgents,
-            provider = LyricsState.currentLyricsProvider,
+            provider =
+                if (isLocalLyricsProvider(LyricsState.currentLyricsProvider)) {
+                    stringResource(Res.string.local)
+                } else {
+                    LyricsState.currentLyricsProvider
+                },
             currentPosition = playerPos,
             timingOffsetMs = LyricsState.currentLyricsOffsetMs,
             isPlaying = PlayerState.isPlaying,

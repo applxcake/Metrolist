@@ -19,9 +19,13 @@ import org.jetbrains.skia.ColorSpace
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class VideoPointerRenderingTest {
     private class DirectMemoryPointer(
@@ -118,6 +122,43 @@ class VideoPointerRenderingTest {
     }
 
     @Test
+    fun closingAFrameWaitsForAnActiveDrawAndRejectsLaterDraws() {
+        val drawStarted = CountDownLatch(1)
+        val releaseDraw = CountDownLatch(1)
+        val frame = VideoFrame(2, 2, VideoPixelFormat.BGRA)
+        val drawThread =
+            Thread {
+                frame.drawSafely {
+                    drawStarted.countDown()
+                    releaseDraw.await()
+                }
+            }.apply {
+                isDaemon = true
+                start()
+            }
+        assertTrue(drawStarted.await(5, TimeUnit.SECONDS))
+
+        val closeStarted = CountDownLatch(1)
+        val frameClosed = CountDownLatch(1)
+        val closeThread =
+            Thread {
+                closeStarted.countDown()
+                frame.close()
+                frameClosed.countDown()
+            }.apply {
+                isDaemon = true
+                start()
+            }
+        assertTrue(closeStarted.await(5, TimeUnit.SECONDS))
+        assertFalse(frameClosed.await(50, TimeUnit.MILLISECONDS))
+
+        releaseDraw.countDown()
+        drawThread.join()
+        closeThread.join()
+        assertFalse(frame.drawSafely { error("Closed frame must not be drawn") })
+    }
+
+    @Test
     fun testHardwareAccelerationSetupAndRelease() {
         FFmpegFrameGrabber.tryLoad()
 
@@ -165,5 +206,8 @@ class VideoPointerRenderingTest {
         assertNotNull(frame.planeU)
         assertNotNull(frame.planeV)
         assertEquals(1234L, frame.timestampMs)
+        assertTrue(frame.drawSafely { assertEquals(width, this.width) })
+        frame.close()
+        assertFalse(frame.drawSafely { error("Closed frame must not be drawn") })
     }
 }

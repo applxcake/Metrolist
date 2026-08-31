@@ -100,7 +100,6 @@ fun LyricsMenu(
     manualAiTranslationEnabled: Boolean = false,
     providerResults: List<LyricsProviderResult> = emptyList(),
     isProviderResultsLoading: Boolean = false,
-    providerResultsError: String? = null,
     onDismiss: () -> Unit,
     onRefetchLyrics: ((title: String?, artist: String?) -> Unit)? = null,
     onLoadProviderResults: ((title: String?, artist: String?) -> Unit)? = null,
@@ -206,7 +205,7 @@ fun LyricsMenu(
 
                     providerResults.isEmpty() -> {
                         Text(
-                            text = providerResultsError ?: stringResource(R.string.no_lyrics_provider_results),
+                            text = stringResource(R.string.no_lyrics_provider_results),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

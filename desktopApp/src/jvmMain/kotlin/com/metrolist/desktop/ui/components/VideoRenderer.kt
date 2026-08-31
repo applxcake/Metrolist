@@ -7,6 +7,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.shared.playback.VideoColorRange
 import com.metrolist.shared.playback.VideoColorSpace
@@ -121,48 +122,50 @@ fun VideoRenderer(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Fit,
     frameProvider: () -> VideoFrame? = { PlayerState.videoFrame },
+    onViewportSizeChanged: (width: Int, height: Int) -> Unit = { _, _ -> },
 ) {
     val renderPaint = androidx.compose.runtime.remember { Paint() }
 
     Spacer(
         modifier =
-            modifier.drawBehind {
-                val frame = frameProvider() ?: return@drawBehind
-                val srcW = frame.width.toFloat()
-                val srcH = frame.height.toFloat()
-                if (srcW <= 0f || srcH <= 0f) return@drawBehind
+            modifier
+                .onSizeChanged { onViewportSizeChanged(it.width, it.height) }
+                .drawBehind {
+                    val frame = frameProvider() ?: return@drawBehind
+                    frame.drawSafely frameScope@{
+                        val srcW = frame.width.toFloat()
+                        val srcH = frame.height.toFloat()
+                        if (srcW <= 0f || srcH <= 0f) return@frameScope
 
-                val scale =
-                    if (contentScale == ContentScale.Crop) {
-                        maxOf(size.width / srcW, size.height / srcH)
-                    } else {
-                        minOf(size.width / srcW, size.height / srcH)
-                    }
+                        val scale =
+                            if (contentScale == ContentScale.Crop) {
+                                maxOf(size.width / srcW, size.height / srcH)
+                            } else {
+                                minOf(size.width / srcW, size.height / srcH)
+                            }
 
-                val dstW = (srcW * scale).roundToInt()
-                val dstH = (srcH * scale).roundToInt()
-                val offsetX = ((size.width - dstW) / 2f).roundToInt()
-                val offsetY = ((size.height - dstH) / 2f).roundToInt()
+                        val dstW = (srcW * scale).roundToInt()
+                        val dstH = (srcH * scale).roundToInt()
+                        val offsetX = ((size.width - dstW) / 2f).roundToInt()
+                        val offsetY = ((size.height - dstH) / 2f).roundToInt()
 
-                drawIntoCanvas { canvas ->
-                    val skia = canvas.skiaCanvas
-                    val csUniform =
-                        when (frame.colorSpace) {
-                            VideoColorSpace.BT601 -> 1
-                            VideoColorSpace.BT2020 -> 2
-                            VideoColorSpace.BT709 -> 0
-                        }
-                    val crUniform = if (frame.colorRange == VideoColorRange.FULL) 1 else 0
+                        drawIntoCanvas { canvas ->
+                            val skia = canvas.skiaCanvas
+                            val csUniform =
+                                when (frame.colorSpace) {
+                                    VideoColorSpace.BT601 -> 1
+                                    VideoColorSpace.BT2020 -> 2
+                                    VideoColorSpace.BT709 -> 0
+                                }
+                            val crUniform = if (frame.colorRange == VideoColorRange.FULL) 1 else 0
 
-                    try {
-                        when (frame.format) {
-                            VideoPixelFormat.NV12 -> {
-                                val py = frame.planeY ?: return@drawIntoCanvas
-                                val puv = frame.planeUV ?: return@drawIntoCanvas
-                                Image.makeFromBitmap(py).use { yImg ->
-                                    Image.makeFromBitmap(puv).use { uvImg ->
-                                        yImg.makeShader(filterClamp, filterClamp, linearSampling).use { yShader ->
-                                            uvImg.makeShader(filterClamp, filterClamp, linearSampling).use { uvShader ->
+                            try {
+                                when (frame.format) {
+                                    VideoPixelFormat.NV12 -> {
+                                        val yImage = frame.planeY ?: return@drawIntoCanvas
+                                        val uvImage = frame.planeUV ?: return@drawIntoCanvas
+                                        yImage.makeShader(filterClamp, filterClamp, linearSampling).use { yShader ->
+                                            uvImage.makeShader(filterClamp, filterClamp, linearSampling).use { uvShader ->
                                                 val builder = RuntimeShaderBuilder(nv12Effect)
                                                 builder.child("yTex", yShader)
                                                 builder.child("uvTex", uvShader)
@@ -182,62 +185,55 @@ fun VideoRenderer(
                                             }
                                         }
                                     }
-                                }
-                            }
 
-                            VideoPixelFormat.YUV420P -> {
-                                val py = frame.planeY ?: return@drawIntoCanvas
-                                val pu = frame.planeU ?: return@drawIntoCanvas
-                                val pv = frame.planeV ?: return@drawIntoCanvas
-                                Image.makeFromBitmap(py).use { yImg ->
-                                    Image.makeFromBitmap(pu).use { uImg ->
-                                        Image.makeFromBitmap(pv).use { vImg ->
-                                            yImg.makeShader(filterClamp, filterClamp, linearSampling).use { yShader ->
-                                                uImg.makeShader(filterClamp, filterClamp, linearSampling).use { uShader ->
-                                                    vImg.makeShader(filterClamp, filterClamp, linearSampling).use { vShader ->
-                                                        val builder = RuntimeShaderBuilder(yuv420pEffect)
-                                                        builder.child("yTex", yShader)
-                                                        builder.child("uTex", uShader)
-                                                        builder.child("vTex", vShader)
-                                                        builder.uniform("colorSpace", csUniform)
-                                                        builder.uniform("colorRange", crUniform)
-                                                        builder.makeShader().use { shader ->
-                                                            renderPaint.shader = shader
-                                                            val count = skia.save()
-                                                            try {
-                                                                skia.translate(offsetX.toFloat(), offsetY.toFloat())
-                                                                skia.scale(scale, scale)
-                                                                skia.drawRect(Rect.makeWH(srcW, srcH), renderPaint)
-                                                            } finally {
-                                                                skia.restoreToCount(count)
-                                                            }
+                                    VideoPixelFormat.YUV420P -> {
+                                        val yImage = frame.planeY ?: return@drawIntoCanvas
+                                        val uImage = frame.planeU ?: return@drawIntoCanvas
+                                        val vImage = frame.planeV ?: return@drawIntoCanvas
+                                        yImage.makeShader(filterClamp, filterClamp, linearSampling).use { yShader ->
+                                            uImage.makeShader(filterClamp, filterClamp, linearSampling).use { uShader ->
+                                                vImage.makeShader(filterClamp, filterClamp, linearSampling).use { vShader ->
+                                                    val builder = RuntimeShaderBuilder(yuv420pEffect)
+                                                    builder.child("yTex", yShader)
+                                                    builder.child("uTex", uShader)
+                                                    builder.child("vTex", vShader)
+                                                    builder.uniform("colorSpace", csUniform)
+                                                    builder.uniform("colorRange", crUniform)
+                                                    builder.makeShader().use { shader ->
+                                                        renderPaint.shader = shader
+                                                        val count = skia.save()
+                                                        try {
+                                                            skia.translate(offsetX.toFloat(), offsetY.toFloat())
+                                                            skia.scale(scale, scale)
+                                                            skia.drawRect(Rect.makeWH(srcW, srcH), renderPaint)
+                                                        } finally {
+                                                            skia.restoreToCount(count)
                                                         }
                                                     }
                                                 }
                                             }
                                         }
                                     }
-                                }
-                            }
 
-                            VideoPixelFormat.BGRA -> {
-                                val bgra = frame.bgraBitmap ?: return@drawIntoCanvas
-                                Image.makeFromBitmap(bgra).use { image ->
-                                    skia.drawImageRect(
-                                        image,
-                                        Rect.makeWH(srcW, srcH),
-                                        Rect.makeXYWH(offsetX.toFloat(), offsetY.toFloat(), dstW.toFloat(), dstH.toFloat()),
-                                        SamplingMode.LINEAR,
-                                        null,
-                                        true,
-                                    )
+                                    VideoPixelFormat.BGRA -> {
+                                        val bitmap = frame.bgraBitmap ?: return@drawIntoCanvas
+                                        Image.makeFromBitmap(bitmap).use { image ->
+                                            skia.drawImageRect(
+                                                image,
+                                                Rect.makeWH(srcW, srcH),
+                                                Rect.makeXYWH(offsetX.toFloat(), offsetY.toFloat(), dstW.toFloat(), dstH.toFloat()),
+                                                SamplingMode.LINEAR,
+                                                null,
+                                                true,
+                                            )
+                                        }
+                                    }
                                 }
+                            } catch (_: Throwable) {
+                                // Ignore transient frame bitmap exceptions during stream recovery / reallocation
                             }
                         }
-                    } catch (_: Throwable) {
-                        // Ignore transient frame bitmap exceptions during stream recovery / reallocation
                     }
-                }
-            },
+                },
     )
 }

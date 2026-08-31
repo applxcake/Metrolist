@@ -8,7 +8,9 @@ import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.LyricsWithProvider
+import com.metrolist.shared.repository.LOCAL_LYRICS_PROVIDER
 import com.metrolist.shared.repository.LyricsRepository
+import com.metrolist.shared.repository.isLocalLyricsProvider
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import kotlinx.coroutines.flow.first
@@ -17,6 +19,7 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class LyricsPersistenceTest {
     @Test
@@ -46,14 +49,11 @@ class LyricsPersistenceTest {
                 assertEquals(750, stored.offsetMs)
 
                 repository.saveCustomLyrics("video", "custom")
-                assertEquals(
-                    750,
-                    database
-                        .dao()
-                        .lyrics("video")
-                        .first()!!
-                        .offsetMs,
-                )
+                val custom = database.dao().lyrics("video").first()!!
+                assertEquals(750, custom.offsetMs)
+                assertEquals(LOCAL_LYRICS_PROVIDER, custom.provider)
+                assertTrue(isLocalLyricsProvider(custom.provider))
+                assertTrue(isLocalLyricsProvider("Local"))
             } finally {
                 client.close()
                 database.close()

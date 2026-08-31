@@ -136,6 +136,7 @@ import com.metrolist.shared.generated.resources.detail_video_id
 import com.metrolist.shared.generated.resources.fade_out_audio
 import com.metrolist.shared.generated.resources.library_status
 import com.metrolist.shared.generated.resources.loading_details
+import com.metrolist.shared.generated.resources.local
 import com.metrolist.shared.generated.resources.lyrics
 import com.metrolist.shared.generated.resources.lyrics_auto_scroll_btn
 import com.metrolist.shared.generated.resources.lyrics_menu
@@ -171,6 +172,7 @@ import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.model.previewThumbnailUrl
+import com.metrolist.shared.repository.isLocalLyricsProvider
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -432,7 +434,12 @@ fun LyricsDrawer(
                         lyricsProvidedBy = { provider -> String.format(lyricsProvidedByFmt, provider) },
                         lyrics = lyrics,
                         agents = lyricsDoc?.agents ?: LyricsState.currentLyricsAgents,
-                        provider = LyricsState.currentLyricsProvider,
+                        provider =
+                            if (isLocalLyricsProvider(LyricsState.currentLyricsProvider)) {
+                                stringResource(Res.string.local)
+                            } else {
+                                LyricsState.currentLyricsProvider
+                            },
                         currentPosition = playerPos,
                         timingOffsetMs = LyricsState.currentLyricsOffsetMs,
                         isPlaying = PlayerState.isPlaying,

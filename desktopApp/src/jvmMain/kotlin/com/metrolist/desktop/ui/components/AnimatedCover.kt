@@ -67,6 +67,9 @@ fun AnimatedCover(
             modifier = modifier,
             contentScale = contentScale,
             frameProvider = { frame },
+            onViewportSizeChanged = { width, height ->
+                player.setTargetSize(width, height, fillViewport = contentScale == ContentScale.Crop)
+            },
         )
     }
 }

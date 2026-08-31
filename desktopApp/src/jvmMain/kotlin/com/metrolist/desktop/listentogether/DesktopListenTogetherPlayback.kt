@@ -82,7 +82,7 @@ class DesktopListenTogetherPlayback : ListenTogetherPlayback {
     }
 
     override suspend fun setPlaybackSpeedFromRemote(speed: Float) {
-        PlayerState.player.setPlaybackSpeed(speed)
+        PlayerState.applyPlaybackSpeed(speed)
     }
 
     override suspend fun setVolumeFromRemote(volume: Float) {
