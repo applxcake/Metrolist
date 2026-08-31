@@ -1,0 +1,114 @@
+package com.metrolist.shared.viewmodels
+
+import com.metrolist.shared.db.entities.ArtistEntity
+import com.metrolist.shared.db.entities.Song
+import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.model.AlbumTiny
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_UNSPECIFIED_VIDEO
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.canSwitchToAudioTrack
+import com.metrolist.shared.model.isNonMusicalVideo
+import com.metrolist.shared.model.isVideoSong
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class HomeSongMetadataTest {
+    @Test
+    fun apiHomeSongUsesMissingMetadataFromLocalSong() {
+        val local =
+            SongItem(
+                id = "song",
+                title = "Local title",
+                thumbnail = "local.jpg",
+                artists = listOf(ArtistTiny("artist", "Artist", "artist.jpg")),
+                album = AlbumTiny("album", "Album"),
+                duration = 180,
+                isExplicit = true,
+                endpointParams = "params",
+                libraryAddToken = "add",
+                libraryRemoveToken = "remove",
+                musicVideoType = "MUSIC_VIDEO_TYPE_OMV",
+                isUploaded = true,
+                isLocal = true,
+                uploadEntityId = "upload",
+                podcastId = "podcast",
+                year = 2025,
+            )
+        val api = SongItem("song", "API title", null, listOf(ArtistTiny(null, "Artist")), AlbumTiny(null, ""))
+
+        assertEquals(
+            local.copy(title = api.title),
+            api.withFallbackMetadata(local),
+        )
+    }
+
+    @Test
+    fun apiAlbumDoesNotBorrowIdFromDifferentLocalAlbum() {
+        val api = SongItem("song", "Song", null, emptyList(), AlbumTiny(null, "API Album"))
+        val local = SongItem("song", "Song", null, emptyList(), AlbumTiny("local-album", "Local Album"))
+
+        assertNull(api.withFallbackMetadata(local).album?.id)
+    }
+
+    @Test
+    fun localDatabaseSongRemainsLocalOnHome() {
+        val item =
+            Song(
+                song = SongEntity(id = "local-song", title = "Song", albumName = "Album", isLocal = true),
+                artists = emptyList(),
+            ).toSongItem()
+
+        assertTrue(item.isLocal)
+        assertTrue(item.artists.isEmpty())
+    }
+
+    @Test
+    fun databaseVideoUsesUnspecifiedVideoType() {
+        val item =
+            Song(
+                song = SongEntity(id = "video", title = "Video", isVideo = true),
+                artists = emptyList(),
+            ).toSongItem()
+
+        assertEquals(MUSIC_VIDEO_TYPE_UNSPECIFIED_VIDEO, item.musicVideoType)
+        assertTrue(item.isVideoSong)
+        assertTrue(item.canSwitchToAudioTrack)
+        assertFalse(item.isNonMusicalVideo)
+    }
+
+    @Test
+    fun localArtistIdsStayInternal() {
+        val item =
+            Song(
+                song = SongEntity(id = "song", title = "Song"),
+                artists = listOf(ArtistEntity(id = "LH:song:0", name = "Artist", isLocal = true)),
+            ).toSongItem()
+
+        assertNull(item.artists.single().id)
+    }
+
+    @Test
+    fun cachedHistoryPlaceholderArtistIdsAreDiscarded() {
+        val cached = SongItem("song", "Song", null, listOf(ArtistTiny("unknown", "Artist")), null)
+        val fallback = cached.copy(artists = listOf(ArtistTiny("LH:song:0", "Artist")))
+
+        assertNull(
+            cached
+                .withFallbackMetadata(null)
+                .artists
+                .single()
+                .id,
+        )
+        assertNull(
+            cached
+                .withFallbackMetadata(fallback)
+                .artists
+                .single()
+                .id,
+        )
+    }
+}

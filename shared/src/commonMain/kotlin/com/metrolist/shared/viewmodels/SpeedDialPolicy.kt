@@ -1,5 +1,9 @@
 package com.metrolist.shared.viewmodels
 
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 
@@ -12,14 +16,12 @@ fun shouldShowSpeedDialSurprise(
 
 internal fun speedDialRecommendations(
     apiQuickPicks: List<SongItem>,
-    allApiSongs: List<SongItem>,
-    keepListening: List<SongItem>,
-    quickPicks: List<SongItem>,
     allApiItems: List<YTItem>,
+    localFallback: List<SongItem>,
 ): List<YTItem> =
-    (apiQuickPicks + allApiSongs + allApiItems)
+    (apiQuickPicks + allApiItems.filterIsInstance<SongItem>() + allApiItems)
         .distinctBy { it.id }
-        .ifEmpty { (keepListening + quickPicks).distinctBy { it.id } }
+        .ifEmpty { localFallback.distinctBy { it.id } }
 
 internal fun <T> personalizedSection(
     apiItems: List<T>,
@@ -31,6 +33,75 @@ internal fun mergeSpeedDialItems(
     pinned: List<YTItem>,
     recommendations: List<YTItem>,
 ): List<YTItem> =
-    (pinned + recommendations)
+    (enrichSpeedDialPins(pinned, recommendations.associateBy { it.id }) + recommendations)
         .distinctBy { it.id }
         .take(SPEED_DIAL_ITEM_LIMIT)
+
+internal fun enrichSpeedDialPins(
+    pinned: List<YTItem>,
+    metadata: Map<String, YTItem>,
+): List<YTItem> =
+    pinned.map { pin ->
+        val stored = metadata[pin.id]
+        when {
+            pin is SongItem && stored is SongItem -> {
+                stored.withFallbackMetadata(pin)
+            }
+
+            pin is AlbumItem && stored is AlbumItem -> {
+                stored.copy(
+                    title = stored.title.ifBlank { pin.title },
+                    thumbnail = stored.thumbnail.orFallback(pin.thumbnail),
+                    artists = stored.artists.withFallbackMetadata(pin.artists),
+                    year = stored.year.orFallback(pin.year),
+                    playlistId = stored.playlistId.orFallback(pin.playlistId),
+                    isExplicit = stored.isExplicit || pin.isExplicit,
+                    type = stored.type.orFallback(pin.type),
+                    isNew = stored.isNew || pin.isNew,
+                )
+            }
+
+            pin is ArtistItem && stored is ArtistItem -> {
+                stored.copy(
+                    title = stored.title.ifBlank { pin.title },
+                    thumbnail = stored.thumbnail.orFallback(pin.thumbnail),
+                    subscribers = stored.subscribers.orFallback(pin.subscribers),
+                    banner = stored.banner.orFallback(pin.banner),
+                    description = stored.description.orFallback(pin.description),
+                    monthlyListeners = stored.monthlyListeners.orFallback(pin.monthlyListeners),
+                    viewCount = stored.viewCount.orFallback(pin.viewCount),
+                    radioEndpointParams = stored.radioEndpointParams.orFallback(pin.radioEndpointParams),
+                    isSubscribed = stored.isSubscribed || pin.isSubscribed,
+                )
+            }
+
+            pin is PlaylistItem && stored is PlaylistItem -> {
+                stored.copy(
+                    title = stored.title.ifBlank { pin.title },
+                    thumbnail = stored.thumbnail.orFallback(pin.thumbnail),
+                    author = stored.author.orFallback(pin.author),
+                    songCount = stored.songCount.orFallback(pin.songCount),
+                    playEndpointParams = stored.playEndpointParams.orFallback(pin.playEndpointParams),
+                    radioEndpointParams = stored.radioEndpointParams.orFallback(pin.radioEndpointParams),
+                    isEditable = stored.isEditable || pin.isEditable,
+                    description = stored.description.orFallback(pin.description),
+                )
+            }
+
+            pin is PodcastItem && stored is PodcastItem -> {
+                stored.copy(
+                    title = stored.title.ifBlank { pin.title },
+                    thumbnail = stored.thumbnail.orFallback(pin.thumbnail),
+                    author = stored.author.orFallback(pin.author),
+                    episodeCount = stored.episodeCount.orFallback(pin.episodeCount),
+                    channelId = stored.channelId.orFallback(pin.channelId),
+                )
+            }
+
+            else -> {
+                pin
+            }
+        }
+    }
+
+private fun String?.orFallback(fallback: String?): String? = takeUnless { it.isNullOrBlank() } ?: fallback

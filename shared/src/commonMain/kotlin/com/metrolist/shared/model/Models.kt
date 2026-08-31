@@ -237,6 +237,7 @@ data class SearchSuggestions(
 
 // Filtering extensions for search results
 const val MUSIC_VIDEO_TYPE_OMV = "MUSIC_VIDEO_TYPE_OMV"
+const val MUSIC_VIDEO_TYPE_UNSPECIFIED_VIDEO = "MUSIC_VIDEO_TYPE_UNSPECIFIED_VIDEO"
 const val MUSIC_VIDEO_TYPE_VIDEO = "MUSIC_VIDEO_TYPE_VIDEO"
 
 val SongItem.isVideoSong: Boolean
@@ -247,7 +248,10 @@ val SongItem.isOfficialMusicVideo: Boolean
 
 /** Video items that are not official music videos (e.g. UGC clips, regular videos). */
 val SongItem.isNonMusicalVideo: Boolean
-    get() = isVideoSong && !isOfficialMusicVideo
+    get() =
+        isVideoSong &&
+            musicVideoType != MUSIC_VIDEO_TYPE_UNSPECIFIED_VIDEO &&
+            !isOfficialMusicVideo
 
 /** Stable identity shared by an audio track and its music video (same title and artists). */
 fun SongItem.trackDedupKey(): String = "track:${title.trim().lowercase()}:${artists.mapNotNull { it.id }.sorted().joinToString(",")}"

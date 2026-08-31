@@ -174,10 +174,13 @@ data class SpeedDialItem(
         val names = subtitle.decodeStringList()
         val ids = subtitleIds.decodeNullableStringList()
         return names.mapIndexed { index, name ->
-            ArtistTiny(id = ids.getOrNull(index)?.takeIf { it.isNotBlank() }, name = name)
+            ArtistTiny(id = ids.getOrNull(index).withoutHistoryArtistPlaceholder(), name = name)
         }
     }
 }
+
+private fun String?.withoutHistoryArtistPlaceholder(): String? =
+    this?.takeIf { it.isNotBlank() && it != "unknown" && !it.startsWith("LH:") }
 
 private fun String?.decodeStringList(): List<String> =
     when {

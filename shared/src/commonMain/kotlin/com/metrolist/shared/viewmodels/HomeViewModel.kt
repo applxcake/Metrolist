@@ -11,11 +11,14 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.Song
 import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.HomeSection
+import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_UNSPECIFIED_VIDEO
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SearchFilter
@@ -29,6 +32,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.AUTO_PLAYLIST_ICON_LIKED
+import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.getCurrentTimeMillis
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
@@ -53,6 +57,10 @@ private const val MAX_LASTFM_AVATAR_CACHE_CHARS = 256 * 1024
 private const val MAX_LASTFM_AVATAR_ENTRIES = 256
 private const val MAX_LASTFM_AVATAR_KEY_CHARS = 256
 private const val MAX_LASTFM_AVATAR_URL_CHARS = 2048
+private const val HOME_LOG_TAG = "HomeViewModel"
+
+private fun String?.withoutHistoryArtistPlaceholder(): String? =
+    this?.takeIf { it.isNotBlank() && it != "unknown" && !it.startsWith("LH:") }
 
 internal val homeCacheJson =
     Json {
@@ -78,52 +86,73 @@ fun Song.toSongItem(): SongItem =
         title = song.title,
         thumbnail = song.thumbnailUrl,
         artists =
-            orderedArtists
-                .map {
-                    com.metrolist.shared.model
-                        .ArtistTiny(it.id, it.name, it.thumbnailUrl)
-                }.ifEmpty {
-                    song.albumName
-                        ?.takeIf { name -> name.isNotBlank() && !name.equals("Unknown", ignoreCase = true) }
-                        ?.let { name ->
-                            listOf(
-                                com.metrolist.shared.model
-                                    .ArtistTiny(null, name),
-                            )
-                        }.orEmpty()
-                },
-        album =
-            song.albumId?.let {
-                com.metrolist.shared.model
-                    .AlbumTiny(it, song.albumName ?: "")
+            orderedArtists.map { artist ->
+                ArtistTiny(
+                    id = if (artist.isLocal) null else artist.id.withoutHistoryArtistPlaceholder(),
+                    name = artist.name,
+                    thumbnail = artist.thumbnailUrl,
+                )
             },
+        album = song.albumId?.let { AlbumTiny(it, song.albumName ?: "") },
         duration = song.duration.takeIf { it > 0 }?.toLong(),
         isExplicit = song.explicit,
         libraryAddToken = song.libraryAddToken,
         libraryRemoveToken = song.libraryRemoveToken,
         isUploaded = song.isUploaded,
+        isLocal = song.isLocal,
         year = song.year ?: album?.year,
         uploadEntityId = song.uploadEntityId,
         musicVideoType =
             when {
                 song.isEpisode -> "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
-                song.isVideo -> "MUSIC_VIDEO_TYPE_OMV"
+                song.isVideo -> MUSIC_VIDEO_TYPE_UNSPECIFIED_VIDEO
                 else -> null
             },
         podcastId = song.albumId.takeIf { song.isEpisode },
     )
 
-private fun SongItem.withLocalLibraryMetadata(local: SongItem?): SongItem =
-    if (local == null) {
-        this
-    } else {
-        copy(
-            thumbnail = thumbnail ?: local.thumbnail,
-            isExplicit = isExplicit || local.isExplicit,
-            libraryAddToken = libraryAddToken ?: local.libraryAddToken,
-            libraryRemoveToken = libraryRemoveToken ?: local.libraryRemoveToken,
+internal fun List<ArtistTiny>.withFallbackMetadata(fallback: List<ArtistTiny>): List<ArtistTiny> {
+    val fallbackArtists = fallback.associateBy { it.name }
+    return ifEmpty { fallback }.map { artist ->
+        val fallbackArtist = fallbackArtists[artist.name]
+        artist.copy(
+            id = artist.id.withoutHistoryArtistPlaceholder() ?: fallbackArtist?.id.withoutHistoryArtistPlaceholder(),
+            thumbnail = artist.thumbnail ?: fallbackArtist?.thumbnail,
         )
     }
+}
+
+internal fun SongItem.withFallbackMetadata(fallback: SongItem?): SongItem {
+    val mergedArtists = artists.withFallbackMetadata(fallback?.artists.orEmpty())
+    if (fallback == null) return if (mergedArtists == artists) this else copy(artists = mergedArtists)
+    val mergedAlbum =
+        album?.let { current ->
+            fallback.album?.let { stored ->
+                val sameAlbum = current.name.isBlank() || current.name == stored.name
+                current.copy(
+                    id = current.id?.takeIf { it.isNotBlank() } ?: stored.id.takeIf { sameAlbum },
+                    name = current.name.ifBlank { stored.name },
+                )
+            } ?: current
+        } ?: fallback.album
+    return copy(
+        thumbnail = thumbnail?.takeIf { it.isNotBlank() } ?: fallback.thumbnail,
+        artists = mergedArtists,
+        album = mergedAlbum,
+        duration = duration?.takeIf { it > 0 } ?: fallback.duration,
+        isExplicit = isExplicit || fallback.isExplicit,
+        endpointParams = endpointParams ?: fallback.endpointParams,
+        libraryAddToken = libraryAddToken ?: fallback.libraryAddToken,
+        libraryRemoveToken = libraryRemoveToken ?: fallback.libraryRemoveToken,
+        musicVideoType = musicVideoType ?: fallback.musicVideoType,
+        isUploaded = isUploaded || fallback.isUploaded,
+        isLocal = isLocal || fallback.isLocal,
+        uploadEntityId = uploadEntityId ?: fallback.uploadEntityId,
+        playlistSetVideoId = playlistSetVideoId ?: fallback.playlistSetVideoId,
+        podcastId = podcastId ?: fallback.podcastId,
+        year = year ?: fallback.year,
+    )
+}
 
 @Stable
 @Serializable
@@ -161,11 +190,11 @@ class HomeViewModel(
             ?.toMutableMap()
             ?: mutableMapOf<String, String>().also { Settings.shared.lastFmArtistAvatarsJson = "{}" }
     private var speedDialRecommendationItems: List<YTItem> = emptyList()
-    private var chipLoadJob: Job? = null
     private var paginationJob: Job? = null
     private var loadJob: Job? = null
     private var contentLoadGeneration = 0L
     private var latestSpeedDialPins: List<SpeedDialItem> = emptyList()
+    private var latestSpeedDialItemMetadata: Map<String, YTItem> = emptyMap()
     private val initialSpeedDialPins = CompletableDeferred<Unit>()
     private var paginationInProgress = false
 
@@ -174,6 +203,9 @@ class HomeViewModel(
         val restoredState = loadLastHomePage()
         if (restoredState != null) {
             speedDialRecommendationItems = restoredState.speedDialUnpinnedItems()
+            latestSpeedDialItemMetadata =
+                restoredState.speedDialItems
+                    .associateBy { it.id }
             _uiState.value =
                 restoredState.copy(
                     isLoading = false,
@@ -190,11 +222,52 @@ class HomeViewModel(
                 lastKnownLocaleSignature = "${locale.hl}:${locale.gl}"
                 cachedAllContent = _uiState.value.copy(isRefreshing = false)
             }
+            scope.launch {
+                val restoredMetadata =
+                    database
+                        .dao()
+                        .getSongsByIds(restoredState.loadedHomeSongs().map { it.id })
+                        .associate { it.id to it.toSongItem() }
+                _uiState.update { state ->
+                    val hydratedState = state.withLocalSongMetadata(restoredMetadata).withoutBlockedContent()
+                    if (hydratedState.selectedChip == null) {
+                        speedDialRecommendationItems = hydratedState.speedDialUnpinnedItems()
+                    }
+                    hydratedState
+                }
+                cachedAllContent =
+                    cachedAllContent
+                        ?.withLocalSongMetadata(restoredMetadata)
+                        ?.withoutBlockedContent()
+                Logger.d(HOME_LOG_TAG, "cached metadata hydrated songs=${restoredMetadata.size}")
+            }
         }
 
         scope.launch {
             database.speedDialDao().getAll().collect { pinned ->
                 latestSpeedDialPins = pinned
+                val storedSongs =
+                    database
+                        .dao()
+                        .getSongsByIds(pinned.filter { it.type == "SONG" }.map { it.id })
+                        .associate { it.id to it.toSongItem() }
+                latestSpeedDialItemMetadata =
+                    pinned
+                        .mapNotNull { pin ->
+                            val cached = latestSpeedDialItemMetadata[pin.id]
+                            val stored = storedSongs[pin.id]
+                            val metadata =
+                                if (cached is SongItem && stored != null) {
+                                    cached.withFallbackMetadata(stored)
+                                } else {
+                                    cached ?: stored
+                                }
+                            metadata?.let { pin.id to it }
+                        }.toMap()
+                Logger.d(
+                    HOME_LOG_TAG,
+                    "speed dial metadata pins=${pinned.size} hydrated=${latestSpeedDialItemMetadata.size}",
+                )
                 initialSpeedDialPins.complete(Unit)
                 _uiState.update { state ->
                     if (shouldApplyGlobalSpeedDialPins(state.selectedChip)) {
@@ -263,7 +336,6 @@ class HomeViewModel(
                         isLoading = !isRefresh && state.hasNoHomeContent(),
                         isRefreshing = isRefresh,
                         error = null,
-                        isContentLoading = false,
                         isLoadingMore = false,
                     )
                 }
@@ -368,15 +440,22 @@ class HomeViewModel(
                     initialSpeedDialPins.await()
                     val localSpeedDial = latestSpeedDialPins
 
-                    val localSongMetadata =
-                        (localQuickPicks + localForgottenFavorites + localKeepListening).associateBy { it.id }
-                    // API home cards omit some local status fields; preserve them when the song is cached.
-                    val homeSections =
+                    val rawHomeSections = BlockedContent.filterSections(homePageData.sections)
+                    val rawSpeedDialSections =
                         BlockedContent
-                            .filterSections(homePageData.sections)
-                            .withLocalSongMetadata(localSongMetadata)
+                            .filterSections(authenticatedSpeedDialSectionsDeferred.await())
+                            .ifEmpty { rawHomeSections }
+                    val localSongMetadata =
+                        loadLocalSongMetadata(
+                            sections = rawHomeSections + exploreSections + rawSpeedDialSections,
+                            fallbackSongs = localQuickPicks + localForgottenFavorites + localKeepListening,
+                        )
+                    if (generation != contentLoadGeneration) return@launch
+                    // API home cards omit some local status fields; preserve them when the song is cached.
+                    val homeSections = rawHomeSections.withLocalSongMetadata(localSongMetadata)
                     val sections =
-                        (homeSections + exploreSections.withLocalSongMetadata(localSongMetadata))
+                        BlockedContent
+                            .filterSections(homeSections + exploreSections.withLocalSongMetadata(localSongMetadata))
                             .let { combined ->
                                 val seenBrowseIds = mutableSetOf<String>()
                                 combined.filter { section ->
@@ -400,20 +479,21 @@ class HomeViewModel(
 
                     val speedDialSections =
                         BlockedContent
-                            .filterSections(authenticatedSpeedDialSectionsDeferred.await())
-                            .ifEmpty { homeSections }
+                            .filterSections(rawSpeedDialSections.withLocalSongMetadata(localSongMetadata))
                             .withoutNonMusicalVideos()
+                    Logger.d(
+                        HOME_LOG_TAG,
+                        "metadata merge localSongs=${localSongMetadata.size} homeSections=${homeSections.size} " +
+                            "speedDialSections=${speedDialSections.size}",
+                    )
                     val speedDialApiQuickPicks = findSectionSongs(speedDialSections, "FEmusic_quickpicks")
-                    val speedDialApiSongs = speedDialSections.flatMap { it.items.filterIsInstance<SongItem>() }
                     val speedDialApiItems = speedDialSections.flatMap { it.items }
 
                     val speedDialRecommendations =
                         speedDialRecommendations(
                             apiQuickPicks = speedDialApiQuickPicks,
-                            allApiSongs = speedDialApiSongs,
-                            keepListening = if (isFiltered) emptyList() else localKeepListening,
-                            quickPicks = if (isFiltered) emptyList() else localQuickPicks,
                             allApiItems = speedDialApiItems,
+                            localFallback = if (isFiltered) emptyList() else localKeepListening + localQuickPicks,
                         )
                     val speedDialItems =
                         buildSpeedDialItems(
@@ -421,9 +501,10 @@ class HomeViewModel(
                             recommendations = speedDialRecommendations,
                         )
                     if (generation != contentLoadGeneration) return@launch
-                    speedDialRecommendationItems = speedDialRecommendations
+                    if (!isFiltered) speedDialRecommendationItems = speedDialRecommendations
 
                     val (lastFmArtistMatches, lastFmObsession) = lastFmDeferred.await()
+                    if (generation != contentLoadGeneration) return@launch
 
                     _uiState.update { state ->
                         state.copy(
@@ -519,7 +600,11 @@ class HomeViewModel(
                     val (newSections, nextContinuation) = GlobalYouTubeRepository.instance.getHomeSectionsContinuation(continuation)
                     if (generation != contentLoadGeneration || _uiState.value.continuation != continuation) return@launch
                     val filteredNewSections = BlockedContent.filterSections(newSections)
-                    _uiState.update { state -> state.withMergedSections(filteredNewSections, nextContinuation) }
+                    val pageMetadata = loadLocalSongMetadata(filteredNewSections)
+                    if (generation != contentLoadGeneration || _uiState.value.continuation != continuation) return@launch
+                    val hydratedNewSections =
+                        BlockedContent.filterSections(filteredNewSections.withLocalSongMetadata(pageMetadata))
+                    _uiState.update { state -> state.withMergedSections(hydratedNewSections, nextContinuation) }
                 } catch (error: CancellationException) {
                     throw error
                 } catch (_: Exception) {
@@ -554,7 +639,11 @@ class HomeViewModel(
                         GlobalYouTubeRepository.instance.getHomeSectionsContinuation(continuation)
                     if (generation != contentLoadGeneration || _uiState.value.continuation != continuation) return@launch
                     val filteredNewSections = BlockedContent.filterSections(newSections)
-                    _uiState.update { state -> state.withMergedSections(filteredNewSections, nextContinuation) }
+                    val pageMetadata = loadLocalSongMetadata(filteredNewSections)
+                    if (generation != contentLoadGeneration || _uiState.value.continuation != continuation) return@launch
+                    val hydratedNewSections =
+                        BlockedContent.filterSections(filteredNewSections.withLocalSongMetadata(pageMetadata))
+                    _uiState.update { state -> state.withMergedSections(hydratedNewSections, nextContinuation) }
                     cacheAllContentState()
                 } catch (error: CancellationException) {
                     throw error
@@ -625,15 +714,46 @@ class HomeViewModel(
         paginationInProgress = false
     }
 
+    private suspend fun loadLocalSongMetadata(
+        sections: List<HomeSection>,
+        fallbackSongs: List<SongItem> = emptyList(),
+    ): Map<String, SongItem> {
+        val sectionSongIds =
+            sections
+                .flatMap(HomeSection::items)
+                .filterIsInstance<SongItem>()
+                .map(SongItem::id)
+                .filter(String::isNotBlank)
+                .distinct()
+        val storedSongs = database.dao().getSongsByIds(sectionSongIds).map(Song::toSongItem)
+        Logger.d(
+            HOME_LOG_TAG,
+            "metadata lookup sectionSongs=${sectionSongIds.size} stored=${storedSongs.size} " +
+                "fallback=${fallbackSongs.size}",
+        )
+        return (fallbackSongs + storedSongs).associateBy(SongItem::id)
+    }
+
+    private fun List<YTItem>.withSongMetadata(localSongs: Map<String, SongItem>): List<YTItem> =
+        map { item -> if (item is SongItem) item.withFallbackMetadata(localSongs[item.id]) else item }
+
     private fun List<HomeSection>.withLocalSongMetadata(localSongs: Map<String, SongItem>): List<HomeSection> =
-        map { section ->
-            section.copy(
-                items =
-                    section.items.map { item ->
-                        if (item is SongItem) item.withLocalLibraryMetadata(localSongs[item.id]) else item
-                    },
-            )
-        }
+        map { section -> section.copy(items = section.items.withSongMetadata(localSongs)) }
+
+    private fun HomeUiState.withLocalSongMetadata(localSongs: Map<String, SongItem>): HomeUiState =
+        copy(
+            data = data?.withLocalSongMetadata(localSongs),
+            trending = trending.map { it.withFallbackMetadata(localSongs[it.id]) },
+            quickPicks = quickPicks.map { it.withFallbackMetadata(localSongs[it.id]) },
+            keepListening = keepListening.map { it.withFallbackMetadata(localSongs[it.id]) },
+            forgottenFavorites = forgottenFavorites.map { it.withFallbackMetadata(localSongs[it.id]) },
+            speedDialItems = speedDialItems.withSongMetadata(localSongs),
+            similarRecommendations =
+                similarRecommendations.map { recommendation ->
+                    recommendation.copy(items = recommendation.items.withSongMetadata(localSongs))
+                },
+            sections = sections.withLocalSongMetadata(localSongs),
+        )
 
     private fun List<HomeSection>.withoutNonMusicalVideos(): List<HomeSection> =
         mapNotNull { section ->
@@ -767,13 +887,12 @@ class HomeViewModel(
     private fun restoreAllContent() {
         contentLoadGeneration++
         cancelPagination()
-        chipLoadJob?.cancel()
-        chipLoadJob = null
+        loadJob?.cancel()
         val locale = GlobalYouTube.innerTube.locale
         val currentSignature = "${locale.hl}:${locale.gl}"
         val cached = cachedAllContent?.takeIf { lastKnownLocaleSignature == currentSignature }
         if (cached != null) {
-            _uiState.value =
+            val restored =
                 cached.copy(
                     selectedChip = null,
                     isLoading = false,
@@ -782,6 +901,8 @@ class HomeViewModel(
                     isLoadingMore = false,
                     error = null,
                 )
+            speedDialRecommendationItems = restored.speedDialUnpinnedItems()
+            _uiState.value = restored
             saveLastHomePage(_uiState.value)
         } else {
             cachedAllContent = null
@@ -811,7 +932,10 @@ class HomeViewModel(
         }
 
         _uiState.update { it.copy(selectedChip = chip, isContentLoading = true, error = null) }
-        loadHomeWithParams(chip)
+        loadHomeData(
+            params = chip.params,
+            browseId = chip.browseId ?: "FEmusic_home",
+        )
     }
 
     fun setFilter(filter: String?) {
@@ -819,6 +943,7 @@ class HomeViewModel(
     }
 
     fun pinSpeedDialItem(item: YTItem) {
+        latestSpeedDialItemMetadata += item.id to item
         scope.launch {
             database.speedDialDao().pin(SpeedDialItem.fromYTItem(item))
         }
@@ -840,142 +965,6 @@ class HomeViewModel(
         Settings.shared.speedDialSurprisePinned = pinned
         _uiState.update { it.copy(speedDialSurprisePinned = pinned) }
         cachedAllContent = cachedAllContent?.copy(speedDialSurprisePinned = pinned)
-    }
-
-    private fun loadHomeWithParams(chip: Chip) {
-        val generation = ++contentLoadGeneration
-        cancelPagination()
-        chipLoadJob?.cancel()
-        chipLoadJob =
-            scope.launch {
-                _uiState.update { it.copy(isContentLoading = true, error = null, isLoadingMore = false) }
-                try {
-                    val homePageData =
-                        GlobalYouTubeRepository.instance.getHomePageData(
-                            params = chip.params,
-                            browseId = chip.browseId ?: "FEmusic_home",
-                        )
-                    val sections = BlockedContent.filterSections(homePageData.sections).withoutNonMusicalVideos()
-                    val speedDialSections =
-                        BlockedContent
-                            .filterSections(
-                                authenticatedSpeedDialSections(
-                                    params = chip.params,
-                                    browseId = chip.browseId ?: "FEmusic_home",
-                                ),
-                            ).withoutNonMusicalVideos()
-                            .ifEmpty { sections }
-
-                    // Fetch local data for personalized sections
-                    val localQuickPicks =
-                        BlockedContent.filterSongs(
-                            database
-                                .dao()
-                                .quickPicks()
-                                .first()
-                                .map { it.toSongItem() },
-                        )
-                    val localForgottenFavorites =
-                        BlockedContent.filterSongs(
-                            database
-                                .dao()
-                                .forgottenFavorites()
-                                .first()
-                                .map { it.toSongItem() },
-                        )
-                    val localKeepListening =
-                        BlockedContent.filterSongs(
-                            database
-                                .dao()
-                                .mostPlayedSongs(
-                                    fromTimeStamp = getCurrentTimeMillis() - 86400000L * 30L,
-                                    limit = 100,
-                                ).first()
-                                .map { it.toSongItem() },
-                        )
-                    initialSpeedDialPins.await()
-                    val localSpeedDial = latestSpeedDialPins
-
-                    // Prefer YouTube Music's personalized sections; local heuristics are a fallback only.
-                    val apiQuickPicks = findSectionSongs(sections, "FEmusic_quickpicks")
-                    val apiKeepListening = findSectionSongs(sections, "FEmusic_listen_again")
-                    val apiForgottenFavorites = findSectionSongs(sections, "FEmusic_forgotten_favorites")
-
-                    val quickPicks = personalizedSection(apiQuickPicks, localQuickPicks, isFiltered = true)
-                    val keepListening = personalizedSection(apiKeepListening, localKeepListening, isFiltered = true)
-                    val forgottenFavorites = personalizedSection(apiForgottenFavorites, localForgottenFavorites, isFiltered = true)
-
-                    val allApiSongs = speedDialSections.flatMap { it.items.filterIsInstance<SongItem>() }
-                    val allApiItems = speedDialSections.flatMap { it.items }
-
-                    val speedDialRecommendations =
-                        speedDialRecommendations(
-                            apiQuickPicks = findSectionSongs(speedDialSections, "FEmusic_quickpicks"),
-                            allApiSongs = allApiSongs,
-                            keepListening = emptyList(),
-                            quickPicks = emptyList(),
-                            allApiItems = allApiItems,
-                        )
-                    val speedDialItems =
-                        buildSpeedDialItems(
-                            pinned = emptyList(),
-                            recommendations = speedDialRecommendations,
-                        )
-                    if (generation != contentLoadGeneration) return@launch
-                    speedDialRecommendationItems = speedDialRecommendations
-
-                    _uiState.update { state ->
-                        state.copy(
-                            data = sections,
-                            isLoading = false,
-                            isContentLoading = false,
-                            isRefreshing = false,
-                            isLoadingMore = false,
-                            chips = homePageData.chips,
-                            continuation = homePageData.continuation,
-                            trending =
-                                findSectionsByBrowseId(sections, "FEmusic_charts")
-                                    .flatMap { it.items.filterIsInstance<SongItem>() },
-                            albumCharts =
-                                findSectionsByBrowseId(sections, "FEmusic_charts")
-                                    .flatMap { it.items.filterIsInstance<AlbumItem>() }
-                                    .distinctBy { it.id },
-                            quickPicks = quickPicks,
-                            newReleases = newReleasesFrom(sections),
-                            keepListening = keepListening,
-                            forgottenFavorites = forgottenFavorites,
-                            speedDialItems = speedDialItems,
-                            speedDialPinnedIds = emptyList(),
-                            communityPlaylist = emptyList(),
-                            moodsAndGenres = findMoodsAndGenresByBrowseId(sections),
-                            podcasts =
-                                findSectionsByBrowseId(sections, "FEmusic_immersive")
-                                    .flatMap { it.items.filterIsInstance<PodcastItem>() },
-                            similarRecommendations = findSimilarRecommendations(sections),
-                            recapPlaylists =
-                                findSectionsByBrowseId(sections, "FEmusic_listening_review")
-                                    .flatMap { it.items.filterIsInstance<PlaylistItem>() },
-                            sections = uncategorizedHomeSections(sections),
-                            recentlyPlayed = emptyList(),
-                            userPlaylists = state.userPlaylists,
-                        )
-                    }
-                    saveLastHomePage(_uiState.value)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    if (generation != contentLoadGeneration) return@launch
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            isRefreshing = false,
-                            isContentLoading = false,
-                            isLoadingMore = false,
-                            error = e.message,
-                        )
-                    }
-                }
-            }
     }
 
     private fun loadLastHomePage(): HomeUiState? {
@@ -1079,7 +1068,11 @@ class HomeViewModel(
         recommendations: List<YTItem>,
     ): List<YTItem> =
         mergeSpeedDialItems(
-            pinned = pinned.map { it.toYTItem() }.filterNot(BlockedContent::isBlocked),
+            pinned =
+                enrichSpeedDialPins(
+                    pinned = pinned.map { it.toYTItem() },
+                    metadata = latestSpeedDialItemMetadata,
+                ).filterNot(BlockedContent::isBlocked),
             recommendations = recommendations,
         )
 

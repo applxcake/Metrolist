@@ -54,4 +54,20 @@ class SpeedDialItemTest {
 
         assertEquals(original.artists, restored.artists)
     }
+
+    @Test
+    fun historyPlaceholderArtistIdsAreNotRestored() {
+        val original =
+            SongItem(
+                id = "song",
+                title = "Song",
+                thumbnail = null,
+                artists = listOf(ArtistTiny("unknown", "Artist"), ArtistTiny("LH:song:1", "Guest")),
+                album = null,
+            )
+
+        val restored = SpeedDialItem.fromYTItem(original).toYTItem() as SongItem
+
+        assertEquals(listOf(null, null), restored.artists.map { it.id })
+    }
 }
