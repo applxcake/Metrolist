@@ -1,5 +1,6 @@
 package com.metrolist.shared.playback.ffmpeg
 
+import com.metrolist.innertubex.cipher.YouTubeCipherService
 import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.innertubex.models.response.PlayerResponse
 import com.metrolist.innertubex.sabr.ExperimentalSabrApi
@@ -39,6 +40,7 @@ class LiveDesktopSabrPlaybackTest {
                         .streams
                         .first()
                 val videoId = System.getProperty("sabrVideoId").orEmpty().ifBlank { stream.videoId }
+                val playerConfig = LiveInnerTubeSuite.fetchPlayerConfig(httpClient, innerTube, videoId)
                 val response =
                     innerTube
                         .player(
@@ -55,7 +57,18 @@ class LiveDesktopSabrPlaybackTest {
                         .filter(PlayerResponse.StreamingData.Format::isAudio)
                         .maxByOrNull(PlayerResponse.StreamingData.Format::bitrate)
                         ?: error("visionOS SABR response has no audio format")
-                val bootstrap = response.toSabrBootstrap(YouTubeClient.VISIONOS_SABR, audioFormat, poToken = null)
+                val rawSabrUrl = response.streamingData?.serverAbrStreamingUrl ?: error("visionOS SABR response has no endpoint")
+                val solvedSabrUrl =
+                    YouTubeCipherService(httpClient)
+                        .processFormats(
+                            playerUrl = playerConfig.playerUrl,
+                            formats = listOf(audioFormat.copy(url = rawSabrUrl, signatureCipher = null, cipher = null)),
+                        ).single()
+                        .url ?: error("visionOS SABR endpoint n parameter was not solved")
+                val bootstrap =
+                    response
+                        .toSabrBootstrap(YouTubeClient.VISIONOS_SABR, audioFormat, poToken = null)
+                        .copy(serverAbrStreamingUrl = solvedSabrUrl)
                 val contentLength = bootstrap.contentLengthBytes ?: error("visionOS SABR response has no content length")
                 val input =
                     SabrInputStream(

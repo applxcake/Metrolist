@@ -125,6 +125,11 @@ internal fun shouldPreloadNextTrack(
     nextVideoId: String?,
 ): Boolean = playbackPositionMs >= NEXT_TRACK_PRELOAD_DELAY_MS && nextVideoId != null
 
+internal suspend fun <T> cachedAudioResource(
+    wantVideo: Boolean,
+    load: suspend () -> T?,
+): T? = if (wantVideo) null else load()
+
 internal fun androidVideoMaxHeight(
     quality: MusicVideoQuality,
     resolvedMaxHeight: Int?,
@@ -164,6 +169,7 @@ class MusicService :
     private val binder = MusicBinder()
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val streamResolver: StreamResolver by inject()
+    private val audioCacheManager: AudioCacheManager by inject()
     private val musicVideoResolver: MusicVideoResolver by inject()
     private val database: MusicDatabase by inject()
     private val historyRepository: PlayHistoryRepository by inject()
@@ -1708,6 +1714,8 @@ class MusicService :
         wantVideo: Boolean = song.isVideoSong,
     ): PlaybackFetchResult =
         withContext(Dispatchers.IO) {
+            cachedAudioResource(wantVideo) { audioCacheManager.getCachedPlaybackResource(song.id) }
+                ?.let { return@withContext PlaybackFetchResult(resource = it) }
             val hints = song.toAndroidContentHints(wantVideo = wantVideo)
             Timber.tag(MUSIC_VIDEO_TAG).d(
                 "resource resolve start videoId=%s wantVideo=%s songIsVideo=%s quality=%s maxVideoHeight=%s",

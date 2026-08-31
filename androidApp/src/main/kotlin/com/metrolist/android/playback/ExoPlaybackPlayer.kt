@@ -51,6 +51,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,6 +76,13 @@ private const val MUSIC_VIDEO_TAG = "MusicVideo"
 private const val RESTART_CURRENT_ITEM_THRESHOLD_MS = 5_000L
 private const val SWITCH_READY_BUFFER_MS = 1_000L
 private const val SWITCH_RETARGET_THRESHOLD_MS = 2_000L
+
+internal fun queuePlaybackRequestFlow() =
+    MutableSharedFlow<QueuePlaybackRequest>(
+        replay = 1,
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
 
 internal fun shouldRestartCurrentItem(
     playbackPositionMs: Long,
@@ -158,7 +166,7 @@ class ExoPlaybackPlayer(
     private val _duration = MutableStateFlow(0L)
     private val _currentPlaybackResource = MutableStateFlow<PlaybackResource?>(null)
     private val _loadError = MutableStateFlow<String?>(null)
-    private val queuePlaybackRequestsState = MutableSharedFlow<QueuePlaybackRequest>(replay = 1, extraBufferCapacity = 1)
+    private val queuePlaybackRequestsState = queuePlaybackRequestFlow()
     private val onEOFPlaybackInstanceState = MutableSharedFlow<Long>(extraBufferCapacity = 1)
     private val streamFailureState = MutableSharedFlow<PlaybackFailure>(extraBufferCapacity = 1)
     override val currentSong: StateFlow<SongItem?> = _currentSong.asStateFlow()

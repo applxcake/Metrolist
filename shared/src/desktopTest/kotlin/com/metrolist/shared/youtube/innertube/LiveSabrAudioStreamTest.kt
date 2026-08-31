@@ -172,12 +172,25 @@ class LiveSabrAudioStreamTest {
                                 .filter(PlayerResponse.StreamingData.Format::isAudio)
                                 .maxByOrNull(PlayerResponse.StreamingData.Format::bitrate)
                                 ?: error("SABR response has no audio format")
+                        val rawSabrUrl = response.streamingData?.serverAbrStreamingUrl ?: error("SABR response has no endpoint")
+                        val solvedSabrUrl =
+                            YouTubeCipherService(httpClient)
+                                .processFormats(
+                                    playerUrl = playerConfig.playerUrl,
+                                    formats = listOf(audioFormat.copy(url = rawSabrUrl, signatureCipher = null, cipher = null)),
+                                ).single()
+                                .url ?: error("SABR endpoint n parameter was not solved")
                         val bootstrap =
                             response.toSabrBootstrap(
-                                case.client,
-                                audioFormat,
-                                manifest.poTokens.gvs.binding
-                                    ?.let { clientPoToken?.tokenFor(it) },
+                                clientId = case.client.clientId.toInt(),
+                                clientVersion = case.client.clientVersion,
+                                audioFormat = audioFormat,
+                                poToken =
+                                    manifest.poTokens.gvs.binding
+                                        ?.let { clientPoToken?.tokenFor(it) },
+                                requestUserAgent = case.client.userAgent,
+                                requestOrigin = sabrRequestOrigin(case.client.clientName),
+                                serverAbrStreamingUrlOverride = solvedSabrUrl,
                             )
                         var byteCount = 0
                         var firstChunk: ByteArray? = null
