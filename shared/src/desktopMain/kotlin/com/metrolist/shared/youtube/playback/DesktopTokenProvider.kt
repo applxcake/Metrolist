@@ -201,14 +201,12 @@ class DesktopTokenProvider internal constructor(
                 val startTime = System.currentTimeMillis()
                 if (endpoint.managed && pageBoundRuntime?.available == true) return@withLock
                 if (!ensureServerRunning()) return@withLock
-                if (isServerRunning()) {
-                    try {
-                        requestToken("prewarm")
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                        // Playback will report a concrete token error if the best-effort prewarm did not recover.
-                    }
+                try {
+                    requestToken("prewarm")
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // Playback will report a concrete token error if the best-effort prewarm did not recover.
                 }
                 YtLogger.d(
                     TAG,
@@ -277,9 +275,14 @@ class DesktopTokenProvider internal constructor(
         return startServer()
     }
 
-    private fun isServerRunning(): Boolean =
+    private suspend fun isServerRunning(): Boolean =
         try {
-            java.net.Socket(endpoint.host, endpoint.port).use { it.isConnected }
+            sidecarClient.prepareGet("${endpoint.baseUrl}/ping").execute { response ->
+                response.bodyAsChannel().cancel(null)
+                response.status.isSuccess()
+            }
+        } catch (error: CancellationException) {
+            throw error
         } catch (_: Exception) {
             false
         }

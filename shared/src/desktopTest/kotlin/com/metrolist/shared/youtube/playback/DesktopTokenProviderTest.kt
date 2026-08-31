@@ -7,8 +7,10 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
+import java.util.Collections
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -42,6 +44,45 @@ class DesktopTokenProviderTest {
             endpoint.providerKinds(setOf(PoTokenProviderKind.WEBPAGE_ATTESTATION)),
         )
     }
+
+    @Test
+    fun providerReadinessUsesHttpPing() =
+        runBlocking {
+            val paths = Collections.synchronizedList(mutableListOf<String>())
+            val engine =
+                MockEngine { request ->
+                    paths += request.url.encodedPath
+                    when (request.url.encodedPath) {
+                        "/ping" -> {
+                            respond("pong", HttpStatusCode.OK)
+                        }
+
+                        "/get_pot" -> {
+                            val body = (request.body as TextContent).text
+                            val binding = if ("visitor" in body) "visitor" else "video"
+                            respond("""{"poToken":"token-$binding","contentBinding":"$binding"}""")
+                        }
+
+                        else -> {
+                            error("Unexpected sidecar path ${request.url.encodedPath}")
+                        }
+                    }
+                }
+            val provider =
+                DesktopTokenProvider(
+                    client = HttpClient(engine),
+                    providerUrl = "http://127.0.0.1:65534",
+                    externalProviderKinds = setOf(PoTokenProviderKind.WEB_BOTGUARD),
+                )
+
+            val tokens = requireNotNull(provider.getPoToken("video", "visitor", null))
+
+            assertEquals("token-visitor", tokens.playerRequestToken)
+            assertEquals("token-video", tokens.streamingDataToken)
+            assertEquals("/ping", paths.first())
+            assertEquals(2, paths.count { it == "/get_pot" })
+            provider.close()
+        }
 
     @Test
     fun managedProviderCannotClaimExternalAttestationCapabilities() {
