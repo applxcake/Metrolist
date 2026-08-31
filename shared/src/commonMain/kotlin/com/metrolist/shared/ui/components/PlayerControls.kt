@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
@@ -45,12 +46,14 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.copied
 import com.metrolist.shared.generated.resources.link_copied_to_clipboard
+import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.delay
@@ -80,6 +83,7 @@ fun PlayerPrimaryControls(
     onSkipNext: () -> Unit,
     modifier: Modifier = Modifier,
     buttonHeight: Dp = 96.dp,
+    sideButtonHeight: Dp? = null,
     showLabels: Boolean = true,
     sideButtonContainerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     sideButtonContentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -103,11 +107,11 @@ fun PlayerPrimaryControls(
         targetValue =
             (
                 if (isPlayPausePressed) {
-                    if (showLabels) 2.2f else 1.4f
+                    2.2f
                 } else if (isPrevPressed || isNextPressed) {
-                    if (showLabels) 1.3f else 0.8f
+                    1.3f
                 } else {
-                    if (showLabels) 1.9f else 1.2f
+                    1.9f
                 }
             ) * compactFactor,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
@@ -143,28 +147,19 @@ fun PlayerPrimaryControls(
     )
 
     val effectiveButtonHeight = buttonHeight
+    val effectiveSideButtonHeight = sideButtonHeight ?: buttonHeight
     val isCompact = effectiveButtonHeight < 52.dp
     val minPlayWidth =
-        if (showLabels) {
-            if (effectiveButtonHeight < 40.dp) {
-                44.dp
-            } else if (effectiveButtonHeight < 48.dp) {
-                80.dp
-            } else if (isCompact) {
-                100.dp
-            } else {
-                160.dp
-            }
+        if (effectiveButtonHeight < 40.dp) {
+            44.dp
+        } else if (effectiveButtonHeight < 48.dp) {
+            80.dp
+        } else if (isCompact) {
+            100.dp
         } else {
-            if (effectiveButtonHeight < 40.dp) {
-                44.dp
-            } else if (effectiveButtonHeight < 48.dp) {
-                64.dp
-            } else {
-                80.dp
-            }
+            160.dp
         }
-    val sideShape = if (isCompact) RoundedCornerShape(24.dp) else RoundedCornerShape(48.dp)
+    val sideShape = RoundedCornerShape(effectiveSideButtonHeight / 2)
     val playShape =
         if (useRoundedRect) {
             RoundedCornerShape(16.dp)
@@ -192,7 +187,7 @@ fun PlayerPrimaryControls(
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
             modifier =
                 Modifier
-                    .height(effectiveButtonHeight)
+                    .height(effectiveSideButtonHeight)
                     .weight(backButtonWeight),
         ) {
             Icon(MetrolistIcons.Rounded.SkipPrevious, previousText, modifier = Modifier.size(iconSize))
@@ -245,10 +240,12 @@ fun PlayerPrimaryControls(
                         style = if (isCompact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
+
         Spacer(Modifier.width(if (isCompact) 6.dp else 8.dp))
 
         FilledTonalButton(
@@ -263,7 +260,7 @@ fun PlayerPrimaryControls(
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
             modifier =
                 Modifier
-                    .height(effectiveButtonHeight)
+                    .height(effectiveSideButtonHeight)
                     .weight(nextButtonWeight),
         ) {
             Icon(MetrolistIcons.Rounded.SkipNext, nextText, modifier = Modifier.size(iconSize))
@@ -280,6 +277,8 @@ fun PlayerLikeShareButtons(
     groupHeight: Dp = 36.dp,
     buttonWidth: Dp = groupHeight,
     iconSize: Dp = 18.dp,
+    onMoreClick: (() -> Unit)? = null,
+    isMoreActive: Boolean = false,
 ) {
     var isCopied by remember { mutableStateOf(false) }
     var copyJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
@@ -291,6 +290,7 @@ fun PlayerLikeShareButtons(
     val linkCopiedDesc = stringResource(Res.string.link_copied_to_clipboard)
     val shareDesc = stringResource(Res.string.share)
     val likeDesc = stringResource(Res.string.action_like)
+    val moreDesc = stringResource(Res.string.more_options)
 
     val handleShareClick = {
         onShareClick()
@@ -303,99 +303,138 @@ fun PlayerLikeShareButtons(
             }
     }
 
-    ButtonGroup(
-        overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
-        expandedRatio = 1f,
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        verticalAlignment = Alignment.CenterVertically,
+    val buttonColors =
+        ToggleButtonDefaults.tonalToggleButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+
+    Row(
         modifier = modifier.height(groupHeight),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        customItem(
-            buttonGroupContent = {
-                ToggleButton(
-                    checked = isCopied,
-                    onCheckedChange = { handleShareClick() },
-                    shapes =
-                        ButtonGroupDefaults.connectedLeadingButtonShapes(
-                            checkedShape = ButtonGroupDefaults.connectedLeadingButtonShape,
-                        ),
-                    contentPadding = PaddingValues(0.dp),
-                    colors = ToggleButtonDefaults.tonalToggleButtonColors(),
-                    interactionSource = shareInteractionSource,
-                    modifier =
-                        Modifier
-                            .size(width = buttonWidth, height = groupHeight)
-                            .clearAndSetSemantics {
-                                contentDescription = if (isCopied) linkCopiedDesc else shareDesc
-                                role = Role.Button
-                                onClick {
-                                    handleShareClick()
-                                    true
-                                }
-                            },
-                ) {
-                    Icon(
-                        if (isCopied) MetrolistIcons.Default.Check else MetrolistIcons.Outlined.Share,
-                        contentDescription = null,
-                        modifier = Modifier.size(iconSize),
-                    )
-                }
-            },
-            menuContent = { menuState ->
-                DropdownMenuItem(
-                    leadingIcon = {
+        ButtonGroup(
+            overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
+            expandedRatio = 1f,
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.height(groupHeight),
+        ) {
+            customItem(
+                buttonGroupContent = {
+                    ToggleButton(
+                        checked = isCopied,
+                        onCheckedChange = { handleShareClick() },
+                        shapes =
+                            ButtonGroupDefaults.connectedLeadingButtonShapes(
+                                checkedShape = ButtonGroupDefaults.connectedLeadingButtonShape,
+                            ),
+                        contentPadding = PaddingValues(0.dp),
+                        colors = buttonColors,
+                        interactionSource = shareInteractionSource,
+                        modifier =
+                            Modifier
+                                .size(width = buttonWidth, height = groupHeight)
+                                .clearAndSetSemantics {
+                                    contentDescription = if (isCopied) linkCopiedDesc else shareDesc
+                                    role = Role.Button
+                                    onClick {
+                                        handleShareClick()
+                                        true
+                                    }
+                                },
+                    ) {
                         Icon(
                             if (isCopied) MetrolistIcons.Default.Check else MetrolistIcons.Outlined.Share,
                             contentDescription = null,
+                            modifier = Modifier.size(iconSize),
                         )
-                    },
-                    text = { Text(if (isCopied) stringResource(Res.string.copied) else stringResource(Res.string.share)) },
-                    onClick = {
-                        handleShareClick()
-                        menuState.dismiss()
-                    },
-                )
-            },
-        )
-        customItem(
-            buttonGroupContent = {
-                ToggleButton(
-                    checked = isLiked,
-                    onCheckedChange = { onLikeClick() },
-                    shapes =
-                        ButtonGroupDefaults.connectedTrailingButtonShapes(
-                            checkedShape = ButtonGroupDefaults.connectedTrailingButtonShape,
-                        ),
-                    contentPadding = PaddingValues(0.dp),
-                    colors = ToggleButtonDefaults.tonalToggleButtonColors(),
-                    interactionSource = likeInteractionSource,
-                    modifier =
-                        Modifier
-                            .size(width = buttonWidth, height = groupHeight)
-                            .semantics { contentDescription = likeDesc },
-                ) {
-                    Icon(
-                        if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                        contentDescription = null,
-                        modifier = Modifier.size(iconSize),
+                    }
+                },
+                menuContent = { menuState ->
+                    DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(
+                                if (isCopied) MetrolistIcons.Default.Check else MetrolistIcons.Outlined.Share,
+                                contentDescription = null,
+                            )
+                        },
+                        text = { Text(if (isCopied) stringResource(Res.string.copied) else stringResource(Res.string.share)) },
+                        onClick = {
+                            handleShareClick()
+                            menuState.dismiss()
+                        },
                     )
-                }
-            },
-            menuContent = { menuState ->
-                DropdownMenuItem(
-                    leadingIcon = {
+                },
+            )
+            customItem(
+                buttonGroupContent = {
+                    ToggleButton(
+                        checked = isLiked,
+                        onCheckedChange = { onLikeClick() },
+                        shapes =
+                            ButtonGroupDefaults.connectedTrailingButtonShapes(
+                                checkedShape = ButtonGroupDefaults.connectedTrailingButtonShape,
+                            ),
+                        contentPadding = PaddingValues(0.dp),
+                        colors = buttonColors,
+                        interactionSource = likeInteractionSource,
+                        modifier =
+                            Modifier
+                                .size(width = buttonWidth, height = groupHeight)
+                                .semantics { contentDescription = likeDesc },
+                    ) {
                         Icon(
                             if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
                             contentDescription = null,
+                            modifier = Modifier.size(iconSize),
                         )
-                    },
-                    text = { Text(stringResource(Res.string.action_like)) },
-                    onClick = {
-                        onLikeClick()
-                        menuState.dismiss()
-                    },
+                    }
+                },
+                menuContent = { menuState ->
+                    DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(
+                                if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                                contentDescription = null,
+                            )
+                        },
+                        text = { Text(stringResource(Res.string.action_like)) },
+                        onClick = {
+                            onLikeClick()
+                            menuState.dismiss()
+                        },
+                    )
+                },
+            )
+        }
+
+        if (onMoreClick != null) {
+            Spacer(Modifier.width(8.dp))
+            ToggleButton(
+                checked = isMoreActive,
+                onCheckedChange = { onMoreClick() },
+                shapes =
+                    ButtonGroupDefaults.connectedLeadingButtonShapes(
+                        shape = CircleShape,
+                        pressedShape = CircleShape,
+                        checkedShape = CircleShape,
+                    ),
+                contentPadding = PaddingValues(0.dp),
+                colors = buttonColors,
+                modifier =
+                    Modifier
+                        .size(buttonWidth, groupHeight)
+                        .semantics { contentDescription = moreDesc },
+            ) {
+                Icon(
+                    MetrolistIcons.Default.MoreVert,
+                    contentDescription = null,
+                    modifier = Modifier.size(iconSize),
                 )
-            },
-        )
+            }
+        }
     }
 }

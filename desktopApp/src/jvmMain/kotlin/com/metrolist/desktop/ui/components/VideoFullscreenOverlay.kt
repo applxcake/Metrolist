@@ -3,6 +3,7 @@
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -38,8 +39,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -90,6 +93,7 @@ import com.metrolist.shared.generated.resources.local
 import com.metrolist.shared.generated.resources.lyrics
 import com.metrolist.shared.generated.resources.lyrics_auto_scroll_btn
 import com.metrolist.shared.generated.resources.lyrics_provided_by
+import com.metrolist.shared.generated.resources.more
 import com.metrolist.shared.generated.resources.no_lyrics_for_this_track
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
@@ -105,8 +109,10 @@ import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsView
+import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.CursorDropdownMenu
+import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -134,219 +140,119 @@ fun VideoFullscreenOverlay(
             contentAlignment = Alignment.Center,
         ) {
             val availableWidth = maxWidth
+            val widthClass = currentWindowAdaptiveInfoV2().windowSizeClass.minWidthDp
+            val preferredWidth =
+                if (widthClass < 600) {
+                    320.dp
+                } else if (widthClass < 840) {
+                    360.dp
+                } else {
+                    420.dp
+                }
 
-            Row(modifier = Modifier.fillMaxSize()) {
+            val maxSingleDrawerWidth = minOf(preferredWidth, (availableWidth - 260.dp).coerceAtLeast(260.dp))
+            val maxDualDrawerWidth = minOf(preferredWidth, ((availableWidth - 200.dp) / 2).coerceIn(220.dp, preferredWidth))
+
+            val queueDrawerWidth =
+                if (showLyrics) {
+                    maxDualDrawerWidth
+                } else {
+                    maxSingleDrawerWidth
+                }
+            val animatedQueueWidth by animateDpAsState(
+                targetValue = queueDrawerWidth,
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+                label = "queueWidth",
+            )
+
+            val lyricsDrawerWidth =
+                if (showQueue) {
+                    maxDualDrawerWidth
+                } else {
+                    maxSingleDrawerWidth
+                }
+            val animatedLyricsWidth by animateDpAsState(
+                targetValue = lyricsDrawerWidth,
+                animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
+                label = "lyricsWidth",
+            )
+
+            val totalActiveDrawerWidth =
+                (if (showQueue) queueDrawerWidth else 0.dp) +
+                    (if (showLyrics) lyricsDrawerWidth else 0.dp)
+            val isOverlayMode =
+                availableWidth < 760.dp || (availableWidth - totalActiveDrawerWidth) < 480.dp
+
+            val targetVideoEndPadding = if (isOverlayMode) 0.dp else totalActiveDrawerWidth
+            val animatedVideoEndPadding by animateDpAsState(
+                targetValue = targetVideoEndPadding,
+                animationSpec = spring(dampingRatio = 0.85f, stiffness = 400f),
+                label = "videoEndPadding",
+            )
+
+            val onQueueClickAction = {
+                UiState.showVideoFullscreenQueue = !UiState.showVideoFullscreenQueue
+            }
+            val onLyricsClickAction = {
+                UiState.showVideoFullscreenLyrics = !UiState.showVideoFullscreenLyrics
+                if (UiState.showVideoFullscreenLyrics && LyricsState.currentLyricsEntries.isEmpty()) {
+                    PlayerState.currentTrack?.let(LyricsState::fetchLyrics)
+                }
+            }
+
+            Box(modifier = Modifier.fillMaxSize()) {
                 VideoPlayerArea(
                     colorScheme = colorScheme,
                     showQueue = showQueue,
-                    onQueueClick = {
-                        UiState.showVideoFullscreenQueue = !UiState.showVideoFullscreenQueue
-                        if (UiState.showVideoFullscreenQueue) UiState.showVideoFullscreenLyrics = false
-                    },
+                    onQueueClick = onQueueClickAction,
                     showLyrics = showLyrics,
-                    onLyricsClick = {
-                        UiState.showVideoFullscreenLyrics = !UiState.showVideoFullscreenLyrics
-                        if (UiState.showVideoFullscreenLyrics) {
-                            UiState.showVideoFullscreenQueue = false
-                            if (LyricsState.currentLyricsEntries.isEmpty()) {
-                                PlayerState.currentTrack?.let(LyricsState::fetchLyrics)
-                            }
-                        }
-                    },
+                    onLyricsClick = onLyricsClickAction,
                     subtitleOffset = subtitleOffset,
                     onSubtitleOffsetChange = { subtitleOffset = it },
                     toggleWindowFullscreen = toggleWindowFullscreen,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    modifier = Modifier.fillMaxSize().padding(end = animatedVideoEndPadding),
                 )
 
-                // Right-side Drawers
-                val widthClass = currentWindowAdaptiveInfoV2().windowSizeClass.minWidthDp
-                val preferredWidth =
-                    if (widthClass < 600) {
-                        320.dp
-                    } else if (widthClass < 840) {
-                        360.dp
-                    } else {
-                        420.dp
-                    }
-                val canShareSupportingSpace = availableWidth >= LayoutConstants.MinimumSupportingPaneWidth * 2
-
-                val queueDrawerWidth =
-                    if (availableWidth < LayoutConstants.MinimumSupportingPaneWidth) {
-                        availableWidth.coerceAtLeast(320.dp)
-                    } else {
-                        minOf(preferredWidth, if (showQueue && canShareSupportingSpace) availableWidth / 2 else availableWidth)
-                    }
-                val animatedQueueWidth by animateDpAsState(
-                    targetValue = queueDrawerWidth,
-                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
-                    label = "queueWidth",
-                )
-
-                AnimatedVisibility(
-                    visible = showQueue,
-                    modifier = Modifier.fillMaxHeight(),
-                    enter =
-                        expandHorizontally(
-                            expandFrom = Alignment.End,
-                            animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
-                        ) +
-                            slideInHorizontally(
-                                initialOffsetX = { it },
-                                animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
-                            ) + fadeIn(),
-                    exit =
-                        shrinkHorizontally(
-                            shrinkTowards = Alignment.End,
-                            animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f),
-                        ) +
-                            slideOutHorizontally(
-                                targetOffsetX = { it },
-                                animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f),
-                            ) + fadeOut(),
+                Row(
+                    modifier = Modifier.fillMaxHeight().align(Alignment.CenterEnd),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Surface(
-                        modifier = Modifier.width(animatedQueueWidth).fillMaxHeight(),
-                        shape = RectangleShape,
-                        color = colorScheme.surfaceContainer,
-                        tonalElevation = 2.dp,
-                    ) {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    stringResource(Res.string.queue),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colorScheme.onSurface,
-                                )
-                                IconButton(onClick = { UiState.showVideoFullscreenQueue = false }) {
-                                    Icon(
-                                        MetrolistIcons.Default.Close,
-                                        stringResource(Res.string.close),
-                                        tint = colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                            QueueContent(colorScheme)
-                        }
-                    }
-                }
-
-                val lyricsDrawerWidth =
-                    if (availableWidth < LayoutConstants.MinimumSupportingPaneWidth) {
-                        availableWidth.coerceAtLeast(320.dp)
-                    } else {
-                        minOf(preferredWidth, if (showLyrics && canShareSupportingSpace) availableWidth / 2 else availableWidth)
-                    }
-                val animatedLyricsWidth by animateDpAsState(
-                    targetValue = lyricsDrawerWidth,
-                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
-                    label = "lyricsWidth",
-                )
-
-                AnimatedVisibility(
-                    visible = showLyrics,
-                    modifier = Modifier.fillMaxHeight(),
-                    enter =
-                        expandHorizontally(
-                            expandFrom = Alignment.End,
-                            animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
-                        ) +
-                            slideInHorizontally(
-                                initialOffsetX = { it },
+                    AnimatedVisibility(
+                        visible = showQueue,
+                        modifier = Modifier.fillMaxHeight(),
+                        enter =
+                            expandHorizontally(
+                                expandFrom = Alignment.End,
                                 animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
-                            ) + fadeIn(),
-                    exit =
-                        shrinkHorizontally(
-                            shrinkTowards = Alignment.End,
-                            animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f),
-                        ) +
-                            slideOutHorizontally(
-                                targetOffsetX = { it },
+                            ) +
+                                slideInHorizontally(
+                                    initialOffsetX = { it },
+                                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+                                ) + fadeIn(),
+                        exit =
+                            shrinkHorizontally(
+                                shrinkTowards = Alignment.End,
                                 animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f),
-                            ) + fadeOut(),
-                ) {
-                    Surface(
-                        modifier = Modifier.width(animatedLyricsWidth).fillMaxHeight(),
-                        shape = RectangleShape,
-                        color = colorScheme.surfaceContainer,
-                        tonalElevation = 2.dp,
+                            ) +
+                                slideOutHorizontally(
+                                    targetOffsetX = { it },
+                                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 450f),
+                                ) + fadeOut(),
                     ) {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    stringResource(Res.string.lyrics),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colorScheme.onSurface,
-                                )
-                                IconButton(onClick = { UiState.showVideoFullscreenLyrics = false }) {
-                                    Icon(
-                                        MetrolistIcons.Default.Close,
-                                        stringResource(Res.string.close),
-                                        tint = colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                            val lyricsRaw = LyricsState.currentLyrics ?: ""
-                            val lyricsDoc = remember(lyricsRaw) { LyricsUtils.parseMlxDocument(lyricsRaw) }
-                            val enrichedLyrics = LyricsState.currentLyricsEntries
-                            val lyrics =
-                                remember(lyricsDoc, enrichedLyrics) {
-                                    enrichedLyrics.ifEmpty {
-                                        lyricsDoc?.lines ?: LyricsUtils.parseLyrics(lyricsRaw)
-                                    }
-                                }
-                            var isSelectionMode by remember { mutableStateOf(false) }
-                            val selectedIndices = remember { mutableStateListOf<Int>() }
-                            val durationMs =
-                                PlayerState.player.duration
-                                    .collectAsState(0L)
-                                    .value
-                            val playerPos = (PlayerState.progress * durationMs).toLong()
-                            val lyricsProvidedByFmt = stringResource(Res.string.lyrics_provided_by)
-
-                            LyricsView(
-                                noLyricsText = stringResource(Res.string.no_lyrics_for_this_track),
-                                autoScrollText = stringResource(Res.string.lyrics_auto_scroll_btn),
-                                lyricsProvidedBy = { provider -> String.format(lyricsProvidedByFmt, provider) },
-                                lyrics = lyrics,
-                                agents = lyricsDoc?.agents ?: LyricsState.currentLyricsAgents,
-                                provider =
-                                    if (isLocalLyricsProvider(LyricsState.currentLyricsProvider)) {
-                                        stringResource(Res.string.local)
-                                    } else {
-                                        LyricsState.currentLyricsProvider
-                                    },
-                                currentPosition = playerPos,
-                                timingOffsetMs = LyricsState.currentLyricsOffsetMs,
-                                isPlaying = PlayerState.isPlaying,
-                                onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.seekToPosition(pos) },
-                                isLoading = LyricsState.isLyricsLoading,
-                                onLyricsClosed = { SkiaCacheCleaner.schedulePurge() },
-                                songId = PlayerState.currentTrack?.id,
-                                isSelectionMode = isSelectionMode,
-                                selectedIndices = selectedIndices.toSet(),
-                                onToggleSelection = { idx ->
-                                    if (selectedIndices.contains(idx)) {
-                                        selectedIndices.remove(idx)
-                                        if (selectedIndices.isEmpty()) isSelectionMode = false
-                                    } else {
-                                        selectedIndices.add(idx)
-                                    }
-                                },
-                                textColor = colorScheme.onSurface,
-                            )
-                        }
+                        DesktopQueueContent(
+                            onDismiss = { UiState.showVideoFullscreenQueue = false },
+                            colorScheme = colorScheme,
+                            modifier = Modifier.width(animatedQueueWidth),
+                        )
                     }
+
+                    LyricsDrawer(
+                        drawerOpen = showLyrics,
+                        animatedDrawerWidth = animatedLyricsWidth,
+                        colorScheme = colorScheme,
+                        queueRequested = showQueue,
+                        onClose = { UiState.showVideoFullscreenLyrics = false },
+                    )
                 }
             }
         }
@@ -480,14 +386,27 @@ private fun VideoPlayerArea(
 
             // Subtitle Overlay
             if (PlayerState.isSubtitleActive && !showLyrics) {
-                val currentPosition by PlayerState.player.currentPosition.collectAsState(0L)
+                val playbackPos by PlayerState.playbackPosition.collectAsState()
+                val rawPosition =
+                    if (PlayerState.isVideoActive) {
+                        val stats = PlayerState.getVideoStats()
+                        if (stats.videoPtsMs > 0L) stats.videoPtsMs else playbackPos
+                    } else {
+                        playbackPos
+                    }
+                val smoothPosition =
+                    rememberSmoothLyricsPosition(
+                        currentPosition = rawPosition,
+                        isPlaying = PlayerState.isPlaying,
+                        songId = PlayerState.currentTrack?.id,
+                    )
                 val animatedBottomPadding by animateDpAsState(
                     targetValue = if (areControlsVisible) 220.dp else 120.dp,
                     animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
                     label = "subtitleBottomPadding",
                 )
                 SubtitleOverlay(
-                    currentPosition = currentPosition,
+                    currentPosition = smoothPosition,
                     offset = subtitleOffset,
                     onOffsetChange = onSubtitleOffsetChange,
                     bottomPadding = animatedBottomPadding,
@@ -601,9 +520,11 @@ private fun FullscreenVideoControls(
 ) {
     var isDragging by remember { mutableStateOf(false) }
     var dragProgress by remember { mutableStateOf(0f) }
+    val playerMenu = rememberCursorContextMenuState()
+    val swapControls = PlayerState.swapPlayerControls
 
     // Lampcord-style bottom gradient: fades from transparent over the video into a solid black control bar.
-    Box(
+    BoxWithConstraints(
         modifier =
             modifier
                 .fillMaxWidth()
@@ -617,6 +538,11 @@ private fun FullscreenVideoControls(
                     ),
                 ).padding(top = 48.dp),
     ) {
+        val controlsWidth = maxWidth
+        val isWideControls = controlsWidth >= 960.dp
+        val showLikeShare = isWideControls
+        val showPlayPauseLabel = isWideControls
+
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
@@ -628,8 +554,10 @@ private fun FullscreenVideoControls(
             ) {
                 val duration by PlayerState.player.duration.collectAsState(0L)
                 val currentProgress = if (isDragging) dragProgress else PlayerState.progress
+                val currentPos = (currentProgress * duration).toLong()
+
                 Text(
-                    formatDuration((currentProgress * duration).toLong()),
+                    text = formatDuration(currentPos),
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White.copy(alpha = 0.9f),
                 )
@@ -654,10 +582,9 @@ private fun FullscreenVideoControls(
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    formatDuration(duration),
+                    text = formatDuration(duration),
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White.copy(alpha = 0.9f),
-                    textAlign = TextAlign.End,
                 )
             }
 
@@ -669,115 +596,162 @@ private fun FullscreenVideoControls(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                // Left: Info
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val track = PlayerState.currentTrack
-                    if (track != null) {
-                        AsyncImage(
-                            url = track.previewThumbnailUrl,
-                            contentDescription = stringResource(Res.string.thumbnail),
-                            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f, fill = false)) {
-                            Text(
-                                track.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 30.dp),
+                val infoSection: @Composable (Modifier) -> Unit = { sectionModifier ->
+                    Row(
+                        modifier = sectionModifier,
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = if (swapControls) Arrangement.Center else Arrangement.Start,
+                    ) {
+                        val track = PlayerState.currentTrack
+                        if (track != null) {
+                            AsyncImage(
+                                url = track.previewThumbnailUrl,
+                                contentDescription = stringResource(Res.string.thumbnail),
+                                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
                             )
-                            Row(
-                                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 30.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                track.artists.forEachIndexed { idx, artist ->
-                                    Text(
-                                        artist.name,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = Color.White.copy(alpha = 0.7f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier =
-                                            Modifier.clickable(
-                                                enabled = artist.id != null,
-                                                indication = null,
-                                                interactionSource = remember { MutableInteractionSource() },
-                                            ) {
-                                                onUserInteract()
-                                                artist.id?.let {
-                                                    UiState.showVideoFullscreen = false
-                                                    PlayerState.isExpanded = false
-                                                    com.metrolist.desktop.state.ArtistState
-                                                        .fetchArtistData(it)
-                                                }
-                                            },
-                                    )
-                                    if (idx < track.artists.lastIndex) {
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp)) {
+                                Text(
+                                    track.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier =
+                                        Modifier.basicMarquee(
+                                            iterations = Int.MAX_VALUE,
+                                            initialDelayMillis = 1500,
+                                            velocity = 30.dp,
+                                        ),
+                                )
+                                Row(
+                                    modifier =
+                                        Modifier.basicMarquee(
+                                            iterations = Int.MAX_VALUE,
+                                            initialDelayMillis = 1500,
+                                            velocity = 30.dp,
+                                        ),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    track.artists.forEachIndexed { idx, artist ->
                                         Text(
-                                            ", ",
+                                            artist.name,
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = Color.White.copy(alpha = 0.7f),
                                             maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier =
+                                                Modifier.clickable(
+                                                    enabled = artist.id != null,
+                                                    indication = null,
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                ) {
+                                                    onUserInteract()
+                                                    artist.id?.let {
+                                                        UiState.showVideoFullscreen = false
+                                                        PlayerState.isExpanded = false
+                                                        com.metrolist.desktop.state.ArtistState
+                                                            .fetchArtistData(it)
+                                                    }
+                                                },
+                                        )
+                                        if (idx < track.artists.lastIndex) {
+                                            Text(
+                                                ", ",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = Color.White.copy(alpha = 0.7f),
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (showLikeShare) {
+                                Spacer(Modifier.width(16.dp))
+                                val isLiked = PlayerState.isLiked(track.id)
+                                Box {
+                                    PlayerLikeShareButtons(
+                                        isLiked = isLiked,
+                                        onLikeClick = {
+                                            onUserInteract()
+                                            PlayerState.toggleLike(track)
+                                        },
+                                        onShareClick = {
+                                            onUserInteract()
+                                            AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                                        },
+                                        onMoreClick = {
+                                            onUserInteract()
+                                            playerMenu.openAnchored()
+                                        },
+                                        isMoreActive = playerMenu.expanded,
+                                        groupHeight = 36.dp,
+                                        iconSize = 18.dp,
+                                    )
+
+                                    if (playerMenu.expanded) {
+                                        PlayerMenuPanel(
+                                            expanded = playerMenu.expanded,
+                                            offset = playerMenu.offset,
+                                            onDismiss = playerMenu::dismiss,
+                                            onShowAddToPlaylistDialog = {
+                                                PlayerState.currentTrack?.let { song ->
+                                                    PlayerState.showAddToPlaylistSong = song
+                                                    PlayerState.fetchUserPlaylists()
+                                                }
+                                                playerMenu.dismiss()
+                                            },
+                                            onShowDetailsDialog = null,
+                                            onShowSleepTimerDialog = null,
                                         )
                                     }
                                 }
                             }
                         }
-                        Spacer(Modifier.width(16.dp))
-                        val isLiked = PlayerState.isLiked(track.id)
-                        PlayerLikeShareButtons(
-                            isLiked = isLiked,
-                            onLikeClick = {
+                    }
+                }
+
+                val primaryControlsSection: @Composable (Modifier) -> Unit = { sectionModifier ->
+                    Box(
+                        modifier = sectionModifier,
+                        contentAlignment = if (swapControls) Alignment.CenterStart else Alignment.Center,
+                    ) {
+                        PlayerPrimaryControls(
+                            isPlaying = PlayerState.isPlaying,
+                            playText = stringResource(Res.string.play),
+                            pauseText = stringResource(Res.string.pause),
+                            onSkipPrevious = {
                                 onUserInteract()
-                                PlayerState.toggleLike(track)
+                                PlayerState.skipPrevious()
                             },
-                            onShareClick = {
+                            onTogglePlay = {
                                 onUserInteract()
-                                AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                                PlayerState.togglePlay()
                             },
-                            groupHeight = 40.dp,
-                            iconSize = 20.dp,
+                            onSkipNext = {
+                                onUserInteract()
+                                PlayerState.skipNext()
+                            },
+                            modifier = Modifier.widthIn(max = if (showPlayPauseLabel) 280.dp else 200.dp),
+                            buttonHeight = 52.dp,
+                            showLabels = showPlayPauseLabel,
+                            useRoundedRect = Settings.shared.useRoundedRectPlayButton,
                         )
                     }
                 }
 
-                // Center: Primary Controls
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    PlayerPrimaryControls(
-                        isPlaying = PlayerState.isPlaying,
-                        playText = stringResource(Res.string.play),
-                        pauseText = stringResource(Res.string.pause),
-                        onSkipPrevious = {
-                            onUserInteract()
-                            PlayerState.skipPrevious()
-                        },
-                        onTogglePlay = {
-                            onUserInteract()
-                            PlayerState.togglePlay()
-                        },
-                        onSkipNext = {
-                            onUserInteract()
-                            PlayerState.skipNext()
-                        },
-                        modifier = Modifier.widthIn(max = 200.dp),
-                        buttonHeight = 48.dp,
-                        showLabels = false,
-                        useRoundedRect = Settings.shared.useRoundedRectPlayButton,
-                    )
+                if (swapControls) {
+                    primaryControlsSection(Modifier.weight(1f))
+                    infoSection(Modifier.weight(1.35f))
+                } else {
+                    infoSection(Modifier.weight(1.35f))
+                    primaryControlsSection(Modifier.weight(1f))
                 }
 
                 // Right: Actions
                 Row(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1.15f),
                     horizontalArrangement = Arrangement.End,
                 ) {
                     PlayerConnectedButtonGroup(

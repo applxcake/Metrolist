@@ -52,6 +52,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuGroup
@@ -87,6 +89,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -95,6 +99,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -124,6 +129,7 @@ import com.metrolist.shared.settings.normalizeDefaultOpenTab
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -3641,7 +3647,9 @@ private fun ThemeSeedColorSetting(
     selectedValue: Long,
     onColorSelected: (Long) -> Unit,
 ) {
-    val selectedColor = Color(selectedValue.toULong())
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val selectedColor = parseThemeSeedColor(selectedValue)
     var hex by remember(selectedValue) { mutableStateOf(selectedColor.toHexRgb()) }
     val presets =
         remember {
@@ -3677,10 +3685,14 @@ private fun ThemeSeedColorSetting(
                     onClick = {
                         hex = color.toHexRgb()
                         onColorSelected(color.value.toLong())
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
                     },
                 ) {}
             }
         }
+        val isFullValidHex = hex.length == 6 && hex.toLongOrNull(16) != null
+
         OutlinedTextField(
             value = hex,
             onValueChange = { input ->
@@ -3691,22 +3703,56 @@ private fun ThemeSeedColorSetting(
                         .uppercase()
                 hex = normalized
                 normalized.toLongOrNull(16)?.takeIf { normalized.length == 6 }?.let { rgb ->
-                    onColorSelected(Color((0xFF000000L or rgb).toULong()).value.toLong())
+                    val color = Color(color = 0xFF000000L or rgb)
+                    onColorSelected(color.value.toLong())
                 }
             },
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(Res.string.settings_color_hex)) },
             prefix = { Text("#") },
+            trailingIcon = {
+                if (isFullValidHex) {
+                    IconButton(
+                        onClick = {
+                            hex.toLongOrNull(16)?.let { rgb ->
+                                val color = Color(color = 0xFF000000L or rgb)
+                                onColorSelected(color.value.toLong())
+                            }
+                            focusManager.clearFocus()
+                            keyboardController?.hide()
+                        },
+                    ) {
+                        Icon(
+                            imageVector = MetrolistIcons.Filled.Check,
+                            contentDescription = stringResource(Res.string.done),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            },
             singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions =
+                KeyboardActions(
+                    onDone = {
+                        hex.toLongOrNull(16)?.takeIf { hex.length == 6 }?.let { rgb ->
+                            val color = Color(color = 0xFF000000L or rgb)
+                            onColorSelected(color.value.toLong())
+                        }
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                    },
+                ),
         )
     }
 }
 
 private fun Color.toHexRgb(): String {
-    val red = (red * 255).roundToInt().toString(16).padStart(2, '0')
-    val green = (green * 255).roundToInt().toString(16).padStart(2, '0')
-    val blue = (blue * 255).roundToInt().toString(16).padStart(2, '0')
-    return "$red$green$blue".uppercase()
+    if (red.isNaN() || green.isNaN() || blue.isNaN()) return "000000"
+    val redComponent = (red.coerceIn(0f, 1f) * 255).roundToInt().toString(16).padStart(2, '0')
+    val greenComponent = (green.coerceIn(0f, 1f) * 255).roundToInt().toString(16).padStart(2, '0')
+    val blueComponent = (blue.coerceIn(0f, 1f) * 255).roundToInt().toString(16).padStart(2, '0')
+    return "$redComponent$greenComponent$blueComponent".uppercase()
 }
 
 private fun connectedShape(

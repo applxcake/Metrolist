@@ -353,18 +353,14 @@ private fun androidx.compose.foundation.layout.ColumnScope.MainLayoutContent(
                 route = route,
                 layoutState = layoutState,
                 colorScheme = colorScheme,
+                modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 8.dp),
             )
 
-            Surface(
+            PersistentPlayerDrawer(
+                colorScheme = colorScheme,
+                availableWidth = availableSupportingWidth,
                 modifier = Modifier.fillMaxHeight(),
-                color = colorScheme.surface,
-            ) {
-                PersistentPlayerDrawer(
-                    colorScheme = colorScheme,
-                    availableWidth = availableSupportingWidth,
-                    modifier = Modifier.fillMaxHeight(),
-                )
-            }
+            )
 
             LyricsDrawer(
                 colorScheme = colorScheme,
@@ -376,27 +372,15 @@ private fun androidx.compose.foundation.layout.ColumnScope.MainLayoutContent(
 }
 
 @Composable
-private fun RowScope.StandardContentSurface(
+private fun StandardContentSurface(
     route: Screen,
     layoutState: LayoutState,
     colorScheme: ColorScheme,
+    modifier: Modifier = Modifier,
 ) {
     Surface(
-        modifier =
-            Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .padding(
-                    start = 8.dp,
-                    end = if (!UiState.showPersistentPlayerDrawer && !UiState.showLyricsDrawer) 8.dp else 0.dp,
-                ),
-        shape =
-            RoundedCornerShape(
-                topStart = 16.dp,
-                topEnd = if (!UiState.showPersistentPlayerDrawer && !UiState.showLyricsDrawer) 16.dp else 0.dp,
-                bottomStart = 16.dp,
-                bottomEnd = if (!UiState.showPersistentPlayerDrawer && !UiState.showLyricsDrawer) 16.dp else 0.dp,
-            ),
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
         color = colorScheme.surfaceContainer,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {

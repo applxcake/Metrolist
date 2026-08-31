@@ -370,11 +370,6 @@ object PlayerState {
         UiState.showVideoViewer = false
         UiState.showVideoFullscreen = false
         stopVideo()
-        val currentPlayingVideoId = player.currentPlaybackResource.value?.videoId
-        val song = currentTrack
-        if (currentPlayingVideoId != null && song != null && currentPlayingVideoId == song.id && !song.isVideoSong) {
-            LyricsState.restoreOriginalLyricsIfRetimed()
-        }
     }
 
     private fun stopVideo() {

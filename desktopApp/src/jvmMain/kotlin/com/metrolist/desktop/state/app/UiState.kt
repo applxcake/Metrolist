@@ -11,11 +11,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.theme.DefaultThemeColor
+import com.metrolist.shared.ui.theme.parseThemeSeedColor
 
 object UiState {
     var seedColor by mutableStateOf(
         if (Settings.shared.selectedThemeColor != 0L) {
-            Color(Settings.shared.selectedThemeColor.toULong())
+            parseThemeSeedColor(Settings.shared.selectedThemeColor)
         } else {
             DefaultThemeColor
         },

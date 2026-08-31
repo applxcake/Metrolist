@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -71,13 +73,19 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close_fullscreen_player
 import com.metrolist.shared.generated.resources.close_queue
 import com.metrolist.shared.generated.resources.exit_expanded_mode
+import com.metrolist.shared.generated.resources.lock_queue
 import com.metrolist.shared.generated.resources.n_song
 import com.metrolist.shared.generated.resources.no_recommendations
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.recommended
 import com.metrolist.shared.generated.resources.removed_from_queue
+import com.metrolist.shared.generated.resources.repeat
+import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.undo
+import com.metrolist.shared.generated.resources.unlock_queue
 import com.metrolist.shared.generated.resources.up_next
+import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
@@ -124,9 +132,9 @@ fun FullscreenPlayerView(
             val targetArtworkSize =
                 remember(maxW, maxH, isWide, UiState.showLyricsDrawer) {
                     if (UiState.showLyricsDrawer && isWide) {
-                        (minOf(maxW / 2, maxH) * 0.42f).coerceIn(240.dp, 440.dp)
+                        (minOf(maxW / 2, maxH) * 0.48f).coerceIn(300.dp, 480.dp)
                     } else {
-                        (minOf(maxW, maxH) * 0.45f).coerceIn(320.dp, 600.dp)
+                        (minOf(maxW, maxH) * 0.45f).coerceIn(320.dp, 560.dp)
                     }
                 }
             val animatedArtworkSize by androidx.compose.animation.core.animateDpAsState(
@@ -271,192 +279,6 @@ fun FullscreenPlayerView(
             onDismiss = { UiState.showPersistentPlayerDrawer = false },
             colorScheme = MaterialTheme.colorScheme,
         )
-    }
-}
-
-@Composable
-internal fun QueueSideSheet(
-    visible: Boolean,
-    onDismiss: () -> Unit,
-    colorScheme: androidx.compose.material3.ColorScheme = MaterialTheme.colorScheme,
-) {
-    val queueItems by PlayerState.queue.items.collectAsState()
-    val currentIndex by PlayerState.queue.currentIndex.collectAsState()
-    val drawerWidth = 380.dp
-    val upNext =
-        if (currentIndex >= 0 && currentIndex < queueItems.size) queueItems.drop(currentIndex + 1) else emptyList()
-    var pendingRemoval by remember { mutableStateOf<com.metrolist.shared.playback.QueueRemoval?>(null) }
-
-    LaunchedEffect(pendingRemoval) {
-        val removal = pendingRemoval ?: return@LaunchedEffect
-        kotlinx.coroutines.delay(5_000.milliseconds)
-        if (pendingRemoval == removal) pendingRemoval = null
-    }
-
-    val videoId = PlayerState.currentTrack?.id
-    LaunchedEffect(videoId) {
-        if (videoId != null) PlayerState.fetchRelated(videoId)
-    }
-
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val sheetWidth = minOf(drawerWidth, maxWidth * 0.85f)
-        AnimatedVisibility(
-            visible = visible,
-            modifier = Modifier.align(Alignment.CenterEnd),
-            enter = slideInHorizontally { it } + fadeIn(animationSpec = tween(300)),
-            exit = slideOutHorizontally { it } + fadeOut(animationSpec = tween(250)),
-        ) {
-            Surface(
-                modifier = Modifier.fillMaxHeight().width(sheetWidth),
-                shape = RectangleShape,
-                color = colorScheme.surfaceContainer,
-                tonalElevation = 2.dp,
-            ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            stringResource(Res.string.queue),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.size(48.dp),
-                        ) {
-                            Icon(
-                                MetrolistIcons.Default.Close,
-                                contentDescription = stringResource(Res.string.close_queue),
-                                modifier = Modifier.size(20.dp),
-                                tint = colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(8.dp))
-
-                    pendingRemoval?.let { removal ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(pluralStringResource(Res.plurals.removed_from_queue, removal.items.size, removal.items.size))
-                            TextButton(onClick = {
-                                PlayerState.restoreQueueItems(removal)
-                                pendingRemoval = null
-                            }) { Text(stringResource(Res.string.undo)) }
-                        }
-                    }
-
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        if (upNext.isNotEmpty()) {
-                            item {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        stringResource(Res.string.up_next),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = colorScheme.onSurface,
-                                    )
-                                    Text(
-                                        pluralStringResource(Res.plurals.n_song, upNext.size, upNext.size),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-
-                            itemsIndexed(
-                                upNext,
-                                key = { index, song -> "upnext_${currentIndex + index + 1}_${song.id}" },
-                            ) { index, song ->
-                                QueueListItem(
-                                    song = song,
-                                    colorScheme = colorScheme,
-                                    index = index + 1,
-                                    isActive = false,
-                                    onClick = {
-                                        PlayerState.playTrack(song, queueItems)
-                                        onDismiss()
-                                    },
-                                    onRemove = {
-                                        pendingRemoval = PlayerState.removeQueueItems(setOf(currentIndex + index + 1))
-                                    },
-                                )
-                            }
-
-                            item { Spacer(Modifier.height(24.dp)) }
-                        }
-
-                        item {
-                            Text(
-                                stringResource(Res.string.recommended),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colorScheme.onSurface,
-                                modifier = Modifier.padding(vertical = 12.dp),
-                            )
-                        }
-
-                        when {
-                            PlayerState.isRelatedLoading -> {
-                                item {
-                                    Box(
-                                        Modifier.fillMaxWidth().padding(24.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        ContainedLoadingIndicator(modifier = Modifier.width(100.dp))
-                                    }
-                                }
-                            }
-
-                            PlayerState.relatedSongs.isEmpty() -> {
-                                item {
-                                    Box(
-                                        Modifier.fillMaxWidth().padding(24.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            stringResource(Res.string.no_recommendations),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-
-                            else -> {
-                                itemsIndexed(PlayerState.relatedSongs, key = { _, song -> "rec_${song.id}" }) { index, song ->
-                                    QueueListItem(
-                                        song = song,
-                                        colorScheme = colorScheme,
-                                        index = null,
-                                        isActive = false,
-                                        showAddIcon = true,
-                                        onClick = {
-                                            PlayerState.playTrack(song, PlayerState.relatedSongs)
-                                            onDismiss()
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 

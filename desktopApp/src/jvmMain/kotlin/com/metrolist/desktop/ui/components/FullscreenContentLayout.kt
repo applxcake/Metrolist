@@ -68,6 +68,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.repository.isLocalLyricsProvider
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.LyricsView
+import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 
@@ -198,9 +199,15 @@ fun FullscreenContentLayout(
 
             // Subtitle Overlay
             if (PlayerState.isSubtitleActive && !UiState.showLyricsDrawer) {
-                val currentPosition by PlayerState.playbackPosition.collectAsState(0L)
+                val playbackPos by PlayerState.playbackPosition.collectAsState(0L)
+                val smoothPosition =
+                    rememberSmoothLyricsPosition(
+                        currentPosition = playbackPos,
+                        isPlaying = PlayerState.isPlaying,
+                        songId = PlayerState.currentTrack?.id,
+                    )
                 SubtitleOverlay(
-                    currentPosition = currentPosition,
+                    currentPosition = smoothPosition,
                     offset = subtitleOffset,
                     onOffsetChange = { subtitleOffset = it },
                     bottomPadding = 120.dp,

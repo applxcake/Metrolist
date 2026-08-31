@@ -17,6 +17,31 @@ import com.materialkolor.ktx.animateColorScheme
 
 val DefaultThemeColor = Color(0xFF6750A4)
 
+fun parseThemeSeedColor(value: Long): Color {
+    if (value == 0L) return DefaultThemeColor
+    val ulong = value.toULong()
+    return try {
+        val color =
+            if (ulong <= 0xFFFFFFFFUL) {
+                Color(color = 0xFF000000L or (value and 0xFFFFFFL))
+            } else {
+                val c = Color(value = ulong)
+                if (c.red.isNaN() || c.green.isNaN() || c.blue.isNaN()) {
+                    Color(color = 0xFF000000L or (value and 0xFFFFFFL))
+                } else {
+                    c
+                }
+            }
+        if (color.red.isNaN() || color.green.isNaN() || color.blue.isNaN()) {
+            DefaultThemeColor
+        } else {
+            color
+        }
+    } catch (_: Exception) {
+        DefaultThemeColor
+    }
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MetrolistTheme(
