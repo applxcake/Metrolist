@@ -3,6 +3,7 @@ package com.metrolist.shared.api.lyrics
 import com.metrolist.shared.model.AgentType
 import com.metrolist.shared.network.bodyAsTextLimited
 import io.ktor.client.HttpClient
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -90,14 +91,16 @@ internal fun parseTtmlToMlx(
     val agentTypes = mutableMapOf<String, String>()
 
     try {
-        val factory = DocumentBuilderFactory.newInstance()
-        factory.isNamespaceAware = true
-        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-        factory.setFeature("http://xml.org/sax/features/external-general-entities", false)
-        factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-        factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
-        factory.isXIncludeAware = false
-        factory.isExpandEntityReferences = false
+        val factory =
+            DocumentBuilderFactory.newInstance().apply {
+                isNamespaceAware = true
+                isExpandEntityReferences = false
+                runCatching { isXIncludeAware = false }
+                runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+                runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
+                runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+                runCatching { setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) }
+            }
 
         val root = factory.newDocumentBuilder().parse(ttml.byteInputStream()).documentElement
 
@@ -600,18 +603,38 @@ class UnisonProvider(
         duration: Long?,
         album: String? = null,
         videoId: String? = null,
+    ): String? {
+        if (!videoId.isNullOrBlank()) {
+            val byVideoId =
+                fetchLyrics(title, artist) {
+                    parameter("v", videoId)
+                }
+            if (byVideoId != null) return byVideoId
+        }
+
+        if (title.isNotBlank()) {
+            val byMetadata =
+                fetchLyrics(title, artist) {
+                    parameter("song", title)
+                    if (artist.isNotBlank()) parameter("artist", artist)
+                    if (!album.isNullOrBlank()) parameter("album", album)
+                    if (duration != null && duration > 0) parameter("duration", duration / 1000)
+                }
+            if (byMetadata != null) return byMetadata
+        }
+
+        return null
+    }
+
+    private suspend fun fetchLyrics(
+        title: String,
+        artist: String,
+        builder: HttpRequestBuilder.() -> Unit,
     ): String? =
         try {
             val response =
                 httpClient.get("https://unison.boidu.dev/lyrics") {
-                    if (!videoId.isNullOrBlank()) {
-                        parameter("v", videoId)
-                    } else {
-                        parameter("song", title)
-                        parameter("artist", artist)
-                        if (!album.isNullOrBlank()) parameter("album", album)
-                        if (duration != null && duration > 0) parameter("duration", duration / 1000)
-                    }
+                    builder()
                     header("Accept", "application/json")
                 }
             if (response.status != HttpStatusCode.OK) return null
