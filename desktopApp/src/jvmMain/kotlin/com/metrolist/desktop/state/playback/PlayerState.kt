@@ -1347,7 +1347,9 @@ object PlayerState {
                         }
                     }
                     LyricsState.clearLyrics()
-                    LyricsState.fetchLyrics(song)
+                    if (UiState.showLyricsDrawer || (UiState.showVideoFullscreen && UiState.showVideoFullscreenLyrics)) {
+                        LyricsState.fetchLyrics(song)
+                    }
                     if (song.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") {
                         scope.launch {
                             val position = PodcastLibrary.episodePosition(database, song.id)
@@ -1972,8 +1974,8 @@ object PlayerState {
     }
 
     private fun startGaplessPreload(next: SongItem) {
-        if (gaplessPreloadJob?.isActive == true) return
         val expectedInstanceId = player.currentPlaybackInstanceId
+        if (gaplessPreloadExpectedInstanceId == expectedInstanceId) return
         val expectedVideoId = player.currentPlaybackResource.value?.videoId ?: currentTrack?.id
         gaplessPreloadExpectedInstanceId = expectedInstanceId
         val preloadJob =
