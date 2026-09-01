@@ -343,21 +343,21 @@ private fun AlbumActions(
         Button(
             onClick = onPlayAll,
             modifier = Modifier.weight(1f).height(buttonHeight),
-            contentPadding = PaddingValues(horizontal = if (buttonHeight < 44.dp) 16.dp else 24.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp),
         ) {
             Icon(MetrolistIcons.Rounded.PlayArrow, null)
             Spacer(Modifier.width(8.dp))
-            Text(playLabel)
+            Text(playLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
 
         FilledTonalButton(
             onClick = onShuffle,
             modifier = Modifier.weight(1f).height(buttonHeight),
-            contentPadding = PaddingValues(horizontal = if (buttonHeight < 44.dp) 16.dp else 24.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp),
         ) {
             Icon(MetrolistIcons.Default.Shuffle, null)
             Spacer(Modifier.width(8.dp))
-            Text(shuffleLabel)
+            Text(shuffleLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
 
         FilledTonalIconButton(
