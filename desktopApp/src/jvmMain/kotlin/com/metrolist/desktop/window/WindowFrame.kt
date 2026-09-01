@@ -47,6 +47,7 @@ fun FrameWindowScope.WindowFrame(
         if (PlayerState.currentTrack == null) return
         PlayerState.isFullscreen = !PlayerState.isFullscreen
         if (PlayerState.isFullscreen) {
+            PlayerState.enterExpanded()
             state.placement = WindowPlacement.Fullscreen
         } else {
             if (state.placement == WindowPlacement.Fullscreen) {

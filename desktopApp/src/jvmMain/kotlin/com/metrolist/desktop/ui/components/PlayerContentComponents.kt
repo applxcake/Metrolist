@@ -296,7 +296,7 @@ fun PlayerCoreContent(
                     onCastClick = { showCastDialog = true },
                     isCasting = castState.isConnected,
                     onFullscreenClick = { toggleWindowFullscreen() },
-                    isFullscreen = PlayerState.isExpanded,
+                    isFullscreen = PlayerState.isFullscreen,
                 )
 
                 Box {

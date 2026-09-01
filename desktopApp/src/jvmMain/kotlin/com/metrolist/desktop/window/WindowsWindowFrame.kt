@@ -408,7 +408,7 @@ fun FrameWindowScope.WindowsWindowFrame(
 
     fun windowsToggleFullscreen() {
         val user32 = User32.INSTANCE
-        if (!PlayerState.isExpanded) {
+        if (!PlayerState.isFullscreen) {
             PlayerState.enterExpanded()
             procedure.isFullscreen = true
             oldStyle.value = user32.GetWindowLong(procedure.windowHandle, WinUser.GWL_STYLE)
