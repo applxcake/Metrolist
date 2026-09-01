@@ -38,6 +38,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
@@ -74,6 +75,8 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.HiddenLibraryItem
 import com.metrolist.shared.settings.HiddenLibraryItemKey
 import com.metrolist.shared.settings.HiddenLibraryItemType
+import com.metrolist.shared.settings.orderLibraryItems
+import com.metrolist.shared.settings.swapLibraryItems
 import com.metrolist.shared.ui.components.Artwork
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
@@ -94,6 +97,7 @@ enum class LibrarySortType {
     RECENTLY_ADDED,
     NAME,
     LAST_UPDATED,
+    MANUAL,
 }
 
 data class LibraryContentText(
@@ -105,6 +109,8 @@ data class LibraryContentText(
     val list: String,
     val artist: String,
     val loading: String,
+    val moveUp: String,
+    val moveDown: String,
 )
 
 data class LibraryAutoPlaylist(
@@ -126,11 +132,13 @@ fun LibraryContent(
     isGridView: Boolean,
     selectedFilter: LibraryFilter?,
     sortType: LibrarySortType,
+    manualOrder: String,
     topPadding: Dp,
     compactGrid: Boolean,
     onFilterChange: (LibraryFilter?) -> Unit,
     onGridViewChange: (Boolean) -> Unit,
     onSortTypeChange: (LibrarySortType) -> Unit,
+    onManualOrderChange: (String) -> Unit,
     onItemClick: (YTItem) -> Unit,
     onAutoPlaylistClick: (String) -> Unit,
     itemContainer: @Composable (HiddenLibraryItem, YTItem?, () -> Unit, @Composable () -> Unit) -> Unit,
@@ -140,8 +148,12 @@ fun LibraryContent(
     scrollState: LazyGridState,
     modifier: Modifier = Modifier,
 ) {
+    val orderableItems =
+        remember(items) {
+            items.filterNot { it is SongItem || it is EpisodeItem }
+        }
     val visibleItems =
-        remember(items, selectedFilter, hiddenItemKeys, sortType) {
+        remember(items, selectedFilter, hiddenItemKeys, sortType, manualOrder) {
             items
                 .filterNot { it is SongItem || it is EpisodeItem }
                 .filterForLibrary(selectedFilter, hiddenItemKeys)
@@ -150,6 +162,7 @@ fun LibraryContent(
                         LibrarySortType.RECENTLY_ADDED -> filtered
                         LibrarySortType.NAME -> filtered.sortedBy { it.title.lowercase() }
                         LibrarySortType.LAST_UPDATED -> filtered.asReversed()
+                        LibrarySortType.MANUAL -> orderLibraryItems(filtered, manualOrder)
                     }
                 }
         }
@@ -236,6 +249,36 @@ fun LibraryContent(
                             item = item,
                             isGridView = isGridView,
                             sharedTransitionScope = sharedTransitionScope,
+                            onMoveUp =
+                                if (sortType == LibrarySortType.MANUAL && index > 0) {
+                                    {
+                                        onManualOrderChange(
+                                            swapLibraryItems(
+                                                orderableItems,
+                                                manualOrder,
+                                                HiddenLibraryItem.from(item).key,
+                                                HiddenLibraryItem.from(visibleItems[index - 1]).key,
+                                            ),
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                            onMoveDown =
+                                if (sortType == LibrarySortType.MANUAL && index < visibleItems.lastIndex) {
+                                    {
+                                        onManualOrderChange(
+                                            swapLibraryItems(
+                                                orderableItems,
+                                                manualOrder,
+                                                HiddenLibraryItem.from(item).key,
+                                                HiddenLibraryItem.from(visibleItems[index + 1]).key,
+                                            ),
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
                         )
                     }
                 }
@@ -371,7 +414,8 @@ private fun LibrarySortType.next(): LibrarySortType =
     when (this) {
         LibrarySortType.RECENTLY_ADDED -> LibrarySortType.NAME
         LibrarySortType.NAME -> LibrarySortType.LAST_UPDATED
-        LibrarySortType.LAST_UPDATED -> LibrarySortType.RECENTLY_ADDED
+        LibrarySortType.LAST_UPDATED -> LibrarySortType.MANUAL
+        LibrarySortType.MANUAL -> LibrarySortType.RECENTLY_ADDED
     }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -498,6 +542,8 @@ private fun LibraryItem(
     item: YTItem,
     isGridView: Boolean,
     sharedTransitionScope: SharedTransitionScope?,
+    onMoveUp: (() -> Unit)?,
+    onMoveDown: (() -> Unit)?,
 ) {
     val subtitle =
         when (item) {
@@ -538,29 +584,54 @@ private fun LibraryItem(
 
         val artworkShape = if (isArtist) CircleShape else RoundedCornerShape(artworkRadius)
         if (grid) {
-            GridCard(
-                title = item.title,
-                subtitle = subtitle,
-                thumbnail = item.thumbnail,
-                icon = null,
-                isArtist = isArtist,
-                artworkModifier = artworkModifier,
-                artworkShape = artworkShape,
-                titleModifier = titleModifier,
-                subtitleModifier = subtitleModifier,
-            )
+            Column {
+                GridCard(
+                    title = item.title,
+                    subtitle = subtitle,
+                    thumbnail = item.thumbnail,
+                    icon = null,
+                    isArtist = isArtist,
+                    artworkModifier = artworkModifier,
+                    artworkShape = artworkShape,
+                    titleModifier = titleModifier,
+                    subtitleModifier = subtitleModifier,
+                )
+                ManualOrderControls(text, onMoveUp, onMoveDown)
+            }
         } else {
-            ListCard(
-                title = item.title,
-                subtitle = subtitle,
-                thumbnail = item.thumbnail,
-                icon = null,
-                isArtist = isArtist,
-                artworkModifier = artworkModifier,
-                artworkShape = artworkShape,
-                titleModifier = titleModifier,
-                subtitleModifier = subtitleModifier,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    ListCard(
+                        title = item.title,
+                        subtitle = subtitle,
+                        thumbnail = item.thumbnail,
+                        icon = null,
+                        isArtist = isArtist,
+                        artworkModifier = artworkModifier,
+                        artworkShape = artworkShape,
+                        titleModifier = titleModifier,
+                        subtitleModifier = subtitleModifier,
+                    )
+                }
+                ManualOrderControls(text, onMoveUp, onMoveDown)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ManualOrderControls(
+    text: LibraryContentText,
+    onMoveUp: (() -> Unit)?,
+    onMoveDown: (() -> Unit)?,
+) {
+    if (onMoveUp == null && onMoveDown == null) return
+    Row(horizontalArrangement = Arrangement.End) {
+        IconButton(onClick = onMoveUp ?: {}, enabled = onMoveUp != null) {
+            Icon(MetrolistIcons.Outlined.KeyboardArrowUp, contentDescription = text.moveUp)
+        }
+        IconButton(onClick = onMoveDown ?: {}, enabled = onMoveDown != null) {
+            Icon(MetrolistIcons.Outlined.KeyboardArrowDown, contentDescription = text.moveDown)
         }
     }
 }

@@ -8,6 +8,8 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.playlist.deleteStoredPlaylist
+import com.metrolist.shared.playlist.renameStoredPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -84,13 +86,7 @@ object LibraryContentState {
         AppState.scope.launch {
             val result =
                 withContext(Dispatchers.IO) {
-                    GlobalYouTubeRepository.instance.renamePlaylist(playlist.id, name).also { mutation ->
-                        mutation.onSuccess {
-                            database.dao().findPlaylistEntity(playlist.id)?.let { entity ->
-                                database.dao().update(entity.copy(name = name.trim()))
-                            }
-                        }
-                    }
+                    renameStoredPlaylist(database, GlobalYouTubeRepository.instance, playlist.id, name)
                 }
             if (result.isSuccess) fetchLibraryData(force = true)
             onResult(result)
@@ -104,11 +100,7 @@ object LibraryContentState {
         AppState.scope.launch {
             val result =
                 withContext(Dispatchers.IO) {
-                    GlobalYouTubeRepository.instance.deletePlaylist(playlist.id).also { mutation ->
-                        mutation.onSuccess {
-                            database.dao().findPlaylistEntity(playlist.id)?.let { database.dao().delete(it) }
-                        }
-                    }
+                    deleteStoredPlaylist(database, GlobalYouTubeRepository.instance, playlist.id)
                 }
             if (result.isSuccess) fetchLibraryData(force = true)
             onResult(result)

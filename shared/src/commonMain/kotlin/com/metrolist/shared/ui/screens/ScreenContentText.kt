@@ -46,10 +46,13 @@ import com.metrolist.shared.generated.resources.library_uploaded_songs
 import com.metrolist.shared.generated.resources.liked
 import com.metrolist.shared.generated.resources.list_view
 import com.metrolist.shared.generated.resources.loading
+import com.metrolist.shared.generated.resources.manual
 import com.metrolist.shared.generated.resources.mix
 import com.metrolist.shared.generated.resources.mood_and_genres
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.most_viewed_videos
+import com.metrolist.shared.generated.resources.move_down
+import com.metrolist.shared.generated.resources.move_up
 import com.metrolist.shared.generated.resources.my_top_100
 import com.metrolist.shared.generated.resources.new_label
 import com.metrolist.shared.generated.resources.new_releases
@@ -168,6 +171,7 @@ fun libraryContentText() =
                 LibrarySortType.RECENTLY_ADDED to stringResource(Res.string.sort_by_create_date),
                 LibrarySortType.NAME to stringResource(Res.string.sort_by_name),
                 LibrarySortType.LAST_UPDATED to stringResource(Res.string.library_sort_updated),
+                LibrarySortType.MANUAL to stringResource(Res.string.manual),
             ),
         empty = stringResource(Res.string.library_empty),
         sortOptions = stringResource(Res.string.sort_options),
@@ -175,6 +179,8 @@ fun libraryContentText() =
         list = stringResource(Res.string.list_view),
         artist = stringResource(Res.string.artist),
         loading = stringResource(Res.string.loading),
+        moveUp = stringResource(Res.string.move_up),
+        moveDown = stringResource(Res.string.move_down),
     )
 
 @Composable

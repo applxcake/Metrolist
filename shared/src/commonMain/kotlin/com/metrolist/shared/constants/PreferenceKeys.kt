@@ -47,6 +47,7 @@ val ShowBottomNavLibraryKey = booleanPreferencesKey("showBottomNavLibrary")
 val AndroidAutoPinnedPlaylistsJsonKey = stringPreferencesKey("androidAutoPinnedPlaylistsJson")
 val AndroidAutoPinnedPlaylistPlaybackModeKey = stringPreferencesKey("androidAutoPinnedPlaylistPlaybackMode")
 val PinnedAppItemIdsKey = stringPreferencesKey("pinnedAppItemIds")
+val LibraryManualOrderKey = stringPreferencesKey("libraryManualOrder")
 
 // YouTube / network settings
 val GitHubNTransformEnabledKey = booleanPreferencesKey("githubNTransformEnabled")

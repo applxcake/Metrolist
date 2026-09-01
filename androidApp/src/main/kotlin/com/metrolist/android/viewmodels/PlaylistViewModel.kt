@@ -19,6 +19,9 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoType
+import com.metrolist.shared.playlist.deleteStoredPlaylist
+import com.metrolist.shared.playlist.renameStoredPlaylist
+import com.metrolist.shared.playlist.updateStoredPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
@@ -484,18 +487,8 @@ class PlaylistViewModel(
             _playlistId.value
                 ?: return onResult(Result.failure(IllegalStateException(resources.getString(R.string.playlist_unavailable))))
         viewModelScope.launch {
-            val result = GlobalYouTubeRepository.instance.renamePlaylist(id, name)
-            result.onSuccess {
-                localPlaylistFor(id)?.playlist?.let { entity ->
-                    database.dao().update(
-                        entity.copy(
-                            name = name.trim(),
-                            lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
-                        ),
-                    )
-                }
-                _playlistInfo.value = _playlistInfo.value?.copy(title = name.trim())
-            }
+            val result = renameStoredPlaylist(database, GlobalYouTubeRepository.instance, id, name)
+            result.onSuccess { _playlistInfo.value = _playlistInfo.value?.copy(title = name.trim()) }
             onResult(result)
         }
     }
@@ -518,46 +511,24 @@ class PlaylistViewModel(
                 onResult(Result.failure(IllegalArgumentException(resources.getString(R.string.error_playlist_name_empty))))
                 return@launch
             }
-            val renameResult =
-                if (normalizedName != current.title) {
-                    GlobalYouTubeRepository.instance.renamePlaylist(id, normalizedName)
-                } else {
-                    Result.success(Unit)
-                }
-            if (renameResult.isFailure) {
-                onResult(renameResult)
-                return@launch
-            }
-            if (normalizedName != current.title) {
-                localPlaylistFor(id)?.playlist?.let { entity ->
-                    database.dao().update(
-                        entity.copy(
-                            name = normalizedName,
-                            lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
-                        ),
+            val result =
+                updateStoredPlaylist(
+                    database = database,
+                    repository = GlobalYouTubeRepository.instance,
+                    id = id,
+                    currentName = current.title,
+                    currentDescription = current.description,
+                    name = normalizedName,
+                    description = normalizedDescription,
+                )
+            if (result.isSuccess) {
+                _playlistInfo.value =
+                    current.copy(
+                        title = normalizedName,
+                        description = normalizedDescription.ifEmpty { null },
                     )
-                }
-                _playlistInfo.value = current.copy(title = normalizedName)
             }
-            val descriptionResult =
-                if (normalizedDescription != current.description.orEmpty()) {
-                    GlobalYouTubeRepository.instance.setPlaylistDescription(id, normalizedDescription)
-                } else {
-                    Result.success(Unit)
-                }
-            if (descriptionResult.isSuccess) {
-                localPlaylistFor(id)?.playlist?.let { entity ->
-                    database.dao().update(
-                        entity.copy(
-                            name = normalizedName,
-                            description = normalizedDescription.ifEmpty { null },
-                            lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
-                        ),
-                    )
-                }
-                _playlistInfo.value = _playlistInfo.value?.copy(description = normalizedDescription.ifEmpty { null })
-            }
-            onResult(descriptionResult)
+            onResult(result)
         }
     }
 
@@ -566,9 +537,8 @@ class PlaylistViewModel(
             _playlistId.value
                 ?: return onResult(Result.failure(IllegalStateException(resources.getString(R.string.playlist_unavailable))))
         viewModelScope.launch {
-            val result = GlobalYouTubeRepository.instance.deletePlaylist(id)
+            val result = deleteStoredPlaylist(database, GlobalYouTubeRepository.instance, id)
             result.onSuccess {
-                localPlaylistFor(id)?.playlist?.let { database.dao().delete(it) }
                 _playlistInfo.value = null
                 _songs.value = emptyList()
                 _suggestions.value = emptyList()

@@ -1,12 +1,9 @@
 package com.metrolist.android.ui.menu
 
 import android.widget.Toast
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -16,11 +13,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.R
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
@@ -31,8 +26,10 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.editSongMetadata
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.EditSongDialog
 import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.songMediaMenuModel
@@ -81,15 +78,13 @@ fun SongMenu(
     var showPlaylistChooser by remember { mutableStateOf(false) }
     var duplicatePlaylist by remember { mutableStateOf<Playlist?>(null) }
     var showEditDialog by remember { mutableStateOf(false) }
-    var editedTitle by remember(song.id) { mutableStateOf(song.title) }
-    var editedArtist by remember(song.id) {
-        mutableStateOf(
-            song.artists
-                .firstOrNull()
-                ?.name
-                .orEmpty(),
-        )
-    }
+    val editAction =
+        onEdit ?: { title, artist ->
+            scope.launch {
+                withContext(Dispatchers.IO) { editSongMetadata(database, song, title, artist) }
+                Toast.makeText(context, R.string.song_updated, Toast.LENGTH_SHORT).show()
+            }
+        }
 
     duplicatePlaylist?.let { playlist ->
         AlertDialog(
@@ -127,39 +122,22 @@ fun SongMenu(
         )
     }
 
-    if (showEditDialog && onEdit != null) {
-        AlertDialog(
-            onDismissRequest = { showEditDialog = false },
-            title = { Text(stringResource(R.string.edit_song)) },
-            text = {
-                androidx.compose.foundation.layout.Column {
-                    OutlinedTextField(
-                        value = editedTitle,
-                        onValueChange = { editedTitle = it },
-                        label = { Text(stringResource(R.string.title)) },
-                        singleLine = true,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = editedArtist,
-                        onValueChange = { editedArtist = it },
-                        label = { Text(stringResource(R.string.artist)) },
-                        singleLine = true,
-                    )
-                }
+    if (showEditDialog) {
+        EditSongDialog(
+            title = song.title,
+            artist =
+                song.artists
+                    .firstOrNull()
+                    ?.name
+                    .orEmpty(),
+            onSave = { title, artist ->
+                editAction(title, artist)
+                showEditDialog = false
+                onDismiss()
             },
-            confirmButton = {
-                TextButton(
-                    enabled = editedTitle.isNotBlank() && editedArtist.isNotBlank(),
-                    onClick = {
-                        onEdit(editedTitle.trim(), editedArtist.trim())
-                        showEditDialog = false
-                        onDismiss()
-                    },
-                ) { Text(stringResource(R.string.save)) }
-            },
-            dismissButton = { TextButton(onClick = { showEditDialog = false }) { Text(stringResource(R.string.cancel)) } },
+            onDismiss = { showEditDialog = false },
         )
+        return
     }
 
     if (showPlaylistChooser) {
@@ -246,6 +224,7 @@ fun SongMenu(
             onDownload = downloadAction.invoke,
             onRemove = onRemove,
             removeLabel = removeLabel,
+            onEdit = { showEditDialog = true },
             onGoToAlbum = onGoToAlbum,
             additionalActions =
                 listOfNotNull(
@@ -269,15 +248,6 @@ fun SongMenu(
                         ) {
                             it()
                             onDismiss()
-                        }
-                    },
-                    onEdit?.let {
-                        PlayerMenuAction(
-                            MetrolistIcons.Outlined.Edit,
-                            stringResource(R.string.edit),
-                            stringResource(R.string.edit_song_description),
-                        ) {
-                            showEditDialog = true
                         }
                     },
                 ),

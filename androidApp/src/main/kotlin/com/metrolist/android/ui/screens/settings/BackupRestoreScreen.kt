@@ -862,10 +862,20 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                 throw error
                             } catch (error: Exception) {
                                 Timber.tag("PlaylistImport").e(error, "Resolving or importing playlist failed")
+                                val incomplete = error as? PlaylistImportManager.IncompleteImportException
+                                if (pending is PendingPlaylistImport.Spotify && incomplete != null) {
+                                    pendingPlaylistImport = pending
+                                    selectedDestinationPlaylist = incomplete.playlist
+                                    restoreDestinationForRetry = true
+                                }
                                 Toast.makeText(context, error.message, Toast.LENGTH_LONG).show()
                             } finally {
                                 selectedDestinationPlaylist =
-                                    if (restoreDestinationForRetry) chosenDestinationPlaylist else null
+                                    if (restoreDestinationForRetry) {
+                                        selectedDestinationPlaylist ?: chosenDestinationPlaylist
+                                    } else {
+                                        null
+                                    }
                                 spotifyImportProgress.value = null
                                 isBusy = false
                             }

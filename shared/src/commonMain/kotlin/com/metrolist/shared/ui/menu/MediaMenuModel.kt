@@ -14,6 +14,8 @@ import com.metrolist.shared.generated.resources.delete_playlist
 import com.metrolist.shared.generated.resources.dislike_song
 import com.metrolist.shared.generated.resources.download_desc
 import com.metrolist.shared.generated.resources.downloading_percent
+import com.metrolist.shared.generated.resources.edit
+import com.metrolist.shared.generated.resources.edit_song_description
 import com.metrolist.shared.generated.resources.export_album
 import com.metrolist.shared.generated.resources.export_playlist
 import com.metrolist.shared.generated.resources.move_down
@@ -94,6 +96,7 @@ fun songMediaMenuModel(
     onMoveDown: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
     removeLabel: String? = null,
+    onEdit: (() -> Unit)? = null,
     onGoToArtist: ((String) -> Unit)? = null,
     onGoToAlbum: (() -> Unit)? = null,
     additionalActions: List<PlayerMenuAction> = emptyList(),
@@ -183,6 +186,14 @@ fun songMediaMenuModel(
                         )
                     },
                     downloadAction(downloadState, downloadProgress, false, onDismiss, onDownload),
+                    onEdit?.let {
+                        PlayerMenuAction(
+                            MetrolistIcons.Outlined.Edit,
+                            stringResource(Res.string.edit),
+                            stringResource(Res.string.edit_song_description),
+                            onClick = it,
+                        )
+                    },
                 ),
                 buildList {
                     if (onGoToArtist != null) {

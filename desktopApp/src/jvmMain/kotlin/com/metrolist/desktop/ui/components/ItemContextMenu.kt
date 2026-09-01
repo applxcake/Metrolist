@@ -86,6 +86,7 @@ import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.DownloadState
 import com.metrolist.shared.api.playlistSongs
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.action_like
@@ -137,6 +138,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.editSongMetadata
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -145,6 +147,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.CursorContextMenuState
 import com.metrolist.shared.ui.menu.CursorDropdownMenu
+import com.metrolist.shared.ui.menu.EditSongDialog
 import com.metrolist.shared.ui.menu.ExpressiveMenuActionGroup
 import com.metrolist.shared.ui.menu.MediaContextMenu
 import com.metrolist.shared.ui.menu.MediaDownloadState
@@ -161,6 +164,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
+import org.koin.core.context.GlobalContext
 
 @Composable
 fun SongContextMenu(
@@ -181,6 +185,26 @@ fun SongContextMenu(
     val isGuest = PlayerState.isListenTogetherGuest()
     val downloadState = mediaDownloadState(song.id)
     val isPinned = song.id in HomeState.uiState.speedDialPinnedIds
+    var showEditDialog by remember(song.id) { mutableStateOf(false) }
+    if (showEditDialog) {
+        EditSongDialog(
+            title = song.title,
+            artist =
+                song.artists
+                    .firstOrNull()
+                    ?.name
+                    .orEmpty(),
+            onSave = { title, artist ->
+                AppState.scope.launch(Dispatchers.IO) {
+                    editSongMetadata(GlobalContext.get().get<MusicDatabase>(), song, title, artist)
+                }
+                showEditDialog = false
+                onDismiss()
+            },
+            onDismiss = { showEditDialog = false },
+        )
+        return
+    }
     val model =
         songMediaMenuModel(
             song = song,
@@ -223,6 +247,7 @@ fun SongContextMenu(
             onMoveDown = onMoveDown,
             onRemove = onRemoveFromPlaylist,
             removeLabel = removeLabel,
+            onEdit = { showEditDialog = true },
             onGoToArtist = ArtistState::fetchArtistData,
             onGoToAlbum =
                 song.album?.id?.let { albumId ->

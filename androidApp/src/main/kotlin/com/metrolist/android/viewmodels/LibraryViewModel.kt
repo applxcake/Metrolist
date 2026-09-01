@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.playlist.deleteStoredPlaylist
+import com.metrolist.shared.playlist.renameStoredPlaylist
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
@@ -57,18 +59,8 @@ class LibraryViewModel(
         onResult: (Result<Unit>) -> Unit,
     ) {
         viewModelScope.launch {
-            val result = GlobalYouTubeRepository.instance.renamePlaylist(playlist.id, name)
-            result.onSuccess {
-                database.dao().findPlaylistEntity(playlist.id)?.let { entity ->
-                    database.dao().update(
-                        entity.copy(
-                            name = name.trim(),
-                            lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
-                        ),
-                    )
-                }
-                refresh()
-            }
+            val result = renameStoredPlaylist(database, GlobalYouTubeRepository.instance, playlist.id, name)
+            if (result.isSuccess) refresh()
             onResult(result)
         }
     }
@@ -78,11 +70,8 @@ class LibraryViewModel(
         onResult: (Result<Unit>) -> Unit,
     ) {
         viewModelScope.launch {
-            val result = GlobalYouTubeRepository.instance.deletePlaylist(playlist.id)
-            result.onSuccess {
-                database.dao().findPlaylistEntity(playlist.id)?.let { database.dao().delete(it) }
-                refresh()
-            }
+            val result = deleteStoredPlaylist(database, GlobalYouTubeRepository.instance, playlist.id)
+            if (result.isSuccess) refresh()
             onResult(result)
         }
     }

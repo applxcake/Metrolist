@@ -14,15 +14,14 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoType
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
@@ -43,17 +42,7 @@ class PlaylistImportManager(
             importTracks
                 .map { track ->
                     async {
-                        val song =
-                            semaphore.withPermit {
-                                track.videoId?.let { repository.getSongMetadata(it) }
-                                    ?: repository
-                                        .searchFiltered(
-                                            listOf(track.title, track.artist).filter { it.isNotBlank() }.joinToString(" "),
-                                            SearchFilter.SONG,
-                                        ).items
-                                        .filterIsInstance<SongItem>()
-                                        .firstOrNull()
-                            }
+                        val song = semaphore.withPermit { resolveTrack(track) }
                         progressMutex.withLock { onProgress(++completed, importTracks.size) }
                         song
                     }
@@ -84,6 +73,8 @@ class PlaylistImportManager(
         onProgress: (imported: Int, total: Int) -> Unit = { _, _ -> },
     ): Result<ImportResult> {
         var createdRemotePlaylistId: String? = null
+        var importedSongCount = 0
+        var resumablePlaylist: PlaylistEntity? = null
         return try {
             require(name.isNotBlank()) { "Playlist name cannot be empty" }
             require(songs.isNotEmpty()) { "No songs were resolved" }
@@ -114,13 +105,13 @@ class PlaylistImportManager(
                 }
             val uniqueSongs = songs.distinctBy { it.id }
             val remoteId = playlist.browseId?.removePrefix("VL")?.takeUnless { playlist.isLocal }
+            resumablePlaylist = playlist.takeIf { remoteId != null }
             val remoteSongIds =
                 if (shouldLoadRemotePlaylistSongs(remoteId, createdRemotePlaylistId)) {
                     repository.playlistSongIds(requireNotNull(remoteId)).toMutableSet()
                 } else {
                     mutableSetOf()
                 }
-            var importedSongCount = 0
             if (remoteId == null) {
                 database.useWriterConnection { connection ->
                     connection.immediateTransaction {
@@ -133,10 +124,19 @@ class PlaylistImportManager(
                 }
             } else {
                 database.dao().upsert(playlist)
+                var failedSongCount = 0
+                var firstFailure: Throwable? = null
                 uniqueSongs.forEachIndexed { index, song ->
                     if (database.dao().checkInPlaylist(playlist.id, song.id) == 0) {
                         if (remoteSongIds.add(song.id)) {
-                            repository.addToPlaylist(remoteId, song.id).getOrThrow()
+                            val addResult = addRemoteSong(remoteId, song.id)
+                            if (addResult.isFailure) {
+                                remoteSongIds.remove(song.id)
+                                failedSongCount++
+                                if (firstFailure == null) firstFailure = addResult.exceptionOrNull()
+                                onProgress(index + 1, uniqueSongs.size)
+                                return@forEachIndexed
+                            }
                         }
                         val persisted =
                             database.useWriterConnection { connection ->
@@ -146,28 +146,80 @@ class PlaylistImportManager(
                     }
                     onProgress(index + 1, uniqueSongs.size)
                 }
+                if (failedSongCount > 0) {
+                    return Result.failure(
+                        IncompleteImportException(
+                            playlist = playlist,
+                            importedSongCount = importedSongCount,
+                            failedSongCount = failedSongCount,
+                            cause = firstFailure,
+                        ),
+                    )
+                }
             }
             Result.success(ImportResult(playlist, importedSongCount))
         } catch (error: CancellationException) {
-            createdRemotePlaylistId?.let { remoteId ->
-                rollbackCreatedRemotePlaylist(remoteId).forEach(error::addSuppressed)
-            }
             throw error
         } catch (error: Exception) {
-            createdRemotePlaylistId?.let { remoteId ->
-                rollbackCreatedRemotePlaylist(remoteId).forEach(error::addSuppressed)
-            }
-            Result.failure(error)
+            val partial = resumablePlaylist
+            Result.failure(
+                if (partial != null && error !is IncompleteImportException) {
+                    IncompleteImportException(
+                        playlist = partial,
+                        importedSongCount = importedSongCount,
+                        failedSongCount = (songs.distinctBy { it.id }.size - importedSongCount).coerceAtLeast(1),
+                        cause = error,
+                    )
+                } else {
+                    error
+                },
+            )
         }
     }
 
-    private suspend fun rollbackCreatedRemotePlaylist(remoteId: String): List<Throwable> =
-        withContext(NonCancellable) {
-            buildList {
-                repository.deletePlaylist(remoteId).exceptionOrNull()?.let(::add)
-                runCatching { database.dao().deletePlaylistById(remoteId) }.exceptionOrNull()?.let(::add)
+    private suspend fun resolveTrack(track: CsvTrack): SongItem? {
+        repeat(RESOLVE_RETRIES) { attempt ->
+            try {
+                return track.videoId?.let { repository.getSongMetadata(it) }
+                    ?: repository
+                        .searchFiltered(
+                            listOf(track.title, track.artist).filter { it.isNotBlank() }.joinToString(" "),
+                            SearchFilter.SONG,
+                        ).items
+                        .filterIsInstance<SongItem>()
+                        .firstOrNull()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                if (!shouldRetryTrackResolution(attempt)) return null
+                delay(RESOLVE_RETRY_DELAY_MILLIS * (attempt + 1))
             }
         }
+        return null
+    }
+
+    private suspend fun addRemoteSong(
+        playlistId: String,
+        songId: String,
+    ): Result<Unit> {
+        var failure: Result<Unit> = repository.addToPlaylist(playlistId, songId)
+        repeat(REMOTE_ADD_RETRIES) { attempt ->
+            if (failure.isSuccess) return failure
+            val remoteSongIds =
+                try {
+                    Result.success(repository.playlistSongIds(playlistId))
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Result.failure(error)
+                }
+            if (remoteSongIds.getOrNull()?.contains(songId) == true) return Result.success(Unit)
+            if (!shouldRetryRemoteAdd(attempt, remoteSongIds.isSuccess)) return failure
+            delay(REMOTE_ADD_RETRY_DELAY_MILLIS * (attempt + 1))
+            failure = repository.addToPlaylist(playlistId, songId)
+        }
+        return failure
+    }
 
     private suspend fun persistSong(
         playlist: PlaylistEntity,
@@ -208,6 +260,13 @@ class PlaylistImportManager(
         val importedSongCount: Int,
     )
 
+    class IncompleteImportException(
+        val playlist: PlaylistEntity,
+        val importedSongCount: Int,
+        val failedSongCount: Int,
+        cause: Throwable?,
+    ) : Exception(cause?.message, cause)
+
     data class CsvTrack(
         val title: String,
         val artist: String,
@@ -218,6 +277,17 @@ class PlaylistImportManager(
         private const val MAX_CSV_CHARACTERS = 2 * 1024 * 1024
         private const val MAX_PLAYLIST_TRACKS = 5_000
         private const val RESOLVE_CONCURRENCY = 4
+        private const val RESOLVE_RETRIES = 3
+        private const val RESOLVE_RETRY_DELAY_MILLIS = 500L
+        private const val REMOTE_ADD_RETRIES = 2
+        private const val REMOTE_ADD_RETRY_DELAY_MILLIS = 500L
+
+        internal fun shouldRetryTrackResolution(attempt: Int): Boolean = attempt < RESOLVE_RETRIES - 1
+
+        internal fun shouldRetryRemoteAdd(
+            attempt: Int,
+            verificationSucceeded: Boolean,
+        ): Boolean = verificationSucceeded && attempt < REMOTE_ADD_RETRIES
 
         internal fun shouldLoadRemotePlaylistSongs(
             remoteId: String?,

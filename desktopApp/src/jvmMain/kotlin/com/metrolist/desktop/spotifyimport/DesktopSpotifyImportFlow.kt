@@ -261,10 +261,13 @@ internal fun DesktopSpotifyImportFlow(
                         logger.warning(
                             "Failed to import playlist '${playlist.name}' (${index + 1}/${sourcePlaylists.size}): ${error.message}",
                         )
+                        (error as? PlaylistImportManager.IncompleteImportException)?.let {
+                            importedSongs += it.importedSongCount
+                        }
                         failedPlaylists++
                     }
                 }
-                if (importedPlaylists > 0) LibraryContentState.fetchLibraryData(force = true)
+                if (importedPlaylists > 0 || importedSongs > 0) LibraryContentState.fetchLibraryData(force = true)
                 onStatus(
                     when {
                         importedPlaylists == sourcePlaylists.size -> {
@@ -346,8 +349,12 @@ internal fun DesktopSpotifyImportFlow(
                 stage = SpotifyImportStage.DESTINATION
             } catch (error: Exception) {
                 logger.warning("Failed to import playlist '$name': ${error.message}")
+                (error as? PlaylistImportManager.IncompleteImportException)?.let {
+                    destinationPlaylist = it.playlist
+                    if (it.importedSongCount > 0) LibraryContentState.fetchLibraryData(force = true)
+                }
                 stage = SpotifyImportStage.DESTINATION
-                errorMessage = error.message ?: importFailed
+                onStatus(error.message ?: importFailed)
             } finally {
                 progress = null
                 operationCancelable = false

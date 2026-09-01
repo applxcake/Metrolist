@@ -101,6 +101,7 @@ import com.metrolist.shared.ui.components.DetailGalleryItem
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PlaylistOrderControlsText
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
@@ -512,7 +513,15 @@ fun PlaylistScreen(
                             )
                         }
                     } else {
-                        null
+                        { song, _ ->
+                            if (song.id in downloadedSongIds) {
+                                Icon(
+                                    SongStatusIcons.Downloaded,
+                                    contentDescription = stringResource(R.string.downloaded),
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
                     },
                 trackContainer = { song, isSuggestion, content ->
                     val canRemove =

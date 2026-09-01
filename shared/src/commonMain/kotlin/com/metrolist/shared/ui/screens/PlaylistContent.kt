@@ -388,7 +388,7 @@ fun PlaylistContent(
                 }
                 LazyListScrollbar(
                     state = listState,
-                    modifier = Modifier.align(Alignment.CenterEnd),
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(contentPadding),
                 )
             }
         }

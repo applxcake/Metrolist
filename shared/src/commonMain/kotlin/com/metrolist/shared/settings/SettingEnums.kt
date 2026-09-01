@@ -77,6 +77,7 @@ enum class LibraryContentSort {
     RECENTLY_ADDED,
     NAME,
     LAST_UPDATED,
+    MANUAL,
 }
 
 enum class FontOption {
