@@ -296,7 +296,7 @@ class PlayerConnection(
         songs: List<SongItem>,
         startIndex: Int = 0,
         queueTitle: String? = null,
-        finite: Boolean = true,
+        finite: Boolean = false,
     ) {
         Settings.shared.androidMiniPlayerVisible = true
         musicService?.playQueue(songs, startIndex, queueTitle = queueTitle, finite = finite)

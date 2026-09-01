@@ -410,7 +410,12 @@ fun HomeScreen(
         scope.launch {
             val songs =
                 runCatching { loadMediaItemSongs(item) }.getOrElse {
-                    Toast.makeText(context, resources.getString(R.string.home_load_item_failed, item.title), Toast.LENGTH_SHORT).show()
+                    Toast
+                        .makeText(
+                            context,
+                            resources.getString(R.string.home_load_item_failed, item.title),
+                            Toast.LENGTH_SHORT,
+                        ).show()
                     return@launch
                 }
             if (songs.isEmpty()) {
@@ -444,7 +449,12 @@ fun HomeScreen(
                     onPlayNext = { playerConnection?.addToQueue(song, playNext = true) },
                     onAddToQueue = { playerConnection?.addToQueue(song) },
                     onLike = { SongLikeState.toggleLike(song) },
-                    onShare = { share("https://music.youtube.com/watch?v=${song.id}", resources.getString(R.string.share_song)) },
+                    onShare = {
+                        share(
+                            "https://music.youtube.com/watch?v=${song.id}",
+                            resources.getString(R.string.share_song),
+                        )
+                    },
                     onGoToAlbum =
                         if (item is EpisodeItem) {
                             item.podcastId?.let { podcastId -> { onNavigateToPodcast(podcastId) } }
@@ -487,8 +497,20 @@ fun HomeScreen(
                     playlist = item,
                     onDismiss = { selectedMenuItem = null },
                     onPlay = { withCollectionSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
-                    onShuffle = { withCollectionSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title) } },
-                    onShare = { share("https://music.youtube.com/playlist?list=${item.id}", resources.getString(R.string.share_playlist)) },
+                    onShuffle = {
+                        withCollectionSongs(item) {
+                            playerConnection?.playQueue(
+                                it.shuffled(),
+                                queueTitle = item.title,
+                            )
+                        }
+                    },
+                    onShare = {
+                        share(
+                            "https://music.youtube.com/playlist?list=${item.id}",
+                            resources.getString(R.string.share_playlist),
+                        )
+                    },
                     onPlayNext = { queueCollection(item, playNext = true) },
                     onAddToQueue = { queueCollection(item, playNext = false) },
                     onExport = { exportItem = item },
@@ -500,8 +522,20 @@ fun HomeScreen(
                     album = item,
                     onDismiss = { selectedMenuItem = null },
                     onPlay = { withCollectionSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
-                    onShuffle = { withCollectionSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title) } },
-                    onShare = { share("https://music.youtube.com/browse/${item.id}", resources.getString(R.string.share_album)) },
+                    onShuffle = {
+                        withCollectionSongs(item) {
+                            playerConnection?.playQueue(
+                                it.shuffled(),
+                                queueTitle = item.title,
+                            )
+                        }
+                    },
+                    onShare = {
+                        share(
+                            "https://music.youtube.com/browse/${item.id}",
+                            resources.getString(R.string.share_album),
+                        )
+                    },
                     onPlayNext = { queueCollection(item, playNext = true) },
                     onAddToQueue = { queueCollection(item, playNext = false) },
                     onAddToPlaylist = { albumToAdd = item },
@@ -518,8 +552,20 @@ fun HomeScreen(
                 ArtistMenu(
                     artist = item,
                     onDismiss = { selectedMenuItem = null },
-                    onShuffle = { withCollectionSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title) } },
-                    onShare = { share("https://music.youtube.com/channel/${item.id}", resources.getString(R.string.share_artist)) },
+                    onShuffle = {
+                        withCollectionSongs(item) {
+                            playerConnection?.playQueue(
+                                it.shuffled(),
+                                queueTitle = item.title,
+                            )
+                        }
+                    },
+                    onShare = {
+                        share(
+                            "https://music.youtube.com/channel/${item.id}",
+                            resources.getString(R.string.share_artist),
+                        )
+                    },
                 )
             }
 
@@ -528,8 +574,20 @@ fun HomeScreen(
                     podcast = item,
                     onDismiss = { selectedMenuItem = null },
                     onPlay = { withCollectionSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
-                    onShuffle = { withCollectionSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title) } },
-                    onShare = { share("https://music.youtube.com/browse/${item.id}", resources.getString(R.string.share_podcast)) },
+                    onShuffle = {
+                        withCollectionSongs(item) {
+                            playerConnection?.playQueue(
+                                it.shuffled(),
+                                queueTitle = item.title,
+                            )
+                        }
+                    },
+                    onShare = {
+                        share(
+                            "https://music.youtube.com/browse/${item.id}",
+                            resources.getString(R.string.share_podcast),
+                        )
+                    },
                     onPlayNext = { queueCollection(item, playNext = true) },
                     onAddToQueue = { queueCollection(item, playNext = false) },
                 )
@@ -569,12 +627,23 @@ fun HomeScreen(
                         val songs = runCatching { loadMediaItemSongs(album) }.getOrDefault(emptyList())
                         val added =
                             withContext(Dispatchers.IO) {
-                                songs.count { song -> addSongToPlaylist(database, playlist, song) == AddSongToPlaylistResult.Added }
+                                songs.count { song ->
+                                    addSongToPlaylist(
+                                        database,
+                                        playlist,
+                                        song,
+                                    ) == AddSongToPlaylistResult.Added
+                                }
                             }
                         Toast
                             .makeText(
                                 context,
-                                resources.getQuantityString(R.plurals.added_songs_to_playlist, added, added, playlist.title),
+                                resources.getQuantityString(
+                                    R.plurals.added_songs_to_playlist,
+                                    added,
+                                    added,
+                                    playlist.title,
+                                ),
                                 Toast.LENGTH_SHORT,
                             ).show()
                         albumToAdd = null

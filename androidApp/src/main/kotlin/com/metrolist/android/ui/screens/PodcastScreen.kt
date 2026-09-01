@@ -78,7 +78,7 @@ fun PodcastScreen(
             onPlay = {
                 currentPage?.let { loaded ->
                     val songs = loaded.episodes.map { it.toSongItem(loaded.podcast.title) }
-                    if (songs.isNotEmpty()) playerConnection?.playQueue(songs, 0, loaded.podcast.title)
+                    if (songs.isNotEmpty()) playerConnection?.playQueue(songs, 0, loaded.podcast.title, finite = true)
                 }
             },
             onToggleSaved = {
@@ -143,7 +143,17 @@ fun PodcastScreen(
             PodcastMenu(
                 podcast = currentPage.podcast,
                 onDismiss = { showPodcastMenu = false },
-                onPlay = songs.takeIf { it.isNotEmpty() }?.let { { playerConnection?.playQueue(it, 0, currentPage.podcast.title) } },
+                onPlay =
+                    songs.takeIf { it.isNotEmpty() }?.let {
+                        {
+                            playerConnection?.playQueue(
+                                it,
+                                0,
+                                currentPage.podcast.title,
+                                finite = true,
+                            )
+                        }
+                    },
                 onShuffle =
                     songs.takeIf { it.isNotEmpty() }?.let {
                         {
@@ -151,6 +161,7 @@ fun PodcastScreen(
                                 it.shuffled(),
                                 0,
                                 currentPage.podcast.title,
+                                finite = true,
                             )
                         }
                     },

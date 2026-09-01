@@ -794,8 +794,8 @@ class MusicService :
             ) {
                 streamRecoveryVideoId = null
                 streamRecoveryBudget = null
-                if (!isFiniteQueue && request.song.id == recommendationSeedSongId && recommendationBootstrapJob == null) {
-                    bootstrapRecommendations(request.song.id)
+                if (!isFiniteQueue && recommendationBootstrapJob == null) {
+                    bootstrapRecommendations(recommendationSeedSongId ?: request.song.id)
                 }
                 return
             }
@@ -887,8 +887,8 @@ class MusicService :
             _isVideoModeActive.value = true
             setVideoViewerVisible(true)
         }
-        if (!isFiniteQueue && request.song.id == recommendationSeedSongId && recommendationBootstrapJob == null) {
-            bootstrapRecommendations(request.song.id)
+        if (!isFiniteQueue && recommendationBootstrapJob == null) {
+            bootstrapRecommendations(recommendationSeedSongId ?: request.song.id)
         }
     }
 
@@ -1394,19 +1394,42 @@ class MusicService :
                 if (!Settings.shared.autoLoadMore) return@launch
 
                 val requestGeneration = ++recommendationRequestGeneration
-                var continuation = radioQueueContinuation ?: return@launch
+                val continuation = radioQueueContinuation
+                if (continuation == null) {
+                    val seedId = recommendationSeedSongId ?: player.currentSong.value?.id ?: return@launch
+                    val page =
+                        withQueueLoading {
+                            withContext(Dispatchers.IO) {
+                                GlobalYouTubeRepository.instance.startRadioQueue(seedId)
+                            }
+                        }
+                    val appended =
+                        applyMixPage(
+                            page = page,
+                            expectedSessionId = sessionId,
+                            expectedRequestGeneration = requestGeneration,
+                            replaceGeneratedSongs = false,
+                            playlistId = "RDAMVM$seedId",
+                            params = null,
+                        )
+                    if (appended && sessionId == queueSessionId && player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) {
+                        player.skipToNext()
+                    }
+                    return@launch
+                }
                 val seenContinuations = mutableSetOf<String>()
                 var appended = false
+                var currentContinuation: String = continuation
                 while (
                     seenContinuations.size < MAX_RADIO_CONTINUATION_PAGES &&
-                    seenContinuations.add(continuation) &&
+                    seenContinuations.add(currentContinuation) &&
                     sessionId == queueSessionId &&
                     !isFiniteQueue
                 ) {
                     val page =
                         withQueueLoading {
                             withContext(Dispatchers.IO) {
-                                GlobalYouTubeRepository.instance.continueRadioQueue(continuation)
+                                GlobalYouTubeRepository.instance.continueRadioQueue(currentContinuation)
                             }
                         }
                     appended =
@@ -1419,7 +1442,7 @@ class MusicService :
                             params = radioQueueParams,
                         )
                     if (appended) break
-                    continuation = page.continuation ?: break
+                    currentContinuation = page.continuation ?: break
                 }
                 if (
                     appended &&
