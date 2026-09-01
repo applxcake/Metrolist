@@ -41,3 +41,5 @@ actual fun getDeviceDisplayMaxVideoHeight(): Int {
 
 private const val DEFAULT_MAX_VIDEO_HEIGHT = 1080
 private const val POWER_SAVE_MAX_VIDEO_HEIGHT = 720
+
+actual val isPullToRefreshSupported: Boolean = true

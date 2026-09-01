@@ -93,6 +93,7 @@ import com.metrolist.shared.ui.components.HistoryFilterBar
 import com.metrolist.shared.ui.components.HistoryFilterBarText
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.MdSpacing
+import com.metrolist.shared.utils.isPullToRefreshSupported
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -162,11 +163,7 @@ fun HistoryContent(
                 modifier = Modifier.weight(1f),
             )
         }
-        PullToRefreshBox(
-            isRefreshing = isLoading,
-            onRefresh = onRefresh,
-            modifier = Modifier.weight(1f),
-        ) {
+        val historyBodyContent = @Composable {
             when {
                 error != null && entries.isEmpty() -> {
                     Column(
@@ -292,53 +289,67 @@ fun HistoryContent(
                     }
                 }
             }
+        }
 
-            editingEntry?.let { entry ->
-                EditHistoryDialog(
-                    entry = entry,
-                    onDismiss = { editingEntry = null },
-                    onSave = { title, artists, album ->
-                        onUpdate(entry, title, artists, album)
-                        editingEntry = null
-                    },
-                )
+        if (isPullToRefreshSupported) {
+            PullToRefreshBox(
+                isRefreshing = isLoading,
+                onRefresh = onRefresh,
+                modifier = Modifier.weight(1f),
+            ) {
+                historyBodyContent()
             }
-            deletingEntry?.let { entry ->
-                DeleteHistoryDialog(
-                    entry = entry,
-                    canDeleteRemote = canDeleteRemote && !entry.remoteFeedbackToken.isNullOrBlank(),
-                    onDismiss = { deletingEntry = null },
-                    onDelete = {
-                        deletingEntry = null
-                        onDelete(entry, it)
-                    },
-                )
+        } else {
+            Box(Modifier.weight(1f)) {
+                historyBodyContent()
             }
-            if (showBulkDelete) {
-                BulkDeleteHistoryDialog(
-                    count = selectedIds.size,
-                    canDeleteRemote = canDeleteRemote && entries.any { it.id in selectedIds && !it.remoteFeedbackToken.isNullOrBlank() },
-                    onDismiss = { showBulkDelete = false },
-                    onDelete = {
-                        showBulkDelete = false
-                        onDeleteSelected(selectedIds, it)
-                    },
-                )
-            }
-            if (isDeleting) {
-                AlertDialog(
-                    onDismissRequest = {},
-                    title = { Text(stringResource(Res.string.history_deleting_title)) },
-                    text = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            ContainedLoadingIndicator(Modifier.size(MdSpacing.lg))
-                            Spacer(Modifier.width(MdSpacing.sm))
-                            Text(stringResource(Res.string.history_deleting_message))
-                        }
-                    },
-                    confirmButton = {},
-                )
-            }
+        }
+
+        editingEntry?.let { entry ->
+            EditHistoryDialog(
+                entry = entry,
+                onDismiss = { editingEntry = null },
+                onSave = { title, artists, album ->
+                    onUpdate(entry, title, artists, album)
+                    editingEntry = null
+                },
+            )
+        }
+        deletingEntry?.let { entry ->
+            DeleteHistoryDialog(
+                entry = entry,
+                canDeleteRemote = canDeleteRemote && !entry.remoteFeedbackToken.isNullOrBlank(),
+                onDismiss = { deletingEntry = null },
+                onDelete = {
+                    deletingEntry = null
+                    onDelete(entry, it)
+                },
+            )
+        }
+        if (showBulkDelete) {
+            BulkDeleteHistoryDialog(
+                count = selectedIds.size,
+                canDeleteRemote = canDeleteRemote && entries.any { it.id in selectedIds && !it.remoteFeedbackToken.isNullOrBlank() },
+                onDismiss = { showBulkDelete = false },
+                onDelete = {
+                    showBulkDelete = false
+                    onDeleteSelected(selectedIds, it)
+                },
+            )
+        }
+        if (isDeleting) {
+            AlertDialog(
+                onDismissRequest = {},
+                title = { Text(stringResource(Res.string.history_deleting_title)) },
+                text = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ContainedLoadingIndicator(Modifier.size(MdSpacing.lg))
+                        Spacer(Modifier.width(MdSpacing.sm))
+                        Text(stringResource(Res.string.history_deleting_message))
+                    }
+                },
+                confirmButton = {},
+            )
         }
     }
 }

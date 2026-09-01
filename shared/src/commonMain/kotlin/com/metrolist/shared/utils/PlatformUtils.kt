@@ -5,3 +5,5 @@ expect fun restartApp()
 expect fun getUrlHost(url: String): String?
 
 expect fun getDeviceDisplayMaxVideoHeight(): Int
+
+expect val isPullToRefreshSupported: Boolean

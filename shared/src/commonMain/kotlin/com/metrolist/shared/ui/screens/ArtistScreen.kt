@@ -111,6 +111,7 @@ import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.highResolutionArtworkUrl
+import com.metrolist.shared.utils.isPullToRefreshSupported
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -207,11 +208,7 @@ private fun ArtistScreenLayout(
                 }
             }
         }
-        PullToRefreshBox(
-            isRefreshing = isLoading,
-            onRefresh = onRefresh,
-            modifier = Modifier.weight(1f),
-        ) {
+        val layoutBody = @Composable {
             when {
                 isLoading && !hasContent -> {
                     LoadingScreen()
@@ -232,6 +229,20 @@ private fun ArtistScreenLayout(
                 else -> {
                     content()
                 }
+            }
+        }
+
+        if (isPullToRefreshSupported) {
+            PullToRefreshBox(
+                isRefreshing = isLoading,
+                onRefresh = onRefresh,
+                modifier = Modifier.weight(1f),
+            ) {
+                layoutBody()
+            }
+        } else {
+            Box(Modifier.weight(1f)) {
+                layoutBody()
             }
         }
     }
@@ -409,9 +420,9 @@ private fun ArtistHeader(
                 .heightIn(
                     min =
                         when {
-                            isWide -> 440.dp
-                            isMedium -> 480.dp
-                            else -> 620.dp
+                            isWide -> 520.dp
+                            isMedium -> 560.dp
+                            else -> 480.dp
                         },
                 ),
     ) {
@@ -430,9 +441,9 @@ private fun ArtistHeader(
             Spacer(
                 Modifier.height(
                     when {
-                        isWide -> 210.dp
-                        isMedium -> 350.dp
-                        else -> 500.dp
+                        isWide -> 260.dp
+                        isMedium -> 360.dp
+                        else -> 220.dp
                     },
                 ),
             )
@@ -991,9 +1002,8 @@ private fun ArtistAbout(
     description: String,
     modifier: Modifier,
 ) {
-    val surface = MaterialTheme.colorScheme.surface
+    val cardColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f)
     val contentColor = MaterialTheme.colorScheme.onSurface
-    val cardColor = lerp(surface, if (surface.luminance() < 0.5f) Color.White else Color.Black, 0.12f)
     val descriptionBringIntoViewRequester = remember { BringIntoViewRequester() }
     var descriptionExpanded by remember { mutableStateOf(false) }
     var descriptionHeight by remember { mutableIntStateOf(0) }
@@ -1006,12 +1016,12 @@ private fun ArtistAbout(
         color = cardColor,
         contentColor = contentColor,
     ) {
-        Column(Modifier.padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 30.dp)) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
             Text(
                 stringResource(Res.string.about),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = contentColor.copy(alpha = 0.8f),
+                color = contentColor.copy(alpha = 0.85f),
             )
             Spacer(Modifier.height(6.dp))
             ExpandableText(
@@ -1020,7 +1030,8 @@ private fun ArtistAbout(
                     Modifier
                         .bringIntoViewRequester(descriptionBringIntoViewRequester)
                         .onSizeChanged { descriptionHeight = it.height },
-                initiallyExpanded = true,
+                initiallyExpanded = false,
+                collapsedMaxLines = 3,
                 showMoreText = stringResource(Res.string.show_more),
                 showLessText = stringResource(Res.string.show_less),
                 bodyColor = contentColor.copy(alpha = 0.82f),
