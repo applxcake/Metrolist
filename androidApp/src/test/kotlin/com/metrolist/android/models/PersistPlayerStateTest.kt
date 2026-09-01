@@ -20,7 +20,7 @@ class PersistPlayerStateTest {
         val state =
             PersistPlayerState(
                 playWhenReady = false,
-                repeatMode = 0,
+                repeatMode = 1,
                 shuffleModeEnabled = false,
                 volume = 1f,
                 currentPosition = 12_345L,

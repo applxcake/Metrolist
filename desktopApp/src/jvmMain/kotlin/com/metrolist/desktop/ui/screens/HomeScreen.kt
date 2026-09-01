@@ -1,10 +1,15 @@
 package com.metrolist.desktop.ui.screens
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -14,6 +19,18 @@ import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PodcastState
+import com.metrolist.desktop.ui.components.AlbumContextMenu
+import com.metrolist.desktop.ui.components.ArtistContextMenu
+import com.metrolist.desktop.ui.components.EpisodeContextMenu
+import com.metrolist.desktop.ui.components.PlaylistContextMenu
+import com.metrolist.desktop.ui.components.PodcastContextMenu
+import com.metrolist.desktop.ui.components.SongContextMenu
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.pin_to_speed_dial
+import com.metrolist.shared.generated.resources.refetch
+import com.metrolist.shared.generated.resources.refetch_desc
+import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.generated.resources.unpin_from_speed_dial
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
@@ -25,14 +42,29 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.MediaContextMenu
+import com.metrolist.shared.ui.menu.cursorContextMenu
+import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.screens.HomeContent
 import com.metrolist.shared.ui.screens.homeContentText
 import kotlinx.coroutines.flow.distinctUntilChanged
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun HomeScreen() {
     val uiState = HomeState.uiState
     val listState = rememberLazyListState()
+    val contextMenu = rememberCursorContextMenuState()
+    var selectedMenuItem by remember { mutableStateOf<YTItem?>(null) }
+    var showSurpriseMenu by remember { mutableStateOf(false) }
+
+    fun dismissContextMenu() {
+        contextMenu.dismiss()
+        selectedMenuItem = null
+        showSurpriseMenu = false
+    }
 
     if (uiState.isLoading && uiState.hasNoHomeContent()) {
         LoadingScreen()
@@ -59,30 +91,125 @@ fun HomeScreen() {
         }
     }
 
-    HomeContent(
-        uiState = uiState,
-        text = homeContentText(),
-        onItemClick = ::openHomeItem,
-        onItemLongClick = {},
-        onArtistClick = ArtistState::fetchArtistData,
-        onAlbumClick = PlaylistAlbumState::fetchAlbumData,
-        isLandscape = true,
-        listState = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 32.dp),
-        header = {
-            if (uiState.chips.isNotEmpty()) {
-                item(key = "chips") {
-                    ChipShelf(
-                        options = uiState.chips,
-                        selectedOption = uiState.selectedChip,
-                        onSelectionChange = HomeState::toggleChip,
-                        label = { it.title },
+    Box(Modifier.fillMaxSize().cursorContextMenu(contextMenu, openOnSecondaryClick = false)) {
+        HomeContent(
+            uiState = uiState,
+            text = homeContentText(),
+            onItemClick = ::openHomeItem,
+            onItemLongClick = null,
+            onSpeedDialItemLongClick = null,
+            onSpeedDialItemSecondaryClick = { item ->
+                if (item !is BrowseItem) {
+                    selectedMenuItem = item
+                    showSurpriseMenu = false
+                    contextMenu.open()
+                }
+            },
+            onShowSurpriseSecondaryMenu = {
+                selectedMenuItem = null
+                showSurpriseMenu = true
+                contextMenu.open()
+            },
+            onArtistClick = ArtistState::fetchArtistData,
+            onAlbumClick = PlaylistAlbumState::fetchAlbumData,
+            isLandscape = true,
+            listState = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 32.dp),
+            header = {
+                if (uiState.chips.isNotEmpty()) {
+                    item(key = "chips") {
+                        ChipShelf(
+                            options = uiState.chips,
+                            selectedOption = uiState.selectedChip,
+                            onSelectionChange = HomeState::toggleChip,
+                            label = { it.title },
+                        )
+                    }
+                }
+            },
+        )
+
+        selectedMenuItem?.let { item ->
+            when (item) {
+                is SongItem -> {
+                    SongContextMenu(
+                        song = item,
+                        expanded = contextMenu.expanded,
+                        offset = contextMenu.offset,
+                        additionalActions =
+                            listOf(
+                                PlayerMenuAction(
+                                    MetrolistIcons.Outlined.Refresh,
+                                    stringResource(Res.string.refetch),
+                                    stringResource(Res.string.refetch_desc),
+                                ) {
+                                    HomeState.refetchSongMetadata(item)
+                                    dismissContextMenu()
+                                },
+                            ),
+                        onDismiss = ::dismissContextMenu,
                     )
                 }
+
+                is AlbumItem -> {
+                    AlbumContextMenu(item, expanded = contextMenu.expanded, offset = contextMenu.offset, onDismiss = ::dismissContextMenu)
+                }
+
+                is ArtistItem -> {
+                    ArtistContextMenu(item, expanded = contextMenu.expanded, offset = contextMenu.offset, onDismiss = ::dismissContextMenu)
+                }
+
+                is PlaylistItem -> {
+                    PlaylistContextMenu(
+                        item,
+                        expanded = contextMenu.expanded,
+                        offset = contextMenu.offset,
+                        onDismiss = ::dismissContextMenu,
+                    )
+                }
+
+                is PodcastItem -> {
+                    PodcastContextMenu(item, expanded = contextMenu.expanded, offset = contextMenu.offset, onDismiss = ::dismissContextMenu)
+                }
+
+                is EpisodeItem -> {
+                    EpisodeContextMenu(item, expanded = contextMenu.expanded, offset = contextMenu.offset, onDismiss = ::dismissContextMenu)
+                }
+
+                is BrowseItem -> {
+                    Unit
+                }
             }
-        },
-    )
+        }
+
+        if (showSurpriseMenu) {
+            val isPinned = uiState.speedDialSurprisePinned
+            MediaContextMenu(
+                expanded = contextMenu.expanded,
+                offset = contextMenu.offset,
+                onDismiss = ::dismissContextMenu,
+                title = stringResource(Res.string.shuffle),
+                subtitle = null,
+                thumbnail = null,
+                fallbackIcon = MetrolistIcons.Outlined.Shuffle,
+                actionGroups =
+                    listOf(
+                        listOf(
+                            PlayerMenuAction(
+                                MetrolistIcons.Filled.PushPin,
+                                stringResource(
+                                    if (isPinned) Res.string.unpin_from_speed_dial else Res.string.pin_to_speed_dial,
+                                ),
+                            ) {
+                                HomeState.setSpeedDialSurprisePinned(!isPinned)
+                                dismissContextMenu()
+                            },
+                        ),
+                    ),
+            )
+        }
+    }
 }
 
 private fun openHomeItem(item: YTItem) {

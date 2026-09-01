@@ -33,6 +33,14 @@ class PlaylistSongSortingTest {
     }
 
     @Test
+    fun playlistSearchMatchesTitleArtistAndAlbum() {
+        assertEquals(listOf("3"), songs.filterForPlaylistSearch("other").map { it.id })
+        assertEquals(listOf("2"), songs.filterForPlaylistSearch("beta").map { it.id })
+        assertEquals(listOf("1"), songs.filterForPlaylistSearch("first").map { it.id })
+        assertEquals(songs, songs.filterForPlaylistSearch("  "))
+    }
+
+    @Test
     fun lazyItemKeysDisambiguateDuplicatePlaylistOccurrences() {
         val duplicate = songs.first().copy(playlistSetVideoId = "set-video-id")
 

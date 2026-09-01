@@ -1,10 +1,13 @@
 package com.metrolist.shared.utils
 
+import coil3.ImageLoader
+
 private const val DEFAULT_ARTWORK_SIZE_PX = 544
 private const val CANONICAL_ARTWORK_SIZE_PX = 1200
 private const val MAX_ARTWORK_SIZE_PX = 2400
 
 private val GoogleArtworkSizeSuffix = Regex("=(?:s(\\d+)|w(\\d+)(?:-[^-?#=]+)*-h\\d+)([^?#]*)")
+private val YouTubeVideoArtworkPath = Regex("/vi(?:_webp)?/[^/?#]+/(?:mqdefault|hqdefault|sddefault|hq720)\\.(?:jpg|webp)")
 
 fun canonicalArtworkUrl(url: String): String {
     val requestedSize =
@@ -16,6 +19,17 @@ fun canonicalArtworkUrl(url: String): String {
 }
 
 fun highResolutionArtworkUrl(url: String): String = sizedArtworkUrl(url, MAX_ARTWORK_SIZE_PX)
+
+fun String?.withArtworkCacheRevision(revision: Long): String? = this?.substringBefore('#')?.let { "$it#metrolist-refresh=$revision" }
+
+fun ImageLoader.evictArtworkCache(url: String?) {
+    if (url.isNullOrBlank()) return
+    val cacheKeys = setOf(url, canonicalArtworkUrl(url))
+    memoryCache?.let { cache ->
+        cache.keys.filter { it.key in cacheKeys }.forEach(cache::remove)
+    }
+    diskCache?.let { cache -> cacheKeys.forEach(cache::remove) }
+}
 
 fun sizedArtworkUrl(
     url: String,
@@ -30,6 +44,11 @@ fun sizedArtworkUrl(
     val isGoogleArtworkHost = host.endsWith(".googleusercontent.com") || host.endsWith(".ggpht.com")
     val isYouTubeArtworkHost = host == "i.ytimg.com" || host.endsWith(".ytimg.com")
     if (!isGoogleArtworkHost && !isYouTubeArtworkHost) return url
+
+    if (isYouTubeArtworkHost && YouTubeVideoArtworkPath.containsMatchIn(url)) {
+        val fragment = url.substringAfter('#', missingDelimiterValue = "")
+        return url.substringBefore('#').substringBefore('?') + fragment.takeIf { it.isNotEmpty() }?.let { "#$it" }.orEmpty()
+    }
 
     val sizePx = (requestedSizePx ?: DEFAULT_ARTWORK_SIZE_PX).coerceIn(1, MAX_ARTWORK_SIZE_PX)
     if (GoogleArtworkSizeSuffix.containsMatchIn(url)) {

@@ -51,6 +51,8 @@ object DiscordRpcManager {
     @Volatile private var currentActivityHadImages: Boolean = false
 
     @Volatile private var needsPresenceResend: Boolean = false
+
+    @Volatile private var pendingActivity: PendingActivity? = null
     private val reconnectMutex = Mutex()
 
     @Volatile private var lastFailedToken: String? = null
@@ -79,6 +81,13 @@ object DiscordRpcManager {
     enum class Status { Disconnected, Authorizing, Connected }
 
     enum class RefreshResult { Success, RateLimited, NotReady, Error }
+
+    private data class PendingActivity(
+        val activity: DiscordActivity,
+        val songId: String?,
+        val isPlaying: Boolean,
+        val status: PresenceStatus,
+    )
 
     fun notifySettingsChanged() {
         _settingsChanged.value++
@@ -202,6 +211,11 @@ object DiscordRpcManager {
         isPlaying: Boolean = true,
         status: PresenceStatus = PresenceStatus.Online,
     ) {
+        if (!isPlaying) {
+            clear()
+            return
+        }
+        pendingActivity = PendingActivity(activity, songId, isPlaying, status)
         if (!_ready) return
 
         val stateChanged =
@@ -283,6 +297,7 @@ object DiscordRpcManager {
             DiscordPresence.buildActivity(
                 name = activity.name ?: "",
                 type = activityTypeFromInt(activity.activityType),
+                applicationId = DISCORD_APP_ID,
                 url = url,
                 details = activity.details,
                 state = activity.state,
@@ -310,12 +325,17 @@ object DiscordRpcManager {
         }
 
     fun clear() {
-        if (!_ready) return
+        pendingActivity = null
+        imageResolutionJob?.cancel()
+        imageResolutionJob = null
         currentSongId = null
         currentIsPlaying = false
         lastActivity = null
-        val json = DiscordPresence.buildPresenceUpdate(PresenceStatus.Online, activities = emptyList())
-        gateway?.presenceUpdate(json)
+        needsPresenceResend = false
+        if (_ready) {
+            val json = DiscordPresence.buildPresenceUpdate(PresenceStatus.Online, activities = emptyList())
+            gateway?.presenceUpdate(json)
+        }
     }
 
     fun reconnectWithToken(token: String) {
@@ -377,11 +397,13 @@ object DiscordRpcManager {
 
     private fun handleGatewayEvent(event: GatewayEvent) {
         when (event) {
-            is GatewayEvent.Ready -> {
+            is GatewayEvent.Ready, is GatewayEvent.Resumed -> {
+                gateway?.markReady()
                 _ready = true
                 _authorized = true
                 _connectionStatus.value = Status.Connected
                 lastFailedToken = null
+                pendingActivity?.let { setActivity(it.activity, it.songId, it.isPlaying, it.status) }
                 scope.launch {
                     val user = fetchCurrentUser(accessToken ?: "")
                     _currentUser.value = user
@@ -391,6 +413,7 @@ object DiscordRpcManager {
             is GatewayEvent.Disconnected -> {
                 Logger.w(TAG, "Gateway disconnected (code=${event.code})")
                 _ready = false
+                needsPresenceResend = pendingActivity != null
                 _connectionStatus.value = Status.Disconnected
                 if (event.code == 4004) {
                     lastFailedToken = accessToken
@@ -431,5 +454,7 @@ object DiscordRpcManager {
         _connectionStatus.value = Status.Disconnected
         _ready = false
         _authorized = false
+        pendingActivity = null
+        lastActivity = null
     }
 }

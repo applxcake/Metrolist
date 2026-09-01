@@ -7,6 +7,7 @@ import io.ktor.client.plugins.websocket.*
 import io.ktor.client.request.*
 import io.ktor.http.*
 import io.ktor.websocket.*
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -85,8 +86,13 @@ class DiscordGateway(
 
     @Volatile private var lastAckAtMs: Long = 0L
 
+    private val connectionGeneration = DiscordConnectionGeneration()
+
     suspend fun connect() {
+        val generation = connectionGeneration.next()
         val url = gatewayUrl
+        heartbeatJob?.cancel()
+        heartbeatJob = null
 
         val connectedDeferred = CompletableDeferred<Unit>()
 
@@ -95,14 +101,19 @@ class DiscordGateway(
                 httpClient.webSocket(url, request = {
                     header("User-Agent", DiscordSuperProperties.USER_AGENT)
                 }) {
+                    if (!connectionGeneration.isCurrent(generation)) {
+                        connectedDeferred.completeExceptionally(CancellationException("Superseded Discord connection"))
+                        close(CloseReason(4000, "superseded"))
+                        return@webSocket
+                    }
                     session = this
                     isOpen = true
-                    reconnectAttempts = 0
                     lastAckAtMs = MetrolistClock.nowMs()
                     connectedDeferred.complete(Unit)
 
                     try {
                         for (frame in incoming) {
+                            if (!connectionGeneration.isCurrent(generation)) break
                             if (frame is Frame.Text) {
                                 handleFrame(frame.readText())
                             }
@@ -112,9 +123,8 @@ class DiscordGateway(
                     } catch (e: Throwable) {
                         Logger.e(TAG, "WebSocket incoming loop error", e)
                     } finally {
-                        isOpen = false
                         val reason = closeReason.await()
-                        handleClose(reason?.code?.toInt() ?: 1000, reason?.message ?: "unknown", remote = true)
+                        handleClose(reason?.code?.toInt() ?: 1000, reason?.message ?: "unknown", remote = true, generation)
                     }
                 }
             } catch (e: CancellationException) {
@@ -124,8 +134,7 @@ class DiscordGateway(
                 if (!connectedDeferred.isCompleted) {
                     connectedDeferred.completeExceptionally(e)
                 }
-                isOpen = false
-                handleClose(4000, e.message ?: "connection failed", remote = false)
+                handleClose(4000, e.message ?: "connection failed", remote = false, generation, force = true)
             }
         }
 
@@ -140,15 +149,18 @@ class DiscordGateway(
     ) {
         heartbeatJob?.cancel()
         heartbeatJob = null
+        val generation = connectionGeneration.current()
         val s = session
-        session = null
-        isOpen = false
-        if (s != null) {
-            externalScope.launch {
-                try {
-                    s.close(CloseReason(code.toShort(), reason ?: ""))
-                } catch (_: Throwable) {
-                }
+        if (s == null) {
+            if (connectionGeneration.isCurrent(generation)) isOpen = false
+            return
+        }
+        externalScope.launch {
+            try {
+                s.close(CloseReason(code.toShort(), reason ?: ""))
+            } catch (error: Throwable) {
+                Logger.e(TAG, "Failed to close WebSocket", error)
+                handleClose(code, reason ?: "", remote = false, generation)
             }
         }
     }
@@ -288,8 +300,11 @@ class DiscordGateway(
         code: Int,
         reason: String,
         remote: Boolean,
+        generation: Long,
+        force: Boolean = false,
     ) {
-        if (!isOpen && session == null) return
+        if (!connectionGeneration.isCurrent(generation)) return
+        if (!force && !isOpen && session == null) return
         isOpen = false
         heartbeatJob?.cancel()
         heartbeatJob = null
@@ -322,7 +337,7 @@ class DiscordGateway(
                 reconnectAttempts++
                 val delay = if (code == 429) 60000L else reconnectDelayMs(reconnectAttempts)
                 delay(delay.milliseconds)
-                performReconnect(action)
+                if (connectionGeneration.isCurrent(generation)) performReconnect(action)
             }
         }
     }
@@ -377,6 +392,10 @@ class DiscordGateway(
 
     private fun reconnectDelayMs(attempt: Int): Long = (1000L * (1 shl (attempt - 1))).coerceAtMost(64000L)
 
+    fun markReady() {
+        reconnectAttempts = 0
+    }
+
     fun resetForFreshIdentify() {
         _sessionId = null
         _currentSeq = 0
@@ -400,4 +419,14 @@ class DiscordGateway(
         private const val OP_HELLO = 10
         private const val OP_HEARTBEAT_ACK = 11
     }
+}
+
+internal class DiscordConnectionGeneration {
+    private val value = atomic(0L)
+
+    fun next(): Long = value.incrementAndGet()
+
+    fun current(): Long = value.value
+
+    fun isCurrent(generation: Long): Boolean = generation == value.value
 }

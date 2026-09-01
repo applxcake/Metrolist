@@ -2097,6 +2097,38 @@ class YouTubeRepository(
         )
     }
 
+    suspend fun playlistSongIds(playlistId: String): Set<String> {
+        var continuation: String? = null
+        val seenContinuations = mutableSetOf<String>()
+        val songIds = mutableSetOf<String>()
+        do {
+            val response =
+                if (continuation == null) {
+                    innerTube.browse(
+                        YouTubeClient.WEB_REMIX,
+                        browseId = playlistId.toPlaylistBrowseId(),
+                        setLogin = true,
+                    )
+                } else {
+                    innerTube.browse(
+                        YouTubeClient.WEB_REMIX,
+                        continuation = continuation,
+                        setLogin = true,
+                    )
+                }
+            check(response.status.isSuccess()) {
+                "Playlist membership check failed with HTTP ${response.status.value}"
+            }
+            val parsed = parseBrowseResponse(response.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT))
+            parsed.sections.values
+                .flatten()
+                .filterIsInstance<SongItem>()
+                .mapTo(songIds, SongItem::id)
+            continuation = parsed.continuation
+        } while (continuation != null && seenContinuations.add(continuation))
+        return songIds
+    }
+
     suspend fun playlistContainsSong(
         playlistId: String,
         videoId: String,

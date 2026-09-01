@@ -34,6 +34,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.AUTO_PLAYLIST_ICON_LIKED
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.getCurrentTimeMillis
+import com.metrolist.shared.utils.withArtworkCacheRevision
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -195,6 +196,7 @@ class HomeViewModel(
     private var contentLoadGeneration = 0L
     private var latestSpeedDialPins: List<SpeedDialItem> = emptyList()
     private var latestSpeedDialItemMetadata: Map<String, YTItem> = emptyMap()
+    private var artworkCacheRevision = 0L
     private val initialSpeedDialPins = CompletableDeferred<Unit>()
     private var paginationInProgress = false
 
@@ -967,6 +969,15 @@ class HomeViewModel(
         cachedAllContent = cachedAllContent?.copy(speedDialSurprisePinned = pinned)
     }
 
+    fun updateSongMetadata(song: SongItem) {
+        val updated = song.copy(thumbnail = song.thumbnail.withArtworkCacheRevision(++artworkCacheRevision))
+        latestSpeedDialItemMetadata += updated.id to updated
+        speedDialRecommendationItems = speedDialRecommendationItems.withUpdatedSongItems(updated)
+        _uiState.update { it.withUpdatedSongMetadata(updated) }
+        cachedAllContent = cachedAllContent?.withUpdatedSongMetadata(updated)
+        saveLastHomePage(_uiState.value)
+    }
+
     private fun loadLastHomePage(): HomeUiState? {
         val saved = Settings.shared.lastHomePageJson
         if (saved.isBlank()) return null
@@ -1241,6 +1252,50 @@ class HomeViewModel(
         val lastFmImageUrl: String? = null,
     )
 }
+
+private fun SongItem.withUpdatedMetadata(updated: SongItem): SongItem =
+    if (id != updated.id) {
+        this
+    } else {
+        copy(
+            title = updated.title.ifBlank { title },
+            thumbnail = updated.thumbnail ?: thumbnail,
+            artists = updated.artists.ifEmpty { artists },
+            album = updated.album ?: album,
+            duration = updated.duration?.takeIf { it > 0 } ?: duration,
+            isExplicit = updated.isExplicit,
+            endpointParams = updated.endpointParams ?: endpointParams,
+            libraryAddToken = updated.libraryAddToken ?: libraryAddToken,
+            libraryRemoveToken = updated.libraryRemoveToken ?: libraryRemoveToken,
+            musicVideoType = updated.musicVideoType ?: musicVideoType,
+            year = updated.year ?: year,
+            trackNumber = updated.trackNumber ?: trackNumber,
+            totalTrackCount = updated.totalTrackCount ?: totalTrackCount,
+            genre = updated.genre ?: genre,
+        )
+    }
+
+private fun List<YTItem>.withUpdatedSongItems(updated: SongItem): List<YTItem> =
+    map { item -> if (item is SongItem) item.withUpdatedMetadata(updated) else item }
+
+private fun List<HomeSection>.withUpdatedSongSections(updated: SongItem): List<HomeSection> =
+    map { section -> section.copy(items = section.items.withUpdatedSongItems(updated)) }
+
+internal fun HomeViewModel.HomeUiState.withUpdatedSongMetadata(updated: SongItem): HomeViewModel.HomeUiState =
+    copy(
+        data = data?.withUpdatedSongSections(updated),
+        trending = trending.map { it.withUpdatedMetadata(updated) },
+        quickPicks = quickPicks.map { it.withUpdatedMetadata(updated) },
+        speedDialItems = speedDialItems.withUpdatedSongItems(updated),
+        keepListening = keepListening.map { it.withUpdatedMetadata(updated) },
+        forgottenFavorites = forgottenFavorites.map { it.withUpdatedMetadata(updated) },
+        recentlyPlayed = recentlyPlayed.map { it.withUpdatedMetadata(updated) },
+        similarRecommendations =
+            similarRecommendations.map { recommendation ->
+                recommendation.copy(items = recommendation.items.withUpdatedSongItems(updated))
+            },
+        sections = sections.withUpdatedSongSections(updated),
+    )
 
 internal data class HomeSessionIdentity(
     val cookie: String?,

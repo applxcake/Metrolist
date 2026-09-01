@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
@@ -36,6 +37,7 @@ import com.metrolist.shared.generated.resources.spotify_import_skipped_playlists
 import com.metrolist.shared.generated.resources.spotify_imported_song
 import com.metrolist.shared.playlistimport.PlaylistImportManager
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
+import com.metrolist.shared.spotifyimport.SpotifyImportOperationGate
 import io.ktor.client.engine.cio.CIO
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -189,167 +191,171 @@ internal fun DesktopSpotifyImportFlow(
 
     fun importBatch() {
         val sourcePlaylists = previewPlaylists
-        operationJob =
-            scope.launch {
-                stage = SpotifyImportStage.PROGRESS
-                var importedPlaylists = 0
-                var importedSongs = 0
-                var failedPlaylists = 0
-                try {
-                    sourcePlaylists.forEachIndexed { index, playlist ->
-                        try {
-                            operationCancelable = true
-                            progress =
-                                DesktopSpotifyProgress(
-                                    status = matchingSongs,
-                                    playlistPosition = index + 1,
-                                    playlistCount = sourcePlaylists.size,
-                                    songPosition = 0,
-                                    songCount = playlist.tracks.size,
-                                )
-                            val tracks = playlist.tracks.map { PlaylistImportManager.CsvTrack(it.title, it.artist, null) }
-                            val songs =
-                                playlistManager.resolveCsvTracks(tracks) { resolved, total ->
-                                    progress =
-                                        DesktopSpotifyProgress(
-                                            matchingSongs,
-                                            index + 1,
-                                            sourcePlaylists.size,
-                                            resolved,
-                                            total,
-                                        )
-                                }
-                            check(songs.isNotEmpty()) { noMatchedSongs }
-
-                            operationCancelable = false
-                            progress =
-                                DesktopSpotifyProgress(
-                                    importingSongs,
-                                    index + 1,
-                                    sourcePlaylists.size,
-                                    0,
-                                    songs.size,
-                                )
-                            val parentJob = currentCoroutineContext()[Job]
-                            val result =
-                                withContext(NonCancellable) {
-                                    playlistManager
-                                        .import(
-                                            playlist.name,
-                                            songs,
-                                            PlaylistImportManager.Destination.NewSynced,
-                                        ) { imported, total ->
-                                            if (parentJob?.isActive != false) {
-                                                progress =
-                                                    DesktopSpotifyProgress(
-                                                        importingSongs,
-                                                        index + 1,
-                                                        sourcePlaylists.size,
-                                                        imported,
-                                                        total,
-                                                    )
-                                            }
-                                        }.getOrThrow()
-                                }
-                            importedPlaylists++
-                            importedSongs += result.importedSongCount
-                        } catch (error: CancellationException) {
-                            throw error
-                        } catch (error: Exception) {
-                            logger.warning(
-                                "Failed to import playlist '${playlist.name}' (${index + 1}/${sourcePlaylists.size}): ${error.message}",
+        AppState.scope.launch {
+            if (!SpotifyImportOperationGate.tryStart()) return@launch
+            stage = SpotifyImportStage.PROGRESS
+            var importedPlaylists = 0
+            var importedSongs = 0
+            var failedPlaylists = 0
+            try {
+                sourcePlaylists.forEachIndexed { index, playlist ->
+                    try {
+                        operationCancelable = true
+                        progress =
+                            DesktopSpotifyProgress(
+                                status = matchingSongs,
+                                playlistPosition = index + 1,
+                                playlistCount = sourcePlaylists.size,
+                                songPosition = 0,
+                                songCount = playlist.tracks.size,
                             )
-                            failedPlaylists++
-                        }
-                    }
-                    if (importedPlaylists > 0) LibraryContentState.fetchLibraryData(force = true)
-                    onStatus(
-                        when {
-                            importedPlaylists == sourcePlaylists.size -> {
-                                formatResource(importedAll, importedPlaylists, importedSongs)
+                        val tracks = playlist.tracks.map { PlaylistImportManager.CsvTrack(it.title, it.artist, null) }
+                        val songs =
+                            playlistManager.resolveCsvTracks(tracks) { resolved, total ->
+                                progress =
+                                    DesktopSpotifyProgress(
+                                        matchingSongs,
+                                        index + 1,
+                                        sourcePlaylists.size,
+                                        resolved,
+                                        total,
+                                    )
                             }
+                        check(songs.isNotEmpty()) { noMatchedSongs }
 
-                            importedPlaylists > 0 -> {
-                                formatResource(importedPartial, importedPlaylists, sourcePlaylists.size, importedSongs, failedPlaylists)
+                        operationCancelable = false
+                        progress =
+                            DesktopSpotifyProgress(
+                                importingSongs,
+                                index + 1,
+                                sourcePlaylists.size,
+                                0,
+                                songs.size,
+                            )
+                        val parentJob = currentCoroutineContext()[Job]
+                        val result =
+                            withContext(NonCancellable) {
+                                playlistManager
+                                    .import(
+                                        playlist.name,
+                                        songs,
+                                        PlaylistImportManager.Destination.NewSynced,
+                                    ) { imported, total ->
+                                        if (parentJob?.isActive != false) {
+                                            progress =
+                                                DesktopSpotifyProgress(
+                                                    importingSongs,
+                                                    index + 1,
+                                                    sourcePlaylists.size,
+                                                    imported,
+                                                    total,
+                                                )
+                                        }
+                                    }.getOrThrow()
                             }
-
-                            else -> {
-                                importedNone
-                            }
-                        },
-                    )
-                    onDismissRequest()
-                } catch (_: CancellationException) {
-                    if (importedPlaylists > 0) {
-                        LibraryContentState.fetchLibraryData(force = true)
-                        onStatus(formatResource(canceled, importedPlaylists, sourcePlaylists.size))
-                        onDismissRequest()
-                    } else {
-                        stage = SpotifyImportStage.PREVIEW
+                        importedPlaylists++
+                        importedSongs += result.importedSongCount
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        logger.warning(
+                            "Failed to import playlist '${playlist.name}' (${index + 1}/${sourcePlaylists.size}): ${error.message}",
+                        )
+                        failedPlaylists++
                     }
-                } finally {
-                    progress = null
-                    operationCancelable = false
-                    operationJob = null
                 }
+                if (importedPlaylists > 0) LibraryContentState.fetchLibraryData(force = true)
+                onStatus(
+                    when {
+                        importedPlaylists == sourcePlaylists.size -> {
+                            formatResource(importedAll, importedPlaylists, importedSongs)
+                        }
+
+                        importedPlaylists > 0 -> {
+                            formatResource(importedPartial, importedPlaylists, sourcePlaylists.size, importedSongs, failedPlaylists)
+                        }
+
+                        else -> {
+                            importedNone
+                        }
+                    },
+                )
+                onDismissRequest()
+            } catch (_: CancellationException) {
+                if (importedPlaylists > 0) {
+                    LibraryContentState.fetchLibraryData(force = true)
+                    onStatus(formatResource(canceled, importedPlaylists, sourcePlaylists.size))
+                    onDismissRequest()
+                } else {
+                    stage = SpotifyImportStage.PREVIEW
+                }
+            } finally {
+                progress = null
+                operationCancelable = false
+                operationJob = null
+                SpotifyImportOperationGate.finish()
             }
+        }
+        onDismissRequest()
     }
 
     fun importSingle() {
         val source = previewPlaylists.singleOrNull() ?: return
         val selectedDestination = destinationPlaylist
         val name = destinationName
-        operationJob =
-            scope.launch {
-                stage = SpotifyImportStage.PROGRESS
-                operationCancelable = true
-                progress = DesktopSpotifyProgress(matchingSongs, songPosition = 0, songCount = source.tracks.size)
-                try {
-                    val tracks = source.tracks.map { PlaylistImportManager.CsvTrack(it.title, it.artist, null) }
-                    val songs =
-                        playlistManager.resolveCsvTracks(tracks) { resolved, total ->
-                            progress = DesktopSpotifyProgress(matchingSongs, songPosition = resolved, songCount = total)
-                        }
-                    check(songs.isNotEmpty()) { noMatchedSongs }
-                    val destination =
-                        selectedDestination?.let(PlaylistImportManager.Destination::EXISTING)
-                            ?: PlaylistImportManager.Destination.NewSynced
-                    operationCancelable = false
-                    progress = DesktopSpotifyProgress(importingSongs, songPosition = 0, songCount = songs.size)
-                    val parentJob = currentCoroutineContext()[Job]
-                    val result =
-                        withContext(NonCancellable) {
-                            playlistManager
-                                .import(name, songs, destination) { imported, total ->
-                                    if (parentJob?.isActive != false) {
-                                        progress = DesktopSpotifyProgress(importingSongs, songPosition = imported, songCount = total)
-                                    }
-                                }.getOrThrow()
-                        }
-                    LibraryContentState.fetchLibraryData(force = true)
-                    onStatus(
-                        if (result.importedSongCount == 0) {
-                            allAlreadyInDestination
-                        } else {
-                            formatResource(
-                                if (result.importedSongCount == 1) importedSongFormat else importedSongsFormat,
-                                result.importedSongCount,
-                            )
-                        },
-                    )
-                    onDismissRequest()
-                } catch (_: CancellationException) {
-                    stage = SpotifyImportStage.DESTINATION
-                } catch (error: Exception) {
-                    logger.warning("Failed to import playlist '$name': ${error.message}")
-                    stage = SpotifyImportStage.DESTINATION
-                    errorMessage = error.message ?: importFailed
-                } finally {
-                    progress = null
-                    operationCancelable = false
-                    operationJob = null
-                }
+        AppState.scope.launch {
+            if (!SpotifyImportOperationGate.tryStart()) return@launch
+            stage = SpotifyImportStage.PROGRESS
+            operationCancelable = true
+            progress = DesktopSpotifyProgress(matchingSongs, songPosition = 0, songCount = source.tracks.size)
+            try {
+                val tracks = source.tracks.map { PlaylistImportManager.CsvTrack(it.title, it.artist, null) }
+                val songs =
+                    playlistManager.resolveCsvTracks(tracks) { resolved, total ->
+                        progress = DesktopSpotifyProgress(matchingSongs, songPosition = resolved, songCount = total)
+                    }
+                check(songs.isNotEmpty()) { noMatchedSongs }
+                val destination =
+                    selectedDestination?.let(PlaylistImportManager.Destination::EXISTING)
+                        ?: PlaylistImportManager.Destination.NewSynced
+                operationCancelable = false
+                progress = DesktopSpotifyProgress(importingSongs, songPosition = 0, songCount = songs.size)
+                val parentJob = currentCoroutineContext()[Job]
+                val result =
+                    withContext(NonCancellable) {
+                        playlistManager
+                            .import(name, songs, destination) { imported, total ->
+                                if (parentJob?.isActive != false) {
+                                    progress = DesktopSpotifyProgress(importingSongs, songPosition = imported, songCount = total)
+                                }
+                            }.getOrThrow()
+                    }
+                LibraryContentState.fetchLibraryData(force = true)
+                onStatus(
+                    if (result.importedSongCount == 0) {
+                        allAlreadyInDestination
+                    } else {
+                        formatResource(
+                            if (result.importedSongCount == 1) importedSongFormat else importedSongsFormat,
+                            result.importedSongCount,
+                        )
+                    },
+                )
+                onDismissRequest()
+            } catch (_: CancellationException) {
+                stage = SpotifyImportStage.DESTINATION
+            } catch (error: Exception) {
+                logger.warning("Failed to import playlist '$name': ${error.message}")
+                stage = SpotifyImportStage.DESTINATION
+                errorMessage = error.message ?: importFailed
+            } finally {
+                progress = null
+                operationCancelable = false
+                operationJob = null
+                SpotifyImportOperationGate.finish()
             }
+        }
+        onDismissRequest()
     }
 
     when (stage) {

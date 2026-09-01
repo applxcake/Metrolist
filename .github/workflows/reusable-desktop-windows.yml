@@ -33,6 +33,10 @@ on:
         required: false
       SENTRY_AUTH_TOKEN:
         required: false
+      LASTFM_API_KEY:
+        required: true
+      LASTFM_SECRET:
+        required: true
 
 jobs:
   package:
@@ -100,6 +104,8 @@ jobs:
         shell: bash
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
         run: |
           set -euo pipefail
           rm -rf dist

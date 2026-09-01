@@ -76,6 +76,16 @@ private fun <T : Comparable<T>> compareNullable(
         else -> left.compareTo(right).let { if (direction == SortDirection.ASCENDING) it else -it }
     }
 
+fun List<SongItem>.filterForPlaylistSearch(query: String): List<SongItem> {
+    val term = query.trim()
+    if (term.isEmpty()) return this
+    return filter { song ->
+        song.title.contains(term, ignoreCase = true) ||
+            song.artists.any { it.name.contains(term, ignoreCase = true) } ||
+            song.album?.name?.contains(term, ignoreCase = true) == true
+    }
+}
+
 fun SongItem.playlistOccurrenceKey(fallbackIndex: Int): String = playlistSetVideoId ?: "$id@$fallbackIndex"
 
 fun SongItem.playlistLazyItemKey(index: Int): String = "${playlistSetVideoId ?: id}@$index"

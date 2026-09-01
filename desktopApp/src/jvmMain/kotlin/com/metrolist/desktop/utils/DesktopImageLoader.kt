@@ -11,6 +11,7 @@ import coil3.request.ImageResult
 import com.metrolist.shared.network.PublicArtworkDns
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.utils.canonicalArtworkUrl
+import com.metrolist.shared.utils.evictArtworkCache
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
@@ -65,6 +66,11 @@ object DesktopImageLoader {
 
         imageLoader = loader
         return loader
+    }
+
+    @Synchronized
+    fun evictArtwork(url: String?) {
+        imageLoader?.evictArtworkCache(url)
     }
 
     @Synchronized

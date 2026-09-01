@@ -302,12 +302,7 @@ private fun WindowScope.AppContent(
                     onDismiss = { UiState.showTokenLogin = false },
                     onSaved = {
                         UiState.showTokenLogin = false
-                        UiState.isRefreshingApp = true
-                        LibraryContentState.fetchLibraryData(force = true)
                         UiState.appRefreshKey++
-                        HomeState.fetchHomeData {
-                            UiState.isRefreshingApp = false
-                        }
                     },
                 )
             }
@@ -322,12 +317,7 @@ private fun WindowScope.AppContent(
                         AuthState.updateAuth(cookie, visitorData, dataSyncId, authUser)
                         UiState.showSignIn = false
                         UiState.showSwitchChannel = false
-                        UiState.isRefreshingApp = true
-                        LibraryContentState.fetchLibraryData(force = true)
                         UiState.appRefreshKey++
-                        HomeState.fetchHomeData {
-                            UiState.isRefreshingApp = false
-                        }
                     },
                     isSwitchingChannel = isSwitchingChannel,
                 )

@@ -19,6 +19,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.compose.rememberConstraintsSizeResolver
 import coil3.request.ImageRequest
+import coil3.size.Scale
 import com.metrolist.shared.utils.canonicalArtworkUrl
 
 @Composable
@@ -34,12 +35,14 @@ actual fun AsyncImage(
     val context = LocalPlatformContext.current
     val sizeResolver = rememberConstraintsSizeResolver()
     val canonicalUrl = remember(url) { url?.let(::canonicalArtworkUrl) }
+    val decodeScale = if (contentScale == ContentScale.Fit || contentScale == ContentScale.Inside) Scale.FIT else Scale.FILL
     val request =
-        remember(canonicalUrl, context, sizeResolver) {
+        remember(canonicalUrl, context, sizeResolver, decodeScale) {
             ImageRequest
                 .Builder(context)
                 .data(canonicalUrl)
                 .size(sizeResolver)
+                .scale(decodeScale)
                 .build()
         }
     val painter = rememberAsyncImagePainter(model = request)

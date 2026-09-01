@@ -13,10 +13,35 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class YouTubeRepositoryFailureTest {
+    @Test
+    fun playlistMembershipStopsAfterFindingSong() =
+        runBlocking {
+            var requestCount = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requestCount++
+                        respond(
+                            if (requestCount == 1) PLAYLIST_WITH_TARGET_AND_CONTINUATION else EMPTY_PLAYLIST,
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+
+            assertTrue(YouTubeRepository(InnerTube(client, retryDelay = {})).playlistContainsSong("playlist", "target"))
+            assertEquals(1, requestCount)
+            client.close()
+        }
+
     @Test
     fun episodeSaveRejectsHttpFailure() =
         runBlocking {
@@ -58,5 +83,11 @@ class YouTubeRepositoryFailureTest {
                 ).getHomePageData()
             }
         }
+    }
+
+    companion object {
+        private const val PLAYLIST_WITH_TARGET_AND_CONTINUATION =
+            """{"contents":{"twoColumnBrowseResultsRenderer":{"secondaryContents":{"sectionListRenderer":{"contents":[{"musicPlaylistShelfRenderer":{"contents":[{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Target"}]}}}],"playlistItemData":{"videoId":"target"}}}],"continuations":[{"nextContinuationData":{"continuation":"next"}}]}}]}}}}}"""
+        private const val EMPTY_PLAYLIST = "{}"
     }
 }

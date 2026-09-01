@@ -56,6 +56,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -81,7 +84,9 @@ fun SpeedDialGrid(
     surprisePinned: Boolean,
     onItemClick: (YTItem) -> Unit,
     onShowSpeedDialMenu: ((YTItem) -> Unit)? = null,
+    onShowSpeedDialSecondaryMenu: ((YTItem) -> Unit)? = null,
     onShowSurpriseMenu: (() -> Unit)? = null,
+    onShowSurpriseSecondaryMenu: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     isLandscape: Boolean = false,
     landscapeMaxItemSize: Dp = 136.dp,
@@ -128,6 +133,7 @@ fun SpeedDialGrid(
                         items = items,
                         isPinned = surprisePinned,
                         onShowMenu = onShowSurpriseMenu,
+                        onShowSecondaryMenu = onShowSurpriseSecondaryMenu,
                         modifier = itemModifier,
                         onItemClick = onItemClick,
                     )
@@ -139,7 +145,8 @@ fun SpeedDialGrid(
                         isPinned = item.id in pinnedIds,
                         modifier = itemModifier,
                         onClick = { onItemClick(item) },
-                        onShowMenu = { onShowSpeedDialMenu?.invoke(item) },
+                        onShowMenu = onShowSpeedDialMenu?.let { menu -> { menu(item) } },
+                        onShowSecondaryMenu = onShowSpeedDialSecondaryMenu?.let { menu -> { menu(item) } },
                     )
                 }
             }
@@ -181,6 +188,7 @@ fun SpeedDialGrid(
                                                 items = items,
                                                 isPinned = surprisePinned,
                                                 onShowMenu = onShowSurpriseMenu,
+                                                onShowSecondaryMenu = onShowSurpriseSecondaryMenu,
                                                 modifier = itemModifier,
                                                 onItemClick = onItemClick,
                                             )
@@ -199,7 +207,9 @@ fun SpeedDialGrid(
                                                 isPinned = item.id in pinnedIds,
                                                 modifier = itemModifier,
                                                 onClick = { onItemClick(item) },
-                                                onShowMenu = { onShowSpeedDialMenu?.invoke(item) },
+                                                onShowMenu = onShowSpeedDialMenu?.let { menu -> { menu(item) } },
+                                                onShowSecondaryMenu =
+                                                    onShowSpeedDialSecondaryMenu?.let { menu -> { menu(item) } },
                                             )
                                         }
                                     }
@@ -255,6 +265,7 @@ fun SpeedDialGridItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onShowMenu: (() -> Unit)? = null,
+    onShowSecondaryMenu: (() -> Unit)? = null,
 ) {
     val shape =
         when (item) {
@@ -269,7 +280,7 @@ fun SpeedDialGridItem(
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onShowMenu,
-                ),
+                ).onSecondaryClick(onShowSecondaryMenu),
     ) {
         if (item.thumbnail != null) {
             AsyncImage(
@@ -333,6 +344,7 @@ fun Dice(
     items: List<YTItem>,
     isPinned: Boolean,
     onShowMenu: (() -> Unit)?,
+    onShowSecondaryMenu: (() -> Unit)?,
     onItemClick: (YTItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -383,7 +395,7 @@ fun Dice(
                             onItemClick(randomItem)
                         }
                     },
-                ),
+                ).onSecondaryClick(onShowSecondaryMenu),
         contentAlignment = Alignment.Center,
     ) {
         if (isPinned) {
@@ -497,6 +509,20 @@ private fun AnimatedDiceFace(
         }
     }
 }
+
+private fun Modifier.onSecondaryClick(onClick: (() -> Unit)?): Modifier =
+    if (onClick == null) {
+        this
+    } else {
+        pointerInput(onClick) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) onClick()
+                }
+            }
+        }
+    }
 
 @Composable
 fun Modifier.focusedItemBorder(shape: Shape): Modifier {

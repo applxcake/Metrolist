@@ -2,10 +2,24 @@ package com.metrolist.shared.spotifyimport
 
 import meow.nyx.spotlib.TrackItem
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SpotifyImportTest {
+    @Test
+    fun `only one spotify import can run at once`() {
+        assertTrue(SpotifyImportOperationGate.tryStart())
+        try {
+            assertFalse(SpotifyImportOperationGate.tryStart())
+        } finally {
+            SpotifyImportOperationGate.finish()
+        }
+        assertTrue(SpotifyImportOperationGate.tryStart())
+        SpotifyImportOperationGate.finish()
+    }
+
     @Test
     fun `session cookie parser returns only sp dc`() {
         assertEquals(

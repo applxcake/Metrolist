@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import coil3.ImageLoader
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
@@ -79,8 +80,6 @@ import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.PodcastMenu
 import com.metrolist.android.ui.menu.SongDetailsSheet
 import com.metrolist.android.ui.menu.SongMenu
-import com.metrolist.android.ui.menu.editSongMetadata
-import com.metrolist.android.ui.menu.refetchSongMetadata
 import com.metrolist.android.ui.tv.RequestTvFocus
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.ui.utils.playQueue
@@ -101,6 +100,8 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.editSongMetadata
+import com.metrolist.shared.model.refetchSongMetadata
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
@@ -108,6 +109,7 @@ import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.screens.homeContentText
+import com.metrolist.shared.utils.evictArtworkCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -139,6 +141,7 @@ fun HomeScreen(
     val playerConnection = LocalPlayerConnection.current
     val database: MusicDatabase = koinInject()
     val musicVideoResolver: MusicVideoResolver = koinInject()
+    val imageLoader: ImageLoader = koinInject()
     val scope = rememberCoroutineScope()
 
     val listState = rememberLazyListState()
@@ -457,10 +460,15 @@ fun HomeScreen(
                     onRefetch = {
                         scope.launch {
                             val refreshed = refetchSongMetadata(database, musicVideoResolver, song)
+                            if (refreshed != null) {
+                                imageLoader.evictArtworkCache(song.thumbnail)
+                                imageLoader.evictArtworkCache(refreshed.thumbnail)
+                                viewModel.updateSongMetadata(refreshed)
+                            }
                             Toast
                                 .makeText(
                                     context,
-                                    if (refreshed) R.string.metadata_refreshed else R.string.no_newer_metadata,
+                                    if (refreshed != null) R.string.metadata_refreshed else R.string.no_newer_metadata,
                                     Toast.LENGTH_SHORT,
                                 ).show()
                         }

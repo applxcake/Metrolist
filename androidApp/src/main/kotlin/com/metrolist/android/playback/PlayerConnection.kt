@@ -155,6 +155,7 @@ class PlayerConnection(
     private fun observeService(service: MusicService) {
         val player = service.player
         _shuffleModeEnabled.value = player.isShuffleEnabled
+        _repeatMode.value = service.repeatMode.value
         scope.launch {
             player.currentSong.collect { _currentSong.value = it }
         }
@@ -212,6 +213,9 @@ class PlayerConnection(
         }
         scope.launch {
             player.songQueue.collect { _queueSongs.value = it }
+        }
+        scope.launch {
+            service.repeatMode.collect { _repeatMode.value = it }
         }
         scope.launch {
             player.currentMediaItemIndex.collect { _currentMediaItemIndex.value = it }
@@ -344,6 +348,7 @@ class PlayerConnection(
     }
 
     fun setRepeatMode(mode: Int) {
+        musicService?.media3Player?.repeatMode = mode
         _repeatMode.value = mode
     }
 

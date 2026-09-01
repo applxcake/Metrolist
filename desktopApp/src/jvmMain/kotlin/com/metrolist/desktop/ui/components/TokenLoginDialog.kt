@@ -163,7 +163,6 @@ fun TokenLoginDialog(
                                     visitorData = sanitizeVisitorData(visitorData),
                                     dataSyncId = sanitizeDataSyncId(dataSyncId),
                                     authUser = sanitizeAuthUser(authUser),
-                                    refreshData = false,
                                 )
                                 onSaved()
                             } catch (e: Exception) {

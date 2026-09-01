@@ -1,22 +1,20 @@
-package com.metrolist.android.ui.menu
+package com.metrolist.shared.model
 
-import androidx.room.withTransaction
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
-import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.isVideoType
+import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.state.GlobalYouTubeRepository
 
-internal suspend fun editSongMetadata(
+suspend fun editSongMetadata(
     database: MusicDatabase,
     song: SongItem,
     title: String,
     artistName: String,
 ) {
-    database.withTransaction {
+    database.withDatabaseTransaction {
         val dao = database.dao()
         val existing = dao.getSongById(song.id)
         dao.upsert((existing?.song ?: song.toEntity()).copy(title = title))
@@ -35,14 +33,14 @@ internal suspend fun editSongMetadata(
     }
 }
 
-internal suspend fun refetchSongMetadata(
+suspend fun refetchSongMetadata(
     database: MusicDatabase,
     musicVideoResolver: MusicVideoResolver,
     song: SongItem,
-): Boolean {
-    val refreshed = GlobalYouTubeRepository.instance.getSongMetadata(song.id) ?: return false
+): SongItem? {
+    val refreshed = GlobalYouTubeRepository.instance.getSongMetadata(song.id) ?: return null
     musicVideoResolver.evictMapping(song)
-    database.withTransaction {
+    database.withDatabaseTransaction {
         val dao = database.dao()
         val existing = dao.getSongById(song.id)
         val base = existing?.song ?: song.toEntity()
@@ -80,7 +78,19 @@ internal suspend fun refetchSongMetadata(
             }
         }
     }
-    return true
+    return refreshed.copy(
+        id = song.id,
+        title = refreshed.title.ifBlank { song.title },
+        thumbnail = refreshed.thumbnail ?: song.thumbnail,
+        artists = refreshed.artists.ifEmpty { song.artists },
+        album = refreshed.album ?: song.album,
+        duration = refreshed.duration?.takeIf { it > 0 } ?: song.duration,
+        endpointParams = refreshed.endpointParams ?: song.endpointParams,
+        libraryAddToken = refreshed.libraryAddToken ?: song.libraryAddToken,
+        libraryRemoveToken = refreshed.libraryRemoveToken ?: song.libraryRemoveToken,
+        musicVideoType = refreshed.musicVideoType ?: song.musicVideoType,
+        year = refreshed.year ?: song.year,
+    )
 }
 
 private suspend fun ensureSongArtists(

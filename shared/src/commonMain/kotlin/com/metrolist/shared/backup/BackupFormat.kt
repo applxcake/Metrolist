@@ -21,6 +21,7 @@ const val BACKUP_DATABASE_ENTRY = "song.db"
 const val BACKUP_SETTINGS_ENTRY = "settings.json"
 const val LEGACY_SETTINGS_ENTRY = "settings.preferences_pb"
 const val LEGACY_SPEED_DIAL_MAX_ROWS = 1_000
+const val LIKED_SONGS_SETTING_KEY = "likedSongsJson"
 
 object BackupArchiveLimits {
     const val DATABASE_BYTES = 512L * 1024L * 1024L
@@ -34,6 +35,8 @@ object BackupArchiveLimits {
 fun BackupManifest.requireSupportedFormat() {
     require(formatVersion in 1..BackupManifest.CURRENT_FORMAT_VERSION) { "Unsupported backup format" }
 }
+
+fun shouldMigrateDatabaseLikes(settingKeys: Set<String>?): Boolean = LIKED_SONGS_SETTING_KEY !in settingKeys.orEmpty()
 
 fun shouldConvertRestoredDatabase(
     backupVersion: Int,

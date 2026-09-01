@@ -7,6 +7,7 @@ import meow.nyx.spotlib.SpotifyAuthException
 import meow.nyx.spotlib.SpotifyClient
 import meow.nyx.spotlib.SpotifySessionExpiredException
 import meow.nyx.spotlib.TrackItem
+import java.util.concurrent.atomic.AtomicBoolean
 
 class SpotifyImportManager(
     private val clientFactory: () -> SpotifyClient,
@@ -161,5 +162,15 @@ class SpotifyImportManager(
                 }
 
         internal fun playlistsForImport(playlists: List<PlaylistMeta>): List<PlaylistMeta> = playlists.distinctBy(PlaylistMeta::uri)
+    }
+}
+
+object SpotifyImportOperationGate {
+    private val active = AtomicBoolean()
+
+    fun tryStart(): Boolean = active.compareAndSet(false, true)
+
+    fun finish() {
+        active.set(false)
     }
 }

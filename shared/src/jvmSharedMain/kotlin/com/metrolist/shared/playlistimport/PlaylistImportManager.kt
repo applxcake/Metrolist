@@ -15,6 +15,13 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -27,22 +34,33 @@ class PlaylistImportManager(
     suspend fun resolveCsvTracks(
         tracks: List<CsvTrack>,
         onProgress: (resolved: Int, total: Int) -> Unit = { _, _ -> },
-    ): List<SongItem> {
-        val cappedTotal = tracks.size.coerceAtMost(MAX_PLAYLIST_TRACKS)
-        val resolved = mutableListOf<SongItem>()
-        tracks.take(MAX_PLAYLIST_TRACKS).forEachIndexed { index, track ->
-            val song =
-                track.videoId?.let { repository.getSongMetadata(it) }
-                    ?: repository
-                        .searchFiltered(listOf(track.title, track.artist).filter { it.isNotBlank() }.joinToString(" "), SearchFilter.SONG)
-                        .items
-                        .filterIsInstance<SongItem>()
-                        .firstOrNull()
-            if (song != null) resolved += song
-            onProgress(index + 1, cappedTotal)
+    ): List<SongItem> =
+        coroutineScope {
+            val importTracks = tracks.take(MAX_PLAYLIST_TRACKS)
+            val semaphore = Semaphore(RESOLVE_CONCURRENCY)
+            val progressMutex = Mutex()
+            var completed = 0
+            importTracks
+                .map { track ->
+                    async {
+                        val song =
+                            semaphore.withPermit {
+                                track.videoId?.let { repository.getSongMetadata(it) }
+                                    ?: repository
+                                        .searchFiltered(
+                                            listOf(track.title, track.artist).filter { it.isNotBlank() }.joinToString(" "),
+                                            SearchFilter.SONG,
+                                        ).items
+                                        .filterIsInstance<SongItem>()
+                                        .firstOrNull()
+                            }
+                        progressMutex.withLock { onProgress(++completed, importTracks.size) }
+                        song
+                    }
+                }.awaitAll()
+                .filterNotNull()
+                .distinctBy { it.id }
         }
-        return resolved.distinctBy { it.id }
-    }
 
     suspend fun loadYouTubePlaylist(input: String): Result<Pair<String, List<SongItem>>> =
         try {
@@ -96,6 +114,12 @@ class PlaylistImportManager(
                 }
             val uniqueSongs = songs.distinctBy { it.id }
             val remoteId = playlist.browseId?.removePrefix("VL")?.takeUnless { playlist.isLocal }
+            val remoteSongIds =
+                if (shouldLoadRemotePlaylistSongs(remoteId, createdRemotePlaylistId)) {
+                    repository.playlistSongIds(requireNotNull(remoteId)).toMutableSet()
+                } else {
+                    mutableSetOf()
+                }
             var importedSongCount = 0
             if (remoteId == null) {
                 database.useWriterConnection { connection ->
@@ -111,7 +135,7 @@ class PlaylistImportManager(
                 database.dao().upsert(playlist)
                 uniqueSongs.forEachIndexed { index, song ->
                     if (database.dao().checkInPlaylist(playlist.id, song.id) == 0) {
-                        if (!repository.playlistContainsSong(remoteId, song.id)) {
+                        if (remoteSongIds.add(song.id)) {
                             repository.addToPlaylist(remoteId, song.id).getOrThrow()
                         }
                         val persisted =
@@ -193,6 +217,12 @@ class PlaylistImportManager(
     companion object {
         private const val MAX_CSV_CHARACTERS = 2 * 1024 * 1024
         private const val MAX_PLAYLIST_TRACKS = 5_000
+        private const val RESOLVE_CONCURRENCY = 4
+
+        internal fun shouldLoadRemotePlaylistSongs(
+            remoteId: String?,
+            createdRemotePlaylistId: String?,
+        ): Boolean = remoteId != null && createdRemotePlaylistId == null
 
         internal fun parsePlaylistId(input: String): String? {
             val trimmed = input.trim()

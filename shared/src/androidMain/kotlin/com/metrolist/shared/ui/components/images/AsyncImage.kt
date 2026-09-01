@@ -17,6 +17,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.compose.rememberConstraintsSizeResolver
 import coil3.request.ImageRequest
+import coil3.size.Scale
 
 @Composable
 actual fun AsyncImage(
@@ -30,12 +31,14 @@ actual fun AsyncImage(
 ) {
     val context = LocalPlatformContext.current
     val sizeResolver = rememberConstraintsSizeResolver()
+    val decodeScale = if (contentScale == ContentScale.Fit || contentScale == ContentScale.Inside) Scale.FIT else Scale.FILL
     val request =
-        remember(url, context, sizeResolver) {
+        remember(url, context, sizeResolver, decodeScale) {
             ImageRequest
                 .Builder(context)
                 .data(url)
                 .size(sizeResolver)
+                .scale(decodeScale)
                 .build()
         }
     val painter = rememberAsyncImagePainter(model = request)

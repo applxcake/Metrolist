@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 @Suppress("OVERRIDE_DEPRECATION")
 class MediaSessionPlayer(
     private val musicPlayer: AndroidPlaybackPlayer,
+    private val repeatMode: MutableStateFlow<Int>,
 ) : Player {
     companion object {
         const val TAG = "MediaSessionPlayer"
@@ -136,9 +137,13 @@ class MediaSessionPlayer(
 
     override fun getPlayWhenReady(): Boolean = musicPlayer.wantsPlayback
 
-    override fun setRepeatMode(repeatMode: Int) { }
+    override fun setRepeatMode(repeatMode: Int) {
+        if (this.repeatMode.value == repeatMode) return
+        this.repeatMode.value = repeatMode
+        listeners.forEach { it.onRepeatModeChanged(repeatMode) }
+    }
 
-    override fun getRepeatMode(): Int = Player.REPEAT_MODE_OFF
+    override fun getRepeatMode(): Int = repeatMode.value
 
     override fun setShuffleModeEnabled(shuffleModeEnabled: Boolean) {
         if (musicPlayer.isShuffleEnabled == shuffleModeEnabled) return

@@ -5,6 +5,7 @@ import com.metrolist.shared.db.entities.Song
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_UNSPECIFIED_VIDEO
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.canSwitchToAudioTrack
@@ -52,6 +53,30 @@ class HomeSongMetadataTest {
         val local = SongItem("song", "Song", null, emptyList(), AlbumTiny("local-album", "Local Album"))
 
         assertNull(api.withFallbackMetadata(local).album?.id)
+    }
+
+    @Test
+    fun refreshedMetadataOnlyReplacesTheMatchingSong() {
+        val target = SongItem("target", "Old", "old.jpg", emptyList(), null, endpointParams = "play-target")
+        val untouched = SongItem("other", "Other", "other.jpg", emptyList(), null)
+        val refreshed = target.copy(title = "New", thumbnail = "new.jpg", endpointParams = null)
+        val state =
+            HomeViewModel
+                .HomeUiState(
+                    speedDialItems = listOf(target, untouched),
+                    data = listOf(HomeSection("Section", listOf(target, untouched))),
+                ).withUpdatedSongMetadata(refreshed)
+
+        assertEquals(listOf("New", "Other"), state.speedDialItems.map { it.title })
+        assertEquals(
+            "new.jpg",
+            state.data
+                ?.single()
+                ?.items
+                ?.first()
+                ?.thumbnail,
+        )
+        assertEquals("play-target", (state.speedDialItems.first() as SongItem).endpointParams)
     }
 
     @Test
