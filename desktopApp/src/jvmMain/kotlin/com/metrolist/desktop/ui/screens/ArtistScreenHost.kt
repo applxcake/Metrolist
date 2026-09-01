@@ -86,11 +86,6 @@ fun ArtistScreenHost() {
                 songMenu.open()
             }
         },
-        onViewAllClick = { title ->
-            ArtistState.artistSectionBrowseIds[title]?.let { (browseId, params) ->
-                browseId?.let { BrowseState.fetchBrowseData(it, params, title) }
-            }
-        },
         onPlayItem = { if (it is AlbumItem) PlaylistAlbumState.playAlbum(it.id) },
         isSongLiked = PlayerState::isLiked,
         onLikeSong = PlayerState::toggleLike,
@@ -98,7 +93,6 @@ fun ArtistScreenHost() {
         onMenuClick = artistMenu::open,
         onShuffleClick = ArtistState::shuffleArtistSongs,
         onMixClick = ArtistState::startArtistRadio,
-        viewAllSectionTitles = ArtistState.artistSectionBrowseIds.filterValues { it.first != null }.keys,
         isSubscribed = ArtistState.artistIsSubscribed,
         showSubscribe = true,
         onSubscribeClick = ArtistState::toggleArtistSubscription,

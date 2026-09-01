@@ -10,6 +10,17 @@ actual fun restartApp() {
 
 actual fun getUrlHost(url: String): String? = runCatching { URI(url).host }.getOrNull()
 
+actual fun openUrl(url: String) {
+    val command =
+        when {
+            OsUtil.isLinux -> arrayOf("xdg-open", url)
+            OsUtil.isMac -> arrayOf("open", url)
+            OsUtil.isWindows -> arrayOf("cmd", "/c", "start", "", url)
+            else -> return
+        }
+    ProcessBuilder(*command).start()
+}
+
 actual fun getDeviceDisplayMaxVideoHeight(): Int =
     runCatching {
         if (GraphicsEnvironment.isHeadless()) return DEFAULT_DESKTOP_MAX_VIDEO_HEIGHT

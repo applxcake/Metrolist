@@ -13,9 +13,20 @@ actual fun restartApp() {
 }
 
 actual fun getUrlHost(url: String): String? =
-    android.net.Uri
-        .parse(url)
-        .host
+    runCatching {
+        android.net.Uri
+            .parse(url)
+            .host
+    }.getOrNull()
+        ?: runCatching { java.net.URI(url).host }.getOrNull()
+        ?: runCatching {
+            url
+                .substringAfter("://")
+                .substringBefore("/")
+                .substringBefore("?")
+                .substringBefore(":")
+                .takeIf { it.isNotBlank() }
+        }.getOrNull()
 
 actual fun getDeviceDisplayMaxVideoHeight(): Int {
     val context = runCatching { AndroidContextProvider.applicationContext }.getOrNull() ?: return DEFAULT_MAX_VIDEO_HEIGHT
@@ -43,3 +54,10 @@ private const val DEFAULT_MAX_VIDEO_HEIGHT = 1080
 private const val POWER_SAVE_MAX_VIDEO_HEIGHT = 720
 
 actual val isPullToRefreshSupported: Boolean = true
+
+actual fun openUrl(url: String) {
+    val context = runCatching { AndroidContextProvider.applicationContext }.getOrNull() ?: return
+    val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }
+}
