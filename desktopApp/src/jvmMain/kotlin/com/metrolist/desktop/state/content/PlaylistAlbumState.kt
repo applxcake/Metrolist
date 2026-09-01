@@ -166,6 +166,9 @@ object PlaylistAlbumState {
             if (!succeeded && selectedPlaylistId == id) {
                 isPlaylistBookmarked = !bookmarked
             }
+            if (succeeded && selectedPlaylistId == id) {
+                LibraryContentState.fetchLibraryData()
+            }
         }
     }
 

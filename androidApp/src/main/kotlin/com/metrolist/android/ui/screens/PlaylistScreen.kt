@@ -130,6 +130,7 @@ fun PlaylistScreen(
     val suggestions by viewModel.suggestions
     val downloadedSongIds by viewModel.downloadedSongIds
     val libraryPlaylists by viewModel.libraryPlaylists
+    val isFavorite by viewModel.isFavorite
     var galleryItems by remember { mutableStateOf<List<DetailGalleryItem>>(emptyList()) }
     val isLoading by viewModel.isLoading
     val error by viewModel.errorMessage
@@ -370,6 +371,13 @@ fun PlaylistScreen(
                     hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                 },
                 onReorderFinished = viewModel::commitPendingReorder,
+                isFavorite = isFavorite,
+                onFavorite =
+                    if (playlistInfo?.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED")) {
+                        { viewModel.toggleFavorite() }
+                    } else {
+                        null
+                    },
                 header = {
                     DetailArtGallery(
                         items =

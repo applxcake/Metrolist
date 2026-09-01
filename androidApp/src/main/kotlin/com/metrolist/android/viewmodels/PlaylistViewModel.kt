@@ -24,6 +24,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -55,6 +56,9 @@ class PlaylistViewModel(
 
     private val _libraryPlaylists = mutableStateOf<List<PlaylistItem>>(emptyList())
     val libraryPlaylists: State<List<PlaylistItem>> = _libraryPlaylists
+
+    private val _isFavorite = mutableStateOf(false)
+    val isFavorite: State<Boolean> = _isFavorite
 
     private val _isLoading = mutableStateOf(false)
     val isLoading: State<Boolean> = _isLoading
@@ -88,6 +92,7 @@ class PlaylistViewModel(
             _songs.value = emptyList()
             _suggestions.value = emptyList()
             _playlistTrackCount.value = 0
+            _isFavorite.value = false
         }
         _playlistId.value = playlistId
         playlistLoadJob?.cancel()
@@ -172,6 +177,7 @@ class PlaylistViewModel(
                 ?: return false
         val playlistSongs = database.dao().playlistSongs(playlist.id).first()
         _playlistTrackCount.value = playlistSongs.size
+        _isFavorite.value = playlist.playlist.bookmarkedAt != null
         _playlistInfo.value =
             PlaylistItem(
                 id = playlist.playlist.browseId ?: playlist.id,
@@ -345,6 +351,48 @@ class PlaylistViewModel(
 
     fun consumeOperationMessage() {
         _operationState.value = _operationState.value.copy(message = null)
+    }
+
+    fun toggleFavorite() {
+        val id = _playlistId.value ?: return
+        val playlist = _playlistInfo.value ?: return
+        val bookmarked = !_isFavorite.value
+        _isFavorite.value = bookmarked
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val dao = database.dao()
+                val existing = dao.findPlaylistEntity(id)
+                val bookmarkedAt =
+                    if (bookmarked) Clock.System.now().toLocalDateTime(TimeZone.UTC) else null
+                dao.upsert(
+                    existing?.copy(
+                        name = playlist.title,
+                        browseId = existing.browseId ?: id.removePrefix("VL"),
+                        thumbnailUrl = playlist.thumbnail ?: existing.thumbnailUrl,
+                        remoteSongCount = _playlistTrackCount.value,
+                        playEndpointParams = playlist.playEndpointParams,
+                        radioEndpointParams = playlist.radioEndpointParams,
+                        isEditable = playlist.isEditable,
+                        description = playlist.description,
+                        bookmarkedAt = bookmarkedAt,
+                    ) ?: PlaylistEntity(
+                        name = playlist.title,
+                        browseId = id.removePrefix("VL"),
+                        isEditable = playlist.isEditable,
+                        bookmarkedAt = bookmarkedAt,
+                        remoteSongCount = _playlistTrackCount.value,
+                        playEndpointParams = playlist.playEndpointParams,
+                        thumbnailUrl = playlist.thumbnail,
+                        radioEndpointParams = playlist.radioEndpointParams,
+                        isAutoSync = true,
+                        description = playlist.description,
+                    ),
+                )
+                loadLibraryPlaylists()
+            } catch (e: Exception) {
+                _isFavorite.value = !bookmarked
+            }
+        }
     }
 
     fun moveSong(
