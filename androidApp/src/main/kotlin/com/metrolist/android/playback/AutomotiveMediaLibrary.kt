@@ -15,6 +15,7 @@ import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.AutomotiveAutoPlaylist
 import com.metrolist.shared.settings.AutomotivePinnedPlaylist
 import com.metrolist.shared.settings.AutomotivePinnedPlaylistPlaybackMode
@@ -596,7 +597,7 @@ internal class AutomotiveMediaLibrary(
             while ((requiredCount == null || state.songs.size < requiredCount) && !state.complete && requests < MAX_REMOTE_PLAYLIST_PAGES) {
                 val previousContinuation = state.continuation
                 val previousSize = state.songs.size
-                val result: YouTubeDataPage<com.metrolist.shared.model.YTItem> =
+                val result: YouTubeDataPage<YTItem> =
                     GlobalYouTubeRepository.instance.getPlaylistPage(
                         playlistId = playlistId,
                         continuation = state.continuation.takeIf { state.initialized },

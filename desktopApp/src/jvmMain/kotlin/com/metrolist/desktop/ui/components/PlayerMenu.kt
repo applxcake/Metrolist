@@ -35,7 +35,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -112,6 +111,8 @@ import com.metrolist.shared.generated.resources.view_artist
 import com.metrolist.shared.generated.resources.view_song_info
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.listentogether.network.TrackInfo
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.icons.LyricsIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -127,10 +128,10 @@ fun LyricsActionsMenuCard(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var respectAgentPositioning by remember { mutableStateOf(com.metrolist.shared.settings.Settings.shared.respectAgentPositioning) }
+    var respectAgentPositioning by remember { mutableStateOf(Settings.shared.respectAgentPositioning) }
     var showIntervalIndicator by remember { mutableStateOf(true) }
-    var romanizeChecked by remember { mutableStateOf(com.metrolist.shared.settings.Settings.shared.lyricsRomanizationEnabled) }
-    var aiTranslationChecked by remember { mutableStateOf(com.metrolist.shared.settings.Settings.shared.lyricsAiTranslationEnabled) }
+    var romanizeChecked by remember { mutableStateOf(Settings.shared.lyricsRomanizationEnabled) }
+    var aiTranslationChecked by remember { mutableStateOf(Settings.shared.lyricsAiTranslationEnabled) }
 
     // --- Edit Lyrics Dialog ---
     var showEditDialog by remember { mutableStateOf(false) }
@@ -472,7 +473,7 @@ fun LyricsActionsMenuCard(
                         colorScheme = colorScheme,
                         onCheckedChange = {
                             respectAgentPositioning = it
-                            com.metrolist.shared.settings.Settings.shared.respectAgentPositioning = it
+                            Settings.shared.respectAgentPositioning = it
                         },
                     )
 
@@ -489,7 +490,7 @@ fun LyricsActionsMenuCard(
                         icon = MetrolistIcons.Outlined.Translate,
                         title = stringResource(Res.string.ai_translation),
                         subtitle =
-                            if (com.metrolist.shared.settings.Settings.shared.lyricsAiActivationMode ==
+                            if (Settings.shared.lyricsAiActivationMode ==
                                 "Manual"
                             ) {
                                 stringResource(Res.string.manual_translate_this_track)
@@ -497,11 +498,11 @@ fun LyricsActionsMenuCard(
                                 stringResource(Res.string.automatic_mode)
                             },
                         checked = aiTranslationChecked,
-                        enabled = com.metrolist.shared.settings.Settings.shared.lyricsAiTranslationEnabled,
+                        enabled = Settings.shared.lyricsAiTranslationEnabled,
                         colorScheme = colorScheme,
                         onCheckedChange = {
                             aiTranslationChecked = it
-                            com.metrolist.shared.settings.Settings.shared.lyricsAiTranslationEnabled = it
+                            Settings.shared.lyricsAiTranslationEnabled = it
                         },
                     )
 
@@ -513,7 +514,7 @@ fun LyricsActionsMenuCard(
                         colorScheme = colorScheme,
                         onCheckedChange = {
                             romanizeChecked = it
-                            com.metrolist.shared.settings.Settings.shared.lyricsRomanizationEnabled = it
+                            Settings.shared.lyricsRomanizationEnabled = it
                         },
                     )
                 }
@@ -593,7 +594,7 @@ private fun LyricsToggleRow(
                 modifier = Modifier.basicMarquee(),
             )
         }
-        com.metrolist.shared.ui.components.ExpressiveSwitch(
+        ExpressiveSwitch(
             checked = checked,
             enabled = enabled,
             onCheckedChange = onCheckedChange,

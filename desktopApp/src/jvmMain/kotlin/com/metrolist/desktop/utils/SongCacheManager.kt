@@ -5,6 +5,7 @@
 package com.metrolist.desktop.utils
 
 import com.metrolist.innertubex.extraction.AudioQuality
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -39,6 +40,7 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
+import com.metrolist.shared.utils.formatFileSize as sharedFormatFileSize
 
 @Serializable
 data class CachedSongEntry(
@@ -56,8 +58,7 @@ data class CachedSongEntry(
             title = title,
             artists =
                 listOf(
-                    com.metrolist.shared.model
-                        .ArtistTiny(id = null, name = artist),
+                    ArtistTiny(id = null, name = artist),
                 ),
             thumbnail = thumbnailPath?.let { File(it).toURI().toString() },
             duration = null,
@@ -126,7 +127,8 @@ object SongCacheManager {
             } else {
                 runCatching {
                     json.decodeFromString<List<CachedSongEntry>>(indexFile.readText()).filter {
-                        DownloadManager.isValidSongId(it.songId) && safeFile(it.filePath) != null &&
+                        DownloadManager.isValidSongId(it.songId) &&
+                            safeFile(it.filePath) != null &&
                             (it.thumbnailPath == null || safeFile(it.thumbnailPath) != null)
                     }
                 }.getOrDefault(emptyList())
@@ -423,10 +425,5 @@ object SongCacheManager {
         scope.cancel()
     }
 
-    fun formatFileSize(bytes: Long): String =
-        when {
-            bytes >= 1_048_576 -> "${"%.1f".format(bytes / 1_048_576.0)} MB"
-            bytes >= 1024 -> "${"%.0f".format(bytes / 1024.0)} KB"
-            else -> "$bytes B"
-        }
+    fun formatFileSize(bytes: Long): String = sharedFormatFileSize(bytes)
 }

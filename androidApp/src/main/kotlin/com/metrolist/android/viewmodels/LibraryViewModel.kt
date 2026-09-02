@@ -8,6 +8,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.playlist.deleteStoredPlaylist
 import com.metrolist.shared.playlist.renameStoredPlaylist
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.viewmodels.LibraryViewModel
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -17,8 +18,7 @@ class LibraryViewModel(
     private val database: MusicDatabase,
 ) : ViewModel() {
     private val sharedViewModel =
-        com.metrolist.shared.viewmodels
-            .LibraryViewModel(viewModelScope, database)
+        LibraryViewModel(viewModelScope, database)
     val uiState = sharedViewModel.uiState
 
     fun refresh(force: Boolean = true) = sharedViewModel.refresh(force)

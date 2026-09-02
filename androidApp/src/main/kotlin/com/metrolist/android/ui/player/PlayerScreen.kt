@@ -139,7 +139,6 @@ import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.R
 import com.metrolist.android.extensions.findActivity
-import com.metrolist.android.extensions.metadata
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SleepTimerState
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
@@ -158,8 +157,11 @@ import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.utils.shouldReduceVisualEffects
 import com.metrolist.android.viewmodels.PlayerViewModel
+import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.constants.QueuePeekHeight
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
+import com.metrolist.shared.model.AgentInfo
+import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.repository.isLocalLyricsProvider
@@ -167,7 +169,6 @@ import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
@@ -681,7 +682,8 @@ fun PlayerScreen(
                                     ),
                         )
                     }
-                } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null &&
+                } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK &&
+                    currentSong?.displayThumbnail != null &&
                     !showVideoSurface
                 ) {
                     val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
@@ -951,7 +953,8 @@ fun PlayerScreen(
                                                 !usesFullscreenThumbnail &&
                                                 currentSong?.displayThumbnail != null &&
                                                 !(
-                                                    currentSong.isVideoSong && playbackResource?.hasVideo == true &&
+                                                    currentSong.isVideoSong &&
+                                                        playbackResource?.hasVideo == true &&
                                                         bottomSheetState.isCollapsed
                                                 )
                                             ) {
@@ -2277,8 +2280,8 @@ private fun PlayerActionRow(
 @Composable
 internal fun LyricsViewWithPosition(
     viewModel: PlayerViewModel,
-    lyrics: List<com.metrolist.shared.model.LyricsEntry>,
-    agents: Map<String, com.metrolist.shared.model.AgentInfo> = emptyMap(),
+    lyrics: List<LyricsEntry>,
+    agents: Map<String, AgentInfo> = emptyMap(),
     provider: String?,
     timingOffsetMs: Int,
     onSeek: (Long) -> Unit,
@@ -2311,7 +2314,7 @@ internal fun LyricsViewWithPosition(
 @Composable
 private fun ActiveLyricsLine(
     viewModel: PlayerViewModel,
-    lyrics: List<com.metrolist.shared.model.LyricsEntry>,
+    lyrics: List<LyricsEntry>,
     currentLineIndex: Int,
     songId: String?,
     timingOffsetMs: Int,
@@ -2329,7 +2332,7 @@ private fun ActiveLyricsLine(
 
     val lineEndTime =
         currentLine?.let {
-            com.metrolist.shared.api.lyrics.LyricsUtils
+            LyricsUtils
                 .getLineEndTime(it, nextLine)
         } ?: 0L
 

@@ -3,6 +3,7 @@ package com.metrolist.shared.youtube.innertube
 import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
 import com.metrolist.innertubex.cipher.YouTubeCipherService
 import com.metrolist.innertubex.extraction.InnerTubeExtractor
+import com.metrolist.innertubex.extraction.YtConfigParserImpl
 import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
 import com.metrolist.innertubex.sabr.ExperimentalSabrApi
 import com.metrolist.innertubex.sabr.SabrAudioStream
@@ -40,7 +41,7 @@ class LivePlaybackResolutionBenchmarkTest {
                 val extractor =
                     InnerTubeExtractor(
                         configParser =
-                            com.metrolist.innertubex.extraction.YtConfigParserImpl(
+                            YtConfigParserImpl(
                                 httpClient,
                                 innerTube,
                                 RemotePlayerConfigStore(httpClient, MetrolistPlayerConfigRepository),

@@ -13,6 +13,7 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import androidx.annotation.RequiresApi
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
 import java.net.Inet4Address
 import java.util.concurrent.ConcurrentHashMap
@@ -240,4 +241,4 @@ actual class DeviceDiscoveryController actual constructor(
 }
 
 private val Settings_shared
-    get() = com.metrolist.shared.settings.Settings.shared
+    get() = Settings.shared

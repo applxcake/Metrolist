@@ -10,6 +10,7 @@ import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.XdgUtils
@@ -669,7 +670,7 @@ object DownloadManager {
                                 val lyricsRepo =
                                     org.koin.core.context.GlobalContext
                                         .get()
-                                        .getOrNull<com.metrolist.shared.repository.LyricsRepository>()
+                                        .getOrNull<LyricsRepository>()
                                 lyricsRepo?.getLyrics(
                                     videoId = targetSongId,
                                     title = targetSongTitle,

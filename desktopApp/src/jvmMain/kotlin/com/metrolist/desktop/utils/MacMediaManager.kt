@@ -6,6 +6,7 @@
 package com.metrolist.desktop.utils
 
 import com.metrolist.desktop.state.PlayerState
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.utils.OsUtil
 import com.sun.jna.Callback
 import com.sun.jna.Library
@@ -28,7 +29,8 @@ internal fun isTrustedMacArtworkUrl(value: String): Boolean =
     runCatching {
         val uri = URI(value)
         val host = uri.host?.lowercase()
-        uri.scheme.equals("https", ignoreCase = true) && host != null &&
+        uri.scheme.equals("https", ignoreCase = true) &&
+            host != null &&
             TRUSTED_ARTWORK_DOMAINS.any { host == it || host.endsWith(".$it") }
     }.getOrDefault(false)
 
@@ -449,7 +451,8 @@ object MacMediaManager {
                     reader.input = input
                     val width = reader.getWidth(0)
                     val height = reader.getHeight(0)
-                    width in 1..MAX_ARTWORK_DIMENSION && height in 1..MAX_ARTWORK_DIMENSION &&
+                    width in 1..MAX_ARTWORK_DIMENSION &&
+                        height in 1..MAX_ARTWORK_DIMENSION &&
                         width.toLong() * height <= MAX_ARTWORK_PIXELS
                 } finally {
                     reader.dispose()
@@ -459,7 +462,7 @@ object MacMediaManager {
 
     private suspend fun updateNowPlayingInfo(
         objc: LibObjC,
-        track: com.metrolist.shared.model.SongItem?,
+        track: SongItem?,
         isPlaying: Boolean,
     ) {
         val nowPlayingClass = getClass("MPNowPlayingInfoCenter") ?: return

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -321,9 +322,10 @@ private fun <T> DesktopWideNavigationScaffold(
     modifier: Modifier,
     content: @Composable () -> Unit,
 ) {
-    val railState = rememberWideNavigationRailState(
-        initialValue = if (isSidebarExpanded) WideNavigationRailValue.Expanded else WideNavigationRailValue.Collapsed,
-    )
+    val railState =
+        rememberWideNavigationRailState(
+            initialValue = if (isSidebarExpanded) WideNavigationRailValue.Expanded else WideNavigationRailValue.Collapsed,
+        )
     LaunchedEffect(isSidebarExpanded) {
         if (isSidebarExpanded) railState.expand() else railState.collapse()
     }
@@ -354,20 +356,23 @@ private fun <T> DesktopWideNavigationScaffold(
                     }
                 }
             },
-            windowInsets = androidx.compose.foundation.layout.WindowInsets(0),
-            colors = WideNavigationRailDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            ),
-            contentPadding = PaddingValues(
-                start = 4.dp,
-                end = if (isSidebarExpanded) 4.dp else 0.dp,
-            ),
+            windowInsets = WindowInsets(0),
+            colors =
+                WideNavigationRailDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                ),
+            contentPadding =
+                PaddingValues(
+                    start = 4.dp,
+                    end = if (isSidebarExpanded) 4.dp else 0.dp,
+                ),
         ) {
             if (isEditing && onMove != null && onToggleVisibility != null) {
                 val lazyListState = rememberLazyListState()
-                val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
-                    onMove(from.index, to.index)
-                }
+                val reorderableState =
+                    rememberReorderableLazyListState(lazyListState) { from, to ->
+                        onMove(from.index, to.index)
+                    }
                 LazyColumn(
                     state = lazyListState,
                     modifier = Modifier.fillMaxWidth().weight(1f),
@@ -414,10 +419,11 @@ private fun <T> EditingSidebarNavItem(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp)
-            .padding(start = 36.dp, end = 12.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(start = 36.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(

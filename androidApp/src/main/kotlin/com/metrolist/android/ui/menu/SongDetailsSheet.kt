@@ -61,7 +61,6 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import org.koin.compose.koinInject
 import java.text.DecimalFormat
-import java.util.Locale
 import kotlin.math.roundToInt
 
 @Suppress("DEPRECATION")
@@ -163,7 +162,7 @@ fun SongDetailsSheet(
                 (runtimeResource?.sampleRate ?: storedFormat?.sampleRate)?.takeIf { it > 0 }?.let {
                     add(stringResource(R.string.sample_rate) to "$it Hz")
                 }
-                loudnessDb?.let { add(stringResource(R.string.loudness) to String.format(Locale.US, "%.6f dB", it)) }
+                loudnessDb?.let { add(stringResource(R.string.loudness) to stringResource(R.string.loudness_value, it)) }
                 if (runtimeResource != null && volume != null) {
                     add(stringResource(R.string.volume) to "${(volume * 100).roundToInt().coerceIn(0, 100)}%")
                 }

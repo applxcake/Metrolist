@@ -41,6 +41,7 @@ import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import com.metrolist.shared.ui.components.lyrics.words.WordLevelLyrics
+import com.metrolist.shared.ui.components.lyrics.words.buildFormattedMainText
 import kotlin.math.roundToInt
 
 @Composable
@@ -69,15 +70,19 @@ fun SubtitleOverlay(
         }
 
     val inSignificantGap =
-        currentLine != null && nextLine != null &&
-            lyricsPosition > lineEndTime && (nextLine.time - lineEndTime) > 5000L
+        currentLine != null &&
+            nextLine != null &&
+            lyricsPosition > lineEndTime &&
+            (nextLine.time - lineEndTime) > 5000L
 
     val afterLastLine =
-        currentLine != null && nextLine == null &&
+        currentLine != null &&
+            nextLine == null &&
             lyricsPosition > lineEndTime + 2000L
 
     val isBeforeFirstLine =
-        currentLineIndex == -1 && (lyrics.firstOrNull()?.time ?: 0L) > 5000L &&
+        currentLineIndex == -1 &&
+            (lyrics.firstOrNull()?.time ?: 0L) > 5000L &&
             lyricsPosition < (lyrics.firstOrNull()?.time ?: 0L)
 
     val isVisible = currentLine != null && !inSignificantGap && !afterLastLine && !isBeforeFirstLine
@@ -158,7 +163,7 @@ fun SubtitleOverlay(
 
                             val textToMeasure =
                                 if (showSyllables && currentWords != null) {
-                                    com.metrolist.shared.ui.components.lyrics.words.buildFormattedMainText(
+                                    buildFormattedMainText(
                                         mainText = textToShow,
                                         words = currentWords,
                                         romanizedWords = if (romanizeAsMain) line.words else line.romanizedWords,

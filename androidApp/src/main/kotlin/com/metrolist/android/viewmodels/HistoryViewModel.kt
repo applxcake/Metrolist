@@ -6,6 +6,7 @@ import com.metrolist.android.data.HistoryEntry
 import com.metrolist.android.data.PlayHistoryRepository
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.filterAndSortHistory
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -57,7 +58,7 @@ class HistoryViewModel(
                             selectedIds = _uiState.value.selectedIds.intersect(entries.mapTo(mutableSetOf()) { it.id }),
                             isLoading = false,
                             canDeleteRemote =
-                                com.metrolist.shared.state.GlobalYouTubeRepository.instance
+                                GlobalYouTubeRepository.instance
                                     .isYouTubeHistoryAvailable(),
                         )
                     refreshPresentation()

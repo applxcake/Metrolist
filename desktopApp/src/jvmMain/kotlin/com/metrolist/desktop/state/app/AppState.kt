@@ -9,6 +9,7 @@ import com.metrolist.desktop.update.DesktopUpdateManager
 import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.desktop.utils.MprisManager
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
+import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTube
@@ -65,7 +66,7 @@ object AppState {
         SearchState.close()
         scope.coroutineContext[Job]?.cancelAndJoin()
         MprisManager.shutdown()
-        com.metrolist.shared.discord.DiscordRpcManager
+        DiscordRpcManager
             .destroy()
         HistoryRepository.close()
         runCatching { GlobalYouTube.close() }

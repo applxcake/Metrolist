@@ -9,10 +9,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -38,27 +36,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -77,7 +69,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -87,10 +78,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.metrolist.android.R
 import com.metrolist.android.extensions.findActivity
-import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.utils.nativeBlurCompat
 import com.metrolist.android.utils.formatQueueTime
 import com.metrolist.android.viewmodels.PlayerViewModel
+import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.Settings
@@ -102,6 +93,7 @@ import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import com.metrolist.shared.ui.components.lyrics.words.WordLevelLyrics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.PictureInPictureIcon
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -115,7 +107,7 @@ fun FullscreenPlayerContent(
     uiState: PlayerViewModel.PlayerUiState,
     textBackgroundColor: Color,
     videoPlayer: androidx.media3.common.Player?,
-    playbackResource: com.metrolist.shared.youtube.playback.PlaybackResource?,
+    playbackResource: PlaybackResource?,
     onNavigateToArtist: (String) -> Unit,
     onToggleLike: () -> Unit,
     onShareSong: () -> Unit,
@@ -568,20 +560,24 @@ private fun SubtitleOverlay(
 
     val lineEndTime =
         currentLine?.let {
-            com.metrolist.shared.api.lyrics.LyricsUtils
+            LyricsUtils
                 .getLineEndTime(it, nextLine)
         } ?: 0L
 
     val inSignificantGap =
-        currentLine != null && nextLine != null &&
-            lyricsPosition > lineEndTime && (nextLine.time - lineEndTime) > 5000L
+        currentLine != null &&
+            nextLine != null &&
+            lyricsPosition > lineEndTime &&
+            (nextLine.time - lineEndTime) > 5000L
 
     val afterLastLine =
-        currentLine != null && nextLine == null &&
+        currentLine != null &&
+            nextLine == null &&
             lyricsPosition > lineEndTime + 2000L
 
     val isBeforeFirstLine =
-        currentLineIndex == -1 && (lyrics.firstOrNull()?.time ?: 0L) > 5000L &&
+        currentLineIndex == -1 &&
+            (lyrics.firstOrNull()?.time ?: 0L) > 5000L &&
             lyricsPosition < (lyrics.firstOrNull()?.time ?: 0L)
 
     val isVisible = currentLine != null && !inSignificantGap && !afterLastLine && !isBeforeFirstLine

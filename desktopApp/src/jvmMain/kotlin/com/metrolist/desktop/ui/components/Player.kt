@@ -11,7 +11,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.EaseInBack
-import androidx.compose.animation.core.EaseInCubic
 import androidx.compose.animation.core.EaseOutBack
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.animateDpAsState
@@ -24,9 +23,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -50,7 +47,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -62,19 +58,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -82,8 +73,6 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -92,7 +81,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -102,8 +90,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -120,9 +106,6 @@ import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.LyricsState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
-import com.metrolist.desktop.ui.layouts.LayoutConstants
-import com.metrolist.desktop.utils.SkiaCacheCleaner
-import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_to_queue
 import com.metrolist.shared.generated.resources.basic_information
@@ -145,21 +128,14 @@ import com.metrolist.shared.generated.resources.detail_video_id
 import com.metrolist.shared.generated.resources.fade_out_audio
 import com.metrolist.shared.generated.resources.library_status
 import com.metrolist.shared.generated.resources.loading_details
-import com.metrolist.shared.generated.resources.local
-import com.metrolist.shared.generated.resources.lyrics
-import com.metrolist.shared.generated.resources.lyrics_auto_scroll_btn
-import com.metrolist.shared.generated.resources.lyrics_menu
-import com.metrolist.shared.generated.resources.lyrics_provided_by
 import com.metrolist.shared.generated.resources.media_details
 import com.metrolist.shared.generated.resources.more
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.n_song
 import com.metrolist.shared.generated.resources.no
-import com.metrolist.shared.generated.resources.no_lyrics_for_this_track
 import com.metrolist.shared.generated.resources.no_media_information_available
 import com.metrolist.shared.generated.resources.no_recommendations
 import com.metrolist.shared.generated.resources.not_playing
-import com.metrolist.shared.generated.resources.offset_ms
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.play_pause
@@ -167,8 +143,6 @@ import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.recommended
 import com.metrolist.shared.generated.resources.remove_from_queue
 import com.metrolist.shared.generated.resources.removed_from_queue
-import com.metrolist.shared.generated.resources.repeat
-import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.sleep_timer_end_of_song
 import com.metrolist.shared.generated.resources.sleep_timer_minutes
@@ -180,10 +154,9 @@ import com.metrolist.shared.generated.resources.yes
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isPodcast
-import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.model.previewThumbnailUrl
-import com.metrolist.shared.repository.isLocalLyricsProvider
+import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -192,7 +165,6 @@ import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.images.AsyncImage
-import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
@@ -306,7 +278,7 @@ fun QueueContent(colorScheme: ColorScheme) {
     val currentIndex by PlayerState.queue.currentIndex.collectAsState()
     val upNext =
         if (currentIndex >= 0 && currentIndex < queueItems.size) queueItems.drop(currentIndex + 1) else emptyList()
-    var pendingRemoval by remember { mutableStateOf<com.metrolist.shared.playback.QueueRemoval?>(null) }
+    var pendingRemoval by remember { mutableStateOf<QueueRemoval?>(null) }
 
     LaunchedEffect(pendingRemoval) {
         val removal = pendingRemoval ?: return@LaunchedEffect

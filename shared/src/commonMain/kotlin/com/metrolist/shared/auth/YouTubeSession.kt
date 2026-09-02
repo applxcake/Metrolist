@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.logging.YtLogger
 
 object YouTubeSessionState {
     var showExpiredSessionNotice by mutableStateOf(false)
@@ -47,7 +48,7 @@ internal fun invalidateYouTubeSessionIfCurrent(
 }
 
 private fun clearStoredYouTubeSession() {
-    com.metrolist.shared.youtube.logging.YtLogger
+    YtLogger
         .w("YouTubeSession", "Clearing stored YouTube session data from Settings")
     Settings.shared.innerTubeCookie = ""
     Settings.shared.visitorData = ""

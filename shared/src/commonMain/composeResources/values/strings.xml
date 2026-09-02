@@ -124,6 +124,7 @@
     <string name="bitrate">Bitrate</string>
     <string name="sample_rate">Sample rate</string>
     <string name="loudness">Loudness</string>
+    <string name="loudness_value">%1$.6f dB</string>
     <string name="volume">Volume</string>
     <string name="file_size">File size</string>
     <string name="unknown">Unknown</string>

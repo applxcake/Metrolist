@@ -1,5 +1,6 @@
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.model.AgentType
 import com.metrolist.shared.network.bodyAsTextLimited
 import com.metrolist.shared.state.GlobalYouTube
 import io.ktor.client.HttpClient
@@ -518,8 +519,8 @@ private fun contentToMlx(
         MlxBuilder()
             .meta("Paxsenix")
             .song(title = title, artist = artist)
-            .agent("v1", com.metrolist.shared.model.AgentType.PERSON)
-            .agent("v2", com.metrolist.shared.model.AgentType.PERSON)
+            .agent("v1", AgentType.PERSON)
+            .agent("v2", AgentType.PERSON)
     var hasLyrics = false
     var index = 0
     while (index < content.size) {
@@ -591,8 +592,8 @@ private fun paxsenixElrcToMlx(
         MlxBuilder()
             .meta("Paxsenix")
             .song(title = title, artist = artist)
-            .agent("v1", com.metrolist.shared.model.AgentType.PERSON)
-            .agent("v2", com.metrolist.shared.model.AgentType.PERSON)
+            .agent("v1", AgentType.PERSON)
+            .agent("v2", AgentType.PERSON)
     var hasLyrics = false
     var pendingBg: String? = null
 

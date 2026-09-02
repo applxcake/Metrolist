@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.OsUtil
 import java.awt.Component
 import java.awt.MouseInfo
@@ -97,7 +98,7 @@ object WindowRestore {
         }
 
         DisposableEffect(window) {
-            if (OsUtil.isMac && com.metrolist.shared.settings.Settings.shared.enableSystemWindowFrame) {
+            if (OsUtil.isMac && Settings.shared.enableSystemWindowFrame) {
                 return@DisposableEffect onDispose {}
             }
 
@@ -113,7 +114,7 @@ object WindowRestore {
                         if (e.y !in 0..<titlebarHeight) return
                         // Leave a generous dead zone for native macOS traffic light buttons.
                         // 120px covers the three buttons + a few px of slop regardless of notch.
-                        if (OsUtil.isMac && com.metrolist.shared.settings.Settings.shared.enableSystemWindowFrame && e.x <= 120) return
+                        if (OsUtil.isMac && Settings.shared.enableSystemWindowFrame && e.x <= 120) return
 
                         if (isWayland) {
                             if (tryStartNativeMove(window)) return
@@ -146,7 +147,7 @@ object WindowRestore {
                             // and cancelling AppKit traffic-light click recognition or button presses.
                             val dx = e.xOnScreen - start.x
                             val dy = e.yOnScreen - start.y
-                            val slopPx = if (OsUtil.isMac && com.metrolist.shared.settings.Settings.shared.enableSystemWindowFrame) 8 else 4
+                            val slopPx = if (OsUtil.isMac && Settings.shared.enableSystemWindowFrame) 8 else 4
                             if (dx * dx + dy * dy < slopPx * slopPx) return
 
                             if (isMaximized) {

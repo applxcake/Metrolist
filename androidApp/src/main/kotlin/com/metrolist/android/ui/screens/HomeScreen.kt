@@ -108,6 +108,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
+import com.metrolist.shared.ui.screens.HomeContent
 import com.metrolist.shared.ui.screens.homeContentText
 import com.metrolist.shared.utils.evictArtworkCache
 import kotlinx.coroutines.Dispatchers
@@ -233,7 +234,7 @@ fun HomeScreen(
 
     val homeContent: @Composable () -> Unit = {
         val sharedText = homeContentText()
-        com.metrolist.shared.ui.screens.HomeContent(
+        HomeContent(
             uiState = uiState,
             text = sharedText,
             onItemClick = { item ->

@@ -6,7 +6,6 @@
 package com.metrolist.desktop.ui.screens
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ColorScheme
@@ -21,6 +20,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
@@ -32,55 +32,13 @@ import com.metrolist.desktop.ui.components.EpisodeContextMenu
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.PodcastContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
-import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album
-import com.metrolist.shared.generated.resources.albums
 import com.metrolist.shared.generated.resources.artist
-import com.metrolist.shared.generated.resources.artists
-import com.metrolist.shared.generated.resources.back
-import com.metrolist.shared.generated.resources.cancel
-import com.metrolist.shared.generated.resources.clear
-import com.metrolist.shared.generated.resources.clear_recent_from_searches_question
-import com.metrolist.shared.generated.resources.clear_recent_searches_question
-import com.metrolist.shared.generated.resources.delete
-import com.metrolist.shared.generated.resources.delete_all_recent_from_searches_question
-import com.metrolist.shared.generated.resources.delete_all_recent_searches_question
 import com.metrolist.shared.generated.resources.episode
-import com.metrolist.shared.generated.resources.filter_all
-import com.metrolist.shared.generated.resources.filter_community_playlists
-import com.metrolist.shared.generated.resources.filter_featured_playlists
-import com.metrolist.shared.generated.resources.filter_videos
-import com.metrolist.shared.generated.resources.mix
-import com.metrolist.shared.generated.resources.more
-import com.metrolist.shared.generated.resources.more_options
-import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.playlist
-import com.metrolist.shared.generated.resources.playlists
 import com.metrolist.shared.generated.resources.podcast
-import com.metrolist.shared.generated.resources.podcasts
-import com.metrolist.shared.generated.resources.profiles
-import com.metrolist.shared.generated.resources.recent_from_searches
-import com.metrolist.shared.generated.resources.recent_searches
-import com.metrolist.shared.generated.resources.recommended
-import com.metrolist.shared.generated.resources.remove_from_recent_question
-import com.metrolist.shared.generated.resources.remove_recent_search_action
-import com.metrolist.shared.generated.resources.remove_recent_search_description
-import com.metrolist.shared.generated.resources.remove_recent_search_item_action
-import com.metrolist.shared.generated.resources.remove_recent_search_item_description
-import com.metrolist.shared.generated.resources.remove_recent_search_question
-import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.search
-import com.metrolist.shared.generated.resources.search_clear_all
-import com.metrolist.shared.generated.resources.search_no_results
-import com.metrolist.shared.generated.resources.search_placeholder
-import com.metrolist.shared.generated.resources.search_songs_artists_podcasts
-import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.songs
-import com.metrolist.shared.generated.resources.suggestions
-import com.metrolist.shared.generated.resources.top_results
-import com.metrolist.shared.generated.resources.track
-import com.metrolist.shared.generated.resources.use_suggestion
-import com.metrolist.shared.generated.resources.voice_search
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.EpisodeItem
@@ -89,10 +47,10 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.screens.SearchScreen
 import com.metrolist.shared.ui.screens.searchScreenText
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun SearchResultsList(
@@ -155,8 +113,8 @@ fun SearchResultsList(
             },
             onShuffleClick = { item ->
                 if (item is ArtistItem) {
-                    com.metrolist.desktop.state.AppState.scope.launch {
-                        com.metrolist.shared.state.GlobalYouTubeRepository.instance
+                    AppState.scope.launch {
+                        GlobalYouTubeRepository.instance
                             .getArtistSongs(
                                 item.id,
                             ).shuffled()
@@ -169,8 +127,8 @@ fun SearchResultsList(
             },
             onMixClick = { item ->
                 if (item is ArtistItem) {
-                    com.metrolist.desktop.state.AppState.scope.launch {
-                        com.metrolist.shared.state.GlobalYouTubeRepository.instance
+                    AppState.scope.launch {
+                        GlobalYouTubeRepository.instance
                             .startArtistRadio(
                                 item.id,
                             ).takeIf { it.isNotEmpty() }

@@ -77,12 +77,12 @@ import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.targetHeight
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
-import com.metrolist.shared.ui.menu.MediaMenuHeader
 import com.metrolist.shared.ui.menu.MediaMenuHeaderAction
 import com.metrolist.shared.ui.theme.ComponentShapes
 import kotlinx.coroutines.CancellationException
@@ -176,7 +176,7 @@ fun PlayerMenu(
                 playlists = editablePlaylists,
                 onBack = { showPlaylistChooser = false },
                 onCreatePlaylist =
-                    if (com.metrolist.shared.state.GlobalYouTubeRepository.instance
+                    if (GlobalYouTubeRepository.instance
                             .canManagePlaylists()
                     ) {
                         { name -> createEditablePlaylist(database, name) }

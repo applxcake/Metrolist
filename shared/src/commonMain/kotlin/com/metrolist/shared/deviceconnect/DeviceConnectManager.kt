@@ -11,6 +11,7 @@
 
 package com.metrolist.shared.deviceconnect
 
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.ClientWebSocketSession
@@ -897,8 +898,7 @@ private class ClientDeviceChannel(
 }
 
 /**
- * Accessor for [com.metrolist.shared.settings.Settings.shared] without importing the
- * object name into every call site (kept local to avoid name clashes).
+ * Accessor for [Settings.shared] kept local to avoid name clashes.
  */
 private val Settings_shared
-    get() = com.metrolist.shared.settings.Settings.shared
+    get() = Settings.shared

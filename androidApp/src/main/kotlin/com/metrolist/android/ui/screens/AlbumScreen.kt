@@ -58,6 +58,7 @@ import com.metrolist.android.viewmodels.AlbumViewModel
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AlbumSeed
 import com.metrolist.shared.ui.screens.AlbumContent
@@ -190,8 +191,7 @@ fun AlbumScreen(
             when {
                 isLoading && albumInfo == null -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        com.metrolist.shared.ui.components
-                            .ContainedLoadingIndicator()
+                        ContainedLoadingIndicator()
                     }
                 }
 
@@ -272,8 +272,7 @@ fun AlbumScreen(
                             .align(Alignment.TopCenter)
                             .padding(top = paddingValues.calculateTopPadding()),
                 ) {
-                    com.metrolist.shared.ui.components
-                        .ContainedLoadingIndicator()
+                    ContainedLoadingIndicator()
                 }
             }
         }

@@ -38,6 +38,7 @@ import com.metrolist.shared.generated.resources.spotify_imported_song
 import com.metrolist.shared.playlistimport.PlaylistImportManager
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import com.metrolist.shared.spotifyimport.SpotifyImportOperationGate
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import io.ktor.client.engine.cio.CIO
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -96,7 +97,7 @@ internal fun DesktopSpotifyImportFlow(
             }
         }
     val playlistManager =
-        remember(database) { PlaylistImportManager(database, com.metrolist.shared.state.GlobalYouTubeRepository.instance) }
+        remember(database) { PlaylistImportManager(database, GlobalYouTubeRepository.instance) }
     val playlists by database.dao().allPlaylists().collectAsState(emptyList())
     val editableSyncedPlaylists =
         playlists.filter { playlist ->

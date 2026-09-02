@@ -8,6 +8,7 @@ package com.metrolist.shared.db.entities
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
@@ -43,8 +44,7 @@ data class SpeedDialItem(
                     artists = decodedArtists(),
                     album =
                         if (albumId != null && albumName != null) {
-                            com.metrolist.shared.model
-                                .AlbumTiny(id = albumId, name = albumName)
+                            AlbumTiny(id = albumId, name = albumName)
                         } else {
                             null
                         },

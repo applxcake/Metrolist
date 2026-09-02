@@ -73,7 +73,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -97,10 +96,9 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ArtistSubtitle
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
-import com.metrolist.shared.ui.components.ItemStatusBadges
-import com.metrolist.shared.ui.components.MetadataLink
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.YTListItem
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
@@ -566,7 +564,7 @@ private fun RecentSearchItemCard(
             contentAlignment = Alignment.Center,
         ) {
             if (item.thumbnail != null) {
-                com.metrolist.shared.ui.components.images.AsyncImage(
+                AsyncImage(
                     url = item.thumbnail,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
@@ -803,7 +801,7 @@ private fun SearchRecommendationRow(
                 contentAlignment = Alignment.Center,
             ) {
                 if (item.thumbnail != null) {
-                    com.metrolist.shared.ui.components.images.AsyncImage(
+                    AsyncImage(
                         url = item.thumbnail,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop,
@@ -1060,7 +1058,7 @@ private fun TopResultCard(
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             if (mainItem.thumbnail != null) {
-                com.metrolist.shared.ui.components.images.AsyncImage(
+                AsyncImage(
                     url = mainItem.thumbnail,
                     modifier =
                         Modifier
@@ -1110,7 +1108,7 @@ private fun TopResultCard(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (mainItem.thumbnail != null) {
-                                    com.metrolist.shared.ui.components.images.AsyncImage(
+                                    AsyncImage(
                                         url = mainItem.thumbnail,
                                         modifier = Modifier.fillMaxSize(),
                                         contentScale = ContentScale.Crop,
@@ -1259,7 +1257,7 @@ private fun TopResultCard(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     if (mainItem.thumbnail != null) {
-                                        com.metrolist.shared.ui.components.images.AsyncImage(
+                                        AsyncImage(
                                             url = mainItem.thumbnail,
                                             modifier = Modifier.fillMaxSize(),
                                             contentScale = ContentScale.Crop,
@@ -1335,7 +1333,7 @@ private fun TopResultCard(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     if (mainItem.thumbnail != null) {
-                                        com.metrolist.shared.ui.components.images.AsyncImage(
+                                        AsyncImage(
                                             url = mainItem.thumbnail,
                                             modifier = Modifier.fillMaxSize(),
                                             contentScale = ContentScale.Crop,
@@ -1563,7 +1561,7 @@ private fun TopResultItem(
             contentAlignment = Alignment.Center,
         ) {
             if (item.thumbnail != null) {
-                com.metrolist.shared.ui.components.images.AsyncImage(
+                AsyncImage(
                     url = item.thumbnail,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),

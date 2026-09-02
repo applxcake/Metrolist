@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -78,17 +77,17 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.SwipeGestureHandler
+import com.metrolist.android.ui.components.SongMetadataRow
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.viewmodels.PlaylistViewModel
-import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.playlistLazyItemKey
 import com.metrolist.shared.model.playlistOccurrenceKey
@@ -96,10 +95,11 @@ import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.DetailArtGallery
 import com.metrolist.shared.ui.components.DetailGalleryItem
 import com.metrolist.shared.ui.components.PlaylistOrderControls
-import com.metrolist.shared.ui.components.PlaylistOrderControlsText
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.screens.PlaylistContent
@@ -548,8 +548,7 @@ fun PlaylistScreen(
                             .align(Alignment.TopCenter)
                             .padding(top = paddingValues.calculateTopPadding()),
                 ) {
-                    com.metrolist.shared.ui.components
-                        .ContainedLoadingIndicator()
+                    ContainedLoadingIndicator()
                 }
             }
             if (operationState.inProgressSongIds.isNotEmpty()) {
@@ -736,7 +735,7 @@ private fun AddSongSheet(
     val scope = rememberCoroutineScope()
     var duplicateSong by remember { mutableStateOf<SongItem?>(null) }
 
-    com.metrolist.android.ui.component.AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
+    AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier =
                 Modifier
@@ -847,8 +846,7 @@ private fun AddSongSheet(
                             .padding(24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    com.metrolist.shared.ui.components
-                        .ContainedLoadingIndicator()
+                    ContainedLoadingIndicator()
                 }
             } else {
                 LazyColumn(
@@ -907,7 +905,7 @@ private fun AddSongResultRow(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            com.metrolist.shared.ui.components.images.AsyncImage(
+            AsyncImage(
                 url = song.thumbnail ?: "",
                 contentDescription = null,
                 modifier =
@@ -919,8 +917,7 @@ private fun AddSongResultRow(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                com.metrolist.android.ui.components
-                    .SongMetadataRow(song)
+                SongMetadataRow(song)
             }
             Icon(MetrolistIcons.Default.Add, contentDescription = stringResource(R.string.add))
         }

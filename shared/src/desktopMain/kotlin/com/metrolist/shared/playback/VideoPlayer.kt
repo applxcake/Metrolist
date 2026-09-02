@@ -4,7 +4,7 @@ import com.metrolist.shared.playback.ffmpeg.FFmpegFrameGrabber
 import com.metrolist.shared.playback.ffmpeg.Frame
 import com.metrolist.shared.playback.ffmpeg.FrameGrabber
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
-import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.playback.ffmpeg.PlaybackPositionInput
 import com.metrolist.shared.utils.Logger
 import org.bytedeco.ffmpeg.global.avutil.AVCOL_RANGE_JPEG
 import org.bytedeco.ffmpeg.global.avutil.AVCOL_SPC_BT2020_CL
@@ -631,7 +631,7 @@ actual class VideoPlayer actual constructor(
                                 ) {
                                     val source = playbackSource
                                     val streamFailure =
-                                        (source as? com.metrolist.shared.playback.ffmpeg.PlaybackPositionInput)
+                                        (source as? PlaybackPositionInput)
                                             ?.streamFailure
                                     if (streamFailure != null) break
                                     try {
@@ -645,7 +645,7 @@ actual class VideoPlayer actual constructor(
                             }
                             if (frame == null) {
                                 val streamErr =
-                                    (playbackSource as? com.metrolist.shared.playback.ffmpeg.PlaybackPositionInput)
+                                    (playbackSource as? PlaybackPositionInput)
                                         ?.streamFailure
                                 Logger.i(
                                     "VideoPlayer",

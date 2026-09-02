@@ -21,6 +21,7 @@ import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.desktop.utils.HistoryStat
 import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.innertubex.extraction.AudioQuality
+import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.sabr.SabrFailureKind
@@ -44,7 +45,6 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.isOfficialMusicVideo
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.playback.MusicPlayer
@@ -166,7 +166,7 @@ object PlayerState {
     private const val VIDEO_STALL_TIMEOUT_MS = 8_000L
 
     private data class PlaybackFetchResult(
-        val resource: com.metrolist.shared.youtube.playback.PlaybackResource? = null,
+        val resource: PlaybackResource? = null,
         val failure: Throwable? = null,
     )
 
@@ -1495,7 +1495,9 @@ object PlayerState {
                 val gaplessSong = gaplessPreloadSong
                 val gaplessResource = gaplessPreloadResource
                 if (
-                    gaplessToken != null && gaplessSong != null && gaplessResource != null &&
+                    gaplessToken != null &&
+                    gaplessSong != null &&
+                    gaplessResource != null &&
                     gaplessPreloadExpectedInstanceId == completedPlaybackInstanceId
                 ) {
                     gaplessPreloadToken = null
@@ -1981,7 +1983,8 @@ object PlayerState {
             scope.launch(Dispatchers.IO) {
                 val resource = fetchPlaybackResource(next)
                 if (
-                    resource == null || player.currentPlaybackInstanceId != expectedInstanceId ||
+                    resource == null ||
+                    player.currentPlaybackInstanceId != expectedInstanceId ||
                     player.currentPlaybackResource.value?.videoId != expectedVideoId
                 ) {
                     return@launch
@@ -2044,7 +2047,7 @@ object PlayerState {
     internal suspend fun fetchPlaybackResource(
         song: SongItem,
         showError: Boolean = false,
-    ): com.metrolist.shared.youtube.playback.PlaybackResource? {
+    ): PlaybackResource? {
         val wantVideo = UiState.showVideoViewer || UiState.showVideoFullscreen || song.isVideoSong
         val hints = song.toContentHints().copy(wantVideo = wantVideo)
         val resource = fetchPlaybackResource(song.id, hints, showError && !wantVideo, song)
@@ -2056,11 +2059,11 @@ object PlayerState {
 
     internal suspend fun fetchPlaybackResource(
         videoId: String,
-        hints: com.metrolist.innertubex.extraction.ContentHints,
+        hints: ContentHints,
         showError: Boolean = false,
         song: SongItem? = null,
         forceDirect: Boolean = false,
-    ): com.metrolist.shared.youtube.playback.PlaybackResource? {
+    ): PlaybackResource? {
         val playbackHints =
             hints.copy(
                 playbackClientOverrideId = if (forceDirect) null else forcedPlaybackClientId(),
@@ -2088,7 +2091,7 @@ object PlayerState {
 
     private suspend fun resolvePlaybackResource(
         videoId: String,
-        hints: com.metrolist.innertubex.extraction.ContentHints,
+        hints: ContentHints,
         sourceSong: SongItem?,
     ): PlaybackFetchResult =
         try {
@@ -2096,7 +2099,7 @@ object PlayerState {
                 if (videoId.startsWith("local_")) {
                     val uri = validatedLocalMediaUrl(hints.endpointParams)
                     if (uri != null) {
-                        com.metrolist.shared.youtube.playback.PlaybackResource(
+                        PlaybackResource(
                             videoId = videoId,
                             url = uri,
                             headers = emptyMap(),
@@ -2115,7 +2118,7 @@ object PlayerState {
                     } else {
                         val url = GlobalYouTubeRepository.instance.getStreamUrl(videoId)
                         url?.let {
-                            com.metrolist.shared.youtube.playback.PlaybackResource(
+                            PlaybackResource(
                                 videoId = videoId,
                                 url = it,
                                 headers = emptyMap(),

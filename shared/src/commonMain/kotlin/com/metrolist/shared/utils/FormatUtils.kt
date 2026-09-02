@@ -3,13 +3,16 @@ package com.metrolist.shared.utils
 import kotlin.math.absoluteValue
 import kotlin.math.roundToLong
 
-fun formatFileSize(bytes: Long): String =
-    when {
+fun formatFileSize(bytes: Long): String {
+    if (bytes < 0) return "-${formatFileSize(-bytes)}"
+    return when {
         bytes < 1024 -> "$bytes B"
         bytes < 1024 * 1024 -> "${(bytes.toDouble() / 1024.0).format(1)} KB"
-        bytes < 1024 * 1024 * 1024 -> "${(bytes.toDouble() / (1024.0 * 1024.0)).format(1)} MB"
-        else -> "${(bytes.toDouble() / (1024.0 * 1024.0 * 1024.0)).format(1)} GB"
+        bytes < 1024L * 1024 * 1024 -> "${(bytes.toDouble() / (1024.0 * 1024.0)).format(1)} MB"
+        bytes < 1024L * 1024 * 1024 * 1024 -> "${(bytes.toDouble() / (1024.0 * 1024.0 * 1024.0)).format(1)} GB"
+        else -> "${(bytes.toDouble() / (1024.0 * 1024.0 * 1024.0 * 1024.0)).format(1)} TB"
     }
+}
 
 private val MONTHLY_LISTENERS_NUMBER_REGEX = Regex("^[0-9]+(?:[\\s.,][0-9]+)*")
 

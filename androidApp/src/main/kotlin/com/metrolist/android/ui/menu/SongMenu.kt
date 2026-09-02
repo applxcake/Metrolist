@@ -27,6 +27,7 @@ import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.editSongMetadata
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.EditSongDialog
@@ -146,7 +147,7 @@ fun SongMenu(
                 playlists = editablePlaylists,
                 onBack = { showPlaylistChooser = false },
                 onCreatePlaylist =
-                    if (com.metrolist.shared.state.GlobalYouTubeRepository.instance
+                    if (GlobalYouTubeRepository.instance
                             .canManagePlaylists()
                     ) {
                         { name -> createEditablePlaylist(database, name) }

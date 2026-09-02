@@ -1,5 +1,6 @@
 package com.metrolist.shared.playback.ffmpeg
 
+import com.metrolist.shared.playback.SeekableMediaSource
 import java.io.InputStream
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -445,7 +446,7 @@ class AudioPlayer(
         val d = decoder ?: return 0L
         val dur = d.duration
         if (dur <= 0L) return 0L
-        val source = d.inputStream as? com.metrolist.shared.playback.SeekableMediaSource
+        val source = d.inputStream as? SeekableMediaSource
         if (source != null) {
             val totalSize = source.mediaSize ?: 0L
             if (totalSize > 0L) {

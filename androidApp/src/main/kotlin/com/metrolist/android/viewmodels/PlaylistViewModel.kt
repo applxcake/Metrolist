@@ -10,6 +10,7 @@ import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.api.playlistSuggestions
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.ArtistEntity
+import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
@@ -549,7 +550,7 @@ class PlaylistViewModel(
 
     private fun loadDownloadedSongIds() {
         viewModelScope.launch {
-            database.dao().cachedAudioByKind(com.metrolist.shared.db.entities.KIND_DOWNLOAD).collect { cached ->
+            database.dao().cachedAudioByKind(KIND_DOWNLOAD).collect { cached ->
                 _downloadedSongIds.value = cached.map { it.songId }.toSet()
             }
         }

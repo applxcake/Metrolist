@@ -6,6 +6,7 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.AlbumEntity
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.viewmodels.AlbumViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,8 +21,7 @@ class AlbumViewModel(
     private val database: MusicDatabase,
 ) : ViewModel() {
     private val sharedViewModel =
-        com.metrolist.shared.viewmodels
-            .AlbumViewModel(albumId, viewModelScope)
+        AlbumViewModel(albumId, viewModelScope)
 
     val albumPage = sharedViewModel.albumPage
     val albumInfo = sharedViewModel.albumInfo
