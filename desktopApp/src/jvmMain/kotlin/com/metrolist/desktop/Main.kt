@@ -119,6 +119,7 @@ import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.desktop.utils.ThemeUtils
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.WindowsThemeUtils
+import com.metrolist.desktop.utils.isDesktopPlatformSupported
 import com.metrolist.desktop.window.WindowFrame
 import com.metrolist.desktop.window.jna.structure.isWindows10OrLater
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenHost
@@ -557,6 +558,7 @@ private fun installGracefulShutdownSignals() {
 }
 
 fun main() {
+    if (!isDesktopPlatformSupported()) exitProcess(1)
     val isLinux = OsUtil.isLinux
     if (isLinux) {
         WaylandScale.ensureDisplay()

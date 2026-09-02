@@ -110,7 +110,7 @@ private fun readLdconfigCache(): String? =
         if (process.waitFor() == 0) output else null
     }.getOrNull()
 
-private fun readOsRelease(): String? =
+internal fun readOsRelease(): String? =
     sequenceOf("/etc/os-release", "/usr/lib/os-release")
         .map(::File)
         .firstOrNull(File::isFile)
