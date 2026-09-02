@@ -342,10 +342,10 @@ class YouTubeRepository(
             ?: obj["text"]?.jsonPrimitive?.contentOrNull
     }
 
-    private fun JsonArray?.runsToTextWithUrls(): String? {
+    private fun JsonArray?.descriptionRunsToTextWithUrls(): String? {
         val runs = this ?: return null
-        return runs
-            .joinToString("") { runEl ->
+        val raw =
+            runs.joinToString("") { runEl ->
                 val run = runEl.jsonObject
                 val text = run["text"]?.jsonPrimitive?.contentOrNull ?: ""
                 val url =
@@ -356,8 +356,17 @@ class YouTubeRepository(
                         ?.get("url")
                         ?.jsonPrimitive
                         ?.contentOrNull
-                if (url != null && text.contains("://")) url else text
-            }.takeIf { it.isNotBlank() }
+                if (url != null) {
+                    if (text.isNotBlank() && !text.contains("://")) "$text $url" else url
+                } else {
+                    text
+                }
+            }
+        return raw
+            .replace(Regex("\\s*\\(\\s*\\)"), "")
+            .replace(Regex("\\s{2,}"), " ")
+            .trim()
+            .takeIf { it.isNotBlank() }
     }
 
     private fun JsonElement?.descriptionText(): String? {
@@ -1549,7 +1558,7 @@ class YouTubeRepository(
                     ?.jsonObject
                     ?.get("runs")
                     ?.jsonArray
-                    ?.runsToTextWithUrls()
+                    ?.descriptionRunsToTextWithUrls()
 
             val monthlyListeners =
                 h
@@ -2095,6 +2104,38 @@ class YouTubeRepository(
             items = BlockedContent.filterItems(parsed.sections.values.flatten()),
             continuation = parsed.continuation,
         )
+    }
+
+    suspend fun playlistSongIds(playlistId: String): Set<String> {
+        var continuation: String? = null
+        val seenContinuations = mutableSetOf<String>()
+        val songIds = mutableSetOf<String>()
+        do {
+            val response =
+                if (continuation == null) {
+                    innerTube.browse(
+                        YouTubeClient.WEB_REMIX,
+                        browseId = playlistId.toPlaylistBrowseId(),
+                        setLogin = true,
+                    )
+                } else {
+                    innerTube.browse(
+                        YouTubeClient.WEB_REMIX,
+                        continuation = continuation,
+                        setLogin = true,
+                    )
+                }
+            check(response.status.isSuccess()) {
+                "Playlist membership check failed with HTTP ${response.status.value}"
+            }
+            val parsed = parseBrowseResponse(response.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT))
+            parsed.sections.values
+                .flatten()
+                .filterIsInstance<SongItem>()
+                .mapTo(songIds, SongItem::id)
+            continuation = parsed.continuation
+        } while (continuation != null && seenContinuations.add(continuation))
+        return songIds
     }
 
     suspend fun playlistContainsSong(
@@ -2756,7 +2797,7 @@ class YouTubeRepository(
                     ?.jsonObject
                     ?.get("runs")
                     ?.jsonArray
-                    ?.runsToTextWithUrls()
+                    ?.descriptionRunsToTextWithUrls()
 
             val albumItem =
                 AlbumItem(

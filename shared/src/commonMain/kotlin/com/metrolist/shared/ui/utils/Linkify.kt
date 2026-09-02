@@ -7,7 +7,7 @@ data class LinkSegment(
     val url: String? = null,
 )
 
-private val URL_REGEX = Regex("""(?:https?:)?//[^\s<>"')\]]+""")
+private val URL_REGEX = Regex("""(?:https?:)?//[^\s<>"']+""")
 
 fun String.toLinkSegments(): List<LinkSegment> {
     if (isBlank()) return emptyList()
@@ -16,38 +16,104 @@ fun String.toLinkSegments(): List<LinkSegment> {
     URL_REGEX.findAll(this).forEach { match ->
         val matchStart = match.range.first
         val matchEnd = match.range.last + 1
-        val url = normalizeUrl(substring(matchStart, matchEnd).trimEnd('.', ',', ';', ')', ']', '!', '?'))
+        val (url, trailingPunctuation) = extractCleanUrlAndTrailing(substring(matchStart, matchEnd))
         val label = linkLabel(url)
-        val plainBeforeEnd = if (matchStart > 0 && this[matchStart - 1] == '(') matchStart - 1 else matchStart
-        val plainAfterStart = if (matchEnd < length && this[matchEnd] == ')') matchEnd + 1 else matchEnd
+        val plainBeforeEnd =
+            if (matchStart > 0 && this[matchStart - 1] == '(' && trailingPunctuation.startsWith(")")) {
+                matchStart - 1
+            } else {
+                matchStart
+            }
         val plainText = substring(lastIndex, plainBeforeEnd)
+
         if (isCreativeCommonsUrl(url)) {
             val occ = findLicensePhraseStart(plainText)
             if (occ >= 0) {
-                if (occ > 0) segments.add(LinkSegment(plainText.substring(0, occ)))
-                segments.add(LinkSegment(plainText.substring(occ), url))
+                val prefix = plainText.substring(0, occ).trimEnd(' ', '(')
+                if (prefix.isNotBlank()) segments.add(LinkSegment(prefix + if (prefix.endsWith(" ")) "" else " "))
+                segments.add(LinkSegment(plainText.substring(occ).trim(' ', '(', ')'), url))
             } else {
-                if (plainBeforeEnd > lastIndex) segments.add(LinkSegment(plainText))
+                val cleanedPlain = plainText.trimEnd(' ', '(')
+                if (cleanedPlain.isNotBlank()) {
+                    segments.add(LinkSegment(cleanedPlain + if (cleanedPlain.endsWith(" ")) "" else " "))
+                }
                 segments.add(LinkSegment(label, url))
             }
         } else {
             val occ = findLastWord(plainText, label)
             if (occ >= 0) {
                 val wordEnd = occ + label.length
-                if (occ > 0) segments.add(LinkSegment(plainText.substring(0, occ)))
+                val prefix = plainText.substring(0, occ).trimEnd(' ', '(')
+                if (prefix.isNotBlank()) segments.add(LinkSegment(prefix + if (prefix.endsWith(" ")) "" else " "))
                 segments.add(LinkSegment(plainText.substring(occ, wordEnd), url))
-                if (wordEnd < plainText.length) segments.add(LinkSegment(plainText.substring(wordEnd)))
+                val suffix = plainText.substring(wordEnd).trim(' ', '(', ')')
+                if (suffix.isNotBlank()) segments.add(LinkSegment(" $suffix"))
             } else {
-                if (plainBeforeEnd > lastIndex) segments.add(LinkSegment(plainText))
+                val cleanedPlain = plainText.trimEnd(' ', '(')
+                if (cleanedPlain.isNotBlank()) {
+                    segments.add(LinkSegment(cleanedPlain + if (cleanedPlain.endsWith(" ")) "" else " "))
+                }
                 segments.add(LinkSegment(label, url))
             }
         }
-        lastIndex = plainAfterStart
+        val consumedUrlLength = matchEnd - matchStart - trailingPunctuation.length
+        val afterUrlIndex = matchStart + consumedUrlLength
+        lastIndex =
+            if (plainBeforeEnd < matchStart && trailingPunctuation.startsWith(")")) {
+                afterUrlIndex + 1
+            } else {
+                afterUrlIndex
+            }
     }
     if (lastIndex < length) {
-        segments.add(LinkSegment(substring(lastIndex)))
+        val remaining = substring(lastIndex).trimStart(' ', ')')
+        if (remaining.isNotBlank()) {
+            segments.add(LinkSegment(remaining))
+        }
     }
     return segments.filterNot { it.text.isBlank() }
+}
+
+private fun extractCleanUrlAndTrailing(rawMatchedText: String): Pair<String, String> {
+    var url = rawMatchedText
+    var trailing = ""
+
+    while (url.isNotEmpty()) {
+        val lastChar = url.last()
+        when {
+            lastChar in ".,;:!?" -> {
+                trailing = lastChar + trailing
+                url = url.dropLast(1)
+            }
+
+            lastChar == ')' -> {
+                val openCount = url.count { it == '(' }
+                val closeCount = url.count { it == ')' }
+                if (closeCount > openCount) {
+                    trailing = lastChar + trailing
+                    url = url.dropLast(1)
+                } else {
+                    break
+                }
+            }
+
+            lastChar == ']' -> {
+                val openCount = url.count { it == '[' }
+                val closeCount = url.count { it == ']' }
+                if (closeCount > openCount) {
+                    trailing = lastChar + trailing
+                    url = url.dropLast(1)
+                } else {
+                    break
+                }
+            }
+
+            else -> {
+                break
+            }
+        }
+    }
+    return Pair(normalizeUrl(url), trailing)
 }
 
 private fun findLastWord(

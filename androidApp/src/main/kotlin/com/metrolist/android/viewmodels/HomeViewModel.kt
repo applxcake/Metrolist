@@ -3,6 +3,7 @@ package com.metrolist.android.viewmodels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.model.SongItem
 
 class HomeViewModel(
     database: MusicDatabase,
@@ -34,6 +35,8 @@ class HomeViewModel(
     fun moveSpeedDialItemLater(id: String) = sharedViewModel.moveSpeedDialItemLater(id)
 
     fun setSpeedDialSurprisePinned(pinned: Boolean) = sharedViewModel.setSpeedDialSurprisePinned(pinned)
+
+    fun updateSongMetadata(song: SongItem) = sharedViewModel.updateSongMetadata(song)
 
     // Type aliases for easier access if needed
     typealias HomeUiState = com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState

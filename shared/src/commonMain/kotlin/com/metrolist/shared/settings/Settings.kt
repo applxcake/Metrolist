@@ -30,6 +30,7 @@ import com.metrolist.shared.constants.KnownUploadIdsJsonKey
 import com.metrolist.shared.constants.LastLibraryRefreshAccountKey
 import com.metrolist.shared.constants.LastLibraryRefreshEpochKey
 import com.metrolist.shared.constants.LastRemoteLibraryItemKeysJsonKey
+import com.metrolist.shared.constants.LibraryManualOrderKey
 import com.metrolist.shared.constants.MinimumSongDurationSecondsKey
 import com.metrolist.shared.constants.MusicVideoCacheJsonKey
 import com.metrolist.shared.constants.MusicVideoQualityKey
@@ -399,6 +400,7 @@ class Settings(
     var librarySortMode by preference(LibrarySortMode.RECENTS)
     var libraryFilter by preference(LibraryFilterType.DEFAULT)
     var libraryContentSort by preference(LibraryContentSort.RECENTLY_ADDED)
+    var libraryManualOrder by preference(LibraryManualOrderKey.name, "")
     var playlistSongSort by preference(PlaylistSongSort.DATE_ADDED)
     var playlistSongSortDirection by preference(SortDirection.ASCENDING)
     var editPlaylistViewType by preference(LibraryViewType.LIST)

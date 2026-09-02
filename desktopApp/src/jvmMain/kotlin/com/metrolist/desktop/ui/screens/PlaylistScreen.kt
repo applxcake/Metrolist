@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,6 +47,7 @@ import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.playlist_direction_ascending
 import com.metrolist.shared.generated.resources.playlist_direction_descending
 import com.metrolist.shared.generated.resources.playlist_reorder
+import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.songs
 import com.metrolist.shared.generated.resources.sort_by_create_date
@@ -58,6 +60,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.settings.Settings
@@ -87,11 +90,13 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     var sortMode by remember { mutableStateOf(Settings.shared.playlistSongSort) }
     var sortDirection by remember { mutableStateOf(Settings.shared.playlistSongSortDirection) }
     var reorderMode by remember(playlistInfo?.id) { mutableStateOf(false) }
+    var searchQuery by remember(playlistInfo?.id) { mutableStateOf("") }
     var selectionMode by remember(playlistInfo?.id) { mutableStateOf(false) }
     var selectedKeys by remember(playlistInfo?.id) { mutableStateOf(emptySet<String>()) }
     val displayedSongs =
-        remember(songs, sortMode, sortDirection, reorderMode) {
-            if (reorderMode) songs else songs.sortedForPlaylist(sortMode, sortDirection)
+        remember(songs, sortMode, sortDirection, reorderMode, searchQuery) {
+            val ordered = if (reorderMode) songs else songs.sortedForPlaylist(sortMode, sortDirection)
+            ordered.filterForPlaylistSearch(searchQuery)
         }
 
     fun occurrenceKey(song: SongItem): String = song.playlistOccurrenceKey(songs.indexOfFirst { it === song }.coerceAtLeast(0))
@@ -106,10 +111,12 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             playlist = playlistInfo,
             songs = displayedSongs,
             text = playlistContentText(),
-            onPlayAll = { if (songs.isNotEmpty()) PlayerState.playTrack(songs[0], songs) },
+            onPlayAll = {
+                if (displayedSongs.isNotEmpty()) PlayerState.playTrack(displayedSongs[0], displayedSongs)
+            },
             onShuffle = {
-                if (songs.isNotEmpty()) {
-                    val shuffled = songs.shuffled()
+                if (displayedSongs.isNotEmpty()) {
+                    val shuffled = displayedSongs.shuffled()
                     PlayerState.playTrack(shuffled[0], shuffled)
                 }
             },
@@ -130,30 +137,42 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             listState = listState,
             currentSongId = PlayerState.currentTrack?.id,
             isPlaying = PlayerState.isPlaying,
-            suggestions = suggestions,
+            suggestions = suggestions.takeIf { searchQuery.isBlank() }.orEmpty(),
             onArtistClick = { /* TODO */ },
             orderControls = {
-                PlaylistOrderControls(
-                    text = playlistOrderControlsText(),
-                    sort = sortMode,
-                    sortDirection = sortDirection,
-                    reorderMode = reorderMode,
-                    canReorder = playlistInfo.isUserCreatedPlaylist(),
-                    onSortChange = {
-                        sortMode = it
-                        Settings.shared.playlistSongSort = it
-                    },
-                    onSortDirectionChange = {
-                        sortDirection = it
-                        Settings.shared.playlistSongSortDirection = it
-                    },
-                    onReorderModeChange = {
-                        selectionMode = false
-                        selectedKeys = emptySet()
-                        reorderMode = it
-                    },
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!reorderMode) {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = { Text(stringResource(Res.string.search_songs)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    PlaylistOrderControls(
+                        text = playlistOrderControlsText(),
+                        sort = sortMode,
+                        sortDirection = sortDirection,
+                        reorderMode = reorderMode,
+                        canReorder = playlistInfo.isUserCreatedPlaylist(),
+                        onSortChange = {
+                            sortMode = it
+                            Settings.shared.playlistSongSort = it
+                        },
+                        onSortDirectionChange = {
+                            sortDirection = it
+                            Settings.shared.playlistSongSortDirection = it
+                        },
+                        onReorderModeChange = {
+                            selectionMode = false
+                            selectedKeys = emptySet()
+                            searchQuery = ""
+                            reorderMode = it
+                        },
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
             },
             selectionControls = {
                 if (selectionMode) {

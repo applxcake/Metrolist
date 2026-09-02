@@ -29,6 +29,13 @@ class BackupFormatTest {
     }
 
     @Test
+    fun databaseLikesMigrateOnlyWhenBackupPredatesPortableLikes() {
+        assertTrue(shouldMigrateDatabaseLikes(null))
+        assertTrue(shouldMigrateDatabaseLikes(setOf("themeMode")))
+        assertFalse(shouldMigrateDatabaseLikes(setOf(LIKED_SONGS_SETTING_KEY)))
+    }
+
+    @Test
     fun newerDatabaseVersionIsRejected() {
         assertFailsWith<IllegalArgumentException> {
             shouldConvertRestoredDatabase(46, "future", 45, "current")

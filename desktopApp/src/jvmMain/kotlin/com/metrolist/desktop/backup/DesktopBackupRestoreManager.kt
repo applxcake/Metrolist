@@ -13,17 +13,21 @@ import com.metrolist.shared.backup.legacySpeedDialIndexExpression
 import com.metrolist.shared.backup.legacyTableSourceExpression
 import com.metrolist.shared.backup.requireSupportedFormat
 import com.metrolist.shared.backup.shouldConvertRestoredDatabase
+import com.metrolist.shared.backup.shouldMigrateDatabaseLikes
 import com.metrolist.shared.db.DATABASE_VERSION
 import com.metrolist.shared.db.getDatabaseBuilder
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.PortableSettings
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.XdgUtils
+import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.nio.file.AtomicMoveNotSupportedException
@@ -154,6 +158,12 @@ object DesktopBackupRestoreManager {
 
     fun applyPendingRestore(settings: Settings): Boolean {
         if (!File(restoreDir, MARKER).exists()) return false
+        val restoredSettings =
+            File(restoreDir, BACKUP_SETTINGS_ENTRY).takeIf(File::exists)?.let {
+                json.decodeFromString(PortableSettings.serializer(), it.readText())
+            }
+        val migrateDatabaseLikes =
+            shouldMigrateDatabaseLikes(restoredSettings?.entries?.mapTo(mutableSetOf()) { it.key })
         val previousSettings = settings.exportPortableSettings()
         val previousDatabase = File(databaseFile.path + ".restore-backup")
         val previousWal = File(databaseFile.path + ".restore-backup-wal")
@@ -163,6 +173,7 @@ object DesktopBackupRestoreManager {
         val hadShm = File(databaseFile.path + "-shm").exists()
         var databasePreserved = false
         var databasePromoted = false
+        var databaseLikedSongs = emptyList<SongItem>()
         try {
             File(restoreDir, BACKUP_DATABASE_ENTRY).takeIf(File::exists)?.let { staged ->
                 databaseFile.parentFile.mkdirs()
@@ -177,10 +188,13 @@ object DesktopBackupRestoreManager {
                     error("Could not install restored database")
                 }
                 databasePromoted = true
-                verifyRestoredDatabaseOpens()
+                val verifiedLikes = verifyRestoredDatabaseOpens()
+                if (migrateDatabaseLikes) databaseLikedSongs = verifiedLikes
             }
-            File(restoreDir, BACKUP_SETTINGS_ENTRY).takeIf(File::exists)?.let {
-                settings.importPortableSettings(json.decodeFromString(PortableSettings.serializer(), it.readText()))
+            restoredSettings?.let(settings::importPortableSettings)
+            if (databasePromoted && migrateDatabaseLikes) {
+                settings.likedSongsJson = json.encodeToString(databaseLikedSongs)
+                settings.likedSongIds = databaseLikedSongs.joinToString(",") { it.id }
             }
             restoreDir.deleteRecursively()
             listOf(previousDatabase, previousWal, previousShm).forEach(File::delete)
@@ -424,10 +438,17 @@ object DesktopBackupRestoreManager {
         }
     }
 
-    private fun verifyRestoredDatabaseOpens() {
+    private fun verifyRestoredDatabaseOpens(): List<SongItem> {
         val database = getDatabaseBuilder().build()
-        try {
-            runBlocking { database.dao().eventCount().first() }
+        return try {
+            runBlocking {
+                database.dao().eventCount().first()
+                database
+                    .dao()
+                    .likedSongsByCreateDateAsc()
+                    .first()
+                    .map { it.toSongItem() }
+            }
         } finally {
             database.close()
         }

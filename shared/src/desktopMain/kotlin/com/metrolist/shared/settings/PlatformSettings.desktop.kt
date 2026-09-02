@@ -1,4 +1,4 @@
-/**
+/*
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -325,10 +325,7 @@ private fun migrateLegacyPreferences(
     atomicStore(settingsFile, publicProperties, "Metrolist desktop settings")
 }
 
-private interface SecretStore {
-    val isPersistent: Boolean
-        get() = true
-
+internal interface SecretStore {
     fun get(key: String): String?
 
     fun put(
@@ -349,11 +346,10 @@ private interface SecretStore {
     fun asMutableMap(): MutableMap<String, String>
 }
 
-private class UnavailableSecretStore(
-    legacyFile: File,
+internal class UnavailableSecretStore(
+    private val legacyFile: File,
     cause: Throwable,
 ) : SecretStore {
-    override val isPersistent = false
     private val encryptedFilePresent =
         legacyFile.exists() &&
             legacyFile.length() > 0L &&
@@ -364,10 +360,7 @@ private class UnavailableSecretStore(
     private val properties = if (encryptedFilePresent) Properties() else loadProperties(legacyFile)
 
     init {
-        if (!encryptedFilePresent && legacyFile.exists()) {
-            check(legacyFile.delete()) { "Could not remove legacy plaintext credentials ${legacyFile.absolutePath}" }
-        }
-        System.err.println("Metrolist secure credential storage is unavailable; credentials will not be persisted: ${cause.message}")
+        System.err.println("Metrolist secure credential storage is unavailable; using an owner-only local fallback: ${cause.message}")
     }
 
     override fun get(key: String): String? = properties.getProperty(key)
@@ -391,7 +384,25 @@ private class UnavailableSecretStore(
 
     override fun keys(): Set<String> = properties.stringPropertyNames()
 
-    override fun flush() = Unit
+    override fun flush() {
+        if (encryptedFilePresent) {
+            val recoveredStore =
+                runCatching { MacOsKeychainSecretStore(legacyFile) }
+                    .getOrElse {
+                        throw IllegalStateException(
+                            "Metrolist could not persist credentials while macOS Keychain is unavailable",
+                            it,
+                        )
+                    }
+            properties.forEach { (key, value) -> recoveredStore.put(key.toString(), value.toString()) }
+            recoveredStore.flush()
+            return
+        }
+        ensureFileExists(legacyFile)
+        restrictToOwner(legacyFile, false)
+        atomicStore(legacyFile, properties, "Metrolist desktop secrets")
+        restrictToOwner(legacyFile, false)
+    }
 
     override fun asMutableMap(): MutableMap<String, String> = properties.asMutableStringMap()
 }
@@ -407,8 +418,7 @@ private class LinuxSecretServiceStore(
     init {
         loadFromSecretService()
         if (legacyFile.exists() && legacyFile.length() > 0L) {
-            val legacy = loadProperties(legacyFile)
-            legacy.forEach { (key, value) -> if (!properties.containsKey(key)) properties[key] = value }
+            mergeFallbackSecrets(properties, loadProperties(legacyFile))
             flush()
             check(legacyFile.delete()) { "Migrated secrets but could not delete legacy plaintext file ${legacyFile.absolutePath}" }
         }
@@ -745,6 +755,13 @@ private class WindowsEncryptedSecretStore(
     }
 
     private fun toDataBlob(bytes: ByteArray): WinCrypt.DATA_BLOB = WinCrypt.DATA_BLOB(bytes)
+}
+
+internal fun mergeFallbackSecrets(
+    secure: Properties,
+    fallback: Properties,
+) {
+    fallback.forEach { (key, value) -> secure[key] = value }
 }
 
 private fun Properties.asMutableStringMap(): MutableMap<String, String> =

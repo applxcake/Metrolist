@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -28,14 +27,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,16 +41,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.metrolist.android.R
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
@@ -366,100 +358,6 @@ internal data class SpotifyImportProgress(
     val trackPosition: Int? = null,
     val trackCount: Int? = null,
 )
-
-@Composable
-internal fun SpotifyImportProgressHost(
-    progress: State<SpotifyImportProgress?>,
-    canCancel: Boolean,
-    onCancel: () -> Unit,
-) {
-    progress.value?.let {
-        SpotifyImportProgressDialog(
-            progress = it,
-            canCancel = canCancel,
-            onCancel = onCancel,
-        )
-    }
-}
-
-@Composable
-internal fun SpotifyImportProgressDialog(
-    progress: SpotifyImportProgress,
-    canCancel: Boolean,
-    onCancel: () -> Unit,
-) {
-    val resources = LocalResources.current
-    val determinate = progress.trackPosition != null && progress.trackCount != null && progress.trackCount > 0
-    Dialog(
-        onDismissRequest = { if (canCancel) onCancel() },
-        properties =
-            DialogProperties(
-                dismissOnBackPress = canCancel,
-                dismissOnClickOutside = false,
-                usePlatformDefaultWidth = false,
-            ),
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).widthIn(max = 420.dp),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .semantics { liveRegion = LiveRegionMode.Polite }
-                        .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Text(
-                    progress.status,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-                if (progress.playlistPosition != null && progress.playlistCount != null && progress.playlistCount > 1) {
-                    Text(
-                        resources.getString(
-                            R.string.spotify_import_playlist_progress,
-                            progress.playlistPosition,
-                            progress.playlistCount,
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (determinate) {
-                    LinearProgressIndicator(
-                        progress = {
-                            (progress.trackPosition.toFloat() / progress.trackCount).coerceIn(0f, 1f)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Text(
-                        resources.getString(
-                            R.string.spotify_import_songs_progress,
-                            progress.trackPosition,
-                            progress.trackCount,
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.End,
-                    )
-                } else {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
-                if (canCancel) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = onCancel) {
-                            Text(stringResource(android.R.string.cancel))
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun SpotifyPlaylistArtwork(playlist: PlaylistMeta) {

@@ -100,7 +100,9 @@ fun HomeContent(
     uiState: HomeUiState,
     text: HomeContentText,
     onItemClick: (YTItem) -> Unit,
-    onItemLongClick: (YTItem) -> Unit,
+    onItemLongClick: ((YTItem) -> Unit)?,
+    onSpeedDialItemLongClick: ((YTItem) -> Unit)? = onItemLongClick,
+    onSpeedDialItemSecondaryClick: ((YTItem) -> Unit)? = null,
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -109,6 +111,7 @@ fun HomeContent(
     shelves: List<HomeShelf>? = null,
     shelfContent: @Composable LazyItemScope.(HomeShelf) -> Boolean = { false },
     onShowSurpriseMenu: (() -> Unit)? = null,
+    onShowSurpriseSecondaryMenu: (() -> Unit)? = null,
     isLandscape: Boolean = false,
     header: (LazyListScope.() -> Unit)? = null,
 ) {
@@ -133,10 +136,13 @@ fun HomeContent(
                 shelves = effectiveShelves,
                 onItemClick = onItemClick,
                 onItemLongClick = onItemLongClick,
+                onSpeedDialItemLongClick = onSpeedDialItemLongClick,
+                onSpeedDialItemSecondaryClick = onSpeedDialItemSecondaryClick,
                 onArtistClick = onArtistClick,
                 onAlbumClick = onAlbumClick,
                 shelfContent = shelfContent,
                 onShowSurpriseMenu = onShowSurpriseMenu,
+                onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
                 isLandscape = isLandscape,
                 isWide = isWide,
                 scrollEnabled = scrollEnabled,
@@ -160,11 +166,14 @@ fun HomeContent(
 fun LazyListScope.renderHomeShelves(
     shelves: List<HomeShelf>,
     onItemClick: (YTItem) -> Unit,
-    onItemLongClick: (YTItem) -> Unit,
+    onItemLongClick: ((YTItem) -> Unit)?,
+    onSpeedDialItemLongClick: ((YTItem) -> Unit)?,
+    onSpeedDialItemSecondaryClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
     shelfContent: @Composable LazyItemScope.(HomeShelf) -> Boolean = { false },
     onShowSurpriseMenu: (() -> Unit)? = null,
+    onShowSurpriseSecondaryMenu: (() -> Unit)? = null,
     isLandscape: Boolean = false,
     isWide: Boolean = false,
     scrollEnabled: MutableState<Boolean>,
@@ -177,9 +186,12 @@ fun LazyListScope.renderHomeShelves(
                         shelf = shelf,
                         onItemClick = onItemClick,
                         onItemLongClick = onItemLongClick,
+                        onSpeedDialItemLongClick = onSpeedDialItemLongClick,
+                        onSpeedDialItemSecondaryClick = onSpeedDialItemSecondaryClick,
                         onArtistClick = onArtistClick,
                         onAlbumClick = onAlbumClick,
                         onShowSurpriseMenu = onShowSurpriseMenu,
+                        onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
                         isLandscape = isLandscape,
                         isWide = isWide,
                         scrollEnabled = scrollEnabled,
@@ -194,10 +206,13 @@ fun LazyListScope.renderHomeShelves(
 private fun DefaultHomeShelf(
     shelf: HomeShelf,
     onItemClick: (YTItem) -> Unit,
-    onItemLongClick: (YTItem) -> Unit,
+    onItemLongClick: ((YTItem) -> Unit)?,
+    onSpeedDialItemLongClick: ((YTItem) -> Unit)?,
+    onSpeedDialItemSecondaryClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
     onShowSurpriseMenu: (() -> Unit)? = null,
+    onShowSurpriseSecondaryMenu: (() -> Unit)? = null,
     isLandscape: Boolean = false,
     isWide: Boolean = false,
     scrollEnabled: MutableState<Boolean>,
@@ -216,7 +231,17 @@ private fun DefaultHomeShelf(
             }
 
             HomeShelfStyle.SPEED_DIAL -> {
-                HomeSpeedDialShelf(shelf, onItemClick, onItemLongClick, onShowSurpriseMenu, isLandscape, isWide, scrollEnabled)
+                HomeSpeedDialShelf(
+                    shelf,
+                    onItemClick,
+                    onSpeedDialItemLongClick,
+                    onSpeedDialItemSecondaryClick,
+                    onShowSurpriseMenu,
+                    onShowSurpriseSecondaryMenu,
+                    isLandscape,
+                    isWide,
+                    scrollEnabled,
+                )
             }
 
             HomeShelfStyle.SONG_GRID -> {
@@ -238,7 +263,7 @@ private fun DefaultHomeShelf(
 private fun HomeCarouselShelf(
     shelf: HomeShelf,
     onItemClick: (YTItem) -> Unit,
-    onItemLongClick: (YTItem) -> Unit,
+    onItemLongClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
     isWide: Boolean = false,
@@ -274,7 +299,7 @@ private fun HomeCarouselShelf(
                 YTGridItem(
                     item = item,
                     onClick = { onItemClick(item) },
-                    onLongClick = { onItemLongClick(item) },
+                    onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
                     onArtistClick = onArtistClick,
                     onAlbumClick = onAlbumClick,
                     imageSize = imageSize,
@@ -289,7 +314,7 @@ private fun HomeCarouselShelf(
 private fun HomeGridShelf(
     shelf: HomeShelf,
     onItemClick: (YTItem) -> Unit,
-    onItemLongClick: (YTItem) -> Unit,
+    onItemLongClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
     isWide: Boolean = false,
@@ -333,7 +358,7 @@ private fun HomeGridShelf(
                 YTListItem(
                     item = item,
                     onClick = { onItemClick(item) },
-                    onLongClick = { onItemLongClick(item) },
+                    onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
                     onArtistClick = onArtistClick,
                     onAlbumClick = onAlbumClick,
                     clickableMetadata = isWide,
@@ -347,8 +372,10 @@ private fun HomeGridShelf(
 private fun HomeSpeedDialShelf(
     shelf: HomeShelf,
     onItemClick: (YTItem) -> Unit,
-    onShowSpeedDialMenu: (YTItem) -> Unit,
+    onShowSpeedDialMenu: ((YTItem) -> Unit)?,
+    onShowSpeedDialSecondaryMenu: ((YTItem) -> Unit)?,
     onShowSurpriseMenu: (() -> Unit)? = null,
+    onShowSurpriseSecondaryMenu: (() -> Unit)? = null,
     isLandscape: Boolean = false,
     isWide: Boolean = false,
     scrollEnabled: MutableState<Boolean>,
@@ -361,7 +388,9 @@ private fun HomeSpeedDialShelf(
         surprisePinned = shelf.speedDialSurprisePinned ?: false,
         onItemClick = onItemClick,
         onShowSpeedDialMenu = onShowSpeedDialMenu,
+        onShowSpeedDialSecondaryMenu = onShowSpeedDialSecondaryMenu,
         onShowSurpriseMenu = onShowSurpriseMenu,
+        onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
         isLandscape = isLandscape,
         modifier = if (isLandscape) Modifier else Modifier.padding(horizontal = horizontalPadding),
         contentPadding = if (isLandscape) PaddingValues(horizontal = horizontalPadding) else PaddingValues(0.dp),
@@ -427,7 +456,7 @@ private fun YTItem.homeKey(
 private fun HomeListShelf(
     shelf: HomeShelf,
     onItemClick: (YTItem) -> Unit,
-    onItemLongClick: (YTItem) -> Unit,
+    onItemLongClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
     isWide: Boolean = false,
@@ -441,7 +470,7 @@ private fun HomeListShelf(
             YTListItem(
                 item = item,
                 onClick = { onItemClick(item) },
-                onLongClick = { onItemLongClick(item) },
+                onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
                 onArtistClick = onArtistClick,
                 onAlbumClick = onAlbumClick,
                 clickableMetadata = isWide,

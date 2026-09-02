@@ -160,7 +160,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
@@ -304,12 +303,7 @@ private fun WindowScope.AppContent(
                     onDismiss = { UiState.showTokenLogin = false },
                     onSaved = {
                         UiState.showTokenLogin = false
-                        UiState.isRefreshingApp = true
-                        LibraryContentState.fetchLibraryData(force = true)
                         UiState.appRefreshKey++
-                        HomeState.fetchHomeData {
-                            UiState.isRefreshingApp = false
-                        }
                     },
                 )
             }
@@ -324,12 +318,7 @@ private fun WindowScope.AppContent(
                         AuthState.updateAuth(cookie, visitorData, dataSyncId, authUser)
                         UiState.showSignIn = false
                         UiState.showSwitchChannel = false
-                        UiState.isRefreshingApp = true
-                        LibraryContentState.fetchLibraryData(force = true)
                         UiState.appRefreshKey++
-                        HomeState.fetchHomeData {
-                            UiState.isRefreshingApp = false
-                        }
                     },
                     isSwitchingChannel = isSwitchingChannel,
                 )
@@ -657,22 +646,27 @@ fun main() {
         systemLanguage = systemLanguage,
     )
 
-    if (settings.innerTubeCookie.isBlank() && settings.visitorData.isBlank()) {
-        runBlocking(Dispatchers.IO) {
-            runCatching {
-                AppLogger.info("Main", "Fetching visitor data for unauthenticated user...")
-                val freshVisitorData = GlobalInnerTube.instance.fetchFreshVisitorData()
-                if (!freshVisitorData.isNullOrBlank()) {
-                    settings.visitorData = freshVisitorData
-                    AppLogger.info("Main", "Visitor data fetched")
-                } else {
-                    AppLogger.warning("Main", "Visitor data fetch returned null/blank")
-                }
-            }.onFailure {
-                AppLogger.warning("Main", "Visitor data fetch failed", it)
-            }
-        }
-    }
+    applicationScope.launchVisitorDataFetch(
+        shouldFetch = settings.innerTubeCookie.isBlank() && settings.visitorData.isBlank(),
+        fetch = {
+            AppLogger.info("Main", "Fetching visitor data for unauthenticated user...")
+            GlobalInnerTube.instance.fetchFreshVisitorData()
+        },
+        save = saveVisitorData@{
+            if (settings.innerTubeCookie.isNotBlank() || settings.visitorData.isNotBlank()) return@saveVisitorData
+            settings.visitorData = it
+            GlobalYouTube.updateSession(
+                cookie = settings.innerTubeCookie,
+                visitorData = it,
+                dataSyncId = settings.dataSyncId,
+                authUser = settings.innerTubeAuthUser,
+                useLoginForBrowse = settings.useLoginForBrowse,
+            )
+            AppLogger.info("Main", "Visitor data fetched")
+        },
+        onBlank = { AppLogger.warning("Main", "Visitor data fetch returned null/blank") },
+        onFailure = { AppLogger.warning("Main", "Visitor data fetch failed", it) },
+    )
 
     AuthState.callbacks =
         object : AuthCallbacks {

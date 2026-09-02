@@ -68,6 +68,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.account_login_with_token
 import com.metrolist.shared.generated.resources.account_login_with_token_hint
@@ -81,8 +82,10 @@ import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.history
 import com.metrolist.shared.generated.resources.integrations
 import com.metrolist.shared.generated.resources.settings
+import com.metrolist.shared.generated.resources.side_menu_personalized_content
 import com.metrolist.shared.generated.resources.stats_title
 import com.metrolist.shared.generated.resources.switch_youtube_channel
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
@@ -308,6 +311,11 @@ private fun AccountMenuContent(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     var showLogoutDialog by remember { mutableStateOf(false) }
+    var useLoginForBrowse by remember(isSignedIn) { mutableStateOf(Settings.shared.useLoginForBrowse) }
+    val setUseLoginForBrowse = { enabled: Boolean ->
+        useLoginForBrowse = enabled
+        AuthManager().setUseLoginForBrowse(enabled)
+    }
 
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()),
@@ -429,6 +437,21 @@ private fun AccountMenuContent(
                     onClick = onSwitchChannel,
                     focusModifier = focusModifier,
                 )
+                if (isSignedIn) {
+                    HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    AccountMenuRow(
+                        icon = MetrolistIcons.Outlined.Person,
+                        label = stringResource(Res.string.side_menu_personalized_content),
+                        onClick = { setUseLoginForBrowse(!useLoginForBrowse) },
+                        focusModifier = focusModifier,
+                        trailingContent = {
+                            ExpressiveSwitch(
+                                checked = useLoginForBrowse,
+                                onCheckedChange = setUseLoginForBrowse,
+                            )
+                        },
+                    )
+                }
             }
         }
 
@@ -499,6 +522,7 @@ private fun AccountMenuRow(
     enabled: Boolean = true,
     onClick: () -> Unit,
     focusModifier: @Composable (Shape) -> Modifier,
+    trailingContent: (@Composable () -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val alpha = if (enabled) 1f else 0.4f
@@ -524,11 +548,15 @@ private fun AccountMenuRow(
             color = colorScheme.onSurface.copy(alpha = alpha),
             modifier = Modifier.weight(1f),
         )
-        Icon(
-            MetrolistIcons.AutoMirrored.Outlined.NavigateNext,
-            contentDescription = null,
-            tint = colorScheme.onSurfaceVariant.copy(alpha = alpha),
-            modifier = Modifier.size(22.dp),
-        )
+        if (trailingContent == null) {
+            Icon(
+                MetrolistIcons.AutoMirrored.Outlined.NavigateNext,
+                contentDescription = null,
+                tint = colorScheme.onSurfaceVariant.copy(alpha = alpha),
+                modifier = Modifier.size(22.dp),
+            )
+        } else {
+            trailingContent()
+        }
     }
 }

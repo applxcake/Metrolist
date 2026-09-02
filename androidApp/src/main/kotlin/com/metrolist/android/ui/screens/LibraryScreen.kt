@@ -189,9 +189,11 @@ fun LibraryScreen(
                     LibraryContentSort.RECENTLY_ADDED -> LibrarySortType.RECENTLY_ADDED
                     LibraryContentSort.NAME -> LibrarySortType.NAME
                     LibraryContentSort.LAST_UPDATED -> LibrarySortType.LAST_UPDATED
+                    LibraryContentSort.MANUAL -> LibrarySortType.MANUAL
                 },
             )
         }
+    var manualOrder by remember { mutableStateOf(Settings.shared.libraryManualOrder) }
     var hiddenItemVersion by remember { mutableStateOf(0) }
     var menuItem by remember { mutableStateOf<Pair<HiddenLibraryItem, YTItem?>?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -410,6 +412,7 @@ fun LibraryScreen(
                     isGridView = isGridView,
                     selectedFilter = selectedFilter,
                     sortType = sortType,
+                    manualOrder = manualOrder,
                     topPadding = topPadding,
                     compactGrid = !isLandscape,
                     onFilterChange = {
@@ -435,7 +438,12 @@ fun LibraryScreen(
                                 LibrarySortType.RECENTLY_ADDED -> LibraryContentSort.RECENTLY_ADDED
                                 LibrarySortType.NAME -> LibraryContentSort.NAME
                                 LibrarySortType.LAST_UPDATED -> LibraryContentSort.LAST_UPDATED
+                                LibrarySortType.MANUAL -> LibraryContentSort.MANUAL
                             }
+                    },
+                    onManualOrderChange = {
+                        manualOrder = it
+                        Settings.shared.libraryManualOrder = it
                     },
                     onItemClick = { item ->
                         handleItemClick(

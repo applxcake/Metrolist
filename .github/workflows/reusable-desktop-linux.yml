@@ -26,6 +26,10 @@ on:
     secrets:
       GRADLE_ENCRYPTION_KEY:
         required: false
+      LASTFM_API_KEY:
+        required: true
+      LASTFM_SECRET:
+        required: true
 
 jobs:
   package:
@@ -69,6 +73,9 @@ jobs:
 
       - name: Build Linux AppImage
         shell: bash
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
         run: ./scripts/build_appimage.sh
 
       - name: Collect Linux AppImage

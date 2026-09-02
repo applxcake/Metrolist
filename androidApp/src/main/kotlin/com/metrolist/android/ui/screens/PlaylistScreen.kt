@@ -89,6 +89,7 @@ import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.playlistLazyItemKey
 import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.sortedForPlaylist
@@ -100,6 +101,7 @@ import com.metrolist.shared.ui.components.DetailGalleryItem
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PlaylistOrderControlsText
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
@@ -130,6 +132,7 @@ fun PlaylistScreen(
     val suggestions by viewModel.suggestions
     val downloadedSongIds by viewModel.downloadedSongIds
     val libraryPlaylists by viewModel.libraryPlaylists
+    val isFavorite by viewModel.isFavorite
     var galleryItems by remember { mutableStateOf<List<DetailGalleryItem>>(emptyList()) }
     val isLoading by viewModel.isLoading
     val error by viewModel.errorMessage
@@ -156,6 +159,8 @@ fun PlaylistScreen(
     var editName by remember(playlistInfo?.title) { mutableStateOf(playlistInfo?.title.orEmpty()) }
     var editDescription by remember(playlistInfo?.description) { mutableStateOf(playlistInfo?.description.orEmpty()) }
     var reorderMode by remember(playlistInfo?.id) { mutableStateOf(false) }
+    var searchMode by remember(playlistInfo?.id) { mutableStateOf(false) }
+    var searchQuery by remember(playlistInfo?.id) { mutableStateOf("") }
     var sortType by remember { mutableStateOf(Settings.shared.playlistSongSort) }
     var sortDirection by remember { mutableStateOf(Settings.shared.playlistSongSortDirection) }
     val listState = rememberLazyListState()
@@ -165,12 +170,9 @@ fun PlaylistScreen(
         playlistInfo?.isEditable == true &&
             playlistInfo?.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED")
     val displayedSongs =
-        remember(songs, sortType, sortDirection, reorderMode) {
-            if (reorderMode) {
-                songs
-            } else {
-                songs.sortedForPlaylist(sortType, sortDirection)
-            }
+        remember(songs, sortType, sortDirection, reorderMode, searchQuery) {
+            val ordered = if (reorderMode) songs else songs.sortedForPlaylist(sortType, sortDirection)
+            ordered.filterForPlaylistSearch(searchQuery)
         }
 
     fun occurrenceKey(song: SongItem): String = song.playlistOccurrenceKey(songs.indexOfFirst { it === song }.coerceAtLeast(0))
@@ -265,7 +267,15 @@ fun PlaylistScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    if (scrollBehavior.state.overlappedFraction > 0.5f) {
+                    if (searchMode) {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = { Text(stringResource(R.string.search_songs)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 56.dp),
+                        )
+                    } else if (scrollBehavior.state.overlappedFraction > 0.5f) {
                         Text(
                             text = playlistInfo?.title ?: "",
                             maxLines = 1,
@@ -292,6 +302,29 @@ fun PlaylistScreen(
                     }
                 },
                 actions = {
+                    if (!reorderMode) {
+                        FilledTonalIconButton(
+                            onClick = {
+                                searchMode = !searchMode
+                                if (!searchMode) searchQuery = ""
+                            },
+                            colors =
+                                IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor =
+                                        if (scrollBehavior.state.overlappedFraction > 0.5f || searchMode) {
+                                            Color.Transparent
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f)
+                                        },
+                                ),
+                        ) {
+                            Icon(
+                                if (searchMode) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
+                                contentDescription =
+                                    stringResource(if (searchMode) R.string.clear_search else R.string.search_songs),
+                            )
+                        }
+                    }
                     FilledTonalIconButton(
                         onClick = { showMenu = true },
                         colors =
@@ -362,7 +395,7 @@ fun PlaylistScreen(
                     ),
                 currentSongId = currentSong?.id,
                 isPlaying = isPlaying,
-                suggestions = suggestions,
+                suggestions = suggestions.takeIf { searchQuery.isBlank() }.orEmpty(),
                 reorderMode = reorderMode,
                 onArtistClick = onArtistClick,
                 onReorder = viewModel::moveSong,
@@ -370,6 +403,13 @@ fun PlaylistScreen(
                     hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                 },
                 onReorderFinished = viewModel::commitPendingReorder,
+                isFavorite = isFavorite,
+                onFavorite =
+                    if (playlistInfo?.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED")) {
+                        { viewModel.toggleFavorite() }
+                    } else {
+                        null
+                    },
                 header = {
                     DetailArtGallery(
                         items =
@@ -398,6 +438,8 @@ fun PlaylistScreen(
                         onReorderModeChange = {
                             selectionMode = false
                             selectedSongKeys = emptySet()
+                            searchMode = false
+                            searchQuery = ""
                             reorderMode = it
                         },
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
@@ -471,7 +513,15 @@ fun PlaylistScreen(
                             )
                         }
                     } else {
-                        null
+                        { song, _ ->
+                            if (song.id in downloadedSongIds) {
+                                Icon(
+                                    SongStatusIcons.Downloaded,
+                                    contentDescription = stringResource(R.string.downloaded),
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
                     },
                 trackContainer = { song, isSuggestion, content ->
                     val canRemove =

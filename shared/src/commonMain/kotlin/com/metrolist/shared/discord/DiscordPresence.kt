@@ -54,6 +54,7 @@ enum class PresenceStatus(
 data class ActivityPayload(
     val name: String = "",
     val type: Int,
+    @SerialName("application_id") val applicationId: String? = null,
     val details: String? = null,
     val state: String? = null,
     val url: String? = null,
@@ -75,6 +76,7 @@ object DiscordPresence {
     fun buildActivity(
         name: String = "",
         type: ActivityType,
+        applicationId: String? = null,
         details: String? = null,
         state: String? = null,
         url: String? = null,
@@ -92,6 +94,7 @@ object DiscordPresence {
         ActivityPayload(
             name = name,
             type = type.code,
+            applicationId = applicationId,
             details = details,
             state = state,
             url = url,
@@ -133,6 +136,7 @@ object DiscordPresence {
         buildJsonObject {
             put("name", activity.name)
             put("type", activity.type)
+            activity.applicationId?.let { put("application_id", it) }
             put("created_at", MetrolistClock.nowMs())
             activity.details?.let { put("details", it) }
             activity.state?.let { put("state", it) }

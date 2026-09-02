@@ -123,7 +123,23 @@ private const val ANDROID_AUTO_VIDEO_MAX_HEIGHT = 720
 internal fun shouldPreloadNextTrack(
     playbackPositionMs: Long,
     nextVideoId: String?,
-): Boolean = playbackPositionMs >= NEXT_TRACK_PRELOAD_DELAY_MS && nextVideoId != null
+    repeatMode: Int,
+): Boolean =
+    playbackPositionMs >= NEXT_TRACK_PRELOAD_DELAY_MS &&
+        nextVideoId != null &&
+        repeatMode != Player.REPEAT_MODE_ONE
+
+internal fun repeatedQueueIndex(
+    repeatMode: Int,
+    currentIndex: Int,
+    lastIndex: Int,
+): Int? =
+    when {
+        currentIndex !in 0..lastIndex -> null
+        repeatMode == Player.REPEAT_MODE_ONE -> currentIndex
+        repeatMode == Player.REPEAT_MODE_ALL && currentIndex == lastIndex -> 0
+        else -> null
+    }
 
 internal suspend fun <T> cachedAudioResource(
     wantVideo: Boolean,
@@ -204,6 +220,9 @@ class MusicService :
     private val _queueTitle = MutableStateFlow<String?>(null)
     val queueTitle: StateFlow<String?> = _queueTitle.asStateFlow()
 
+    private val _repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF)
+    val repeatMode: StateFlow<Int> = _repeatMode.asStateFlow()
+
     private val _queueChips = MutableStateFlow<List<RadioQueueChip>>(emptyList())
     val queueChips: StateFlow<List<RadioQueueChip>> = _queueChips.asStateFlow()
 
@@ -277,7 +296,7 @@ class MusicService :
                 appVersion = BuildConfig.APP_VERSION,
             )
         player = ExoPlaybackPlayer(this)
-        media3Player = MediaSessionPlayer(player)
+        media3Player = MediaSessionPlayer(player, _repeatMode)
         automotiveLibrary = AutomotiveMediaLibrary(this, database)
         scrobbleManager = ScrobbleManager(serviceScope)
         sleepTimerController = SleepTimerController(serviceScope, MusicSleepTimerPlayer(player))
@@ -513,12 +532,13 @@ class MusicService :
                 player.currentPosition,
                 player.currentMediaItemIndex,
                 player.songQueue,
-            ) { position, currentIndex, queue ->
+                repeatMode,
+            ) { position, currentIndex, queue, repeatMode ->
                 val nextVideoId = queue.getOrNull(currentIndex + 1)?.id
                 NextTrackPreloadTrigger(
                     currentPlaybackInstanceId = player.currentPlaybackInstanceId,
                     nextVideoId = nextVideoId,
-                    shouldPreload = shouldPreloadNextTrack(position, nextVideoId),
+                    shouldPreload = shouldPreloadNextTrack(position, nextVideoId, repeatMode),
                 )
             }.distinctUntilChanged()
                 .collectLatest { trigger ->
@@ -774,8 +794,8 @@ class MusicService :
             ) {
                 streamRecoveryVideoId = null
                 streamRecoveryBudget = null
-                if (!isFiniteQueue && request.song.id == recommendationSeedSongId && recommendationBootstrapJob == null) {
-                    bootstrapRecommendations(request.song.id)
+                if (!isFiniteQueue && recommendationBootstrapJob == null) {
+                    bootstrapRecommendations(recommendationSeedSongId ?: request.song.id)
                 }
                 return
             }
@@ -867,8 +887,8 @@ class MusicService :
             _isVideoModeActive.value = true
             setVideoViewerVisible(true)
         }
-        if (!isFiniteQueue && request.song.id == recommendationSeedSongId && recommendationBootstrapJob == null) {
-            bootstrapRecommendations(request.song.id)
+        if (!isFiniteQueue && recommendationBootstrapJob == null) {
+            bootstrapRecommendations(recommendationSeedSongId ?: request.song.id)
         }
     }
 
@@ -967,6 +987,18 @@ class MusicService :
                 }
             }
         }
+        serviceScope.launch {
+            combine(player.songQueue, player.currentMediaItemIndex, repeatMode) { queue, index, repeat -> Triple(queue, index, repeat) }
+                .distinctUntilChanged()
+                .collect { savePlaybackState() }
+        }
+        serviceScope.launch {
+            snapshotFlow { Settings.shared.persistentQueue }
+                .distinctUntilChanged()
+                .collect { enabled ->
+                    if (enabled) savePlaybackState() else Settings.shared.persistentPlaybackState = ""
+                }
+        }
     }
 
     private fun savePlaybackState() {
@@ -981,7 +1013,7 @@ class MusicService :
                 currentPosition = player.currentPosition.value,
                 queueSongs = queue,
                 playbackState = if (player.isPlaying.value) 3 else 1,
-                repeatMode = 0,
+                repeatMode = repeatMode.value,
                 shuffleModeEnabled = player.isShuffleEnabled,
                 volume = 1.0f,
                 queueTitle = _queueTitle.value,
@@ -1002,6 +1034,7 @@ class MusicService :
     }
 
     private fun restorePersistedPlayback() {
+        if (!Settings.shared.persistentQueue) return
         val raw = Settings.shared.persistentPlaybackState
         if (raw.isBlank()) return
         val expectedQueueSessionId = queueSessionId
@@ -1045,6 +1078,7 @@ class MusicService :
                         startPlaying = false,
                     )
                     player.restoreShuffleMode(state.shuffleModeEnabled)
+                    _repeatMode.value = state.repeatMode
                     player.seekTo(state.currentPosition)
                 }
             } catch (e: Exception) {
@@ -1332,6 +1366,15 @@ class MusicService :
     }
 
     private suspend fun advanceQueueAfterCurrent(completedPlaybackInstanceId: Long? = null) {
+        repeatedQueueIndex(
+            repeatMode = repeatMode.value,
+            currentIndex = player.currentMediaItemIndex.value,
+            lastIndex = player.songQueue.value.lastIndex,
+        )?.let { index ->
+            cancelNextTrackPreload()
+            player.skipToQueueItem(index)
+            return
+        }
         if (completedPlaybackInstanceId != null && consumePreloadedNext(completedPlaybackInstanceId)) return
         if (isFiniteQueue) {
             player.skipToNext()
@@ -1351,19 +1394,42 @@ class MusicService :
                 if (!Settings.shared.autoLoadMore) return@launch
 
                 val requestGeneration = ++recommendationRequestGeneration
-                var continuation = radioQueueContinuation ?: return@launch
+                val continuation = radioQueueContinuation
+                if (continuation == null) {
+                    val seedId = recommendationSeedSongId ?: player.currentSong.value?.id ?: return@launch
+                    val page =
+                        withQueueLoading {
+                            withContext(Dispatchers.IO) {
+                                GlobalYouTubeRepository.instance.startRadioQueue(seedId)
+                            }
+                        }
+                    val appended =
+                        applyMixPage(
+                            page = page,
+                            expectedSessionId = sessionId,
+                            expectedRequestGeneration = requestGeneration,
+                            replaceGeneratedSongs = false,
+                            playlistId = "RDAMVM$seedId",
+                            params = null,
+                        )
+                    if (appended && sessionId == queueSessionId && player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) {
+                        player.skipToNext()
+                    }
+                    return@launch
+                }
                 val seenContinuations = mutableSetOf<String>()
                 var appended = false
+                var currentContinuation: String = continuation
                 while (
                     seenContinuations.size < MAX_RADIO_CONTINUATION_PAGES &&
-                    seenContinuations.add(continuation) &&
+                    seenContinuations.add(currentContinuation) &&
                     sessionId == queueSessionId &&
                     !isFiniteQueue
                 ) {
                     val page =
                         withQueueLoading {
                             withContext(Dispatchers.IO) {
-                                GlobalYouTubeRepository.instance.continueRadioQueue(continuation)
+                                GlobalYouTubeRepository.instance.continueRadioQueue(currentContinuation)
                             }
                         }
                     appended =
@@ -1376,7 +1442,7 @@ class MusicService :
                             params = radioQueueParams,
                         )
                     if (appended) break
-                    continuation = page.continuation ?: break
+                    currentContinuation = page.continuation ?: break
                 }
                 if (
                     appended &&

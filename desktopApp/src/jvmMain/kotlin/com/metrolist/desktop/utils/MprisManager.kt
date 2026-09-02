@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:Suppress("FunctionName")
+
 package com.metrolist.desktop.utils
 
 import com.metrolist.desktop.state.PlayerState
@@ -14,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.freedesktop.dbus.DBusPath
 import org.freedesktop.dbus.annotations.DBusInterfaceName
@@ -136,8 +139,13 @@ object MprisManager {
 
     private fun observePlayerState() {
         scope.launch {
-            PlayerState.player.isPlaying.collectLatest { playing ->
-                val status = if (playing) "Playing" else "Paused"
+            combine(PlayerState.player.isPlaying, PlayerState.player.currentSong) { playing, song ->
+                when {
+                    song == null -> "Stopped"
+                    playing -> "Playing"
+                    else -> "Paused"
+                }
+            }.collectLatest { status ->
                 mediaPlayer?.updatePlaybackStatus(status)
                 emitPropertyChange("org.mpris.MediaPlayer2.Player", "PlaybackStatus", Variant(status, "s"))
             }
@@ -159,6 +167,14 @@ object MprisManager {
             }
         }
     }
+
+    internal fun mprisTrackPath(songId: String): DBusPath =
+        DBusPath(
+            "/com/metrolist/track/" +
+                songId.encodeToByteArray().joinToString("") { byte ->
+                    (byte.toInt() and 0xff).toString(16).padStart(2, '0')
+                },
+        )
 
     private fun emitSeeked(positionMicroseconds: Long) {
         val conn = synchronized(lifecycleLock) { connection } ?: return
@@ -248,9 +264,12 @@ object MprisManager {
         fun updateMetadata(song: SongItem?) {
             val map = java.util.HashMap<String, Variant<*>>()
             if (song != null) {
-                map["mpris:trackid"] = Variant(DBusPath("/com/metrolist/track/current"), "o")
+                map["mpris:trackid"] = Variant(mprisTrackPath(song.id), "o")
                 map["mpris:length"] = Variant((song.duration ?: 0) * 1000000L, "x")
-                map["xesam:title"] = Variant("Metrolist", "s")
+                map["xesam:title"] = Variant(song.title, "s")
+                map["xesam:artist"] = Variant(song.artists.map { it.name }.toTypedArray(), "as")
+                song.album?.name?.let { map["xesam:album"] = Variant(it, "s") }
+                song.thumbnail?.let { map["mpris:artUrl"] = Variant(it, "s") }
             } else {
                 map["mpris:trackid"] = Variant(DBusPath("/org/mpris/MediaPlayer2/track/none"), "o")
             }

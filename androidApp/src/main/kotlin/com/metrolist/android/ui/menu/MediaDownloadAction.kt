@@ -44,20 +44,23 @@ internal fun rememberMediaDownloadAction(
     val audioCacheManager: AudioCacheManager = koinInject()
     val requireDownloadNotifications = rememberDownloadPermissionGate()
     var refreshKey by remember { mutableIntStateOf(0) }
-    var downloadedIds by remember(item.id) { mutableStateOf(emptyList<String>()) }
+    var songIds by remember(item.id) { mutableStateOf(emptySet<String>()) }
+    var downloadedIds by remember(item.id) { mutableStateOf(emptySet<String>()) }
 
     LaunchedEffect(item.id, refreshKey) {
         val songs = runCatching { loadSongs() }.getOrDefault(emptyList())
+        songIds = songs.mapTo(mutableSetOf()) { it.id }
         downloadedIds =
             withContext(Dispatchers.IO) {
-                songs.mapNotNull { song ->
+                songs.mapNotNullTo(mutableSetOf()) { song ->
                     song.id.takeIf { database.dao().cachedAudio(it)?.kind == KIND_DOWNLOAD }
                 }
             }
     }
 
-    return MediaDownloadAction(downloadedIds.isNotEmpty()) {
-        if (downloadedIds.isNotEmpty()) {
+    val allDownloaded = areAllSongsDownloaded(songIds, downloadedIds)
+    return MediaDownloadAction(allDownloaded) {
+        if (allDownloaded) {
             scope.launch {
                 val removed = downloadedIds.count { audioCacheManager.removeDownload(it) }
                 Toast
@@ -88,3 +91,8 @@ internal fun rememberMediaDownloadAction(
         }
     }
 }
+
+internal fun areAllSongsDownloaded(
+    songIds: Set<String>,
+    downloadedIds: Set<String>,
+): Boolean = songIds.isNotEmpty() && downloadedIds.containsAll(songIds)

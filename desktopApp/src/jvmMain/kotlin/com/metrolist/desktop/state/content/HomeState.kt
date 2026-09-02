@@ -15,17 +15,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import com.metrolist.desktop.utils.DesktopImageLoader
+import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.HomePageData
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.viewmodels.HomeViewModel
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
+import com.metrolist.shared.model.refetchSongMetadata as refetchSongMetadataFromYouTube
 
 object HomeState {
     private const val MAX_SCROLL_STATES = 32
     private val database: MusicDatabase by lazy { GlobalContext.get().get() }
+    private val musicVideoResolver: MusicVideoResolver by lazy { GlobalContext.get().get() }
     private val homeViewModel = HomeViewModel(database, AppState.scope, likedSongsName = "Liked Songs")
     var uiState by mutableStateOf(HomeViewModel.HomeUiState())
         private set
@@ -154,6 +159,15 @@ object HomeState {
     fun moveSpeedDialItemLater(id: String) = homeViewModel.moveSpeedDialItemLater(id)
 
     fun setSpeedDialSurprisePinned(pinned: Boolean) = homeViewModel.setSpeedDialSurprisePinned(pinned)
+
+    fun refetchSongMetadata(song: SongItem) {
+        AppState.scope.launch {
+            val refreshed = refetchSongMetadataFromYouTube(database, musicVideoResolver, song) ?: return@launch
+            DesktopImageLoader.evictArtwork(song.thumbnail)
+            DesktopImageLoader.evictArtwork(refreshed.thumbnail)
+            homeViewModel.updateSongMetadata(refreshed)
+        }
+    }
 
     fun setLikedSongsName(name: String) {
         homeViewModel.likedSongsName = name

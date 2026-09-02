@@ -27,11 +27,14 @@ import com.metrolist.shared.backup.legacySpeedDialIndexExpression
 import com.metrolist.shared.backup.legacyTableSourceExpression
 import com.metrolist.shared.backup.requireSupportedFormat
 import com.metrolist.shared.backup.shouldConvertRestoredDatabase
+import com.metrolist.shared.backup.shouldMigrateDatabaseLikes
 import com.metrolist.shared.db.DATABASE_VERSION
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.getDatabaseBuilder
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.PortableSettings
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +46,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.zip.ZipEntry
@@ -215,6 +219,9 @@ class BackupRestoreManager(
                 }
 
                 val previousSettings = Settings.shared.exportPortableSettings()
+                val migrateDatabaseLikes =
+                    shouldMigrateDatabaseLikes(restoredSettings?.entries?.mapTo(mutableSetOf()) { it.key })
+                var databaseLikedSongs = emptyList<SongItem>()
                 var databaseRollback: DatabaseRollback? = null
 
                 try {
@@ -230,9 +237,16 @@ class BackupRestoreManager(
                     restoreStage = RestoreStage.INSTALLING_DATABASE
                     if (foundDb) databaseRollback = promoteDatabase(stagedDb, File(currentDbPath))
                     restoreStage = RestoreStage.VERIFYING_DATABASE
-                    if (foundDb) verifyRestoredDatabaseOpens()
+                    if (foundDb) {
+                        val verifiedLikes = verifyRestoredDatabaseOpens()
+                        if (migrateDatabaseLikes) databaseLikedSongs = verifiedLikes
+                    }
                     restoreStage = RestoreStage.APPLYING_SETTINGS
                     restoredSettings?.let(Settings.shared::importPortableSettings)
+                    if (foundDb && migrateDatabaseLikes) {
+                        Settings.shared.likedSongsJson = json.encodeToString(databaseLikedSongs)
+                        Settings.shared.likedSongIds = databaseLikedSongs.joinToString(",") { it.id }
+                    }
                     restoreStage = RestoreStage.RESTARTING_APP
                     scheduleRestart()
                     databaseRollback?.commit()
@@ -489,10 +503,17 @@ class BackupRestoreManager(
             }
         }
 
-    internal fun verifyRestoredDatabaseOpens() {
+    internal fun verifyRestoredDatabaseOpens(): List<SongItem> {
         val restored = getDatabaseBuilder(context).build()
-        try {
-            runBlocking { restored.dao().eventCount().first() }
+        return try {
+            runBlocking {
+                restored.dao().eventCount().first()
+                restored
+                    .dao()
+                    .likedSongsByCreateDateAsc()
+                    .first()
+                    .map { it.toSongItem() }
+            }
         } finally {
             restored.close()
         }

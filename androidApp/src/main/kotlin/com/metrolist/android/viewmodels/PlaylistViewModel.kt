@@ -19,11 +19,15 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoType
+import com.metrolist.shared.playlist.deleteStoredPlaylist
+import com.metrolist.shared.playlist.renameStoredPlaylist
+import com.metrolist.shared.playlist.updateStoredPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -55,6 +59,9 @@ class PlaylistViewModel(
 
     private val _libraryPlaylists = mutableStateOf<List<PlaylistItem>>(emptyList())
     val libraryPlaylists: State<List<PlaylistItem>> = _libraryPlaylists
+
+    private val _isFavorite = mutableStateOf(false)
+    val isFavorite: State<Boolean> = _isFavorite
 
     private val _isLoading = mutableStateOf(false)
     val isLoading: State<Boolean> = _isLoading
@@ -88,6 +95,7 @@ class PlaylistViewModel(
             _songs.value = emptyList()
             _suggestions.value = emptyList()
             _playlistTrackCount.value = 0
+            _isFavorite.value = false
         }
         _playlistId.value = playlistId
         playlistLoadJob?.cancel()
@@ -172,6 +180,7 @@ class PlaylistViewModel(
                 ?: return false
         val playlistSongs = database.dao().playlistSongs(playlist.id).first()
         _playlistTrackCount.value = playlistSongs.size
+        _isFavorite.value = playlist.playlist.bookmarkedAt != null
         _playlistInfo.value =
             PlaylistItem(
                 id = playlist.playlist.browseId ?: playlist.id,
@@ -347,6 +356,48 @@ class PlaylistViewModel(
         _operationState.value = _operationState.value.copy(message = null)
     }
 
+    fun toggleFavorite() {
+        val id = _playlistId.value ?: return
+        val playlist = _playlistInfo.value ?: return
+        val bookmarked = !_isFavorite.value
+        _isFavorite.value = bookmarked
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val dao = database.dao()
+                val existing = dao.findPlaylistEntity(id)
+                val bookmarkedAt =
+                    if (bookmarked) Clock.System.now().toLocalDateTime(TimeZone.UTC) else null
+                dao.upsert(
+                    existing?.copy(
+                        name = playlist.title,
+                        browseId = existing.browseId ?: id.removePrefix("VL"),
+                        thumbnailUrl = playlist.thumbnail ?: existing.thumbnailUrl,
+                        remoteSongCount = _playlistTrackCount.value,
+                        playEndpointParams = playlist.playEndpointParams,
+                        radioEndpointParams = playlist.radioEndpointParams,
+                        isEditable = playlist.isEditable,
+                        description = playlist.description,
+                        bookmarkedAt = bookmarkedAt,
+                    ) ?: PlaylistEntity(
+                        name = playlist.title,
+                        browseId = id.removePrefix("VL"),
+                        isEditable = playlist.isEditable,
+                        bookmarkedAt = bookmarkedAt,
+                        remoteSongCount = _playlistTrackCount.value,
+                        playEndpointParams = playlist.playEndpointParams,
+                        thumbnailUrl = playlist.thumbnail,
+                        radioEndpointParams = playlist.radioEndpointParams,
+                        isAutoSync = true,
+                        description = playlist.description,
+                    ),
+                )
+                loadLibraryPlaylists()
+            } catch (e: Exception) {
+                _isFavorite.value = !bookmarked
+            }
+        }
+    }
+
     fun moveSong(
         fromIndex: Int,
         toIndex: Int,
@@ -436,18 +487,8 @@ class PlaylistViewModel(
             _playlistId.value
                 ?: return onResult(Result.failure(IllegalStateException(resources.getString(R.string.playlist_unavailable))))
         viewModelScope.launch {
-            val result = GlobalYouTubeRepository.instance.renamePlaylist(id, name)
-            result.onSuccess {
-                localPlaylistFor(id)?.playlist?.let { entity ->
-                    database.dao().update(
-                        entity.copy(
-                            name = name.trim(),
-                            lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
-                        ),
-                    )
-                }
-                _playlistInfo.value = _playlistInfo.value?.copy(title = name.trim())
-            }
+            val result = renameStoredPlaylist(database, GlobalYouTubeRepository.instance, id, name)
+            result.onSuccess { _playlistInfo.value = _playlistInfo.value?.copy(title = name.trim()) }
             onResult(result)
         }
     }
@@ -470,46 +511,24 @@ class PlaylistViewModel(
                 onResult(Result.failure(IllegalArgumentException(resources.getString(R.string.error_playlist_name_empty))))
                 return@launch
             }
-            val renameResult =
-                if (normalizedName != current.title) {
-                    GlobalYouTubeRepository.instance.renamePlaylist(id, normalizedName)
-                } else {
-                    Result.success(Unit)
-                }
-            if (renameResult.isFailure) {
-                onResult(renameResult)
-                return@launch
-            }
-            if (normalizedName != current.title) {
-                localPlaylistFor(id)?.playlist?.let { entity ->
-                    database.dao().update(
-                        entity.copy(
-                            name = normalizedName,
-                            lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
-                        ),
+            val result =
+                updateStoredPlaylist(
+                    database = database,
+                    repository = GlobalYouTubeRepository.instance,
+                    id = id,
+                    currentName = current.title,
+                    currentDescription = current.description,
+                    name = normalizedName,
+                    description = normalizedDescription,
+                )
+            if (result.isSuccess) {
+                _playlistInfo.value =
+                    current.copy(
+                        title = normalizedName,
+                        description = normalizedDescription.ifEmpty { null },
                     )
-                }
-                _playlistInfo.value = current.copy(title = normalizedName)
             }
-            val descriptionResult =
-                if (normalizedDescription != current.description.orEmpty()) {
-                    GlobalYouTubeRepository.instance.setPlaylistDescription(id, normalizedDescription)
-                } else {
-                    Result.success(Unit)
-                }
-            if (descriptionResult.isSuccess) {
-                localPlaylistFor(id)?.playlist?.let { entity ->
-                    database.dao().update(
-                        entity.copy(
-                            name = normalizedName,
-                            description = normalizedDescription.ifEmpty { null },
-                            lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
-                        ),
-                    )
-                }
-                _playlistInfo.value = _playlistInfo.value?.copy(description = normalizedDescription.ifEmpty { null })
-            }
-            onResult(descriptionResult)
+            onResult(result)
         }
     }
 
@@ -518,9 +537,8 @@ class PlaylistViewModel(
             _playlistId.value
                 ?: return onResult(Result.failure(IllegalStateException(resources.getString(R.string.playlist_unavailable))))
         viewModelScope.launch {
-            val result = GlobalYouTubeRepository.instance.deletePlaylist(id)
+            val result = deleteStoredPlaylist(database, GlobalYouTubeRepository.instance, id)
             result.onSuccess {
-                localPlaylistFor(id)?.playlist?.let { database.dao().delete(it) }
                 _playlistInfo.value = null
                 _songs.value = emptyList()
                 _suggestions.value = emptyList()

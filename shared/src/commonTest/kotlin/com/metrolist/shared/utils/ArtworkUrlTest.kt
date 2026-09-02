@@ -32,9 +32,24 @@ class ArtworkUrlTest {
     }
 
     @Test
+    fun removesLowResolutionYouTubeVideoTransform() {
+        val refreshed =
+            "https://i.ytimg.com/vi/video-id/hq720.jpg?sqp=low-resolution&rs=transform"
+                .withArtworkCacheRevision(2)
+        assertEquals(
+            "https://i.ytimg.com/vi/video-id/hq720.jpg#metrolist-refresh=2",
+            refreshed?.let(::canonicalArtworkUrl),
+        )
+    }
+
+    @Test
     fun leavesLocalAndUnrelatedRemoteArtworkUntouched() {
         assertEquals("file:///music/cover.jpg", sizedArtworkUrl("file:///music/cover.jpg", 4000))
         assertEquals("https://example.com/cover.jpg", sizedArtworkUrl("https://example.com/cover.jpg", null))
+        assertEquals(
+            "https://i.ytimg.com/pl_c/playlist-id/studio_square_thumbnail.jpg?sqp=required",
+            canonicalArtworkUrl("https://i.ytimg.com/pl_c/playlist-id/studio_square_thumbnail.jpg?sqp=required"),
+        )
     }
 
     @Test

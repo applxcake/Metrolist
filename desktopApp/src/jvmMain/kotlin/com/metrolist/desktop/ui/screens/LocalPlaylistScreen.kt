@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.ui.components.CollectionContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.utils.CachedSongEntry
@@ -68,11 +67,11 @@ import com.metrolist.shared.generated.resources.uploaded_songs_title
 import com.metrolist.shared.generated.resources.uploading_action
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.CollectionMeta
-import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.StoredPlaylistContent
@@ -105,27 +104,20 @@ private fun LikedPlaylistScreen() {
 
     LaunchedEffect(Unit) {
         if (runCatching { GlobalYouTubeRepository.instance.canManagePlaylists() }.getOrDefault(false)) {
-            val remotePlaylist =
-                LibraryContentState.librarySections.values
-                    .flatten()
-                    .filterIsInstance<PlaylistItem>()
-                    .firstOrNull { it.id.startsWith("LM:") && it.id != "liked" }
-            if (remotePlaylist != null) {
-                isLoading = true
-                remoteSongs =
-                    runCatching {
-                        GlobalYouTubeRepository.instance
-                            .getPlaylist(remotePlaylist.id)
-                            .playlistSongs()
-                            .distinctBy { it.id }
-                    }.getOrNull()
-                        ?.takeIf { it.isNotEmpty() }
-                remoteSongs?.let {
-                    PlayerState.likedSongs = it
-                    PlayerState.saveLikedSongs()
-                }
-                isLoading = false
+            isLoading = true
+            remoteSongs =
+                runCatching {
+                    GlobalYouTubeRepository.instance
+                        .getPlaylist("VLLM")
+                        .playlistSongs()
+                        .distinctBy { it.id }
+                }.getOrNull()
+                    ?.takeIf { it.isNotEmpty() }
+            remoteSongs?.let {
+                PlayerState.likedSongs = it
+                PlayerState.saveLikedSongs()
             }
+            isLoading = false
         }
     }
 
@@ -321,7 +313,12 @@ private fun LocalPlaylistLayout(
     var collectionMenuSongs by remember { mutableStateOf(emptyList<SongItem>()) }
     var menuSong by remember { mutableStateOf<SongItem?>(null) }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .cursorContextMenu(collectionMenu, openOnSecondaryClick = false)
+            .cursorContextMenu(songMenu, openOnSecondaryClick = false),
+    ) {
         StoredPlaylistContent(
             id = "local:$type",
             title = title,
@@ -333,11 +330,11 @@ private fun LocalPlaylistLayout(
             onBackClick = navigator::goBack,
             onCollectionMenu = {
                 collectionMenuSongs = it
-                collectionMenu.openAnchored()
+                collectionMenu.open()
             },
             onTrackMenu = {
                 menuSong = it
-                songMenu.openAnchored()
+                songMenu.open()
             },
             extraInfo = extraInfo,
             headerAction =

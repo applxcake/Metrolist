@@ -98,11 +98,6 @@ fun ArtistScreenHost(
             )
         },
         onItemLongClick = { if (it is SongItem) selectedMenuSong = it },
-        onViewAllClick = { title ->
-            sectionBrowseIds[title]?.let { (browseId, params) ->
-                browseId?.let { onNavigateToBrowse(it, params, title) }
-            }
-        },
         onPlayItem = { item ->
             if (item is AlbumItem) {
                 scope.launch {
@@ -131,7 +126,6 @@ fun ArtistScreenHost(
             }
         },
         onRefreshClick = if (LocalIsTv.current) ::refresh else null,
-        viewAllSectionTitles = sectionBrowseIds.filterValues { it.first != null }.keys,
         isSubscribed = isSubscribed,
         showSubscribe = true,
         onSubscribeClick = {

@@ -3,6 +3,10 @@ package com.metrolist.shared.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -55,6 +59,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -112,6 +117,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.highResolutionArtworkUrl
 import com.metrolist.shared.utils.isPullToRefreshSupported
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -123,7 +129,6 @@ fun ArtistScreen(
     onRefresh: () -> Unit,
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: (YTItem) -> Unit,
-    onViewAllClick: (String) -> Unit,
     onPlayItem: ((YTItem) -> Unit)? = null,
     isSongLiked: ((String) -> Boolean)? = null,
     onLikeSong: ((SongItem) -> Unit)? = null,
@@ -136,7 +141,6 @@ fun ArtistScreen(
     listState: LazyListState? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     headerWindowInsets: WindowInsets = WindowInsets.statusBars,
-    viewAllSectionTitles: Set<String> = sections.keys,
     isSubscribed: Boolean = false,
     showSubscribe: Boolean = false,
     onSubscribeClick: () -> Unit = {},
@@ -162,7 +166,6 @@ fun ArtistScreen(
                 sections = sections,
                 onItemClick = onItemClick,
                 onItemLongClick = onItemLongClick,
-                onViewAllClick = onViewAllClick,
                 onPlayItem = onPlayItem,
                 isSongLiked = isSongLiked,
                 onLikeSong = onLikeSong,
@@ -174,7 +177,6 @@ fun ArtistScreen(
                 listState = listState ?: rememberLazyListState(),
                 contentPadding = contentPadding,
                 headerWindowInsets = headerWindowInsets,
-                viewAllSectionTitles = viewAllSectionTitles,
                 isSubscribed = isSubscribed,
                 showSubscribe = showSubscribe,
                 onSubscribeClick = onSubscribeClick,
@@ -254,7 +256,6 @@ private fun ArtistScreenContent(
     sections: Map<String, List<YTItem>>,
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: (YTItem) -> Unit,
-    onViewAllClick: (String) -> Unit,
     onPlayItem: ((YTItem) -> Unit)? = null,
     isSongLiked: ((String) -> Boolean)? = null,
     onLikeSong: ((SongItem) -> Unit)? = null,
@@ -267,7 +268,6 @@ private fun ArtistScreenContent(
     listState: LazyListState = rememberLazyListState(),
     contentPadding: PaddingValues = PaddingValues(0.dp),
     headerWindowInsets: WindowInsets = WindowInsets.statusBars,
-    viewAllSectionTitles: Set<String> = sections.keys,
     isSubscribed: Boolean = false,
     showSubscribe: Boolean = false,
     onSubscribeClick: () -> Unit = {},
@@ -321,10 +321,8 @@ private fun ArtistScreenContent(
 
             renderArtistSections(
                 sections = sections,
-                viewAllSectionTitles = viewAllSectionTitles,
                 onItemClick = onItemClick,
                 onItemLongClick = onItemLongClick,
-                onViewAllClick = onViewAllClick,
                 onPlayItem = onPlayItem,
                 isSongLiked = isSongLiked,
                 onLikeSong = onLikeSong,
@@ -338,7 +336,6 @@ private fun ArtistScreenContent(
                         photos = photos,
                         selectedPhotoUrl = selectedPhotoUrl,
                         onPhotoClick = onPhotoClick,
-                        onViewAllClick = { showAllPhotos = true },
                     )
                 }
             }
@@ -350,10 +347,8 @@ private fun ArtistScreenContent(
 
 private fun LazyListScope.renderArtistSections(
     sections: Map<String, List<YTItem>>,
-    viewAllSectionTitles: Set<String>,
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: (YTItem) -> Unit,
-    onViewAllClick: (String) -> Unit,
     onPlayItem: ((YTItem) -> Unit)?,
     isSongLiked: ((String) -> Boolean)? = null,
     onLikeSong: ((SongItem) -> Unit)? = null,
@@ -368,9 +363,6 @@ private fun LazyListScope.renderArtistSections(
                         SectionTitle(
                             title = title,
                             modifier = Modifier.padding(horizontal = if (isWide) 24.dp else 16.dp),
-                            onClick = if (title in viewAllSectionTitles) ({ onViewAllClick(title) }) else null,
-                            seeAllLabel = stringResource(Res.string.see_all),
-                            showSeeAllLabel = false,
                             isWide = isWide || isMedium,
                         )
                         Spacer(Modifier.height(16.dp))
@@ -382,7 +374,6 @@ private fun LazyListScope.renderArtistSections(
                             onPlayItem = onPlayItem,
                             isSongLiked = isSongLiked,
                             onLikeSong = onLikeSong,
-                            limitSongs = title in viewAllSectionTitles,
                             isWide = isWide,
                             isMedium = isMedium,
                         )
@@ -715,7 +706,6 @@ private fun ArtistSectionContent(
     onPlayItem: ((YTItem) -> Unit)?,
     isSongLiked: ((String) -> Boolean)?,
     onLikeSong: ((SongItem) -> Unit)?,
-    limitSongs: Boolean,
     isWide: Boolean,
     isMedium: Boolean,
 ) {
@@ -763,7 +753,7 @@ private fun ArtistSectionContent(
         }
     } else if (items.all { it is SongItem }) {
         Column(modifier = Modifier.padding(horizontal = horizontalPadding)) {
-            (if (limitSongs) items.take(5) else items).forEach { item ->
+            items.forEach { item ->
                 if (isWide) {
                     val song = item as SongItem
                     ArtistSongListItem(
@@ -800,7 +790,20 @@ private fun ArtistSectionContent(
             } else {
                 130.dp
             }
+        val coroutineScope = rememberCoroutineScope()
+        val rowScrollState = rememberLazyListState()
         LazyRow(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .draggable(
+                        orientation = Orientation.Horizontal,
+                        state =
+                            rememberDraggableState { delta ->
+                                coroutineScope.launch { rowScrollState.scrollBy(-delta) }
+                            },
+                    ),
+            state = rowScrollState,
             contentPadding = PaddingValues(horizontal = horizontalPadding),
             horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 12.dp),
         ) {
@@ -902,14 +905,10 @@ private fun ArtistPhotoRow(
     photos: List<ArtistPhoto>,
     selectedPhotoUrl: String?,
     onPhotoClick: (ArtistPhoto) -> Unit,
-    onViewAllClick: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().widthIn(max = 1400.dp).padding(bottom = 24.dp)) {
         SectionTitle(
             title = stringResource(Res.string.artist_photos_title),
-            onClick = onViewAllClick,
-            seeAllLabel = stringResource(Res.string.see_all),
-            showSeeAllLabel = false,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
