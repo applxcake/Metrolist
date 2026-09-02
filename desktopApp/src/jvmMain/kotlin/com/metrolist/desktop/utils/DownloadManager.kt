@@ -515,20 +515,9 @@ object DownloadManager {
         }
 
     private suspend fun resolvePlaybackResource(song: SongItem): PlaybackResource? {
-        val resolver = GlobalYouTubeRepository.streamResolver
-        if (resolver != null) {
-            val hints = song.toContentHints().copy(playbackClientOverrideId = null, sabrFirst = false)
-            return resolver.resolve(song.id, hints, resolveAudioQuality(), sourceSong = song)
-        }
-        return GlobalYouTubeRepository.instance.getStreamUrl(song.id)?.let { url ->
-            PlaybackResource(
-                videoId = song.id,
-                url = url,
-                headers = emptyMap(),
-                loudnessDb = null,
-                expiresAt = null,
-            )
-        }
+        val resolver = GlobalYouTubeRepository.streamResolver ?: return null
+        val hints = song.toContentHints().copy(playbackClientOverrideId = null, sabrFirst = false)
+        return resolver.resolve(song.id, hints, resolveAudioQuality(), sourceSong = song)
     }
 
     fun downloadAll(songs: List<SongItem>) {

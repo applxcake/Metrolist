@@ -29,8 +29,6 @@ object AppState {
 
     init {
         if (OsUtil.isWindows && Settings.shared.checkForUpdates) checkForUpdates()
-
-        PlayerState.refreshHistory()
     }
 
     fun checkForUpdates() {

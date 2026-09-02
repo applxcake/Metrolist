@@ -595,6 +595,19 @@ fun main() {
     AppLogger.setEnabled(settings.enableLogging)
     if (settings.desktopOnboardingComplete) SentryManager.initialize()
 
+    AppLogger.info("Main", "Metrolist starting up")
+    AppLogger.info("Main", "OS: ${OsUtil.name}")
+    AppLogger.info("Main", "Java Version: ${System.getProperty("java.version")}")
+    AppLogger.info("Main", "App Version: ${BuildConfig.APP_VERSION}")
+
+    startKoin {
+        modules(
+            coreModule,
+            sharedModule,
+            composeStateModule,
+        )
+    }
+
     if (isLinux) {
         MprisManager.initialize()
         MprisManager.onQuit = {
@@ -608,25 +621,12 @@ fun main() {
             .initialize()
     }
 
-    AppLogger.info("Main", "Metrolist starting up")
-    AppLogger.info("Main", "OS: ${OsUtil.name}")
-    AppLogger.info("Main", "Java Version: ${System.getProperty("java.version")}")
-    AppLogger.info("Main", "App Version: ${BuildConfig.APP_VERSION}")
-
     SkiaCacheCleaner.initialize()
 
     // Content region and language are resolved and applied by applyContentRegion below.
 
     DiscordRpcManager
         .init(GlobalYouTube.client)
-
-    startKoin {
-        modules(
-            coreModule,
-            sharedModule,
-            composeStateModule,
-        )
-    }
 
     LastFM.initialize(
         apiKey = BuildConfig.LASTFM_API_KEY,

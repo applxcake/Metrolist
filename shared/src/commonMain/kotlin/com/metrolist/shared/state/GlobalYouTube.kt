@@ -95,8 +95,8 @@ object GlobalYouTube {
 
     suspend fun close() {
         currentStreamResolver()?.close()
-        runCatching { GlobalContext.get().get<YouTubeCipherService>().dispose() }
-        runCatching { GlobalContext.get().get<TokenProvider>().close() }
+        runCatching { GlobalContext.getOrNull()?.getOrNull<YouTubeCipherService>()?.dispose() }
+        runCatching { GlobalContext.getOrNull()?.getOrNull<TokenProvider>()?.close() }
         innerTube.close()
         client.close()
     }
@@ -104,8 +104,9 @@ object GlobalYouTube {
 
 private fun currentStreamResolver(): StreamResolver? =
     try {
-        GlobalContext.get().get()
-    } catch (_: Exception) {
+        GlobalContext.getOrNull()?.getOrNull()
+    } catch (e: Exception) {
+        Logger.w("GlobalYouTube", "Failed to resolve StreamResolver: ${e.message}")
         null
     }
 

@@ -2112,21 +2112,10 @@ object PlayerState {
                         null
                     }
                 } else {
-                    val resolver = GlobalYouTubeRepository.streamResolver
-                    if (resolver != null) {
-                        resolver.resolve(videoId, hints, playbackAudioQuality(), sourceSong = sourceSong)
-                    } else {
-                        val url = GlobalYouTubeRepository.instance.getStreamUrl(videoId)
-                        url?.let {
-                            PlaybackResource(
-                                videoId = videoId,
-                                url = it,
-                                headers = emptyMap(),
-                                loudnessDb = null,
-                                expiresAt = null,
-                            )
-                        }
-                    }
+                    val resolver =
+                        GlobalYouTubeRepository.streamResolver
+                            ?: throw IllegalStateException("Stream resolver is not available")
+                    resolver.resolve(videoId, hints, playbackAudioQuality(), sourceSong = sourceSong)
                 }
             PlaybackFetchResult(resource = resource)
         } catch (e: CancellationException) {

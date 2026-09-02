@@ -127,7 +127,6 @@ import com.metrolist.shared.generated.resources.detail_title
 import com.metrolist.shared.generated.resources.detail_video_id
 import com.metrolist.shared.generated.resources.fade_out_audio
 import com.metrolist.shared.generated.resources.library_status
-import com.metrolist.shared.generated.resources.loading_details
 import com.metrolist.shared.generated.resources.media_details
 import com.metrolist.shared.generated.resources.more
 import com.metrolist.shared.generated.resources.more_options
@@ -1425,23 +1424,6 @@ internal fun MediaDetailsDialog(
     song: SongItem?,
     onDismiss: () -> Unit,
 ) {
-    var isLoading by remember { mutableStateOf(false) }
-
-    LaunchedEffect(song?.id) {
-        if (song != null) {
-            isLoading = true
-            try {
-                // Try to get detailed information via getStreamUrl which internally uses PlayerResponse
-                GlobalYouTubeRepository.instance.getStreamUrl(song.id)
-                // For now, we'll display basic info. Later we can expose PlayerResponse from repository
-            } catch (_: Exception) {
-                // Handle error silently
-            } finally {
-                isLoading = false
-            }
-        }
-    }
-
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -1459,16 +1441,7 @@ internal fun MediaDetailsDialog(
                         .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (isLoading) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        ContainedLoadingIndicator(modifier = Modifier.width(100.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(Res.string.loading_details))
-                    }
-                } else if (song != null) {
+                if (song != null) {
                     // Basic Information
                     DetailSection(stringResource(Res.string.basic_information)) {
                         DetailRow(stringResource(Res.string.detail_title), song.title)
