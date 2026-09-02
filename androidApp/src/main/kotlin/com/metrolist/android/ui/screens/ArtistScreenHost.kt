@@ -102,7 +102,7 @@ fun ArtistScreenHost(
             if (item is AlbumItem) {
                 scope.launch {
                     GlobalYouTubeRepository.instance.getAlbum(item.id)?.songs?.takeIf { it.isNotEmpty() }?.let {
-                        playerConnection?.playQueue(it, 0, item.title)
+                        playerConnection?.playQueue(it, 0, item.title, finite = true)
                     }
                 }
             }

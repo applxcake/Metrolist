@@ -105,7 +105,7 @@ fun AlbumScreen(
         songs: List<SongItem>,
         index: Int,
     ) {
-        playerConnection?.playQueue(songs, index, albumInfo?.title, finite = false)
+        playerConnection?.playQueue(songs, index, albumInfo?.title, finite = true)
     }
 
     fun downloadSongs(targetSongs: List<SongItem>) {

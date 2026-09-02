@@ -32,9 +32,9 @@ object WinUserConst {
     // non client area right mouse up message
     val WM_NCRBUTTONUP: Int = 0x00A5
 
-    // [WM_NCHITTEST] Mouse Position Codes
-
-    // pass the hit test to parent window
+    /**
+     * [WM_NCHITTEST] Mouse Position Codes
+     */
     internal val HTTRANSPANRENT = -1
 
     // no hit test

@@ -46,4 +46,3 @@ private fun hasExplicitBadgeArray(array: JsonArray?): Boolean =
             ?.jsonPrimitive
             ?.content == "MUSIC_EXPLICIT_BADGE"
     } == true
-

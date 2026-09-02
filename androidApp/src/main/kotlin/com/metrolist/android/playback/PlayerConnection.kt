@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.media3.common.Player
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.CastState
@@ -332,7 +333,15 @@ class PlayerConnection(
     fun disconnectCast() = musicService?.disconnectCast()
 
     fun skipToNext() {
-        musicService?.player?.skipToNext()
+        val player = musicService?.player ?: return
+        val mode = _repeatMode.value
+        val index = player.currentMediaItemIndex.value
+        val lastIndex = player.songQueue.value.lastIndex
+        if (mode == Player.REPEAT_MODE_ALL && index == lastIndex && lastIndex >= 0) {
+            player.skipToQueueItem(0)
+        } else {
+            player.skipToNext()
+        }
     }
 
     fun skipToPrevious() {

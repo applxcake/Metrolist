@@ -356,12 +356,12 @@ fun PlaylistScreen(
                 text = playlistContentText(),
                 onPlayAll = {
                     if (displayedSongs.isNotEmpty()) {
-                        playerConnection?.playQueue(displayedSongs, 0, playlistInfo?.title)
+                        playerConnection?.playQueue(displayedSongs, 0, playlistInfo?.title, finite = true)
                     }
                 },
                 onShuffle = {
                     if (displayedSongs.isNotEmpty()) {
-                        playerConnection?.playQueue(displayedSongs.shuffled(), 0, playlistInfo?.title)
+                        playerConnection?.playQueue(displayedSongs.shuffled(), 0, playlistInfo?.title, finite = true)
                     }
                 },
                 onTrackClick = { _, index ->
@@ -373,7 +373,7 @@ fun PlaylistScreen(
                         val key = occurrenceKey(song)
                         selectedSongKeys = if (key in selectedSongKeys) selectedSongKeys - key else selectedSongKeys + key
                     } else {
-                        playerConnection?.playQueue(displayedSongs, index, playlistInfo?.title)
+                        playerConnection?.playQueue(displayedSongs, index, playlistInfo?.title, finite = true)
                     }
                 },
                 onTrackMenuClick = { if (!reorderMode) selectedSongForMenu = it },
@@ -482,7 +482,7 @@ fun PlaylistScreen(
                                 )
                             }
                             TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
-                                playerConnection?.playQueue(selectedSongs, 0, playlistInfo?.title)
+                                playerConnection?.playQueue(selectedSongs, 0, playlistInfo?.title, finite = true)
                             }) { Text(stringResource(R.string.play)) }
                             TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
                                 selectedSongs.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) }
@@ -569,11 +569,11 @@ fun PlaylistScreen(
                     playlist = playlist,
                     onDismiss = { showMenu = false },
                     onPlay = {
-                        playerConnection?.playQueue(displayedSongs, 0, playlist.title)
+                        playerConnection?.playQueue(displayedSongs, 0, playlist.title, finite = true)
                         showMenu = false
                     },
                     onShuffle = {
-                        playerConnection?.playQueue(displayedSongs.shuffled(), 0, playlist.title)
+                        playerConnection?.playQueue(displayedSongs.shuffled(), 0, playlist.title, finite = true)
                         showMenu = false
                     },
                     onDownload = { downloadSongs(displayedSongs) },

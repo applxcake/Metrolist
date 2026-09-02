@@ -932,10 +932,28 @@ class MusicService :
         super.onStartCommand(intent, flags, startId)
         if (intent?.getStringExtra(EXTRA_WIDGET_COMMAND_TOKEN) == WIDGET_COMMAND_TOKEN) {
             when (intent.action) {
-                MusicWidgetReceiver.ACTION_PLAY_PAUSE -> if (player.wantsPlayback) player.pause() else player.resume()
-                MusicWidgetReceiver.ACTION_LIKE -> toggleFavorite()
-                MusicWidgetReceiver.ACTION_NEXT -> player.skipToNext()
-                MusicWidgetReceiver.ACTION_PREVIOUS -> player.skipToPrevious()
+                MusicWidgetReceiver.ACTION_PLAY_PAUSE -> {
+                    if (player.wantsPlayback) player.pause() else player.resume()
+                }
+
+                MusicWidgetReceiver.ACTION_LIKE -> {
+                    toggleFavorite()
+                }
+
+                MusicWidgetReceiver.ACTION_NEXT -> {
+                    val mode = repeatMode.value
+                    val index = player.currentMediaItemIndex.value
+                    val lastIndex = player.songQueue.value.lastIndex
+                    if (mode == Player.REPEAT_MODE_ALL && index == lastIndex && lastIndex >= 0) {
+                        player.skipToQueueItem(0)
+                    } else {
+                        player.skipToNext()
+                    }
+                }
+
+                MusicWidgetReceiver.ACTION_PREVIOUS -> {
+                    player.skipToPrevious()
+                }
             }
         }
         return START_NOT_STICKY

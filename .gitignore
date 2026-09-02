@@ -72,3 +72,7 @@ metro-wv2-helper/obj/
 Screenshot_*.png
 HANDOFF.md
 .mcp.json
+
+#swift
+.swift-version
+swiftly-x86_64.tar.gz

@@ -331,7 +331,14 @@ class MediaSessionPlayer(
     override fun hasPreviousMediaItem(): Boolean = false
 
     override fun seekToNext() {
-        musicPlayer.skipToNext()
+        val mode = repeatMode.value
+        val index = musicPlayer.currentMediaItemIndex.value
+        val lastIndex = musicPlayer.songQueue.value.lastIndex
+        if (mode == Player.REPEAT_MODE_ALL && index == lastIndex && lastIndex >= 0) {
+            musicPlayer.skipToQueueItem(0)
+        } else {
+            musicPlayer.skipToNext()
+        }
     }
 
     override fun seekToPrevious() {
@@ -339,7 +346,14 @@ class MediaSessionPlayer(
     }
 
     override fun seekToNextMediaItem() {
-        musicPlayer.skipToNext()
+        val mode = repeatMode.value
+        val index = musicPlayer.currentMediaItemIndex.value
+        val lastIndex = musicPlayer.songQueue.value.lastIndex
+        if (mode == Player.REPEAT_MODE_ALL && index == lastIndex && lastIndex >= 0) {
+            musicPlayer.skipToQueueItem(0)
+        } else {
+            musicPlayer.skipToNext()
+        }
     }
 
     override fun seekToPreviousMediaItem() {
