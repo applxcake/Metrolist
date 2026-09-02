@@ -92,6 +92,7 @@ import com.metrolist.shared.generated.resources.artist_refresh
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.error_unknown
+import com.metrolist.shared.generated.resources.monthly_audience_short
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.radio
 import com.metrolist.shared.generated.resources.recently_selected
@@ -117,6 +118,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.highResolutionArtworkUrl
 import com.metrolist.shared.utils.isPullToRefreshSupported
+import com.metrolist.shared.utils.monthlyAudienceText
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -614,8 +616,11 @@ private fun ArtistHeaderDetails(
             overflow = TextOverflow.Ellipsis,
             color = Color.White,
         )
-        if (showMonthlyListeners && !artist.monthlyListeners.isNullOrBlank()) {
-            Text(artist.monthlyListeners, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.85f))
+        val monthlyAudience =
+            artist.monthlyListeners
+                ?.let { monthlyAudienceText(it, stringResource(Res.string.monthly_audience_short)) }
+        if (showMonthlyListeners && monthlyAudience != null) {
+            Text(monthlyAudience, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.85f))
         }
         Spacer(Modifier.height(16.dp))
         val subscriberCount = artist.subscribers?.takeIf { showSubscriberCount && it.isNotBlank() }

@@ -11,6 +11,32 @@ fun formatFileSize(bytes: Long): String =
         else -> "${(bytes.toDouble() / (1024.0 * 1024.0 * 1024.0)).format(1)} GB"
     }
 
+private val MONTHLY_LISTENERS_NUMBER_REGEX = Regex("^[0-9]+(?:[\\s.,][0-9]+)*")
+
+private data class MonthlyListenersValue(
+    val text: String,
+)
+
+fun monthlyListenersCount(raw: String?): String? = parseMonthlyListeners(raw)?.text
+
+fun monthlyAudienceText(
+    value: String?,
+    audienceLabel: String,
+): String? = monthlyListenersCount(value)?.let { "$it $audienceLabel" }
+
+private fun parseMonthlyListeners(raw: String?): MonthlyListenersValue? {
+    val text = raw?.trim().orEmpty()
+    if (text.isEmpty()) return null
+    val numberMatch = MONTHLY_LISTENERS_NUMBER_REGEX.find(text) ?: return null
+    if (!numberMatch.value.any(Char::isDigit)) return null
+    val numberEnd = numberMatch.range.last + 1
+    val rest = text.substring(numberEnd)
+    val letterIndex = rest.indexOfFirst { it.isLetter() }
+    if (letterIndex < 0) return MonthlyListenersValue(numberMatch.value.trim())
+    val unitEnd = letterIndex + rest.substring(letterIndex).takeWhile { it.isLetter() }.length
+    return MonthlyListenersValue(text.substring(0, numberEnd + unitEnd).trim())
+}
+
 private fun Double.format(digits: Int): String {
     if (!isFinite()) return toString()
     if (digits <= 0) return roundToLong().toString()

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.monthly_audience_short
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -65,6 +66,7 @@ import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.utils.monthlyAudienceText
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -670,7 +672,9 @@ fun YTListItem(
                     val subtitle =
                         when (item) {
                             is ArtistItem -> {
-                                item.monthlyListeners ?: item.subscribers ?: "Artist"
+                                monthlyAudienceText(item.monthlyListeners, stringResource(Res.string.monthly_audience_short))
+                                    ?: item.subscribers
+                                    ?: "Artist"
                             }
 
                             is PlaylistItem -> {

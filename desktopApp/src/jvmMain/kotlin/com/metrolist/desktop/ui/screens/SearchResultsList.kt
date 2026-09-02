@@ -36,7 +36,6 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album
 import com.metrolist.shared.generated.resources.albums
 import com.metrolist.shared.generated.resources.artist
-import com.metrolist.shared.generated.resources.artist_monthly_audience
 import com.metrolist.shared.generated.resources.artists
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cancel

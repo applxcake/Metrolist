@@ -47,6 +47,7 @@ import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.utils.monthlyListenersCount
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.StreamResolver
 import io.ktor.client.plugins.ResponseException
@@ -1568,6 +1569,7 @@ class YouTubeRepository(
                     ?.jsonArray
                     ?.joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull ?: "" }
                     ?.takeIf { it.isNotBlank() }
+                    ?.let(::monthlyListenersCount)
 
             val parsedChannelTitle =
                 parsed.sections.values

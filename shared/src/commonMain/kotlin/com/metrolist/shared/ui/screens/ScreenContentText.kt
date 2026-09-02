@@ -6,7 +6,6 @@ import com.metrolist.shared.generated.resources.add_to_favorites
 import com.metrolist.shared.generated.resources.album
 import com.metrolist.shared.generated.resources.albums
 import com.metrolist.shared.generated.resources.artist
-import com.metrolist.shared.generated.resources.artist_monthly_audience
 import com.metrolist.shared.generated.resources.artists
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cached_playlist
@@ -48,6 +47,7 @@ import com.metrolist.shared.generated.resources.list_view
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.manual
 import com.metrolist.shared.generated.resources.mix
+import com.metrolist.shared.generated.resources.monthly_audience_short
 import com.metrolist.shared.generated.resources.mood_and_genres
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.most_viewed_videos
@@ -335,7 +335,7 @@ fun searchContentText() =
         playlist = stringResource(Res.string.playlist),
         podcast = stringResource(Res.string.podcast),
         episode = stringResource(Res.string.episode),
-        monthlyAudience = stringResource(Res.string.artist_monthly_audience),
+        monthlyAudienceShort = stringResource(Res.string.monthly_audience_short),
         play = stringResource(Res.string.play),
         save = stringResource(Res.string.save),
     )

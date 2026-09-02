@@ -105,6 +105,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.artistArtworkShape
+import com.metrolist.shared.utils.monthlyAudienceText
 import com.metrolist.shared.viewmodels.SearchPresentation
 import com.metrolist.shared.viewmodels.SearchViewModel.SearchUiState
 import com.metrolist.shared.viewmodels.searchPresentation
@@ -156,7 +157,7 @@ data class SearchContentText(
     val playlist: String,
     val podcast: String,
     val episode: String,
-    val monthlyAudience: String,
+    val monthlyAudienceShort: String,
     val play: String,
     val save: String,
 )
@@ -1130,11 +1131,7 @@ private fun TopResultCard(
                                         listOfNotNull(
                                             text.artist,
                                             mainItem.monthlyListeners?.let {
-                                                if (it.contains(text.monthlyAudience, ignoreCase = true)) {
-                                                    it
-                                                } else {
-                                                    "$it ${text.monthlyAudience.lowercase()}"
-                                                }
+                                                monthlyAudienceText(it, text.monthlyAudienceShort)
                                             } ?: mainItem.subscribers,
                                         ).joinToString(" • "),
                                     style = MaterialTheme.typography.bodyLarge,
@@ -1281,11 +1278,7 @@ private fun TopResultCard(
                                             listOfNotNull(
                                                 text.artist,
                                                 mainItem.monthlyListeners?.let {
-                                                    if (it.contains(text.monthlyAudience, ignoreCase = true)) {
-                                                        it
-                                                    } else {
-                                                        "$it ${text.monthlyAudience.lowercase()}"
-                                                    }
+                                                    monthlyAudienceText(it, text.monthlyAudienceShort)
                                                 } ?: mainItem.subscribers,
                                             ).joinToString(" • "),
                                         style = MaterialTheme.typography.bodyLarge,
@@ -1901,7 +1894,7 @@ private fun searchItemSubtitle(
         }
 
         is ArtistItem -> {
-            item.monthlyListeners ?: item.subscribers.orEmpty()
+            monthlyAudienceText(item.monthlyListeners, text.monthlyAudienceShort) ?: item.subscribers.orEmpty()
         }
 
         is PlaylistItem -> {
