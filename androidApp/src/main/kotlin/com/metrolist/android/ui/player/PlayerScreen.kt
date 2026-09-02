@@ -145,6 +145,7 @@ import com.metrolist.android.playback.SleepTimerState
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.BottomSheetState
 import com.metrolist.android.ui.component.SleepTimerDialog
+import com.metrolist.android.ui.components.ArtistProfileVideo
 import com.metrolist.android.ui.components.ThumbnailCornerRadius
 import com.metrolist.android.ui.menu.LyricsMenu
 import com.metrolist.android.ui.menu.PlayerMenu
@@ -982,23 +983,24 @@ fun PlayerScreen(
                                                 }
 
                                                 if (!uiState.isLyricsVisible) {
-                                                    AnimatedCoverBackground(
-                                                        coverUrl =
-                                                            currentSong.displayAnimatedCover.takeUnless {
-                                                                bottomSheetState.isCollapsed
-                                                            },
-                                                        modifier =
-                                                            Modifier
-                                                                .fillMaxWidth()
-                                                                .widthIn(max = 364.dp)
-                                                                .aspectRatio(1f)
-                                                                .clip(albumArtShape)
-                                                                .graphicsLayer {
-                                                                    val scale = lerp(0.8f, 1f, bottomSheetState.progress)
-                                                                    scaleX = scale
-                                                                    scaleY = scale
-                                                                },
-                                                    )
+                                                    currentSong.displayAnimatedCover
+                                                        .takeUnless { bottomSheetState.isCollapsed }
+                                                        ?.let { coverUrl ->
+                                                            ArtistProfileVideo(
+                                                                url = coverUrl,
+                                                                modifier =
+                                                                    Modifier
+                                                                        .fillMaxWidth()
+                                                                        .widthIn(max = 364.dp)
+                                                                        .aspectRatio(1f)
+                                                                        .clip(albumArtShape)
+                                                                        .graphicsLayer {
+                                                                            val scale = lerp(0.8f, 1f, bottomSheetState.progress)
+                                                                            scaleX = scale
+                                                                            scaleY = scale
+                                                                        },
+                                                            )
+                                                        }
                                                 }
                                             }
                                         }
@@ -2720,8 +2722,8 @@ private fun FullscreenThumbnailBackground(
                 )
 
                 if (animatedCoverUrl != null) {
-                    AnimatedCoverBackground(
-                        coverUrl = animatedCoverUrl,
+                    ArtistProfileVideo(
+                        url = animatedCoverUrl,
                         modifier =
                             Modifier
                                 .fillMaxWidth()

@@ -12,6 +12,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -22,8 +23,11 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.metrolist.android.R
 import com.metrolist.android.ui.player.AnimatedCoverCache
+import com.metrolist.shared.youtube.logging.YtLogger
 import java.util.concurrent.atomic.AtomicReference
 import android.R as AndroidR
+
+private const val TAG = "ArtworkVideo"
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -63,6 +67,7 @@ fun ArtistProfileVideo(
                 repeatMode = Player.REPEAT_MODE_ALL
                 setMediaItem(MediaItem.fromUri(url))
                 prepare()
+                YtLogger.d(TAG, "Prepared artwork video player")
             }
         }
 
@@ -70,12 +75,17 @@ fun ArtistProfileVideo(
         val listener =
             object : Player.Listener {
                 override fun onRenderedFirstFrame() {
+                    YtLogger.d(TAG, "Rendered first artwork video frame")
                     playerView.get()?.videoSurfaceView?.run {
                         animate()
                             .alpha(1f)
                             .setDuration(resources.getInteger(AndroidR.integer.config_longAnimTime).toLong())
                             .start()
                     }
+                }
+
+                override fun onPlayerError(error: PlaybackException) {
+                    YtLogger.e(TAG, "Artwork video playback failed: ${error.errorCodeName}", error)
                 }
             }
         videoPlayer.addListener(listener)
@@ -87,6 +97,7 @@ fun ArtistProfileVideo(
                 ?.cancel()
             videoPlayer.removeListener(listener)
             videoPlayer.release()
+            YtLogger.d(TAG, "Released artwork video player")
         }
     }
     LifecycleStartEffect(videoPlayer) {
