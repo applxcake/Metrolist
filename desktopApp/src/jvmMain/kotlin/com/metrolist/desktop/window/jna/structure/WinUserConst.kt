@@ -32,9 +32,8 @@ object WinUserConst {
     // non client area right mouse up message
     val WM_NCRBUTTONUP: Int = 0x00A5
 
-    /**
-     * [WM_NCHITTEST] Mouse Position Codes
-     */
+    // [WM_NCHITTEST] Mouse Position Codes
+
     // pass the hit test to parent window
     internal val HTTRANSPANRENT = -1
 
@@ -125,4 +124,3 @@ val windowsBuildNumber by lazy {
 fun isWindows10OrLater() = OsUtil.isWindows && windowsBuildNumber >= 10240
 
 fun isWindows11OrLater() = OsUtil.isWindows && windowsBuildNumber >= 22000
-
