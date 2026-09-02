@@ -508,4 +508,26 @@ class MusicVideoMatcherTest {
         assertEquals(1.0, MusicVideoMatcher.levenshteinSimilarity("hello", "hello"), 0.001)
         assertEquals(0.8, MusicVideoMatcher.levenshteinSimilarity("helo", "hello"), 0.001)
     }
+
+    @Test
+    fun findsSelfWhenSearchConfirmsTrackIsOfficialVideo() {
+        val trackWithoutType = song("fLdVq8n-KQg", "Astaga Bercanda", "Akbar Chalay, Mingse", type = null, duration = 240)
+        val candidates =
+            listOf(
+                song("wPb_miODtDI", "Astaga Bercanda", "Akbar Chalay", "MUSIC_VIDEO_TYPE_OMV", duration = 240),
+                song("fLdVq8n-KQg", "Astaga Bercanda", "Akbar Chalay, Mingse", "MUSIC_VIDEO_TYPE_OMV", duration = 240),
+            )
+        assertEquals("fLdVq8n-KQg", MusicVideoMatcher.findBestMatch(trackWithoutType, candidates)?.id)
+    }
+
+    @Test
+    fun skipsSelfWhenCandidateWithSameIdIsArtTrack() {
+        val atvTrack = song("TRACK_ATV", "Astaga Bercanda", "Akbar Chalay", type = "MUSIC_VIDEO_TYPE_ATV", duration = 240)
+        val candidates =
+            listOf(
+                song("TRACK_ATV", "Astaga Bercanda", "Akbar Chalay", "MUSIC_VIDEO_TYPE_ATV", duration = 240),
+                song("MVID_OMV", "Astaga Bercanda", "Akbar Chalay", "MUSIC_VIDEO_TYPE_OMV", duration = 240),
+            )
+        assertEquals("MVID_OMV", MusicVideoMatcher.findBestMatch(atvTrack, candidates)?.id)
+    }
 }

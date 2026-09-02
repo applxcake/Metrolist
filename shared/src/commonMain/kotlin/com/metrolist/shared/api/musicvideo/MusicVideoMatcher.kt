@@ -52,7 +52,6 @@ object MusicVideoMatcher {
             candidates
                 .filterIsInstance<SongItem>()
                 .filter { it.isVideoSong }
-                .filter { it.id != track.id }
                 .filter { durationCompatible(track.duration, it.duration) }
 
         return findBestInPool(track, videos)
@@ -416,6 +415,10 @@ object MusicVideoMatcher {
             score += SCORE_NON_OFFICIAL_PENALTY
         }
 
+        if (candidate.id == track.id) {
+            score += SCORE_EXACT_ID_MATCH
+        }
+
         return score
     }
 
@@ -429,6 +432,7 @@ object MusicVideoMatcher {
         return abs(trackDuration - candidateDuration) <= DURATION_TOLERANCE_SECONDS
     }
 
+    private const val SCORE_EXACT_ID_MATCH = 10
     private const val SCORE_OFFICIAL_VIDEO = 4
     private const val SCORE_AUDIO_TRACK = 4
     private const val SCORE_GENERIC_VIDEO = 1

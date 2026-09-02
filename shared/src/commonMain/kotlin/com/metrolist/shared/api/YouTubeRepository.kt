@@ -4755,7 +4755,7 @@ class YouTubeRepository(
             album = album,
             duration = durationSec,
             isExplicit = renderer.hasExplicitBadge(),
-            musicVideoType = renderer.musicVideoType(),
+            musicVideoType = renderer.musicVideoType() ?: item.musicVideoType() ?: title.inferredMusicVideoType(),
         )
     }
 

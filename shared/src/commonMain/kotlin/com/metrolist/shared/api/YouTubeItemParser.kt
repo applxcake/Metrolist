@@ -22,8 +22,6 @@ import kotlinx.serialization.json.jsonPrimitive
 
 internal object YouTubeItemParser {
     private val yearRegex = Regex("\\d{4}")
-    private val officialVideoTitleRegex =
-        Regex("""\bofficial\s+(?:music\s+)?(?:video|mv)\b""", RegexOption.IGNORE_CASE)
     private val podcastDateRegex =
         Regex(
             "(?i)^(?:today|yesterday|just now|\\d+\\s+(?:minute|minutes|hour|hours|day|days|week|weeks|month|months|year|years)\\s+ago|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\s+\\d{1,2}(?:,\\s*\\d{4})?|\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4})$",
@@ -325,8 +323,6 @@ internal object YouTubeItemParser {
                 isNew = renderer.hasNewBadge(),
             )
         }
-
-    private fun String.inferredMusicVideoType(): String? = MUSIC_VIDEO_TYPE_OMV.takeIf { officialVideoTitleRegex.containsMatchIn(this) }
 
     private fun browseItem(
         browseId: String,
