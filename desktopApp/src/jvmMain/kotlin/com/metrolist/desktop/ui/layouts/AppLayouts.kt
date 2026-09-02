@@ -11,25 +11,31 @@
 package com.metrolist.desktop.ui.layouts
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -37,8 +43,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowScope
+import com.metrolist.desktop.state.DesktopNavigation
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.PlayerState
@@ -53,6 +61,7 @@ import com.metrolist.desktop.ui.components.TopBarWithPlayer
 import com.metrolist.desktop.ui.components.VideoMiniViewer
 import com.metrolist.desktop.ui.screens.settings.SettingsOverlay
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.filter_library
 import com.metrolist.shared.generated.resources.history
 import com.metrolist.shared.generated.resources.home
@@ -82,11 +91,14 @@ data class LayoutState(
     val onSearchFocusChange: (Boolean) -> Unit,
     val selectedNavIndex: Int,
     val onNavSelect: (Int) -> Unit,
+    val isSidebarExpanded: Boolean,
+    val onToggleSidebar: () -> Unit,
 )
 
 private var searchText by mutableStateOf("")
 private var isSearchFocused by mutableStateOf(false)
 private var selectedNavId by mutableStateOf(Settings.shared.defaultOpenTab)
+private var isSidebarExpanded by mutableStateOf<Boolean>(Settings.shared.desktopSidebarExpanded)
 
 private fun currentSelectedNavIndex(
     visibleItems: List<NavItem>,
@@ -126,7 +138,6 @@ private fun navIcons(navId: String): Pair<ImageVector, ImageVector> =
 
 @Composable
 private fun DesktopNavigationScaffold(
-    visibleItems: List<NavItem>,
     layoutState: LayoutState,
     adaptiveLayout: AdaptiveLayout,
     colorScheme: ColorScheme,
@@ -134,8 +145,8 @@ private fun DesktopNavigationScaffold(
     content: @Composable (isNavigationRail: Boolean) -> Unit,
 ) {
     val isNavigationRail = !adaptiveLayout.navigationSuiteType.isNavigationBar
-    val navigationItems =
-        visibleItems.filter(NavItem::visible).mapNotNull { item ->
+    val allItems =
+        LibraryState.sidebarNavItems.mapNotNull { item ->
             val icons = navIcons(item.id)
             val labelResource =
                 when (item.id) {
@@ -151,18 +162,19 @@ private fun DesktopNavigationScaffold(
                 label = stringResource(labelResource),
                 icon = icons.first,
                 selectedIcon = icons.second,
+                visible = item.visible,
             )
         }
 
     AdaptiveNavigationScaffold(
         layout = adaptiveLayout,
-        items = navigationItems,
-        selectedKey = visibleItems.getOrNull(layoutState.selectedNavIndex)?.id,
+        items = allItems,
+        selectedKey = selectedNavId,
         onSelect = { id ->
-            visibleItems.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { index ->
-                selectedNavId = id
-                layoutState.onNavSelect(index)
-            }
+            val destination = screenForNavigationId(id) ?: return@AdaptiveNavigationScaffold
+            selectedNavId = id
+            searchText = ""
+            DesktopNavigation.navigate(destination)
         },
         modifier = modifier.fillMaxSize(),
         navigationSuiteColors =
@@ -179,6 +191,60 @@ private fun DesktopNavigationScaffold(
             } else {
                 Modifier
             }
+        },
+        isSidebarExpanded = layoutState.isSidebarExpanded,
+        onToggleSidebar = layoutState.onToggleSidebar,
+        navigationHeader = { type ->
+            if (type == NavigationSuiteType.WideNavigationRailExpanded) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    IconButton(
+                        onClick = {
+                            if (LibraryState.isEditingSidebar) {
+                                LibraryState.isEditingSidebar = false
+                            }
+                            layoutState.onToggleSidebar()
+                        },
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            imageVector = MetrolistIcons.AutoMirrored.Filled.MenuOpen,
+                            contentDescription = "Collapse sidebar",
+                            tint = colorScheme.primary,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (LibraryState.isEditingSidebar) MetrolistIcons.Default.Check else MetrolistIcons.Default.Edit,
+                            contentDescription = if (LibraryState.isEditingSidebar) "Done" else "Edit sidebar",
+                            tint = if (LibraryState.isEditingSidebar) colorScheme.primary else colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
+        },
+        isEditing = LibraryState.isEditingSidebar,
+        onMove = { from, to ->
+            val newList = LibraryState.sidebarNavItems.toMutableList()
+            val moved = newList.removeAt(from)
+            newList.add(to, moved)
+            LibraryState.saveSidebarNavItems(newList)
+        },
+        onToggleVisibility = { id ->
+            val newList =
+                LibraryState.sidebarNavItems.map {
+                    if (it.id == id) it.copy(visible = !it.visible) else it
+                }
+            LibraryState.saveSidebarNavItems(newList)
         },
     ) {
         content(isNavigationRail)
@@ -251,7 +317,7 @@ private fun WindowScope.AdaptiveDesktopLayout(
 
     LaunchedEffect(route) {
         routeNavigationId?.let { selectedNavId = it }
-        if (routeNavigationId != null && route != Screen.Search) searchText = ""
+        if ((routeNavigationId != null) && (route != Screen.Search)) searchText = ""
     }
 
     val layoutState =
@@ -276,6 +342,12 @@ private fun WindowScope.AdaptiveDesktopLayout(
                 searchText = ""
                 focusManager.clearFocus()
                 navigator.navigate(destination)
+            },
+            isSidebarExpanded = isSidebarExpanded,
+            onToggleSidebar = {
+                isSidebarExpanded = !isSidebarExpanded
+                Settings.shared.desktopSidebarExpanded = isSidebarExpanded
+                focusManager.clearFocus()
             },
         )
 
@@ -308,7 +380,6 @@ private fun WindowScope.AdaptiveDesktopLayout(
         }
 
         DesktopNavigationScaffold(
-            visibleItems = visibleItems,
             layoutState = layoutState,
             adaptiveLayout = adaptiveLayout,
             colorScheme = colorScheme,

@@ -126,6 +126,8 @@ object LibraryState {
         }
     }
 
+    var isEditingSidebar by mutableStateOf(false)
+
     fun saveSidebarNavItems(items: List<NavItem>) {
         sidebarNavItems = items
         val stringValue = items.joinToString(",") { "${it.id}:${it.visible}" }

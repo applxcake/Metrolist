@@ -1680,7 +1680,7 @@
     <string name="widget_turntable">Turntable</string>
 
     <!-- Listen Together -->
-    <string name="listen_together">Listen Together</string>
+    <string name="listen_together">Together</string>
     <string name="listen_together_server_url">Server URL</string>
     <string name="listen_together_custom_server">Custom server</string>
     <!-- Translators: Listen Together room connection status. -->

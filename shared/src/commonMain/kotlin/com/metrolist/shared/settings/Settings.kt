@@ -435,6 +435,7 @@ class Settings(
     var enableSystemWindowFrame by preference(false)
     var waylandDefaultFrameApplied by preference(false)
     var macDefaultFrameApplied by preference(false)
+    var desktopSidebarExpanded by preference(true)
     var desktopOnboardingComplete by preference(false)
     var desktopOnboardingInitialized by preference(false)
     var desktopPendingOnboardingSentryConsent by preference("")
