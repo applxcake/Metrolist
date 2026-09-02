@@ -1,5 +1,6 @@
 package com.metrolist.desktop.window.jna.structure
 
+import com.metrolist.shared.utils.OsUtil
 import com.sun.jna.Structure
 import com.sun.jna.platform.win32.Kernel32
 
@@ -109,14 +110,19 @@ data class WindowMargins(
     Structure.ByReference
 
 val windowsBuildNumber by lazy {
-    val buildNumber =
-        Kernel32.INSTANCE
-            .GetVersion()
-            .high
-            .toInt()
-    buildNumber
+    if (!OsUtil.isWindows) {
+        0
+    } else {
+        runCatching {
+            Kernel32.INSTANCE
+                .GetVersion()
+                .high
+                .toInt()
+        }.getOrDefault(0)
+    }
 }
 
-fun isWindows10OrLater() = windowsBuildNumber >= 10240
+fun isWindows10OrLater() = OsUtil.isWindows && windowsBuildNumber >= 10240
 
-fun isWindows11OrLater() = windowsBuildNumber >= 22000
+fun isWindows11OrLater() = OsUtil.isWindows && windowsBuildNumber >= 22000
+

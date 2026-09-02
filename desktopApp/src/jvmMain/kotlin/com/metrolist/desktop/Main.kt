@@ -717,7 +717,7 @@ fun main() {
 
     // Initialize system theme detection for auto dark/light mode
     @Suppress("UNUSED_EXPRESSION")
-    if (isWindows10OrLater()) {
+    if (OsUtil.isWindows && isWindows10OrLater()) {
         WindowsThemeUtils
     } else {
         ThemeUtils
