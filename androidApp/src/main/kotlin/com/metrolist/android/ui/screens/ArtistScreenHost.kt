@@ -9,6 +9,8 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,6 +22,7 @@ import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.ui.components.ArtistProfileVideo
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.ArtistMenu
 import com.metrolist.android.ui.menu.SongMenu
@@ -54,11 +57,10 @@ fun ArtistScreenHost(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val resources = LocalResources.current
-    val info by viewModel.artistInfo
-    val sections by viewModel.sections
-    val sectionBrowseIds by viewModel.sectionBrowseIds
-    val lastFmBio by viewModel.lastFmBio
-    val lastFmListeners by viewModel.lastFmListeners
+    val uiState by viewModel.uiState.collectAsState()
+    val info = uiState.artistInfo
+    val sections = uiState.sections
+    val sectionBrowseIds = uiState.sectionBrowseIds
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
     var showArtistMenu by remember { mutableStateOf(false) }
     var isSubscribed by remember(info) { mutableStateOf(info?.isSubscribed == true) }
@@ -71,10 +73,25 @@ fun ArtistScreenHost(
         }
     val displayArtist =
         info?.let { artist ->
+            val useAppleMusicImage = Settings.shared.enableAppleMusicArtistImages
+            val appleMusicImage = uiState.appleMusicArtworkUrl
+            val showYouTubeImage = !useAppleMusicImage || (uiState.isAppleMusicImageLookupComplete && appleMusicImage == null)
             artist.copy(
-                monthlyListeners = artist.monthlyListeners?.takeIf(String::isNotBlank) ?: lastFmListeners,
+                banner = appleMusicImage ?: artist.banner.takeIf { showYouTubeImage },
+                thumbnail = artist.thumbnail.takeIf { showYouTubeImage },
+                monthlyListeners = artist.monthlyListeners?.takeIf(String::isNotBlank) ?: uiState.lastFmListeners,
             )
         }
+    LaunchedEffect(
+        info?.title,
+        Settings.shared.enableAppleMusicArtistImages,
+        Settings.shared.enableAppleMusicArtistVideos,
+        Settings.shared.appleMusicArtistVideoResolution,
+        Settings.shared.lastResolvedContentCountry,
+        Settings.shared.lastResolvedContentLanguage,
+    ) {
+        viewModel.refreshAppleMusicArtwork()
+    }
 
     fun refresh() = viewModel.refresh {}
 
@@ -83,8 +100,8 @@ fun ArtistScreenHost(
     ArtistScreen(
         artist = displayArtist,
         sections = sections,
-        isLoading = viewModel.isLoading.value,
-        errorMessage = viewModel.errorMessage.value,
+        isLoading = uiState.isLoading,
+        errorMessage = uiState.errorMessage,
         onRefresh = ::refresh,
         onItemClick = { item ->
             handleItemClick(
@@ -136,8 +153,12 @@ fun ArtistScreenHost(
         },
         showMonthlyListeners = Settings.shared.showMonthlyListeners,
         showSubscriberCount = Settings.shared.showArtistSubscriberCount,
-        description = displayArtist?.description?.takeIf(String::isNotBlank) ?: lastFmBio,
+        description = displayArtist?.description?.takeIf(String::isNotBlank) ?: uiState.lastFmBio,
         contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
+        headerVideoLayer =
+            uiState.appleMusicVideoUrl?.let { url ->
+                { modifier -> ArtistProfileVideo(url, modifier) }
+            },
         overlay = {
             if (showArtistMenu && displayArtist != null) {
                 ArtistMenu(

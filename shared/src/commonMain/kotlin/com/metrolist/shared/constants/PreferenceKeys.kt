@@ -66,6 +66,9 @@ val LastRemoteLibraryItemKeysJsonKey = stringPreferencesKey("lastRemoteLibraryIt
 val PendingRemoteLibraryRemovalKeysJsonKey = stringPreferencesKey("pendingRemoteLibraryRemovalKeysJson")
 
 // Cache settings
+val AppleMusicArtistImagesKey = booleanPreferencesKey("enableAppleMusicArtistArtwork")
+val AppleMusicArtistVideosKey = booleanPreferencesKey("enableAppleMusicArtistVideos")
+val AppleMusicArtistVideoResolutionKey = stringPreferencesKey("appleMusicArtistVideoResolution")
 val MusicVideoCacheJsonKey = stringPreferencesKey("musicVideoCacheJson")
 val MusicVideoQualityKey = stringPreferencesKey("musicVideoQuality")
 val SeekDurationSecondsKey = intPreferencesKey("seekDurationSeconds")

@@ -152,6 +152,7 @@ fun ArtistScreen(
     photos: List<ArtistPhoto> = emptyList(),
     selectedPhotoUrl: String? = null,
     onPhotoClick: (ArtistPhoto) -> Unit = {},
+    headerVideoLayer: (@Composable (Modifier) -> Unit)? = null,
     overlay: @Composable () -> Unit = {},
 ) {
     Box(modifier.fillMaxSize()) {
@@ -188,6 +189,7 @@ fun ArtistScreen(
                 photos = photos,
                 selectedPhotoUrl = selectedPhotoUrl,
                 onPhotoClick = onPhotoClick,
+                headerVideoLayer = headerVideoLayer,
             )
         }
         overlay()
@@ -279,6 +281,7 @@ private fun ArtistScreenContent(
     photos: List<ArtistPhoto> = emptyList(),
     selectedPhotoUrl: String? = null,
     onPhotoClick: (ArtistPhoto) -> Unit = {},
+    headerVideoLayer: (@Composable (Modifier) -> Unit)? = null,
 ) {
     var showAllPhotos by remember { mutableStateOf(false) }
     if (showAllPhotos) {
@@ -318,6 +321,7 @@ private fun ArtistScreenContent(
                     onSubscribeClick = onSubscribeClick,
                     description = description,
                     windowInsets = headerWindowInsets,
+                    headerVideoLayer = headerVideoLayer,
                 )
             }
 
@@ -405,6 +409,7 @@ private fun ArtistHeader(
     onSubscribeClick: () -> Unit,
     description: String?,
     windowInsets: WindowInsets,
+    headerVideoLayer: (@Composable (Modifier) -> Unit)?,
 ) {
     Box(
         modifier =
@@ -425,6 +430,7 @@ private fun ArtistHeader(
             onMenuClick = if (isWide) null else onMenuClick,
             onRefreshClick = onRefreshClick,
             windowInsets = windowInsets,
+            headerVideoLayer = headerVideoLayer,
             modifier = Modifier.matchParentSize(),
         )
         Column(
@@ -476,6 +482,7 @@ private fun ArtistHeaderImage(
     onMenuClick: (() -> Unit)?,
     onRefreshClick: (() -> Unit)?,
     windowInsets: WindowInsets,
+    headerVideoLayer: (@Composable (Modifier) -> Unit)?,
     modifier: Modifier,
 ) {
     val resolvedImageUrl = remember(imageUrl) { imageUrl?.let(::highResolutionArtworkUrl) }
@@ -516,6 +523,7 @@ private fun ArtistHeaderImage(
                 alignment = imageAlignment,
             )
         }
+        headerVideoLayer?.invoke(Modifier.matchParentSize())
         Box(
             Modifier
                 .fillMaxSize()

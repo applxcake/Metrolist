@@ -8,6 +8,7 @@ package com.metrolist.desktop.state
 import com.metrolist.desktop.update.DesktopUpdateManager
 import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.desktop.utils.MprisManager
+import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTube
@@ -22,6 +23,7 @@ import java.awt.datatransfer.StringSelection
 
 object AppState {
     val client get() = GlobalInnerTube.client
+    val animatedArtworkService by lazy { AnimatedArtworkService(GlobalYouTube.client) }
     internal val scope = CoroutineScope(Dispatchers.Main + Job())
 
     init {

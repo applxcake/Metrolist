@@ -1,5 +1,6 @@
 package com.metrolist.shared.api.artwork
 
+import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
@@ -7,6 +8,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,6 +28,11 @@ class AnimatedArtworkServiceTest {
                 try {
                     assertFailsWith<CancellationException> {
                         service.fetchAnimatedCover("Title", "Artist")
+                    }
+                    Settings.shared.enableAppleMusicArtistImages = true
+                    Settings.shared.lastResolvedContentCountry = "GB"
+                    assertFailsWith<CancellationException> {
+                        service.fetchArtistArtwork("Artist")
                     }
                 } finally {
                     service.dispose()
@@ -616,6 +623,172 @@ class AnimatedArtworkServiceTest {
             }
         }
 
+    @Test
+    fun artistArtworkSettingsControlImagesVideosAndVideoQuality(): Unit =
+        runBlocking {
+            withFreshSettings {
+                Settings.shared.enableAppleMusicArtistImages = true
+                Settings.shared.enableAppleMusicArtistVideos = false
+                Settings.shared.appleMusicArtistVideoResolution = AnimatedCoverResolution.MEDIUM_720
+                Settings.shared.lastResolvedContentCountry = "GB"
+                Settings.shared.lastResolvedContentLanguage = "en"
+                var artistLookupRequests = 0
+                var artistAssetRequests = 0
+                var failNextArtistLookup = true
+                var failNextArtistAssetRequest = false
+                val client =
+                    HttpClient(
+                        MockEngine { request ->
+                            when {
+                                request.url.host == "itunes.apple.com" -> {
+                                    artistLookupRequests++
+                                    if (failNextArtistLookup) {
+                                        failNextArtistLookup = false
+                                        respond("", HttpStatusCode.ServiceUnavailable)
+                                    } else {
+                                        respond(
+                                            """{"resultCount":1,"results":[{"artistName":"Billie Eilish","artistId":1065981054}]}""",
+                                            HttpStatusCode.OK,
+                                        )
+                                    }
+                                }
+
+                                request.url.encodedPath == "/us/browse" -> {
+                                    respond(BROWSE_HTML, HttpStatusCode.OK)
+                                }
+
+                                request.url.encodedPath == "/assets/index.js" -> {
+                                    respond(JS_BUNDLE, HttpStatusCode.OK)
+                                }
+
+                                request.url.encodedPath == "/v1/catalog/gb/artists/1065981054" -> {
+                                    artistAssetRequests++
+                                    if (failNextArtistAssetRequest) {
+                                        failNextArtistAssetRequest = false
+                                        respond("", HttpStatusCode.ServiceUnavailable)
+                                    } else {
+                                        respond(
+                                            """{"resources":{"artists":{"1065981054":{"attributes":{"artwork":{"width":2923,"height":2923,"url":"https://is1-ssl.mzstatic.com/image/thumb/profile/{w}x{h}{c}.{f}"},"editorialVideo":{"motionArtistWide16x9":{"previewFrame":{"width":3840,"height":2160,"url":"https://is1-ssl.mzstatic.com/image/thumb/preview/{w}x{h}{c}.{f}"},"video":"$ARTIST_VIDEO"}}}}}}}""",
+                                            HttpStatusCode.OK,
+                                        )
+                                    }
+                                }
+
+                                request.url.toString() == ARTIST_VIDEO -> {
+                                    respond(
+                                        """#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=500000,RESOLUTION=640x360
+$ARTIST_VIDEO_360
+#EXT-X-STREAM-INF:BANDWIDTH=1000000,RESOLUTION=1280x720
+$ARTIST_VIDEO_LOW
+#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720
+profile-high.m3u8?token=1
+#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080
+$ARTIST_VIDEO_1080
+""",
+                                        HttpStatusCode.OK,
+                                    )
+                                }
+
+                                else -> {
+                                    respond("", HttpStatusCode.NotFound)
+                                }
+                            }
+                        },
+                    )
+                val service = AnimatedArtworkService(client)
+
+                try {
+                    assertEquals(ArtistArtworkFetchResult.Unavailable, service.fetchArtistArtwork("Billie Eilish"))
+                    val imageOnly = (service.fetchArtistArtwork("Billie Eilish") as ArtistArtworkFetchResult.Found).artwork
+                    assertEquals("https://is1-ssl.mzstatic.com/image/thumb/profile/2923x2923bb.webp", imageOnly.imageUrl)
+                    assertNull(imageOnly.videoUrl)
+
+                    Settings.shared.enableAppleMusicArtistVideos = true
+                    val combined = (service.fetchArtistArtwork("Billie Eilish") as ArtistArtworkFetchResult.Found).artwork
+                    assertEquals("https://is1-ssl.mzstatic.com/image/thumb/profile/2923x2923bb.webp", combined.imageUrl)
+                    assertEquals(ARTIST_VIDEO_HIGH_QUERY, combined.videoUrl)
+
+                    Settings.shared.enableAppleMusicArtistImages = false
+                    Settings.shared.enableAppleMusicArtistVideos = true
+                    Settings.shared.appleMusicArtistVideoResolution = AnimatedCoverResolution.HIGH_1080
+                    failNextArtistAssetRequest = true
+                    assertEquals(ArtistArtworkFetchResult.Unavailable, service.fetchArtistArtwork("Billie Eilish"))
+
+                    val videoOnly = (service.fetchArtistArtwork("Billie Eilish") as ArtistArtworkFetchResult.Found).artwork
+                    assertNull(videoOnly.imageUrl)
+                    assertEquals(ARTIST_VIDEO_1080, videoOnly.videoUrl)
+                    assertEquals(4, artistAssetRequests)
+
+                    service.fetchArtistArtwork("Billie Eilish")
+                    assertEquals(4, artistAssetRequests)
+                    delay(600)
+                    val restoredService = AnimatedArtworkService(client)
+                    try {
+                        val restored = restoredService.fetchArtistArtwork("Billie Eilish") as ArtistArtworkFetchResult.Found
+                        assertEquals(ARTIST_VIDEO_1080, restored.artwork.videoUrl)
+                        assertEquals(4, artistAssetRequests)
+                    } finally {
+                        restoredService.dispose()
+                    }
+
+                    assertEquals(ArtistArtworkFetchResult.Missing, service.fetchArtistArtwork("Nobody"))
+                    val lookupRequestsAfterMiss = artistLookupRequests
+                    assertEquals(ArtistArtworkFetchResult.Missing, service.fetchArtistArtwork("Nobody"))
+                    assertEquals(lookupRequestsAfterMiss, artistLookupRequests)
+                } finally {
+                    service.dispose()
+                    client.close()
+                }
+            }
+        }
+
+    @Test
+    fun artistCacheRespectsTtlsTrustAndClearing(): Unit =
+        runBlocking {
+            withFreshSettings {
+                Settings.shared.enableAppleMusicArtistImages = true
+                Settings.shared.lastResolvedContentCountry = "GB"
+                Settings.shared.lastResolvedContentLanguage = "en"
+                val eightDaysAgo = Clock.System.now().toEpochMilliseconds() / 1000 - 8L * 24 * 60 * 60
+                Settings.shared.appleMusicArtistCacheJson =
+                    """
+                    {
+                        "gb|en|cached artist|true|false|MEDIUM_720":{"imageUrl":"https://is1-ssl.mzstatic.com/image/thumb/cached.webp","cachedAt":$eightDaysAgo,"isMissing":false,"shortLived":false},
+                        "gb|en|missing artist|true|false|MEDIUM_720":{"cachedAt":$eightDaysAgo,"isMissing":true,"shortLived":true},
+                        "gb|en|untrusted artist|true|false|MEDIUM_720":{"imageUrl":"https://example.com/evil.webp","cachedAt":${eightDaysAgo + 8L * 24 * 60 * 60},"isMissing":false,"shortLived":false}
+                    }
+                    """.trimIndent()
+                var requests = 0
+                val client =
+                    HttpClient(
+                        MockEngine {
+                            requests++
+                            respond("""{"resultCount":0,"results":[]}""", HttpStatusCode.OK)
+                        },
+                    )
+                val service = AnimatedArtworkService(client)
+                try {
+                    val cached = service.fetchArtistArtwork("Cached Artist") as ArtistArtworkFetchResult.Found
+                    assertEquals("https://is1-ssl.mzstatic.com/image/thumb/cached.webp", cached.artwork.imageUrl)
+                    assertEquals(0, requests)
+
+                    assertEquals(ArtistArtworkFetchResult.Missing, service.fetchArtistArtwork("Missing Artist"))
+                    assertEquals(1, requests)
+                    assertEquals(ArtistArtworkFetchResult.Missing, service.fetchArtistArtwork("Untrusted Artist"))
+                    assertEquals(2, requests)
+
+                    service.clearCache()
+                    assertEquals("{}", Settings.shared.appleMusicArtistCacheJson)
+                    assertEquals(ArtistArtworkFetchResult.Missing, service.fetchArtistArtwork("Cached Artist"))
+                    assertEquals(3, requests)
+                } finally {
+                    service.dispose()
+                    client.close()
+                }
+            }
+        }
+
     private suspend fun <T> withFreshSettings(block: suspend () -> T): T {
         Settings.replaceSharedForTest(Settings(MapSettings()).apply { enableAnimatedCovers = true })
         return try {
@@ -758,6 +931,11 @@ class AnimatedArtworkServiceTest {
         private const val MERCURY_ALBUM_ID = 1101L
         private const val MERCURY_SINGLE_ID = 1102L
 
+        private const val ARTIST_VIDEO = "https://mvod.itunes.apple.com/itunes-assets/profile.m3u8"
+        private const val ARTIST_VIDEO_360 = "https://mvod.itunes.apple.com/itunes-assets/profile-360.m3u8"
+        private const val ARTIST_VIDEO_LOW = "https://mvod.itunes.apple.com/itunes-assets/profile-low.m3u8"
+        private const val ARTIST_VIDEO_HIGH_QUERY = "https://mvod.itunes.apple.com/itunes-assets/profile-high.m3u8?token=1"
+        private const val ARTIST_VIDEO_1080 = "https://mvod.itunes.apple.com/itunes-assets/profile-1080.m3u8"
         private const val ALBUM_MP4 = "https://video-ssl.itunes.apple.com/itunes-assets/mercury.mp4"
         private const val SINGLE_MP4 = "https://video-ssl.itunes.apple.com/itunes-assets/sharks-single.mp4"
         private const val VIDEO_MP4 = "https://video-ssl.itunes.apple.com/itunes-assets/video.mp4"

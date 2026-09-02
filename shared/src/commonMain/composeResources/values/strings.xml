@@ -2588,4 +2588,10 @@
     <string name="pinned">Pinned</string>
     <string name="link_copied_to_clipboard">Link copied to clipboard</string>
     <string name="downloaded">Downloaded</string>
+    <string name="apple_music_artist_images_title">Apple Music artist images</string>
+    <string name="apple_music_artist_images_description">Use high-resolution Apple Music profile images on artist pages.</string>
+    <string name="apple_music_artist_videos_title">Apple Music artist profile videos</string>
+    <string name="apple_music_artist_videos_description">Play animated Apple Music profile videos on artist pages when available.</string>
+    <string name="apple_music_artist_video_quality_title">Artist profile video quality</string>
+    <string name="apple_music_artist_video_quality_description">Choose the maximum resolution for animated artist profile videos.</string>
 </resources>

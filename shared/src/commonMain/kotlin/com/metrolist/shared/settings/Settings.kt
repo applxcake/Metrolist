@@ -14,6 +14,9 @@ import com.metrolist.shared.constants.AndroidCustomFontFileKey
 import com.metrolist.shared.constants.AndroidCustomFontNameKey
 import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
 import com.metrolist.shared.constants.AppIconKey
+import com.metrolist.shared.constants.AppleMusicArtistImagesKey
+import com.metrolist.shared.constants.AppleMusicArtistVideoResolutionKey
+import com.metrolist.shared.constants.AppleMusicArtistVideosKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
@@ -387,9 +390,13 @@ class Settings(
 
     // --- Animated Covers ---
     var enableAnimatedCovers by preference(false)
+    var enableAppleMusicArtistImages by preference(AppleMusicArtistImagesKey.name, false)
+    var enableAppleMusicArtistVideos by preference(AppleMusicArtistVideosKey.name, enableAppleMusicArtistImages)
     var animatedCoverResolution by preference(AnimatedCoverResolution.MEDIUM_720)
+    var appleMusicArtistVideoResolution by preference(AppleMusicArtistVideoResolutionKey.name, animatedCoverResolution)
     var animatedCoverCacheSize by preference(1024)
     var animatedCoverCacheJson by preference("{}")
+    var appleMusicArtistCacheJson by preference("{}")
 
     // --- Music video lookup ---
     var musicVideoCacheJson by preference(MusicVideoCacheJsonKey.name, "{}")
@@ -647,6 +654,7 @@ class Settings(
                 DevtoolsPlaybackClientKey.name,
                 DevtoolsBenchmarkClientsKey.name,
                 "playbackClientHealthJson",
+                "appleMusicArtistCacheJson",
             )
         private const val PORTABLE_SETTINGS_VERSION = 1
         const val DEFAULT_LISTEN_TOGETHER_SERVER_URL = "wss://metroserverx.meowery.eu/ws"

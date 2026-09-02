@@ -44,6 +44,7 @@ val viewModelsModule =
         viewModel { params ->
             ArtistViewModel(
                 params.getOrNull(),
+                get(),
             )
         }
 

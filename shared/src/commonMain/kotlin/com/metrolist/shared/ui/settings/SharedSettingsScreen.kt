@@ -1343,6 +1343,26 @@ fun rememberMetrolistSettingsRegistry(
                     choices = resolutionChoices,
                     selectedChoiceId = settings.animatedCoverResolution.name,
                 ) { settings.animatedCoverResolution = AnimatedCoverResolution.valueOf(it) }
+                switch(
+                    id = "appleMusicArtistImages",
+                    title = stringResource(Res.string.apple_music_artist_images_title),
+                    description = stringResource(Res.string.apple_music_artist_images_description),
+                    checked = settings.enableAppleMusicArtistImages,
+                ) { settings.enableAppleMusicArtistImages = it }
+                switch(
+                    id = "appleMusicArtistVideos",
+                    title = stringResource(Res.string.apple_music_artist_videos_title),
+                    description = stringResource(Res.string.apple_music_artist_videos_description),
+                    checked = settings.enableAppleMusicArtistVideos,
+                ) { settings.enableAppleMusicArtistVideos = it }
+                choice(
+                    id = "appleMusicArtistVideoResolution",
+                    title = stringResource(Res.string.apple_music_artist_video_quality_title),
+                    description = stringResource(Res.string.apple_music_artist_video_quality_description),
+                    valueLabel = resolutionChoices.first { it.id == settings.appleMusicArtistVideoResolution.name }.label,
+                    choices = resolutionChoices,
+                    selectedChoiceId = settings.appleMusicArtistVideoResolution.name,
+                ) { settings.appleMusicArtistVideoResolution = AnimatedCoverResolution.valueOf(it) }
             }
         }
     }

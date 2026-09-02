@@ -26,7 +26,6 @@ import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.sabr.SabrFailureKind
 import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.BuildConfig
-import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.AppleMusicArtworkService
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
@@ -148,7 +147,7 @@ object PlayerState {
     private val database by lazy { GlobalContext.get().get<MusicDatabase>() }
     private val musicVideoResolver by lazy { GlobalContext.get().get<MusicVideoResolver>() }
     private val appleMusicArtworkService by lazy { AppleMusicArtworkService(GlobalYouTube.client) }
-    private val animatedArtworkService by lazy { AnimatedArtworkService(GlobalYouTube.client) }
+    private val animatedArtworkService get() = AppState.animatedArtworkService
     private val scope = CoroutineScope(Dispatchers.Main + Job())
     private val castNetworkAddresses = ::systemCastNetworkAddresses
     val castManager =
