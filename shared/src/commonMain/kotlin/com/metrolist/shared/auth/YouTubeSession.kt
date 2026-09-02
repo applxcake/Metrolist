@@ -50,18 +50,18 @@ internal fun invalidateYouTubeSessionIfCurrent(
 private fun clearStoredYouTubeSession() {
     YtLogger
         .w("YouTubeSession", "Clearing stored YouTube session data from Settings")
-    Settings.shared.innerTubeCookie = ""
-    Settings.shared.visitorData = ""
-    Settings.shared.dataSyncId = ""
-    Settings.shared.innerTubeAuthUser = "0"
-    Settings.shared.accountName = ""
-    Settings.shared.accountEmail = ""
-    Settings.shared.accountChannelHandle = ""
-    Settings.shared.accountThumbnail = ""
-    Settings.shared.useLoginForBrowse = false
-    Settings.shared.lastLibraryRefreshEpoch = 0L
-    Settings.shared.lastLibraryRefreshAccount = ""
-    Settings.shared.lastRemoteLibraryItemKeysJson = "[]"
-    Settings.shared.pendingRemoteLibraryRemovalKeysJson = "[]"
-    Settings.shared.queuedYouTubeHistoryJson = ""
+    runCatching { Settings.shared.innerTubeCookie = "" }
+    runCatching { Settings.shared.visitorData = "" }
+    runCatching { Settings.shared.dataSyncId = "" }
+    runCatching { Settings.shared.innerTubeAuthUser = "0" }
+    runCatching { Settings.shared.accountName = "" }
+    runCatching { Settings.shared.accountEmail = "" }
+    runCatching { Settings.shared.accountChannelHandle = "" }
+    runCatching { Settings.shared.accountThumbnail = "" }
+    runCatching { Settings.shared.useLoginForBrowse = false }
+    runCatching { Settings.shared.lastLibraryRefreshEpoch = 0L }
+    runCatching { Settings.shared.lastLibraryRefreshAccount = "" }
+    runCatching { Settings.shared.lastRemoteLibraryItemKeysJson = "[]" }
+    runCatching { Settings.shared.pendingRemoteLibraryRemovalKeysJson = "[]" }
+    runCatching { Settings.shared.queuedYouTubeHistoryJson = "" }
 }

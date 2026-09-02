@@ -117,18 +117,30 @@ private fun migratePublicSecrets(
     secretStore: SecretStore,
     settingsFile: File,
 ) {
+    val keysToMigrate = secretKeys.filter { publicProperties.containsKey(it) }
+    if (keysToMigrate.isEmpty()) return
+
     var changed = false
-    var removedPublic = false
-    for (key in secretKeys) {
+    for (key in keysToMigrate) {
         val value = publicProperties.getProperty(key) ?: continue
         if (!secretStore.hasKey(key)) {
             secretStore.put(key, value)
             changed = true
         }
+    }
+    if (changed) secretStore.flush()
+
+    var removedPublic = false
+    for (key in keysToMigrate) {
+        val value = publicProperties.getProperty(key)
+        if (value != null) {
+            check(secretStore.hasKey(key)) {
+                "Secret key '$key' was removed from public settings but is absent from the secure store after migration"
+            }
+        }
         publicProperties.remove(key)
         removedPublic = true
     }
-    if (changed) secretStore.flush()
     if (removedPublic) atomicStore(settingsFile, publicProperties, "Metrolist desktop settings")
 }
 
@@ -186,8 +198,24 @@ private class DesktopFileSettings(
         key: String,
         value: String,
     ) {
-        targetProperties(key)[key] = value
-        flush(key)
+        val target = targetProperties(key)
+        if (key in secretKeys) {
+            val previous = target[key]
+            target[key] = value
+            try {
+                flush(key)
+            } catch (e: Throwable) {
+                if (previous != null) {
+                    target[key] = previous
+                } else {
+                    target.remove(key)
+                }
+                throw e
+            }
+        } else {
+            target[key] = value
+            flush(key)
+        }
     }
 
     override fun getString(
@@ -408,7 +436,7 @@ internal class UnavailableSecretStore(
 }
 
 private class LinuxSecretServiceStore(
-    legacyFile: File,
+    private val legacyFile: File,
 ) : SecretStore {
     private val properties = Properties()
     private val secretToolPath =
@@ -420,7 +448,6 @@ private class LinuxSecretServiceStore(
         if (legacyFile.exists() && legacyFile.length() > 0L) {
             mergeFallbackSecrets(properties, loadProperties(legacyFile))
             flush()
-            check(legacyFile.delete()) { "Migrated secrets but could not delete legacy plaintext file ${legacyFile.absolutePath}" }
         }
     }
 
@@ -474,16 +501,18 @@ private class LinuxSecretServiceStore(
                     ).start()
                 val output = process.inputStream.bufferedReader().readText()
                 val error = process.errorStream.bufferedReader().readText()
-                when (val exit = process.waitFor()) {
-                    0 -> output
-                    1 -> if (error.isBlank()) return else throw IllegalStateException("Secret Service lookup failed: ${error.trim()}")
-                    else -> throw IllegalStateException("Secret Service lookup failed ($exit): ${error.trim()}")
+                val exited = process.waitFor()
+                if (exited != 0) {
+                    throw IllegalStateException("Secret Service lookup failed ($exited): ${(error.ifBlank { output }).trim()}")
                 }
+                output
             } catch (e: IllegalStateException) {
                 throw e
             } catch (e: Exception) {
                 throw IllegalStateException("Secret Service lookup failed", e)
             }
+
+        if (text.isBlank()) return
 
         runCatching {
             properties.clear()

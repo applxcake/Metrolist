@@ -837,10 +837,11 @@ class YouTubeRepository(
 
     suspend fun getAccountInfo(): AccountInfo? =
         try {
+            val requestSession = innerTube.sessionSnapshot()
             val httpResponse = innerTube.accountMenu(YouTubeClient.WEB_REMIX)
             if (httpResponse.status.value == 401 || httpResponse.status.value == 403) {
                 if (!innerTube.cookie.isNullOrBlank()) {
-                    invalidateExpiredSession()
+                    invalidateExpiredSession(requestSession)
                 }
                 return null
             }
@@ -857,10 +858,11 @@ class YouTubeRepository(
 
     suspend fun getAccountsList(): List<AccountsListResponse.Account> =
         try {
+            val requestSession = innerTube.sessionSnapshot()
             val httpResponse = innerTube.accountsList(YouTubeClient.WEB_REMIX)
             if (httpResponse.status.value == 401) {
                 if (isExpiredYouTubeSessionResponse(httpResponse.status.value, innerTube.hasSapCookieAuth())) {
-                    invalidateExpiredSession()
+                    invalidateExpiredSession(requestSession)
                 }
                 return emptyList()
             }

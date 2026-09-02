@@ -160,10 +160,13 @@ class ExoPlaybackPlayer(
     private var activeVideoSource: SeekableMediaSource? = null
     private var requestCounter = 0L
     private var progressJob: Job? = null
+
     @Volatile
     private var lastHardwarePositionMs = 0L
+
     @Volatile
     private var lastHardwareTimestampNs = 0L
+
     private val _currentSong = MutableStateFlow<SongItem?>(null)
     private val _isPlaying = MutableStateFlow(false)
     private val _volume = MutableStateFlow(1f)
