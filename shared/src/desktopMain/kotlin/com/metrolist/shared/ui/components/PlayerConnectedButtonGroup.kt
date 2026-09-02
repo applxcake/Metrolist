@@ -62,7 +62,6 @@ import androidx.compose.ui.window.PopupProperties
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cast
 import com.metrolist.shared.model.RepeatMode
-import com.metrolist.shared.ui.icons.CastIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MovieIcon
 import com.metrolist.shared.ui.icons.PictureInPictureIcon
@@ -149,7 +148,7 @@ actual fun PlayerConnectedButtonGroup(
         listOfNotNull(
             PlayerControlAction(MetrolistIcons.AutoMirrored.Filled.QueueMusic, "Queue", onQueueClick, isQueueActive),
             PlayerControlAction(MetrolistIcons.Default.Lyrics, "Lyrics", onLyricsClick, isLyricsActive),
-            onCastClick?.let { PlayerControlAction(CastIcon, castContentDescription, it, isCasting) },
+            onCastClick?.let { PlayerControlAction(MetrolistIcons.Default.Cast, castContentDescription, it, isCasting) },
             onVideoClick?.let {
                 PlayerControlAction(MovieIcon, "Video Viewer", it, isVideoActive)
             },

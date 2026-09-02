@@ -926,6 +926,8 @@ fun StandardBottomPlayer(
                     text = formatTime(displayPosition),
                     style = MaterialTheme.typography.labelMedium,
                     color = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.widthIn(min = 52.dp),
+                    textAlign = TextAlign.Center,
                 )
                 PlayerSlider(
                     value = if (isDragging || pendingSeekTargetMs != null) sliderValue else progress,
@@ -954,6 +956,8 @@ fun StandardBottomPlayer(
                     text = formatTime(playerDuration),
                     style = MaterialTheme.typography.labelMedium,
                     color = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.widthIn(min = 52.dp),
+                    textAlign = TextAlign.Center,
                 )
             }
 

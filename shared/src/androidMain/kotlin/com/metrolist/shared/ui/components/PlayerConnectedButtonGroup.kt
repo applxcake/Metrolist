@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cast
 import com.metrolist.shared.model.RepeatMode
-import com.metrolist.shared.ui.icons.CastIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MovieIcon
 import org.jetbrains.compose.resources.stringResource
@@ -119,7 +118,7 @@ actual fun PlayerConnectedButtonGroup(
             },
             onCastClick?.let {
                 PlayerControlAction(
-                    icon = CastIcon,
+                    icon = MetrolistIcons.Default.Cast,
                     contentDescription = castContentDescription,
                     onClick = it,
                     checked = isCasting,

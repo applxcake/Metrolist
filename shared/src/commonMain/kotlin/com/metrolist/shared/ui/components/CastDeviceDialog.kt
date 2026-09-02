@@ -41,7 +41,7 @@ import com.metrolist.shared.generated.resources.fcast
 import com.metrolist.shared.generated.resources.google_cast
 import com.metrolist.shared.generated.resources.no_cast_devices_found
 import com.metrolist.shared.generated.resources.searching_for_cast_devices
-import com.metrolist.shared.ui.icons.CastIcon
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -102,7 +102,7 @@ fun CastDeviceDialog(
                             ListItem(
                                 headlineContent = { Text(device.name) },
                                 supportingContent = { Text(protocolName(device.protocol)) },
-                                leadingContent = { Icon(CastIcon, contentDescription = null) },
+                                leadingContent = { Icon(MetrolistIcons.Default.Cast, contentDescription = null) },
                                 modifier =
                                     Modifier.clickable(enabled = state.status != CastConnectionStatus.CONNECTING) {
                                         onDeviceClick(device)

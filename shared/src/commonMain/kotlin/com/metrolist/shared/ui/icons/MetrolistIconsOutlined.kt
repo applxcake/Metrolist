@@ -62,17 +62,17 @@ object MetrolistIconsOutlined {
         )
     }
 
-    val BarChart4Bars: ImageVector by lazy {
-        materialSymbol(
-            name = "Outlined.BarChart4Bars",
-            pathData = "M80-120v-80h800v80H80Zm40-120v-280h120v280H120Zm200 0v-480h120v480H320Zm200 0v-360h120v360H520Zm200 0v-600h120v600H720Z",
-        )
-    }
-
     val BarChart: ImageVector by lazy {
         materialSymbol(
             name = "Outlined.BarChart",
             pathData = "M640-160v-280h160v280H640Zm-240 0v-640h160v640H400Zm-240 0v-440h160v440H160Z",
+        )
+    }
+
+    val BarChart4Bars: ImageVector by lazy {
+        materialSymbol(
+            name = "Outlined.BarChart4Bars",
+            pathData = "M80-120v-80h800v80H80Zm40-120v-280h120v280H120Zm200 0v-480h120v480H320Zm200 0v-360h120v360H520Zm200 0v-600h120v600H720Z",
         )
     }
 
@@ -101,6 +101,13 @@ object MetrolistIconsOutlined {
         materialSymbol(
             name = "Outlined.Cached",
             pathData = "M482-160q-134 0-228-93t-94-227v-7l-64 64-56-56 160-160 160 160-56 56-64-64v7q0 100 70.5 170T482-240q26 0 51-6t49-18l60 60q-38 22-78 33t-82 11Zm278-161L600-481l56-56 64 64v-7q0-100-70.5-170T478-720q-26 0-51 6t-49 18l-60-60q38-22 78-33t82-11q134 0 228 93t94 227v7l64-64 56 56-160 160Z",
+        )
+    }
+
+    val Cast: ImageVector by lazy {
+        materialSymbol(
+            name = "Outlined.Cast",
+            pathData = "M480-480Q480-480 480-480Q480-480 480-480V-480Q480-480 480-480Q480-480 480-480V-480Q480-480 480-480Q480-480 480-480V-480Q480-480 480-480Q480-480 480-480ZM800-160H600Q600-180 598.5-200Q597-220 594-240H800Q800-240 800-240Q800-240 800-240V-720Q800-720 800-720Q800-720 800-720H160Q160-720 160-720Q160-720 160-720V-674Q140-677 120-678.5Q100-680 80-680V-720Q80-753 103.5-776.5Q127-800 160-800H800Q833-800 856.5-776.5Q880-753 880-720V-240Q880-207 856.5-183.5Q833-160 800-160ZM80-160V-280Q130-280 165-245Q200-210 200-160ZM280-160Q280-243 221.5-301.5Q163-360 80-360V-440Q197-440 278.5-358.5Q360-277 360-160ZM440-160Q440-235 411.5-300.5Q383-366 334.5-414.5Q286-463 220.5-491.5Q155-520 80-520V-600Q171-600 251-565.5Q331-531 391-471Q451-411 485.5-331Q520-251 520-160Z",
         )
     }
 
@@ -579,4 +586,5 @@ object MetrolistIconsOutlined {
             pathData = "m40-120 440-760 440 760H40Zm138-80h604L480-720 178-200Zm330.5-51.5Q520-263 520-280t-11.5-28.5Q497-320 480-320t-28.5 11.5Q440-297 440-280t11.5 28.5Q463-240 480-240t28.5-11.5ZM440-360h80v-200h-80v200Zm40-100Z",
         )
     }
+
 }
