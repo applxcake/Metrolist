@@ -2,6 +2,7 @@ package com.metrolist.android.playback
 
 import android.content.Context
 import android.media.AudioDeviceInfo
+import android.os.SystemClock
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -76,6 +77,8 @@ private const val MUSIC_VIDEO_TAG = "MusicVideo"
 private const val RESTART_CURRENT_ITEM_THRESHOLD_MS = 5_000L
 private const val SWITCH_READY_BUFFER_MS = 1_000L
 private const val SWITCH_RETARGET_THRESHOLD_MS = 2_000L
+private const val FAST_POLL_INTERVAL_MS = 25L
+private const val STATE_UPDATE_INTERVAL_MS = 100L
 
 internal fun queuePlaybackRequestFlow() =
     MutableSharedFlow<QueuePlaybackRequest>(
@@ -157,6 +160,10 @@ class ExoPlaybackPlayer(
     private var activeVideoSource: SeekableMediaSource? = null
     private var requestCounter = 0L
     private var progressJob: Job? = null
+    @Volatile
+    private var lastHardwarePositionMs = 0L
+    @Volatile
+    private var lastHardwareTimestampNs = 0L
     private val _currentSong = MutableStateFlow<SongItem?>(null)
     private val _isPlaying = MutableStateFlow(false)
     private val _volume = MutableStateFlow(1f)
@@ -194,6 +201,7 @@ class ExoPlaybackPlayer(
         object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 _isPlaying.value = isPlaying
+                pollInternalPosition()
                 Timber.tag(MUSIC_VIDEO_TAG).d(
                     "playing changed player=%s instance=%d videoId=%s hasVideo=%s playing=%s positionMs=%d",
                     playerId(),
@@ -209,6 +217,7 @@ class ExoPlaybackPlayer(
                 player: Player,
                 events: Player.Events,
             ) {
+                pollInternalPosition()
                 updateProgressState(reportSample = false)
             }
 
@@ -285,16 +294,32 @@ class ExoPlaybackPlayer(
             }
         }
 
+    private fun pollInternalPosition() {
+        val rawPos = exo.currentPosition.coerceAtLeast(0L)
+        val nowNs = System.nanoTime()
+        if (rawPos != lastHardwarePositionMs || lastHardwareTimestampNs == 0L) {
+            lastHardwarePositionMs = rawPos
+            lastHardwareTimestampNs = nowNs
+        }
+    }
+
     init {
         attachPlayerListeners(exo)
         Timber.tag(MUSIC_VIDEO_TAG).d("ExoPlayer created player=%s", playerId())
         progressJob =
             scope.launch {
                 _isPlaying.collectLatest { isPlaying ->
+                    pollInternalPosition()
                     updateProgressState(reportSample = true)
+                    var lastStateEmitTimeMs = SystemClock.elapsedRealtime()
                     while (isPlaying) {
-                        kotlinx.coroutines.delay(100L)
-                        updateProgressState(reportSample = true)
+                        delay(FAST_POLL_INTERVAL_MS)
+                        pollInternalPosition()
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastStateEmitTimeMs >= STATE_UPDATE_INTERVAL_MS) {
+                            lastStateEmitTimeMs = now
+                            updateProgressState(reportSample = true)
+                        }
                     }
                 }
             }
@@ -356,6 +381,8 @@ class ExoPlaybackPlayer(
         _currentSong.value = null
         _isPlaying.value = false
         _currentPosition.value = 0L
+        lastHardwarePositionMs = 0L
+        lastHardwareTimestampNs = 0L
         _bufferedPosition.value = 0L
         _duration.value = 0L
         _currentPlaybackResource.value = null
@@ -365,6 +392,8 @@ class ExoPlaybackPlayer(
 
     override fun seekTo(position: Long) {
         val target = position.coerceAtLeast(0L)
+        lastHardwarePositionMs = target
+        lastHardwareTimestampNs = System.nanoTime()
         Timber.tag(MUSIC_VIDEO_TAG).d(
             "seek player=%s instance=%d videoId=%s fromMs=%d toMs=%d hasVideo=%s",
             playerId(),
@@ -471,7 +500,20 @@ class ExoPlaybackPlayer(
 
     override fun getAudioSessionId() = exo.audioSessionId
 
-    override fun getRealtimePositionMs(): Long = exo.currentPosition.coerceAtLeast(0L)
+    override fun getRealtimePositionMs(): Long {
+        val rawPos = exo.currentPosition.coerceAtLeast(0L)
+        if (!_isPlaying.value) return rawPos
+        val anchorPos = lastHardwarePositionMs
+        val anchorTimeNs = lastHardwareTimestampNs
+        if (anchorPos <= 0L || anchorTimeNs == 0L) return rawPos
+        val elapsedMs = (System.nanoTime() - anchorTimeNs) / 1_000_000L
+        val speed = _playbackSpeed.value.coerceAtLeast(0.1f)
+        return if (elapsedMs in 0L..250L) {
+            anchorPos + (elapsedMs * speed).toLong()
+        } else {
+            rawPos
+        }
+    }
 
     override fun release() {
         requestCounter++
@@ -960,6 +1002,8 @@ class ExoPlaybackPlayer(
         _currentSong.value = song
         _currentPlaybackResource.value = null
         _currentPosition.value = 0L
+        lastHardwarePositionMs = 0L
+        lastHardwareTimestampNs = 0L
         _duration.value = song.duration?.times(1000L) ?: 0L
         _isPlaying.value = false
         _loadError.value = null
@@ -973,7 +1017,7 @@ class ExoPlaybackPlayer(
     ) = PlaybackResource(song.id, url, emptyMap(), null, null)
 
     private fun updateProgressState(reportSample: Boolean) {
-        val position = exo.currentPosition.coerceAtLeast(0L)
+        val position = getRealtimePositionMs()
         _currentPosition.value = position
         _bufferedPosition.value = exo.bufferedPosition.coerceAtLeast(0L)
         _duration.value = exo.duration.takeIf { it >= 0L } ?: 0L
