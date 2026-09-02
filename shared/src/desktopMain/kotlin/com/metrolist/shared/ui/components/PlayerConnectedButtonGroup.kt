@@ -148,7 +148,7 @@ actual fun PlayerConnectedButtonGroup(
         listOfNotNull(
             PlayerControlAction(MetrolistIcons.AutoMirrored.Filled.QueueMusic, "Queue", onQueueClick, isQueueActive),
             PlayerControlAction(MetrolistIcons.Default.Lyrics, "Lyrics", onLyricsClick, isLyricsActive),
-            onCastClick?.let { PlayerControlAction(MetrolistIcons.Default.Cast, castContentDescription, it, isCasting) },
+            onCastClick?.let { PlayerControlAction(MetrolistIcons.Outlined.Cast, castContentDescription, it, isCasting) },
             onVideoClick?.let {
                 PlayerControlAction(MovieIcon, "Video Viewer", it, isVideoActive)
             },

@@ -118,7 +118,7 @@ actual fun PlayerConnectedButtonGroup(
             },
             onCastClick?.let {
                 PlayerControlAction(
-                    icon = MetrolistIcons.Default.Cast,
+                    icon = MetrolistIcons.Outlined.Cast,
                     contentDescription = castContentDescription,
                     onClick = it,
                     checked = isCasting,
