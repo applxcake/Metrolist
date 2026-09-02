@@ -117,8 +117,10 @@ import com.metrolist.desktop.utils.SentryManager
 import com.metrolist.desktop.utils.SkiaCacheCleaner
 import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.desktop.utils.ThemeUtils
+import com.metrolist.desktop.utils.WindowsThemeUtils
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.window.WindowFrame
+import com.metrolist.desktop.window.jna.structure.isWindows10OrLater
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenHost
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenRuntime
 import com.metrolist.shared.BuildConfig
@@ -721,7 +723,11 @@ fun main() {
 
     // Initialize system theme detection for auto dark/light mode
     @Suppress("UNUSED_EXPRESSION")
-    ThemeUtils
+    if (isWindows10OrLater()) {
+        WindowsThemeUtils
+    } else {
+        ThemeUtils
+    }
 
     application {
         val savedWidth = 1200
