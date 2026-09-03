@@ -594,8 +594,10 @@ object PlayerState {
         if (resource.hasVideo) {
             withContext(Dispatchers.Main) {
                 isVideoAvailable = true
-                if (UiState.showVideoViewer || UiState.showVideoFullscreen || isVideoActive) {
+                if (song.isVideoSong || UiState.showVideoViewer || UiState.showVideoFullscreen || isVideoActive) {
                     LyricsState.retimeCurrentLyricsIfPossible()
+                }
+                if (UiState.showVideoViewer || UiState.showVideoFullscreen || isVideoActive) {
                     startVideo(force = true)
                 }
             }
@@ -1253,6 +1255,7 @@ object PlayerState {
                     if (isVideoAvailable && (UiState.showVideoViewer || UiState.showVideoFullscreen)) startVideo()
 
                     if (it.isVideoSong) {
+                        LyricsState.retimeCurrentLyricsIfPossible()
                         scope.launch {
                             val resolved = musicVideoResolver.resolveMusicTrack(it)
                             if (resolved is MusicTrackResult.Found && currentTrack?.id == it.id) {
@@ -1346,7 +1349,7 @@ object PlayerState {
                         }
                     }
                     LyricsState.clearLyrics()
-                    if (UiState.showLyricsDrawer || (UiState.showVideoFullscreen && UiState.showVideoFullscreenLyrics)) {
+                    if (UiState.showLyricsDrawer || (UiState.showVideoFullscreen && UiState.showVideoFullscreenLyrics) || isSubtitleActive) {
                         LyricsState.fetchLyrics(song)
                     }
                     if (song.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") {
@@ -2371,8 +2374,10 @@ object PlayerState {
                     if (resource.hasVideo) {
                         withContext(Dispatchers.Main) {
                             isVideoAvailable = true
-                            if (UiState.showVideoViewer || UiState.showVideoFullscreen || isVideoActive) {
+                            if (playableTrack.isVideoSong || UiState.showVideoViewer || UiState.showVideoFullscreen || isVideoActive) {
                                 LyricsState.retimeCurrentLyricsIfPossible()
+                            }
+                            if (UiState.showVideoViewer || UiState.showVideoFullscreen || isVideoActive) {
                                 startVideo(force = true)
                             }
                         }
@@ -2467,10 +2472,12 @@ object PlayerState {
                     }
                     withContext(Dispatchers.Main) {
                         isVideoAvailable = true
-                        if (UiState.showVideoViewer || UiState.showVideoFullscreen || isVideoActive) {
+                        if (song.isVideoSong || UiState.showVideoViewer || UiState.showVideoFullscreen || isVideoActive) {
                             LyricsState.retimeCurrentLyricsIfPossible()
-                            val sameUrlPlaying = isVideoActive && (videoPlayer.currentUrl == resource.videoUrl)
-                            startVideo(force = (!wasVideoAvailable || resource.videoUrl != oldUrl) && !sameUrlPlaying)
+                            if (UiState.showVideoViewer || UiState.showVideoFullscreen || isVideoActive) {
+                                val sameUrlPlaying = isVideoActive && (videoPlayer.currentUrl == resource.videoUrl)
+                                startVideo(force = (!wasVideoAvailable || resource.videoUrl != oldUrl) && !sameUrlPlaying)
+                            }
                         }
                     }
                 } else {

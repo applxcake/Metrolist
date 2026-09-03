@@ -74,11 +74,11 @@ object LyricsState {
         if (currentMvId != null || currentPosMap != null) {
             return Pair(currentMvId ?: (if (song.isVideoSong) song.id else null), currentPosMap)
         }
-        if (PlayerState.mvResolutionFailedForSong == song.id) {
-            return Pair(null, null)
-        }
         if (song.isVideoSong) {
             return Pair(song.id, null)
+        }
+        if (PlayerState.mvResolutionFailedForSong == song.id) {
+            return Pair(null, null)
         }
         Logger.i("LyricsRetimer", "Resolving counterpart music video for songId=${song.id}")
         val resolved =
@@ -190,16 +190,17 @@ object LyricsState {
                     if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                     if (enriched != parsed) currentLyricsEntries = enriched
 
-                    // MV lyrics retiming: only retime when video player is actively enabled/open
+                    // MV lyrics retiming: only retime when video player is actively enabled/open, or if the played item is a music video
                     val isVideoContext =
-                        PlayerState.isVideoActive ||
+                        song.isVideoSong ||
+                            PlayerState.isVideoActive ||
                             UiState.showVideoViewer ||
                             UiState.showVideoFullscreen
 
                     Logger.i(
                         "LyricsRetimer",
                         "fetchLyrics loaded lyrics for songId=${song.id}: " +
-                            "isVideoContext=$isVideoContext (isVideoActive=${PlayerState.isVideoActive}, " +
+                            "isVideoContext=$isVideoContext (isVideoSong=${song.isVideoSong}, isVideoActive=${PlayerState.isVideoActive}, " +
                             "showVideoViewer=${UiState.showVideoViewer}, showVideoFullscreen=${UiState.showVideoFullscreen}), hasMlxDoc=${document != null}",
                     )
 
@@ -403,7 +404,7 @@ object LyricsState {
             currentLyrics ?: run {
                 return
             }
-        if (!PlayerState.isVideoActive && !UiState.showVideoViewer && !UiState.showVideoFullscreen) {
+        if (!song.isVideoSong && !PlayerState.isVideoActive && !UiState.showVideoViewer && !UiState.showVideoFullscreen) {
             return
         }
         if (mvLyricsRetimed) {
@@ -450,6 +451,7 @@ object LyricsState {
 
     fun restoreOriginalLyricsIfRetimed() {
         val song = PlayerState.currentTrack ?: return
+        if (song.isVideoSong) return
         val rawLyricsText = currentLyrics ?: return
         if (!mvLyricsRetimed) return
         val songId = song.id

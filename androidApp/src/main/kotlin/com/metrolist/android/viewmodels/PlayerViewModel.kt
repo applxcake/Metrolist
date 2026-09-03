@@ -348,6 +348,7 @@ class PlayerViewModel(
                                     ),
                             )
                     }
+                    retimeLyricsIfVideoModeActive(song.id)
                 } else {
                     // Pre-resolve music video counterpart so it's ready for toggleVideoMode
                     val result = musicVideoResolver.resolveMusicVideo(song)
@@ -908,11 +909,11 @@ class PlayerViewModel(
         if (!isCurrentLyricsRequest(songId, requestId)) return
         val currentSong = _uiState.value.currentSong ?: return
         val rawLyrics = _uiState.value.rawLyrics ?: return
-        val isVideoContext = _uiState.value.isVideoModeActive
+        val isVideoContext = _uiState.value.isVideoModeActive || currentSong.isVideoSong
 
         Timber.d(
             "[LyricsRetimer] Android retimeLyricsIfVideoModeActive: songId=$songId, isVideoContext=$isVideoContext, " +
-                "isVideoModeActive=${_uiState.value.isVideoModeActive}, " +
+                "isVideoModeActive=${_uiState.value.isVideoModeActive}, isVideoSong=${currentSong.isVideoSong}, " +
                 "alreadyRetimed=${_uiState.value.mvLyricsRetimed}",
         )
 
