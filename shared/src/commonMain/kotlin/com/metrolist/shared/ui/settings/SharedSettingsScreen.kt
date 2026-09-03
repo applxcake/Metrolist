@@ -130,6 +130,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
+import com.metrolist.shared.utils.formatPlaybackSpeed
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -1490,12 +1491,12 @@ fun rememberMetrolistSettingsRegistry(
                     id = "playbackSpeed",
                     title = stringResource(Res.string.playback_speed),
                     description = host.playbackSpeedDescription,
-                    valueLabel = stringResource(Res.string.playback_speed_value, playbackSpeed),
+                    valueLabel = stringResource(Res.string.playback_speed_value, formatPlaybackSpeed(playbackSpeed)),
                     value = playbackSpeed.coerceIn(0.5f, 2f),
                     range = 0.5f..2f,
                     steps = 29,
                     enabled = host.playbackSpeedEnabled,
-                    valueFormatter = { stringResource(Res.string.playback_speed_value, it) },
+                    valueFormatter = { stringResource(Res.string.playback_speed_value, formatPlaybackSpeed(it)) },
                 ) { value ->
                     val rounded = (value * 20).roundToInt() / 20f
                     settings.playbackSpeed = rounded

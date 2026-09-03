@@ -85,6 +85,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
 import com.metrolist.shared.ui.menu.MediaMenuHeaderAction
 import com.metrolist.shared.ui.theme.ComponentShapes
+import com.metrolist.shared.utils.formatPlaybackSpeed
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -606,7 +607,7 @@ private fun PlaybackSpeedPage(
     onSpeedChange: (Float) -> Unit,
     onBack: () -> Unit,
 ) {
-    val speedDescription = stringResource(R.string.playback_speed_value, speed)
+    val speedDescription = stringResource(R.string.playback_speed_value, formatPlaybackSpeed(speed))
     Column(
         modifier =
             Modifier

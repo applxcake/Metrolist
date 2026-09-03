@@ -945,7 +945,7 @@
     <string name="onboarding_step_of">Passaggio %1$d di %2$d</string>
     <string name="page_load_failed_with_error">Impossibile caricare la pagina: %1$s</string>
     <string name="play_track_by_artist">Riproduci %1$s di %2$s</string>
-    <string name="playback_speed_value">%1$.2f×</string>
+    <string name="playback_speed_value">%1$s×</string>
     <string name="queue_source_started_from">Avviato da %1$s</string>
     <string name="queued_song">In coda: %1$s</string>
     <string name="recognition_failed_with_code">Riconoscimento non riuscito (%1$d)</string>

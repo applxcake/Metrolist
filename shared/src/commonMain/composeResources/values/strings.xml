@@ -124,7 +124,7 @@
     <string name="bitrate">Bitrate</string>
     <string name="sample_rate">Sample rate</string>
     <string name="loudness">Loudness</string>
-    <string name="loudness_value">%1$.6f dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">Volume</string>
     <string name="file_size">File size</string>
     <string name="unknown">Unknown</string>
@@ -834,7 +834,7 @@
     <string name="playback_speed">Playback speed</string>
     <string name="playback_speed_action">Tempo &amp; pitch</string>
     <string name="playback_speed_description">Change the song’s tempo and pitch</string>
-    <string name="playback_speed_value">%1$.2f×</string>
+    <string name="playback_speed_value">%1$s×</string>
     <string name="share_lyrics">Share lyrics</string>
     <string name="equalizer">Equalizer</string>
     <string name="adjust_audio_equalizer">Adjust the audio equalizer</string>

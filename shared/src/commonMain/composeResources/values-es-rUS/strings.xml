@@ -1730,7 +1730,7 @@
     <string name="playback_speed">Velocidad de reproducción</string>
     <string name="playback_speed_action">Tempo y tono</string>
     <string name="playback_speed_description">Cambiar el tempo y el tono de la canción.</string>
-    <string name="playback_speed_value">%1$.2f×</string>
+    <string name="playback_speed_value">%1$s×</string>
     <string name="player_artwork_description">Ilustraciones animadas y de alta resolución.</string>
     <string name="player_background_style">Fondo</string>
     <string name="player_not_ready">El jugador no está listo</string>

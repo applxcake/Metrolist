@@ -1664,7 +1664,7 @@
     <string name="playback_speed">Vitesse de lecture</string>
     <string name="playback_speed_action">Tempo et pitch</string>
     <string name="playback_speed_description">Changer le tempo et la hauteur de la chanson</string>
-    <string name="playback_speed_value">%1$.2f×</string>
+    <string name="playback_speed_value">%1$s×</string>
     <string name="player_artwork_description">Illustrations animées et haute résolution</string>
     <string name="player_background_style">Arrière-plan</string>
     <string name="player_not_ready">Le joueur n’est pas prêt</string>

@@ -58,6 +58,7 @@ import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.utils.formatLoudness
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import org.koin.compose.koinInject
 import java.text.DecimalFormat
@@ -162,7 +163,7 @@ fun SongDetailsSheet(
                 (runtimeResource?.sampleRate ?: storedFormat?.sampleRate)?.takeIf { it > 0 }?.let {
                     add(stringResource(R.string.sample_rate) to "$it Hz")
                 }
-                loudnessDb?.let { add(stringResource(R.string.loudness) to stringResource(R.string.loudness_value, it)) }
+                loudnessDb?.let { add(stringResource(R.string.loudness) to stringResource(R.string.loudness_value, formatLoudness(it))) }
                 if (runtimeResource != null && volume != null) {
                     add(stringResource(R.string.volume) to "${(volume * 100).roundToInt().coerceIn(0, 100)}%")
                 }

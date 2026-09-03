@@ -1,7 +1,16 @@
 package com.metrolist.shared.utils
 
+import java.util.Locale
 import kotlin.math.absoluteValue
 import kotlin.math.roundToLong
+
+fun formatPlaybackSpeed(speed: Float): String = formatPlaybackSpeed(speed.toDouble())
+
+fun formatPlaybackSpeed(speed: Double): String = String.format(Locale.getDefault(), "%.2f", speed)
+
+fun formatLoudness(loudness: Float): String = formatLoudness(loudness.toDouble())
+
+fun formatLoudness(loudness: Double): String = String.format(Locale.getDefault(), "%.2f", loudness)
 
 fun formatFileSize(bytes: Long): String {
     if (bytes < 0) return "-${formatFileSize(-bytes)}"

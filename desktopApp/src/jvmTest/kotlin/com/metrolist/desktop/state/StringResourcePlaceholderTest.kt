@@ -1,5 +1,7 @@
 package com.metrolist.desktop.state
 
+import com.metrolist.shared.utils.formatLoudness
+import com.metrolist.shared.utils.formatPlaybackSpeed
 import org.w3c.dom.Element
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
@@ -8,6 +10,7 @@ import kotlin.test.assertTrue
 
 class StringResourcePlaceholderTest {
     private val specRegex = Regex("""%(\d+\$)?[-#+ 0,(<]*(\d+)?(\.\d+)?[a-zA-Z%]""")
+    private val validCmpSpecRegex = Regex("""^%\d+\$[ds]$""")
     private val brokenSpecRegex = Regex("""%[0-9]+(?![0-9$])""")
     private val unindexedSpecRegex = Regex("""%[a-zA-Z]""")
 
@@ -55,6 +58,15 @@ class StringResourcePlaceholderTest {
                 unindexed.isEmpty(),
                 "Base string '$name' has unindexed specifiers: $unindexed in '$text'",
             )
+            for (match in specRegex.findAll(text)) {
+                val spec = match.value
+                if (spec != "%%") {
+                    assertTrue(
+                        validCmpSpecRegex.matches(spec),
+                        "Base string '$name' has specifier '$spec' unsupported by Compose Multiplatform in '$text'",
+                    )
+                }
+            }
         }
 
         for ((name, items) in basePlurals) {
@@ -64,6 +76,15 @@ class StringResourcePlaceholderTest {
                     unindexed.isEmpty(),
                     "Base plural '$name' [$qty] has unindexed specifiers: $unindexed in '$text'",
                 )
+                for (match in specRegex.findAll(text)) {
+                    val spec = match.value
+                    if (spec != "%%") {
+                        assertTrue(
+                            validCmpSpecRegex.matches(spec),
+                            "Base plural '$name' [$qty] has specifier '$spec' unsupported by Compose Multiplatform in '$text'",
+                        )
+                    }
+                }
             }
         }
 
@@ -93,6 +114,16 @@ class StringResourcePlaceholderTest {
                     unindexed.isEmpty(),
                     "File ${file.path} string '$name' has unindexed specifiers: $unindexed in '$text'",
                 )
+
+                for (match in specRegex.findAll(text)) {
+                    val spec = match.value
+                    if (spec != "%%") {
+                        assertTrue(
+                            validCmpSpecRegex.matches(spec),
+                            "File ${file.path} string '$name' has specifier '$spec' unsupported by Compose Multiplatform in '$text'",
+                        )
+                    }
+                }
 
                 if (baseStrings.containsKey(name)) {
                     val baseText = baseStrings[name]!!
@@ -131,8 +162,75 @@ class StringResourcePlaceholderTest {
                         unindexed.isEmpty(),
                         "File ${file.path} plural '$name' [$qty] has unindexed specifiers: $unindexed in '$text'",
                     )
+
+                    for (match in specRegex.findAll(text)) {
+                        val spec = match.value
+                        if (spec != "%%") {
+                            assertTrue(
+                                validCmpSpecRegex.matches(spec),
+                                "File ${file.path} plural '$name' [$qty] has specifier '$spec' unsupported by Compose Multiplatform in '$text'",
+                            )
+                        }
+                    }
                 }
             }
         }
+    }
+
+    private fun getBaseString(name: String): String {
+        val rootDir = File(".").canonicalFile
+        val resourcesDir =
+            File(rootDir, "shared/src/commonMain/composeResources").takeIf { it.exists() }
+                ?: File(rootDir.parentFile, "shared/src/commonMain/composeResources")
+        val baseFile = File(resourcesDir, "values/strings.xml")
+        val factory = DocumentBuilderFactory.newInstance()
+        val builder = factory.newDocumentBuilder()
+        val baseDoc = builder.parse(baseFile)
+        val stringNodes = baseDoc.getElementsByTagName("string")
+        for (i in 0 until stringNodes.length) {
+            val el = stringNodes.item(i) as Element
+            if (el.getAttribute("name") == name) {
+                return el.textContent ?: ""
+            }
+        }
+        error("String '$name' not found in base strings.xml")
+    }
+
+    @Test
+    fun playbackSpeedValueFormatsCorrectly() {
+        val template = getBaseString("playback_speed_value")
+        val formattedSpeed = formatPlaybackSpeed(1.0f)
+        val cmpSpecRegex = Regex("""%(\d+)\$[ds]""")
+        val result =
+            cmpSpecRegex.replace(template) { match ->
+                if (match.groupValues[1] == "1") formattedSpeed else match.value
+            }
+        assertTrue(
+            !result.contains("%"),
+            "playback_speed_value should not contain literal '%' format placeholder, got: '$result'",
+        )
+        assertTrue(
+            result.endsWith("×"),
+            "playback_speed_value should end with '×', got: '$result'",
+        )
+    }
+
+    @Test
+    fun loudnessValueFormatsCorrectly() {
+        val template = getBaseString("loudness_value")
+        val formattedLoudness = formatLoudness(-7.5f)
+        val cmpSpecRegex = Regex("""%(\d+)\$[ds]""")
+        val result =
+            cmpSpecRegex.replace(template) { match ->
+                if (match.groupValues[1] == "1") formattedLoudness else match.value
+            }
+        assertTrue(
+            !result.contains("%"),
+            "loudness_value should not contain literal '%' format placeholder, got: '$result'",
+        )
+        assertTrue(
+            result.endsWith(" dB"),
+            "loudness_value should end with ' dB', got: '$result'",
+        )
     }
 }
