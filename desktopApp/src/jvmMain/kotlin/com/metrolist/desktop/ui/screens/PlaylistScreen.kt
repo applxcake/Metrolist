@@ -8,7 +8,6 @@ package com.metrolist.desktop.ui.screens
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -139,40 +137,31 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             isPlaying = PlayerState.isPlaying,
             suggestions = suggestions.takeIf { searchQuery.isBlank() }.orEmpty(),
             onArtistClick = { /* TODO */ },
+            searchQuery = searchQuery,
+            onSearchQueryChange = { searchQuery = it },
             orderControls = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!reorderMode) {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            placeholder = { Text(stringResource(Res.string.search_songs)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    PlaylistOrderControls(
-                        text = playlistOrderControlsText(),
-                        sort = sortMode,
-                        sortDirection = sortDirection,
-                        reorderMode = reorderMode,
-                        canReorder = playlistInfo.isUserCreatedPlaylist(),
-                        onSortChange = {
-                            sortMode = it
-                            Settings.shared.playlistSongSort = it
-                        },
-                        onSortDirectionChange = {
-                            sortDirection = it
-                            Settings.shared.playlistSongSortDirection = it
-                        },
-                        onReorderModeChange = {
-                            selectionMode = false
-                            selectedKeys = emptySet()
-                            searchQuery = ""
-                            reorderMode = it
-                        },
-                        modifier = Modifier.padding(bottom = 8.dp),
-                    )
-                }
+                PlaylistOrderControls(
+                    text = playlistOrderControlsText(),
+                    sort = sortMode,
+                    sortDirection = sortDirection,
+                    reorderMode = reorderMode,
+                    canReorder = playlistInfo.isUserCreatedPlaylist(),
+                    onSortChange = {
+                        sortMode = it
+                        Settings.shared.playlistSongSort = it
+                    },
+                    onSortDirectionChange = {
+                        sortDirection = it
+                        Settings.shared.playlistSongSortDirection = it
+                    },
+                    onReorderModeChange = {
+                        selectionMode = false
+                        selectedKeys = emptySet()
+                        searchQuery = ""
+                        reorderMode = it
+                    },
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
             },
             selectionControls = {
                 if (selectionMode) {

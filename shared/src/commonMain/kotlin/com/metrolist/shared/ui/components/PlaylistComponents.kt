@@ -52,6 +52,11 @@ fun PlaylistHeader(
     isMedium: Boolean = false,
     isFavorite: Boolean = false,
     onFavorite: (() -> Unit)? = null,
+    isSearchOpen: Boolean = false,
+    onToggleSearch: () -> Unit = {},
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {},
+    isSearchAvailable: Boolean = true,
 ) {
     when {
         isWide -> {
@@ -65,6 +70,11 @@ fun PlaylistHeader(
                 fallbackIcon = fallbackIcon,
                 isFavorite = isFavorite,
                 onFavorite = onFavorite,
+                isSearchOpen = isSearchOpen,
+                onToggleSearch = onToggleSearch,
+                searchQuery = searchQuery,
+                onSearchQueryChange = onSearchQueryChange,
+                isSearchAvailable = isSearchAvailable,
             )
         }
 
@@ -79,6 +89,11 @@ fun PlaylistHeader(
                 fallbackIcon = fallbackIcon,
                 isFavorite = isFavorite,
                 onFavorite = onFavorite,
+                isSearchOpen = isSearchOpen,
+                onToggleSearch = onToggleSearch,
+                searchQuery = searchQuery,
+                onSearchQueryChange = onSearchQueryChange,
+                isSearchAvailable = isSearchAvailable,
             )
         }
 
@@ -92,6 +107,11 @@ fun PlaylistHeader(
                 fallbackIcon = fallbackIcon,
                 isFavorite = isFavorite,
                 onFavorite = onFavorite,
+                isSearchOpen = isSearchOpen,
+                onToggleSearch = onToggleSearch,
+                searchQuery = searchQuery,
+                onSearchQueryChange = onSearchQueryChange,
+                isSearchAvailable = isSearchAvailable,
             )
         }
     }
@@ -109,6 +129,11 @@ fun PlaylistHeaderMedium(
     isFavorite: Boolean,
     onFavorite: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    isSearchOpen: Boolean = false,
+    onToggleSearch: () -> Unit = {},
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {},
+    isSearchAvailable: Boolean = true,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
@@ -172,7 +197,7 @@ fun PlaylistHeaderMedium(
 
             Spacer(Modifier.height(8.dp))
 
-            PlaylistActions(
+            MediaHeaderActions(
                 onPlayAll = onPlayAll,
                 onShuffle = onShuffle,
                 playLabel = playLabel,
@@ -181,6 +206,11 @@ fun PlaylistHeaderMedium(
                 wrapContent = true,
                 isFavorite = isFavorite,
                 onFavorite = onFavorite,
+                isSearchOpen = isSearchOpen,
+                onToggleSearch = onToggleSearch,
+                searchQuery = searchQuery,
+                onSearchQueryChange = onSearchQueryChange,
+                isSearchAvailable = isSearchAvailable,
             )
         }
     }
@@ -196,6 +226,11 @@ private fun PlaylistHeaderCompact(
     fallbackIcon: ImageVector?,
     isFavorite: Boolean,
     onFavorite: (() -> Unit)?,
+    isSearchOpen: Boolean = false,
+    onToggleSearch: () -> Unit = {},
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {},
+    isSearchAvailable: Boolean = true,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 8.dp),
@@ -235,13 +270,18 @@ private fun PlaylistHeaderCompact(
 
         Spacer(Modifier.height(16.dp))
 
-        PlaylistActions(
+        MediaHeaderActions(
             onPlayAll = onPlayAll,
             onShuffle = onShuffle,
             playLabel = playLabel,
             shuffleLabel = shuffleLabel,
             isFavorite = isFavorite,
             onFavorite = onFavorite,
+            isSearchOpen = isSearchOpen,
+            onToggleSearch = onToggleSearch,
+            searchQuery = searchQuery,
+            onSearchQueryChange = onSearchQueryChange,
+            isSearchAvailable = isSearchAvailable,
         )
     }
 }
@@ -257,6 +297,11 @@ private fun PlaylistHeaderWide(
     fallbackIcon: ImageVector?,
     isFavorite: Boolean,
     onFavorite: (() -> Unit)?,
+    isSearchOpen: Boolean = false,
+    onToggleSearch: () -> Unit = {},
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {},
+    isSearchAvailable: Boolean = true,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -317,96 +362,18 @@ private fun PlaylistHeaderWide(
 
         Spacer(Modifier.height(32.dp))
 
-        PlaylistActions(
+        MediaHeaderActions(
             onPlayAll = onPlayAll,
             onShuffle = onShuffle,
             playLabel = playLabel,
             shuffleLabel = shuffleLabel,
             isFavorite = isFavorite,
             onFavorite = onFavorite,
+            isSearchOpen = isSearchOpen,
+            onToggleSearch = onToggleSearch,
+            searchQuery = searchQuery,
+            onSearchQueryChange = onSearchQueryChange,
+            isSearchAvailable = isSearchAvailable,
         )
-    }
-}
-
-@Composable
-private fun PlaylistActions(
-    onPlayAll: () -> Unit,
-    onShuffle: () -> Unit,
-    playLabel: String,
-    shuffleLabel: String,
-    buttonHeight: Dp = 48.dp,
-    wrapContent: Boolean = false,
-    isFavorite: Boolean,
-    onFavorite: (() -> Unit)?,
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val playModifier =
-            when {
-                wrapContent -> Modifier.height(buttonHeight)
-                else -> Modifier.weight(1f).heightIn(min = buttonHeight)
-            }
-        val shuffleModifier =
-            when {
-                wrapContent -> Modifier.height(buttonHeight)
-                else -> Modifier.weight(1f).heightIn(min = buttonHeight)
-            }
-
-        Button(
-            onClick = onPlayAll,
-            modifier = playModifier,
-            shape = RoundedCornerShape(100.dp),
-            contentPadding = PaddingValues(horizontal = if (buttonHeight < 44.dp) 16.dp else 24.dp),
-            colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-        ) {
-            Icon(MetrolistIcons.Rounded.PlayArrow, null, modifier = Modifier.size(if (buttonHeight < 44.dp) 20.dp else 24.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                playLabel,
-                style = if (buttonHeight < 44.dp) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        FilledTonalButton(
-            onClick = onShuffle,
-            modifier = shuffleModifier,
-            shape = RoundedCornerShape(100.dp),
-            contentPadding = PaddingValues(horizontal = if (buttonHeight < 44.dp) 16.dp else 24.dp),
-            colors =
-                ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                ),
-        ) {
-            Icon(MetrolistIcons.Default.Shuffle, null, modifier = Modifier.size(if (buttonHeight < 44.dp) 18.dp else 20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                shuffleLabel,
-                style = if (buttonHeight < 44.dp) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        if (onFavorite != null) {
-            FilledTonalIconButton(
-                onClick = onFavorite,
-                modifier = Modifier.size(buttonHeight),
-            ) {
-                Icon(
-                    if (isFavorite) MetrolistIcons.Filled.Favorite else MetrolistIcons.Default.FavoriteBorder,
-                    contentDescription = null,
-                )
-            }
-        }
     }
 }

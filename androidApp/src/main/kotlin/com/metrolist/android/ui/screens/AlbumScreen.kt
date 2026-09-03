@@ -56,6 +56,7 @@ import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.utils.shouldReduceVisualEffects
 import com.metrolist.android.viewmodels.AlbumViewModel
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
@@ -93,6 +94,11 @@ fun AlbumScreen(
     val albumPage by viewModel.albumPage
     val albumInfo = albumPage?.album
     val songs = albumPage?.songs ?: emptyList()
+    var searchQuery by remember(albumId) { mutableStateOf("") }
+    val displayedSongs =
+        remember(songs, searchQuery) {
+            songs.filterForPlaylistSearch(searchQuery)
+        }
     val isLoading by viewModel.isLoading
     val error by viewModel.errorMessage
     val isFavorite by viewModel.isFavorite.collectAsState()
@@ -225,18 +231,28 @@ fun AlbumScreen(
                     albumInfo?.let { info ->
                         AlbumContent(
                             album = info,
-                            songs = songs,
+                            songs = displayedSongs,
+                            searchQuery = searchQuery,
+                            onSearchQueryChange = { searchQuery = it },
                             text = albumContentText(),
                             isFavorite = isFavorite,
-                            onPlayAll = { playQueue(songs, 0) },
-                            onShuffle = { playQueue(songs.shuffled(), 0) },
+                            onPlayAll = {
+                                if (displayedSongs.isNotEmpty()) {
+                                    playQueue(displayedSongs, 0)
+                                }
+                            },
+                            onShuffle = {
+                                if (displayedSongs.isNotEmpty()) {
+                                    playQueue(displayedSongs.shuffled(), 0)
+                                }
+                            },
                             onFavorite = { viewModel.toggleFavorite(info, songs) },
                             onArtistClick = onArtistClick,
                             onTrackClick = { song, index ->
                                 if (song.id == currentSong?.id) {
                                     playerConnection?.togglePlayPause()
                                 } else {
-                                    playQueue(songs, index)
+                                    playQueue(displayedSongs, index)
                                 }
                             },
                             onTrackMenuClick = { selectedMenuSong = it },
@@ -247,11 +263,10 @@ fun AlbumScreen(
                             otherVersions = albumPage?.otherVersions.orEmpty(),
                             onAlbumClick = onAlbumClick,
                             contentPadding =
-                                androidx.compose.foundation.layout
-                                    .PaddingValues(
-                                        top = paddingValues.calculateTopPadding() + 16.dp,
-                                        bottom = miniPlayerInset + 16.dp,
-                                    ),
+                                PaddingValues(
+                                    top = paddingValues.calculateTopPadding() + 16.dp,
+                                    bottom = miniPlayerInset + 16.dp,
+                                ),
                             trackContainer = { song, content ->
                                 SwipeGestureHandler(
                                     onSwipeLeft = { playerConnection?.addToQueue(song) },

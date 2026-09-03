@@ -54,6 +54,11 @@ fun AlbumHeader(
     showMoreLabel: String,
     showLessLabel: String,
     isMedium: Boolean = false,
+    isSearchOpen: Boolean = false,
+    onToggleSearch: () -> Unit = {},
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {},
+    isSearchAvailable: Boolean = true,
 ) {
     when {
         isWide -> {
@@ -70,6 +75,11 @@ fun AlbumHeader(
                 description = description,
                 showMoreLabel = showMoreLabel,
                 showLessLabel = showLessLabel,
+                isSearchOpen = isSearchOpen,
+                onToggleSearch = onToggleSearch,
+                searchQuery = searchQuery,
+                onSearchQueryChange = onSearchQueryChange,
+                isSearchAvailable = isSearchAvailable,
             )
         }
 
@@ -87,6 +97,11 @@ fun AlbumHeader(
                 description = description,
                 showMoreLabel = showMoreLabel,
                 showLessLabel = showLessLabel,
+                isSearchOpen = isSearchOpen,
+                onToggleSearch = onToggleSearch,
+                searchQuery = searchQuery,
+                onSearchQueryChange = onSearchQueryChange,
+                isSearchAvailable = isSearchAvailable,
             )
         }
 
@@ -104,6 +119,11 @@ fun AlbumHeader(
                 description = description,
                 showMoreLabel = showMoreLabel,
                 showLessLabel = showLessLabel,
+                isSearchOpen = isSearchOpen,
+                onToggleSearch = onToggleSearch,
+                searchQuery = searchQuery,
+                onSearchQueryChange = onSearchQueryChange,
+                isSearchAvailable = isSearchAvailable,
             )
         }
     }
@@ -124,6 +144,11 @@ fun AlbumHeaderMedium(
     showMoreLabel: String,
     showLessLabel: String,
     modifier: Modifier = Modifier,
+    isSearchOpen: Boolean = false,
+    onToggleSearch: () -> Unit = {},
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {},
+    isSearchAvailable: Boolean = true,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
@@ -150,6 +175,11 @@ fun AlbumHeaderMedium(
             showLessLabel = showLessLabel,
             modifier = Modifier.weight(1f),
             buttonHeight = 40.dp,
+            isSearchOpen = isSearchOpen,
+            onToggleSearch = onToggleSearch,
+            searchQuery = searchQuery,
+            onSearchQueryChange = onSearchQueryChange,
+            isSearchAvailable = isSearchAvailable,
         )
     }
 }
@@ -168,6 +198,11 @@ private fun AlbumHeaderCompact(
     description: String?,
     showMoreLabel: String,
     showLessLabel: String,
+    isSearchOpen: Boolean = false,
+    onToggleSearch: () -> Unit = {},
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {},
+    isSearchAvailable: Boolean = true,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -195,6 +230,11 @@ private fun AlbumHeaderCompact(
             showMoreLabel = showMoreLabel,
             showLessLabel = showLessLabel,
             modifier = Modifier.fillMaxWidth(),
+            isSearchOpen = isSearchOpen,
+            onToggleSearch = onToggleSearch,
+            searchQuery = searchQuery,
+            onSearchQueryChange = onSearchQueryChange,
+            isSearchAvailable = isSearchAvailable,
         )
     }
 }
@@ -213,6 +253,11 @@ private fun AlbumHeaderWide(
     description: String?,
     showMoreLabel: String,
     showLessLabel: String,
+    isSearchOpen: Boolean = false,
+    onToggleSearch: () -> Unit = {},
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {},
+    isSearchAvailable: Boolean = true,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         AsyncImage(
@@ -235,6 +280,11 @@ private fun AlbumHeaderWide(
             showMoreLabel = showMoreLabel,
             showLessLabel = showLessLabel,
             modifier = Modifier.fillMaxWidth(),
+            isSearchOpen = isSearchOpen,
+            onToggleSearch = onToggleSearch,
+            searchQuery = searchQuery,
+            onSearchQueryChange = onSearchQueryChange,
+            isSearchAvailable = isSearchAvailable,
         )
     }
 }
@@ -255,6 +305,11 @@ private fun AlbumInfoCard(
     showLessLabel: String,
     modifier: Modifier,
     buttonHeight: Dp = 48.dp,
+    isSearchOpen: Boolean = false,
+    onToggleSearch: () -> Unit = {},
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {},
+    isSearchAvailable: Boolean = true,
 ) {
     Surface(
         modifier = modifier,
@@ -312,7 +367,7 @@ private fun AlbumInfoCard(
             }
 
             Spacer(Modifier.height(16.dp))
-            AlbumActions(
+            MediaHeaderActions(
                 onPlayAll = onPlayAll,
                 onShuffle = onShuffle,
                 onFavorite = onFavorite,
@@ -320,53 +375,11 @@ private fun AlbumInfoCard(
                 playLabel = playLabel,
                 shuffleLabel = shuffleLabel,
                 buttonHeight = buttonHeight,
-            )
-        }
-    }
-}
-
-@Composable
-private fun AlbumActions(
-    onPlayAll: () -> Unit,
-    onShuffle: () -> Unit,
-    onFavorite: () -> Unit,
-    isFavorite: Boolean,
-    playLabel: String,
-    shuffleLabel: String,
-    buttonHeight: Dp = 48.dp,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Button(
-            onClick = onPlayAll,
-            modifier = Modifier.weight(1f).height(buttonHeight),
-            contentPadding = PaddingValues(horizontal = 12.dp),
-        ) {
-            Icon(MetrolistIcons.Rounded.PlayArrow, null)
-            Spacer(Modifier.width(8.dp))
-            Text(playLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-
-        FilledTonalButton(
-            onClick = onShuffle,
-            modifier = Modifier.weight(1f).height(buttonHeight),
-            contentPadding = PaddingValues(horizontal = 12.dp),
-        ) {
-            Icon(MetrolistIcons.Default.Shuffle, null)
-            Spacer(Modifier.width(8.dp))
-            Text(shuffleLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-
-        FilledTonalIconButton(
-            onClick = onFavorite,
-            modifier = Modifier.size(buttonHeight),
-        ) {
-            Icon(
-                if (isFavorite) MetrolistIcons.Filled.Favorite else MetrolistIcons.Default.FavoriteBorder,
-                null,
+                isSearchOpen = isSearchOpen,
+                onToggleSearch = onToggleSearch,
+                searchQuery = searchQuery,
+                onSearchQueryChange = onSearchQueryChange,
+                isSearchAvailable = isSearchAvailable,
             )
         }
     }

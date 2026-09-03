@@ -86,6 +86,8 @@ fun List<SongItem>.filterForPlaylistSearch(query: String): List<SongItem> {
     }
 }
 
+fun List<SongItem>.filterForSearch(query: String): List<SongItem> = filterForPlaylistSearch(query)
+
 fun SongItem.playlistOccurrenceKey(fallbackIndex: Int): String = playlistSetVideoId ?: "$id@$fallbackIndex"
 
 fun SongItem.playlistLazyItemKey(index: Int): String = "${playlistSetVideoId ?: id}@$index"

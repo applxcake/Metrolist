@@ -57,6 +57,7 @@ import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.songs
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -87,23 +88,30 @@ fun AlbumScreen(
     val isFavorite = AlbumLikeState.isAlbumLiked(album.id)
     val songMenu = rememberCursorContextMenuState()
     var menuSong by remember { mutableStateOf<SongItem?>(null) }
+    var searchQuery by remember(album.id) { mutableStateOf("") }
+    val displayedSongs =
+        remember(songs, searchQuery) {
+            songs.filterForPlaylistSearch(searchQuery)
+        }
 
     Box(Modifier.fillMaxSize().cursorContextMenu(songMenu, openOnSecondaryClick = false)) {
         AlbumContent(
             album = album,
-            songs = songs,
+            songs = displayedSongs,
+            searchQuery = searchQuery,
+            onSearchQueryChange = { searchQuery = it },
             text = albumContentText(),
             isFavorite = isFavorite,
-            onPlayAll = { if (songs.isNotEmpty()) PlayerState.playTrack(songs[0], songs) },
+            onPlayAll = { if (displayedSongs.isNotEmpty()) PlayerState.playTrack(displayedSongs[0], displayedSongs) },
             onShuffle = {
-                if (songs.isNotEmpty()) {
-                    val shuffled = songs.shuffled()
+                if (displayedSongs.isNotEmpty()) {
+                    val shuffled = displayedSongs.shuffled()
                     PlayerState.playTrack(shuffled[0], shuffled)
                 }
             },
             onFavorite = { AlbumLikeState.toggleAlbumLike(album, songs) },
             onArtistClick = { ArtistState.fetchArtistData(it) },
-            onTrackClick = { song, _ -> PlayerState.playTrack(song, songs) },
+            onTrackClick = { song, _ -> PlayerState.playTrack(song, displayedSongs) },
             onTrackMenuClick = {
                 menuSong = it
                 songMenu.open()

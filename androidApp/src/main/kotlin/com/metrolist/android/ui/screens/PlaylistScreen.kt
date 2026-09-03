@@ -1,6 +1,6 @@
 @file:OptIn(
     ExperimentalMaterial3Api::class,
-    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalMaterial3ExpressiveApi::class,
 )
 
 package com.metrolist.android.ui.screens
@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -159,7 +160,6 @@ fun PlaylistScreen(
     var editName by remember(playlistInfo?.title) { mutableStateOf(playlistInfo?.title.orEmpty()) }
     var editDescription by remember(playlistInfo?.description) { mutableStateOf(playlistInfo?.description.orEmpty()) }
     var reorderMode by remember(playlistInfo?.id) { mutableStateOf(false) }
-    var searchMode by remember(playlistInfo?.id) { mutableStateOf(false) }
     var searchQuery by remember(playlistInfo?.id) { mutableStateOf("") }
     var sortType by remember { mutableStateOf(Settings.shared.playlistSongSort) }
     var sortDirection by remember { mutableStateOf(Settings.shared.playlistSongSortDirection) }
@@ -181,7 +181,7 @@ fun PlaylistScreen(
     val selectedSongs = displayedSongs.filter { occurrenceKey(it) in selectedSongKeys }
     val suggestionsTitle = stringResource(R.string.suggestions)
 
-    androidx.compose.runtime.LaunchedEffect(songs, imageLoader, context) {
+    LaunchedEffect(songs, imageLoader, context) {
         snapshotFlow {
             val displayedKeys = displayedSongs.map(::lazyItemKey)
             val lastVisibleSongIndex =
@@ -267,15 +267,7 @@ fun PlaylistScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    if (searchMode) {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            placeholder = { Text(stringResource(R.string.search_songs)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 56.dp),
-                        )
-                    } else if (scrollBehavior.state.overlappedFraction > 0.5f) {
+                    if (scrollBehavior.state.overlappedFraction > 0.5f) {
                         Text(
                             text = playlistInfo?.title ?: "",
                             maxLines = 1,
@@ -302,29 +294,6 @@ fun PlaylistScreen(
                     }
                 },
                 actions = {
-                    if (!reorderMode) {
-                        FilledTonalIconButton(
-                            onClick = {
-                                searchMode = !searchMode
-                                if (!searchMode) searchQuery = ""
-                            },
-                            colors =
-                                IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor =
-                                        if (scrollBehavior.state.overlappedFraction > 0.5f || searchMode) {
-                                            Color.Transparent
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f)
-                                        },
-                                ),
-                        ) {
-                            Icon(
-                                if (searchMode) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
-                                contentDescription =
-                                    stringResource(if (searchMode) R.string.clear_search else R.string.search_songs),
-                            )
-                        }
-                    }
                     FilledTonalIconButton(
                         onClick = { showMenu = true },
                         colors =
@@ -396,6 +365,8 @@ fun PlaylistScreen(
                 currentSongId = currentSong?.id,
                 isPlaying = isPlaying,
                 suggestions = suggestions.takeIf { searchQuery.isBlank() }.orEmpty(),
+                searchQuery = searchQuery,
+                onSearchQueryChange = { searchQuery = it },
                 reorderMode = reorderMode,
                 onArtistClick = onArtistClick,
                 onReorder = viewModel::moveSong,
@@ -438,7 +409,6 @@ fun PlaylistScreen(
                         onReorderModeChange = {
                             selectionMode = false
                             selectedSongKeys = emptySet()
-                            searchMode = false
                             searchQuery = ""
                             reorderMode = it
                         },

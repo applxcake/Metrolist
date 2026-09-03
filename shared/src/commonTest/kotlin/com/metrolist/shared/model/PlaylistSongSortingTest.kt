@@ -38,6 +38,10 @@ class PlaylistSongSortingTest {
         assertEquals(listOf("2"), songs.filterForPlaylistSearch("beta").map { it.id })
         assertEquals(listOf("1"), songs.filterForPlaylistSearch("first").map { it.id })
         assertEquals(songs, songs.filterForPlaylistSearch("  "))
+        assertEquals(listOf("3"), songs.filterForSearch("other").map { it.id })
+        assertEquals(listOf("2"), songs.filterForSearch("beta").map { it.id })
+        assertEquals(listOf("1"), songs.filterForSearch("first").map { it.id })
+        assertEquals(songs, songs.filterForSearch("  "))
     }
 
     @Test
