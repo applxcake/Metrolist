@@ -1349,7 +1349,11 @@ object PlayerState {
                         }
                     }
                     LyricsState.clearLyrics()
-                    if (UiState.showLyricsDrawer || (UiState.showVideoFullscreen && UiState.showVideoFullscreenLyrics) || isSubtitleActive) {
+                    val shouldFetchLyrics =
+                        UiState.showLyricsDrawer ||
+                            (UiState.showVideoFullscreen && UiState.showVideoFullscreenLyrics) ||
+                            isSubtitleActive
+                    if (shouldFetchLyrics) {
                         LyricsState.fetchLyrics(song)
                     }
                     if (song.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") {

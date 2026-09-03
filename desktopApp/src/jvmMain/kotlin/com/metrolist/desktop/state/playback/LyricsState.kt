@@ -199,9 +199,10 @@ object LyricsState {
 
                     Logger.i(
                         "LyricsRetimer",
-                        "fetchLyrics loaded lyrics for songId=${song.id}: " +
-                            "isVideoContext=$isVideoContext (isVideoSong=${song.isVideoSong}, isVideoActive=${PlayerState.isVideoActive}, " +
-                            "showVideoViewer=${UiState.showVideoViewer}, showVideoFullscreen=${UiState.showVideoFullscreen}), hasMlxDoc=${document != null}",
+                        "fetchLyrics loaded lyrics for songId=${song.id}: isVideoContext=$isVideoContext " +
+                            "(isVideoSong=${song.isVideoSong}, isVideoActive=${PlayerState.isVideoActive}, " +
+                            "showVideoViewer=${UiState.showVideoViewer}, showVideoFullscreen=${UiState.showVideoFullscreen}), " +
+                            "hasMlxDoc=${document != null}",
                     )
 
                     if (isVideoContext && document != null) {
