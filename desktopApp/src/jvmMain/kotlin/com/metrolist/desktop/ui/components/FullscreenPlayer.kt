@@ -113,11 +113,16 @@ fun FullscreenPlayerView(
         if (PlayerState.isExpanded) fullscreenFocusRequester.requestFocus()
     }
 
+    val colorScheme = MaterialTheme.colorScheme
+    val isSolid = playerBackgroundStyle == PlayerBackgroundStyle.SOLID
+    val baseBackgroundColor = if (isSolid) colorScheme.surfaceContainer else Color.Black
+    val iconTint = if (isSolid) colorScheme.onSurface.copy(alpha = 0.8f) else Color.White.copy(alpha = 0.8f)
+
     Box(
         modifier =
             Modifier
                 .fillMaxSize()
-                .background(Color.Black)
+                .background(baseBackgroundColor)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -172,7 +177,7 @@ fun FullscreenPlayerView(
                         Icon(
                             imageVector = MetrolistIcons.Default.Close,
                             contentDescription = stringResource(Res.string.close_fullscreen_player),
-                            tint = Color.White.copy(alpha = 0.8f),
+                            tint = iconTint,
                             modifier = Modifier.size(24.dp),
                         )
                     }
@@ -194,7 +199,7 @@ fun FullscreenPlayerView(
                         Icon(
                             imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(Res.string.exit_expanded_mode),
-                            tint = Color.White.copy(alpha = 0.8f),
+                            tint = iconTint,
                             modifier = Modifier.size(24.dp),
                         )
                     }
@@ -262,12 +267,14 @@ fun FullscreenPlayerView(
                 }
 
                 PlayerBackgroundStyle.SOLID -> {
-                    content()
-                    if (!OsUtil.isWindows) {
-                        if (PlayerState.isFullscreen) {
-                            closeButton()
-                        } else {
-                            backButton()
+                    Box(modifier = Modifier.fillMaxSize().background(colorScheme.surfaceContainer)) {
+                        content()
+                        if (!OsUtil.isWindows) {
+                            if (PlayerState.isFullscreen) {
+                                closeButton()
+                            } else {
+                                backButton()
+                            }
                         }
                     }
                 }

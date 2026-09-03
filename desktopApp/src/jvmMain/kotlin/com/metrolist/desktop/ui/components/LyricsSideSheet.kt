@@ -1,6 +1,7 @@
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -84,6 +85,31 @@ fun LyricsDrawer(
         label = "lyricsCornerStart",
     )
 
+    val isImmersiveBg = Settings.shared.playerBackgroundStyle != PlayerBackgroundStyle.SOLID
+
+    val textBackgroundColor by animateColorAsState(
+        targetValue =
+            when (Settings.shared.playerBackgroundStyle) {
+                PlayerBackgroundStyle.BLURRED_ARTWORK,
+                PlayerBackgroundStyle.GRADIENT,
+                PlayerBackgroundStyle.ANIMATED_GRADIENT,
+                PlayerBackgroundStyle.LIQUID,
+                -> Color.White
+
+                PlayerBackgroundStyle.SOLID -> colorScheme.onSurface
+            },
+        label = "TextBackgroundColor",
+    )
+
+    val headerBg =
+        if (isImmersiveBg) {
+            Color.White.copy(alpha = 0.14f)
+        } else {
+            colorScheme.surfaceContainerHigh
+        }
+    val headerTextColor = if (isImmersiveBg) Color.White else colorScheme.onSurface
+    val headerIconTint = if (isImmersiveBg) Color.White.copy(alpha = 0.85f) else colorScheme.onSurfaceVariant
+
     AnimatedVisibility(
         visible = drawerOpen,
         modifier = modifier.fillMaxHeight(),
@@ -104,16 +130,16 @@ fun LyricsDrawer(
                     .width(animatedDrawerWidth)
                     .fillMaxHeight(),
             shape = RoundedCornerShape(topStart = animatedLyricsCornerStart, bottomStart = animatedLyricsCornerStart),
-            color = colorScheme.surfaceContainerLowest,
+            color = if (isImmersiveBg) Color.Black else colorScheme.surfaceContainer,
             tonalElevation = 2.dp,
         ) {
             val drawerContent = @Composable {
                 Column(modifier = Modifier.fillMaxSize()) {
                     var showLyricsMenu by remember { mutableStateOf(false) }
                     Surface(
-                        color = colorScheme.surfaceContainer,
+                        color = headerBg,
                         shape = RoundedCornerShape(16.dp),
-                        tonalElevation = 2.dp,
+                        tonalElevation = if (isImmersiveBg) 0.dp else 2.dp,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
                     ) {
                         Row(
@@ -125,7 +151,7 @@ fun LyricsDrawer(
                                 stringResource(Res.string.lyrics),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = colorScheme.onSurface,
+                                color = headerTextColor,
                                 modifier = Modifier.weight(1f),
                             )
                             Row(
@@ -141,7 +167,7 @@ fun LyricsDrawer(
                                             MetrolistIcons.Outlined.MoreVert,
                                             contentDescription = stringResource(Res.string.lyrics_menu),
                                             modifier = Modifier.size(20.dp),
-                                            tint = colorScheme.onSurfaceVariant,
+                                            tint = headerIconTint,
                                         )
                                     }
                                     LyricsActionsMenuCard(
@@ -161,7 +187,7 @@ fun LyricsDrawer(
                                         MetrolistIcons.Default.Close,
                                         contentDescription = stringResource(Res.string.close),
                                         modifier = Modifier.size(20.dp),
-                                        tint = colorScheme.onSurfaceVariant,
+                                        tint = headerIconTint,
                                     )
                                 }
                             }
@@ -213,7 +239,7 @@ fun LyricsDrawer(
                                     selectedIndices.add(idx)
                                 }
                             },
-                            textColor = if (Settings.shared.getCurrentThemeIsDark()) Color.White else Color.Black,
+                            textColor = textBackgroundColor,
                         )
                         if (showLyricsMenu) {
                             Box(
@@ -271,7 +297,9 @@ fun LyricsDrawer(
                     }
 
                     PlayerBackgroundStyle.SOLID -> {
-                        drawerContent()
+                        Box(modifier = Modifier.fillMaxSize().background(colorScheme.surfaceContainer)) {
+                            drawerContent()
+                        }
                     }
                 }
             }

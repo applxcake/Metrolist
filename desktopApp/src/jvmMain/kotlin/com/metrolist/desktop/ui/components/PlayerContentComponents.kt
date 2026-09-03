@@ -1,5 +1,6 @@
 package com.metrolist.desktop.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +61,7 @@ import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.previewAspectRatio
+import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
@@ -159,6 +161,12 @@ fun PlayerCoreContent(
 
             Spacer(Modifier.height(20.dp))
 
+            val isSolid = Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.SOLID
+            val textBackgroundColor by animateColorAsState(
+                targetValue = if (isSolid) MaterialTheme.colorScheme.onSurface else Color.White,
+                label = "PlayerContentTextColor",
+            )
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -170,7 +178,7 @@ fun PlayerCoreContent(
                         currentTrack?.title ?: stringResource(Res.string.not_playing),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        color = textBackgroundColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier =
@@ -184,7 +192,7 @@ fun PlayerCoreContent(
                     Text(
                         currentTrack?.artists?.joinToString { it.name } ?: "",
                         style = MaterialTheme.typography.titleMedium,
-                        color = Color.White.copy(alpha = 0.8f),
+                        color = textBackgroundColor.copy(alpha = 0.8f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier =
@@ -214,6 +222,7 @@ fun PlayerCoreContent(
 
             ActiveLyricsLine(
                 modifier = Modifier.fillMaxWidth(),
+                textColor = textBackgroundColor,
                 compact = true,
             )
 
@@ -389,6 +398,12 @@ fun PlayerProgressSection() {
 
     val displayPosition = if (isDragging || pendingSeekTargetMs != null) (sliderValue * duration).toLong() else smoothPosition
 
+    val isSolid = Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.SOLID
+    val textSecondaryColor by animateColorAsState(
+        targetValue = if (isSolid) MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.7f),
+        label = "PlayerProgressDurationColor",
+    )
+
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -397,7 +412,7 @@ fun PlayerProgressSection() {
         Text(
             text = formatDuration(displayPosition),
             style = MaterialTheme.typography.bodySmall,
-            color = Color.White.copy(alpha = 0.7f),
+            color = textSecondaryColor,
         )
 
         PlayerSlider(
@@ -440,7 +455,7 @@ fun PlayerProgressSection() {
         Text(
             text = formatDuration(duration),
             style = MaterialTheme.typography.bodySmall,
-            color = Color.White.copy(alpha = 0.7f),
+            color = textSecondaryColor,
         )
     }
 }

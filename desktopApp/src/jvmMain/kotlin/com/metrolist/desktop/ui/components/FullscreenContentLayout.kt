@@ -1,6 +1,7 @@
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -63,6 +64,7 @@ import com.metrolist.shared.generated.resources.lyrics_provided_by
 import com.metrolist.shared.generated.resources.no_lyrics_for_this_track
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.repository.isLocalLyricsProvider
+import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
@@ -231,6 +233,12 @@ private fun LyricsSection() {
     var isSelectionMode by remember { mutableStateOf(false) }
     val selectedIndices = remember { mutableStateListOf<Int>() }
 
+    val isSolid = Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.SOLID
+    val lyricsTextColor by animateColorAsState(
+        targetValue = if (isSolid) colorScheme.onSurface else Color.White,
+        label = "LyricsSectionTextColor",
+    )
+
     val lyricsProvidedByFmt = stringResource(Res.string.lyrics_provided_by)
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -267,6 +275,7 @@ private fun LyricsSection() {
                     selectedIndices.add(idx)
                 }
             },
+            textColor = lyricsTextColor,
         )
 
         if (isSelectionMode) {

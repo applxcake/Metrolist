@@ -793,11 +793,12 @@ fun PlayerSlider(
                 value = value,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
-                colors = SliderDefaults.colors(
-                    activeTrackColor = color,
-                    thumbColor = color,
-                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
-                ),
+                colors =
+                    SliderDefaults.colors(
+                        activeTrackColor = color,
+                        thumbColor = color,
+                        inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
+                    ),
                 modifier = modifier,
             )
         }
