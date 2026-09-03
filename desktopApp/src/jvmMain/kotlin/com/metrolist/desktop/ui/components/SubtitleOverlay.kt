@@ -91,7 +91,7 @@ fun SubtitleOverlay(
         modifier =
             modifier
                 .fillMaxSize()
-                .padding(bottom = bottomPadding, start = 32.dp, end = 32.dp),
+                .padding(bottom = bottomPadding.coerceAtLeast(0.dp), start = 32.dp, end = 32.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
         AnimatedVisibility(

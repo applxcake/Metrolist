@@ -192,7 +192,7 @@ fun VideoFullscreenOverlay(
                     subtitleOffset = subtitleOffset,
                     onSubtitleOffsetChange = { subtitleOffset = it },
                     toggleWindowFullscreen = toggleWindowFullscreen,
-                    modifier = Modifier.fillMaxSize().padding(end = animatedVideoEndPadding),
+                    modifier = Modifier.fillMaxSize().padding(end = animatedVideoEndPadding.coerceAtLeast(0.dp)),
                 )
 
                 Row(
@@ -224,13 +224,13 @@ fun VideoFullscreenOverlay(
                         DesktopQueueContent(
                             onDismiss = { UiState.showVideoFullscreenQueue = false },
                             colorScheme = colorScheme,
-                            modifier = Modifier.width(animatedQueueWidth),
+                            modifier = Modifier.width(animatedQueueWidth.coerceAtLeast(0.dp)),
                         )
                     }
 
                     LyricsDrawer(
                         drawerOpen = showLyrics,
-                        animatedDrawerWidth = animatedLyricsWidth,
+                        animatedDrawerWidth = animatedLyricsWidth.coerceAtLeast(0.dp),
                         colorScheme = colorScheme,
                         queueRequested = showQueue,
                         onClose = { UiState.showVideoFullscreenLyrics = false },
@@ -391,7 +391,7 @@ private fun VideoPlayerArea(
                     currentPosition = smoothPosition,
                     offset = subtitleOffset,
                     onOffsetChange = onSubtitleOffsetChange,
-                    bottomPadding = animatedBottomPadding,
+                    bottomPadding = animatedBottomPadding.coerceAtLeast(0.dp),
                 )
             }
 
