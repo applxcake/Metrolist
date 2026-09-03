@@ -457,6 +457,17 @@ class ExoPlaybackPlayer(
         if (_currentSong.value !== current && pending?.song !== current) request(current)
     }
 
+    override fun moveQueueItem(
+        from: Int,
+        to: Int,
+    ) {
+        queue.move(from, to)
+    }
+
+    override fun replaceUpcomingQueue(songs: List<SongItem>) {
+        queue.replaceUpcomingQueue(songs)
+    }
+
     override fun skipToNext() {
         request(queue.next())
     }

@@ -220,5 +220,42 @@ class MusicQueueTest {
         )
     }
 
+    @Test
+    fun moveReordersItemsAndUpdatesCurrentIndex() {
+        val queue = MusicQueue()
+        val songs = listOf(song("a"), song("b"), song("c"), song("d"), song("e"))
+        queue.setQueue(songs, startIndex = 2)
+
+        queue.move(from = 4, to = 3)
+        assertEquals(listOf("a", "b", "c", "e", "d"), queue.items.value.map { it.id })
+        assertEquals(2, queue.currentIndex.value)
+        assertEquals("c", queue.currentSong()?.id)
+
+        queue.move(from = 0, to = 3)
+        assertEquals(listOf("b", "c", "e", "a", "d"), queue.items.value.map { it.id })
+        assertEquals(1, queue.currentIndex.value)
+        assertEquals("c", queue.currentSong()?.id)
+
+        queue.move(from = 1, to = 4)
+        assertEquals(listOf("b", "e", "a", "d", "c"), queue.items.value.map { it.id })
+        assertEquals(4, queue.currentIndex.value)
+        assertEquals("c", queue.currentSong()?.id)
+    }
+
+    @Test
+    fun replaceUpcomingQueueReplacesUpcomingOnlyAndPreservesHistory() {
+        val queue = MusicQueue()
+        val original = listOf(song("a"), song("b"), song("c"), song("d"))
+        queue.setQueue(original, startIndex = 1)
+
+        val newUpcoming = listOf(song("x"), song("y"))
+        queue.replaceUpcomingQueue(newUpcoming)
+
+        assertEquals(listOf("a", "b", "x", "y"), queue.items.value.map { it.id })
+        assertEquals(1, queue.currentIndex.value)
+        assertEquals("b", queue.currentSong()?.id)
+        assertEquals(listOf("a", "b", "x", "y"), queue.snapshot().originalItems.map { it.id })
+    }
+
     private fun song(id: String) = SongItem(id, id, null, emptyList(), null)
 }

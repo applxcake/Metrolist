@@ -5,7 +5,6 @@
 
 package com.metrolist.android.extensions
 
-// import com.metrolist.android.ui.utils.resize  // TODO: Add resize extension
 import android.os.Bundle
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem

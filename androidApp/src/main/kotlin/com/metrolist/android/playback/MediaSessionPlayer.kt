@@ -446,7 +446,9 @@ class MediaSessionPlayer(
     override fun moveMediaItem(
         currentIndex: Int,
         newIndex: Int,
-    ) { }
+    ) {
+        musicPlayer.moveQueueItem(currentIndex, newIndex)
+    }
 
     override fun moveMediaItems(
         fromIndex: Int,
@@ -454,7 +456,9 @@ class MediaSessionPlayer(
         newIndex: Int,
     ) { }
 
-    override fun removeMediaItem(index: Int) { }
+    override fun removeMediaItem(index: Int) {
+        musicPlayer.removeQueueItem(index)
+    }
 
     override fun removeMediaItems(
         fromIndex: Int,

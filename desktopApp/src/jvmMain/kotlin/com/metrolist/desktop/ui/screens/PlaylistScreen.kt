@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
@@ -136,7 +137,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             currentSongId = PlayerState.currentTrack?.id,
             isPlaying = PlayerState.isPlaying,
             suggestions = suggestions.takeIf { searchQuery.isBlank() }.orEmpty(),
-            onArtistClick = { /* TODO */ },
+            onArtistClick = ArtistState::fetchArtistData,
             searchQuery = searchQuery,
             onSearchQueryChange = { searchQuery = it },
             orderControls = {

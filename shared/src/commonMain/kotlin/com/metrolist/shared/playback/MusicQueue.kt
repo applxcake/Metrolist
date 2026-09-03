@@ -167,6 +167,68 @@ class MusicQueue {
         preventDuplicates: Boolean = false,
     ) = playNext(listOf(song), preventDuplicates)
 
+    fun move(
+        from: Int,
+        to: Int,
+    ) {
+        val currentItems = _items.value
+        if (from == to || from !in currentItems.indices || to !in currentItems.indices) return
+
+        val mutableItems = currentItems.toMutableList()
+        val movedItem = mutableItems.removeAt(from)
+        mutableItems.add(to, movedItem)
+        _items.value = mutableItems
+
+        val curIdx = _currentIndex.value
+        if (curIdx >= 0) {
+            _currentIndex.value =
+                when {
+                    curIdx == from -> to
+                    from < curIdx && to >= curIdx -> curIdx - 1
+                    from > curIdx && to <= curIdx -> curIdx + 1
+                    else -> curIdx
+                }
+        }
+
+        if (!isShuffled) {
+            val mutableOriginal = originalItems.toMutableList()
+            if (from in mutableOriginal.indices && to in mutableOriginal.indices) {
+                val origMoved = mutableOriginal.removeAt(from)
+                mutableOriginal.add(to, origMoved)
+                originalItems = mutableOriginal
+            }
+        }
+    }
+
+    fun replaceUpcomingQueue(songs: List<SongItem>) {
+        val currentIdx = _currentIndex.value
+        val currentItems = _items.value
+        val prefix =
+            if (currentIdx in currentItems.indices) {
+                currentItems.take(currentIdx + 1)
+            } else {
+                emptyList()
+            }
+        val updated = prefix + songs
+        _items.value = updated
+        originalItems =
+            if (isShuffled) {
+                val origPrefix =
+                    if (currentIdx in currentItems.indices) {
+                        val currentSong = currentItems[currentIdx]
+                        val origIdx =
+                            originalItems.indexOfFirst { it === currentSong }.takeIf { it >= 0 }
+                                ?: originalItems.indexOf(currentSong)
+                        if (origIdx >= 0) originalItems.take(origIdx + 1) else originalItems
+                    } else {
+                        emptyList()
+                    }
+                origPrefix + songs
+            } else {
+                updated
+            }
+    }
+
     fun removeAt(indices: Set<Int>): QueueRemoval? {
         val validIndices = indices.filter { it in _items.value.indices }.sorted()
         if (validIndices.isEmpty()) return null

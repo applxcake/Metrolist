@@ -1678,7 +1678,6 @@ object PlayerState {
     }
 
     private fun loadLikedSongs(): List<SongItem> {
-        // TODO: use room for this
         val jsonString = Settings.shared.likedSongsJson
         return try {
             Json.decodeFromString<List<SongItem>>(jsonString)
@@ -1701,7 +1700,6 @@ object PlayerState {
     }
 
     fun saveLikedSongs() {
-        // TODO: use room for this
         try {
             val jsonString = Json.encodeToString(likedSongs)
             Settings.shared.likedSongsJson = jsonString
@@ -1839,11 +1837,7 @@ object PlayerState {
     }
 
     internal fun replaceUpcomingQueueFromListenTogether(songs: List<SongItem>) {
-        val currentIndex = queue.currentIndex.value
-        val currentQueue = queue.items.value
-        if (currentIndex !in currentQueue.indices) return
-        val updated = currentQueue.take(currentIndex + 1) + songs
-        queue.setQueue(updated, currentIndex)
+        queue.replaceUpcomingQueue(songs)
         queueChanged()
     }
 

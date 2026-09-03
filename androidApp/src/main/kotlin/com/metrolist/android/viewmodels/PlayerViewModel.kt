@@ -324,9 +324,6 @@ class PlayerViewModel(
                     playerConnection.currentSong.value?.let { fetchAnimatedCover(it) }
                 }
             }.launchIn(viewModelScope)
-
-        // TODO: Collect lyrics from lyrics providers
-        // TODO: Collect like status from database
     }
 
     private fun fetchCounterpart(song: SongItem) {

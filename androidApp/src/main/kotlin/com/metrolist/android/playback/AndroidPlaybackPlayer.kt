@@ -70,6 +70,13 @@ interface AndroidPlaybackPlayer {
 
     fun removeQueueItem(index: Int)
 
+    fun moveQueueItem(
+        from: Int,
+        to: Int,
+    )
+
+    fun replaceUpcomingQueue(songs: List<SongItem>)
+
     fun skipToNext()
 
     fun skipToPrevious()

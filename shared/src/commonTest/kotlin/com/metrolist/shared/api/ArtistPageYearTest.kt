@@ -2,6 +2,7 @@ package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
@@ -50,6 +51,9 @@ class ArtistPageYearTest {
                 }
 
             val result = YouTubeRepository(InnerTube(client)).getArtist("UCtest")
+
+            val artistHeader = result.sections["header"]?.firstOrNull() as? ArtistItem
+            assertEquals("Daft Punk", artistHeader?.title)
 
             val albums = result.sections["Albums"].orEmpty()
             assertEquals(2, albums.size, "expected two album items in the Albums section")

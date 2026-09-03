@@ -290,7 +290,12 @@ class PlayerConnection(
     }
 
     fun playNext(index: Int) {
-        // TODO: Implement move to play next
+        val currentIndex = currentQueueIndex() ?: return
+        val queueSize = _queueSongs.value.size
+        if (index !in 0 until queueSize || index == currentIndex) return
+        val targetIndex = if (index < currentIndex) currentIndex else (currentIndex + 1).coerceAtMost(queueSize - 1)
+        if (index == targetIndex) return
+        moveQueueItem(index, targetIndex)
     }
 
     fun playQueue(
@@ -425,6 +430,7 @@ class PlayerConnection(
         from: Int,
         to: Int,
     ) {
+        musicService?.player?.moveQueueItem(from, to)
     }
 
     fun onSongDisliked(songId: String) {
@@ -474,7 +480,7 @@ class PlayerConnection(
     }
 
     fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) {
-        // TODO: Implement this properly in MusicService/MusicPlayer
+        musicService?.player?.replaceUpcomingQueue(songs)
     }
 
     fun addToQueueFromRemote(song: SongItem) {

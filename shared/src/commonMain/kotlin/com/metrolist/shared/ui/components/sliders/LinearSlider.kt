@@ -41,34 +41,35 @@ fun LinearSlider(
     var isDragging by remember { mutableStateOf(false) }
 
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(48.dp),
-        contentAlignment = Alignment.Center
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(48.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(trackHeight)
-                .pointerInput(Unit) {
-                    detectTapGestures { offset ->
-                        onValueChange((offset.x / size.width).coerceIn(0f, 1f))
-                        onValueChangeFinished?.invoke()
-                    }
-                }
-                .pointerInput(Unit) {
-                    detectDragGestures(
-                        onDragStart = { isDragging = true },
-                        onDragEnd = {
-                            isDragging = false
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(trackHeight)
+                    .pointerInput(Unit) {
+                        detectTapGestures { offset ->
+                            onValueChange((offset.x / size.width).coerceIn(0f, 1f))
                             onValueChangeFinished?.invoke()
-                        },
-                        onDragCancel = { isDragging = false },
-                        onDrag = { change, _ ->
-                            onValueChange((change.position.x / size.width).coerceIn(0f, 1f))
                         }
-                    )
-                }
+                    }.pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragStart = { isDragging = true },
+                            onDragEnd = {
+                                isDragging = false
+                                onValueChangeFinished?.invoke()
+                            },
+                            onDragCancel = { isDragging = false },
+                            onDrag = { change, _ ->
+                                onValueChange((change.position.x / size.width).coerceIn(0f, 1f))
+                            },
+                        )
+                    },
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val barHeight = size.height
@@ -79,7 +80,7 @@ fun LinearSlider(
                 drawRoundRect(
                     color = background,
                     size = Size(barWidth, barHeight),
-                    cornerRadius = radius
+                    cornerRadius = radius,
                 )
 
                 // 2. Buffered
@@ -88,7 +89,7 @@ fun LinearSlider(
                     drawRoundRect(
                         color = bufferedColor,
                         size = Size(bWidth, barHeight),
-                        cornerRadius = radius
+                        cornerRadius = radius,
                     )
                 }
 
@@ -99,7 +100,7 @@ fun LinearSlider(
                     drawRoundRect(
                         color = color,
                         size = Size(pWidth, barHeight),
-                        cornerRadius = radius
+                        cornerRadius = radius,
                     )
                 }
             }

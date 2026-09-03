@@ -628,6 +628,17 @@ actual class MusicPlayer actual constructor() {
         }
     }
 
+    actual fun moveQueueItem(
+        from: Int,
+        to: Int,
+    ) {
+        queue.move(from, to)
+    }
+
+    actual fun replaceUpcomingQueue(songs: List<SongItem>) {
+        queue.replaceUpcomingQueue(songs)
+    }
+
     actual fun skipToNext() {
         queue.next()?.let(::requestQueuePlayback)
     }

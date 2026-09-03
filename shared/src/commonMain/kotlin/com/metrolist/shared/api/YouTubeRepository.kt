@@ -1413,7 +1413,6 @@ class YouTubeRepository(
             emptyList()
         }
 
-    // TODO: this somehow returns the wrong name and profile picture, but the correct songs and albums
     suspend fun getArtist(channelId: String): ArtistPageResult =
         try {
             val sectionBrowseIds = mutableMapOf<String, Pair<String?, String?>>()
@@ -1573,38 +1572,63 @@ class YouTubeRepository(
                     ?.takeIf { it.isNotBlank() }
                     ?.let(::monthlyListenersCount)
 
-            val parsedChannelTitle =
+            val exactArtistItem =
                 parsed.sections.values
                     .asSequence()
                     .flatten()
-                    .mapNotNull { item ->
+                    .filterIsInstance<ArtistItem>()
+                    .firstOrNull { it.id == channelId }
+
+            val exactSongArtist =
+                parsed.sections.values
+                    .asSequence()
+                    .flatten()
+                    .filterIsInstance<SongItem>()
+                    .flatMap { it.artists }
+                    .firstOrNull { it.id == channelId }
+
+            val exactAlbumArtist =
+                parsed.sections.values
+                    .asSequence()
+                    .flatten()
+                    .filterIsInstance<AlbumItem>()
+                    .flatMap { it.artists }
+                    .firstOrNull { it.id == channelId }
+
+            val exactTitle = exactArtistItem?.title ?: exactSongArtist?.name ?: exactAlbumArtist?.name
+            val exactThumbnail = exactArtistItem?.thumbnail ?: exactSongArtist?.thumbnail ?: exactAlbumArtist?.thumbnail
+
+            val dominantArtist =
+                parsed.sections.values
+                    .asSequence()
+                    .flatten()
+                    .flatMap { item ->
                         when (item) {
-                            is ArtistItem -> {
-                                item.title.takeIf { item.id == channelId || item.id.startsWith("UC") }
-                            }
-
-                            is SongItem -> {
-                                item.artists
-                                    .firstOrNull { artist -> artist.id == channelId || artist.id?.startsWith("UC") == true }
-                                    ?.name
-                            }
-
-                            is AlbumItem -> {
-                                item.artists
-                                    .firstOrNull { artist -> artist.id == channelId || artist.id?.startsWith("UC") == true }
-                                    ?.name
-                            }
-
-                            is PodcastItem -> {
-                                item.author
-                            }
-
-                            else -> {
-                                null
-                            }
+                            is SongItem -> item.artists.asSequence()
+                            is AlbumItem -> item.artists.asSequence()
+                            else -> emptySequence()
                         }
-                    }.firstOrNull { it.isNotBlank() }
-            val title =
+                    }.filter { it.name.isNotBlank() }
+                    .groupingBy { it.name }
+                    .eachCount()
+                    .maxByOrNull { it.value }
+                    ?.key
+
+            val dominantArtistItem =
+                dominantArtist?.let { name ->
+                    parsed.sections.values
+                        .asSequence()
+                        .flatten()
+                        .flatMap { item ->
+                            when (item) {
+                                is SongItem -> item.artists.asSequence()
+                                is AlbumItem -> item.artists.asSequence()
+                                else -> emptySequence()
+                            }
+                        }.firstOrNull { it.name == name }
+                }
+
+            val headerTitle =
                 h
                     ?.get("title")
                     ?.jsonObject
@@ -1622,39 +1646,30 @@ class YouTubeRepository(
                         ?.jsonPrimitive
                         ?.contentOrNull
                     ?: h?.get("title")?.jsonPrimitive?.contentOrNull
+
+            val title =
+                headerTitle
+                    ?: exactTitle
                     ?: response.pageTitle()
-                    ?: parsedChannelTitle
+                    ?: dominantArtist
                     ?: channelId.takeUnless { it.startsWith("UC") }
-                    ?: "Artist"
+                    ?: ""
 
             var artistThumbnail =
                 h.bestChannelThumbnailUrl()
+                    ?: exactThumbnail
+                    ?: dominantArtistItem?.thumbnail
                     ?: parsed.sections.values
                         .asSequence()
                         .flatten()
                         .mapNotNull { item ->
                             when (item) {
-                                is ArtistItem -> {
-                                    item.thumbnail.takeIf { item.id == channelId || item.id.startsWith("UC") }
-                                }
-
-                                is SongItem -> {
-                                    item.artists
-                                        .firstOrNull { artist -> artist.id == channelId || artist.id?.startsWith("UC") == true }
-                                        ?.thumbnail
-                                }
-
-                                is AlbumItem -> {
-                                    item.artists
-                                        .firstOrNull { artist -> artist.id == channelId || artist.id?.startsWith("UC") == true }
-                                        ?.thumbnail
-                                }
-
-                                else -> {
-                                    null
-                                }
+                                is ArtistItem -> item.thumbnail.takeIf { !it.isNullOrBlank() }
+                                is SongItem -> item.artists.firstOrNull { !it.thumbnail.isNullOrBlank() }?.thumbnail
+                                is AlbumItem -> item.artists.firstOrNull { !it.thumbnail.isNullOrBlank() }?.thumbnail
+                                else -> null
                             }
-                        }.firstOrNull { it.isNotBlank() }
+                        }.firstOrNull { !it.isNullOrBlank() }
 
             if (artistThumbnail == null && title.isNotBlank()) {
                 artistThumbnail = fetchArtistIconFromITunes(title, innerTube.httpClient)

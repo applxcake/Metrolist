@@ -135,7 +135,6 @@ fun SectionTitle(
     isArtistEndpoint: Boolean = false,
     onClick: (() -> Unit)? = null,
     onPlayAllClick: (() -> Unit)? = null,
-    // TODO: make the codebase not need 16.dp on section title so we dont need this horror
     onShuffleClick: (() -> Unit)? = null,
 ) {
     Row(

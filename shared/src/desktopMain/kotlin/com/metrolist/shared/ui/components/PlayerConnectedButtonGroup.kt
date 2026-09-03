@@ -497,10 +497,9 @@ private fun MetrolistVerticalVolumeSlider(
                     .clip(
                         RoundedCornerShape(
                             bottomStart = trackWidth / 2,
-                            bottomEnd = trackWidth / 2
-                        )
-                    )
-                    .background(accentColor),
+                            bottomEnd = trackWidth / 2,
+                        ),
+                    ).background(accentColor),
         )
 
         Box(

@@ -50,8 +50,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.artist
+import com.metrolist.shared.generated.resources.browse
+import com.metrolist.shared.generated.resources.episode
 import com.metrolist.shared.generated.resources.monthly_audience_short
 import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.generated.resources.playlist
+import com.metrolist.shared.generated.resources.podcast
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
@@ -399,19 +404,12 @@ fun YTGridItem(
         val subtitle =
             subtitleOverride ?: when (item) {
                 is SongItem -> item.artists.joinToString { it.name }
-
                 is AlbumItem -> item.artists.joinToString { it.name }
-
-                is ArtistItem -> "Artist"
-
-                // TODO: localize
-                is PlaylistItem -> item.author ?: "Playlist"
-
-                is PodcastItem -> "Podcast"
-
-                is EpisodeItem -> "Episode"
-
-                is BrowseItem -> item.subtitle ?: ""
+                is ArtistItem -> stringResource(Res.string.artist)
+                is PlaylistItem -> item.author ?: stringResource(Res.string.playlist)
+                is PodcastItem -> stringResource(Res.string.podcast)
+                is EpisodeItem -> stringResource(Res.string.episode)
+                is BrowseItem -> item.subtitle ?: stringResource(Res.string.browse)
             }
 
         if (subtitle.isNotEmpty()) {

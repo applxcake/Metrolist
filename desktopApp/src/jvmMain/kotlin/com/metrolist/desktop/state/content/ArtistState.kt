@@ -437,10 +437,9 @@ object ArtistState {
             val lastFmPhotos = artistPhotos.filter { it.source == "Last.fm" }
             if (lastFmPhotos.isNotEmpty()) {
                 // Switch to LASTFM source if we have Last.fm photos
-                // TODO: use room for this
                 if (artistBannerSource != ArtistSource.LASTFM) {
                     artistBannerSource = ArtistSource.LASTFM
-                    // Settings.shared.settings.putString("ARTIST_BANNER_SOURCE", ArtistSource.LASTFM.name)
+                    Settings.shared.artistBannerSource = ArtistSource.LASTFM.name
                 }
                 // Auto-select first Last.fm photo if none selected yet
                 if (selectedLastFmPhotoUrl == null) {
