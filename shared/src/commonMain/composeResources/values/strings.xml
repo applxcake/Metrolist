@@ -364,10 +364,10 @@
     <string name="credits_desktop_lead">Lead desktop developer</string>
     <string name="credits_creator">Creator of Metrolist</string>
     <string name="discord_rpc_title" translatable="false">Discord Rich Presence</string>
-    <string name="credits_android_development">Android development</string>
-    <string name="credits_desktop_development">Desktop development</string>
-    <string name="credits_macos_development">macOS development</string>
-    <string name="credits_windows_development">Windows development</string>
+    <string name="credits_android_developer">Android developer</string>
+    <string name="credits_desktop_developer">Desktop developer</string>
+    <string name="credits_macos_developer">macOS developer</string>
+    <string name="credits_windows_developer">Windows developer</string>
     <string name="credits_lyrics_ui_services">Lyrics UI and services</string>
     <string name="credits_android_designer">Android designer</string>
     <string name="credits_wearos_designer">WearOS designer</string>
@@ -386,6 +386,11 @@
     <string name="credits_collaborators_section">Contributors</string>
     <string name="community_and_info">Community &amp; Info</string>
     <string name="buy_mo_a_coffee">Buy Mo a coffee</string>
+
+    <string name="devmode_already_active" translatable="true">Devmode already active</string>
+    <string name="authors_contributions">%1$d contributions</string>
+    <string name="about_tab_team">Team</string>
+    <string name="about_tab_info">Info</string>
 
     <!-- Discord Settings -->
     <string name="discord_enable_rich_presence">Enable Discord Rich Presence</string>

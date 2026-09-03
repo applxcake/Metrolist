@@ -1174,6 +1174,9 @@
     <string name="collection_sort_newest">Più recente</string>
     <string name="collection_sort_oldest">Il più antico</string>
     <string name="community_and_info">Comunità e informazioni</string>
+    <string name="authors_contributions">%1$d contributi</string>
+    <string name="about_tab_team">Squadra</string>
+    <string name="about_tab_info">Info</string>
     <string name="compact_rounded">Compatto arrotondato</string>
     <string name="completed_downloads">Download completati</string>
     <string name="configured">Configurato</string>
@@ -1190,21 +1193,21 @@
     <string name="country_poland">Polonia</string>
     <string name="credits">Crediti</string>
     <string name="credits_android_designer">Progettista Android</string>
-    <string name="credits_android_development">Sviluppo Android</string>
+    <string name="credits_android_developer">Sviluppatore Android</string>
     <string name="credits_android_lead">Capo sviluppatore Android</string>
     <string name="credits_collaborator">Collaboratore</string>
     <string name="credits_collaborators_section">Collaboratori</string>
     <string name="credits_creator">Creatore di Metrolist</string>
-    <string name="credits_desktop_development">Sviluppo desktop</string>
+    <string name="credits_desktop_developer">Sviluppatore desktop</string>
     <string name="credits_desktop_lead">Capo sviluppatore desktop</string>
     <string name="credits_lead_developer">Sviluppatore principale</string>
     <string name="credits_license_desc">Metrolist è concesso in licenza con la licenza GPL-3.0.</string>
     <string name="credits_license_name">Licenza</string>
     <string name="credits_lyrics_ui_services">Testi UI e servizi</string>
-    <string name="credits_macos_development">sviluppo macOS</string>
+    <string name="credits_macos_developer">Sviluppatore macOS</string>
     <string name="credits_view_repo">Visualizza archivio</string>
     <string name="credits_wearos_designer">Progettista di WearOS</string>
-    <string name="credits_windows_development">Sviluppo di Windows</string>
+    <string name="credits_windows_developer">Sviluppatore Windows</string>
     <string name="crossfade_desc">Dissolvenza incrociata tra i brani</string>
     <string name="crossfade_gapless">Disabilita per gli album gapless</string>
     <string name="crossfade_gapless_desc">Non eseguire la dissolvenza incrociata se l’album è senza pause</string>
@@ -2187,7 +2190,7 @@
     <string name="skip">Salta</string>
     <string name="finish">Fine</string>
     <string name="done">Fatto</string>
-    <string name="refresh">Aggiorna</string>
+    <string name="devmode_already_active">Devmode già attivo</string>
     <string name="select">Seleziona</string>
     <string name="loading">Caricamento…</string>
 </resources>

@@ -5,11 +5,21 @@
 
 package com.metrolist.shared.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
@@ -18,8 +28,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,30 +39,33 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.app_name
+import com.metrolist.shared.generated.resources.about_tab_info
+import com.metrolist.shared.generated.resources.about_tab_team
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.build_type_debug
+import com.metrolist.shared.generated.resources.devmode_already_active
 import com.metrolist.shared.generated.resources.devtools_enabled
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.stringResource
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AboutScreen(
     platformLabel: String,
     logo: Painter,
     modifier: Modifier = Modifier,
+    appName: String = "",
     version: String = BuildConfig.APP_VERSION,
     colorScheme: ColorScheme = MaterialTheme.colorScheme,
     contentPadding: PaddingValues = PaddingValues(24.dp),
@@ -59,16 +74,22 @@ fun AboutScreen(
     onOpenCommunityLink: ((AboutCommunityLink) -> Unit)? = null,
     onDevtoolsUnlocked: () -> Unit = {},
 ) {
-    val uriHandler = LocalUriHandler.current
-    val coroutineScope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var logoClickCount by rememberSaveable { mutableIntStateOf(0) }
     var devtoolsUnlocked by remember { mutableStateOf(Settings.shared.devtoolsUnlocked) }
+    var selectedContributor by remember { mutableStateOf<AboutContributor?>(null) }
+    val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     val text = rememberAboutScreenText()
     val devtoolsEnabledMessage = stringResource(Res.string.devtools_enabled)
-    val openCommunityLink: (AboutCommunityLink) -> Unit =
-        onOpenCommunityLink ?: { link -> runCatching { uriHandler.openUri(link.url) } }
+    val devmodeAlreadyActiveMessage = stringResource(Res.string.devmode_already_active)
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+    var contributionCounts by remember { mutableStateOf<Map<String, Int>>(baselineContributionCounts) }
+
+    LaunchedEffect(Unit) {
+        contributionCounts = fetchGitHubContributionCounts()
+    }
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -102,28 +123,110 @@ fun AboutScreen(
             )
         },
     ) { paddingValues ->
-        AboutContent(
-            text = text,
-            appName = stringResource(Res.string.app_name),
-            version = version,
-            platformLabel = platformLabel,
-            logo = logo,
-            onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
-            modifier = Modifier.padding(paddingValues),
-            colorScheme = colorScheme,
-            contentPadding = contentPadding,
-            showTitle = false,
-            debugLabel = if (BuildConfig.DEBUG) stringResource(Res.string.build_type_debug) else null,
-            onLogoClick = {
-                if (!devtoolsUnlocked && ++logoClickCount >= 3) {
-                    logoClickCount = 0
-                    devtoolsUnlocked = true
-                    Settings.shared.devtoolsUnlocked = true
-                    onDevtoolsUnlocked()
-                    coroutineScope.launch { snackbarHostState.showSnackbar(devtoolsEnabledMessage) }
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
+        ) {
+            GalaxyBackground(colorScheme = colorScheme)
+            Column(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                    ButtonGroup(
+                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                    ) {
+                        listOf(0, 1).forEachIndexed { index, value ->
+                            val label =
+                                if (value == 0) {
+                                    stringResource(Res.string.about_tab_team)
+                                } else {
+                                    stringResource(Res.string.about_tab_info)
+                                }
+                            ToggleButton(
+                                checked = selectedTab == value,
+                                onCheckedChange = { selectedTab = value },
+                                shapes =
+                                    if (index == 0) {
+                                        ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    } else {
+                                        ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    },
+                                modifier = Modifier.height(48.dp),
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                            }
+                        }
+                    }
                 }
+
+                Spacer(Modifier.height(16.dp))
+
+                when (selectedTab) {
+                    0 -> {
+                        TeamTabContent(
+                            logo = logo,
+                            colorScheme = colorScheme,
+                            contentPadding = contentPadding,
+                            onLogoClick = {
+                                if (devtoolsUnlocked) {
+                                    coroutineScope.launch { snackbarHostState.showSnackbar(devmodeAlreadyActiveMessage) }
+                                } else if (++logoClickCount >= 3) {
+                                    logoClickCount = 0
+                                    devtoolsUnlocked = true
+                                    Settings.shared.devtoolsUnlocked = true
+                                    onDevtoolsUnlocked()
+                                    coroutineScope.launch { snackbarHostState.showSnackbar(devtoolsEnabledMessage) }
+                                }
+                            },
+                            onContributorClick = { selectedContributor = it },
+                            contributionCounts = contributionCounts,
+                        )
+                    }
+
+                    1 -> {
+                        InfoTabContent(
+                            appName = appName,
+                            version = version,
+                            platformLabel = platformLabel,
+                            debugLabel = if (BuildConfig.DEBUG) stringResource(Res.string.build_type_debug) else null,
+                            text = text,
+                            colorScheme = colorScheme,
+                            contentPadding = contentPadding,
+                            onOpenCommunityLink =
+                                onOpenCommunityLink ?: { link ->
+                                    runCatching { uriHandler.openUri(link.url) }
+                                    Unit
+                                },
+                            onAppNameClick = {
+                                if (devtoolsUnlocked) {
+                                    coroutineScope.launch { snackbarHostState.showSnackbar(devmodeAlreadyActiveMessage) }
+                                } else if (++logoClickCount >= 3) {
+                                    logoClickCount = 0
+                                    devtoolsUnlocked = true
+                                    Settings.shared.devtoolsUnlocked = true
+                                    onDevtoolsUnlocked()
+                                    coroutineScope.launch { snackbarHostState.showSnackbar(devtoolsEnabledMessage) }
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    selectedContributor?.let { contributor ->
+        AuthorInfoSheet(
+            contributor = contributor,
+            colorScheme = colorScheme,
+            onDismiss = { selectedContributor = null },
+            onOpenUrl = { url ->
+                runCatching { uriHandler.openUri(url) }
             },
-            onOpenCommunityLink = openCommunityLink,
+            contributionCount = contributionCounts[contributor.githubHandle?.lowercase()],
         )
     }
 }

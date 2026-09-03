@@ -1712,7 +1712,10 @@ fun getEntryProvider(
         }
 
         entry<Screen.About>(metadata = navTabMetadata) {
-            AndroidAboutScreen(onNavigateBack = { navigator.goBack() })
+            AndroidAboutScreen(
+                onNavigateBack = { navigator.goBack() },
+                onDevtoolsUnlocked = { navigator.navigate(Screen.Devtools) },
+            )
         }
 
         entry<Screen.Updates>(metadata = navTabMetadata) {

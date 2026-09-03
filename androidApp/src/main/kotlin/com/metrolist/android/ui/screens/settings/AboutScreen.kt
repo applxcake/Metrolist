@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.shared.discord.openDiscordUrl
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.ui.screens.AboutCommunityLinkKind
@@ -22,7 +23,10 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun AndroidAboutScreen(onNavigateBack: () -> Unit) {
+fun AndroidAboutScreen(
+    onNavigateBack: () -> Unit,
+    onDevtoolsUnlocked: () -> Unit = {},
+) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
@@ -30,6 +34,7 @@ fun AndroidAboutScreen(onNavigateBack: () -> Unit) {
     AboutScreen(
         platformLabel = Build.SUPPORTED_ABIS.firstOrNull()?.uppercase() ?: stringResource(Res.string.unknown),
         logo = painterResource(Res.drawable.logo),
+        appName = stringResource(Res.string.app_name),
         contentPadding = PaddingValues(start = 16.dp, top = 24.dp, end = 16.dp, bottom = 24.dp + miniPlayerInset),
         bottomInset = miniPlayerInset,
         onNavigateBack = onNavigateBack,
@@ -40,5 +45,6 @@ fun AndroidAboutScreen(onNavigateBack: () -> Unit) {
                 runCatching { uriHandler.openUri(link.url) }
             }
         },
+        onDevtoolsUnlocked = onDevtoolsUnlocked,
     )
 }

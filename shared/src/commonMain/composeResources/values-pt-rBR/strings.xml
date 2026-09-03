@@ -156,6 +156,11 @@
     <string name="preview">Prévia</string>
     <string name="about">Sobre</string>
     <string name="app_version">Versão do app</string>
+    <string name="credits_android_developer">Desenvolvedor Android</string>
+    <string name="credits_desktop_developer">Desenvolvedor de desktop</string>
+    <string name="credits_macos_developer">Desenvolvedor macOS</string>
+    <string name="credits_windows_developer">Desenvolvedor Windows</string>
+    <string name="open_website">Abrir site</string>
     <string name="settings_content_title">Conteúdo</string>
     <string name="appearance_title">Aparência</string>
     <string name="appearance_theme">Tema</string>
