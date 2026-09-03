@@ -459,7 +459,7 @@ private fun StandardContentSurface(
                 route = route,
                 onSearchChange = layoutState.onSearchChange,
                 colorScheme = colorScheme,
-                modifier = Modifier.fillMaxSize().padding(bottom = 8.dp),
+                modifier = Modifier.fillMaxSize(),
             )
             VideoMiniViewer(
                 colorScheme = colorScheme,

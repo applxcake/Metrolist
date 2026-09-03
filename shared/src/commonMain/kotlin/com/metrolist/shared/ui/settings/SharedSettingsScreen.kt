@@ -1086,12 +1086,14 @@ fun rememberMetrolistSettingsRegistry(
                     choices = sliderChoices,
                     selectedChoiceId = selectedSliderStyle.name,
                 ) { selected ->
-                    settings.sliderStyle =
+                    val newStyle =
                         when (SliderStyle.valueOf(selected)) {
                             SliderStyle.WAVY -> SliderStyle.LINEAR_WAVY
                             SliderStyle.SLIM -> SliderStyle.LINEAR
                             else -> SliderStyle.valueOf(selected)
                         }
+                    settings.sliderStyle = newStyle
+                    settings.sliderTrackThicknessDp = if (newStyle == SliderStyle.LINEAR) 10f else 5f
                 }
                 slider(
                     id = "sliderThickness",
@@ -1288,12 +1290,14 @@ fun rememberMetrolistSettingsRegistry(
                     choices = sliderChoices,
                     selectedChoiceId = selectedSliderStyle.name,
                 ) { selected ->
-                    settings.sliderStyle =
+                    val newStyle =
                         when (SliderStyle.valueOf(selected)) {
                             SliderStyle.WAVY -> SliderStyle.LINEAR_WAVY
                             SliderStyle.SLIM -> SliderStyle.LINEAR
                             else -> SliderStyle.valueOf(selected)
                         }
+                    settings.sliderStyle = newStyle
+                    settings.sliderTrackThicknessDp = if (newStyle == SliderStyle.LINEAR) 32f else 5f
                 }
                 slider(
                     id = "sliderThickness",

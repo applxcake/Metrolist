@@ -283,7 +283,7 @@ fun FullscreenPlayerView(
 }
 
 @Composable
-private fun GradientBackground(
+internal fun GradientBackground(
     seedColor: Color,
     content: @Composable () -> Unit,
 ) {
@@ -308,7 +308,7 @@ private fun GradientBackground(
 }
 
 @Composable
-private fun AnimatedGradientBackground(
+internal fun AnimatedGradientBackground(
     seedColor: Color,
     content: @Composable () -> Unit,
 ) {

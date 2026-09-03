@@ -75,6 +75,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -94,9 +95,11 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -165,6 +168,7 @@ import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
+import com.metrolist.shared.ui.components.sliders.LinearSlider
 import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import com.metrolist.shared.ui.components.sliders.WavySlider
@@ -732,7 +736,7 @@ fun PlayerSlider(
 ) {
     val trackThickness =
         Settings.shared.sliderTrackThicknessDp
-            .coerceIn(2f, 10f)
+            .coerceIn(2f, 32f)
             .dp
     val sliderColors =
         SliderDefaults.colors(
@@ -751,6 +755,7 @@ fun PlayerSlider(
                 isPlaying = isPlaying,
                 colors = sliderColors,
                 strokeWidth = trackThickness,
+                wavelength = 48.dp, // Further increased wavelength to reduce frequency
                 bufferedFraction = bufferedValue,
                 modifier = modifier,
             )
@@ -772,44 +777,27 @@ fun PlayerSlider(
         SliderStyle.SLIM,
         SliderStyle.LINEAR,
         -> {
-            Slider(
+            LinearSlider(
                 value = value,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
-                colors = sliderColors,
-                thumb = { Spacer(Modifier.size(0.dp)) },
-                track = { sliderState ->
-                    PlayerSliderTrack(
-                        sliderState = sliderState,
-                        colors = sliderColors,
-                        trackHeight = trackThickness,
-                        bufferedFraction = bufferedValue,
-                    )
-                },
+                color = color,
+                bufferedFraction = bufferedValue,
+                trackHeight = trackThickness,
                 modifier = modifier,
             )
         }
 
         SliderStyle.DEFAULT -> {
-            val defaultSliderColors =
-                SliderDefaults.colors(
-                    activeTrackColor = color,
-                    thumbColor = color,
-                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                )
             Slider(
                 value = value,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
-                colors = defaultSliderColors,
-                track = { sliderState ->
-                    PlayerSliderTrack(
-                        sliderState = sliderState,
-                        colors = defaultSliderColors,
-                        trackHeight = trackThickness,
-                        bufferedFraction = bufferedValue,
-                    )
-                },
+                colors = SliderDefaults.colors(
+                    activeTrackColor = color,
+                    thumbColor = color,
+                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
+                ),
                 modifier = modifier,
             )
         }

@@ -114,11 +114,13 @@ fun SquigglySlider(
     var phaseOffset by remember { mutableFloatStateOf(0f) }
     var heightFraction by remember { mutableFloatStateOf(if (isPlaying) 1f else 0f) }
 
-    // Wave parameters
-    val waveLength = 80f
-    val lineAmplitude = 6f
-    val phaseSpeed = 24f // Faster wave movement to match old squiggly
-    val transitionPeriods = 1.5f
+    // Wave parameters - converted to Dp for consistent scaling across platforms
+    val waveLengthDp = 36.dp
+    val lineAmplitudeDp = 3.dp
+    val waveLength = with(androidx.compose.ui.platform.LocalDensity.current) { waveLengthDp.toPx() }
+    val lineAmplitude = with(androidx.compose.ui.platform.LocalDensity.current) { lineAmplitudeDp.toPx() }
+    val phaseSpeed = waveLength * 0.25f // Slightly slower proportional speed for a smoother look
+    val transitionPeriods = 2.0f // Longer transition for a smoother flattening near the thumb
     val minWaveEndpoint = 0f
     val matchedWaveEndpoint = 1f
     val transitionEnabled = true

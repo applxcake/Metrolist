@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +54,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -468,6 +471,9 @@ private fun MetrolistVerticalVolumeSlider(
     sliderHeight: Dp = 100.dp,
 ) {
     val trackWidth = 24.dp
+    val thumbWidth = 28.dp
+    val thumbHeight = 4.dp
+    val sliderPadding = 2.dp
 
     Box(
         modifier = modifier,
@@ -488,17 +494,22 @@ private fun MetrolistVerticalVolumeSlider(
                     .width(trackWidth)
                     .fillMaxHeight(value)
                     .align(Alignment.BottomCenter)
-                    .clip(RoundedCornerShape(bottomStart = trackWidth / 2, bottomEnd = trackWidth / 2))
+                    .clip(
+                        RoundedCornerShape(
+                            bottomStart = trackWidth / 2,
+                            bottomEnd = trackWidth / 2
+                        )
+                    )
                     .background(accentColor),
         )
 
         Box(
             modifier =
                 Modifier
-                    .width(28.dp)
-                    .height(4.dp)
+                    .width(thumbWidth)
+                    .height(thumbHeight)
                     .align(Alignment.Center)
-                    .offset(y = (sliderHeight / 2 - 2.dp) * (1f - 2f * value))
+                    .offset(y = (sliderHeight / 2 - sliderPadding) * (1f - 2f * value))
                     .background(Color.White.copy(alpha = 0.8f), RoundedCornerShape(2.dp)),
         )
 
@@ -510,7 +521,8 @@ private fun MetrolistVerticalVolumeSlider(
                         detectDragGestures { change, _ ->
                             change.consume()
                             onInteractionChange(true)
-                            val newValue = 1f - (change.position.y / size.height).coerceIn(0f, 1f)
+                            val newValue =
+                                1f - (change.position.y / size.height).coerceIn(0f, 1f)
                             onVolumeChange(newValue.coerceIn(0f, 1f))
                         }
                     }.onPointerEvent(PointerEventType.Scroll) { event ->

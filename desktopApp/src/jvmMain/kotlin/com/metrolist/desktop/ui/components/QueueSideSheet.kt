@@ -104,18 +104,6 @@ internal fun DesktopQueueContent(
     val activeSeedColor = UiState.seedColor
     val isDark = colorScheme.surface.luminance() < 0.5f
     val baseDark = if (Settings.shared.pureBlack) Color(0xFF080808) else Color(0xFF141414)
-    val sheetBg =
-        if (isDark) {
-            activeSeedColor.copy(alpha = 0.20f).compositeOver(baseDark)
-        } else {
-            activeSeedColor.copy(alpha = 0.12f).compositeOver(Color(0xFFF4F4F4))
-        }
-    val headerBg =
-        if (isDark) {
-            activeSeedColor.copy(alpha = 0.30f).compositeOver(baseDark)
-        } else {
-            activeSeedColor.copy(alpha = 0.20f).compositeOver(Color.White)
-        }
     val buttonBg =
         if (isDark) {
             activeSeedColor.copy(alpha = 0.40f).compositeOver(baseDark)
@@ -131,14 +119,14 @@ internal fun DesktopQueueContent(
 
     Surface(
         modifier = modifier.fillMaxHeight(),
-        shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
-        color = sheetBg,
+        shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp),
+        color = colorScheme.surfaceContainerLowest,
         tonalElevation = 2.dp,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Surface(
-                    color = headerBg,
+                    color = colorScheme.surfaceContainer,
                     shape = RoundedCornerShape(16.dp),
                     tonalElevation = 2.dp,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
