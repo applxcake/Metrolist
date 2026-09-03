@@ -1,10 +1,21 @@
 package com.metrolist.shared.model
 
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class RadioQueuePolicyTest {
+    @Test
+    fun repeatedRadioQueuesCanVaryWithoutLosingSongs() {
+        val songs = listOf(song("a"), song("b"), song("c"), song("d"))
+        val varied = varyRadioRecommendations(songs, Random(1))
+
+        assertNotEquals(songs, varied)
+        assertEquals(songs.toSet(), varied.toSet())
+    }
+
     @Test
     fun recommendationsExcludeSeedBlockedAndDuplicateSongs() {
         val recommendations =

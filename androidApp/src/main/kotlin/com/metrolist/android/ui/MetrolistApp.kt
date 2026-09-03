@@ -101,9 +101,9 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlaybackSnackbarEvents
 import com.metrolist.android.ui.component.BottomSheet
 import com.metrolist.android.ui.component.BottomSheetMenu
+import com.metrolist.android.ui.component.DISMISSED_ANCHOR
 import com.metrolist.android.ui.component.LocalMenuState
 import com.metrolist.android.ui.component.MenuState
-import com.metrolist.android.ui.component.dismissedAnchor
 import com.metrolist.android.ui.component.rememberBottomSheetState
 import com.metrolist.android.ui.components.AccountMenu
 import com.metrolist.android.ui.components.MiniPlayer
@@ -184,7 +184,9 @@ import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.utils.BlockScreenshots
+import com.metrolist.shared.utils.parseYouTubeUrl
 import com.metrolist.shared.viewmodels.FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
@@ -209,6 +211,7 @@ fun MetrolistApp(
     val hasDynamicColorSdk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val context = LocalContext.current
     val authManager = remember { AuthManager() }
+    val playbackNetworkState by PlaybackNetworkStateStore.state.collectAsState()
     DisposableEffect(context) {
         val monitor = GlobalPlaybackNetworkMonitor(context)
         monitor.start()
@@ -598,7 +601,7 @@ fun MetrolistApp(
                             dismissedBound = 0.dp,
                             collapsedBound = miniPlayerCollapsedBound,
                             expandedBound = maxHeight,
-                            initialAnchor = dismissedAnchor,
+                            initialAnchor = DISMISSED_ANCHOR,
                         )
                     var focusPlayPauseOnPlayerExpand by remember { mutableStateOf(false) }
                     var pendingOpenPlayer by rememberSaveable { mutableStateOf(false) }
@@ -755,9 +758,7 @@ fun MetrolistApp(
                             navigationState = navigationState,
                             adaptiveLayout = adaptiveLayout,
                             navigationSuiteType = navigationSuiteType,
-                            navigationVisible =
-                                shouldShowNavigationBar &&
-                                    playerBottomSheetState.progress <= 0f,
+                            navigationVisible = shouldShowNavigationBar,
                             containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
                             onSearchLongClick = { navigator.navigate(Screen.Recognition) },
                             selectedItemFocusRequester = selectedRailFocusRequester,
@@ -791,10 +792,26 @@ fun MetrolistApp(
                                                     AppTitleWithUpdateWarning(
                                                         title =
                                                             when (navigationState.topLevelRoute) {
-                                                                Screen.Home -> stringResource(R.string.home)
-                                                                Screen.Library -> stringResource(R.string.filter_library)
-                                                                Screen.EasterEgg -> stringResource(R.string.mysterious_fourth_tab)
-                                                                else -> ""
+                                                                Screen.Home -> {
+                                                                    val home = stringResource(R.string.home)
+                                                                    if (playbackNetworkState.connected) {
+                                                                        home
+                                                                    } else {
+                                                                        "$home · ${stringResource(R.string.offline_mode)}"
+                                                                    }
+                                                                }
+
+                                                                Screen.Library -> {
+                                                                    stringResource(R.string.filter_library)
+                                                                }
+
+                                                                Screen.EasterEgg -> {
+                                                                    stringResource(R.string.mysterious_fourth_tab)
+                                                                }
+
+                                                                else -> {
+                                                                    ""
+                                                                }
                                                             },
                                                         showWarning = hasPendingUpdate && navigationState.topLevelRoute == Screen.Home,
                                                     )
@@ -1408,7 +1425,7 @@ fun Intent.toIncomingDestination(): IncomingDestination? {
 
     if (action == Intent.ACTION_VIEW) {
         val rawUri = dataString ?: return null
-        when (val parsed = YouTubeUrlParser.parse(rawUri)) {
+        when (val parsed = parseYouTubeUrl(rawUri)) {
             is YouTubeUrlParser.ParsedUrl.Video -> {
                 return IncomingDestination.PlayVideo(parsed.id, null)
             }

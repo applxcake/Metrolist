@@ -98,6 +98,7 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
+import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.menu.rememberSpeedDialToggle
 import com.metrolist.android.ui.utils.playSong
@@ -113,6 +114,7 @@ import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -124,6 +126,7 @@ import com.metrolist.shared.ui.screens.SearchContent
 import com.metrolist.shared.ui.screens.SearchScreen
 import com.metrolist.shared.ui.screens.searchContentText
 import com.metrolist.shared.ui.screens.searchScreenText
+import com.metrolist.shared.utils.parseYouTubeUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
@@ -143,6 +146,18 @@ fun SearchScreen(
 
     val playerUiState by playerViewModel.uiState.collectAsState()
     val playerConnection = LocalPlayerConnection.current
+    val itemContainer: @Composable (YTItem, @Composable () -> Unit) -> Unit = { item, content ->
+        if (item is SongItem) {
+            SwipeGestureHandler(
+                onSwipeLeft = { playerConnection?.addToQueue(item) },
+                onSwipeRight = { playerConnection?.addToQueue(item, playNext = true) },
+                enabled = Settings.shared.swipeToSong,
+                content = content,
+            )
+        } else {
+            content()
+        }
+    }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -193,7 +208,7 @@ fun SearchScreen(
     }
 
     val routeYouTubeUrl: (String) -> Boolean = { text ->
-        when (val parsed = YouTubeUrlParser.parse(text)) {
+        when (val parsed = parseYouTubeUrl(text)) {
             null -> {
                 false
             }
@@ -401,6 +416,7 @@ fun SearchScreen(
                         contentPadding = PaddingValues(bottom = bottomOverlayInset),
                         onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
                         onAlbumClick = { albumId -> navigator.navigate(Screen.Album(albumId)) },
+                        itemContainer = itemContainer,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -504,6 +520,7 @@ fun SearchScreen(
                             }
                         }
                     },
+                    itemContainer = itemContainer,
                     onMicrophoneClick =
                         if (voiceSearchEnabled) {
                             launchVoiceSearch

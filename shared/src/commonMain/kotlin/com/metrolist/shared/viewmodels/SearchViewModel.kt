@@ -352,15 +352,20 @@ class SearchViewModel(
 
     fun clearSearchHistory() {
         historySyncJob?.cancel()
-        val remoteItems = _uiState.value.remoteSearchHistoryFeedbackTokens
-        val localOnlyItems =
-            _uiState.value.searchHistory
-                .filterNot(remoteItems::containsKey)
-                .toSet()
-        removeLocalSearchHistory(localOnlyItems)
-        if (remoteItems.isNotEmpty()) {
-            removeRemoteSearchHistory(remoteItems)
-        }
+        val state = _uiState.value
+        val remoteTokens = state.remoteSearchHistoryFeedbackTokens.values.toList()
+        removeLocalSearchHistory(state.searchHistory.toSet())
+        historyMutationJob =
+            scope.launch {
+                historyMutationMutex.withLock {
+                    try {
+                        GlobalYouTubeRepository.instance.clearSearchHistory(remoteTokens)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                    }
+                }
+            }
     }
 
     private fun removeLocalSearchHistory(queries: Set<String>) {

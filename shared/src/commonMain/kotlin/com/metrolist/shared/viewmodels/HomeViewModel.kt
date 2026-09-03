@@ -35,6 +35,7 @@ import com.metrolist.shared.ui.components.AUTO_PLAYLIST_ICON_LIKED
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.getCurrentTimeMillis
 import com.metrolist.shared.utils.withArtworkCacheRevision
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -68,6 +69,15 @@ internal val homeCacheJson =
         ignoreUnknownKeys = true
         classDiscriminator = "_type"
     }
+
+internal fun HomeViewModel.HomeUiState.asOfflineSnapshot(): HomeViewModel.HomeUiState =
+    copy(
+        isLoading = false,
+        isRefreshing = false,
+        isContentLoading = false,
+        isLoadingMore = false,
+        error = null,
+    )
 
 internal fun decodeCachedLastFmAvatars(value: String): Map<String, String>? {
     if (value.length > MAX_LASTFM_AVATAR_CACHE_CHARS) return null
@@ -311,6 +321,28 @@ class HomeViewModel(
         }
 
         scope.launch {
+            PlaybackNetworkStateStore.state
+                .map { it.connected }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { connected ->
+                    if (connected) {
+                        val selectedChip = _uiState.value.selectedChip
+                        loadHomeData(
+                            params = selectedChip?.params,
+                            browseId = selectedChip?.browseId ?: "FEmusic_home",
+                            isRefresh = true,
+                        )
+                    } else {
+                        contentLoadGeneration++
+                        cancelPagination()
+                        loadJob?.cancel()
+                        _uiState.update(HomeUiState::asOfflineSnapshot)
+                    }
+                }
+        }
+
+        scope.launch {
             GlobalYouTube.regionApplied
                 .map { "${it.hl}:${it.gl}" }
                 .distinctUntilChanged()
@@ -333,6 +365,11 @@ class HomeViewModel(
         loadJob?.cancel()
         loadJob =
             scope.launch {
+                if (!PlaybackNetworkStateStore.current.connected) {
+                    _uiState.update(HomeUiState::asOfflineSnapshot)
+                    onComplete()
+                    return@launch
+                }
                 _uiState.update { state ->
                     state.copy(
                         isLoading = !isRefresh && state.hasNoHomeContent(),

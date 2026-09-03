@@ -35,6 +35,20 @@ class MusicQueueTest {
     }
 
     @Test
+    fun moveReordersWithoutChangingTheCurrentOccurrence() {
+        val current = song("same").copy(title = "current")
+        val duplicate = song("same").copy(title = "duplicate")
+        val queue = MusicQueue()
+        queue.setQueue(listOf(song("first"), current, duplicate), startIndex = 1)
+
+        queue.move(0, 2)
+
+        assertEquals(listOf("current", "duplicate", "first"), queue.items.value.map { it.title })
+        assertEquals("current", queue.currentItem()?.title)
+        assertEquals(0, queue.currentIndex.value)
+    }
+
+    @Test
     fun removeAndRestorePreservesDuplicateOccurrencesAndCurrentIndex() {
         val queue = MusicQueue()
         queue.setQueue(listOf(song("a"), song("same"), song("same"), song("b")), startIndex = 2)

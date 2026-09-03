@@ -48,13 +48,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
@@ -130,6 +133,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.palette.graphics.Palette
 import coil3.imageLoader
 import coil3.request.ImageRequest
@@ -315,19 +321,31 @@ fun PlayerScreen(
             touchExplorationEnabled = touchExplorationEnabled,
         )
     val isImmersive = Settings.shared.immersivePlayer
+    val shouldHideSystemBars =
+        !uiState.isFullscreen && bottomSheetState.isExpanded && (isImmersive || uiState.isLyricsExpanded)
+    DisposableEffect(activity, hostView, shouldHideSystemBars) {
+        val window = activity?.window ?: return@DisposableEffect onDispose {}
+        val insetsController = WindowCompat.getInsetsController(window, hostView)
+        if (shouldHideSystemBars) {
+            insetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            insetsController.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            insetsController.show(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose {
+            if (shouldHideSystemBars) insetsController.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
     val playerThumbnailStyle = Settings.shared.playerThumbnailStyle
     val playerType = Settings.shared.playerType
     val usesFullscreenThumbnail = playerThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN
+    val selectedPlayerBackground = Settings.shared.playerBackgroundStyle
     val requestedPlayerBackground =
-        if (isImmersive) {
-            PlayerBackgroundStyle.BLURRED_ARTWORK
+        if (usesFullscreenThumbnail && selectedPlayerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
+            PlayerBackgroundStyle.GRADIENT
         } else {
-            val selected = Settings.shared.playerBackgroundStyle
-            if (usesFullscreenThumbnail && selected == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
-                PlayerBackgroundStyle.GRADIENT
-            } else {
-                selected
-            }
+            selectedPlayerBackground
         }
     val playerBackground =
         if (reduceVisualEffects) {
@@ -787,6 +805,7 @@ fun PlayerScreen(
                             isShuffleOn = isShuffleOn,
                             repeatMode = repeatMode,
                             onNavigateToArtist = onNavigateToArtist,
+                            onNavigateToAlbum = onNavigateToAlbum,
                             onShowLyricsMenu = { showLyricsMenu = true },
                             onShowSleepTimerChange = { show -> showSleepTimerDialog = show },
                             onToggleShuffle = viewModel::toggleShuffle,
@@ -822,6 +841,7 @@ fun PlayerScreen(
                             isShuffleOn = isShuffleOn,
                             repeatMode = repeatMode,
                             onNavigateToArtist = onNavigateToArtist,
+                            onNavigateToAlbum = onNavigateToAlbum,
                             onShowLyricsMenu = { showLyricsMenu = true },
                             onShowSleepTimerChange = { show -> showSleepTimerDialog = show },
                             onToggleShuffle = viewModel::toggleShuffle,
@@ -845,8 +865,10 @@ fun PlayerScreen(
                         modifier =
                             Modifier
                                 .fillMaxSize()
-                                .windowInsetsPadding(WindowInsets.systemBars)
-                                .padding(horizontal = 24.dp)
+                                .windowInsetsPadding(WindowInsets.safeDrawing)
+                                .windowInsetsPadding(
+                                    WindowInsets.mandatorySystemGestures.only(WindowInsetsSides.Bottom),
+                                ).padding(horizontal = 24.dp)
                                 .padding(top = 16.dp),
                     ) {
                         AnimatedContent(
@@ -1092,7 +1114,9 @@ fun PlayerScreen(
                                             modifier =
                                                 Modifier
                                                     .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
-                                                    .then(
+                                                    .clickable(enabled = currentSong?.albumId != null) {
+                                                        currentSong?.albumId?.let(onNavigateToAlbum)
+                                                    }.then(
                                                         if (usesFullscreenThumbnail) {
                                                             Modifier.onGloballyPositioned { coordinates ->
                                                                 songTitleTopPx = coordinates.positionInRoot().y
@@ -1482,6 +1506,7 @@ private fun TabletPlayerContent(
     isShuffleOn: Boolean,
     repeatMode: Int,
     onNavigateToArtist: (String) -> Unit,
+    onNavigateToAlbum: (String) -> Unit,
     onShowLyricsMenu: () -> Unit,
     onShowSleepTimerChange: (Boolean) -> Unit,
     onToggleShuffle: () -> Unit,
@@ -1507,7 +1532,10 @@ private fun TabletPlayerContent(
         modifier =
             Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing),
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .windowInsetsPadding(
+                    WindowInsets.mandatorySystemGestures.only(WindowInsetsSides.Bottom),
+                ),
     ) {
         val compactHeight = maxHeight < 520.dp
         val horizontalPadding = if (compactHeight) 16.dp else LandscapePlayerHorizontalPadding
@@ -1614,11 +1642,15 @@ private fun TabletPlayerContent(
                                 overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.Center,
                                 modifier =
-                                    Modifier.fillMaxWidth().basicMarquee(
-                                        iterations = 1,
-                                        initialDelayMillis = 3000,
-                                        velocity = 30.dp,
-                                    ),
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .basicMarquee(
+                                            iterations = 1,
+                                            initialDelayMillis = 3000,
+                                            velocity = 30.dp,
+                                        ).clickable(enabled = currentSong?.albumId != null) {
+                                            currentSong?.albumId?.let(onNavigateToAlbum)
+                                        },
                             )
 
                             Spacer(modifier = Modifier.height(6.dp))
@@ -1818,6 +1850,7 @@ private fun LandscapePlayerContent(
     isShuffleOn: Boolean,
     repeatMode: Int,
     onNavigateToArtist: (String) -> Unit,
+    onNavigateToAlbum: (String) -> Unit,
     onShowLyricsMenu: () -> Unit,
     onShowSleepTimerChange: (Boolean) -> Unit,
     onToggleShuffle: () -> Unit,
@@ -1844,7 +1877,10 @@ private fun LandscapePlayerContent(
         modifier =
             Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing),
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .windowInsetsPadding(
+                    WindowInsets.mandatorySystemGestures.only(WindowInsetsSides.Bottom),
+                ),
     ) {
         val compactHeight = maxHeight < 520.dp
         val horizontalPadding = if (compactHeight) 16.dp else LandscapePlayerHorizontalPadding
@@ -1953,7 +1989,12 @@ private fun LandscapePlayerContent(
                             color = textBackgroundColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
+                            modifier =
+                                Modifier
+                                    .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
+                                    .clickable(enabled = currentSong?.albumId != null) {
+                                        currentSong?.albumId?.let(onNavigateToAlbum)
+                                    },
                         )
                         Text(
                             text = currentSong?.artists?.joinToString(", ") { it.name } ?: stringResource(R.string.unknown_artist),

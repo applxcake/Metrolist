@@ -35,6 +35,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -111,6 +112,7 @@ import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.screens.HomeContent
 import com.metrolist.shared.ui.screens.homeContentText
 import com.metrolist.shared.utils.evictArtworkCache
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -144,6 +146,13 @@ fun HomeScreen(
     val musicVideoResolver: MusicVideoResolver = koinInject()
     val imageLoader: ImageLoader = koinInject()
     val scope = rememberCoroutineScope()
+    val networkState by PlaybackNetworkStateStore.state.collectAsState()
+    val cachedAudio by database.dao().cachedAudio().collectAsState(initial = emptyList())
+    val cachedSongIds = remember(cachedAudio) { cachedAudio.mapTo(mutableSetOf()) { it.songId } }
+    val isOffline = !networkState.connected
+    val isHomeItemEnabled: (YTItem) -> Boolean = { item ->
+        !isOffline || item !is SongItem || item.isLocal || item.id in cachedSongIds
+    }
 
     val listState = rememberLazyListState()
 
@@ -220,7 +229,7 @@ fun HomeScreen(
             Toast.makeText(context, R.string.player_not_ready, Toast.LENGTH_SHORT).show()
             return
         }
-        val songs = uiState.loadedHomeSongs().shuffled()
+        val songs = uiState.loadedHomeSongs().filter(isHomeItemEnabled).shuffled()
         if (songs.isEmpty()) {
             Toast.makeText(context, R.string.no_playable_items, Toast.LENGTH_SHORT).show()
             return
@@ -251,6 +260,7 @@ fun HomeScreen(
             },
             onItemLongClick = { selectedMenuItem = it },
             onArtistClick = { artistId -> onNavigateToArtist(artistId) },
+            isItemEnabled = isHomeItemEnabled,
             onShowSurpriseMenu = { showSpeedDialSurpriseMenu = true },
             isLandscape = isLandscape,
             listState = listState,
@@ -290,7 +300,7 @@ fun HomeScreen(
                         }
                     }
 
-                    !uiState.error.isNullOrBlank() -> {
+                    !isOffline && !uiState.error.isNullOrBlank() -> {
                         item {
                             Column(
                                 modifier = Modifier.padding(16.dp),
@@ -508,7 +518,7 @@ fun HomeScreen(
                     },
                     onShare = {
                         share(
-                            "https://music.youtube.com/playlist?list=${item.id}",
+                            "https://music.youtube.com/playlist?list=${item.id.removePrefix("VL")}",
                             resources.getString(R.string.share_playlist),
                         )
                     },

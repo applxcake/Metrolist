@@ -458,10 +458,10 @@ class ExoPlaybackPlayer(
     }
 
     override fun moveQueueItem(
-        from: Int,
-        to: Int,
+        fromIndex: Int,
+        toIndex: Int,
     ) {
-        queue.move(from, to)
+        queue.move(fromIndex, toIndex)
     }
 
     override fun replaceUpcomingQueue(songs: List<SongItem>) {

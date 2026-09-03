@@ -183,6 +183,7 @@ fun SearchContent(
     onAlbumClick: ((String) -> Unit)? = null,
     onShuffleClick: (YTItem) -> Unit = {},
     onMixClick: (YTItem) -> Unit = {},
+    itemContainer: @Composable (YTItem, @Composable () -> Unit) -> Unit = { _, content -> content() },
 ) {
     val query = uiState.query
     val isQuerySubmitted = uiState.isQuerySubmitted
@@ -227,6 +228,7 @@ fun SearchContent(
                             SearchSuggestionsList(
                                 suggestions = suggestions,
                                 onSuggestionClick = onHistoryItemClick,
+                                onItemClick = onItemClick,
                                 text = text,
                                 bottomContentPadding = contentPadding.calculateBottomPadding(),
                                 isWide = isWide,
@@ -270,6 +272,7 @@ fun SearchContent(
                             onAlbumClick = onAlbumClick,
                             onShuffleClick = onShuffleClick,
                             onMixClick = onMixClick,
+                            itemContainer = itemContainer,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -597,6 +600,7 @@ private fun RecentSearchItemCard(
 private fun SearchSuggestionsList(
     suggestions: SearchSuggestions,
     onSuggestionClick: (String) -> Unit,
+    onItemClick: (YTItem) -> Unit,
     text: SearchContentText,
     bottomContentPadding: Dp = 0.dp,
     isWide: Boolean = false,
@@ -673,7 +677,7 @@ private fun SearchSuggestionsList(
                             index = index,
                             text = text,
                             shape = searchListItemShape(index, recommendedItems.size),
-                            onClick = { onSuggestionClick(item.title) },
+                            onClick = { onItemClick(item) },
                         )
                     }
                 }
@@ -883,6 +887,7 @@ private fun SearchResultsList(
     onAlbumClick: ((String) -> Unit)? = null,
     onShuffleClick: (YTItem) -> Unit = {},
     onMixClick: (YTItem) -> Unit = {},
+    itemContainer: @Composable (YTItem, @Composable () -> Unit) -> Unit = { _, content -> content() },
 ) {
     val selectedFilter = uiState.selectedFilter
     val isSearching = uiState.isSearching
@@ -980,6 +985,7 @@ private fun SearchResultsList(
                                 onAlbumClick = onAlbumClick,
                                 onShuffleClick = onShuffleClick,
                                 onMixClick = onMixClick,
+                                itemContainer = itemContainer,
                                 isWide = isWide,
                             )
                         }
@@ -1016,6 +1022,7 @@ private fun SearchResultsList(
                                         onAlbumClick = onAlbumClick,
                                         onShuffleClick = onShuffleClick,
                                         onMixClick = onMixClick,
+                                        itemContainer = itemContainer,
                                         isTopResults = index == 0,
                                         isWide = isWide,
                                     )
@@ -1046,6 +1053,7 @@ private fun TopResultCard(
     onAlbumClick: ((String) -> Unit)? = null,
     onShuffleClick: (YTItem) -> Unit = {},
     onMixClick: (YTItem) -> Unit = {},
+    itemContainer: @Composable (YTItem, @Composable () -> Unit) -> Unit,
     isWide: Boolean = false,
 ) {
     Surface(
@@ -1218,16 +1226,18 @@ private fun TopResultCard(
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             relatedItems.forEach { song ->
-                                TopResultItem(
-                                    item = song,
-                                    textData = text,
-                                    currentSongId = currentSongId,
-                                    isPlaying = isPlaying,
-                                    onClick = { onItemClick(song) },
-                                    onMenuClick = { onItemLongClick(song) },
-                                    onArtistClick = onArtistClick,
-                                    clickableMetadata = isWide,
-                                )
+                                itemContainer(song) {
+                                    TopResultItem(
+                                        item = song,
+                                        textData = text,
+                                        currentSongId = currentSongId,
+                                        isPlaying = isPlaying,
+                                        onClick = { onItemClick(song) },
+                                        onMenuClick = { onItemLongClick(song) },
+                                        onArtistClick = onArtistClick,
+                                        clickableMetadata = isWide,
+                                    )
+                                }
                             }
                         }
                     }
@@ -1301,16 +1311,18 @@ private fun TopResultCard(
                                     verticalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
                                     relatedItems.forEach { song ->
-                                        TopResultItem(
-                                            item = song,
-                                            textData = text,
-                                            currentSongId = currentSongId,
-                                            isPlaying = isPlaying,
-                                            onClick = { onItemClick(song) },
-                                            onMenuClick = { onItemLongClick(song) },
-                                            onArtistClick = onArtistClick,
-                                            clickableMetadata = isWide,
-                                        )
+                                        itemContainer(song) {
+                                            TopResultItem(
+                                                item = song,
+                                                textData = text,
+                                                currentSongId = currentSongId,
+                                                isPlaying = isPlaying,
+                                                onClick = { onItemClick(song) },
+                                                onMenuClick = { onItemLongClick(song) },
+                                                onArtistClick = onArtistClick,
+                                                clickableMetadata = isWide,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1433,7 +1445,11 @@ private fun TopResultCard(
                                             ) {
                                                 Icon(MetrolistIcons.Default.PlayArrow, null, modifier = Modifier.size(20.dp))
                                                 Spacer(Modifier.width(8.dp))
-                                                Text(text.play, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                                Text(
+                                                    text.play,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.Bold,
+                                                )
                                             }
                                         }
 
@@ -1461,7 +1477,11 @@ private fun TopResultCard(
                                                     modifier = Modifier.size(20.dp),
                                                 )
                                                 Spacer(Modifier.width(8.dp))
-                                                Text(text.save, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                                Text(
+                                                    text.save,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.Bold,
+                                                )
                                             }
                                         }
                                     }
@@ -1666,6 +1686,7 @@ private fun SearchResultGroup(
     onAlbumClick: ((String) -> Unit)? = null,
     onShuffleClick: (YTItem) -> Unit = {},
     onMixClick: (YTItem) -> Unit = {},
+    itemContainer: @Composable (YTItem, @Composable () -> Unit) -> Unit = { _, content -> content() },
     isTopResults: Boolean = false,
     isWide: Boolean = false,
 ) {
@@ -1693,12 +1714,32 @@ private fun SearchResultGroup(
                 onAlbumClick = onAlbumClick,
                 onShuffleClick = onShuffleClick,
                 onMixClick = onMixClick,
+                itemContainer = itemContainer,
                 isWide = isWide,
             )
 
             // Any remaining items that weren't "related" in the card
             if (items.size > 4) {
                 items.drop(4).forEach { item ->
+                    itemContainer(item) {
+                        SearchResultItem(
+                            item = item,
+                            textData = text,
+                            currentSongId = currentSongId,
+                            isPlaying = isPlaying,
+                            onClick = { onItemClick(item) },
+                            onMenuClick = { onItemLongClick(item) },
+                            onArtistClick = onArtistClick,
+                            onAlbumClick = onAlbumClick,
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                            isWide = isWide,
+                        )
+                    }
+                }
+            }
+        } else {
+            items.forEach { item ->
+                itemContainer(item) {
                     SearchResultItem(
                         item = item,
                         textData = text,
@@ -1712,21 +1753,6 @@ private fun SearchResultGroup(
                         isWide = isWide,
                     )
                 }
-            }
-        } else {
-            items.forEach { item ->
-                SearchResultItem(
-                    item = item,
-                    textData = text,
-                    currentSongId = currentSongId,
-                    isPlaying = isPlaying,
-                    onClick = { onItemClick(item) },
-                    onMenuClick = { onItemLongClick(item) },
-                    onArtistClick = onArtistClick,
-                    onAlbumClick = onAlbumClick,
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                    isWide = isWide,
-                )
             }
         }
     }

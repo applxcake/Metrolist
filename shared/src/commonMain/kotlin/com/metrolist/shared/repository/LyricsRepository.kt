@@ -22,13 +22,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -83,36 +83,11 @@ class LyricsRepository(
                 .distinct()
                 .toList()
 
-        var bestResult = cachedResult
-        var bestQuality = cachedResult?.let { lyricsQuality(it.lyrics) } ?: LYRICS_QUALITY_EMPTY
-
-        for (provider in upstream) {
-            currentCoroutineContext().ensureActive()
-            try {
-                val result =
-                    lyricsClient.getLyrics(
-                        title = title,
-                        artist = artist,
-                        duration = duration,
-                        album = album,
-                        videoId = videoId,
-                        provider = provider,
-                    )
-                if (result != null) {
-                    val quality = lyricsQuality(result.lyrics)
-                    val model = LyricsWithProviderModel(result.lyrics, result.provider)
-                    if (quality > bestQuality) {
-                        bestResult = model
-                        bestQuality = quality
-                    }
-                }
-            } catch (_: Exception) {
+        val finalResult =
+            upstream.firstNotNullOfOrNull { provider ->
+                fetchProviderLyrics(videoId, title, artist, duration, album, provider)
+                    ?.takeIf { result -> result.lyrics.isNotBlank() }
             }
-            currentCoroutineContext().ensureActive()
-            if (bestQuality == LYRICS_QUALITY_WORD_SYNCED) break
-        }
-
-        val finalResult = bestResult
 
         // 3. Save to database if found
         if (finalResult != null && databaseDao != null) {
@@ -139,34 +114,21 @@ class LyricsRepository(
         album: String? = null,
         preferredProviders: List<LyricsProvider> = LyricsProvider.userConfigurable + LyricsProvider.afterUserLyricsFallbacks,
     ): Flow<LyricsProviderResult> =
-        channelFlow {
+        flow {
             val providers = preferredProviders.filter { it != LyricsProvider.AUTO }.distinct()
             for (provider in providers) {
-                launch {
-                    val result =
-                        runCatching {
-                            lyricsClient.getLyrics(
-                                title = title,
-                                artist = artist,
-                                duration = duration,
-                                album = album,
-                                videoId = videoId,
-                                provider = provider,
-                            )
-                        }.getOrNull() ?: return@launch
+                val result = fetchProviderLyrics(videoId, title, artist, duration, album, provider) ?: continue
+                val parsed = LyricsUtils.parseLyrics(result.lyrics)
+                if (parsed.isEmpty() || parsed.none { it.text.isNotBlank() }) continue
 
-                    val parsed = LyricsUtils.parseLyrics(result.lyrics)
-                    if (parsed.isEmpty() || parsed.none { it.text.isNotBlank() }) return@launch
-
-                    send(
-                        LyricsProviderResult(
-                            provider = provider,
-                            providerName = result.provider,
-                            lyrics = result.lyrics,
-                            timingKind = lyricsTimingKind(parsed),
-                        ),
-                    )
-                }
+                emit(
+                    LyricsProviderResult(
+                        provider = provider,
+                        providerName = result.provider,
+                        lyrics = result.lyrics,
+                        timingKind = lyricsTimingKind(parsed),
+                    ),
+                )
             }
         }
 
@@ -186,6 +148,24 @@ class LyricsRepository(
             album = album,
             preferredProviders = preferredProviders,
         ).toList()
+
+    private suspend fun fetchProviderLyrics(
+        videoId: String,
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String?,
+        provider: LyricsProvider,
+    ): LyricsWithProviderModel? =
+        withTimeoutOrNull(PROVIDER_TIMEOUT_MS) {
+            try {
+                lyricsClient.getLyrics(title, artist, duration, album, videoId, provider)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
+        }
 
     suspend fun selectProviderResult(
         videoId: String,
@@ -691,18 +671,8 @@ class LyricsRepository(
 
     private companion object {
         const val SYNCED_TRANSLATION_PREFIX = "METROLIST_TRANSLATION_V2:"
-        const val LYRICS_QUALITY_EMPTY = 0
-        const val LYRICS_QUALITY_UNSYNCED = 1
-        const val LYRICS_QUALITY_LINE_SYNCED = 2
-        const val LYRICS_QUALITY_WORD_SYNCED = 3
+        const val PROVIDER_TIMEOUT_MS = 10_000L
     }
-
-    private fun lyricsQuality(lyrics: String): Int =
-        when (lyricsTimingKind(LyricsUtils.parseLyrics(lyrics))) {
-            LyricsTimingKind.WORD_SYNCED -> LYRICS_QUALITY_WORD_SYNCED
-            LyricsTimingKind.LINE_SYNCED -> LYRICS_QUALITY_LINE_SYNCED
-            LyricsTimingKind.UNSYNCED -> if (lyrics.isBlank()) LYRICS_QUALITY_EMPTY else LYRICS_QUALITY_UNSYNCED
-        }
 }
 
 internal data class CachedLyricsTranslation(

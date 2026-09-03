@@ -15,7 +15,10 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.DraggableState
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -42,6 +45,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.layout
@@ -77,31 +81,35 @@ fun BottomSheet(
         if (isExpandable) {
             Modifier.pointerInput(state, mandatoryGestureBottom) {
                 val velocityTracker = VelocityTracker()
-                var dragAccepted = false
-                var dragStartValue = state.value
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val translationY = with(density) { (state.expandedBound - state.value).toPx().coerceAtLeast(0f) }
+                    val dragAccepted = down.position.y + translationY < size.height - mandatoryGestureBottom
+                    if (!dragAccepted) return@awaitEachGesture
 
-                detectVerticalDragGestures(
-                    onDragStart = { offset ->
-                        val translationY = with(density) { (state.expandedBound - state.value).toPx().coerceAtLeast(0f) }
-                        dragAccepted = offset.y + translationY < size.height - mandatoryGestureBottom
-                        dragStartValue = state.value
-                    },
-                    onVerticalDrag = { change, dragAmount ->
-                        if (!dragAccepted) return@detectVerticalDragGestures
-                        velocityTracker.addPointerInputChange(change)
-                        state.dispatchRawDelta(dragAmount)
-                    },
-                    onDragCancel = {
-                        velocityTracker.resetTracking()
-                        if (dragAccepted) state.snapTo(dragStartValue)
-                    },
-                    onDragEnd = {
-                        if (!dragAccepted) return@detectVerticalDragGestures
+                    val dragStartValue = state.value
+                    velocityTracker.resetTracking()
+                    val drag =
+                        awaitVerticalTouchSlopOrCancellation(down.id) { change, overSlop ->
+                            velocityTracker.addPointerInputChange(change)
+                            change.consume()
+                            state.dispatchRawDelta(overSlop)
+                        } ?: return@awaitEachGesture
+                    val completed =
+                        verticalDrag(drag.id) { change ->
+                            velocityTracker.addPointerInputChange(change)
+                            state.dispatchRawDelta(change.positionChange().y)
+                            change.consume()
+                        }
+                    if (completed) {
                         val velocity = -velocityTracker.calculateVelocity().y
                         velocityTracker.resetTracking()
                         state.performFling(velocity, onDismiss)
-                    },
-                )
+                    } else {
+                        velocityTracker.resetTracking()
+                        state.snapTo(dragStartValue)
+                    }
+                }
             }
         } else {
             Modifier
@@ -230,14 +238,14 @@ class BottomSheetState(
     }
 
     fun collapse(animationSpec: AnimationSpec<Dp>) {
-        onAnchorChanged(collapsedAnchor)
+        onAnchorChanged(COLLAPSED_ANCHOR)
         coroutineScope.launch {
             animatable.animateTo(collapsedBound, animationSpec)
         }
     }
 
     fun expand(animationSpec: AnimationSpec<Dp>) {
-        onAnchorChanged(expandedAnchor)
+        onAnchorChanged(EXPANDED_ANCHOR)
         coroutineScope.launch {
             animatable.upperBound?.let { animatable.animateTo(it, animationSpec) }
         }
@@ -256,7 +264,7 @@ class BottomSheetState(
     }
 
     suspend fun collapseAndWait() {
-        onAnchorChanged(collapsedAnchor)
+        onAnchorChanged(COLLAPSED_ANCHOR)
         animatable.animateTo(collapsedBound, spring(stiffness = Spring.StiffnessMediumLow))
     }
 
@@ -265,14 +273,14 @@ class BottomSheetState(
     }
 
     fun dismiss() {
-        onAnchorChanged(dismissedAnchor)
+        onAnchorChanged(DISMISSED_ANCHOR)
         coroutineScope.launch {
             animatable.lowerBound?.let { animatable.animateTo(it) }
         }
     }
 
     suspend fun dismissAndWait() {
-        onAnchorChanged(dismissedAnchor)
+        onAnchorChanged(DISMISSED_ANCHOR)
         animatable.lowerBound?.let { animatable.animateTo(it) }
     }
 
@@ -380,16 +388,16 @@ class BottomSheetState(
             }
 }
 
-const val expandedAnchor = 2
-const val collapsedAnchor = 1
-const val dismissedAnchor = 0
+const val EXPANDED_ANCHOR = 2
+const val COLLAPSED_ANCHOR = 1
+const val DISMISSED_ANCHOR = 0
 
 @Composable
 fun rememberBottomSheetState(
     dismissedBound: Dp,
     expandedBound: Dp,
     collapsedBound: Dp = dismissedBound,
-    initialAnchor: Int = dismissedAnchor,
+    initialAnchor: Int = DISMISSED_ANCHOR,
 ): BottomSheetState {
     val density = LocalDensity.current
     val coroutineScope = rememberCoroutineScope()
@@ -405,9 +413,9 @@ fun rememberBottomSheetState(
     return remember(dismissedBound, expandedBound, collapsedBound, coroutineScope) {
         val initialValue =
             when (previousAnchor) {
-                expandedAnchor -> expandedBound
-                collapsedAnchor -> collapsedBound
-                dismissedAnchor -> dismissedBound
+                EXPANDED_ANCHOR -> expandedBound
+                COLLAPSED_ANCHOR -> collapsedBound
+                DISMISSED_ANCHOR -> dismissedBound
                 else -> error("Unknown BottomSheet anchor")
             }
 

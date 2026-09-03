@@ -18,6 +18,20 @@ import kotlin.test.assertTrue
 
 class MusicPlayerRestoreTest {
     @Test
+    fun transitionGainDoesNotOverwriteTheRequestedVolume() =
+        runBlocking {
+            val player = MusicPlayer()
+            try {
+                player.setVolume(70)
+                player.setTransitionVolume(0)
+
+                assertEquals(0.7f, player.volume.value)
+            } finally {
+                player.release()
+            }
+        }
+
+    @Test
     fun queueTransitionRequestsResolutionWithoutOpeningAnEmptySource() =
         runBlocking {
             val player = MusicPlayer()

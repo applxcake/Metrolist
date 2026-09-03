@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.utils.parseYouTubeUrl
 import com.metrolist.shared.viewmodels.SearchViewModel
 import kotlinx.coroutines.launch
 
@@ -47,7 +48,7 @@ object SearchState {
     fun search(query: String): Boolean {
         val normalized = query.trim()
         if (normalized.isBlank()) return false
-        val parsed = YouTubeUrlParser.parse(normalized)
+        val parsed = parseYouTubeUrl(normalized)
         if (parsed != null) {
             UiState.showSettings = false
             UiState.showSignIn = false

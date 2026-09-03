@@ -46,6 +46,7 @@ import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.youtube.logging.YtLogger
@@ -56,12 +57,19 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+
+internal fun queueSelectionTargetIndex(
+    index: Int,
+    currentIndex: Int,
+    isSuggested: Boolean,
+): Int = if (isSuggested && index > currentIndex) currentIndex + 1 else index
 
 class PlayerViewModel(
     private val playerConnection: PlayerConnection,
@@ -89,10 +97,12 @@ class PlayerViewModel(
     private var lyricsProviderResultsJob: Job? = null
     private var animatedCoverFetchJob: Job? = null
     private var counterpartFetchJob: Job? = null
+    private var albumFetchJob: Job? = null
     private var retimeLyricsJob: Job? = null
     private var preloadJob: Job? = null
     private var lyricsRequestId = 0L
     private var lyricsProviderResultsRequestId = 0L
+    private var lyricsRequestKey: String? = null
 
     init {
         // Collect current song
@@ -105,9 +115,11 @@ class PlayerViewModel(
                     lyricsFetchJob?.cancel()
                     lyricsProviderResultsJob?.cancel()
                     counterpartFetchJob?.cancel()
+                    albumFetchJob?.cancel()
                     retimeLyricsJob?.cancel()
                     lyricsRequestId++
                     lyricsProviderResultsRequestId++
+                    lyricsRequestKey = null
                 }
 
                 val isSongLiked = song?.let { SongLikeState.isLiked(it.id) } ?: false
@@ -118,6 +130,7 @@ class PlayerViewModel(
                         null
                     }
                 val previousAlbumId = _uiState.value.currentSong?.albumId
+                val previousAlbum = _uiState.value.currentSong?.album
                 val newAlbumId = song?.album?.id
                 val sameAlbum = previousAlbumId != null && newAlbumId != null && previousAlbumId == newAlbumId
                 val previousAnimatedCoverUrl =
@@ -137,8 +150,8 @@ class PlayerViewModel(
                                     artists = it.artists,
                                     thumbnail = originalThumbnailUrl,
                                     duration = it.duration.toDurationMillis(),
-                                    albumId = it.album?.id,
-                                    album = it.album?.name,
+                                    albumId = it.album?.id ?: previousAlbumId.takeUnless { isNewSong },
+                                    album = it.album?.name ?: previousAlbum.takeUnless { isNewSong },
                                     isExplicit = it.isExplicit,
                                     isUploaded = it.isUploaded,
                                     isVideoSong = it.isVideoSong,
@@ -168,6 +181,7 @@ class PlayerViewModel(
                     song?.let { fetchAppleMusicArtwork(it) }
                     song?.let { fetchAnimatedCover(it) }
                     song?.let { fetchCounterpart(it) }
+                    song?.takeIf { it.album?.id == null }?.let(::fetchAlbum)
                     preloadUpcomingThumbnails()
                 } else if (Settings.shared.enableAppleMusicArtwork && previousAppleMusicUrl == null && song != null) {
                     fetchAppleMusicArtwork(song)
@@ -210,16 +224,16 @@ class PlayerViewModel(
                 _uiState.value = _uiState.value.copy(duration = duration)
             }.launchIn(viewModelScope)
 
-        playerConnection.queueSongs
-            .onEach { queueSongs ->
-                val queueUiItems = queueSongs.map { it.toQueueItemUiModel() }
-                _uiState.value = _uiState.value.copy(queueItems = queueUiItems)
-            }.launchIn(viewModelScope)
-
-        playerConnection.currentMediaItemIndex
-            .onEach { queueIndex ->
-                _uiState.value = _uiState.value.copy(currentQueueIndex = queueIndex)
-            }.launchIn(viewModelScope)
+        combine(playerConnection.queueSongs, playerConnection.currentMediaItemIndex) { queueSongs, queueIndex ->
+            queueIndex to
+                queueSongs.mapIndexed { index, song ->
+                    song.toQueueItemUiModel(
+                        isSuggested = song.queueSourceTitle.isRecommendationGeneratedQueueSource() && index > queueIndex,
+                    )
+                }
+        }.onEach { (queueIndex, queueItems) ->
+            _uiState.value = _uiState.value.copy(queueItems = queueItems, currentQueueIndex = queueIndex)
+        }.launchIn(viewModelScope)
 
         playerConnection.isQueueLoading
             .onEach { isLoading ->
@@ -324,6 +338,23 @@ class PlayerViewModel(
                     playerConnection.currentSong.value?.let { fetchAnimatedCover(it) }
                 }
             }.launchIn(viewModelScope)
+    }
+
+    private fun fetchAlbum(song: SongItem) {
+        albumFetchJob =
+            viewModelScope.launch {
+                val album = GlobalYouTubeRepository.instance.getSongAlbum(song.id) ?: return@launch
+                if (_uiState.value.currentSong?.id == song.id) {
+                    _uiState.value =
+                        _uiState.value.copy(
+                            currentSong =
+                                _uiState.value.currentSong?.copy(
+                                    albumId = album.id,
+                                    album = album.name,
+                                ),
+                        )
+                }
+            }
     }
 
     private fun fetchCounterpart(song: SongItem) {
@@ -583,7 +614,15 @@ class PlayerViewModel(
 
     fun playQueueItem(index: Int) {
         if (index < 0) return
-        playerConnection.skipToQueueItem(index)
+        val state = _uiState.value
+        val targetIndex =
+            queueSelectionTargetIndex(
+                index = index,
+                currentIndex = state.currentQueueIndex,
+                isSuggested = state.queueItems.getOrNull(index)?.isSuggested == true,
+            )
+        if (targetIndex != index) playerConnection.moveQueueItem(index, targetIndex)
+        playerConnection.skipToQueueItem(targetIndex)
     }
 
     fun seekTo(progress: Float) {
@@ -814,6 +853,9 @@ class PlayerViewModel(
         forceAiTranslation: Boolean = false,
         prioritizeSubtitles: Boolean = false,
     ) {
+        val requestKey = "$songId\u0000$providerOrder\u0000$enabledProviders\u0000$forceAiTranslation\u0000$prioritizeSubtitles"
+        if (!skipCache && lyricsRequestKey == requestKey) return
+        lyricsRequestKey = requestKey
         val requestId = ++lyricsRequestId
         val previousFetchJob = lyricsFetchJob
         val previousRetimeJob = retimeLyricsJob
@@ -1292,7 +1334,7 @@ class PlayerViewModel(
         val isSuggested: Boolean = false,
     )
 
-    private fun SongItem.toQueueItemUiModel(): QueueItemUiModel =
+    private fun SongItem.toQueueItemUiModel(isSuggested: Boolean): QueueItemUiModel =
         QueueItemUiModel(
             id = id,
             title = title,
@@ -1303,7 +1345,7 @@ class PlayerViewModel(
             isLiked = SongLikeState.isLiked(id),
             isSaved = libraryRemoveToken != null,
             sourceTitle = queueSourceTitle?.localizedQueueSourceTitle(context),
-            isSuggested = queueSourceTitle.isRecommendationGeneratedQueueSource(),
+            isSuggested = isSuggested,
         )
 
     private fun Long?.toDurationMillis(): Long? = this?.coerceAtLeast(0L)?.times(1000L)

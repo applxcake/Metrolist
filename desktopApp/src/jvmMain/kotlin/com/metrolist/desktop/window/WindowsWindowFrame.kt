@@ -27,7 +27,6 @@ import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -384,8 +383,6 @@ fun FrameWindowScope.WindowsWindowFrame(
     val layoutHitTestOwner = rememberLayoutHitTestOwner()
     val contentPaddingInset = remember { MutableWindowInsets() }
 
-    val isFullscreen = remember { derivedStateOf { PlayerState.isExpanded } }
-
     val procedure =
         remember(window) {
             ComposeWindowProcedure(
@@ -410,6 +407,7 @@ fun FrameWindowScope.WindowsWindowFrame(
         val user32 = User32.INSTANCE
         if (!PlayerState.isFullscreen) {
             PlayerState.enterExpanded()
+            PlayerState.isFullscreen = true
             procedure.isFullscreen = true
             oldStyle.value = user32.GetWindowLong(procedure.windowHandle, WinUser.GWL_STYLE)
             user32.GetWindowPlacement(procedure.windowHandle, oldPlacement.value)
@@ -432,7 +430,7 @@ fun FrameWindowScope.WindowsWindowFrame(
                 WinUser.SWP_NOZORDER or WinUser.SWP_FRAMECHANGED,
             )
         } else {
-            PlayerState.exitExpanded()
+            PlayerState.isFullscreen = false
             procedure.isFullscreen = false
 
             user32.SetWindowLong(procedure.windowHandle, WinUser.GWL_STYLE, oldStyle.intValue)

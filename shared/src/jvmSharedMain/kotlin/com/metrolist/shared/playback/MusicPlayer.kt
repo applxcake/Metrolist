@@ -162,8 +162,10 @@ actual class MusicPlayer actual constructor() {
             while (isActive) {
                 var stalledPlayer: AudioPlayer? = null
                 var stalledPlaybackInstanceId = 0L
+                var sampledSong: SongItem? = null
                 val (playing, position, duration) =
                     synchronized(playerLock) {
+                        sampledSong = _currentSong.value
                         if (currentPlaybackInstanceId == 0L) {
                             Triple(false, _currentPosition.value, _duration.value)
                         } else {
@@ -229,7 +231,7 @@ actual class MusicPlayer actual constructor() {
                     }
                 _duration.value = duration
                 if (duration > 0L) {
-                    queue.updateCurrentDuration((duration + 999L) / 1000L)?.let { updatedSong ->
+                    queue.updateCurrentDuration((duration + 999L) / 1000L, sampledSong)?.let { updatedSong ->
                         if (_currentSong.value?.id == updatedSong.id) _currentSong.value = updatedSong
                     }
                 }
@@ -589,6 +591,10 @@ actual class MusicPlayer actual constructor() {
         currentVolume = level / 100f
         _volume.value = currentVolume
         audioPlayer.setVolume(currentVolume)
+    }
+
+    fun setTransitionVolume(level: Int) {
+        audioPlayer.setVolume(level.coerceIn(0, 100) / 100f)
     }
 
     actual fun playbackSpeed(): Float = _playbackSpeed.value

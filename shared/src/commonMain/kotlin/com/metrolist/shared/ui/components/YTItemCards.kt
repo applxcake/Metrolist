@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
@@ -296,6 +297,7 @@ fun YTGridItem(
     subtitleOverride: String? = null,
     fillWidth: Boolean = false,
     clickableMetadata: Boolean = true,
+    enabled: Boolean = true,
 ) {
     val shape =
         imageShape
@@ -307,8 +309,10 @@ fun YTGridItem(
     Column(
         modifier =
             modifier
+                .alpha(if (enabled) 1f else 0.38f)
                 .clip(RoundedCornerShape(12.dp))
                 .combinedClickable(
+                    enabled = enabled,
                     onClick = onClick ?: {},
                     onLongClick = onLongClick,
                 ).padding(4.dp),
@@ -537,14 +541,17 @@ fun YTListItem(
     isPlaying: Boolean = false,
     trailingContent: @Composable (() -> Unit)? = null,
     clickableMetadata: Boolean = true,
+    enabled: Boolean = true,
 ) {
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
+                .alpha(if (enabled) 1f else 0.38f)
                 .clip(RoundedCornerShape(8.dp))
                 .combinedClickable(
+                    enabled = enabled,
                     onClick = onClick,
                     onLongClick = onLongClick ?: onShowMenu,
                 ).padding(horizontal = 8.dp, vertical = 4.dp),

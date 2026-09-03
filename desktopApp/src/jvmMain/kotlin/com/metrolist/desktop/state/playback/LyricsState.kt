@@ -54,6 +54,7 @@ object LyricsState {
     private var lyricsRetimingJob: Job? = null
     private var lyricsRequestId = 0L
     private var providerResultsRequestId = 0L
+    private var lyricsRequestKey: String? = null
 
     private val defaultLyricsOrder = LyricsProvider.userConfigurable
 
@@ -104,6 +105,7 @@ object LyricsState {
     fun clearLyrics() {
         ++lyricsRequestId
         ++providerResultsRequestId
+        lyricsRequestKey = null
         lyricsFetchJob?.cancel()
         providerResultsJob?.cancel()
         lyricsRetimingJob?.cancel()
@@ -133,6 +135,9 @@ object LyricsState {
         song: SongItem,
         skipCache: Boolean = false,
     ) {
+        val requestKey = "${song.id}\u0000$lyricsProviderOrder\u0000$lyricsEnabledProviders"
+        if (!skipCache && lyricsRequestKey == requestKey) return
+        lyricsRequestKey = requestKey
         val requestId = ++lyricsRequestId
         ++providerResultsRequestId
         val previousFetchJob = lyricsFetchJob

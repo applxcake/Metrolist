@@ -68,6 +68,7 @@ import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.selectRadioQueueChip
+import com.metrolist.shared.model.varyRadioRecommendations
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
@@ -115,6 +116,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 internal const val NEXT_TRACK_PRELOAD_DELAY_MS = 5_000L
+private const val NEXT_TRACK_PRELOAD_SETTLE_DELAY_MS = 500L
 private const val PLAYBACK_PERSISTENCE_INTERVAL_MS = 30_000L
 private const val ANDROID_AUTO_VIDEO_MAX_HEIGHT = 720
 
@@ -143,6 +145,11 @@ internal suspend fun <T> cachedAudioResource(
     wantVideo: Boolean,
     load: suspend () -> T?,
 ): T? = if (wantVideo) null else load()
+
+internal fun shouldRequestQueueVideo(
+    musicVideosEnabled: Boolean,
+    isVideoSong: Boolean,
+): Boolean = musicVideosEnabled && isVideoSong
 
 internal fun androidVideoMaxHeight(
     quality: MusicVideoQuality,
@@ -541,6 +548,7 @@ class MusicService :
             }.distinctUntilChanged()
                 .collectLatest { trigger ->
                     if (trigger.shouldPreload && trigger.nextVideoId != null) {
+                        delay(NEXT_TRACK_PRELOAD_SETTLE_DELAY_MS)
                         scheduleNextTrackPreload(trigger)
                     } else if (nextTrackPreloadToken != null || nextTrackPreloadJob?.isActive == true) {
                         cancelNextTrackPreload(resetAttempt = false)
@@ -799,7 +807,7 @@ class MusicService :
             }
             castManager.disconnect()
         }
-        val wantVideo = request.song.isVideoSong
+        val wantVideo = shouldRequestQueueVideo(Settings.shared.enableMusicVideos, request.song.isVideoSong)
         val hints = request.song.toAndroidContentHints(wantVideo = wantVideo)
         var errorReason: String? = null
         val started =
@@ -1274,7 +1282,7 @@ class MusicService :
                 .mapTo(linkedSetOf(), SongItem::id)
         val additions =
             buildRadioQueueRecommendations(
-                songs = page.songs,
+                songs = varyRadioRecommendations(page.songs),
                 queuedSongIds = retainedIds,
                 generatedQueueSourceTitle = QUEUE_SOURCE_RECOMMENDED,
                 isBlocked = { song -> isSongBlocked(song.id) },
@@ -2095,16 +2103,33 @@ class MusicService :
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
             serviceScope.future {
-                val songs = mutableListOf<SongItem>()
-                for (item in mediaItems) {
-                    automotiveLibrary.resolveSong(item)?.let { songs.add(it) }
+                val requestedItem = mediaItems.singleOrNull()
+                val pinnedQueue = requestedItem?.let { automotiveLibrary.resolvePinnedPlaylist(it) }
+                val songQueue = requestedItem?.let(automotiveLibrary::resolveSongQueue)
+                val songs =
+                    pinnedQueue?.let(::automotivePinnedPlaylistSongs)
+                        ?: songQueue?.songs
+                        ?: mediaItems.mapNotNull { automotiveLibrary.resolveSong(it) }
+                if (songs.isEmpty()) {
+                    return@future MediaSession.MediaItemsWithStartPosition(mediaItems, startIndex, startPositionMs)
                 }
+                val resolvedStartIndex =
+                    when {
+                        pinnedQueue != null -> 0
+                        songQueue != null -> songQueue.startIndex
+                        else -> startIndex.coerceIn(0, songs.lastIndex)
+                    }
                 this@MusicService.playQueue(
                     songs = songs,
-                    startIndex = startIndex,
+                    startIndex = resolvedStartIndex,
+                    queueTitle = pinnedQueue?.title,
                     finite = true,
                 )
-                MediaSession.MediaItemsWithStartPosition(mediaItems, startIndex, startPositionMs)
+                MediaSession.MediaItemsWithStartPosition(
+                    songs.map(automotiveLibrary::playableItem),
+                    resolvedStartIndex,
+                    startPositionMs,
+                )
             }
     }
 

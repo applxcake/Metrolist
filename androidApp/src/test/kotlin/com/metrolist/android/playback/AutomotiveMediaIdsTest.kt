@@ -1,8 +1,10 @@
 package com.metrolist.android.playback
 
+import com.metrolist.shared.model.SongItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import kotlin.random.Random
 
 class AutomotiveMediaIdsTest {
     @Test
@@ -26,6 +28,16 @@ class AutomotiveMediaIdsTest {
     }
 
     @Test
+    fun pinnedPlaylistPlaybackHonorsConfiguredOrder() {
+        val songs = listOf(song("a"), song("b"), song("c"), song("d"))
+        val ordered = AutomotivePinnedPlaylistQueue("title", songs, shuffle = false)
+        val shuffled = AutomotivePinnedPlaylistQueue("title", songs, shuffle = true)
+
+        assertEquals(songs, automotivePinnedPlaylistSongs(ordered, Random(1)))
+        assertEquals(songs.toSet(), automotivePinnedPlaylistSongs(shuffled, Random(1)).toSet())
+    }
+
+    @Test
     fun pagingHandlesBoundsAndOverflow() {
         val items = (0 until 10).toList()
 
@@ -36,4 +48,13 @@ class AutomotiveMediaIdsTest {
         assertEquals(emptyList<Int>(), AutomotivePaging.page(items, page = -1, pageSize = 3))
         assertEquals(emptyList<Int>(), AutomotivePaging.page(items, page = 0, pageSize = 0))
     }
+
+    private fun song(id: String) =
+        SongItem(
+            id = id,
+            title = id,
+            thumbnail = null,
+            artists = emptyList(),
+            album = null,
+        )
 }

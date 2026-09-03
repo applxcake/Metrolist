@@ -5,6 +5,11 @@
 
 package com.metrolist.android.ui.screens.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -55,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -76,6 +82,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
+import timber.log.Timber
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -131,6 +138,21 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     var maxSongCacheSize by remember { mutableIntStateOf(Settings.shared.maxSongCacheSize) }
     var maxImageCacheSize by remember { mutableIntStateOf(Settings.shared.maxImageCacheSize) }
     var maxAnimatedCoverCacheSize by remember { mutableIntStateOf(Settings.shared.animatedCoverCacheSize) }
+
+    val selectDownloadLocation: (String) -> Unit = { location ->
+        Settings.shared.downloadLocation = location
+        downloadLocation = location
+        downloadLocationDialog = false
+        coroutineScope.launch {
+            runCatching { audioCacheManager.migrateDownloadsToConfiguredLocation() }
+                .onFailure { Timber.w(it, "Failed to migrate downloads") }
+            downloadSize = audioCacheManager.getDownloadSizeBytes()
+        }
+    }
+    val legacyStoragePermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) selectDownloadLocation(AudioCacheManager.LOCATION_SHARED_MEDIA)
+        }
 
     val totalCacheSize = songCacheSize + imageCacheSize + downloadSize + animatedCoverCacheSize
     val totalLimitBytes =
@@ -548,19 +570,21 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
             text = {
                 Column {
                     TextButton(
-                        onClick = {
-                            Settings.shared.downloadLocation = AudioCacheManager.LOCATION_INTERNAL
-                            downloadLocation = Settings.shared.downloadLocation
-                            downloadLocationDialog = false
-                        },
+                        onClick = { selectDownloadLocation(AudioCacheManager.LOCATION_INTERNAL) },
                     ) {
                         Text(stringResource(R.string.song_cache_location_internal))
                     }
                     TextButton(
                         onClick = {
-                            Settings.shared.downloadLocation = AudioCacheManager.LOCATION_SHARED_MEDIA
-                            downloadLocation = Settings.shared.downloadLocation
-                            downloadLocationDialog = false
+                            if (
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+                                PackageManager.PERMISSION_GRANTED
+                            ) {
+                                selectDownloadLocation(AudioCacheManager.LOCATION_SHARED_MEDIA)
+                            } else {
+                                legacyStoragePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                            }
                         },
                     ) {
                         Text(stringResource(R.string.song_cache_location_shared_media))

@@ -82,6 +82,8 @@ import kotlin.time.Duration.Companion.milliseconds
 private const val SMALL_RESPONSE_LIMIT = 2 * 1024 * 1024
 private const val PLAYER_NEXT_RESPONSE_LIMIT = 4 * 1024 * 1024
 private const val FEED_RESPONSE_LIMIT = 16 * 1024 * 1024
+private const val MAX_SEARCH_HISTORY_CLEAR_PAGES = 100
+private const val MAX_STALE_SEARCH_HISTORY_READS = 5
 
 private val repositoryJson =
     Json {
@@ -3463,6 +3465,29 @@ class YouTubeRepository(
         if (tokens.isEmpty()) return
         val response = innerTube.feedback(YouTubeClient.WEB_REMIX, tokens)
         check(response.status.isSuccess()) { "Search history removal failed with HTTP ${response.status.value}" }
+    }
+
+    suspend fun clearSearchHistory(initialFeedbackTokens: List<String>) {
+        var tokens = initialFeedbackTokens.filter(String::isNotBlank).distinct()
+        val removedTokens = mutableSetOf<String>()
+        var staleReads = 0
+        repeat(MAX_SEARCH_HISTORY_CLEAR_PAGES) {
+            if (tokens.isEmpty()) {
+                tokens = getSearchHistory()?.mapNotNull(YouTubeSearchHistoryEntry::feedbackToken).orEmpty()
+                if (tokens.isEmpty()) return
+            }
+            val pending = tokens.filterNot(removedTokens::contains)
+            if (pending.isEmpty()) {
+                if (++staleReads >= MAX_STALE_SEARCH_HISTORY_READS) error("Search history removal made no progress")
+            } else {
+                removeSearchHistoryItems(pending)
+                removedTokens += pending
+                staleReads = 0
+            }
+            tokens = emptyList()
+            delay(200.milliseconds)
+        }
+        error("Search history exceeds the clear limit")
     }
 
     suspend fun searchFiltered(

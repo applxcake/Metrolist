@@ -21,6 +21,7 @@ import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.strategy.ClientHealthTracker
+import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 
 class DefaultStreamResolver(
@@ -576,6 +578,12 @@ class DefaultStreamResolver(
                         },
                     message = "No playable stream found for this track.",
                 )
+        if (!usesOriginalAudioTrack(stream.audioUrl, stream.sabrBootstrap?.audioFormat?.xtags)) {
+            throw StreamResolveException(
+                reason = StreamResolveException.Reason.NO_PLAYABLE_STREAM,
+                message = "No playable stream found for this track.",
+            )
+        }
 
         val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
         YtLogger.d(
@@ -672,6 +680,71 @@ class DefaultStreamResolver(
             sabrVideoBootstrap = sabrVideoBootstrap,
             availableVideoHeights = availableVideoHeights,
         )
+}
+
+internal fun usesOriginalAudioTrack(
+    url: String,
+    formatTags: String? = null,
+): Boolean {
+    val tags = runCatching { Url(url).parameters.getAll("xtags").orEmpty() }.getOrDefault(emptyList()) + listOfNotNull(formatTags)
+    val audioContent = tags.mapNotNull(::audioContentTag)
+    return audioContent.isEmpty() || audioContent.all { it == "original" }
+}
+
+private fun audioContentTag(tags: String): String? {
+    tags
+        .split(':', '&')
+        .firstOrNull { it.startsWith("acont=") }
+        ?.let { return it.substringAfter('=') }
+    if (tags.length > 2048) return null
+
+    val encoded = tags.replace('-', '+').replace('_', '/').let { it + "=".repeat((4 - it.length % 4) % 4) }
+    val bytes = runCatching { Base64.decode(encoded) }.getOrNull() ?: return null
+    var offset = 0
+    while (offset < bytes.size) {
+        val outerTag = readProtoVarint(bytes, offset, bytes.size) ?: return null
+        val outerLength = readProtoVarint(bytes, outerTag.second, bytes.size) ?: return null
+        if (outerTag.first != 10 || outerLength.first < 0) return null
+        val entryEnd = outerLength.second + outerLength.first
+        if (entryEnd > bytes.size) return null
+
+        var entryOffset = outerLength.second
+        var key: String? = null
+        var value: String? = null
+        while (entryOffset < entryEnd) {
+            val entryTag = readProtoVarint(bytes, entryOffset, entryEnd) ?: return null
+            val length = readProtoVarint(bytes, entryTag.second, entryEnd) ?: return null
+            if (entryTag.first and 7 != 2 || length.first < 0) return null
+            val fieldEnd = length.second + length.first
+            if (fieldEnd > entryEnd) return null
+            val text = bytes.decodeToString(length.second, fieldEnd)
+            when (entryTag.first ushr 3) {
+                1 -> key = text
+                2 -> value = text
+            }
+            entryOffset = fieldEnd
+        }
+        if (key == "acont") return value
+        offset = entryEnd
+    }
+    return null
+}
+
+private fun readProtoVarint(
+    bytes: ByteArray,
+    start: Int,
+    limit: Int,
+): Pair<Int, Int>? {
+    var value = 0
+    var offset = start
+    var shift = 0
+    while (offset < limit && shift < 32) {
+        val byte = bytes[offset++].toInt() and 0xff
+        value = value or ((byte and 0x7f) shl shift)
+        if (byte and 0x80 == 0) return value to offset
+        shift += 7
+    }
+    return null
 }
 
 private fun PlaybackNetworkState.cacheScope(): String = "$scope:${if (connected) "validated" else "offline"}"

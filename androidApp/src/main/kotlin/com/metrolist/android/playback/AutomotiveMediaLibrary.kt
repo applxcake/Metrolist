@@ -34,6 +34,7 @@ import java.io.File
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.random.Random
 
 internal object AutomotiveMediaIds {
     const val ROOT = "auto:root"
@@ -138,6 +139,16 @@ internal data class AutomotivePinnedPlaylistContinuation(
     val hasMore: Boolean,
 )
 
+internal data class AutomotiveSongQueue(
+    val songs: List<SongItem>,
+    val startIndex: Int,
+)
+
+internal fun automotivePinnedPlaylistSongs(
+    queue: AutomotivePinnedPlaylistQueue,
+    random: Random = Random.Default,
+): List<SongItem> = if (queue.shuffle) queue.songs.shuffled(random) else queue.songs
+
 internal class AutomotiveMediaLibrary(
     private val context: Context,
     private val database: MusicDatabase,
@@ -152,6 +163,7 @@ internal class AutomotiveMediaLibrary(
     private val mediaItems = ConcurrentHashMap<String, MediaItem>()
     private val songsByMediaId = ConcurrentHashMap<String, SongItem>()
     private val songsByVideoId = ConcurrentHashMap<String, SongItem>()
+    private val songQueuesByMediaId = ConcurrentHashMap<String, AutomotiveSongQueue>()
 
     private data class CachedSearch(
         val songs: List<SongItem>,
@@ -220,7 +232,7 @@ internal class AutomotiveMediaLibrary(
         }
 
         AutomotiveMediaIds.youtubePlaylistId(parentId)?.let { playlistId ->
-            return remotePlaylistChildren(playlistId, page, pageSize)
+            return remotePlaylistChildren(playlistId, page, pageSize).also(::cacheSongQueue)
         }
 
         val items =
@@ -350,7 +362,7 @@ internal class AutomotiveMediaLibrary(
                     collectionChildren(parentId)
                 }
             }
-        return AutomotivePaging.page(items, page, pageSize)
+        return AutomotivePaging.page(items, page, pageSize).also(::cacheSongQueue)
     }
 
     suspend fun item(mediaId: String): MediaItem? {
@@ -364,7 +376,7 @@ internal class AutomotiveMediaLibrary(
         query: String,
         page: Int,
         pageSize: Int,
-    ): List<MediaItem> = AutomotivePaging.page(searchSongs(query).map(::song), page, pageSize)
+    ): List<MediaItem> = AutomotivePaging.page(searchSongs(query).map(::song), page, pageSize).also(::cacheSongQueue)
 
     suspend fun searchSongs(query: String): List<SongItem> {
         val key = query.trim().lowercase()
@@ -459,6 +471,8 @@ internal class AutomotiveMediaLibrary(
     }
 
     fun playableItem(song: SongItem): MediaItem = song(song)
+
+    fun resolveSongQueue(mediaItem: MediaItem): AutomotiveSongQueue? = songQueuesByMediaId[mediaItem.mediaId]
 
     private suspend fun resolveSong(mediaId: String): SongItem? {
         songsByMediaId[mediaId]?.let { return it }
@@ -624,6 +638,15 @@ internal class AutomotiveMediaLibrary(
         songsByVideoId[song.id] = song
     }
 
+    private fun cacheSongQueue(items: List<MediaItem>) {
+        val songs = items.mapNotNull { songsByMediaId[it.mediaId] }
+        if (songs.isEmpty()) return
+        if (songQueuesByMediaId.size + songs.size > MAX_QUEUE_CONTEXT_SONGS) songQueuesByMediaId.clear()
+        songs.forEachIndexed { index, song ->
+            songQueuesByMediaId[AutomotiveMediaIds.song(song.id)] = AutomotiveSongQueue(songs, index)
+        }
+    }
+
     private fun song(song: SongItem): MediaItem {
         cacheSong(song)
         val mediaId = AutomotiveMediaIds.song(song.id)
@@ -731,6 +754,7 @@ internal class AutomotiveMediaLibrary(
         const val MAX_CACHED_SEARCHES = 32
         const val SEARCH_CACHE_TTL_MS = 2 * 60 * 1000L
         const val MAX_REMOTE_PLAYLIST_PAGES = 100
+        const val MAX_QUEUE_CONTEXT_SONGS = 2_000
         const val PINNED_PLAYLIST_INITIAL_SONGS = 50
         const val PINNED_PLAYLIST_CONTINUATION_BATCH_SIZE = 50
     }

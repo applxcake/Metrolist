@@ -297,7 +297,7 @@ fun SettingsScreen(
                     if (isCalculatingCacheSize) {
                         stringResource(R.string.calculating)
                     } else {
-                        stringResource(R.string.settings_storage_used, formatFileSize(totalCacheSize))
+                        stringResource(R.string.size_used, formatFileSize(totalCacheSize))
                     },
                 updateSummary =
                     if (

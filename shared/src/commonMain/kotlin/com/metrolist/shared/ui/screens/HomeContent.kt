@@ -105,6 +105,7 @@ fun HomeContent(
     onSpeedDialItemSecondaryClick: ((YTItem) -> Unit)? = null,
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
+    isItemEnabled: (YTItem) -> Boolean = { true },
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     contentPadding: PaddingValues = PaddingValues(0.dp),
@@ -127,7 +128,7 @@ fun HomeContent(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding,
-            verticalArrangement = Arrangement.spacedBy(if (isWide) 40.dp else 24.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 8.dp),
             userScrollEnabled = scrollEnabled.value,
         ) {
             header?.invoke(this)
@@ -140,6 +141,7 @@ fun HomeContent(
                 onSpeedDialItemSecondaryClick = onSpeedDialItemSecondaryClick,
                 onArtistClick = onArtistClick,
                 onAlbumClick = onAlbumClick,
+                isItemEnabled = isItemEnabled,
                 shelfContent = shelfContent,
                 onShowSurpriseMenu = onShowSurpriseMenu,
                 onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
@@ -171,6 +173,7 @@ fun LazyListScope.renderHomeShelves(
     onSpeedDialItemSecondaryClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
+    isItemEnabled: (YTItem) -> Boolean = { true },
     shelfContent: @Composable LazyItemScope.(HomeShelf) -> Boolean = { false },
     onShowSurpriseMenu: (() -> Unit)? = null,
     onShowSurpriseSecondaryMenu: (() -> Unit)? = null,
@@ -179,7 +182,10 @@ fun LazyListScope.renderHomeShelves(
     scrollEnabled: MutableState<Boolean>,
 ) {
     items(shelves, key = { it.key }) { shelf ->
-        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        Box(
+            modifier = Modifier.fillMaxWidth().padding(bottom = if (isWide) 24.dp else 16.dp),
+            contentAlignment = Alignment.TopCenter,
+        ) {
             Box(modifier = if (isWide) Modifier.widthIn(max = 1400.dp).fillMaxWidth() else Modifier.fillMaxWidth()) {
                 if (!shelfContent(shelf)) {
                     DefaultHomeShelf(
@@ -190,6 +196,7 @@ fun LazyListScope.renderHomeShelves(
                         onSpeedDialItemSecondaryClick = onSpeedDialItemSecondaryClick,
                         onArtistClick = onArtistClick,
                         onAlbumClick = onAlbumClick,
+                        isItemEnabled = isItemEnabled,
                         onShowSurpriseMenu = onShowSurpriseMenu,
                         onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
                         isLandscape = isLandscape,
@@ -211,6 +218,7 @@ private fun DefaultHomeShelf(
     onSpeedDialItemSecondaryClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
+    isItemEnabled: (YTItem) -> Boolean = { true },
     onShowSurpriseMenu: (() -> Unit)? = null,
     onShowSurpriseSecondaryMenu: (() -> Unit)? = null,
     isLandscape: Boolean = false,
@@ -227,7 +235,16 @@ private fun DefaultHomeShelf(
 
         when (shelf.style) {
             HomeShelfStyle.CAROUSEL, HomeShelfStyle.ALBUM_CAROUSEL, HomeShelfStyle.SIMILAR_TO -> {
-                HomeCarouselShelf(shelf, onItemClick, onItemLongClick, onArtistClick, onAlbumClick, isWide, scrollEnabled)
+                HomeCarouselShelf(
+                    shelf,
+                    onItemClick,
+                    onItemLongClick,
+                    onArtistClick,
+                    onAlbumClick,
+                    isItemEnabled,
+                    isWide,
+                    scrollEnabled,
+                )
             }
 
             HomeShelfStyle.SPEED_DIAL -> {
@@ -238,6 +255,7 @@ private fun DefaultHomeShelf(
                     onSpeedDialItemSecondaryClick,
                     onShowSurpriseMenu,
                     onShowSurpriseSecondaryMenu,
+                    isItemEnabled,
                     isLandscape,
                     isWide,
                     scrollEnabled,
@@ -245,15 +263,33 @@ private fun DefaultHomeShelf(
             }
 
             HomeShelfStyle.SONG_GRID -> {
-                HomeGridShelf(shelf, onItemClick, onItemLongClick, onArtistClick, onAlbumClick, isWide, scrollEnabled)
+                HomeGridShelf(
+                    shelf,
+                    onItemClick,
+                    onItemLongClick,
+                    onArtistClick,
+                    onAlbumClick,
+                    isItemEnabled,
+                    isWide,
+                    scrollEnabled,
+                )
             }
 
             HomeShelfStyle.MOOD_AND_GENRES -> {
-                HomeMoodsShelf(shelf, onItemClick, isWide, scrollEnabled)
+                HomeMoodsShelf(shelf, onItemClick, isItemEnabled, isWide, scrollEnabled)
             }
 
             HomeShelfStyle.SONG_LIST -> {
-                HomeListShelf(shelf, onItemClick, onItemLongClick, onArtistClick, onAlbumClick, isWide, scrollEnabled)
+                HomeListShelf(
+                    shelf,
+                    onItemClick,
+                    onItemLongClick,
+                    onArtistClick,
+                    onAlbumClick,
+                    isItemEnabled,
+                    isWide,
+                    scrollEnabled,
+                )
             }
         }
     }
@@ -266,6 +302,7 @@ private fun HomeCarouselShelf(
     onItemLongClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
+    isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean = false,
     scrollEnabled: MutableState<Boolean>,
 ) {
@@ -296,12 +333,14 @@ private fun HomeCarouselShelf(
             val actualWidth = if (isWide && aspectRatio != 1f) 410.dp else itemWidth
 
             Box(Modifier.width(actualWidth)) {
+                val enabled = isItemEnabled(item)
                 YTGridItem(
                     item = item,
                     onClick = { onItemClick(item) },
                     onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
-                    onArtistClick = onArtistClick,
-                    onAlbumClick = onAlbumClick,
+                    onArtistClick = onArtistClick.takeIf { enabled },
+                    onAlbumClick = onAlbumClick.takeIf { enabled },
+                    enabled = enabled,
                     imageSize = imageSize,
                     clickableMetadata = isWide,
                 )
@@ -317,6 +356,7 @@ private fun HomeGridShelf(
     onItemLongClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
+    isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean = false,
     scrollEnabled: MutableState<Boolean>,
 ) {
@@ -355,12 +395,14 @@ private fun HomeGridShelf(
     ) {
         gridItemsIndexed(shelf.items, key = { index: Int, item: YTItem -> item.homeKey(shelf.key, index) }) { _, item ->
             Box(Modifier.width(itemWidth)) {
+                val enabled = isItemEnabled(item)
                 YTListItem(
                     item = item,
                     onClick = { onItemClick(item) },
                     onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
-                    onArtistClick = onArtistClick,
-                    onAlbumClick = onAlbumClick,
+                    onArtistClick = onArtistClick.takeIf { enabled },
+                    onAlbumClick = onAlbumClick.takeIf { enabled },
+                    enabled = enabled,
                     clickableMetadata = isWide,
                 )
             }
@@ -376,6 +418,7 @@ private fun HomeSpeedDialShelf(
     onShowSpeedDialSecondaryMenu: ((YTItem) -> Unit)?,
     onShowSurpriseMenu: (() -> Unit)? = null,
     onShowSurpriseSecondaryMenu: (() -> Unit)? = null,
+    isItemEnabled: (YTItem) -> Boolean,
     isLandscape: Boolean = false,
     isWide: Boolean = false,
     scrollEnabled: MutableState<Boolean>,
@@ -391,6 +434,7 @@ private fun HomeSpeedDialShelf(
         onShowSpeedDialSecondaryMenu = onShowSpeedDialSecondaryMenu,
         onShowSurpriseMenu = onShowSurpriseMenu,
         onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
+        isItemEnabled = isItemEnabled,
         isLandscape = isLandscape,
         modifier = if (isLandscape) Modifier else Modifier.padding(horizontal = horizontalPadding),
         contentPadding = if (isLandscape) PaddingValues(horizontal = horizontalPadding) else PaddingValues(0.dp),
@@ -403,6 +447,7 @@ private fun HomeSpeedDialShelf(
 private fun HomeMoodsShelf(
     shelf: HomeShelf,
     onItemClick: (YTItem) -> Unit,
+    isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean = false,
     scrollEnabled: MutableState<Boolean>,
 ) {
@@ -434,7 +479,7 @@ private fun HomeMoodsShelf(
         gridItemsIndexed(shelf.items, key = { index: Int, item: YTItem -> item.homeKey(shelf.key, index) }) { _, item ->
             GenreCard(
                 title = item.title,
-                onClick = { onItemClick(item) },
+                onClick = { if (isItemEnabled(item)) onItemClick(item) },
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.width(cardWidth),
             )
@@ -459,6 +504,7 @@ private fun HomeListShelf(
     onItemLongClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
+    isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean = false,
     scrollEnabled: MutableState<Boolean>,
 ) {
@@ -467,12 +513,14 @@ private fun HomeListShelf(
         verticalArrangement = Arrangement.spacedBy(if (isWide) 8.dp else 4.dp),
     ) {
         shelf.items.forEach { item ->
+            val enabled = isItemEnabled(item)
             YTListItem(
                 item = item,
                 onClick = { onItemClick(item) },
                 onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
-                onArtistClick = onArtistClick,
-                onAlbumClick = onAlbumClick,
+                onArtistClick = onArtistClick.takeIf { enabled },
+                onAlbumClick = onAlbumClick.takeIf { enabled },
+                enabled = enabled,
                 clickableMetadata = isWide,
             )
         }

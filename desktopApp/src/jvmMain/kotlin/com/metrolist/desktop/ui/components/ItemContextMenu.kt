@@ -376,7 +376,7 @@ fun PlaylistContextMenu(
                 if (isLocal) {
                     null
                 } else {
-                    { AppState.copyToClipboard("https://music.youtube.com/playlist?list=${playlist.id}") }
+                    { AppState.copyToClipboard("https://music.youtube.com/playlist?list=${playlist.id.removePrefix("VL")}") }
                 },
             onPlayNext = { withMediaSongs(playlist, songs, playback::playNext) },
             onAddToQueue = { withMediaSongs(playlist, songs, playback::addToQueue) },

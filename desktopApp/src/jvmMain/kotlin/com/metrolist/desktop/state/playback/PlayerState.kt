@@ -42,11 +42,13 @@ import com.metrolist.shared.cast.systemCastNetworkAddresses
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_VIDEO
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewThumbnailUrl
+import com.metrolist.shared.model.varyRadioRecommendations
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.PlaybackErrorContext
@@ -119,6 +121,23 @@ internal fun validatedLocalMediaUrl(value: String?): String? {
         canonical.takeIf { Files.isRegularFile(it) }?.toUri()?.toString()
     }.getOrNull()
 }
+
+internal fun shouldRequestDesktopVideo(
+    musicVideosEnabled: Boolean,
+    showVideoViewer: Boolean,
+    showVideoFullscreen: Boolean,
+    isVideoSong: Boolean,
+): Boolean = musicVideosEnabled && (showVideoViewer || showVideoFullscreen || isVideoSong)
+
+internal fun directPlaybackQueue(
+    target: SongItem,
+    radioSongs: List<SongItem>,
+    isBlocked: (SongItem) -> Boolean,
+): List<SongItem> =
+    listOf(target) +
+        radioSongs
+            .filterNot { it.id == target.id || isBlocked(it) }
+            .distinctBy(SongItem::id)
 
 internal data class RetainedArtworkUrls(
     val appleMusicArtworkUrl: String?,
@@ -202,6 +221,8 @@ object PlayerState {
         consumeStaleEof = false
         streamRecoveryBudgets.clear()
         videoCrashRecoveryAttempts = 0
+        showPlayerError = false
+        playerErrorMessage = ""
         if (castManager.state.value.status != CastConnectionStatus.DISCONNECTED) {
             scope.launch { castManager.disconnect() }
         }
@@ -1348,13 +1369,15 @@ object PlayerState {
                             DiscordRpcState.updateDiscordRpc()
                         }
                     }
-                    LyricsState.clearLyrics()
-                    val shouldFetchLyrics =
-                        UiState.showLyricsDrawer ||
-                            (UiState.showVideoFullscreen && UiState.showVideoFullscreenLyrics) ||
-                            isSubtitleActive
-                    if (shouldFetchLyrics) {
-                        LyricsState.fetchLyrics(song)
+                    if (previousTrack?.id != song.id) {
+                        LyricsState.clearLyrics()
+                        val shouldFetchLyrics =
+                            UiState.showLyricsDrawer ||
+                                (UiState.showVideoFullscreen && UiState.showVideoFullscreenLyrics) ||
+                                isSubtitleActive
+                        if (shouldFetchLyrics) {
+                            LyricsState.fetchLyrics(song)
+                        }
                     }
                     if (song.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") {
                         scope.launch {
@@ -1938,12 +1961,12 @@ object PlayerState {
                     val t = i.toFloat() / steps
                     val outgoingGain = cos(t * kotlin.math.PI.toFloat() / 2f)
                     val incomingGain = sin(t * kotlin.math.PI.toFloat() / 2f)
-                    player.setVolume((targetVol * outgoingGain).toInt().coerceAtLeast(0))
+                    player.setTransitionVolume((targetVol * outgoingGain).toInt())
                     player.setNextVolume((targetVol * incomingGain).toInt())
                     delay(stepDelayMs.milliseconds)
                 }
 
-                player.setVolume(0)
+                player.setTransitionVolume(0)
                 player.setNextVolume(targetVol)
 
                 if (player.nextPlayerFailed) {
@@ -2049,7 +2072,13 @@ object PlayerState {
         song: SongItem,
         showError: Boolean = false,
     ): PlaybackResource? {
-        val wantVideo = UiState.showVideoViewer || UiState.showVideoFullscreen || song.isVideoSong
+        val wantVideo =
+            shouldRequestDesktopVideo(
+                musicVideosEnabled = Settings.shared.enableMusicVideos,
+                showVideoViewer = UiState.showVideoViewer,
+                showVideoFullscreen = UiState.showVideoFullscreen,
+                isVideoSong = song.isVideoSong,
+            )
         val hints = song.toContentHints().copy(wantVideo = wantVideo)
         val resource = fetchPlaybackResource(song.id, hints, showError && !wantVideo, song)
         if (resource == null && wantVideo) {
@@ -2614,7 +2643,7 @@ object PlayerState {
             try {
                 val radioSongs = GlobalYouTubeRepository.instance.startRadio(seedSong.id)
                 val candidates =
-                    radioSongs
+                    varyRadioRecommendations(radioSongs)
                         .asSequence()
                         .filter { it.id.isNotBlank() }
                         .filterNot { isSongQueued(it.id) || isSongBlocked(it) }
@@ -2628,13 +2657,9 @@ object PlayerState {
                 var queueMutated = false
                 for (song in candidates) {
                     if (isSongQueued(song.id)) continue
-
-                    val resource = fetchPlaybackResource(song)
-                    if (resource != null) {
-                        queue.addToQueue(song)
-                        queuedSongIds.add(song.id)
-                        queueMutated = true
-                    }
+                    queue.addToQueue(song)
+                    queuedSongIds.add(song.id)
+                    queueMutated = true
                 }
 
                 if (!playImmediately) {
@@ -2863,9 +2888,31 @@ object PlayerState {
         playbackTransitionJob =
             scope.launch {
                 try {
-                    val radioSongs = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.startRadio(videoId) }
+                    val playerInfo =
+                        withContext(Dispatchers.IO) {
+                            GlobalYouTubeRepository.instance.getSongPlayerInformation(videoId)
+                        }
+                    val radioSongs =
+                        try {
+                            withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.startRadio(videoId) }
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
                     val target =
                         radioSongs.firstOrNull { it.id == videoId }
+                            ?: playerInfo?.let { info ->
+                                SongItem(
+                                    id = videoId,
+                                    title = info.title ?: videoId,
+                                    artists = info.artist?.let { listOf(ArtistTiny(id = null, name = it)) }.orEmpty(),
+                                    thumbnail = info.thumbnail,
+                                    duration = info.durationSeconds,
+                                    album = null,
+                                    musicVideoType = info.musicVideoType ?: MUSIC_VIDEO_TYPE_VIDEO,
+                                )
+                            }
                             ?: withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getSongMetadata(videoId) }
                             ?: run {
                                 if (isCurrentPlaybackTransition(generation)) {
@@ -2874,22 +2921,13 @@ object PlayerState {
                                 }
                                 return@launch
                             }
-                    val songs = BlockedContent.filterSongs((listOf(target) + radioSongs).distinctBy { it.id })
-                    val playableTarget = songs.firstOrNull { it.id == videoId }
-                    if (playableTarget == null) {
-                        if (isCurrentPlaybackTransition(generation)) {
-                            playerErrorMessage = "The requested track is blocked."
-                            showPlayerError = true
-                        }
-                        return@launch
-                    }
+                    val songs = directPlaybackQueue(target, radioSongs, BlockedContent::isBlocked)
                     if (isCurrentPlaybackTransition(generation)) {
-                        val targetIndex = songs.indexOfFirst { it.id == playableTarget.id }
-                        replaceQueue(songs, targetIndex)
-                        val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(playableTarget, showError = false) }
+                        replaceQueue(songs, 0)
+                        val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(target, showError = false) }
                         if (resource != null && isCurrentPlaybackTransition(generation)) {
-                            withContext(Dispatchers.IO) { player.play(playableTarget, resource) }
-                            onTrackPlaybackStarted(playableTarget, resource, generation)
+                            withContext(Dispatchers.IO) { player.play(target, resource) }
+                            onTrackPlaybackStarted(target, resource, generation)
                         } else if (resource == null && isCurrentPlaybackTransition(generation)) {
                             playerErrorMessage = "Unable to play the requested link."
                             showPlayerError = true

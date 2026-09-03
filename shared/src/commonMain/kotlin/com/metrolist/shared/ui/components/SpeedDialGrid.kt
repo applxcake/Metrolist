@@ -93,8 +93,11 @@ fun SpeedDialGrid(
     gridState: LazyGridState,
     showSurprise: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    isItemEnabled: (YTItem) -> Boolean = { true },
 ) {
-    val showSurprise = showSurprise && shouldShowSpeedDialSurprise(items.size, surprisePinned)
+    val enabledItems = items.filter(isItemEnabled)
+    val showSurprise =
+        showSurprise && enabledItems.isNotEmpty() && shouldShowSpeedDialSurprise(items.size, surprisePinned)
     val surpriseIndex = if (showSurprise) minOf(8, items.size) else -1
     val contentCount = items.size + if (showSurprise) 1 else 0
     val itemGap = 6.dp
@@ -130,7 +133,7 @@ fun SpeedDialGrid(
                 val itemModifier = Modifier.size(itemSize)
                 if (showSurprise && index == surpriseIndex) {
                     Dice(
-                        items = items,
+                        items = enabledItems,
                         isPinned = surprisePinned,
                         onShowMenu = onShowSurpriseMenu,
                         onShowSecondaryMenu = onShowSurpriseSecondaryMenu,
@@ -140,13 +143,16 @@ fun SpeedDialGrid(
                 } else {
                     val itemIndex = if (!showSurprise || index < surpriseIndex) index else index - 1
                     val item = items[itemIndex]
+                    val enabled = isItemEnabled(item)
                     SpeedDialGridItem(
                         item = item,
                         isPinned = item.id in pinnedIds,
                         modifier = itemModifier,
                         onClick = { onItemClick(item) },
-                        onShowMenu = onShowSpeedDialMenu?.let { menu -> { menu(item) } },
-                        onShowSecondaryMenu = onShowSpeedDialSecondaryMenu?.let { menu -> { menu(item) } },
+                        onShowMenu = onShowSpeedDialMenu?.takeIf { enabled }?.let { menu -> { menu(item) } },
+                        onShowSecondaryMenu =
+                            onShowSpeedDialSecondaryMenu?.takeIf { enabled }?.let { menu -> { menu(item) } },
+                        enabled = enabled,
                     )
                 }
             }
@@ -185,7 +191,7 @@ fun SpeedDialGrid(
                                         val itemModifier = Modifier.size(itemSize)
                                         if (showSurprise && contentIndex == surpriseIndex) {
                                             Dice(
-                                                items = items,
+                                                items = enabledItems,
                                                 isPinned = surprisePinned,
                                                 onShowMenu = onShowSurpriseMenu,
                                                 onShowSecondaryMenu = onShowSurpriseSecondaryMenu,
@@ -202,14 +208,19 @@ fun SpeedDialGrid(
                                                     contentIndex - 1
                                                 }
                                             val item = items[itemIndex]
+                                            val enabled = isItemEnabled(item)
                                             SpeedDialGridItem(
                                                 item = item,
                                                 isPinned = item.id in pinnedIds,
                                                 modifier = itemModifier,
                                                 onClick = { onItemClick(item) },
-                                                onShowMenu = onShowSpeedDialMenu?.let { menu -> { menu(item) } },
+                                                onShowMenu =
+                                                    onShowSpeedDialMenu?.takeIf { enabled }?.let { menu -> { menu(item) } },
                                                 onShowSecondaryMenu =
-                                                    onShowSpeedDialSecondaryMenu?.let { menu -> { menu(item) } },
+                                                    onShowSpeedDialSecondaryMenu
+                                                        ?.takeIf { enabled }
+                                                        ?.let { menu -> { menu(item) } },
+                                                enabled = enabled,
                                             )
                                         }
                                     }
@@ -266,6 +277,7 @@ fun SpeedDialGridItem(
     modifier: Modifier = Modifier,
     onShowMenu: (() -> Unit)? = null,
     onShowSecondaryMenu: (() -> Unit)? = null,
+    enabled: Boolean = true,
 ) {
     val shape =
         when (item) {
@@ -275,9 +287,11 @@ fun SpeedDialGridItem(
     Box(
         modifier =
             modifier
+                .graphicsLayer { alpha = if (enabled) 1f else 0.38f }
                 .clip(shape)
                 .focusedItemBorder(shape)
                 .combinedClickable(
+                    enabled = enabled,
                     onClick = onClick,
                     onLongClick = onShowMenu,
                 ).onSecondaryClick(onShowSecondaryMenu),

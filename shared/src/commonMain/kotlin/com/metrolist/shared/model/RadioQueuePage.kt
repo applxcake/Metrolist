@@ -1,5 +1,7 @@
 package com.metrolist.shared.model
 
+import kotlin.random.Random
+
 data class RadioQueuePage(
     val songs: List<SongItem>,
     val chips: List<RadioQueueChip>,
@@ -16,6 +18,11 @@ data class RadioQueueChip(
 
 fun List<RadioQueueChip>.selectRadioQueueChip(selectedChipId: String): List<RadioQueueChip> =
     map { chip -> chip.copy(isSelected = chip.id == selectedChipId) }
+
+fun varyRadioRecommendations(
+    songs: List<SongItem>,
+    random: Random = Random.Default,
+): List<SongItem> = songs.shuffled(random)
 
 fun buildRadioQueueRecommendations(
     songs: List<SongItem>,

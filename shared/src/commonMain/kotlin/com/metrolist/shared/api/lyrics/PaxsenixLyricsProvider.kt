@@ -542,14 +542,18 @@ private fun contentToMlx(
             next != null &&
                 !line.background &&
                 line.backgroundText.isEmpty() &&
-                !next.background &&
-                next.backgroundText.isEmpty() &&
-                line.structure == next.structure &&
-                line.oppositeTurn == next.oppositeTurn &&
-                next.timestamp < lineEnd &&
-                nextEnd > lineEnd &&
                 words.isNotEmpty() &&
-                nextWords.isNotEmpty()
+                nextWords.isNotEmpty() &&
+                (
+                    next.background ||
+                        (
+                            next.backgroundText.isEmpty() &&
+                                line.structure == next.structure &&
+                                line.oppositeTurn == next.oppositeTurn &&
+                                next.timestamp < lineEnd &&
+                                nextEnd > lineEnd
+                        )
+                )
 
         val bgWords = if (nextIsInlineBackground) nextWords else line.backgroundText.toMlxWords()
         val text = words.toPlainText()
@@ -595,22 +599,16 @@ private fun paxsenixElrcToMlx(
             .agent("v1", AgentType.PERSON)
             .agent("v2", AgentType.PERSON)
     var hasLyrics = false
-    var pendingBg: String? = null
+    var pendingLine: MatchResult? = null
+    var pendingBackground: String? = null
 
-    lines.forEach { raw ->
-        val trimmed = raw.trim()
-        val bgMatch = paxsenixBgRegex.matchEntire(trimmed)
-        if (bgMatch != null) {
-            pendingBg = bgMatch.groupValues[1]
-            return@forEach
-        }
-
-        val match = paxsenixLineRegex.matchEntire(trimmed) ?: return@forEach
+    fun appendPendingLine() {
+        val match = pendingLine ?: return
         val start = MlxParser.tsToMs(match.groupValues[1])
         val agent = match.groupValues[2].takeIf { it.isNotBlank() }
         val content = match.groupValues[3]
         val mainWords = parsePaxsenixWords(content)
-        val bgWords = pendingBg?.let { parsePaxsenixWords(it) }
+        val bgWords = pendingBackground?.let(::parsePaxsenixWords)
         val text = stripWordMarkers(content).trim()
         val end = listOfNotNull(mainWords.lastOrNull()?.endMs, bgWords?.lastOrNull()?.endMs).maxOrNull()
         if (mainWords.isNotEmpty() && end != null) {
@@ -618,9 +616,23 @@ private fun paxsenixElrcToMlx(
         } else if (text.isNotBlank()) {
             builder.line(start, text)
         }
-        pendingBg = null
-        hasLyrics = true
+        hasLyrics = hasLyrics || text.isNotBlank() || mainWords.isNotEmpty()
+        pendingLine = null
+        pendingBackground = null
     }
+
+    lines.forEach { raw ->
+        val trimmed = raw.trim()
+        val bgMatch = paxsenixBgRegex.matchEntire(trimmed)
+        if (bgMatch != null) {
+            pendingBackground = bgMatch.groupValues[1]
+        } else {
+            val match = paxsenixLineRegex.matchEntire(trimmed) ?: return@forEach
+            appendPendingLine()
+            pendingLine = match
+        }
+    }
+    appendPendingLine()
 
     return builder.build().takeIf { hasLyrics }
 }

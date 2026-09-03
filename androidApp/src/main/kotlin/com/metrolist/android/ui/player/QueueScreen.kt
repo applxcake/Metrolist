@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.R
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.QueueMenu
 import com.metrolist.android.ui.tv.tvFocusHighlight
@@ -129,6 +130,10 @@ sealed class QueueEvent {
     data class ReorderTrack(
         val fromIndex: Int,
         val toIndex: Int,
+    ) : QueueEvent()
+
+    data class RemoveTrack(
+        val index: Int,
     ) : QueueEvent()
 
     data object ClearSelection : QueueEvent()
@@ -221,6 +226,24 @@ fun QueueScreen(
     val hasSelection = state.selectedIndices.isNotEmpty()
     val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val allTracks = state.tracks + state.suggestedTracks
+    var hasScrolledToCurrent by remember { mutableStateOf(false) }
+    val currentListIndex =
+        state.tracks
+            .indexOfFirst(QueueTrack::isActive)
+            .takeIf { it >= 0 }
+            ?.plus(1)
+            ?: state.suggestedTracks
+                .indexOfFirst(QueueTrack::isActive)
+                .takeIf { it >= 0 }
+                ?.let { state.tracks.size + 3 + it }
+            ?: -1
+
+    LaunchedEffect(currentListIndex) {
+        if (!hasScrolledToCurrent && currentListIndex >= 0) {
+            lazyListState.scrollToItem(currentListIndex)
+            hasScrolledToCurrent = true
+        }
+    }
 
     if (backHandlerEnabled) {
         BackHandler {
@@ -274,7 +297,7 @@ fun QueueScreen(
                     rememberReorderableLazyListState(lazyListState) { from, to ->
                         val fromTrack = allTracks.firstOrNull { it.uniqueKey == from.key }
                         val toTrack = state.tracks.firstOrNull { it.uniqueKey == to.key }
-                        if (fromTrack != null && toTrack != null && !fromTrack.isSuggested) {
+                        if (fromTrack != null && toTrack != null) {
                             onEvent(QueueEvent.ReorderTrack(fromTrack.queueIndex, toTrack.queueIndex))
                         }
                     }
@@ -319,6 +342,11 @@ fun QueueScreen(
                                 bottom = 90.dp + navigationBarBottomPadding,
                             ),
                     ) {
+                        if (state.tracks.isNotEmpty()) {
+                            item(key = "queue-heading") {
+                                QueueSectionHeading(stringResource(R.string.queue))
+                            }
+                        }
                         itemsIndexed(
                             items = state.tracks,
                             key = { _, item -> item.uniqueKey },
@@ -332,51 +360,53 @@ fun QueueScreen(
                                     key = track.uniqueKey,
                                 ) {
                                     val dragModifier =
-                                        if (hasSelection) {
-                                            Modifier.longPressDraggableHandle(
-                                                onDragStarted = {
-                                                    hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                                                },
-                                            )
-                                        } else {
-                                            Modifier
-                                        }
-                                    TrackItem(
-                                        track = track,
-                                        trackIndex = queueIndex,
-                                        isSelected = isSelected,
-                                        isReorderable = hasSelection,
-                                        onEvent = onEvent,
-                                        onClick = {
-                                            if (hasSelection) {
-                                                onEvent(
-                                                    if (isSelected) {
-                                                        QueueEvent.DeselectTrack(queueIndex)
-                                                    } else {
-                                                        QueueEvent.SelectTrack(queueIndex)
-                                                    },
-                                                )
-                                            } else {
-                                                onEvent(
-                                                    if (track.isActive) {
-                                                        QueueEvent.TogglePlayPause
-                                                    } else {
-                                                        QueueEvent.PlayTrack(queueIndex)
-                                                    },
-                                                )
-                                            }
-                                        },
-                                        onLongClick =
-                                            if (hasSelection) {
-                                                null
-                                            } else {
-                                                {
-                                                    hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                                                    onEvent(QueueEvent.SelectTrack(queueIndex))
+                                        Modifier.draggableHandle(
+                                            onDragStarted = {
+                                                hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                            },
+                                        )
+                                    SwipeGestureHandler(
+                                        onSwipeLeft = { onEvent(QueueEvent.RemoveTrack(queueIndex)) },
+                                        onSwipeRight = { onEvent(QueueEvent.RemoveTrack(queueIndex)) },
+                                        enabled = !hasSelection,
+                                    ) {
+                                        TrackItem(
+                                            track = track,
+                                            trackIndex = queueIndex,
+                                            isSelected = isSelected,
+                                            isReorderable = true,
+                                            onEvent = onEvent,
+                                            onClick = {
+                                                if (hasSelection) {
+                                                    onEvent(
+                                                        if (isSelected) {
+                                                            QueueEvent.DeselectTrack(queueIndex)
+                                                        } else {
+                                                            QueueEvent.SelectTrack(queueIndex)
+                                                        },
+                                                    )
+                                                } else {
+                                                    onEvent(
+                                                        if (track.isActive) {
+                                                            QueueEvent.TogglePlayPause
+                                                        } else {
+                                                            QueueEvent.PlayTrack(queueIndex)
+                                                        },
+                                                    )
                                                 }
                                             },
-                                        dragHandleModifier = dragModifier,
-                                    )
+                                            onLongClick =
+                                                if (hasSelection) {
+                                                    null
+                                                } else {
+                                                    {
+                                                        hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                                        onEvent(QueueEvent.SelectTrack(queueIndex))
+                                                    }
+                                                },
+                                            dragHandleModifier = dragModifier,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -386,40 +416,34 @@ fun QueueScreen(
                                 Spacer(modifier = Modifier.height(3.dp))
                             }
                             item(key = "suggested-heading") {
-                                Text(
-                                    text = stringResource(R.string.suggested_tracks),
-                                    style =
-                                        MaterialTheme.typography.titleLarge.copy(
-                                            fontSize = 22.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            lineHeight = 28.sp,
-                                            letterSpacing = 0.sp,
-                                        ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                )
+                                QueueSectionHeading(stringResource(R.string.suggested_tracks))
                             }
                             itemsIndexed(
                                 items = state.suggestedTracks,
                                 key = { _, item -> item.uniqueKey },
                             ) { index, track ->
                                 Box(modifier = Modifier.padding(horizontal = 8.dp)) {
-                                    TrackItem(
-                                        track = track,
-                                        trackIndex = track.queueIndex,
-                                        isSelected = false,
-                                        isReorderable = false,
-                                        onEvent = onEvent,
-                                        onClick = {
-                                            onEvent(
-                                                if (track.isActive) {
-                                                    QueueEvent.TogglePlayPause
-                                                } else {
-                                                    QueueEvent.PlayTrack(track.queueIndex)
-                                                },
-                                            )
-                                        },
-                                    )
+                                    SwipeGestureHandler(
+                                        onSwipeLeft = { onEvent(QueueEvent.RemoveTrack(track.queueIndex)) },
+                                        onSwipeRight = { onEvent(QueueEvent.RemoveTrack(track.queueIndex)) },
+                                    ) {
+                                        TrackItem(
+                                            track = track,
+                                            trackIndex = track.queueIndex,
+                                            isSelected = false,
+                                            isReorderable = false,
+                                            onEvent = onEvent,
+                                            onClick = {
+                                                onEvent(
+                                                    if (track.isActive) {
+                                                        QueueEvent.TogglePlayPause
+                                                    } else {
+                                                        QueueEvent.PlayTrack(track.queueIndex)
+                                                    },
+                                                )
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -494,6 +518,22 @@ fun QueueScreen(
             }
         }
     }
+}
+
+@Composable
+private fun QueueSectionHeading(text: String) {
+    Text(
+        text = text,
+        style =
+            MaterialTheme.typography.titleLarge.copy(
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Medium,
+                lineHeight = 28.sp,
+                letterSpacing = 0.sp,
+            ),
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1042,6 +1082,21 @@ fun QueueScreen(
         }
     }
 
+    fun removeQueueSongs(indices: Set<Int>) {
+        val removed = viewModel.removeQueueItems(indices)
+        selectedIndices = emptySet()
+        if (removed.isNotEmpty()) {
+            coroutineScope.launch {
+                val result =
+                    snackbarHostState.showSnackbar(
+                        resources.getQuantityString(R.plurals.removed_from_queue, removed.size, removed.size),
+                        resources.getString(R.string.undo),
+                    )
+                if (result == SnackbarResult.ActionPerformed) viewModel.restoreQueueItems(removed)
+            }
+        }
+    }
+
     val totalDuration =
         remember(uiState.queueItems, uiState.currentQueueIndex, uiState.duration) {
             val durations =
@@ -1068,6 +1123,7 @@ fun QueueScreen(
             reorderableTracks,
         ) {
             val displayedTracks = reorderableTracks.ifEmpty { tracks }
+            val (queuedTracks, suggestedTracks) = displayedTracks.partition { !it.isSuggested }
             QueueScreenState(
                 playlist =
                     PlaylistInfo(
@@ -1079,8 +1135,8 @@ fun QueueScreen(
                         totalDuration = formatQueueDuration(totalDuration),
                     ),
                 chips = uiState.queueChips,
-                tracks = displayedTracks.filterNot(QueueTrack::isSuggested),
-                suggestedTracks = displayedTracks.filter(QueueTrack::isSuggested),
+                tracks = queuedTracks,
+                suggestedTracks = suggestedTracks,
                 isShuffleOn = uiState.isShuffleOn,
                 repeatMode = uiState.repeatMode,
                 toolbarExpanded = false,
@@ -1135,23 +1191,16 @@ fun QueueScreen(
                     }
                 }
 
+                is QueueEvent.RemoveTrack -> {
+                    removeQueueSongs(setOf(event.index))
+                }
+
                 QueueEvent.ClearSelection -> {
                     selectedIndices = emptySet()
                 }
 
                 QueueEvent.DeleteSelected -> {
-                    val removed = viewModel.removeQueueItems(selectedIndices)
-                    selectedIndices = emptySet()
-                    if (removed.isNotEmpty()) {
-                        coroutineScope.launch {
-                            val result =
-                                snackbarHostState.showSnackbar(
-                                    resources.getQuantityString(R.plurals.removed_from_queue, removed.size, removed.size),
-                                    resources.getString(R.string.undo),
-                                )
-                            if (result == SnackbarResult.ActionPerformed) viewModel.restoreQueueItems(removed)
-                        }
-                    }
+                    removeQueueSongs(selectedIndices)
                 }
 
                 QueueEvent.DownloadSelected -> {

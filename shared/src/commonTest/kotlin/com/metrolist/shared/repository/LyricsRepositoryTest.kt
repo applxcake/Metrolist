@@ -5,6 +5,7 @@ import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.api.lyrics.MlxBuilder
 import com.metrolist.shared.api.lyrics.MlxParser
+import com.metrolist.shared.api.lyrics.MlxWord
 import com.metrolist.shared.api.lyrics.romanizer.LyricsRomanizer
 import com.metrolist.shared.db.entities.LyricsEntity
 import com.metrolist.shared.model.LyricsEntry
@@ -22,7 +23,79 @@ import kotlin.test.assertNull
 
 class LyricsRepositoryTest {
     @Test
-    fun automaticSelectionPrefersSyncQualityOverProviderOrder() =
+    fun automaticSelectionStopsAfterFirstSuccessfulProvider() =
+        runBlocking {
+            val calls = mutableListOf<LyricsProvider>()
+            val lyrics = MlxBuilder().meta("Provider").line(1_000, "Line").build()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider? {
+                        calls += provider
+                        return LyricsWithProvider(lyrics, provider.name)
+                    }
+                }
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+
+            client.use {
+                val result =
+                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getLyrics(
+                        videoId = "video",
+                        title = "Title",
+                        artist = "Artist",
+                        duration = 180_000,
+                        preferredProviders = listOf(LyricsProvider.YOUTUBE, LyricsProvider.LYRICSPLUS),
+                    )
+
+                assertEquals("YOUTUBE", result?.provider)
+                assertEquals(listOf(LyricsProvider.YOUTUBE), calls)
+            }
+        }
+
+    @Test
+    fun automaticSelectionTriesProvidersInOrderAfterFailure() =
+        runBlocking {
+            val calls = mutableListOf<LyricsProvider>()
+            val lyrics = MlxBuilder().meta("Provider").line(1_000, "Line").build()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider? {
+                        calls += provider
+                        return if (provider == LyricsProvider.LYRICSPLUS) LyricsWithProvider(lyrics, "LyricsPlus") else null
+                    }
+                }
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+
+            client.use {
+                val result =
+                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getLyrics(
+                        videoId = "video",
+                        title = "Title",
+                        artist = "Artist",
+                        duration = 180_000,
+                        preferredProviders = listOf(LyricsProvider.YOUTUBE, LyricsProvider.LYRICSPLUS),
+                    )
+
+                assertEquals("LyricsPlus", result?.provider)
+                assertEquals(listOf(LyricsProvider.YOUTUBE, LyricsProvider.LYRICSPLUS), calls)
+            }
+        }
+
+    @Test
+    fun automaticSelectionHonorsProviderPriorityBeforeSyncQuality() =
         runBlocking {
             val plain = MlxBuilder().meta("Plain").unsyncedLine("Plain text").build()
             val lineSynced = MlxBuilder().meta("Line").line(1_000, "Line synced").build()
@@ -46,7 +119,7 @@ class LyricsRepositoryTest {
                     )
 
                 assertNotNull(result)
-                assertEquals("LyricsPlus", result.provider)
+                assertEquals("YouTube", result.provider)
             }
         }
 

@@ -100,6 +100,7 @@ fun SearchScreen(
     onAlbumClick: ((String) -> Unit)? = null,
     onShuffleClick: (YTItem) -> Unit = {},
     onMixClick: (YTItem) -> Unit = {},
+    itemContainer: @Composable (YTItem, @Composable () -> Unit) -> Unit = { _, content -> content() },
     onMicrophoneClick: (() -> Unit)? = null,
     focusRequester: FocusRequester = remember { FocusRequester() },
     showSearchBar: Boolean = true,
@@ -159,6 +160,7 @@ fun SearchScreen(
                     onAlbumClick = onAlbumClick,
                     onShuffleClick = onShuffleClick,
                     onMixClick = onMixClick,
+                    itemContainer = itemContainer,
                     contentPadding = contentPadding,
                     modifier = Modifier.weight(1f),
                 )

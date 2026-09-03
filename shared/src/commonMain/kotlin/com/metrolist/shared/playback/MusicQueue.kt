@@ -86,11 +86,14 @@ class MusicQueue {
 
     fun currentSong(): SongItem? = currentItem()
 
-    fun updateCurrentDuration(durationSeconds: Long): SongItem? {
+    fun updateCurrentDuration(
+        durationSeconds: Long,
+        expectedSong: SongItem? = currentItem(),
+    ): SongItem? {
         if (durationSeconds <= 0L) return null
         val index = _currentIndex.value
         val current = _items.value.getOrNull(index) ?: return null
-        if ((current.duration ?: 0L) > 0L) return null
+        if (current !== expectedSong || (current.duration ?: 0L) > 0L) return null
 
         val updated = current.copy(duration = durationSeconds)
         _items.value = _items.value.toMutableList().apply { this[index] = updated }

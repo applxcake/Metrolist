@@ -10,6 +10,7 @@
     <!-- Bottom navigation -->
     <string name="app_name" translatable="false">Metrolist</string>
     <string name="home">Home</string>
+    <string name="offline_mode">Offline mode</string>
     <string name="songs">Songs</string>
     <!-- Translators: Bottom-navigation destination for the artist library. -->
     <string name="artists">Artists</string>

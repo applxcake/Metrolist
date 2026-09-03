@@ -15,6 +15,13 @@ class MusicVideoPlaybackPolicyTest {
     }
 
     @Test
+    fun disabledMusicVideosRequestAudioForVideoSongs() {
+        assertFalse(shouldRequestQueueVideo(musicVideosEnabled = false, isVideoSong = true))
+        assertTrue(shouldRequestQueueVideo(musicVideosEnabled = true, isVideoSong = true))
+        assertFalse(shouldRequestQueueVideo(musicVideosEnabled = true, isVideoSong = false))
+    }
+
+    @Test
     fun automaticQualityIsCappedWhileExplicitQualityIsPreserved() {
         assertEquals(720, androidVideoMaxHeight(MusicVideoQuality.AUTO, 1080))
         assertEquals(480, androidVideoMaxHeight(MusicVideoQuality.AUTO, 480))

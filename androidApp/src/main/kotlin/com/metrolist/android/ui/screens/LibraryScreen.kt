@@ -561,7 +561,12 @@ fun LibraryScreen(
                     onShuffle = { withSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title, finite = true) } },
                     onShare =
                         item.takeUnless { it.id.startsWith("LP") }?.let {
-                            { share("https://music.youtube.com/playlist?list=${item.id}", resources.getString(R.string.share_playlist)) }
+                            {
+                                share(
+                                    "https://music.youtube.com/playlist?list=${item.id.removePrefix("VL")}",
+                                    resources.getString(R.string.share_playlist),
+                                )
+                            }
                         },
                     onPlayNext = { queue(item, playNext = true) },
                     onAddToQueue = { queue(item, playNext = false) },

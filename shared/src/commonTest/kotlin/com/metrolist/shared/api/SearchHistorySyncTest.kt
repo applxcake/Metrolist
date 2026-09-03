@@ -108,6 +108,41 @@ class SearchHistorySyncTest {
         }
 
     @Test
+    fun clearingRemoteHistoryContinuesPastTheVisiblePage() =
+        runBlocking {
+            var suggestionsRequest = 0
+            val nextPage =
+                """
+                {"contents":[{"historySuggestionRenderer":{
+                  "suggestion":{"runs":[{"text":"older search"}]},
+                  "serviceEndpoint":{"feedbackEndpoint":{"feedbackToken":"remove-two"}}
+                }}]}
+                """.trimIndent()
+            val engine =
+                MockEngine { request ->
+                    if (request.url.encodedPath.endsWith("/feedback")) {
+                        respondJson("{}")
+                    } else {
+                        respondJson(if (suggestionsRequest++ == 0) nextPage else "{}")
+                    }
+                }
+            val repository = YouTubeRepository(authenticatedInnerTube(engine))
+
+            repository.clearSearchHistory(listOf("remove-one"))
+
+            val removedTokens =
+                engine.requestHistory
+                    .filter { it.url.encodedPath.endsWith("/feedback") }
+                    .map {
+                        requestBody(it)["feedbackTokens"]!!
+                            .jsonArray
+                            .single()
+                            .jsonPrimitive.content
+                    }
+            assertEquals(listOf("remove-one", "remove-two"), removedTokens)
+        }
+
+    @Test
     fun removingRemoteHistoryUsesAuthenticatedFeedback() =
         runBlocking {
             val engine = MockEngine { respondJson("{}") }
