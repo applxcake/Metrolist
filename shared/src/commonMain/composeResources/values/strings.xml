@@ -1397,6 +1397,8 @@
     <string name="uploaded_song_to_youtube_music">Uploaded song to YouTube Music</string>
     <string name="use_search_text">Use search text</string>
     <string name="use_suggestion">Use suggestion</string>
+    <string name="song">Song</string>
+    <string name="video">Video</string>
     <string name="video_id">Video ID</string>
     <string name="view_all">View all</string>
     <string name="youtube_music" translatable="false">YouTube Music</string>

@@ -5,17 +5,13 @@
 
 package com.metrolist.android.ui.player
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,13 +21,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,22 +37,22 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SleepTimerState
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
-import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.constants.QueuePeekHeight
 import com.metrolist.shared.model.MusicVideoType
 import com.metrolist.shared.model.RepeatMode
@@ -65,7 +61,6 @@ import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.model.parseMusicVideoType
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.components.CastDeviceDialog
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -109,55 +104,57 @@ internal fun PlayerBottomControls(
     val playerConnection = LocalPlayerConnection.current
     val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
     val currentSong by playerConnection?.currentSong?.collectAsState() ?: remember { mutableStateOf(null) }
-    val isVideoModeActive by playerConnection?.isVideoModeActive?.collectAsState()
-        ?: remember { mutableStateOf(false) }
-    val castDevices by playerConnection?.castDevices?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
-    val castState by playerConnection?.castState?.collectAsState() ?: remember { mutableStateOf(CastState()) }
-    val context = LocalContext.current
-    var showCastDialog by remember { mutableStateOf(false) }
-    val localNetworkPermissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) {
-                showCastDialog = true
-            } else {
-                Toast.makeText(context, R.string.cast_permission_required, Toast.LENGTH_SHORT).show()
-            }
-        }
     var lastAudibleVolume by remember { mutableFloatStateOf(1f) }
     val showShuffle = !isListenTogetherGuest && playerType != PlayerType.VINTAGE
     val showRepeat = playerType != PlayerType.VINTAGE
-    val showVideoButton =
-        shouldShowVideoButton(
-            isListenTogetherGuest = isListenTogetherGuest,
-            musicVideosEnabled = Settings.shared.enableMusicVideos,
-            hideVideoSongs = Settings.shared.hideVideoSongs,
-            isVideoAvailable = isVideoAvailable,
-            songId = currentSong?.id,
-            musicVideoType = currentSong?.musicVideoType,
-        )
 
     LaunchedEffect(volume) {
         if (volume > 0.01f) lastAudibleVolume = volume
     }
 
-    Box(
-        modifier = modifier.fillMaxWidth().height(controlHeight + navigationBarBottomPadding),
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {
+                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        onOpenQueue()
+                    },
+                ).padding(bottom = navigationBarBottomPadding),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(modifier = Modifier.matchParentSize().clickable(onClick = onOpenQueue))
+        // Drag indicator
+        Spacer(modifier = Modifier.height(8.dp))
+        Box(
+            modifier =
+                Modifier
+                    .width(36.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)),
+        )
+        Spacer(modifier = Modifier.height(12.dp))
         Row(
             modifier =
                 Modifier
-                    .matchParentSize()
+                    .fillMaxWidth()
                     .padding(horizontal = 16.dp)
-                    .padding(bottom = navigationBarBottomPadding),
+                    .padding(bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
             val sleepTimerProgress =
                 if (sleepTimerState.isActive) {
                     val totalMs = sleepTimerState.totalDurationMs
                     val remainingMs = sleepTimerState.remainingMs
-                    if (totalMs != null && totalMs > 0L && remainingMs != null) remainingMs.toFloat() / totalMs else null
+                    if (totalMs != null && totalMs > 0L && remainingMs != null) {
+                        remainingMs.toFloat() / totalMs
+                    } else {
+                        null
+                    }
                 } else {
                     null
                 }
@@ -174,10 +171,11 @@ internal fun PlayerBottomControls(
                 modifier = Modifier,
                 compact = false,
                 volume = volume,
-                onVolumeChange = { playerConnection?.setVolume(it) },
+                onVolumeChange = { newVolume -> playerConnection?.setVolume(newVolume) },
                 onShuffleClick =
                     if (showShuffle) {
                         {
+                            Timber.tag("Haptics").d("Trigger PlayerScreen shuffle button click")
                             hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                             onToggleShuffle()
                         }
@@ -188,6 +186,7 @@ internal fun PlayerBottomControls(
                 onRepeatClick =
                     if (showRepeat) {
                         {
+                            Timber.tag("Haptics").d("Trigger PlayerScreen repeat button click")
                             hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                             onToggleRepeat()
                         }
@@ -212,100 +211,61 @@ internal fun PlayerBottomControls(
                 isSleepTimerActive = sleepTimerState.isActive,
                 sleepTimerProgress = sleepTimerProgress,
                 sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
-                onVideoClick =
-                    if (showVideoButton) {
-                        { playerConnection?.toggleVideoMode() }
-                    } else {
-                        null
-                    },
-                isVideoActive = isVideoModeActive,
-                onFullscreenClick = onFullscreenClick,
-                isFullscreen = isFullscreen,
-                onCastClick =
-                    if (!isListenTogetherGuest) {
-                        {
-                            if (
-                                Build.VERSION.SDK_INT < 37 ||
-                                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) ==
-                                PackageManager.PERMISSION_GRANTED
-                            ) {
-                                showCastDialog = true
-                            } else {
-                                localNetworkPermissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-                            }
-                        }
-                    } else {
-                        null
-                    },
-                isCasting = castState.isConnected,
                 touchTarget = touchTarget,
             )
 
-            if (isListenTogetherGuest) {
-                Button(
+            // Right row with meatballs (and guest volume if applicable)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (isListenTogetherGuest) {
+                    IconButton(
+                        onClick = {
+                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                            if (volume > 0.01f) {
+                                playerConnection?.setVolume(0f)
+                            } else {
+                                playerConnection?.setVolume(lastAudibleVolume.coerceAtLeast(0.25f))
+                            }
+                        },
+                        modifier = Modifier.size(touchTarget),
+                    ) {
+                        Icon(
+                            imageVector =
+                                if (volume > 0.01f) {
+                                    MetrolistIcons.AutoMirrored.Filled.VolumeOff
+                                } else {
+                                    MetrolistIcons.AutoMirrored.Filled.VolumeUp
+                                },
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                FilledTonalIconButton(
                     onClick = {
                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                        if (volume > 0.01f) {
-                            playerConnection?.setVolume(0f)
-                        } else {
-                            playerConnection?.setVolume(lastAudibleVolume.coerceAtLeast(0.25f))
-                        }
+                        onShowPlayerMenu()
                     },
-                    shape = RoundedCornerShape(100.dp),
+                    shape = CircleShape,
+                    modifier = Modifier.size(touchTarget).focusedPlayerBorder(CircleShape),
                     colors =
-                        ButtonDefaults.buttonColors(
+                        IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         ),
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    modifier = Modifier.height(touchTarget).focusedPlayerBorder(RoundedCornerShape(100.dp)),
                 ) {
                     Icon(
-                        imageVector =
-                            if (volume > 0.01f) {
-                                MetrolistIcons.AutoMirrored.Filled.VolumeOff
-                            } else {
-                                MetrolistIcons.AutoMirrored.Filled.VolumeUp
-                            },
-                        contentDescription = null,
+                        MetrolistIcons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.more_options),
                         modifier = Modifier.size(24.dp),
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(if (volume > 0.01f) R.string.mute else R.string.unmute))
                 }
             }
-
-            FilledTonalIconButton(
-                onClick = {
-                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                    onShowPlayerMenu()
-                },
-                shape = CircleShape,
-                modifier = Modifier.size(touchTarget).focusedPlayerBorder(CircleShape),
-                colors =
-                    IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    ),
-            ) {
-                Icon(
-                    MetrolistIcons.Default.MoreVert,
-                    contentDescription = stringResource(R.string.more_options),
-                    modifier = Modifier.size(24.dp),
-                )
-            }
         }
-    }
-    if (showCastDialog) {
-        CastDeviceDialog(
-            devices = castDevices,
-            state = castState,
-            onDismiss = { showCastDialog = false },
-            onStartDiscovery = { playerConnection?.startCastDiscovery() },
-            onStopDiscovery = { playerConnection?.stopCastDiscovery() },
-            onDeviceClick = { playerConnection?.castTo(it) },
-            onDisconnect = { playerConnection?.disconnectCast() },
-        )
     }
 }
 
@@ -329,7 +289,7 @@ internal fun shouldShowVideoButton(
 }
 
 @Composable
-private fun sleepTimerContentDescription(state: SleepTimerState): String {
+internal fun sleepTimerContentDescription(state: SleepTimerState): String {
     val remainingMs = state.remainingMs?.takeIf { state.isActive } ?: return stringResource(R.string.sleep_timer)
     val totalMinutes = (remainingMs / 60_000L).coerceAtLeast(0L)
     val hours = totalMinutes / 60L

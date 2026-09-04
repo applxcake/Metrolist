@@ -8,7 +8,6 @@ package com.metrolist.shared.ui.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -20,11 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -80,12 +76,6 @@ fun VintagePlayerControls(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale = remember { Animatable(1f) }
-
-    val cornerRadius by animateDpAsState(
-        targetValue = if (isPlaying) 20.dp else 36.dp, // 36dp is half of 72dp size
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "playPauseShape",
-    )
 
     LaunchedEffect(isPressed) {
         if (!isPressed) {
@@ -154,21 +144,18 @@ fun VintagePlayerControls(
             IconButton(
                 onClick = { onSkipPrevious() },
                 enabled = enabled,
-                colors =
-                    IconButtonDefaults.iconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    ),
+                modifier = Modifier.size(72.dp),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Rounded.SkipPrevious,
                     contentDescription = text.previous,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(54.dp),
+                    tint = sideButtonColor,
                 )
             }
 
-            // Play/Pause button (larger, centered)
-            FilledIconButton(
+            // Play/Pause button (larger, centered, icon-only)
+            IconButton(
                 onClick = {
                     haptic.performHapticFeedback(hapticType)
                     onTogglePlay()
@@ -177,19 +164,14 @@ fun VintagePlayerControls(
                     Modifier
                         .size(72.dp)
                         .scale(scale.value),
-                shape = RoundedCornerShape(cornerRadius),
-                colors =
-                    IconButtonDefaults.filledIconButtonColors(
-                        containerColor = containerColor,
-                        contentColor = contentColor,
-                    ),
                 enabled = enabled,
                 interactionSource = interactionSource,
             ) {
                 Icon(
                     imageVector = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
                     contentDescription = if (isPlaying) text.pause else text.play,
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(54.dp),
+                    tint = sideButtonColor,
                 )
             }
 
@@ -197,16 +179,13 @@ fun VintagePlayerControls(
             IconButton(
                 onClick = { onSkipNext() },
                 enabled = enabled,
-                colors =
-                    IconButtonDefaults.iconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    ),
+                modifier = Modifier.size(72.dp),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Rounded.SkipNext,
                     contentDescription = text.next,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(54.dp),
+                    tint = sideButtonColor,
                 )
             }
 

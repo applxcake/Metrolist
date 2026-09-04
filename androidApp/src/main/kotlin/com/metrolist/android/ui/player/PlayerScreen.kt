@@ -16,6 +16,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -51,17 +52,20 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -77,7 +81,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
@@ -90,6 +96,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -112,6 +119,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -148,8 +156,11 @@ import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SleepTimerState
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
+import com.metrolist.android.ui.component.BottomSheet
 import com.metrolist.android.ui.component.BottomSheetState
+import com.metrolist.android.ui.component.COLLAPSED_ANCHOR
 import com.metrolist.android.ui.component.SleepTimerDialog
+import com.metrolist.android.ui.component.rememberBottomSheetState
 import com.metrolist.android.ui.components.ArtistProfileVideo
 import com.metrolist.android.ui.components.ThumbnailCornerRadius
 import com.metrolist.android.ui.menu.LyricsMenu
@@ -164,7 +175,12 @@ import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.utils.shouldReduceVisualEffects
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.cast.CastDevice
+import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.constants.QueuePeekHeight
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.song
+import com.metrolist.shared.generated.resources.video
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsEntry
@@ -175,7 +191,9 @@ import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.CastDeviceDialog
 import com.metrolist.shared.ui.components.LiquidBackground
+import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.VintagePlayerControls
@@ -186,9 +204,12 @@ import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import com.metrolist.shared.ui.components.lyrics.words.WordLevelLyrics
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.viewmodel.koinViewModel
 import timber.log.Timber
@@ -270,6 +291,40 @@ fun PlayerScreen(
         onDispose { hostView.keepScreenOn = false }
     }
 
+    val context = LocalContext.current
+    val castDevices by playerConnection?.castDevices?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
+    val castState by playerConnection?.castState?.collectAsState() ?: remember {
+        mutableStateOf(
+            com.metrolist.shared.cast
+                .CastState(),
+        )
+    }
+    var showCastDialog by remember { mutableStateOf(false) }
+    val localNetworkPermissionLauncher =
+        androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts
+                .RequestPermission(),
+        ) { granted ->
+            if (granted) {
+                showCastDialog = true
+            } else {
+                android.widget.Toast
+                    .makeText(context, R.string.cast_permission_required, android.widget.Toast.LENGTH_SHORT)
+                    .show()
+            }
+        }
+    val isVideoModeActive by playerConnection?.isVideoModeActive?.collectAsState()
+        ?: remember { mutableStateOf(false) }
+    val showVideoButton =
+        shouldShowVideoButton(
+            isListenTogetherGuest = isListenTogetherGuest,
+            musicVideosEnabled = Settings.shared.enableMusicVideos,
+            hideVideoSongs = Settings.shared.hideVideoSongs,
+            isVideoAvailable = uiState.isVideoAvailable,
+            songId = currentSong?.id,
+            musicVideoType = currentSong?.musicVideoType,
+        )
+
     var showPlayerMenu by remember { mutableStateOf(false) }
     var showSongDetails by remember { mutableStateOf(false) }
     var showSleepTimerDialog by remember { mutableStateOf(false) }
@@ -288,7 +343,6 @@ fun PlayerScreen(
     }
 
     val isSystemInDarkTheme = isSystemInDarkTheme()
-    val context = LocalContext.current
     val isTv = LocalIsTv.current
     val activity = remember(context) { context.findActivity() }
 
@@ -574,6 +628,16 @@ fun PlayerScreen(
         val useLandscapeLayout = (isLandscape || screenWidth > maxHeight) && screenWidth >= 600.dp && maxHeight >= 320.dp
         val useTabletLayout = useLandscapeLayout && minOf(screenWidth, maxHeight) >= 600.dp
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val queuePeekHeight = if (useLandscapeLayout) 0.dp else QueuePeekHeight + 16.dp + navigationBarBottomPadding
+        val queueSheetState =
+            rememberBottomSheetState(
+                dismissedBound = 0.dp,
+                collapsedBound = queuePeekHeight,
+                expandedBound = maxHeight,
+                initialAnchor = COLLAPSED_ANCHOR,
+            )
+
         LaunchedEffect(useLandscapeLayout, uiState.isLyricsExpanded) {
             if (useLandscapeLayout && uiState.isLyricsExpanded) {
                 viewModel.setLyricsExpanded(false)
@@ -581,6 +645,13 @@ fun PlayerScreen(
         }
 
         var showQueue by rememberSaveable { mutableStateOf(false) }
+
+        LaunchedEffect(showQueue) {
+            if (showQueue && !useLandscapeLayout) {
+                showQueue = false
+                queueSheetState.expandSoft()
+            }
+        }
 
         val showVideoSurface =
             isVideoViewerVisible &&
@@ -858,6 +929,24 @@ fun PlayerScreen(
                             playerType = playerType,
                             playPauseFocusRequester = playPauseFocusRequester,
                             showVideoSurface = showVideoSurface,
+                            onOpenCast = {
+                                if (
+                                    android.os.Build.VERSION.SDK_INT < 37 ||
+                                    androidx.core.content.ContextCompat.checkSelfPermission(
+                                        context,
+                                        android.Manifest.permission.ACCESS_LOCAL_NETWORK,
+                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    showCastDialog = true
+                                } else {
+                                    localNetworkPermissionLauncher.launch(
+                                        android.Manifest.permission.ACCESS_LOCAL_NETWORK,
+                                    )
+                                }
+                            },
+                            castState = castState,
+                            showVideoButton = showVideoButton,
+                            isVideoModeActive = isVideoModeActive,
                         )
                     }
                 } else {
@@ -897,35 +986,229 @@ fun PlayerScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
                                     if (!usesFullscreenThumbnail) {
-                                        // Now Playing header
+                                        // Modern Top Header: Center Video/Song toggle pill, Right Cast & More actions
                                         Box(
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier.fillMaxWidth().height(48.dp),
                                             contentAlignment = Alignment.Center,
                                         ) {
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                Text(
-                                                    text = stringResource(R.string.now_playing),
-                                                    style = MaterialTheme.typography.titleSmall,
-                                                    color = textBackgroundColor.copy(alpha = 0.8f),
+                                            val songText =
+                                                org.jetbrains.compose.resources
+                                                    .stringResource(Res.string.song)
+                                            val videoText =
+                                                org.jetbrains.compose.resources
+                                                    .stringResource(Res.string.video)
+                                            val isVideoActive = isVideoModeActive && showVideoButton
+
+                                            ButtonGroup(
+                                                overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
+                                                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                                                modifier = Modifier.height(40.dp),
+                                            ) {
+                                                val songSelected = !isVideoActive
+                                                customItem(
+                                                    buttonGroupContent = {
+                                                        ToggleButton(
+                                                            checked = songSelected,
+                                                            onCheckedChange = {
+                                                                if (isVideoModeActive) {
+                                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                                    playerConnection?.toggleVideoMode()
+                                                                }
+                                                            },
+                                                            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                                                            contentPadding = PaddingValues(0.dp),
+                                                            colors =
+                                                                ToggleButtonDefaults.toggleButtonColors(
+                                                                    containerColor =
+                                                                        MaterialTheme.colorScheme.surfaceVariant.copy(
+                                                                            alpha = 0.5f,
+                                                                        ),
+                                                                    contentColor = textBackgroundColor.copy(alpha = 0.7f),
+                                                                    checkedContainerColor = MaterialTheme.colorScheme.primary,
+                                                                    checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+                                                                ),
+                                                            modifier = Modifier.size(width = 46.dp, height = 40.dp),
+                                                        ) {
+                                                            Icon(
+                                                                imageVector =
+                                                                    if (songSelected) {
+                                                                        MetrolistIcons.Filled.Headphones
+                                                                    } else {
+                                                                        MetrolistIcons.Outlined.Headphones
+                                                                    },
+                                                                contentDescription = songText,
+                                                                modifier = Modifier.size(20.dp),
+                                                            )
+                                                        }
+                                                    },
+                                                    menuContent = {
+                                                        DropdownMenuItem(
+                                                            leadingIcon = {
+                                                                Icon(
+                                                                    imageVector =
+                                                                        if (songSelected) {
+                                                                            MetrolistIcons.Filled.Headphones
+                                                                        } else {
+                                                                            MetrolistIcons.Outlined.Headphones
+                                                                        },
+                                                                    contentDescription = null,
+                                                                )
+                                                            },
+                                                            text = { Text(songText) },
+                                                            onClick = {
+                                                                if (isVideoModeActive) {
+                                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                                    playerConnection?.toggleVideoMode()
+                                                                }
+                                                            },
+                                                        )
+                                                    },
                                                 )
-                                                val subtitleText =
-                                                    currentSong?.album
-                                                        ?: uiState.queueTitle
-                                                        ?: currentSong?.artists?.joinToString(", ") { it.name }
-                                                if (subtitleText != null) {
-                                                    Text(
-                                                        text = subtitleText,
-                                                        style = MaterialTheme.typography.titleSmall,
-                                                        fontWeight = FontWeight.Medium,
-                                                        color = textBackgroundColor.copy(alpha = 0.6f),
-                                                        maxLines = 1,
-                                                        modifier = Modifier.basicMarquee(),
-                                                    )
+
+                                                customItem(
+                                                    buttonGroupContent = {
+                                                        ToggleButton(
+                                                            checked = isVideoActive,
+                                                            enabled = showVideoButton,
+                                                            onCheckedChange = {
+                                                                if (!isVideoModeActive) {
+                                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                                    playerConnection?.toggleVideoMode()
+                                                                }
+                                                            },
+                                                            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                                                            contentPadding = PaddingValues(0.dp),
+                                                            colors =
+                                                                ToggleButtonDefaults.toggleButtonColors(
+                                                                    containerColor =
+                                                                        MaterialTheme.colorScheme.surfaceVariant.copy(
+                                                                            alpha = 0.5f,
+                                                                        ),
+                                                                    contentColor = textBackgroundColor.copy(alpha = 0.7f),
+                                                                    checkedContainerColor = MaterialTheme.colorScheme.primary,
+                                                                    checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+                                                                    disabledContainerColor =
+                                                                        MaterialTheme.colorScheme.surfaceVariant.copy(
+                                                                            alpha = 0.3f,
+                                                                        ),
+                                                                    disabledContentColor = textBackgroundColor.copy(alpha = 0.25f),
+                                                                ),
+                                                            modifier = Modifier.size(width = 46.dp, height = 40.dp),
+                                                        ) {
+                                                            Icon(
+                                                                imageVector =
+                                                                    if (isVideoActive) {
+                                                                        MetrolistIcons.Filled.SmartDisplay
+                                                                    } else {
+                                                                        MetrolistIcons.Outlined.SmartDisplay
+                                                                    },
+                                                                contentDescription = videoText,
+                                                                modifier = Modifier.size(20.dp),
+                                                            )
+                                                        }
+                                                    },
+                                                    menuContent = {
+                                                        DropdownMenuItem(
+                                                            leadingIcon = {
+                                                                Icon(
+                                                                    imageVector =
+                                                                        if (isVideoActive) {
+                                                                            MetrolistIcons.Filled.SmartDisplay
+                                                                        } else {
+                                                                            MetrolistIcons.Outlined.SmartDisplay
+                                                                        },
+                                                                    contentDescription = null,
+                                                                )
+                                                            },
+                                                            text = { Text(videoText) },
+                                                            enabled = showVideoButton,
+                                                            onClick = {
+                                                                if (!isVideoModeActive) {
+                                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                                    playerConnection?.toggleVideoMode()
+                                                                }
+                                                            },
+                                                        )
+                                                    },
+                                                )
+                                            }
+
+                                            // Down chevron on the left to close player
+                                            IconButton(
+                                                onClick = {
+                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    onClose()
+                                                },
+                                                modifier =
+                                                    Modifier
+                                                        .align(Alignment.CenterStart)
+                                                        .size(36.dp),
+                                            ) {
+                                                Icon(
+                                                    imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
+                                                    contentDescription = stringResource(R.string.collapse),
+                                                    modifier = Modifier.size(24.dp),
+                                                    tint = textBackgroundColor.copy(alpha = 0.7f),
+                                                )
+                                            }
+
+                                            Row(
+                                                modifier = Modifier.align(Alignment.CenterEnd),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                if (!isListenTogetherGuest) {
+                                                    FilledIconButton(
+                                                        onClick = {
+                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                            if (
+                                                                android.os.Build.VERSION.SDK_INT < 37 ||
+                                                                androidx.core.content.ContextCompat.checkSelfPermission(
+                                                                    context,
+                                                                    android.Manifest.permission.ACCESS_LOCAL_NETWORK,
+                                                                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                                            ) {
+                                                                showCastDialog = true
+                                                            } else {
+                                                                localNetworkPermissionLauncher.launch(
+                                                                    android.Manifest.permission.ACCESS_LOCAL_NETWORK,
+                                                                )
+                                                            }
+                                                        },
+                                                        shape = CircleShape,
+                                                        colors =
+                                                            androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
+                                                                containerColor =
+                                                                    if (castState.isConnected) {
+                                                                        MaterialTheme.colorScheme.primary
+                                                                    } else {
+                                                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                                                    },
+                                                                contentColor =
+                                                                    if (castState.isConnected) {
+                                                                        MaterialTheme.colorScheme.onPrimary
+                                                                    } else {
+                                                                        textBackgroundColor
+                                                                    },
+                                                            ),
+                                                        modifier = Modifier.size(36.dp),
+                                                    ) {
+                                                        Icon(
+                                                            imageVector =
+                                                                if (castState.isConnected) {
+                                                                    MetrolistIcons.Filled.Cast
+                                                                } else {
+                                                                    MetrolistIcons.Outlined.Cast
+                                                                },
+                                                            contentDescription = stringResource(R.string.cast),
+                                                            modifier = Modifier.size(20.dp),
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
 
-                                        Spacer(modifier = Modifier.height(16.dp))
+                                        Spacer(modifier = Modifier.height(12.dp))
                                     }
 
                                     Column(
@@ -1274,47 +1557,113 @@ fun PlayerScreen(
                                             playPauseFocusRequester = playPauseFocusRequester,
                                         )
                                     }
+                                }
 
-                                    Spacer(modifier = Modifier.height(32.dp))
+                                // Spacer for queue sheet collapsed content
+                                AnimatedVisibility(visible = !uiState.isLyricsExpanded) {
+                                    Spacer(modifier = Modifier.height(QueuePeekHeight + 16.dp))
                                 }
                             }
-                        }
-
-                        // Spacer for queue sheet collapsed content
-                        AnimatedVisibility(visible = !uiState.isLyricsExpanded) {
-                            Spacer(modifier = Modifier.height(QueuePeekHeight))
                         }
                     }
                 }
             }
 
             AnimatedVisibility(
-                visible = !uiState.isLyricsExpanded,
+                visible = !uiState.isLyricsExpanded && !useLandscapeLayout,
                 enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
                 exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
-                modifier = Modifier.align(Alignment.BottomCenter),
             ) {
-                if (!useLandscapeLayout) {
-                    PlayerBottomControls(
-                        sleepTimerState = sleepTimerState,
-                        onShowSleepTimerChange = { show -> showSleepTimerDialog = show },
-                        isShuffleOn = isShuffleOn,
-                        onToggleShuffle = viewModel::toggleShuffle,
-                        repeatMode = repeatMode,
-                        onToggleRepeat = viewModel::toggleRepeat,
-                        navigationBarBottomPadding = navigationBarBottomPadding,
-                        onOpenQueue = { showQueue = true },
-                        onShowPlayerMenu = { showPlayerMenu = true },
-                        isLyricsVisible = uiState.isLyricsVisible,
-                        onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
-                        isVideoAvailable = uiState.isVideoAvailable,
-                        isListenTogetherGuest = isListenTogetherGuest,
-                        playerType = playerType,
-                    )
+                BottomSheet(
+                    state = queueSheetState,
+                    modifier = Modifier.fillMaxSize(),
+                    isDraggableWhenCollapsed = true,
+                    collapsedContentAlpha = { progress -> (1f - progress * 5f).coerceIn(0f, 1f) },
+                    contentAlpha = { progress -> ((progress - 0.2f) * 4f).coerceIn(0f, 1f) },
+                    preserveContentWhenCollapsed = true,
+                    background = {
+                        if (queueSheetState.progress > 0.05f) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = 0.5f * queueSheetState.progress.coerceIn(0f, 1f)))
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            onClick = { queueSheetState.collapseSoft() },
+                                        ),
+                            )
+                        }
+                    },
+                    onDismiss = null,
+                    collapsedContent = {
+                        PlayerBottomControls(
+                            sleepTimerState = sleepTimerState,
+                            onShowSleepTimerChange = { show -> showSleepTimerDialog = show },
+                            isShuffleOn = isShuffleOn,
+                            onToggleShuffle = viewModel::toggleShuffle,
+                            repeatMode = repeatMode,
+                            onToggleRepeat = viewModel::toggleRepeat,
+                            navigationBarBottomPadding = navigationBarBottomPadding,
+                            onOpenQueue = { queueSheetState.expandSoft() },
+                            onShowPlayerMenu = { showPlayerMenu = true },
+                            isLyricsVisible = uiState.isLyricsVisible,
+                            onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
+                            isVideoAvailable = uiState.isVideoAvailable,
+                            isListenTogetherGuest = isListenTogetherGuest,
+                            playerType = playerType,
+                        )
+                    },
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Spacer(
+                                modifier =
+                                    Modifier.height(
+                                        statusBarTopPadding * queueSheetState.progress.coerceIn(0f, 1f),
+                                    ),
+                            )
+                            QueueSheetDragHandle(
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.CenterHorizontally)
+                                        .graphicsLayer {
+                                            alpha = ((queueSheetState.progress - 0.4f) * 2.5f).coerceIn(0f, 1f)
+                                        },
+                            )
+                            QueueScreen(
+                                onClose = { queueSheetState.collapseSoft() },
+                                onShowSleepTimer = { showSleepTimerDialog = true },
+                                onNavigateToAlbum = onNavigateToAlbum,
+                                onNavigateToArtist = onNavigateToArtist,
+                                onNavigateToListenTogether = onNavigateToListenTogether,
+                                modifier = Modifier.fillMaxWidth().weight(1f),
+                                nestedScrollConnection = queueSheetState.preUpPostDownNestedScrollConnection,
+                                backHandlerEnabled = isPlayerBackHandlerEnabled && queueSheetState.progress > 0.2f,
+                            )
+                        }
+                    }
                 }
             }
 
-            if (showQueue) {
+            if (showCastDialog) {
+                CastDeviceDialog(
+                    devices = castDevices,
+                    state = castState,
+                    onDismiss = { showCastDialog = false },
+                    onStartDiscovery = { playerConnection?.startCastDiscovery() },
+                    onStopDiscovery = { playerConnection?.stopCastDiscovery() },
+                    onDeviceClick = { playerConnection?.castTo(it) },
+                    onDisconnect = { playerConnection?.disconnectCast() },
+                )
+            }
+
+            if (useLandscapeLayout && showQueue) {
                 AdaptiveModalBottomSheet(
                     onDismissRequest = { showQueue = false },
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -1832,6 +2181,7 @@ private fun TabletPlayerContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LandscapePlayerContent(
     viewModel: PlayerViewModel,
@@ -1867,11 +2217,29 @@ private fun LandscapePlayerContent(
     playerType: PlayerType = Settings.shared.playerType,
     playPauseFocusRequester: FocusRequester? = null,
     showVideoSurface: Boolean = false,
+    onOpenCast: () -> Unit = {},
+    castState: CastState = CastState(),
+    showVideoButton: Boolean = false,
+    isVideoModeActive: Boolean = false,
 ) {
     val hapticManager = rememberHapticManager()
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val controlsVisible = !uiState.isLyricsExpanded || !Settings.shared.lyricsHideStatusBarInFullscreen
+    val playerConnection = LocalPlayerConnection.current
+    val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
+    val sleepTimerProgress =
+        if (sleepTimerState.isActive) {
+            val totalMs = sleepTimerState.totalDurationMs
+            val remainingMs = sleepTimerState.remainingMs
+            if (totalMs != null && totalMs > 0L && remainingMs != null) {
+                remainingMs.toFloat() / totalMs
+            } else {
+                null
+            }
+        } else {
+            null
+        }
 
     BoxWithConstraints(
         modifier =
@@ -1923,7 +2291,6 @@ private fun LandscapePlayerContent(
                             textColor = textBackgroundColor,
                         )
                     } else if (!usesFullscreenThumbnail && currentSong?.thumbnail != null) {
-                        val playerConnection = LocalPlayerConnection.current
                         val videoPlayer = playerConnection?.videoPlayer
 
                         if (showVideoSurface) {
@@ -2117,24 +2484,267 @@ private fun LandscapePlayerContent(
                             Spacer(modifier = Modifier.height(if (compactHeight) 8.dp else 18.dp))
                         }
 
-                        PlayerBottomControls(
-                            sleepTimerState = sleepTimerState,
-                            onShowSleepTimerChange = onShowSleepTimerChange,
-                            isShuffleOn = isShuffleOn,
-                            onToggleShuffle = onToggleShuffle,
-                            repeatMode = repeatMode,
-                            onToggleRepeat = onToggleRepeat,
-                            navigationBarBottomPadding = 0.dp,
-                            onOpenQueue = onOpenQueue,
-                            onShowPlayerMenu = onShowPlayerMenu,
-                            isLyricsVisible = uiState.isLyricsVisible,
-                            onIsLyricsVisibleChange = onIsLyricsVisibleChange,
-                            isVideoAvailable = isVideoAvailable,
-                            modifier = Modifier.fillMaxWidth(),
-                            isListenTogetherGuest = isListenTogetherGuest,
-                            playerType = playerType,
-                            controlHeight = if (compactHeight) 48.dp else QueuePeekHeight,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(if (compactHeight) 44.dp else 48.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            // Left: Old buttons style (Connected button group for Queue, Lyrics, Sleep Timer, Shuffle/Repeat)
+                            PlayerConnectedButtonGroup(
+                                onQueueClick = onOpenQueue,
+                                onLyricsClick = {
+                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                    onIsLyricsVisibleChange(!uiState.isLyricsVisible)
+                                },
+                                isLyricsActive = uiState.isLyricsVisible,
+                                isQueueActive = false,
+                                compact = compactHeight,
+                                volume = volume,
+                                onVolumeChange = { newVolume -> playerConnection?.setVolume(newVolume) },
+                                onShuffleClick =
+                                    if (!isListenTogetherGuest && playerType != PlayerType.VINTAGE) {
+                                        {
+                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                            onToggleShuffle()
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                isShuffled = isShuffleOn,
+                                onRepeatClick =
+                                    if (playerType != PlayerType.VINTAGE) {
+                                        {
+                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                            onToggleRepeat()
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                repeatMode =
+                                    when (repeatMode) {
+                                        1 -> RepeatMode.ONE
+                                        2 -> RepeatMode.ALL
+                                        else -> RepeatMode.OFF
+                                    },
+                                onSleepTimerClick =
+                                    if (!isListenTogetherGuest) {
+                                        {
+                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                            onShowSleepTimerChange(true)
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                isSleepTimerActive = sleepTimerState.isActive,
+                                sleepTimerProgress = sleepTimerProgress,
+                                sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
+                                touchTarget = if (compactHeight) 36.dp else 40.dp,
+                            )
+
+                            // Centre: Audio / Video toggle
+                            if (showVideoButton) {
+                                val songText =
+                                    org.jetbrains.compose.resources
+                                        .stringResource(Res.string.song)
+                                val videoText =
+                                    org.jetbrains.compose.resources
+                                        .stringResource(Res.string.video)
+                                val isVideoActive = isVideoModeActive && showVideoButton
+
+                                ButtonGroup(
+                                    overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
+                                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                                    modifier = Modifier.height(if (compactHeight) 36.dp else 40.dp),
+                                ) {
+                                    val songSelected = !isVideoActive
+                                    customItem(
+                                        buttonGroupContent = {
+                                            ToggleButton(
+                                                checked = songSelected,
+                                                onCheckedChange = {
+                                                    if (isVideoModeActive) {
+                                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                        playerConnection?.toggleVideoMode()
+                                                    }
+                                                },
+                                                shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                                                contentPadding = PaddingValues(0.dp),
+                                                colors =
+                                                    ToggleButtonDefaults.toggleButtonColors(
+                                                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                                        contentColor = textBackgroundColor.copy(alpha = 0.7f),
+                                                        checkedContainerColor = MaterialTheme.colorScheme.primary,
+                                                        checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+                                                    ),
+                                                modifier = Modifier.size(width = 46.dp, height = if (compactHeight) 36.dp else 40.dp),
+                                            ) {
+                                                Icon(
+                                                    imageVector =
+                                                        if (songSelected) {
+                                                            MetrolistIcons.Filled.Headphones
+                                                        } else {
+                                                            MetrolistIcons.Outlined.Headphones
+                                                        },
+                                                    contentDescription = songText,
+                                                    modifier = Modifier.size(20.dp),
+                                                )
+                                            }
+                                        },
+                                        menuContent = {
+                                            DropdownMenuItem(
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector =
+                                                            if (songSelected) {
+                                                                MetrolistIcons.Filled.Headphones
+                                                            } else {
+                                                                MetrolistIcons.Outlined.Headphones
+                                                            },
+                                                        contentDescription = null,
+                                                    )
+                                                },
+                                                text = { Text(songText) },
+                                                onClick = {
+                                                    if (isVideoModeActive) {
+                                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                        playerConnection?.toggleVideoMode()
+                                                    }
+                                                },
+                                            )
+                                        },
+                                    )
+
+                                    customItem(
+                                        buttonGroupContent = {
+                                            ToggleButton(
+                                                checked = isVideoActive,
+                                                enabled = showVideoButton,
+                                                onCheckedChange = {
+                                                    if (!isVideoModeActive) {
+                                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                        playerConnection?.toggleVideoMode()
+                                                    }
+                                                },
+                                                shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                                                contentPadding = PaddingValues(0.dp),
+                                                colors =
+                                                    ToggleButtonDefaults.toggleButtonColors(
+                                                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                                        contentColor = textBackgroundColor.copy(alpha = 0.7f),
+                                                        checkedContainerColor = MaterialTheme.colorScheme.primary,
+                                                        checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+                                                        disabledContainerColor =
+                                                            MaterialTheme.colorScheme.surfaceVariant.copy(
+                                                                alpha = 0.3f,
+                                                            ),
+                                                        disabledContentColor = textBackgroundColor.copy(alpha = 0.25f),
+                                                    ),
+                                                modifier = Modifier.size(width = 46.dp, height = if (compactHeight) 36.dp else 40.dp),
+                                            ) {
+                                                Icon(
+                                                    imageVector =
+                                                        if (isVideoActive) {
+                                                            MetrolistIcons.Filled.SmartDisplay
+                                                        } else {
+                                                            MetrolistIcons.Outlined.SmartDisplay
+                                                        },
+                                                    contentDescription = videoText,
+                                                    modifier = Modifier.size(20.dp),
+                                                )
+                                            }
+                                        },
+                                        menuContent = {
+                                            DropdownMenuItem(
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector =
+                                                            if (isVideoActive) {
+                                                                MetrolistIcons.Filled.SmartDisplay
+                                                            } else {
+                                                                MetrolistIcons.Outlined.SmartDisplay
+                                                            },
+                                                        contentDescription = null,
+                                                    )
+                                                },
+                                                text = { Text(videoText) },
+                                                enabled = showVideoButton,
+                                                onClick = {
+                                                    if (!isVideoModeActive) {
+                                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                        playerConnection?.toggleVideoMode()
+                                                    }
+                                                },
+                                            )
+                                        },
+                                    )
+                                }
+                            } else {
+                                Spacer(modifier = Modifier.width(1.dp))
+                            }
+
+                            // Right: Cast and Meatballs
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (!isListenTogetherGuest) {
+                                    FilledIconButton(
+                                        onClick = {
+                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                            onOpenCast()
+                                        },
+                                        shape = CircleShape,
+                                        colors =
+                                            androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
+                                                containerColor =
+                                                    if (castState.isConnected) {
+                                                        MaterialTheme.colorScheme.primary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                                    },
+                                                contentColor =
+                                                    if (castState.isConnected) {
+                                                        MaterialTheme.colorScheme.onPrimary
+                                                    } else {
+                                                        textBackgroundColor
+                                                    },
+                                            ),
+                                        modifier = Modifier.size(if (compactHeight) 36.dp else 40.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector =
+                                                if (castState.isConnected) {
+                                                    MetrolistIcons.Filled.Cast
+                                                } else {
+                                                    MetrolistIcons.Outlined.Cast
+                                                },
+                                            contentDescription = stringResource(R.string.cast),
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
+
+                                FilledIconButton(
+                                    onClick = {
+                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                        onShowPlayerMenu()
+                                    },
+                                    shape = CircleShape,
+                                    colors =
+                                        androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                            contentColor = textBackgroundColor,
+                                        ),
+                                    modifier = Modifier.size(if (compactHeight) 36.dp else 40.dp),
+                                ) {
+                                    Icon(
+                                        MetrolistIcons.Default.MoreVert,
+                                        contentDescription = stringResource(R.string.more_options),
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

@@ -1127,6 +1127,7 @@ fun MetrolistApp(
                                         modifier =
                                             Modifier
                                                 .fillMaxSize()
+                                                .zIndex(2f)
                                                 .padding(bottom = miniPlayerContentBottomOffset)
                                                 .graphicsLayer { alpha = 1f - playerBottomSheetState.progress },
                                     ) {
@@ -1157,7 +1158,15 @@ fun MetrolistApp(
                             modifier =
                                 Modifier
                                     .fillMaxSize()
-                                    .zIndex(if (playerBottomSheetState.isCollapsed) -1f else 1f),
+                                    .zIndex(
+                                        if (playerBottomSheetState.isCollapsed ||
+                                            playerBottomSheetState.progress <= 0.05f
+                                        ) {
+                                            -1f
+                                        } else {
+                                            1f
+                                        },
+                                    ),
                             background = {
                                 if (hasMedia && !playerBottomSheetState.isCollapsed) {
                                     Box(

@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.constants.NavigationBarAnimationSpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.pow
 
 /**
@@ -69,9 +70,11 @@ fun BottomSheet(
     background: @Composable (BoxScope.() -> Unit) = { },
     onDismiss: (() -> Unit)? = null,
     collapsedContentAlpha: (Float) -> Float = { progress -> 1f - (progress * 4).coerceAtMost(1f) },
+    contentAlpha: (Float) -> Float = { progress -> ((progress - 0.15f) * 4).coerceIn(0f, 1f) },
     isCollapsedContentClickable: Boolean = true,
     collapsedContent: @Composable BoxScope.() -> Unit,
     isExpandable: Boolean = true,
+    isDraggableWhenCollapsed: Boolean = false,
     preserveContentWhenCollapsed: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -135,7 +138,7 @@ fun BottomSheet(
                             .toPx()
                             .coerceAtLeast(0f)
                     translationY = y
-                }.then(if (state.isCollapsed) Modifier else dragGestureModifier)
+                }.then(if (state.isCollapsed && !isDraggableWhenCollapsed) Modifier else dragGestureModifier)
                 .graphicsLayer {
                     val cornerRadius = 16.dp.toPx() * (1f - state.progress.coerceIn(0f, 1f))
                     shape = RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)
@@ -167,7 +170,7 @@ fun BottomSheet(
                         }.fillMaxSize()
                         .focusProperties { canFocus = state.isExpanded }
                         .graphicsLayer {
-                            alpha = ((state.progress - 0.15f) * 4).coerceIn(0f, 1f)
+                            alpha = contentAlpha(state.progress).coerceIn(0f, 1f)
                         },
                 content = content,
             )
@@ -217,15 +220,15 @@ class BottomSheetState(
     val value by animatable.asState()
 
     val isDismissed by derivedStateOf {
-        animatable.lowerBound?.let { value == it } ?: false
+        animatable.lowerBound?.let { abs(value.value - it.value) < 0.5f } ?: false
     }
 
     val isCollapsed by derivedStateOf {
-        value == collapsedBound
+        abs(value.value - collapsedBound.value) < 0.5f
     }
 
     val isExpanded by derivedStateOf {
-        value == animatable.upperBound
+        animatable.upperBound?.let { abs(value.value - it.value) < 0.5f } ?: false
     }
 
     val progress by derivedStateOf {

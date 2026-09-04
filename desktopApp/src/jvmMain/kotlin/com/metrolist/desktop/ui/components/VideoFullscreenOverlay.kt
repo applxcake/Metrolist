@@ -168,7 +168,7 @@ fun VideoFullscreenOverlay(
             val targetVideoEndPadding = if (isOverlayMode) 0.dp else totalActiveDrawerWidth
             val animatedVideoEndPadding by animateDpAsState(
                 targetValue = targetVideoEndPadding,
-                animationSpec = spring(dampingRatio = 0.85f, stiffness = 400f),
+                animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
                 label = "videoEndPadding",
             )
 
