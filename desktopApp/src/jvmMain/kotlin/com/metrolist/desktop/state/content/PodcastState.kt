@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.unable_to_load_podcast
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastPage
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -13,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 import org.koin.core.context.GlobalContext
 
 object PodcastState {
@@ -41,7 +44,7 @@ object PodcastState {
                 val result = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getPodcast(podcastId) }
                 if (selectedPodcastId != podcastId) return@launch
                 page = result
-                if (result == null) error = "Unable to load podcast"
+                if (result == null) error = getString(Res.string.unable_to_load_podcast)
                 isLoading = false
             }
     }

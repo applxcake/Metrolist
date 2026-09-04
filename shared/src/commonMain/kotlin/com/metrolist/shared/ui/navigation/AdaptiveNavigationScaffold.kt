@@ -51,7 +51,11 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
 import com.metrolist.shared.constants.WideNavigationRailExpandedWidth
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.drag_to_reorder_x
+import com.metrolist.shared.generated.resources.expand_sidebar
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -348,7 +352,7 @@ private fun <T> DesktopWideNavigationScaffold(
                         ) {
                             Icon(
                                 MetrolistIcons.Filled.Menu,
-                                contentDescription = "Expand sidebar",
+                                contentDescription = stringResource(Res.string.expand_sidebar),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(24.dp),
                             )
@@ -449,7 +453,7 @@ private fun <T> EditingSidebarNavItem(
 
         Icon(
             MetrolistIcons.Default.DragIndicator,
-            contentDescription = "Drag to reorder ${item.label}",
+            contentDescription = stringResource(Res.string.drag_to_reorder_x, item.label),
             tint = colorScheme.onSurface.copy(alpha = 0.4f),
             modifier = modifier.size(24.dp).padding(start = 4.dp),
         )

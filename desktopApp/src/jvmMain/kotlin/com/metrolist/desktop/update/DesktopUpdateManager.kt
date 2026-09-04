@@ -6,6 +6,9 @@
 package com.metrolist.desktop.update
 
 import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.update_not_published_stable
+import org.jetbrains.compose.resources.getString
 import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.WinReg
 import kotlinx.coroutines.Dispatchers
@@ -44,9 +47,8 @@ object DesktopUpdateManager {
             runCatching {
                 val root = checkNotNull(installationRoot()) { "Metrolist installation was not found" }
                 val release = getRelease("$API_BASE/releases/tags/v$version")
-                check(release.tagName == "v$version" && !release.draft && !release.prerelease) {
-                    "The selected update is not a published stable release"
-                }
+                val errorMsg = getString(Res.string.update_not_published_stable)
+                check(release.tagName == "v$version" && !release.draft && !release.prerelease) { errorMsg }
                 val expectedName = "metrolist-installer-windows-x64-$version.exe"
                 val asset =
                     checkNotNull(release.assets.singleOrNull { it.name == expectedName }) {

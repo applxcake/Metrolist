@@ -41,6 +41,9 @@ import androidx.compose.ui.window.DialogProperties
 import com.metrolist.android.R
 import com.metrolist.android.backup.BackupRestoreManager
 import com.metrolist.android.playlistimport.readCsv
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.imported_playlist
+import org.jetbrains.compose.resources.getString
 import com.metrolist.android.spotifyimport.SpotifyImportProgress
 import com.metrolist.android.spotifyimport.SpotifyLoginScreen
 import com.metrolist.android.spotifyimport.SpotifyPlaylistPickerSheet
@@ -166,7 +169,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                         '/',
                                     )?.substringBeforeLast('.')
                                     .orEmpty()
-                                    .ifBlank { "Imported playlist" }
+                                    .ifBlank { getString(Res.string.imported_playlist) }
                             pendingPlaylistImport = PendingPlaylistImport.Csv(name, tracks)
                             importPlaylistName = name
                         }.onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }

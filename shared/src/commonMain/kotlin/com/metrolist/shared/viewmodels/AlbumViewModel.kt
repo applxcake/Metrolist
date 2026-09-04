@@ -64,7 +64,7 @@ class AlbumViewModel(
                     throw e
                 } catch (t: Throwable) {
                     if (generation == loadGeneration) {
-                        _errorMessage.value = t.message ?: "Unknown error"
+                        _errorMessage.value = t.message.orEmpty()
                     }
                 } finally {
                     if (generation == loadGeneration) _isLoading.value = false

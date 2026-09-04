@@ -209,7 +209,7 @@ fun AlbumScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Text(text = error ?: stringResource(R.string.album_load_error))
+                        Text(text = error?.takeIf(String::isNotBlank) ?: stringResource(R.string.album_load_error))
                         Spacer(Modifier.height(8.dp))
                         TextButton(onClick = { viewModel.refresh() }) { Text(stringResource(R.string.retry)) }
                     }

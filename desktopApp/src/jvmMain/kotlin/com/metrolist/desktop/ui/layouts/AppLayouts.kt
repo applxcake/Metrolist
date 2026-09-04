@@ -62,6 +62,9 @@ import com.metrolist.desktop.ui.components.VideoMiniViewer
 import com.metrolist.desktop.ui.screens.settings.SettingsOverlay
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_name
+import com.metrolist.shared.generated.resources.collapse_sidebar
+import com.metrolist.shared.generated.resources.done
+import com.metrolist.shared.generated.resources.edit_sidebar
 import com.metrolist.shared.generated.resources.filter_library
 import com.metrolist.shared.generated.resources.history
 import com.metrolist.shared.generated.resources.home
@@ -212,7 +215,7 @@ private fun DesktopNavigationScaffold(
                     ) {
                         Icon(
                             imageVector = MetrolistIcons.AutoMirrored.Filled.MenuOpen,
-                            contentDescription = "Collapse sidebar",
+                            contentDescription = stringResource(Res.string.collapse_sidebar),
                             tint = colorScheme.primary,
                             modifier = Modifier.size(24.dp),
                         )
@@ -224,7 +227,7 @@ private fun DesktopNavigationScaffold(
                     ) {
                         Icon(
                             imageVector = if (LibraryState.isEditingSidebar) MetrolistIcons.Default.Check else MetrolistIcons.Default.Edit,
-                            contentDescription = if (LibraryState.isEditingSidebar) "Done" else "Edit sidebar",
+                            contentDescription = if (LibraryState.isEditingSidebar) stringResource(Res.string.done) else stringResource(Res.string.edit_sidebar),
                             tint = if (LibraryState.isEditingSidebar) colorScheme.primary else colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),
                         )

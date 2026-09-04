@@ -40,6 +40,20 @@ import com.metrolist.shared.cast.JmDnsCastDiscovery
 import com.metrolist.shared.cast.JvmCastManager
 import com.metrolist.shared.cast.systemCastNetworkAddresses
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.liked_song_title
+import com.metrolist.shared.generated.resources.playback_error_age_restricted
+import com.metrolist.shared.generated.resources.playback_error_explicit_signed_in
+import com.metrolist.shared.generated.resources.playback_error_explicit_sign_in
+import com.metrolist.shared.generated.resources.playback_error_network
+import com.metrolist.shared.generated.resources.playback_error_no_music_video
+import com.metrolist.shared.generated.resources.playback_error_no_playable_stream
+import com.metrolist.shared.generated.resources.playback_error_sabr_attestation
+import com.metrolist.shared.generated.resources.playback_error_track_not_found
+import com.metrolist.shared.generated.resources.playback_error_track_unavailable
+import com.metrolist.shared.generated.resources.playback_error_unable_to_play_link
+import com.metrolist.shared.generated.resources.playback_error_unknown
+import com.metrolist.shared.generated.resources.playback_error_unknown_resolution
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_VIDEO
@@ -98,6 +112,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import org.koin.core.context.GlobalContext
+import org.jetbrains.compose.resources.getString
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
@@ -807,7 +822,7 @@ object PlayerState {
     var playerErrorMessage by mutableStateOf("")
 
     // Liked songs
-    var likedSongs by mutableStateOf(loadLikedSongs())
+    var likedSongs by mutableStateOf<List<SongItem>>(emptyList())
     var userPlaylists by mutableStateOf<List<PlaylistItem>>(emptyList())
     var showAddToPlaylistSong by mutableStateOf<SongItem?>(null)
 
@@ -883,6 +898,7 @@ object PlayerState {
 
     init {
         playbackNetworkMonitor.start()
+        scope.launch { likedSongs = loadLikedSongs() }
         // Legacy rows have no account owner and must never be submitted to a later account.
         scope.launch(Dispatchers.IO) {
             runCatching { HistoryRepository.clearQueuedScrobbles() }
@@ -1700,7 +1716,7 @@ object PlayerState {
         queueChanged()
     }
 
-    private fun loadLikedSongs(): List<SongItem> {
+    private suspend fun loadLikedSongs(): List<SongItem> {
         val jsonString = Settings.shared.likedSongsJson
         return try {
             Json.decodeFromString<List<SongItem>>(jsonString)
@@ -1709,10 +1725,11 @@ object PlayerState {
                 Settings.shared.likedSongIds
                     .split(",")
                     .filter { it.isNotBlank() }
+            val fallbackTitle = getString(Res.string.liked_song_title)
             oldIds.map { id: String ->
                 SongItem(
                     id = id,
-                    title = "Liked Song",
+                    title = fallbackTitle,
                     artists = listOf(),
                     thumbnail = "https://img.youtube.com/vi/$id/maxresdefault.jpg",
                     duration = null,
@@ -2162,7 +2179,7 @@ object PlayerState {
             AudioQuality.AUTO
         }
 
-    private fun showPlaybackFetchError(error: Throwable) {
+    private suspend fun showPlaybackFetchError(error: Throwable) {
         playerErrorMessage = playbackFetchErrorMessage(error)
         showPlayerError = true
         PlaybackEventLog.error(
@@ -2180,49 +2197,49 @@ object PlayerState {
         )
     }
 
-    private fun playbackFetchErrorMessage(error: Throwable): String =
+    private suspend fun playbackFetchErrorMessage(error: Throwable): String =
         if (error.findSabrProtocolException()?.kind == SabrFailureKind.ATTESTATION_REQUIRED) {
-            "YouTube rejected the SABR stream attestation."
+            getString(Res.string.playback_error_sabr_attestation)
         } else {
             when (error) {
                 is StreamResolveException -> {
                     when (error.reason) {
                         StreamResolveException.Reason.EXPLICIT_UNSUPPORTED -> {
                             if (AuthState.isSignedIn) {
-                                "This explicit track is not playable with the current YouTube session."
+                                getString(Res.string.playback_error_explicit_signed_in)
                             } else {
-                                "Sign in to YouTube Music to play this explicit track."
+                                getString(Res.string.playback_error_explicit_sign_in)
                             }
                         }
 
                         StreamResolveException.Reason.NO_PLAYABLE_STREAM -> {
-                            "No playable audio stream was found."
+                            getString(Res.string.playback_error_no_playable_stream)
                         }
 
                         StreamResolveException.Reason.UNAVAILABLE -> {
-                            "This track is unavailable."
+                            getString(Res.string.playback_error_track_unavailable)
                         }
 
                         StreamResolveException.Reason.AGE_RESTRICTED -> {
-                            "This track is age-restricted."
+                            getString(Res.string.playback_error_age_restricted)
                         }
 
                         StreamResolveException.Reason.NO_MUSIC_VIDEO -> {
-                            "No music video counterpart was found."
+                            getString(Res.string.playback_error_no_music_video)
                         }
 
                         StreamResolveException.Reason.NETWORK -> {
-                            "Could not reach YouTube to fetch stream data."
+                            getString(Res.string.playback_error_network)
                         }
 
                         StreamResolveException.Reason.UNKNOWN -> {
-                            "Unknown stream resolution error."
+                            getString(Res.string.playback_error_unknown_resolution)
                         }
                     }
                 }
 
                 else -> {
-                    error.message?.takeIf { it.isNotBlank() } ?: "Unknown playback error."
+                    error.message?.takeIf { it.isNotBlank() } ?: getString(Res.string.playback_error_unknown)
                 }
             }
         }
@@ -2916,7 +2933,7 @@ object PlayerState {
                             ?: withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getSongMetadata(videoId) }
                             ?: run {
                                 if (isCurrentPlaybackTransition(generation)) {
-                                    playerErrorMessage = "The requested track could not be found."
+                                    playerErrorMessage = getString(Res.string.playback_error_track_not_found)
                                     showPlayerError = true
                                 }
                                 return@launch
@@ -2929,7 +2946,7 @@ object PlayerState {
                             withContext(Dispatchers.IO) { player.play(target, resource) }
                             onTrackPlaybackStarted(target, resource, generation)
                         } else if (resource == null && isCurrentPlaybackTransition(generation)) {
-                            playerErrorMessage = "Unable to play the requested link."
+                            playerErrorMessage = getString(Res.string.playback_error_unable_to_play_link)
                             showPlayerError = true
                         }
                     }
@@ -2937,7 +2954,7 @@ object PlayerState {
                     throw error
                 } catch (_: Exception) {
                     if (isCurrentPlaybackTransition(generation)) {
-                        playerErrorMessage = "Unable to play the requested link."
+                        playerErrorMessage = getString(Res.string.playback_error_unable_to_play_link)
                         showPlayerError = true
                     }
                 }

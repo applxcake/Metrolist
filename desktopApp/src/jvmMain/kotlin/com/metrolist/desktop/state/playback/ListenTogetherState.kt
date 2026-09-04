@@ -16,6 +16,20 @@ import com.metrolist.shared.listentogether.ListenTogetherText
 import com.metrolist.shared.listentogether.ListenTogetherTrackResolver
 import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
 import com.metrolist.shared.listentogether.toSongItem
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.listen_together_blocked_by_host
+import com.metrolist.shared.generated.resources.listen_together_log_host_changed
+import com.metrolist.shared.generated.resources.listen_together_log_join_rejected
+import com.metrolist.shared.generated.resources.listen_together_log_joined_room
+import com.metrolist.shared.generated.resources.listen_together_log_kicked_from_room
+import com.metrolist.shared.generated.resources.listen_together_log_reconnected_to_room
+import com.metrolist.shared.generated.resources.listen_together_log_room_created
+import com.metrolist.shared.generated.resources.listen_together_log_server_error
+import com.metrolist.shared.generated.resources.listen_together_log_suggestion_received
+import com.metrolist.shared.generated.resources.listen_together_log_user_joined
+import com.metrolist.shared.generated.resources.listen_together_log_user_left
+import com.metrolist.shared.generated.resources.listen_together_log_waiting_for_buffers
+import com.metrolist.shared.generated.resources.scrobble_connection_failed
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import io.ktor.client.HttpClient
@@ -23,6 +37,8 @@ import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.websocket.WebSockets
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -32,9 +48,27 @@ import java.util.Properties
 object ListenTogetherState {
     private const val MAX_FRAME_SIZE_BYTES = 256L * 1024
     private val timestampFormatter = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault())
+    private val presentationTextMap = mutableMapOf<ListenTogetherText, String>()
 
     init {
         migrateLegacySettings()
+        AppState.scope.launch { preloadPresentationText() }
+    }
+
+    private suspend fun preloadPresentationText() {
+        presentationTextMap[ListenTogetherText.CONNECTION_FAILED] = getString(Res.string.scrobble_connection_failed)
+        presentationTextMap[ListenTogetherText.ROOM_CREATED] = getString(Res.string.listen_together_log_room_created)
+        presentationTextMap[ListenTogetherText.JOINED_ROOM] = getString(Res.string.listen_together_log_joined_room)
+        presentationTextMap[ListenTogetherText.JOIN_REJECTED] = getString(Res.string.listen_together_log_join_rejected)
+        presentationTextMap[ListenTogetherText.KICKED] = getString(Res.string.listen_together_log_kicked_from_room)
+        presentationTextMap[ListenTogetherText.SERVER_ERROR] = getString(Res.string.listen_together_log_server_error)
+        presentationTextMap[ListenTogetherText.BLOCKED_BY_HOST] = getString(Res.string.listen_together_blocked_by_host)
+        presentationTextMap[ListenTogetherText.BUFFER_WAIT] = getString(Res.string.listen_together_log_waiting_for_buffers)
+        presentationTextMap[ListenTogetherText.HOST_CHANGED] = getString(Res.string.listen_together_log_host_changed)
+        presentationTextMap[ListenTogetherText.USER_JOINED] = getString(Res.string.listen_together_log_user_joined)
+        presentationTextMap[ListenTogetherText.USER_LEFT] = getString(Res.string.listen_together_log_user_left)
+        presentationTextMap[ListenTogetherText.RECONNECTED] = getString(Res.string.listen_together_log_reconnected_to_room)
+        presentationTextMap[ListenTogetherText.SUGGESTION_RECEIVED] = getString(Res.string.listen_together_log_suggestion_received)
     }
 
     private val httpClient =
@@ -80,22 +114,7 @@ object ListenTogetherState {
         httpClient.close()
     }
 
-    private fun presentationText(key: ListenTogetherText): String =
-        when (key) {
-            ListenTogetherText.CONNECTION_FAILED -> "Connection failed"
-            ListenTogetherText.ROOM_CREATED -> "Room created"
-            ListenTogetherText.JOINED_ROOM -> "Joined room"
-            ListenTogetherText.JOIN_REJECTED -> "Join request rejected"
-            ListenTogetherText.KICKED -> "Removed from room"
-            ListenTogetherText.SERVER_ERROR -> "Server error"
-            ListenTogetherText.BLOCKED_BY_HOST -> "Blocked by host"
-            ListenTogetherText.BUFFER_WAIT -> "Waiting for listeners to buffer"
-            ListenTogetherText.HOST_CHANGED -> "Room host changed"
-            ListenTogetherText.USER_JOINED -> "User joined"
-            ListenTogetherText.USER_LEFT -> "User left"
-            ListenTogetherText.RECONNECTED -> "Reconnected"
-            ListenTogetherText.SUGGESTION_RECEIVED -> "Song suggestion received"
-        }
+    private fun presentationText(key: ListenTogetherText): String = presentationTextMap[key].orEmpty()
 
     private fun migrateLegacySettings() {
         val legacyFile = File(XdgUtils.getXdgConfigHome(), "metrolist/listen_together.properties")

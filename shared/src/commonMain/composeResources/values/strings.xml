@@ -2601,4 +2601,34 @@
     <string name="apple_music_artist_videos_description">Play animated Apple Music profile videos on artist pages when available.</string>
     <string name="apple_music_artist_video_quality_title">Artist profile video quality</string>
     <string name="apple_music_artist_video_quality_description">Choose the maximum resolution for animated artist profile videos.</string>
+
+    <!-- Playback errors -->
+    <string name="playback_error_sabr_attestation">YouTube rejected the SABR stream attestation.</string>
+    <string name="playback_error_explicit_signed_in">This explicit track is not playable with the current YouTube session.</string>
+    <string name="playback_error_explicit_sign_in">Sign in to YouTube Music to play this explicit track.</string>
+    <string name="playback_error_no_playable_stream">No playable audio stream was found.</string>
+    <string name="playback_error_track_unavailable">This track is unavailable.</string>
+    <string name="playback_error_age_restricted">This track is age-restricted.</string>
+    <string name="playback_error_no_music_video">No music video counterpart was found.</string>
+    <string name="playback_error_network">Could not reach YouTube to fetch stream data.</string>
+    <string name="playback_error_unknown_resolution">Unknown stream resolution error.</string>
+    <string name="playback_error_unknown">Unknown playback error.</string>
+    <string name="playback_error_track_not_found">The requested track could not be found.</string>
+    <string name="playback_error_unable_to_play_link">Unable to play the requested link.</string>
+
+    <!-- Desktop state / cache / update / sidebar / logs -->
+    <string name="liked_song_title">Liked Song</string>
+    <string name="could_not_download_update_manager">Could not download the update manager</string>
+    <string name="update_not_published_stable">The selected update is not a published stable release</string>
+    <string name="cache_fetching_stream">Fetching stream URL for %1$s...</string>
+    <string name="cache_downloading">Downloading %1$s...</string>
+    <string name="cache_cached">Cached: %1$s (%2$s)</string>
+    <string name="error_with_message">Error: %1$s</string>
+    <string name="failed_to_load_logs">Failed to load logs: %1$s</string>
+    <string name="logs_exported_to">Logs exported to: %1$s</string>
+    <string name="failed_to_export_logs">Failed to export logs</string>
+    <string name="collapse_sidebar">Collapse sidebar</string>
+    <string name="expand_sidebar">Expand sidebar</string>
+    <string name="imported_playlist">Imported playlist</string>
+    <string name="song_type">Song</string>
 </resources>

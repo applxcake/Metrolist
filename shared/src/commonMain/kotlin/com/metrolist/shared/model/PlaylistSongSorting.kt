@@ -1,14 +1,12 @@
 package com.metrolist.shared.model
 
-enum class PlaylistSongSort(
-    val label: String,
-) {
-    DATE_ADDED("Date added"),
-    TITLE("Title"),
-    ARTIST("Artist"),
-    ALBUM("Album"),
-    DURATION("Duration"),
-    YEAR("Year"),
+enum class PlaylistSongSort {
+    DATE_ADDED,
+    TITLE,
+    ARTIST,
+    ALBUM,
+    DURATION,
+    YEAR,
 }
 
 enum class SortDirection {

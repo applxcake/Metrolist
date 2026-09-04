@@ -10,6 +10,8 @@ import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.desktop.utils.MprisManager
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.discord.DiscordRpcManager
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.could_not_download_update_manager
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTube
@@ -19,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 
@@ -52,9 +55,10 @@ object AppState {
         scope.launch {
             UiState.isDownloadingUpdate = true
             UiState.updateDownloadError = null
+            val fallbackError = getString(Res.string.could_not_download_update_manager)
             DesktopUpdateManager.downloadAndLaunch(version).fold(
                 onSuccess = { UiState.updateManagerStarted = true },
-                onFailure = { UiState.updateDownloadError = it.message ?: "Could not download the update manager" },
+                onFailure = { UiState.updateDownloadError = it.message ?: fallbackError },
             )
             UiState.isDownloadingUpdate = false
         }

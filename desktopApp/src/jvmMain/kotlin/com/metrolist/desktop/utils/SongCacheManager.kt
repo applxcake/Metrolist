@@ -5,6 +5,11 @@
 package com.metrolist.desktop.utils
 
 import com.metrolist.innertubex.extraction.AudioQuality
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cache_cached
+import com.metrolist.shared.generated.resources.cache_downloading
+import com.metrolist.shared.generated.resources.cache_fetching_stream
+import com.metrolist.shared.generated.resources.error_with_message
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
@@ -35,6 +40,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -286,7 +292,7 @@ object SongCacheManager {
                     var thumbnail: File? = null
                     try {
                         _cacheStatus.value = CacheStatus.FETCHING_URL
-                        _cacheStatusMessage.value = "Fetching stream URL for ${targetSong.title}..."
+                        _cacheStatusMessage.value = getString(Res.string.cache_fetching_stream, targetSong.title)
                         val cacheResource =
                             resource?.takeIf { candidate ->
                                 candidate.expiresAt?.let { it > Clock.System.now() + 60.seconds } != false
@@ -303,7 +309,7 @@ object SongCacheManager {
                                 }.getOrNull()
                                 ?: throw IOException("Failed to get stream URL")
                         _cacheStatus.value = CacheStatus.DOWNLOADING
-                        _cacheStatusMessage.value = "Downloading ${targetSong.title}..."
+                        _cacheStatusMessage.value = getString(Res.string.cache_downloading, targetSong.title)
                         val cacheBudget = reserveCacheBytes(MAX_AUDIO_BYTES)
                         audio =
                             fetch(cacheResource.url, targetSong.id, false, cacheResource.headers, cacheBudget)
@@ -342,9 +348,9 @@ object SongCacheManager {
                                 )
                             }
                             evictIfNeeded()
-                            _cacheStatus.value = CacheStatus.DONE
-                            _cacheStatusMessage.value = "Cached: ${targetSong.title} (${formatFileSize(audio.length())})"
                         }
+                        _cacheStatus.value = CacheStatus.DONE
+                        _cacheStatusMessage.value = getString(Res.string.cache_cached, targetSong.title, formatFileSize(audio.length()))
                     } catch (e: CancellationException) {
                         audio?.delete()
                         thumbnail?.delete()
@@ -353,7 +359,7 @@ object SongCacheManager {
                         audio?.delete()
                         thumbnail?.delete()
                         _cacheStatus.value = CacheStatus.ERROR
-                        _cacheStatusMessage.value = "Error: ${e.message}"
+                        _cacheStatusMessage.value = getString(Res.string.error_with_message, e.message ?: "")
                     } finally {
                         jobs.remove(targetSong.id, coroutineContext[Job])
                     }

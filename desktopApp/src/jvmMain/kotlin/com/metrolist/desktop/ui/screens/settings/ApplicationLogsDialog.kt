@@ -39,10 +39,15 @@ import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_logs
 import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.error_with_message
 import com.metrolist.shared.generated.resources.export_logs
+import com.metrolist.shared.generated.resources.failed_to_export_logs
+import com.metrolist.shared.generated.resources.failed_to_load_logs
+import com.metrolist.shared.generated.resources.logs_exported_to
 import com.metrolist.shared.generated.resources.no_logs_available
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -66,7 +71,7 @@ fun ApplicationLogsDialog(onDismiss: () -> Unit) {
                         }
                 }
             } catch (e: Exception) {
-                "Failed to load logs: ${e.message}"
+                getString(Res.string.failed_to_load_logs, e.message ?: "")
             }
     }
 
@@ -145,12 +150,12 @@ fun ApplicationLogsDialog(onDismiss: () -> Unit) {
                             val success = AppLogger.exportLogs(zipFile)
                             exportMessage =
                                 if (success) {
-                                    "Logs exported to: ${zipFile.absolutePath}"
+                                    getString(Res.string.logs_exported_to, zipFile.absolutePath)
                                 } else {
-                                    "Failed to export logs"
+                                    getString(Res.string.failed_to_export_logs)
                                 }
                         } catch (e: Exception) {
-                            exportMessage = "Error: ${e.message}"
+                            exportMessage = getString(Res.string.error_with_message, e.message ?: "")
                             AppLogger.error("ApplicationLogsDialog", "Failed to export logs", e)
                         } finally {
                             isExportingLogs = false

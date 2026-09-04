@@ -128,7 +128,7 @@ class FriendsViewModel(
                         throw error
                     } catch (error: Exception) {
                         // A non-network failure must not kill the loop or strand the spinner.
-                        _uiState.update { it.copy(isLoading = false, error = error.message ?: "Unknown error") }
+                        _uiState.update { it.copy(isLoading = false, error = error.message.orEmpty()) }
                     }
                     delay(intervalMs)
                 }
@@ -217,7 +217,7 @@ class FriendsViewModel(
                             friends = entries.toDisplayEntries(nowSeconds),
                             selfEntry = self,
                             isLoading = false,
-                            error = error.message ?: "Unknown error",
+                            error = error.message.orEmpty(),
                         )
                     }
                 }
