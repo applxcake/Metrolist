@@ -51,12 +51,24 @@ class SpotifyImportManager(
             throw error
         }
 
-    suspend fun loadPlaylist(playlist: PlaylistMeta): LoadedPlaylist =
+    suspend fun loadPlaylist(
+        playlist: PlaylistMeta,
+        onTrackProgress: ((loaded: Int, total: Int) -> Unit)? = null,
+    ): LoadedPlaylist =
         try {
             val tracks =
                 when (playlist.source) {
-                    PlaylistSource.LIKED_SONGS -> authenticatedClient().likedSongs(MAX_IMPORT_TRACKS + 1)
-                    PlaylistSource.PLAYLIST -> authenticatedClient().playlistTracks(playlist.uri, MAX_IMPORT_TRACKS + 1)
+                    PlaylistSource.LIKED_SONGS -> {
+                        authenticatedClient().likedSongs(MAX_IMPORT_TRACKS + 1, onProgress = onTrackProgress)
+                    }
+
+                    PlaylistSource.PLAYLIST -> {
+                        authenticatedClient().playlistTracks(
+                            playlist.uri,
+                            MAX_IMPORT_TRACKS + 1,
+                            onProgress = onTrackProgress,
+                        )
+                    }
                 }
             val importTracks = tracksForImport(tracks.take(MAX_IMPORT_TRACKS))
             check(importTracks.isNotEmpty()) { "The Spotify playlist has no importable tracks" }
@@ -77,6 +89,7 @@ class SpotifyImportManager(
     suspend fun loadPlaylistsForImport(
         playlists: List<PlaylistMeta>,
         onProgress: (current: Int, total: Int) -> Unit = { _, _ -> },
+        onTrackProgress: ((playlistIndex: Int, totalPlaylists: Int, loaded: Int, total: Int) -> Unit)? = null,
         onError: ((playlist: PlaylistMeta, error: Exception) -> Unit)? = null,
     ): LoadedPlaylists {
         val selectedPlaylists = playlistsForImport(playlists)
@@ -87,7 +100,10 @@ class SpotifyImportManager(
         selectedPlaylists.forEachIndexed { index, playlist ->
             onProgress(index + 1, selectedPlaylists.size)
             try {
-                loadedPlaylists += loadPlaylist(playlist)
+                loadedPlaylists +=
+                    loadPlaylist(playlist) { loaded, total ->
+                        onTrackProgress?.invoke(index + 1, selectedPlaylists.size, loaded, total)
+                    }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: SpotifyAuthException) {
@@ -148,8 +164,8 @@ class SpotifyImportManager(
     )
 
     companion object {
-        private const val MAX_IMPORT_TRACKS = 5_000
-        private const val MAX_TOTAL_IMPORT_TRACKS = 10_000
+        private const val MAX_IMPORT_TRACKS = 100_000
+        private const val MAX_TOTAL_IMPORT_TRACKS = 250_000
 
         internal fun tracksForImport(tracks: List<TrackItem>): List<ImportTrack> =
             tracks

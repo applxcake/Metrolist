@@ -133,6 +133,7 @@ import com.metrolist.android.ui.screens.settings.ListenTogetherScreen
 import com.metrolist.android.ui.screens.settings.ListenTogetherServerScreen
 import com.metrolist.android.ui.screens.settings.ListenTogetherSettingsScreen
 import com.metrolist.android.ui.screens.settings.PlaybackBenchmarkSettingsScreen
+import com.metrolist.android.ui.screens.settings.PlaylistImportScreen
 import com.metrolist.android.ui.screens.settings.ReleaseNotesSheet
 import com.metrolist.android.ui.screens.settings.StatsDetailScreen
 import com.metrolist.android.ui.screens.settings.StatsScreen
@@ -1783,6 +1784,10 @@ fun getEntryProvider(
 
         entry<Screen.BackupRestore>(metadata = navTabMetadata) {
             BackupRestoreScreen(onNavigateBack = { navigator.goBack() })
+        }
+
+        entry<Screen.PlaylistImport>(metadata = navTabMetadata) {
+            PlaylistImportScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.AndroidAuto>(metadata = navTabMetadata) {

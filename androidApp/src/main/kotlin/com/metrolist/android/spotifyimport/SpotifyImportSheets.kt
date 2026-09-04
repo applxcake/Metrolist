@@ -56,6 +56,7 @@ import meow.nyx.spotlib.PlaylistMeta
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SpotifyPlaylistPickerSheet(
+    title: String = stringResource(R.string.spotify_import_picker_title),
     playlists: List<PlaylistMeta>,
     selectedUris: Set<String>,
     onSelectionChange: (Set<String>) -> Unit,
@@ -76,7 +77,7 @@ internal fun SpotifyPlaylistPickerSheet(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    stringResource(R.string.spotify_import_picker_title),
+                    title,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
@@ -193,6 +194,7 @@ internal fun SpotifyPlaylistPickerSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SpotifyPlaylistPreviewSheet(
+    title: String = stringResource(R.string.spotify_import_review_title),
     playlists: List<SpotifyImportManager.LoadedPlaylist>,
     selectedPlaylistUri: String?,
     onPlaylistSelected: (String) -> Unit,
@@ -214,7 +216,7 @@ internal fun SpotifyPlaylistPreviewSheet(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    stringResource(R.string.spotify_import_review_title),
+                    title,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )

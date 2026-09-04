@@ -203,6 +203,12 @@ interface PlaylistDao {
     @Delete
     suspend fun delete(playlistSongMap: PlaylistSongMap)
 
+    @Query("SELECT * FROM playlist WHERE name = :name COLLATE NOCASE LIMIT 1")
+    suspend fun findPlaylistByName(name: String): PlaylistEntity?
+
+    @Query("SELECT COUNT(*) FROM playlist WHERE name = :name COLLATE NOCASE")
+    suspend fun countPlaylistsByName(name: String): Int
+
     @Query("SELECT * FROM playlist ORDER BY name")
     fun allPlaylists(): Flow<List<PlaylistEntity>>
 

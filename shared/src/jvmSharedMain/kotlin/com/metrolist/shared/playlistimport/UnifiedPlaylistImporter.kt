@@ -1,0 +1,300 @@
+package com.metrolist.shared.playlistimport
+
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.model.SongItem
+import kotlinx.coroutines.CancellationException
+
+enum class ImportErrorKey {
+    EmptyInput,
+    YouTubeDedicatedFlow,
+    InvalidYouTubeUrl,
+    NoTracksRecognized,
+    NoTracksToImport,
+    NoLibraryMatches,
+    Generic,
+}
+
+data class ImportedPlaylistData(
+    val title: String,
+    val tracks: List<PlaylistImportManager.CsvTrack>,
+    val description: String? = null,
+    val source: String,
+)
+
+sealed interface ImportProgressState {
+    data object Idle : ImportProgressState
+
+    data class FetchingMetadata(
+        val source: String,
+    ) : ImportProgressState
+
+    data class LoadingTracks(
+        val source: String,
+        val loaded: Int,
+        val total: Int?,
+    ) : ImportProgressState
+
+    data class ResolvingTracks(
+        val resolved: Int,
+        val total: Int,
+        val currentTrackTitle: String,
+        val currentTrackArtist: String,
+    ) : ImportProgressState
+
+    data class SavingToLibrary(
+        val saved: Int,
+        val total: Int,
+    ) : ImportProgressState
+
+    data class Completed(
+        val playlistTitle: String,
+        val totalSourceTracks: Int,
+        val resolvedTracks: Int,
+        val importedTracks: Int,
+        val destinationName: String,
+        val unresolvedTracks: List<PlaylistImportManager.CsvTrack> = emptyList(),
+    ) : ImportProgressState
+
+    data class Failed(
+        val message: String,
+        val cause: Throwable? = null,
+        val errorKey: ImportErrorKey? = null,
+    ) : ImportProgressState
+
+    data class DuplicateDetected(
+        val existingPlaylistName: String,
+        val existingPlaylistId: String,
+        val trackCount: Int,
+    ) : ImportProgressState
+}
+
+enum class ImportSourceType(
+    val displayName: String,
+) {
+    SPOTIFY("Spotify"),
+    APPLE_MUSIC("Apple Music"),
+    DEEZER("Deezer"),
+    YOUTUBE("YouTube Music"),
+    TIDAL("Tidal"),
+    AMAZON("Amazon Music"),
+    FILE_OR_TEXT("File / Text"),
+    UNKNOWN("Link / Text"),
+}
+
+object UnifiedPlaylistImporter {
+    fun detectSource(input: String): ImportSourceType {
+        val trimmed = input.trim().lowercase()
+        return when {
+            trimmed.contains("spotify.com") || trimmed.startsWith("spotify:") -> ImportSourceType.SPOTIFY
+            trimmed.contains("music.apple.com") || trimmed.startsWith("pl.") -> ImportSourceType.APPLE_MUSIC
+            trimmed.contains("deezer.com") || trimmed.contains("deezer.page.link") -> ImportSourceType.DEEZER
+            trimmed.contains("youtube.com") || trimmed.contains("youtu.be") -> ImportSourceType.YOUTUBE
+            trimmed.contains("tidal.com") -> ImportSourceType.TIDAL
+            trimmed.contains("music.amazon.") -> ImportSourceType.AMAZON
+            else -> ImportSourceType.UNKNOWN
+        }
+    }
+
+    suspend fun parseFromInput(
+        input: String,
+        onProgress: (loaded: Int, total: Int?) -> Unit = { _, _ -> },
+    ): Result<ImportedPlaylistData> {
+        val trimmed = input.trim()
+        if (trimmed.isBlank()) {
+            return Result.failure(ImportException(ImportErrorKey.EmptyInput))
+        }
+
+        return try {
+            val source = detectSource(trimmed)
+            when (source) {
+                ImportSourceType.SPOTIFY -> {
+                    SpotifyUrlPlaylistImporter.loadPlaylist(trimmed, onProgress)
+                }
+
+                ImportSourceType.APPLE_MUSIC -> {
+                    AppleMusicPlaylistImporter.loadPlaylist(trimmed, onProgress = onProgress)
+                }
+
+                ImportSourceType.DEEZER -> {
+                    DeezerPlaylistImporter.loadPlaylist(trimmed, onProgress)
+                }
+
+                ImportSourceType.TIDAL -> {
+                    if (TidalPlaylistImporter.canHandle(trimmed)) {
+                        TidalPlaylistImporter.loadPlaylist(trimmed, onProgress)
+                    } else {
+                        fallbackTextImport(trimmed, source)
+                    }
+                }
+
+                ImportSourceType.AMAZON -> {
+                    if (AmazonMusicPlaylistImporter.canHandle(trimmed)) {
+                        AmazonMusicPlaylistImporter.loadPlaylist(trimmed, onProgress)
+                    } else {
+                        fallbackTextImport(trimmed, source)
+                    }
+                }
+
+                ImportSourceType.YOUTUBE -> {
+                    val playlistId = PlaylistImportManager.parsePlaylistId(trimmed)
+                    if (playlistId != null) {
+                        Result.failure(ImportException(ImportErrorKey.YouTubeDedicatedFlow))
+                    } else {
+                        Result.failure(ImportException(ImportErrorKey.InvalidYouTubeUrl))
+                    }
+                }
+
+                else -> {
+                    fallbackTextImport(trimmed, source)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private fun fallbackTextImport(
+        text: String,
+        source: ImportSourceType,
+    ): Result<ImportedPlaylistData> {
+        val tracks = UniversalPlaylistParser.parse(text)
+        if (tracks.isEmpty()) {
+            return Result.failure(ImportException(ImportErrorKey.NoTracksRecognized))
+        }
+        return Result.success(
+            ImportedPlaylistData(
+                title = "Imported Playlist",
+                tracks = tracks,
+                source = if (source != ImportSourceType.UNKNOWN) source.displayName else "Text / File",
+            ),
+        )
+    }
+
+    suspend fun checkForDuplicate(
+        database: MusicDatabase,
+        title: String,
+        destination: PlaylistImportManager.Destination,
+    ): ImportProgressState.DuplicateDetected? {
+        if (destination is PlaylistImportManager.Destination.EXISTING) return null
+        if (destination == PlaylistImportManager.Destination.Favorites) return null
+        val existing = database.dao().findPlaylistByName(title.trim()) ?: return null
+        val songCount = database.dao().playlistSongMaps(existing.id, 0).size
+        return ImportProgressState.DuplicateDetected(
+            existingPlaylistName = existing.name,
+            existingPlaylistId = existing.id,
+            trackCount = songCount,
+        )
+    }
+
+    suspend fun executeImport(
+        manager: PlaylistImportManager,
+        title: String,
+        tracks: List<PlaylistImportManager.CsvTrack>,
+        destination: PlaylistImportManager.Destination,
+        onStateUpdate: (ImportProgressState) -> Unit,
+    ): Result<ImportProgressState.Completed> {
+        return try {
+            if (tracks.isEmpty()) {
+                val failure =
+                    ImportProgressState.Failed(
+                        message = "",
+                        errorKey = ImportErrorKey.NoTracksToImport,
+                    )
+                onStateUpdate(failure)
+                return Result.failure(ImportException(ImportErrorKey.NoTracksToImport))
+            }
+
+            val resolvedSongs = mutableListOf<SongItem>()
+            val unresolvedTracks = mutableListOf<PlaylistImportManager.CsvTrack>()
+
+            onStateUpdate(
+                ImportProgressState.ResolvingTracks(
+                    resolved = 0,
+                    total = tracks.size,
+                    currentTrackTitle = tracks.firstOrNull()?.title.orEmpty(),
+                    currentTrackArtist = tracks.firstOrNull()?.artist.orEmpty(),
+                ),
+            )
+
+            val songs =
+                manager.resolveCsvTracksVerbose(tracks) { completed, total, currentTrack ->
+                    onStateUpdate(
+                        ImportProgressState.ResolvingTracks(
+                            resolved = completed,
+                            total = total,
+                            currentTrackTitle = currentTrack?.title.orEmpty(),
+                            currentTrackArtist = currentTrack?.artist.orEmpty(),
+                        ),
+                    )
+                }
+
+            resolvedSongs.addAll(songs)
+
+            val resolvedSongIds = resolvedSongs.map { it.id }.toSet()
+            for (track in tracks) {
+                if (track.videoId != null && !resolvedSongIds.contains(track.videoId)) {
+                    unresolvedTracks += track
+                }
+            }
+
+            if (resolvedSongs.isEmpty()) {
+                val failure =
+                    ImportProgressState.Failed(
+                        message = "",
+                        errorKey = ImportErrorKey.NoLibraryMatches,
+                    )
+                onStateUpdate(failure)
+                return Result.failure(ImportException(ImportErrorKey.NoLibraryMatches))
+            }
+
+            onStateUpdate(ImportProgressState.SavingToLibrary(0, resolvedSongs.size))
+
+            val importResult =
+                manager.importVerbose(
+                    name = title,
+                    songs = resolvedSongs,
+                    destination = destination,
+                ) { imported, total, _ ->
+                    onStateUpdate(ImportProgressState.SavingToLibrary(imported, total))
+                }
+
+            val finalResult = importResult.getOrThrow()
+            val destinationName =
+                when (destination) {
+                    is PlaylistImportManager.Destination.EXISTING -> destination.playlist.name
+                    PlaylistImportManager.Destination.NewLocal -> title
+                    PlaylistImportManager.Destination.NewSynced -> title
+                    PlaylistImportManager.Destination.Favorites -> title
+                }
+
+            val completed =
+                ImportProgressState.Completed(
+                    playlistTitle = title,
+                    totalSourceTracks = tracks.size,
+                    resolvedTracks = resolvedSongs.size,
+                    importedTracks = finalResult.importedSongCount,
+                    destinationName = destinationName,
+                    unresolvedTracks = unresolvedTracks,
+                )
+            onStateUpdate(completed)
+            Result.success(completed)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val failure =
+                ImportProgressState.Failed(
+                    message = "",
+                    cause = e,
+                    errorKey = ImportErrorKey.Generic,
+                )
+            onStateUpdate(failure)
+            Result.failure(e)
+        }
+    }
+}
+
+class ImportException(
+    val errorKey: ImportErrorKey,
+) : Exception(errorKey.name)

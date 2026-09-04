@@ -3,6 +3,7 @@ package com.metrolist.android.playlistimport
 import android.content.Context
 import android.net.Uri
 import com.metrolist.shared.playlistimport.PlaylistImportManager
+import com.metrolist.shared.playlistimport.UniversalPlaylistParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -19,13 +20,13 @@ suspend fun PlaylistImportManager.readCsv(
                     while (true) {
                         val read = reader.read(buffer)
                         if (read < 0) break
-                        check(result.length + read <= MAX_CSV_CHARACTERS) { "CSV file is too large" }
+                        check(result.length + read <= PlaylistImportManager.MAX_CSV_CHARACTERS) { "File is too large" }
                         result.append(buffer, 0, read)
                     }
                     result.toString()
-                } ?: error("Could not open CSV file")
-            PlaylistImportManager.parseCsv(text)
+                } ?: error("Could not open file")
+            UniversalPlaylistParser.parse(text).ifEmpty {
+                PlaylistImportManager.parseCsv(text)
+            }
         }
     }
-
-private const val MAX_CSV_CHARACTERS = 2 * 1024 * 1024

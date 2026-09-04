@@ -5,6 +5,9 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
@@ -13,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -34,6 +38,8 @@ import com.metrolist.android.R
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
+import com.metrolist.shared.playlistimport.PlaylistImportFloatingNotifier
+import com.metrolist.shared.playlistimport.PlaylistImportSidebarNotifier
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AdaptiveLayout
@@ -183,7 +189,22 @@ fun MetrolistNavigationScaffold(
                     },
                 )
         },
-        content = content,
+        navigationFooter = { isExpanded ->
+            PlaylistImportSidebarNotifier(isExpanded = isExpanded)
+        },
+        content = {
+            Box(Modifier.fillMaxSize()) {
+                content()
+                if (!usesNavigationRail) {
+                    PlaylistImportFloatingNotifier(
+                        modifier =
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        },
     )
 }
 

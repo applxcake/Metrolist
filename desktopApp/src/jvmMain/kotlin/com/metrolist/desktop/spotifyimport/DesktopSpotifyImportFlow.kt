@@ -35,7 +35,9 @@ import com.metrolist.shared.generated.resources.spotify_import_loading_playlists
 import com.metrolist.shared.generated.resources.spotify_import_matching_songs
 import com.metrolist.shared.generated.resources.spotify_import_skipped_playlists
 import com.metrolist.shared.generated.resources.spotify_imported_song
+import com.metrolist.shared.playlistimport.ImportProgressState
 import com.metrolist.shared.playlistimport.PlaylistImportManager
+import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import com.metrolist.shared.spotifyimport.SpotifyImportOperationGate
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -202,6 +204,11 @@ internal fun DesktopSpotifyImportFlow(
                 sourcePlaylists.forEachIndexed { index, playlist ->
                     try {
                         operationCancelable = true
+                        PlaylistImportStatusManager.startImport(
+                            playlistTitle = playlist.name,
+                            source = "Spotify (${index + 1}/${sourcePlaylists.size})",
+                            job = currentCoroutineContext()[Job],
+                        )
                         progress =
                             DesktopSpotifyProgress(
                                 status = matchingSongs,
@@ -221,6 +228,14 @@ internal fun DesktopSpotifyImportFlow(
                                         resolved,
                                         total,
                                     )
+                                PlaylistImportStatusManager.updateProgress(
+                                    ImportProgressState.ResolvingTracks(
+                                        resolved = resolved,
+                                        total = total,
+                                        currentTrackTitle = tracks.getOrNull(resolved)?.title.orEmpty(),
+                                        currentTrackArtist = tracks.getOrNull(resolved)?.artist.orEmpty(),
+                                    ),
+                                )
                             }
                         check(songs.isNotEmpty()) { noMatchedSongs }
 
@@ -233,6 +248,9 @@ internal fun DesktopSpotifyImportFlow(
                                 0,
                                 songs.size,
                             )
+                        PlaylistImportStatusManager.updateProgress(
+                            ImportProgressState.SavingToLibrary(0, songs.size),
+                        )
                         val parentJob = currentCoroutineContext()[Job]
                         val result =
                             withContext(NonCancellable) {
@@ -251,12 +269,26 @@ internal fun DesktopSpotifyImportFlow(
                                                     imported,
                                                     total,
                                                 )
+                                            PlaylistImportStatusManager.updateProgress(
+                                                ImportProgressState.SavingToLibrary(imported, total),
+                                            )
                                         }
                                     }.getOrThrow()
                             }
                         importedPlaylists++
                         importedSongs += result.importedSongCount
+                        PlaylistImportStatusManager.complete(
+                            ImportProgressState.Completed(
+                                playlistTitle = playlist.name,
+                                totalSourceTracks = playlist.tracks.size,
+                                resolvedTracks = result.importedSongCount,
+                                importedTracks = result.importedSongCount,
+                                destinationName = playlist.name,
+                                unresolvedTracks = emptyList(),
+                            ),
+                        )
                     } catch (error: CancellationException) {
+                        PlaylistImportStatusManager.cancel()
                         throw error
                     } catch (error: Exception) {
                         logger.warning(
@@ -265,6 +297,9 @@ internal fun DesktopSpotifyImportFlow(
                         (error as? PlaylistImportManager.IncompleteImportException)?.let {
                             importedSongs += it.importedSongCount
                         }
+                        PlaylistImportStatusManager.fail(
+                            ImportProgressState.Failed(error.message ?: importFailed),
+                        )
                         failedPlaylists++
                     }
                 }
@@ -300,7 +335,6 @@ internal fun DesktopSpotifyImportFlow(
                 SpotifyImportOperationGate.finish()
             }
         }
-        onDismissRequest()
     }
 
     fun importSingle() {
@@ -311,12 +345,25 @@ internal fun DesktopSpotifyImportFlow(
             if (!SpotifyImportOperationGate.tryStart()) return@launch
             stage = SpotifyImportStage.PROGRESS
             operationCancelable = true
+            PlaylistImportStatusManager.startImport(
+                playlistTitle = name,
+                source = "Spotify",
+                job = currentCoroutineContext()[Job],
+            )
             progress = DesktopSpotifyProgress(matchingSongs, songPosition = 0, songCount = source.tracks.size)
             try {
                 val tracks = source.tracks.map { PlaylistImportManager.CsvTrack(it.title, it.artist, null) }
                 val songs =
                     playlistManager.resolveCsvTracks(tracks) { resolved, total ->
                         progress = DesktopSpotifyProgress(matchingSongs, songPosition = resolved, songCount = total)
+                        PlaylistImportStatusManager.updateProgress(
+                            ImportProgressState.ResolvingTracks(
+                                resolved = resolved,
+                                total = total,
+                                currentTrackTitle = tracks.getOrNull(resolved)?.title.orEmpty(),
+                                currentTrackArtist = tracks.getOrNull(resolved)?.artist.orEmpty(),
+                            ),
+                        )
                     }
                 check(songs.isNotEmpty()) { noMatchedSongs }
                 val destination =
@@ -324,6 +371,9 @@ internal fun DesktopSpotifyImportFlow(
                         ?: PlaylistImportManager.Destination.NewSynced
                 operationCancelable = false
                 progress = DesktopSpotifyProgress(importingSongs, songPosition = 0, songCount = songs.size)
+                PlaylistImportStatusManager.updateProgress(
+                    ImportProgressState.SavingToLibrary(0, songs.size),
+                )
                 val parentJob = currentCoroutineContext()[Job]
                 val result =
                     withContext(NonCancellable) {
@@ -331,10 +381,23 @@ internal fun DesktopSpotifyImportFlow(
                             .import(name, songs, destination) { imported, total ->
                                 if (parentJob?.isActive != false) {
                                     progress = DesktopSpotifyProgress(importingSongs, songPosition = imported, songCount = total)
+                                    PlaylistImportStatusManager.updateProgress(
+                                        ImportProgressState.SavingToLibrary(imported, total),
+                                    )
                                 }
                             }.getOrThrow()
                     }
                 LibraryContentState.fetchLibraryData(force = true)
+                PlaylistImportStatusManager.complete(
+                    ImportProgressState.Completed(
+                        playlistTitle = name,
+                        totalSourceTracks = source.tracks.size,
+                        resolvedTracks = songs.size,
+                        importedTracks = result.importedSongCount,
+                        destinationName = name,
+                        unresolvedTracks = emptyList(),
+                    ),
+                )
                 onStatus(
                     if (result.importedSongCount == 0) {
                         allAlreadyInDestination
@@ -347,9 +410,13 @@ internal fun DesktopSpotifyImportFlow(
                 )
                 onDismissRequest()
             } catch (_: CancellationException) {
+                PlaylistImportStatusManager.cancel()
                 stage = SpotifyImportStage.DESTINATION
             } catch (error: Exception) {
                 logger.warning("Failed to import playlist '$name': ${error.message}")
+                PlaylistImportStatusManager.fail(
+                    ImportProgressState.Failed(error.message ?: importFailed),
+                )
                 (error as? PlaylistImportManager.IncompleteImportException)?.let {
                     destinationPlaylist = it.playlist
                     if (it.importedSongCount > 0) LibraryContentState.fetchLibraryData(force = true)
@@ -363,7 +430,6 @@ internal fun DesktopSpotifyImportFlow(
                 SpotifyImportOperationGate.finish()
             }
         }
-        onDismissRequest()
     }
 
     when (stage) {

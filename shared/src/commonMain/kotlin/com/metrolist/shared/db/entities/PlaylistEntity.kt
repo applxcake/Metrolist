@@ -23,7 +23,7 @@ data class PlaylistEntity(
     val lastUpdateTime: LocalDateTime? = Clock.System.now().toLocalDateTime(TimeZone.UTC),
     @ColumnInfo(name = "isEditable", defaultValue = true.toString())
     val isEditable: Boolean = true,
-    val bookmarkedAt: LocalDateTime? = null,
+    val bookmarkedAt: LocalDateTime? = Clock.System.now().toLocalDateTime(TimeZone.UTC),
     val remoteSongCount: Int? = null,
     val playEndpointParams: String? = null,
     val thumbnailUrl: String? = null,

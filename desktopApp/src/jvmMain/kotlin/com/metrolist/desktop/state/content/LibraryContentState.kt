@@ -48,6 +48,11 @@ object LibraryContentState {
         AppState.scope.launch {
             BlockedContent.version.drop(1).collect { applyBlockedContentFilter() }
         }
+        AppState.scope.launch {
+            database.dao().allPlaylists().collect {
+                refreshUserPlaylists()
+            }
+        }
     }
 
     fun fetchLibraryData(force: Boolean = false) {

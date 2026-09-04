@@ -149,6 +149,17 @@ object SongLikeState {
         return false
     }
 
+    fun addLikes(songs: List<SongItem>) {
+        val currentList = _likedSongsFlow.value.toMutableList()
+        val existingIds = currentList.mapTo(HashSet()) { it.id }
+        val toAdd = songs.filter { it.id !in existingIds }
+        if (toAdd.isNotEmpty()) {
+            currentList.addAll(0, toAdd)
+            updateLikedSongs(currentList)
+            saveLikedSongs()
+        }
+    }
+
     fun removeLike(songId: String): Boolean {
         val currentList = _likedSongsFlow.value.toMutableList()
         val removed = currentList.removeAll { it.id == songId }

@@ -167,10 +167,20 @@ class App :
                     NotificationManager.IMPORTANCE_DEFAULT,
                 )
 
+            val importChannel =
+                NotificationChannel(
+                    com.metrolist.android.playlistimport.AndroidPlaylistImportNotifier.CHANNEL_ID,
+                    getString(R.string.import_notification_channel_name),
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ).apply {
+                    description = getString(R.string.import_notification_channel_desc)
+                }
+
             val nm = getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(channel)
             nm.createNotificationChannel(downloadChannel)
             nm.createNotificationChannel(downloadCompletionChannel)
+            nm.createNotificationChannel(importChannel)
         }
 
         Timber.tag(TAG).d("App onCreate complete elapsed=%dms", SystemClock.elapsedRealtime() - appStart)

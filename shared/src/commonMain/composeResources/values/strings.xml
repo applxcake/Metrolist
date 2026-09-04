@@ -672,7 +672,7 @@
     <string name="voice_search_setting_desc">Use the microphone button to search by voice. Hold the Search navigation item to recognize music playing nearby.</string>
 
     <!-- Settings: Backup & Restore -->
-    <string name="backup_restore_title">Backup and restore</string>
+    <string name="backup_restore_title">Backup &amp; import</string>
     <string name="import_csv_playlist">Import playlist from CSV</string>
     <string name="import_csv_playlist_description">Resolve CSV tracks and create a local or YouTube Music playlist</string>
     <string name="import_youtube_playlist">Import YouTube playlist</string>
@@ -1687,7 +1687,7 @@
     <string name="widget_turntable">Turntable</string>
 
     <!-- Listen Together -->
-    <string name="listen_together">Together</string>
+    <string name="listen_together">Listen Together</string>
     <string name="listen_together_server_url">Server URL</string>
     <string name="listen_together_custom_server">Custom server</string>
     <!-- Translators: Listen Together room connection status. -->
@@ -2631,4 +2631,108 @@
     <string name="expand_sidebar">Expand sidebar</string>
     <string name="imported_playlist">Imported playlist</string>
     <string name="song_type">Song</string>
+
+    <!-- Playlist Imports -->
+    <string name="playlist_imports_title">Playlist imports</string>
+    <string name="playlist_imports_description">Import playlists from Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube, and files</string>
+    <string name="import_provider_spotify">Spotify</string>
+    <string name="import_provider_spotify_desc">Connect your account or paste a Spotify link</string>
+    <string name="import_provider_apple_music">Apple Music</string>
+    <string name="import_provider_apple_music_desc">Connect your account or paste an Apple Music link</string>
+    <string name="import_provider_youtube">YouTube Music</string>
+    <string name="import_provider_youtube_desc">Import public playlists from YouTube or YouTube Music links</string>
+    <string name="import_provider_deezer">Deezer</string>
+    <string name="import_provider_deezer_desc">Connect your account or paste a Deezer link</string>
+    <string name="import_provider_tidal">Tidal</string>
+    <string name="import_provider_tidal_desc">Connect your account or paste a Tidal link</string>
+    <string name="import_provider_amazon">Amazon Music</string>
+    <string name="import_provider_amazon_desc">Connect your account or paste an Amazon Music link</string>
+    <string name="import_provider_file">File or Text</string>
+    <string name="import_provider_file_desc">Import playlist files (CSV, TSV, M3U, M3U8, JSON)</string>
+    <string name="import_connect_spotify_account">Sign in with Spotify account</string>
+    <string name="import_spotify_account_playlists">Choose from Spotify library</string>
+    <string name="import_paste_spotify_link">Paste Spotify playlist link</string>
+    <string name="import_paste_spotify_hint">https://open.spotify.com/playlist/...</string>
+    <string name="import_connect_apple_music_account">Sign in with Apple Music account</string>
+    <string name="import_apple_music_account_playlists">Choose from Apple Music library</string>
+    <string name="import_paste_apple_music_link">Paste Apple Music link</string>
+    <string name="import_paste_apple_music_hint">https://music.apple.com/.../playlist/...</string>
+    <string name="import_paste_youtube_link">Paste YouTube Music link</string>
+    <string name="import_paste_youtube_hint">https://music.youtube.com/playlist?list=...</string>
+    <string name="import_paste_deezer_link">Paste Deezer link</string>
+    <string name="import_paste_deezer_hint">https://www.deezer.com/playlist/...</string>
+    <string name="import_paste_tidal_prompt">Paste a Tidal link</string>
+    <string name="import_paste_tidal_hint">https://tidal.com/playlist/...</string>
+    <string name="import_paste_amazon_prompt">Paste an Amazon Music link</string>
+    <string name="import_paste_amazon_hint">https://music.amazon.com/playlists/...</string>
+    <string name="apple_music_sign_in">Apple Music Sign In</string>
+    <string name="apple_music_login_failed">Apple Music sign in failed</string>
+    <string name="apple_music_login_ready">Ready to open Apple Music sign in.</string>
+    <string name="apple_music_login_waiting">Waiting for Apple Music sign in…</string>
+    <string name="apple_music_login_button">Open Apple Music sign in</string>
+    <string name="apple_music_webview_not_writable">Cannot start Apple Music login because the WebView profile is not writable.</string>
+    <string name="apple_music_session_sign_in">Sign in with your Apple ID in the window above to continue.</string>
+    <string name="apple_music_session_read_failed">Failed to read Apple Music session.</string>
+    <string name="import_connect_deezer_account">Sign in with Deezer account</string>
+    <string name="import_deezer_account_playlists">Choose from Deezer library</string>
+    <string name="import_deezer_session_sign_in">Sign in with your Deezer account in the window above to continue.</string>
+    <string name="import_deezer_picker_title">Choose from Deezer library</string>
+    <string name="import_deezer_picker_description">Select the playlists you want to import</string>
+    <string name="import_deezer_selected_count">%1$d selected</string>
+    <string name="deezer_login_failed">Deezer sign in failed</string>
+    <string name="import_connect_tidal_account">Sign in with Tidal account</string>
+    <string name="import_tidal_account_playlists">Choose from Tidal library</string>
+    <string name="import_tidal_session_sign_in">Sign in with your Tidal account in the window above to continue.</string>
+    <string name="import_tidal_picker_title">Choose from Tidal library</string>
+    <string name="import_tidal_picker_description">Select the playlists you want to import</string>
+    <string name="import_tidal_selected_count">%1$d selected</string>
+    <string name="tidal_login_failed">Tidal sign in failed</string>
+    <string name="import_connect_amazon_music_account">Sign in with Amazon Music account</string>
+    <string name="import_amazon_music_account_playlists">Choose from Amazon Music library</string>
+    <string name="import_amazon_music_session_sign_in">Sign in with your Amazon account in the window above to continue.</string>
+    <string name="import_amazon_picker_title">Choose from Amazon Music library</string>
+    <string name="import_amazon_picker_description">Select the playlists you want to import</string>
+    <string name="import_amazon_selected_count">%1$d selected</string>
+    <string name="amazon_music_login_failed">Amazon Music sign in failed</string>
+    <string name="import_notifier_title">Importing playlist</string>
+    <string name="import_status_fetching_metadata">Fetching playlist metadata…</string>
+    <string name="import_status_fetching_tracks">Loading tracks: %1$d / %2$s…</string>
+    <string name="import_status_matching_tracks">Matching track %1$d of %2$d: %3$s…</string>
+    <string name="import_status_matching_tracks_short">Matching %1$d of %2$d…</string>
+    <string name="import_status_saving_tracks">Saving to library: %1$d / %2$d…</string>
+    <string name="import_status_completed">Import completed successfully</string>
+    <string name="import_status_failed">Import failed</string>
+    <string name="import_notification_channel_name">Playlist Imports</string>
+    <string name="import_notification_channel_desc">Shows the progress and results of playlist imports</string>
+    <string name="import_notification_in_progress">Importing “%1$s”</string>
+    <string name="import_notification_matching">Matching songs: %1$d / %2$d</string>
+    <string name="import_notification_success">Successfully imported %1$d songs into “%2$s”</string>
+    <string name="import_notification_partial">Imported %1$d songs into “%2$s” (%3$d could not be found)</string>
+    <string name="import_notification_failed">Failed to import “%1$s”: %2$s</string>
+    <string name="import_error_unsupported_link">This link is not recognized or not supported.</string>
+    <string name="import_error_empty_playlist">The playlist has no importable songs.</string>
+    <string name="import_error_load_failed">Failed to load playlist: %1$s</string>
+    <string name="import_error_details_title">Import Details &amp; Errors</string>
+    <string name="import_error_details_summary">%1$d tracks could not be loaded or matched:</string>
+    <string name="import_duplicate_playlist_title">Playlist already exists</string>
+    <string name="import_duplicate_playlist_message">A playlist named \"%1$s\" already exists with %2$d songs. Import anyway?</string>
+    <string name="import_duplicate_playlist_import_anyway">Import anyway</string>
+    <string name="import_duplicate_playlist_skip">Skip</string>
+    <string name="import_large_playlist_notice">Large playlist detected (%1$d songs). The import is running asynchronously and will notify you when finished.</string>
+    <string name="import_review_tracks_title">Review Tracks (%1$d)</string>
+    <string name="import_action_start">Start Import</string>
+    <string name="import_action_choose_file">Choose file</string>
+    <string name="import_cancel">Cancel import</string>
+    <string name="import_view_errors">View errors</string>
+    <string name="import_tracks_found">%1$d tracks found</string>
+    <string name="import_destination_favorites">Favorites</string>
+    <string name="import_error_empty_input">Input cannot be empty</string>
+    <string name="import_error_youtube_dedicated_flow">YouTube playlists must be imported through the dedicated YouTube import flow</string>
+    <string name="import_error_invalid_youtube_url">Invalid YouTube playlist URL</string>
+    <string name="import_error_no_tracks_recognized">No tracks could be recognized from the provided text or link</string>
+    <string name="import_default_imported_playlist_title">Imported Playlist</string>
+    <string name="import_source_text_file">Text / File</string>
+    <string name="import_error_no_tracks_to_import">No tracks to import</string>
+    <string name="import_error_no_library_matches">Could not match any tracks to the music library</string>
+    <string name="import_error_generic">Import failed</string>
 </resources>

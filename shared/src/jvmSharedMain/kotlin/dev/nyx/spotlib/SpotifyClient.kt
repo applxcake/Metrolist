@@ -141,6 +141,11 @@ class SpotifyClient internal constructor(
                 setBody(json.encodeToString(JsonObject.serializer(), body))
             }
         if (response.status.value == 401) throw SpotifySessionExpiredException("$operation: Spotify session expired")
+        if (response.status.value == 429) {
+            val retryAfterSeconds = response.headers["Retry-After"]?.toLongOrNull() ?: 2L
+            kotlinx.coroutines.delay(retryAfterSeconds * 1000L)
+            return query(operation, hash, variables)
+        }
         if (response.status.value >= 400) throw SpotifyException("$operation: HTTP ${response.status.value}")
         val data = json.parseToJsonElement(response.bodyAsText()).jsonObject
         if (data["errors"] != null) throw SpotifyException("$operation: Spotify returned GraphQL errors")
@@ -182,6 +187,7 @@ class SpotifyClient internal constructor(
     suspend fun playlistTracks(
         uri: String,
         maxTracks: Int = Int.MAX_VALUE,
+        onProgress: ((loaded: Int, total: Int) -> Unit)? = null,
     ): List<TrackItem> {
         require(maxTracks >= 0) { "maxTracks must not be negative" }
         if (maxTracks == 0) return emptyList()
@@ -201,13 +207,17 @@ class SpotifyClient internal constructor(
                 )
             val (items, total) = parsePlaylistContentsPage(page)
             output.addAll(items)
+            onProgress?.invoke(output.size.coerceAtMost(maxTracks), total)
             offset += PAGE_SIZE
             if (items.isEmpty() || total <= 0 || output.size >= total || output.size >= maxTracks) break
         }
         return reindex(output.take(maxTracks))
     }
 
-    suspend fun likedSongs(maxTracks: Int = Int.MAX_VALUE): List<TrackItem> {
+    suspend fun likedSongs(
+        maxTracks: Int = Int.MAX_VALUE,
+        onProgress: ((loaded: Int, total: Int) -> Unit)? = null,
+    ): List<TrackItem> {
         require(maxTracks >= 0) { "maxTracks must not be negative" }
         if (maxTracks == 0) return emptyList()
         val output = ArrayList<TrackItem>()
@@ -224,6 +234,7 @@ class SpotifyClient internal constructor(
                 )
             val (items, total) = parseLikedSongsPage(page)
             output.addAll(items)
+            onProgress?.invoke(output.size.coerceAtMost(maxTracks), total)
             offset += PAGE_SIZE
             if (items.isEmpty() || total <= 0 || output.size >= total || output.size >= maxTracks) break
         }

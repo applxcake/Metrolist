@@ -80,6 +80,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun SpotifyPlaylistPickerDialog(
+    title: String = stringResource(Res.string.spotify_import_picker_title),
     playlists: List<PlaylistMeta>,
     selectedUris: Set<String>,
     onSelectionChange: (Set<String>) -> Unit,
@@ -88,7 +89,7 @@ internal fun SpotifyPlaylistPickerDialog(
 ) {
     DialogWindow(
         onCloseRequest = onDismissRequest,
-        title = stringResource(Res.string.spotify_import_picker_title),
+        title = title,
         state = rememberDialogState(width = 760.dp, height = 720.dp),
         visible = true,
     ) {
@@ -99,7 +100,7 @@ internal fun SpotifyPlaylistPickerDialog(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        stringResource(Res.string.spotify_import_picker_title),
+                        title,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                     )

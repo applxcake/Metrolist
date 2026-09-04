@@ -13,6 +13,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoType
+import com.metrolist.shared.state.SongLikeState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -33,6 +34,11 @@ class PlaylistImportManager(
     suspend fun resolveCsvTracks(
         tracks: List<CsvTrack>,
         onProgress: (resolved: Int, total: Int) -> Unit = { _, _ -> },
+    ): List<SongItem> = resolveCsvTracksVerbose(tracks) { r, t, _ -> onProgress(r, t) }
+
+    suspend fun resolveCsvTracksVerbose(
+        tracks: List<CsvTrack>,
+        onProgress: (resolved: Int, total: Int, currentTrack: CsvTrack?) -> Unit = { _, _, _ -> },
     ): List<SongItem> =
         coroutineScope {
             val importTracks = tracks.take(MAX_PLAYLIST_TRACKS)
@@ -43,7 +49,10 @@ class PlaylistImportManager(
                 .map { track ->
                     async {
                         val song = semaphore.withPermit { resolveTrack(track) }
-                        progressMutex.withLock { onProgress(++completed, importTracks.size) }
+                        progressMutex.withLock {
+                            completed++
+                            onProgress(completed, importTracks.size, track)
+                        }
                         song
                     }
                 }.awaitAll()
@@ -71,6 +80,13 @@ class PlaylistImportManager(
         songs: List<SongItem>,
         destination: Destination,
         onProgress: (imported: Int, total: Int) -> Unit = { _, _ -> },
+    ): Result<ImportResult> = importVerbose(name, songs, destination) { imp, tot, _ -> onProgress(imp, tot) }
+
+    suspend fun importVerbose(
+        name: String,
+        songs: List<SongItem>,
+        destination: Destination,
+        onProgress: (imported: Int, total: Int, currentSong: SongItem?) -> Unit = { _, _, _ -> },
     ): Result<ImportResult> {
         var createdRemotePlaylistId: String? = null
         var importedSongCount = 0
@@ -80,10 +96,42 @@ class PlaylistImportManager(
             require(songs.isNotEmpty()) { "No songs were resolved" }
             require(destination !is Destination.EXISTING || destination.playlist.isEditable) { "This playlist cannot be edited" }
             val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
+            val uniqueSongs = songs.distinctBy { it.id }
+
+            if (destination == Destination.Favorites) {
+                val batchSize = 250
+                uniqueSongs.chunked(batchSize).forEach { chunk ->
+                    database.useWriterConnection { connection ->
+                        connection.immediateTransaction {
+                            chunk.forEach { song ->
+                                if (persistSongToFavorites(song, now)) importedSongCount++
+                                onProgress(importedSongCount, uniqueSongs.size, song)
+                            }
+                        }
+                    }
+                }
+                SongLikeState.addLikes(uniqueSongs)
+                return Result.success(
+                    ImportResult(
+                        playlist = PlaylistEntity(id = "favorites", name = name.ifBlank { "Favorites" }, isLocal = true),
+                        importedSongCount = importedSongCount,
+                    ),
+                )
+            }
+
+            val firstThumbnail = uniqueSongs.firstOrNull { !it.thumbnail.isNullOrBlank() }?.thumbnail
             val playlist =
                 when (destination) {
                     Destination.NewLocal -> {
-                        PlaylistEntity(name = name.trim(), isLocal = true, bookmarkedAt = now)
+                        PlaylistEntity(
+                            name = name.trim(),
+                            isLocal = true,
+                            bookmarkedAt = now,
+                            createdAt = now,
+                            lastUpdateTime = now,
+                            thumbnailUrl = firstThumbnail,
+                            remoteSongCount = uniqueSongs.size,
+                        )
                     }
 
                     Destination.NewSynced -> {
@@ -93,17 +141,24 @@ class PlaylistImportManager(
                             name = name.trim(),
                             browseId = remoteId,
                             bookmarkedAt = now,
+                            createdAt = now,
+                            lastUpdateTime = now,
                             isEditable = true,
                             isAutoSync = true,
                             isLocal = false,
+                            thumbnailUrl = firstThumbnail,
+                            remoteSongCount = uniqueSongs.size,
                         )
                     }
 
                     is Destination.EXISTING -> {
                         destination.playlist
                     }
+
+                    Destination.Favorites -> {
+                        error("Favorites handled above")
+                    }
                 }
-            val uniqueSongs = songs.distinctBy { it.id }
             val remoteId = playlist.browseId?.removePrefix("VL")?.takeUnless { playlist.isLocal }
             resumablePlaylist = playlist.takeIf { remoteId != null }
             val remoteSongIds =
@@ -113,12 +168,17 @@ class PlaylistImportManager(
                     mutableSetOf()
                 }
             if (remoteId == null) {
-                database.useWriterConnection { connection ->
-                    connection.immediateTransaction {
-                        database.dao().upsert(playlist)
-                        uniqueSongs.forEachIndexed { index, song ->
-                            if (persistSong(playlist, song)) importedSongCount++
-                            onProgress(index + 1, uniqueSongs.size)
+                val batchSize = 250
+                uniqueSongs.chunked(batchSize).forEachIndexed { batchIndex, chunk ->
+                    database.useWriterConnection { connection ->
+                        connection.immediateTransaction {
+                            if (batchIndex == 0) {
+                                database.dao().upsert(playlist)
+                            }
+                            chunk.forEach { song ->
+                                if (persistSong(playlist, song)) importedSongCount++
+                                onProgress(importedSongCount, uniqueSongs.size, song)
+                            }
                         }
                     }
                 }
@@ -134,7 +194,7 @@ class PlaylistImportManager(
                                 remoteSongIds.remove(song.id)
                                 failedSongCount++
                                 if (firstFailure == null) firstFailure = addResult.exceptionOrNull()
-                                onProgress(index + 1, uniqueSongs.size)
+                                onProgress(importedSongCount, uniqueSongs.size, song)
                                 return@forEachIndexed
                             }
                         }
@@ -144,7 +204,7 @@ class PlaylistImportManager(
                             }
                         if (persisted) importedSongCount++
                     }
-                    onProgress(index + 1, uniqueSongs.size)
+                    onProgress(importedSongCount, uniqueSongs.size, song)
                 }
                 if (failedSongCount > 0) {
                     return Result.failure(
@@ -245,10 +305,49 @@ class PlaylistImportManager(
         return true
     }
 
+    private suspend fun persistSongToFavorites(
+        song: SongItem,
+        now: kotlinx.datetime.LocalDateTime,
+    ): Boolean {
+        val dao = database.dao()
+        val existing = dao.getSongById(song.id)?.song
+        if (existing?.inLibrary != null) return false
+        val entity =
+            existing?.copy(
+                title = song.title,
+                duration = song.duration?.toInt() ?: existing.duration,
+                thumbnailUrl = song.thumbnail ?: existing.thumbnailUrl,
+                albumId = song.album?.id ?: existing.albumId,
+                albumName = song.album?.name ?: existing.albumName,
+                explicit = song.isExplicit,
+                inLibrary = now,
+                liked = true,
+                likedDate = now,
+                isLocal = song.isLocal,
+            ) ?: song.toEntity().copy(
+                inLibrary = now,
+                liked = true,
+                likedDate = now,
+            )
+        dao.upsert(entity)
+        song.artists.forEachIndexed { artistIndex, artist ->
+            val artistId = artist.id ?: ArtistEntity.generateArtistId()
+            if (dao.getArtistById(artistId) == null) {
+                dao.upsert(
+                    ArtistEntity(id = artistId, name = artist.name, thumbnailUrl = artist.thumbnail, isLocal = artist.id == null),
+                )
+            }
+            dao.upsert(SongArtistMap(song.id, artistId, artistIndex))
+        }
+        return true
+    }
+
     sealed interface Destination {
         data object NewLocal : Destination
 
         data object NewSynced : Destination
+
+        data object Favorites : Destination
 
         data class EXISTING(
             val playlist: PlaylistEntity,
@@ -274,8 +373,8 @@ class PlaylistImportManager(
     )
 
     companion object {
-        private const val MAX_CSV_CHARACTERS = 2 * 1024 * 1024
-        private const val MAX_PLAYLIST_TRACKS = 5_000
+        const val MAX_CSV_CHARACTERS = 50 * 1024 * 1024
+        const val MAX_PLAYLIST_TRACKS = 100_000
         private const val RESOLVE_CONCURRENCY = 4
         private const val RESOLVE_RETRIES = 3
         private const val RESOLVE_RETRY_DELAY_MILLIS = 500L
@@ -294,7 +393,7 @@ class PlaylistImportManager(
             createdRemotePlaylistId: String?,
         ): Boolean = remoteId != null && createdRemotePlaylistId == null
 
-        internal fun parsePlaylistId(input: String): String? {
+        fun parsePlaylistId(input: String): String? {
             val trimmed = input.trim()
             val fromQuery = Regex("[?&]list=([^&#]+)").find(trimmed)?.groupValues?.get(1)
             return (fromQuery ?: trimmed.takeIf { it.matches(Regex("[A-Za-z0-9_-]{10,}")) })?.removePrefix("VL")

@@ -53,6 +53,7 @@ class LibraryViewModel(
     private var refreshInProgress = false
     private var pendingRefresh = false
     private var refreshGeneration = 0L
+    private var cachedRemoteItems: List<YTItem> = emptyList()
 
     init {
         scope.launch {
@@ -62,6 +63,7 @@ class LibraryViewModel(
             if (!accountChanged) {
                 loadLocal()
             } else {
+                cachedRemoteItems = emptyList()
                 Settings.shared.lastLibraryRefreshEpoch = 0L
                 _uiState.update { it.copy(isLoading = true, items = emptyList()) }
             }
@@ -70,6 +72,11 @@ class LibraryViewModel(
         }
         scope.launch {
             PodcastLibrary.libraryChanges.collect {
+                loadLocal()
+            }
+        }
+        scope.launch {
+            database?.dao()?.allPlaylists()?.collect {
                 loadLocal()
             }
         }
@@ -126,6 +133,7 @@ class LibraryViewModel(
                     pendingRefresh = true
                     return@launch
                 }
+                cachedRemoteItems = remote
                 val loadedLocal = database?.let { loadLocalItems(it) }.orEmpty()
                 val local =
                     if ((canReconcile && completeRefresh) || accountChanged) {
@@ -157,7 +165,15 @@ class LibraryViewModel(
 
     private suspend fun loadLocal() {
         val local = database?.let { loadLocalItems(it) }.orEmpty()
-        _uiState.update { it.copy(items = local, isLoading = false) }
+        _uiState.update { current ->
+            val items =
+                if (cachedRemoteItems.isNotEmpty()) {
+                    mergeLibraryItems(local, cachedRemoteItems)
+                } else {
+                    local
+                }
+            current.copy(items = items, isLoading = false)
+        }
     }
 
     private suspend fun loadLocalItems(database: MusicDatabase): List<YTItem> {
