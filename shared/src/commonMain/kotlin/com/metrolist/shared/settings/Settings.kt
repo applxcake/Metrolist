@@ -29,6 +29,7 @@ import com.metrolist.shared.constants.GitHubNTransformEnabledKey
 import com.metrolist.shared.constants.HasNewUploadsKey
 import com.metrolist.shared.constants.HideNonMusicalVideosKey
 import com.metrolist.shared.constants.HideShortSongsKey
+import com.metrolist.shared.constants.KeepDownloadedPlaylistsJsonKey
 import com.metrolist.shared.constants.KnownUploadIdsJsonKey
 import com.metrolist.shared.constants.LastLibraryRefreshAccountKey
 import com.metrolist.shared.constants.LastLibraryRefreshEpochKey
@@ -269,6 +270,7 @@ class Settings(
     var downloadLocation by preference("INTERNAL")
     var customDownloadPath by preference("")
     var autoDownloadOnLike by preference(false)
+    var keepDownloadedPlaylistsJson by preference(KeepDownloadedPlaylistsJsonKey.name, "")
 
     // --- System & Integrations ---
     var checkForUpdates by preference(true)

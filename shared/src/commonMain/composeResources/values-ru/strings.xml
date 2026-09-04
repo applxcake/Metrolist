@@ -27,7 +27,6 @@
     <string name="last_week">На прошлой неделе</string>
     <string name="search">Поиск</string>
     <string name="filter_library">Библиотека</string>
-    <string name="liked">Понравившиеся</string>
     <string name="filter_downloaded">Скачанные</string>
     <string name="filter_all">Все</string>
     <string name="filter_videos">Видео</string>
@@ -58,7 +57,6 @@
     <string name="search_online">Поиск в Интернете</string>
     <string name="sort_by_create_date">Недавно добавленные</string>
     <string name="sort_by_name">Название</string>
-    <string name="artist">Исполнитель</string>
     <string name="sort_by_year">Год</string>
     <string name="media_id">Идентификатор медиа</string>
     <string name="mime_type">Тип MIME</string>
@@ -179,7 +177,15 @@
     <string name="playlist_name">Название плейлиста</string>
     <string name="scrobble_login_failed">Ошибка входа</string>
     <string name="equalizer">Эквалайзер</string>
+    <string name="artist">Исполнитель</string>
+    <string name="see_all">Посмотреть все</string>
+    <string name="settings_storage_used">%1$s использовано</string>
+    <string name="liked">Понравившиеся</string>
     <string name="widget_music_player">Музыкальный плеер</string>
     <string name="ai_deepl_formality_default">По умолчанию</string>
-    <string name="see_all">Посмотреть все</string>
+    <string name="backup_restore">Резервное копирование</string>
+    <string name="downloading">Скачивание</string>
+    <string name="remove_from_playlist">Удалить из плейлиста</string>
+    <string name="radio">Радио</string>
+    <string name="imported_playlist">Импортированный плейлист</string>
 </resources>

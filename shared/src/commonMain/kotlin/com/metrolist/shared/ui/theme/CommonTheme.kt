@@ -22,7 +22,7 @@ fun parseThemeSeedColor(value: Long): Color {
     val ulong = value.toULong()
     return try {
         val color =
-            if (ulong <= 0xFFFFFFFFUL) {
+            if (value in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong() || ulong <= 0xFFFFFFFFUL) {
                 Color(color = 0xFF000000L or (value and 0xFFFFFFL))
             } else {
                 val c = Color(value = ulong)

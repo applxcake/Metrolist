@@ -95,6 +95,7 @@ fun ArtistScreenHost() {
     ArtistScreen(
         artist = displayArtist,
         sections = ArtistState.artistData,
+        sectionBrowseIds = ArtistState.artistSectionBrowseIds,
         isLoading = ArtistState.isArtistLoading,
         errorMessage = null,
         onRefresh = {
@@ -107,6 +108,7 @@ fun ArtistScreenHost() {
                 songMenu.open()
             }
         },
+        onSectionClick = { browseId, params, title -> BrowseState.fetchBrowseData(browseId, params, title) },
         onPlayItem = { if (it is AlbumItem) PlaylistAlbumState.playAlbum(it.id) },
         isSongLiked = PlayerState::isLiked,
         onLikeSong = PlayerState::toggleLike,

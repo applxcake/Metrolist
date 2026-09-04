@@ -7,6 +7,7 @@ import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.db.syncRemotePlaylists
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
@@ -256,34 +257,11 @@ class LibraryViewModel(
         val dao = database.dao()
         val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
         PodcastLibrary.synchronize(database, podcasts, episodes)
-        items.forEach { item ->
+        database.syncRemotePlaylists(items.filterIsInstance<PlaylistItem>())
+        for (item in items) {
             when (item) {
                 is PlaylistItem -> {
-                    val existing = dao.findPlaylistEntity(item.id)
-                    dao.upsert(
-                        existing?.copy(
-                            name = item.title,
-                            browseId = item.id.removePrefix("VL"),
-                            thumbnailUrl = item.thumbnail,
-                            remoteSongCount = item.songCount?.toIntOrNull(),
-                            playEndpointParams = item.playEndpointParams,
-                            radioEndpointParams = item.radioEndpointParams,
-                            isEditable = item.isEditable,
-                            description = item.description,
-                            bookmarkedAt = existing.bookmarkedAt ?: now,
-                            lastUpdateTime = now,
-                        ) ?: PlaylistEntity(
-                            name = item.title,
-                            browseId = item.id.removePrefix("VL"),
-                            thumbnailUrl = item.thumbnail,
-                            remoteSongCount = item.songCount?.toIntOrNull(),
-                            playEndpointParams = item.playEndpointParams,
-                            radioEndpointParams = item.radioEndpointParams,
-                            isEditable = item.isEditable,
-                            description = item.description,
-                            bookmarkedAt = now,
-                        ),
-                    )
+                    continue
                 }
 
                 is SongItem -> {

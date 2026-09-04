@@ -25,7 +25,6 @@
     <string name="last_week">গত সপ্তাহ</string>
     <string name="search">সার্চ</string>
     <string name="filter_library">লাইব্রেরি</string>
-    <string name="liked">লাইকড</string>
     <string name="filter_downloaded">ডাউনলোডেড</string>
     <string name="filter_all">সব</string>
     <string name="filter_videos">ভিডিও</string>
@@ -56,7 +55,6 @@
     <string name="search_online">অনলাইন এ খুঁজুন</string>
     <string name="sort_by_create_date">দিন</string>
     <string name="sort_by_name">নাম</string>
-    <string name="artist">আর্টিস্ট</string>
     <string name="sort_by_year">বছর</string>
     <string name="media_id">মিডিয়া আইডি</string>
     <string name="mime_type">মাইম টাইপ</string>
@@ -167,7 +165,15 @@
     <string name="playlist_name">প্লেলিস্টের নাম</string>
     <string name="scrobble_login_failed">লগইন ব্যর্থ হয়েছে</string>
     <string name="equalizer">অডিও টিউনার</string>
+    <string name="artist">আর্টিস্ট</string>
+    <string name="see_all">সব দেখুন</string>
+    <string name="settings_storage_used">%1$s ব্যবহৃত</string>
+    <string name="liked">লাইকড</string>
     <string name="widget_music_player">প্লেয়ার</string>
     <string name="ai_deepl_formality_default">ডিফল্ট</string>
-    <string name="see_all">সব দেখুন</string>
+    <string name="backup_restore">ব্যাকআপ এবং রিস্টোর</string>
+    <string name="downloading">ডাউনলোড হচ্ছে</string>
+    <string name="remove_from_playlist">প্লেলিস্ট থেকে সরান</string>
+    <string name="radio">রেডিও</string>
+    <string name="imported_playlist">ইমপোর্টেড করা প্লেলিস্ট</string>
 </resources>

@@ -112,13 +112,14 @@ class HomePageParsingTest {
         }
 
     @Test
-    fun userPlaylistsIncludesEveryPlaylistInLibraryGrid() =
+    fun userPlaylistsExcludeSystemCollections() =
         runBlocking {
             val repository = repository(PLAYLIST_LIBRARY_RESPONSE)
 
             val playlists = repository.getUserPlaylists()
 
-            assertEquals(listOf("VLLM", "VLRDPN", "VLPL_user", "VLSE"), playlists.map { it.id })
+            assertEquals(listOf("VLPL_user"), playlists.map { it.id })
+            assertTrue(playlists.single().isEditable)
         }
 
     @Test
@@ -218,6 +219,7 @@ class HomePageParsingTest {
         const val PLAYLIST_LIBRARY_RESPONSE =
             """
             {
+              "header": {"musicEditablePlaylistDetailHeaderRenderer": {}},
               "contents": {"singleColumnBrowseResultsRenderer": {"tabs": [{"tabRenderer": {"content": {
                 "sectionListRenderer": {"contents": [{"gridRenderer": {"items": [
                   {"musicTwoRowItemRenderer": {

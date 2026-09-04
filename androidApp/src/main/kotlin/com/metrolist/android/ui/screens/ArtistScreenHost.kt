@@ -100,6 +100,7 @@ fun ArtistScreenHost(
     ArtistScreen(
         artist = displayArtist,
         sections = sections,
+        sectionBrowseIds = sectionBrowseIds,
         isLoading = uiState.isLoading,
         errorMessage = uiState.errorMessage,
         onRefresh = ::refresh,
@@ -115,6 +116,7 @@ fun ArtistScreenHost(
             )
         },
         onItemLongClick = { if (it is SongItem) selectedMenuSong = it },
+        onSectionClick = onNavigateToBrowse,
         onPlayItem = { item ->
             if (item is AlbumItem) {
                 scope.launch {

@@ -170,6 +170,18 @@ internal fun SongItem.toAndroidContentHints(wantVideo: Boolean) =
     }
 
 @UnstableApi
+internal val automotiveExtraPlayerCommands =
+    setOf(
+        Player.COMMAND_SET_REPEAT_MODE,
+        Player.COMMAND_SET_SHUFFLE_MODE,
+    )
+
+private fun automotivePlayerCommands(): Player.Commands =
+    MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
+        .buildUpon()
+        .apply { automotiveExtraPlayerCommands.forEach(::add) }
+        .build()
+
 class MusicService :
     MediaLibraryService(),
     KoinComponent {
@@ -1950,7 +1962,7 @@ class MusicService :
                     .build()
             return MediaSession.ConnectionResult.accept(
                 sessionCommands,
-                MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS,
+                automotivePlayerCommands(),
             )
         }
 

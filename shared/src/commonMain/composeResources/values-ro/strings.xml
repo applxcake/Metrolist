@@ -26,7 +26,6 @@
     <string name="last_week">Săptămâna trecută</string>
     <string name="search">Caută</string>
     <string name="filter_library">Bibliotecă</string>
-    <string name="liked">Apreciate</string>
     <string name="filter_downloaded">Descărcate</string>
     <string name="filter_all">Toate</string>
     <string name="filter_videos">Videoclipuri</string>
@@ -57,7 +56,6 @@
     <string name="search_online">Caută online</string>
     <string name="sort_by_create_date">Data adăugării</string>
     <string name="sort_by_name">Nume</string>
-    <string name="artist">Artist</string>
     <string name="sort_by_year">An</string>
     <string name="media_id">ID media</string>
     <string name="mime_type">MIME type</string>
@@ -173,7 +171,15 @@
     <string name="playlist_name">Numele playlistului</string>
     <string name="scrobble_login_failed">Autentificare eșuată</string>
     <string name="equalizer">Egalizator</string>
+    <string name="artist">Artist</string>
+    <string name="see_all">Vezi tot</string>
+    <string name="settings_storage_used">%1$s utilizat</string>
+    <string name="liked">Apreciate</string>
     <string name="widget_music_player">Player de muzică</string>
     <string name="ai_deepl_formality_default">Implicit</string>
-    <string name="see_all">Vezi tot</string>
+    <string name="backup_restore">Backup și restaurare</string>
+    <string name="downloading">Se descarcă</string>
+    <string name="remove_from_playlist">Elimină din playlist</string>
+    <string name="radio">Radio</string>
+    <string name="imported_playlist">Playlist importat</string>
 </resources>

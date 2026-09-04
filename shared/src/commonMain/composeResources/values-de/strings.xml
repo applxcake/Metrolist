@@ -30,7 +30,6 @@
     <string name="most_viewed_videos">Meistgesehene Musikvideos</string>
     <string name="search">Suche</string>
     <string name="filter_library">Bibliothek</string>
-    <string name="liked">Mag ich</string>
     <string name="filter_downloaded">Heruntergeladen</string>
     <string name="filter_all">Alles</string>
     <string name="filter_videos">Videos</string>
@@ -50,6 +49,10 @@
     <string name="add_to_queue">Zur Warteschlange hinzufügen</string>
     <string name="remove_from_library">Aus Bibliothek entfernen</string>
     <string name="action_download">Herunterladen</string>
+    <plurals name="download_notification_progress">
+        <item quantity="one">%1$d von %2$d Titel heruntergeladen, %3$d fehlerhaft</item>
+        <item quantity="other">%1$d von %2$d Titeln heruntergeladen, %3$d fehlerhaft</item>
+    </plurals>
     <string name="remove_download">Download entfernen</string>
     <string name="add_to_playlist">Zur Playlist hinzufügen</string>
     <string name="view_artist">Künstler ansehen</string>
@@ -61,7 +64,6 @@
     <string name="search_online">Online-Suche</string>
     <string name="sort_by_create_date">Hinzufügedatum</string>
     <string name="sort_by_name">Name</string>
-    <string name="artist">Künstler</string>
     <string name="sort_by_year">Jahr</string>
     <string name="media_id">Medien-ID</string>
     <string name="mime_type">MIME-Typ</string>
@@ -115,6 +117,10 @@
     <string name="repeat_mode_off">Wiederholungsmodus aus</string>
     <string name="repeat_mode_one">Aktuellen Song wiederholen</string>
     <string name="repeat_mode_all">Warteschlange wiederholen</string>
+    <plurals name="queue_track_count_duration">
+        <item quantity="one">%1$d Titel · %2$s</item>
+        <item quantity="other">%1$d Titel · %2$s</item>
+    </plurals>
     <string name="settings">Einstellungen</string>
     <string name="pure_black">Reines Schwarz</string>
     <string name="lyrics_provided_by">Songtext bereitgestellt von %1$s</string>
@@ -123,6 +129,8 @@
     <string name="action_login">Anmelden</string>
     <string name="action_not_now">Nicht jetzt</string>
     <string name="login">Anmeldung</string>
+    <string name="youtube_session_expired_title">Du wurdest möglicherweise abgemeldet</string>
+    <string name="youtube_session_expired_message">Melde dich erneut an, um YouTube-Kontofunktionen wiederherzustellen. Heruntergeladene und zwischengespeicherte Inhalte kannst du offline weiter nutzen.</string>
     <string name="audio_quality">Tonqualität</string>
     <string name="audio_quality_auto">Automatisch</string>
     <string name="audio_quality_high">Hoch</string>
@@ -146,6 +154,7 @@
     <string name="max_song_cache_size">Maximale Größe des Song-Cache</string>
     <string name="clear_song_cache">Song-Cache löschen</string>
     <string name="size_used">%1$s verwendet</string>
+    <string name="podcasts">Podcasts</string>
     <string name="pause_listen_history">Pausieren des Hörverlaufs</string>
     <string name="search_history">Suchverlauf</string>
     <string name="pause_search_history">Suchverlauf anhalten</string>
@@ -160,7 +169,9 @@
     <string name="preview">Vorschau</string>
     <string name="about">Über</string>
     <string name="app_version">App-Version</string>
+    <string name="integrations">Integrationen</string>
     <string name="settings_content_title">Inhalt</string>
+    <string name="back">Zurück</string>
     <string name="appearance_title">Erscheinungsbild</string>
     <string name="appearance_theme">Thema</string>
     <string name="app_font_system">System-Standard</string>
@@ -172,68 +183,196 @@
     <string name="lyrics_text_position_center">Mitte</string>
     <string name="lyrics_text_position_right">Rechts</string>
     <string name="privacy_settings_title">Privatsphäre</string>
+    <plurals name="blocked_songs_count">
+        <item quantity="one">%1$d Titel nicht gefallen</item>
+        <item quantity="other">%1$d Titel nicht gefallen</item>
+    </plurals>
+    <plurals name="blocked_artists_count">
+        <item quantity="one">%1$d Künstler blockiert</item>
+        <item quantity="other">%1$d Künstler blockiert</item>
+    </plurals>
     <string name="backup_restore_title">Sichern und Wiederherstellen</string>
+    <plurals name="spotify_selected_playlist_count">
+        <item quantity="one">%1$d Playlist ausgewählt</item>
+        <item quantity="other">%1$d Playlists ausgewählt</item>
+    </plurals>
+    <plurals name="spotify_playlist_count">
+        <item quantity="one">%1$d Playlist</item>
+        <item quantity="other">%1$d Playlists</item>
+    </plurals>
+    <plurals name="spotify_playlist_track_count">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
+    <plurals name="spotify_playlist_load_skipped">
+        <item quantity="one">%1$d Playlist übersprungen, da Titel nicht geladen werden konnten.</item>
+        <item quantity="other">%1$d Playlists übersprungen, da Titel nicht geladen werden konnten.</item>
+    </plurals>
     <string name="import_playlist">Playlist importieren</string>
     <string name="playlist_name">Name der Playlist</string>
+    <plurals name="playlist_import_success">
+        <item quantity="one">%1$d Titel importiert</item>
+        <item quantity="other">%1$d Titel importiert</item>
+    </plurals>
     <string name="scrobble_login_failed">Anmeldung fehlgeschlagen</string>
+    <string name="hide_non_musical_videos">Nicht-musikalische Videos ausblenden</string>
+    <string name="hide_non_musical_videos_desc">Offizielle Musikvideos bleiben sichtbar, andere Videoinhalte wie Vlogs und Trailer werden ausgeblendet</string>
+    <string name="show_subscriber_count">Abonnentenzahl anzeigen</string>
+    <string name="show_monthly_listeners">Monatliche Hörer anzeigen</string>
     <string name="equalizer">Equalizer</string>
+    <string name="artist">Künstler</string>
+    <string name="clear_selection">Auswahl aufheben</string>
     <string name="delete_playlist">Playlist löschen</string>
+    <string name="expand">Ausklappen</string>
+    <string name="collapse">Einklappen</string>
+    <string name="more">Mehr</string>
+    <string name="ok">OK</string>
     <string name="pinned_to_speed_dial">An Schnellwahl angeheftet</string>
+    <string name="recent_searches">Letzte Suchanfragen</string>
     <string name="recommended">Empfohlen</string>
     <string name="rename_playlist">Playlist umbenennen</string>
+    <string name="see_all">Alle anzeigen</string>
+    <string name="select_all">Alle auswählen</string>
+    <string name="settings_storage_used">%1$s verwendet</string>
+    <string name="switch_youtube_channel">YouTube-Kanal wechseln</string>
+    <string name="suggestions">Vorschläge</string>
     <string name="library_filter_owned">Im Besitz</string>
     <string name="library_sort_updated">Aktualisiert</string>
     <string name="library_empty">Deine Bibliothek ist leer</string>
+    <plurals name="added_songs_to_playlist">
+        <item quantity="one">%1$d Titel zu %2$s hinzugefügt</item>
+        <item quantity="other">%1$d Titel zu %2$s hinzugefügt</item>
+    </plurals>
+    <plurals name="history_days_ago">
+        <item quantity="one">Vor %1$dd</item>
+        <item quantity="other">Vor %1$dd</item>
+    </plurals>
+    <plurals name="history_delete_items_title">
+        <item quantity="one">%1$d Verlaufseintrag löschen?</item>
+        <item quantity="other">%1$d Verlaufseinträge löschen?</item>
+    </plurals>
+    <plurals name="history_hours_ago">
+        <item quantity="one">Vor %1$dh</item>
+        <item quantity="other">Vor %1$dh</item>
+    </plurals>
+    <plurals name="history_minutes_ago">
+        <item quantity="one">Vor %1$dm</item>
+        <item quantity="other">Vor %1$dm</item>
+    </plurals>
+    <plurals name="hours">
+        <item quantity="one">%1$d Stunde</item>
+        <item quantity="other">%1$d Stunden</item>
+    </plurals>
+    <plurals name="listening_times">
+        <item quantity="one">%1$s Mal</item>
+        <item quantity="other">%1$s Mal</item>
+    </plurals>
+    <plurals name="listen_together_add_tracks_to_queue">
+        <item quantity="one">%1$d Titel zur Raumwarteschlange hinzufügen oder Warteschlange ersetzen.</item>
+        <item quantity="other">%1$d Titel zur Raumwarteschlange hinzufügen oder Warteschlange ersetzen.</item>
+    </plurals>
+    <plurals name="listen_together_suggest_tracks_to_host">
+        <item quantity="one">%1$d Titel dem Host vorschlagen. Nur der Host kann die Warteschlange ersetzen.</item>
+        <item quantity="other">%1$d Titel dem Host vorschlagen. Nur der Host kann die Warteschlange ersetzen.</item>
+    </plurals>
+    <plurals name="minutes">
+        <item quantity="one">%1$d Minute</item>
+        <item quantity="other">%1$d Minuten</item>
+    </plurals>
+    <plurals name="minutes_short">
+        <item quantity="one">%1$d Min.</item>
+        <item quantity="other">%1$d Min.</item>
+    </plurals>
+    <plurals name="n_track">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
+    <plurals name="queued_downloads">
+        <item quantity="one">%1$d Download in Warteschlange</item>
+        <item quantity="other">%1$d Downloads in Warteschlange</item>
+    </plurals>
+    <plurals name="queued_songs">
+        <item quantity="one">%1$d/%2$d Titel in Warteschlange</item>
+        <item quantity="other">%1$d/%2$d Titel in Warteschlange</item>
+    </plurals>
+    <plurals name="removed_downloads">
+        <item quantity="one">%1$d Download entfernt</item>
+        <item quantity="other">%1$d Downloads entfernt</item>
+    </plurals>
+    <plurals name="removed_from_queue">
+        <item quantity="one">%1$d Titel aus Warteschlange entfernt</item>
+        <item quantity="other">%1$d Titel aus Warteschlange entfernt</item>
+    </plurals>
+    <plurals name="removed_songs_from_playlist">
+        <item quantity="one">%1$d Titel aus Playlist entfernt</item>
+        <item quantity="other">%1$d Titel aus Playlist entfernt</item>
+    </plurals>
+    <plurals name="seconds_short">
+        <item quantity="one">%1$d s</item>
+        <item quantity="other">%1$d s</item>
+    </plurals>
+    <plurals name="song_count">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
+    <plurals name="statistics_tracks">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
+    <plurals name="stored_remove_selected_title">
+        <item quantity="one">%1$d Titel von diesem Gerät entfernen?</item>
+        <item quantity="other">%1$d Titel von diesem Gerät entfernen?</item>
+    </plurals>
+    <string name="liked">Mag ich</string>
     <string name="cancel">Abbrechen</string>
     <string name="close">Schließen</string>
+    <plurals name="n_time">
+        <item quantity="one">%1$d Mal</item>
+        <item quantity="other">%1$d Mal</item>
+    </plurals>
+    <plurals name="seconds">
+        <item quantity="one">1 Sekunde</item>
+        <item quantity="other">%1$d Sekunden</item>
+    </plurals>
     <string name="previous">Zurück</string>
     <string name="next">Weiter</string>
     <string name="widget_music_player">Musik-Player</string>
+    <string name="clear">Leeren</string>
+    <plurals name="listen_together_blocked_users_count">
+        <item quantity="one">%1$d Benutzer blockiert</item>
+        <item quantity="other">%1$d Benutzer blockiert</item>
+    </plurals>
     <string name="ai_deepl_formality_default">Standard</string>
     <string name="speed_dial">Schnellwahl</string>
+    <string name="pin_to_speed_dial">An Schnellwahl anheften</string>
+    <string name="unpin_from_speed_dial">Von Schnellwahl loslösen</string>
     <string name="onboarding_privacy_policy">Lies unsere Datenschutzerklärung</string>
     <string name="settings_content_artist_display">Anzeige der Künstlerseite</string>
-    <string name="show_subscriber_count">Abonnentenzahl anzeigen</string>
     <string name="settings_content_show_subscriber_count_description">Zeigt die Abonnentenzahl mit dem Text "Abonnenten" auf Künstlerseiten an</string>
-    <string name="show_monthly_listeners">Monatliche Hörer anzeigen</string>
     <string name="settings_content_show_monthly_listeners_description">Zeigt die monatliche Hörerzahl auf Künstlerseiten an</string>
     <string name="app_language">App-Sprache</string>
     <string name="app_language_group">Sprache</string>
     <string name="app_language_system">Systemstandard</string>
-    <string name="search_placeholder">Musik suchen&#8230;</string>
-    <string name="clear">Leeren</string>
-    <string name="suggestions">Vorschläge</string>
-    <string name="recent_searches">Letzte Suchanfragen</string>
+    <string name="search_placeholder">Musik suchen…</string>
     <string name="search_clear_all">Alle löschen</string>
-    <string name="podcasts">Podcasts</string>
     <string name="stats_title">Statistiken</string>
     <string name="action_import">Importieren</string>
-    <string name="ok">OK</string>
     <string name="account_user_icon">Benutzer</string>
     <string name="account_not_signed_in">Nicht angemeldet</string>
-    <string name="account_logging_out">Wird abgemeldet&#8230;</string>
+    <string name="account_logging_out">Wird abgemeldet…</string>
     <string name="account_logout_confirm">Möchtest du dich wirklich abmelden?</string>
     <string name="account_sign_in">Anmelden</string>
     <string name="account_logout_webview_failed">Abgemeldet, aber das WebView-Anmeldeprofil konnte nicht entfernt werden.</string>
     <string name="account_webview_remove_failed">Das WebView-Anmeldeprofil konnte nicht entfernt werden.</string>
-    <string name="account_cleaning_up">Wird aufgeräumt&#8230;</string>
+    <string name="account_cleaning_up">Wird aufgeräumt…</string>
     <string name="account_retry_cleanup">Aufräumen erneut versuchen</string>
     <string name="account_login_with_token">Mit Token anmelden</string>
     <string name="account_login_with_token_hint">Tippen, um Token anzuzeigen oder zu bearbeiten</string>
-    <string name="switch_youtube_channel">YouTube-Kanal wechseln</string>
-    <string name="integrations">Integrationen</string>
     <string name="account_downloading_update">Lade v%1$s herunter</string>
     <string name="account_update_available">v%1$s verfügbar</string>
     <string name="cd_playback_position">Wiedergabeposition</string>
     <string name="cd_account_menu">Kontomenü</string>
-    <string name="collapse">Einklappen</string>
-    <string name="expand">Ausklappen</string>
-    <string name="more">Mehr</string>
-    <string name="pin_to_speed_dial">An Schnellwahl anheften</string>
-    <string name="unpin_from_speed_dial">Von Schnellwahl loslösen</string>
     <string name="playback_error">Wiedergabefehler</string>
-    <string name="youtube_session_expired_title">Du wurdest möglicherweise abgemeldet</string>
-    <string name="youtube_session_expired_message">Melde dich erneut an, um YouTube-Kontofunktionen wiederherzustellen. Heruntergeladene und zwischengespeicherte Inhalte kannst du offline weiter nutzen.</string>
     <string name="spotify_login_title">Anmelden - Spotify</string>
     <string name="spotify_login_unavailable">Spotify-Anmeldung nicht verfügbar</string>
     <string name="spotify_webview_not_writable">Die Spotify-Anmeldung kann nicht gestartet werden, weil das WebView-Profil nicht beschreibbar ist.</string>
@@ -241,14 +380,12 @@
     <string name="spotify_session_sign_in">Melde dich bei Spotify an, um fortzufahren</string>
     <string name="spotify_login_sign_in">Spotify-Anmeldung</string>
     <string name="spotify_login_ready">Bereit, die Spotify-Anmeldung zu öffnen.</string>
-    <string name="spotify_login_waiting">Warte auf die Spotify-Anmeldung&#8230;</string>
+    <string name="spotify_login_waiting">Warte auf die Spotify-Anmeldung…</string>
     <string name="spotify_login_open">Anmeldung geöffnet</string>
     <string name="spotify_login_button">Spotify-Anmeldung öffnen</string>
     <string name="spotify_import_picker_title">Spotify-Playlists auswählen</string>
     <string name="spotify_import_picker_description">Wähle eine Playlist, um sie einem vorhandenen Ziel hinzuzufügen, oder mehrere, um sie separat zu erstellen.</string>
     <string name="spotify_import_selected_count">%1$d ausgewählt</string>
-    <string name="select_all">Alle auswählen</string>
-    <string name="clear_selection">Auswahl aufheben</string>
     <string name="spotify_import_playlist_label">Spotify-Playlist</string>
     <string name="spotify_import_song_count">%1$d Song</string>
     <string name="spotify_import_song_count_plural">%1$d Songs</string>
@@ -257,7 +394,6 @@
     <string name="spotify_import_playlist_count">%1$d Playlist / %2$d Songs</string>
     <string name="spotify_import_playlist_count_plural">%1$d Playlists / %2$d Songs</string>
     <string name="spotify_import_limit_warning">Spotify-Importe sind auf die ersten 5.000 Elemente jeder Playlist beschränkt.</string>
-    <string name="back">Zurück</string>
     <string name="spotify_import_choose_destination">Ziel auswählen</string>
     <string name="spotify_import_import_playlists">Playlists importieren</string>
     <string name="spotify_import_destination_description">Erstelle eine synchronisierte YouTube-Music-Playlist oder füge diese Songs einer bearbeitbaren Playlist hinzu.</string>
@@ -283,138 +419,7 @@
     <string name="spotify_import_imported_songs">%1$d Songs importiert.</string>
     <string name="spotify_imported_song">%1$d Song importiert.</string>
     <string name="spotify_import_alert_title">Spotify-Import</string>
-    <string name="hide_non_musical_videos">Nicht-musikalische Videos ausblenden</string>
-    <string name="hide_non_musical_videos_desc">Offizielle Musikvideos bleiben sichtbar, andere Videoinhalte wie Vlogs und Trailer werden ausgeblendet</string>
-    <string name="see_all">Alle anzeigen</string>
-    <plurals name="added_songs_to_playlist">
-        <item quantity="one">%1$d Titel zu %2$s hinzugefügt</item>
-        <item quantity="other">%1$d Titel zu %2$s hinzugefügt</item>
-    </plurals>
-    <plurals name="blocked_artists_count">
-        <item quantity="one">%1$d Künstler blockiert</item>
-        <item quantity="other">%1$d Künstler blockiert</item>
-    </plurals>
-    <plurals name="blocked_songs_count">
-        <item quantity="one">%1$d Titel nicht gefallen</item>
-        <item quantity="other">%1$d Titel nicht gefallen</item>
-    </plurals>
-    <plurals name="download_notification_progress">
-        <item quantity="one">%1$d von %2$d Titel heruntergeladen, %3$d fehlerhaft</item>
-        <item quantity="other">%1$d von %2$d Titeln heruntergeladen, %3$d fehlerhaft</item>
-    </plurals>
-    <plurals name="history_days_ago">
-        <item quantity="one">Vor %1$dd</item>
-        <item quantity="other">Vor %1$dd</item>
-    </plurals>
-    <plurals name="history_delete_items_title">
-        <item quantity="one">%1$d Verlaufseintrag löschen?</item>
-        <item quantity="other">%1$d Verlaufseinträge löschen?</item>
-    </plurals>
-    <plurals name="history_hours_ago">
-        <item quantity="one">Vor %1$dh</item>
-        <item quantity="other">Vor %1$dh</item>
-    </plurals>
-    <plurals name="history_minutes_ago">
-        <item quantity="one">Vor %1$dm</item>
-        <item quantity="other">Vor %1$dm</item>
-    </plurals>
-    <plurals name="hours">
-        <item quantity="one">%1$d Stunde</item>
-        <item quantity="other">%1$d Stunden</item>
-    </plurals>
-    <plurals name="listen_together_add_tracks_to_queue">
-        <item quantity="one">%1$d Titel zur Raumwarteschlange hinzufügen oder Warteschlange ersetzen.</item>
-        <item quantity="other">%1$d Titel zur Raumwarteschlange hinzufügen oder Warteschlange ersetzen.</item>
-    </plurals>
-    <plurals name="listen_together_blocked_users_count">
-        <item quantity="one">%1$d Benutzer blockiert</item>
-        <item quantity="other">%1$d Benutzer blockiert</item>
-    </plurals>
-    <plurals name="listen_together_suggest_tracks_to_host">
-        <item quantity="one">%1$d Titel dem Host vorschlagen. Nur der Host kann die Warteschlange ersetzen.</item>
-        <item quantity="other">%1$d Titel dem Host vorschlagen. Nur der Host kann die Warteschlange ersetzen.</item>
-    </plurals>
-    <plurals name="listening_times">
-        <item quantity="one">%1$s Mal</item>
-        <item quantity="other">%1$s Mal</item>
-    </plurals>
-    <plurals name="minutes">
-        <item quantity="one">%1$d Minute</item>
-        <item quantity="other">%1$d Minuten</item>
-    </plurals>
-    <plurals name="minutes_short">
-        <item quantity="one">%1$d Min.</item>
-        <item quantity="other">%1$d Min.</item>
-    </plurals>
-    <plurals name="n_time">
-        <item quantity="one">%1$d Mal</item>
-        <item quantity="other">%1$d Mal</item>
-    </plurals>
-    <plurals name="n_track">
-        <item quantity="one">%1$d Titel</item>
-        <item quantity="other">%1$d Titel</item>
-    </plurals>
-    <plurals name="playlist_import_success">
-        <item quantity="one">%1$d Titel importiert</item>
-        <item quantity="other">%1$d Titel importiert</item>
-    </plurals>
-    <plurals name="queue_track_count_duration">
-        <item quantity="one">%1$d Titel · %2$s</item>
-        <item quantity="other">%1$d Titel · %2$s</item>
-    </plurals>
-    <plurals name="queued_downloads">
-        <item quantity="one">%1$d Download in Warteschlange</item>
-        <item quantity="other">%1$d Downloads in Warteschlange</item>
-    </plurals>
-    <plurals name="queued_songs">
-        <item quantity="one">%1$d/%2$d Titel in Warteschlange</item>
-        <item quantity="other">%1$d/%2$d Titel in Warteschlange</item>
-    </plurals>
-    <plurals name="removed_downloads">
-        <item quantity="one">%1$d Download entfernt</item>
-        <item quantity="other">%1$d Downloads entfernt</item>
-    </plurals>
-    <plurals name="removed_from_queue">
-        <item quantity="one">%1$d Titel aus Warteschlange entfernt</item>
-        <item quantity="other">%1$d Titel aus Warteschlange entfernt</item>
-    </plurals>
-    <plurals name="removed_songs_from_playlist">
-        <item quantity="one">%1$d Titel aus Playlist entfernt</item>
-        <item quantity="other">%1$d Titel aus Playlist entfernt</item>
-    </plurals>
-    <plurals name="seconds">
-        <item quantity="one">1 Sekunde</item>
-        <item quantity="other">%1$d Sekunden</item>
-    </plurals>
-    <plurals name="seconds_short">
-        <item quantity="one">%1$d s</item>
-        <item quantity="other">%1$d s</item>
-    </plurals>
-    <plurals name="song_count">
-        <item quantity="one">%1$d Titel</item>
-        <item quantity="other">%1$d Titel</item>
-    </plurals>
-    <plurals name="spotify_playlist_count">
-        <item quantity="one">%1$d Playlist</item>
-        <item quantity="other">%1$d Playlists</item>
-    </plurals>
-    <plurals name="spotify_playlist_load_skipped">
-        <item quantity="one">%1$d Playlist übersprungen, da Titel nicht geladen werden konnten.</item>
-        <item quantity="other">%1$d Playlists übersprungen, da Titel nicht geladen werden konnten.</item>
-    </plurals>
-    <plurals name="spotify_playlist_track_count">
-        <item quantity="one">%1$d Titel</item>
-        <item quantity="other">%1$d Titel</item>
-    </plurals>
-    <plurals name="spotify_selected_playlist_count">
-        <item quantity="one">%1$d Playlist ausgewählt</item>
-        <item quantity="other">%1$d Playlists ausgewählt</item>
-    </plurals>
-    <plurals name="statistics_tracks">
-        <item quantity="one">%1$d Titel</item>
-        <item quantity="other">%1$d Titel</item>
-    </plurals>
-    <plurals name="stored_remove_selected_title">
+    <plurals name="remove_songs_from_device_confirm">
         <item quantity="one">%1$d Titel von diesem Gerät entfernen?</item>
         <item quantity="other">%1$d Titel von diesem Gerät entfernen?</item>
     </plurals>
@@ -422,12 +427,13 @@
         <item quantity="one">%1$d Verlaufseintrag löschen?</item>
         <item quantity="other">%1$d Verlaufseinträge löschen?</item>
     </plurals>
-    <plurals name="remove_songs_from_device_confirm">
-        <item quantity="one">%1$d Titel von diesem Gerät entfernen?</item>
-        <item quantity="other">%1$d Titel von diesem Gerät entfernen?</item>
-    </plurals>
+    <string name="backup_restore">Sichern und Wiederherstellen</string>
+    <string name="downloading">Wird heruntergeladen</string>
+    <string name="remove_from_playlist">Aus Playlist entfernen</string>
     <plurals name="n_song">
         <item quantity="one">%1$d Titel</item>
         <item quantity="other">%1$d Titel</item>
     </plurals>
+    <string name="radio">Radio</string>
+    <string name="imported_playlist">Importierte Playlist</string>
 </resources>

@@ -19,6 +19,22 @@ class PlaybackQueuePolicyTest {
         )
 
     @Test
+    fun recommendationsPreferSongsOutsideThePreviousBatch() {
+        val songs = listOf(createSong("1"), createSong("2"), createSong("3"))
+
+        val selected =
+            selectFreshRecommendations(
+                songs = songs,
+                excludedIds = emptySet(),
+                previousIds = setOf("1", "2"),
+                limit = 2,
+                isBlocked = { false },
+            )
+
+        assertEquals(listOf("3", "1"), selected.map(SongItem::id))
+    }
+
+    @Test
     fun repeatOneReplaysCurrentSongOnEof() {
         val song1 = createSong("1")
         val song2 = createSong("2")

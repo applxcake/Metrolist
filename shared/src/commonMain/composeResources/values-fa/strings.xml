@@ -25,7 +25,6 @@
     <string name="last_week">هفته‌ی گذشته</string>
     <string name="search">جستجو</string>
     <string name="filter_library">کتاب‌خانه</string>
-    <string name="liked">پسندشده</string>
     <string name="filter_downloaded">بارگیری‌شده</string>
     <string name="filter_all">همه</string>
     <string name="filter_videos">فیلم‌ها</string>
@@ -56,7 +55,6 @@
     <string name="search_online">جستجوی برخط</string>
     <string name="sort_by_create_date">تاریخ اضافه‌شده</string>
     <string name="sort_by_name">نام</string>
-    <string name="artist">هنرمند</string>
     <string name="sort_by_year">سال</string>
     <string name="media_id">شناسه‌ی رسانه</string>
     <string name="mime_type">نوع رسانه</string>
@@ -149,6 +147,14 @@
     <string name="import_playlist">واردکردن فهرست‌ پخش</string>
     <string name="playlist_name">نام فهرست‌پخش</string>
     <string name="equalizer">میزان‌گر</string>
-    <string name="widget_music_player">پخش‌کننده‌ی موسیقی</string>
+    <string name="artist">هنرمند</string>
     <string name="see_all">نمایش همه</string>
+    <string name="settings_storage_used">%1$s استفاده‌شده‌است</string>
+    <string name="liked">پسندشده</string>
+    <string name="widget_music_player">پخش‌کننده‌ی موسیقی</string>
+    <string name="backup_restore">پشتیبان‌گیری و بازگردانی</string>
+    <string name="downloading">درحال دانلود</string>
+    <string name="remove_from_playlist">حذف از لیست پخش</string>
+    <string name="radio">رادیو</string>
+    <string name="imported_playlist">فهرست‌پخش واردشد</string>
 </resources>

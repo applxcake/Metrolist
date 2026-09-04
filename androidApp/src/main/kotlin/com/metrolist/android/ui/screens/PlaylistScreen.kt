@@ -87,6 +87,7 @@ import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.viewmodels.PlaylistViewModel
+import com.metrolist.android.viewmodels.deduplicatePlaylists
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.filterForPlaylistSearch
@@ -181,6 +182,10 @@ fun PlaylistScreen(
     val selectedSongs = displayedSongs.filter { occurrenceKey(it) in selectedSongKeys }
     val suggestionsTitle = stringResource(R.string.suggestions)
 
+    LaunchedEffect(playlistId, songs) {
+        if (downloadManager.isTrackingPlaylist(playlistId)) downloadManager.downloadMissing(songs)
+    }
+
     LaunchedEffect(songs, imageLoader, context) {
         snapshotFlow {
             val displayedKeys = displayedSongs.map(::lazyItemKey)
@@ -213,8 +218,7 @@ fun PlaylistScreen(
     androidx.compose.runtime.LaunchedEffect(galleryEnabled, libraryPlaylists, playlistInfo) {
         val currentPlaylist = playlistInfo ?: return@LaunchedEffect
         val nextGalleryItems =
-            (listOf(currentPlaylist) + libraryPlaylists.takeIf { galleryEnabled }.orEmpty())
-                .distinctBy { it.id }
+            deduplicatePlaylists(listOf(currentPlaylist) + libraryPlaylists.takeIf { galleryEnabled }.orEmpty())
                 .map { DetailGalleryItem(it.id, it.title, it.thumbnail) }
         if (
             galleryItems.isEmpty() ||

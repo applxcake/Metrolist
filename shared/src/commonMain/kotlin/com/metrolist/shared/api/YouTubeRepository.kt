@@ -1798,11 +1798,7 @@ class YouTubeRepository(
             var description: String? = null
 
             val responseText = response.toString()
-            var isEditable =
-                responseText.contains("musicEditablePlaylistDetailHeaderRenderer") ||
-                    responseText.contains("editPlaylistEndpoint") ||
-                    responseText.contains("ACTION_MOVE_VIDEO_BEFORE") ||
-                    responseText.contains("ACTION_REMOVE_VIDEO")
+            var isEditable = responseText.hasPlaylistEditControls()
             val detailHeader = header?.musicDetailHeaderRenderer
             if (detailHeader != null) {
                 title =
@@ -4268,6 +4264,27 @@ class YouTubeRepository(
             check(result.complete) { "Playlist library pagination ended before the final page" }
             result.items
                 .filterIsInstance<PlaylistItem>()
+                .filter(PlaylistItem::isUserPlaylist)
+                .map { playlist ->
+                    if (playlist.isEditable) {
+                        playlist
+                    } else {
+                        try {
+                            val response =
+                                innerTube
+                                    .browse(
+                                        YouTubeClient.WEB_REMIX,
+                                        browseId = playlist.id.toPlaylistBrowseId(),
+                                        setLogin = true,
+                                    ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
+                            playlist.copy(isEditable = response.toString().hasPlaylistEditControls())
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            playlist
+                        }
+                    }
+                }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -5270,6 +5287,20 @@ class YouTubeRepository(
 
     private fun parseItem(item: JsonObject?): YTItem? = YouTubeItemParser.parseItem(item)
 }
+
+internal fun String.hasPlaylistEditControls(): Boolean =
+    contains("musicEditablePlaylistDetailHeaderRenderer") ||
+        contains("editPlaylistEndpoint") ||
+        contains("ACTION_MOVE_VIDEO_BEFORE") ||
+        contains("ACTION_REMOVE_VIDEO")
+
+internal fun PlaylistItem.isUserPlaylist(): Boolean =
+    !id.equals("LM", ignoreCase = true) &&
+        !id.equals("VLLM", ignoreCase = true) &&
+        !id.equals("RDPN", ignoreCase = true) &&
+        !id.equals("VLRDPN", ignoreCase = true) &&
+        !id.equals("SE", ignoreCase = true) &&
+        !id.equals("VLSE", ignoreCase = true)
 
 internal fun String.toPlaylistBrowseId(): String =
     if (

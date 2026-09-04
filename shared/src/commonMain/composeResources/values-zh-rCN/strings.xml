@@ -24,7 +24,6 @@
     <string name="last_week">上周</string>
     <string name="search">搜索</string>
     <string name="filter_library">媒体库</string>
-    <string name="liked">喜欢</string>
     <string name="filter_downloaded">已下载</string>
     <string name="filter_all">全部</string>
     <string name="filter_videos">视频</string>
@@ -55,7 +54,6 @@
     <string name="search_online">在线搜索</string>
     <string name="sort_by_create_date">添加日期</string>
     <string name="sort_by_name">名称</string>
-    <string name="artist">音乐人</string>
     <string name="sort_by_year">年份</string>
     <string name="media_id">媒体 ID</string>
     <string name="mime_type">MIME 类型</string>
@@ -161,7 +159,15 @@
     <string name="playlist_name">名称</string>
     <string name="scrobble_login_failed">登录失败</string>
     <string name="equalizer">均衡器</string>
+    <string name="artist">音乐人</string>
+    <string name="see_all">查看全部</string>
+    <string name="settings_storage_used">已使用 %1$s</string>
+    <string name="liked">喜欢</string>
     <string name="widget_music_player">音乐播放器</string>
     <string name="ai_deepl_formality_default">默认</string>
-    <string name="see_all">查看全部</string>
+    <string name="backup_restore">备份与还原</string>
+    <string name="downloading">正在下载</string>
+    <string name="remove_from_playlist">从播放列表中移除</string>
+    <string name="radio">电台</string>
+    <string name="imported_playlist">已导入的播放列表</string>
 </resources>

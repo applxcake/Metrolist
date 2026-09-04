@@ -638,7 +638,7 @@ class PlaylistViewModel(
         val localPlaylists =
             database.dao().bookmarkedPlaylists().first().map { playlist ->
                 PlaylistItem(
-                    id = playlist.id,
+                    id = playlist.browseId?.let { if (it.startsWith("VL")) it else "VL$it" } ?: playlist.id,
                     title = playlist.name,
                     thumbnail = playlist.thumbnailUrl,
                     author = resources.getString(R.string.you),
@@ -655,7 +655,7 @@ class PlaylistViewModel(
                     .filter { it.isEditable }
                     .filterNot { it.isHiddenLibraryPlaylist() }
         }.onSuccess { playlists ->
-            _libraryPlaylists.value = playlists.distinctBy { it.id }
+            _libraryPlaylists.value = deduplicatePlaylists(playlists)
         }.onFailure {
             _libraryPlaylists.value = localPlaylists
         }
@@ -673,6 +673,8 @@ class PlaylistViewModel(
             title.equals("New Episodes", ignoreCase = true) ||
             title.equals("Episodes for Later", ignoreCase = true)
 }
+
+internal fun deduplicatePlaylists(playlists: List<PlaylistItem>): List<PlaylistItem> = playlists.distinctBy { it.id.removePrefix("VL") }
 
 data class PlaylistOperationState(
     val inProgressSongIds: Set<String> = emptySet(),

@@ -27,7 +27,6 @@
     <string name="last_week">Minulý týden</string>
     <string name="search">Vyhledávání</string>
     <string name="filter_library">Knihovna</string>
-    <string name="liked">Oblíbené</string>
     <string name="filter_downloaded">Stažené</string>
     <string name="filter_all">Vše</string>
     <string name="filter_videos">Videa</string>
@@ -58,7 +57,6 @@
     <string name="search_online">Hledat online</string>
     <string name="sort_by_create_date">Datum přidání</string>
     <string name="sort_by_name">Název</string>
-    <string name="artist">Umělec</string>
     <string name="sort_by_year">Rok</string>
     <string name="media_id">ID média</string>
     <string name="mime_type">Typ MIME</string>
@@ -179,7 +177,15 @@
     <string name="playlist_name">Název playlistu</string>
     <string name="scrobble_login_failed">Přihlášení selhalo</string>
     <string name="equalizer">Ekvalizér</string>
+    <string name="artist">Umělec</string>
+    <string name="see_all">Zobrazit vše</string>
+    <string name="settings_storage_used">Využito %1$s</string>
+    <string name="liked">Oblíbené</string>
     <string name="widget_music_player">Hudební přehrávač</string>
     <string name="ai_deepl_formality_default">Výchozí</string>
-    <string name="see_all">Zobrazit vše</string>
+    <string name="backup_restore">Záloha a obnovení</string>
+    <string name="downloading">Stahování</string>
+    <string name="remove_from_playlist">Odstranit z playlistu</string>
+    <string name="radio">Rádio</string>
+    <string name="imported_playlist">Playlist importován</string>
 </resources>

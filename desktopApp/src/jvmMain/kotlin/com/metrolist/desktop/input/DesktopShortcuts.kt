@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import com.metrolist.desktop.state.DesktopNavigation
 import com.metrolist.desktop.state.LyricsState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
@@ -184,7 +185,7 @@ private fun handleShortcut(
             }
 
             else -> {
-                false
+                DesktopNavigation.goBack()
             }
         }
     }

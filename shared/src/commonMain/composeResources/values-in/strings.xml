@@ -24,7 +24,6 @@
     <string name="last_week">Minggu lalu</string>
     <string name="search">Cari</string>
     <string name="filter_library">Pustaka</string>
-    <string name="liked">Disukai</string>
     <string name="filter_downloaded">Diunduh</string>
     <string name="filter_all">Semua</string>
     <string name="filter_videos">Video</string>
@@ -55,7 +54,6 @@
     <string name="search_online">Cari online</string>
     <string name="sort_by_create_date">Tanggal ditambahkan</string>
     <string name="sort_by_name">Nama</string>
-    <string name="artist">Artis</string>
     <string name="sort_by_year">Tahun</string>
     <string name="media_id">ID media</string>
     <string name="mime_type">Tipe MIME</string>
@@ -161,7 +159,15 @@
     <string name="playlist_name">Nama playlist</string>
     <string name="scrobble_login_failed">Login gagal</string>
     <string name="equalizer">Ekualiser</string>
+    <string name="artist">Artis</string>
+    <string name="see_all">Lihat semua</string>
+    <string name="settings_storage_used">%1$s terpakai</string>
+    <string name="liked">Disukai</string>
     <string name="widget_music_player">Pemutar Musik</string>
     <string name="ai_deepl_formality_default">Bawaan</string>
-    <string name="see_all">Lihat semua</string>
+    <string name="backup_restore">Pencadangan dan Pemulihan</string>
+    <string name="downloading">Mengunduh</string>
+    <string name="remove_from_playlist">Hapus dari playlist</string>
+    <string name="radio">Radio</string>
+    <string name="imported_playlist">Playlist diimpor</string>
 </resources>

@@ -183,7 +183,7 @@ import com.metrolist.shared.ui.navigation.rememberNavigationState
 import com.metrolist.shared.ui.navigation.toEntries
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.settings.SettingsPageId
-import com.metrolist.shared.ui.theme.DefaultThemeColor
+import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.utils.parseYouTubeUrl
 import com.metrolist.shared.viewmodels.FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS
@@ -293,7 +293,12 @@ fun MetrolistApp(
     MetrolistTheme(
         darkTheme = darkTheme,
         dynamicColor = themeColorPolicy.useSystemDynamicColors,
-        themeColor = if (themeColorPolicy.useSongArtworkColors) extractedSeedColor else DefaultThemeColor,
+        themeColor =
+            if (themeColorPolicy.useSongArtworkColors) {
+                extractedSeedColor
+            } else {
+                parseThemeSeedColor(Settings.shared.selectedThemeColor)
+            },
         pureBlack = pureBlack,
     ) {
         val initialStartRoute = remember { resolveAndPersistStartupScreen() }

@@ -25,7 +25,6 @@
     <string name="last_week">Viime viikko</string>
     <string name="search">Etsi</string>
     <string name="filter_library">Kirjasto</string>
-    <string name="liked">Tykätty</string>
     <string name="filter_downloaded">Ladattu</string>
     <string name="filter_all">Kaikki</string>
     <string name="filter_videos">Videot</string>
@@ -56,7 +55,6 @@
     <string name="search_online">Etsi verkossa</string>
     <string name="sort_by_create_date">Lisäyspäivä</string>
     <string name="sort_by_name">Nimi</string>
-    <string name="artist">Artisti</string>
     <string name="sort_by_year">Vuosi</string>
     <string name="media_id">Mediatunnus</string>
     <string name="mime_type">MIME-tyyppi</string>
@@ -167,7 +165,15 @@
     <string name="playlist_name">Soittolistan nimi</string>
     <string name="scrobble_login_failed">Kirjautuminen epäonnistui</string>
     <string name="equalizer">Taajuuskorjain</string>
+    <string name="artist">Artisti</string>
+    <string name="see_all">Näytä kaikki</string>
+    <string name="settings_storage_used">%1$s käytetty</string>
+    <string name="liked">Tykätty</string>
     <string name="widget_music_player">Soitin</string>
     <string name="ai_deepl_formality_default">Oletus</string>
-    <string name="see_all">Näytä kaikki</string>
+    <string name="backup_restore">Varmuuskopiointi ja palautus</string>
+    <string name="downloading">Lataamassa</string>
+    <string name="remove_from_playlist">Poista soittolistasta</string>
+    <string name="radio">Radio</string>
+    <string name="imported_playlist">Tuotu soittolista</string>
 </resources>

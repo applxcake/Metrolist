@@ -612,7 +612,6 @@ fun LibraryItemContextMenu(
 
 private fun showAddToPlaylist(song: SongItem) {
     PlayerState.showAddToPlaylistSong = song
-    PlayerState.fetchUserPlaylists()
 }
 
 private fun shareSong(song: SongItem) {

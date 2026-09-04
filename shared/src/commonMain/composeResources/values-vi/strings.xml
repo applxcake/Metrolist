@@ -24,7 +24,6 @@
     <string name="last_week">Tuần trước</string>
     <string name="search">Tìm kiếm</string>
     <string name="filter_library">Thư viện</string>
-    <string name="liked">Đã thích</string>
     <string name="filter_downloaded">Đã tải xuống</string>
     <string name="filter_all">Tất cả</string>
     <string name="filter_videos">Video</string>
@@ -55,7 +54,6 @@
     <string name="search_online">Tìm kiếm trực tuyến</string>
     <string name="sort_by_create_date">Ngày thêm vào</string>
     <string name="sort_by_name">Tên</string>
-    <string name="artist">Nghệ sĩ</string>
     <string name="sort_by_year">Năm</string>
     <string name="media_id">ID phương tiện</string>
     <string name="mime_type">Định dạng</string>
@@ -161,7 +159,15 @@
     <string name="playlist_name">Tên danh sách phát</string>
     <string name="scrobble_login_failed">Đăng nhập không thành công</string>
     <string name="equalizer">Bộ chỉnh âm</string>
+    <string name="artist">Nghệ sĩ</string>
+    <string name="see_all">Xem tất cả</string>
+    <string name="settings_storage_used">Đã sử dụng %1$s</string>
+    <string name="liked">Đã thích</string>
     <string name="widget_music_player">Trình phát nhạc</string>
     <string name="ai_deepl_formality_default">Mặc định</string>
-    <string name="see_all">Xem tất cả</string>
+    <string name="backup_restore">Sao lưu và khôi phục</string>
+    <string name="downloading">Đang tải xuống</string>
+    <string name="remove_from_playlist">Xoá khỏi danh sách phát</string>
+    <string name="radio">Đài phát</string>
+    <string name="imported_playlist">Đã nhập danh sách phát</string>
 </resources>

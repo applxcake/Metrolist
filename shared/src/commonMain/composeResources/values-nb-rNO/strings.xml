@@ -25,7 +25,6 @@
     <string name="last_week">Forrige uke</string>
     <string name="search">Søk</string>
     <string name="filter_library">Bibliotek</string>
-    <string name="liked">Likte</string>
     <string name="filter_downloaded">Nedlastede</string>
     <string name="filter_all">Alle</string>
     <string name="filter_videos">Videoer</string>
@@ -56,9 +55,8 @@
     <string name="search_online">Søk på nettet</string>
     <string name="sort_by_create_date">Dato tillagt</string>
     <string name="sort_by_name">Navn</string>
-    <string name="artist">Artist</string>
     <string name="sort_by_year">År</string>
-    <string name="media_id">Medie-ID</string>
+    <string name="media_id">Media-ID</string>
     <string name="mime_type">MIME-type</string>
     <string name="codecs">Kodeker</string>
     <string name="bitrate">Bitrate</string>
@@ -166,7 +164,15 @@
     <string name="playlist_name">Spillelistenavn</string>
     <string name="scrobble_login_failed">Innlogging mislyktes</string>
     <string name="equalizer">Tonekontroll</string>
+    <string name="artist">Artist</string>
+    <string name="see_all">Se alle</string>
+    <string name="settings_storage_used">%1$s brukt</string>
+    <string name="liked">Likte</string>
     <string name="widget_music_player">Musikkspiller</string>
     <string name="ai_deepl_formality_default">Forvalg</string>
-    <string name="see_all">Se alle</string>
+    <string name="backup_restore">Sikkerhetskopiering og gjenoppretting</string>
+    <string name="downloading">Laster ned</string>
+    <string name="remove_from_playlist">Fjern fra spilleliste</string>
+    <string name="radio">Radio</string>
+    <string name="imported_playlist">Spilleliste importert</string>
 </resources>

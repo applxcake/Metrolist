@@ -26,7 +26,6 @@
     <string name="last_week">Semana passada</string>
     <string name="search">Pesquisar</string>
     <string name="filter_library">Biblioteca</string>
-    <string name="liked">Favoritos</string>
     <string name="filter_downloaded">Baixados</string>
     <string name="filter_all">Tudo</string>
     <string name="filter_videos">Vídeos</string>
@@ -57,7 +56,6 @@
     <string name="search_online">Pesquisar online</string>
     <string name="sort_by_create_date">Quando adicionado</string>
     <string name="sort_by_name">Nome</string>
-    <string name="artist">Artista</string>
     <string name="sort_by_year">Ano</string>
     <string name="media_id">ID da mídia</string>
     <string name="mime_type">Tipo do MIME</string>
@@ -178,7 +176,15 @@
     <string name="playlist_name">Nome da playlist</string>
     <string name="scrobble_login_failed">Ocorreu algum problema ao conectar-se</string>
     <string name="equalizer">Equalizador</string>
+    <string name="artist">Artista</string>
+    <string name="see_all">Ver tudo</string>
+    <string name="settings_storage_used">%1$s usados</string>
+    <string name="liked">Favoritos</string>
     <string name="widget_music_player">Tocador de música</string>
     <string name="ai_deepl_formality_default">Padrão</string>
-    <string name="see_all">Ver tudo</string>
+    <string name="backup_restore">Backup e restauração</string>
+    <string name="downloading">Baixando</string>
+    <string name="remove_from_playlist">Remover da playlist</string>
+    <string name="radio">Rádio</string>
+    <string name="imported_playlist">Playlist importada</string>
 </resources>

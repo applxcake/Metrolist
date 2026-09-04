@@ -25,10 +25,9 @@
     <string name="last_week">Vorige week</string>
     <string name="search">Zoeken</string>
     <string name="filter_library">Bibliotheek</string>
-    <string name="liked">Geliked</string>
     <string name="filter_downloaded">Gedownload</string>
     <string name="filter_all">Alles</string>
-    <string name="filter_videos">Video’s</string>
+    <string name="filter_videos">Video\'s</string>
     <string name="filter_community_playlists">Afspeellijsten van de community</string>
     <string name="filter_featured_playlists">Voorgestelde afspeellijsten</string>
     <string name="other_versions">Andere versies</string>
@@ -56,7 +55,6 @@
     <string name="search_online">Zoek online</string>
     <string name="sort_by_create_date">Datum toegevoegd</string>
     <string name="sort_by_name">Naam</string>
-    <string name="artist">Artiest</string>
     <string name="sort_by_year">Jaar</string>
     <string name="media_id">Media-id</string>
     <string name="mime_type">MIME-type</string>
@@ -125,7 +123,7 @@
     <string name="audio_normalization">Geluidsnormalisatie</string>
     <string name="auto_skip_next_on_error">Automatisch overspringen naar het volgende nummer bij een fout</string>
     <string name="auto_skip_next_on_error_desc">Zorg voor een continue afspeelervaring</string>
-    <string name="stop_music_on_task_clear">Stop muziek op ’taak wissen’</string>
+    <string name="stop_music_on_task_clear">Stop muziek op \'taak wissen\'</string>
     <string name="storage">Opslag</string>
     <string name="image_cache">Afbeeldingen Cache</string>
     <string name="song_cache">Nummer Cache</string>
@@ -167,7 +165,15 @@
     <string name="playlist_name">Naam van afspeellijst</string>
     <string name="scrobble_login_failed">Aanmelden mislukt</string>
     <string name="equalizer">Egalisator</string>
+    <string name="artist">Artiest</string>
+    <string name="see_all">Alle weergeven</string>
+    <string name="settings_storage_used">%1$s gebruikt</string>
+    <string name="liked">Geliked</string>
     <string name="widget_music_player">Muziekspeler</string>
     <string name="ai_deepl_formality_default">Standaard</string>
-    <string name="see_all">Alle weergeven</string>
+    <string name="backup_restore">Backup en herstel</string>
+    <string name="downloading">Wordt gedownload</string>
+    <string name="remove_from_playlist">Uit afspeellijst verwijderen</string>
+    <string name="radio">Radio</string>
+    <string name="imported_playlist">Afspeellijst geimporteerd</string>
 </resources>

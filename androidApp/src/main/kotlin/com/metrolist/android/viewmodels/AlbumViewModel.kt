@@ -2,10 +2,12 @@ package com.metrolist.android.viewmodels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.AlbumEntity
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.viewmodels.AlbumViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +21,7 @@ import kotlin.time.Clock
 class AlbumViewModel(
     val albumId: String? = null,
     private val database: MusicDatabase,
+    private val downloadManager: SongDownloadManager,
 ) : ViewModel() {
     private val sharedViewModel =
         AlbumViewModel(albumId, viewModelScope)
@@ -73,6 +76,9 @@ class AlbumViewModel(
                 ).copy(bookmarkedAt = bookmarkedAt),
             )
             _isFavorite.value = bookmarkedAt != null
+            if (shouldAutoDownloadLikedAlbum(bookmarkedAt != null, Settings.shared.autoDownloadOnLike, songs.size)) {
+                downloadManager.downloadAll(songs)
+            }
         }
     }
 
@@ -87,3 +93,9 @@ class AlbumViewModel(
         }
     }
 }
+
+internal fun shouldAutoDownloadLikedAlbum(
+    isLiked: Boolean,
+    autoDownloadOnLike: Boolean,
+    songCount: Int,
+): Boolean = isLiked && autoDownloadOnLike && songCount > 0

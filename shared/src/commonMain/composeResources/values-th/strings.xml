@@ -24,7 +24,6 @@
     <string name="last_week">สัปดาห์ที่แล้ว</string>
     <string name="search">ค้นหา</string>
     <string name="filter_library">คลังเพลง</string>
-    <string name="liked">ถูกใจ</string>
     <string name="filter_downloaded">ดาวน์โหลดแล้ว</string>
     <string name="filter_all">ทั้งหมด</string>
     <string name="filter_videos">วิดีโอ</string>
@@ -55,7 +54,6 @@
     <string name="search_online">ค้นหาออนไลน์</string>
     <string name="sort_by_create_date">วันที่เพิ่ม</string>
     <string name="sort_by_name">ชื่อ</string>
-    <string name="artist">ศิลปิน</string>
     <string name="sort_by_year">ปี</string>
     <string name="media_id">รหัสสื่อ</string>
     <string name="mime_type">ประเภท MIME</string>
@@ -161,7 +159,15 @@
     <string name="playlist_name">ชื่อเพลย์ลิสต์</string>
     <string name="scrobble_login_failed">เข้าสู่ระบบไม่สำเร็จ</string>
     <string name="equalizer">อีควอไลเซอร์</string>
+    <string name="artist">ศิลปิน</string>
+    <string name="see_all">ดูทั้งหมด</string>
+    <string name="settings_storage_used">ใช้ไปแล้ว %1$s</string>
+    <string name="liked">ถูกใจ</string>
     <string name="widget_music_player">เครื่องเล่นเพลง</string>
     <string name="ai_deepl_formality_default">ค่าเริ่มต้น</string>
-    <string name="see_all">ดูทั้งหมด</string>
+    <string name="backup_restore">สำรองข้อมูลและกู้คืน</string>
+    <string name="downloading">กำลังดาวน์โหลด</string>
+    <string name="remove_from_playlist">ลบออกจากเพลย์ลิสต์</string>
+    <string name="radio">วิทยุ</string>
+    <string name="imported_playlist">เพลย์ลิสต์ที่นำเข้า</string>
 </resources>

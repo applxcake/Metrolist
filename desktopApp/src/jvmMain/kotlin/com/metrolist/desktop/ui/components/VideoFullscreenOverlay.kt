@@ -680,7 +680,6 @@ private fun FullscreenVideoControls(
                                             onShowAddToPlaylistDialog = {
                                                 PlayerState.currentTrack?.let { song ->
                                                     PlayerState.showAddToPlaylistSong = song
-                                                    PlayerState.fetchUserPlaylists()
                                                 }
                                                 playerMenu.dismiss()
                                             },

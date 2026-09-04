@@ -17,6 +17,7 @@ import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
@@ -61,6 +62,7 @@ internal fun rememberMediaDownloadAction(
     val allDownloaded = areAllSongsDownloaded(songIds, downloadedIds)
     return MediaDownloadAction(allDownloaded) {
         if (allDownloaded) {
+            if (item is PlaylistItem) downloadManager.stopTrackingPlaylist(item.id)
             scope.launch {
                 val removed = downloadedIds.count { audioCacheManager.removeDownload(it) }
                 Toast
@@ -73,6 +75,7 @@ internal fun rememberMediaDownloadAction(
             }
         } else {
             requireDownloadNotifications {
+                if (item is PlaylistItem) downloadManager.trackPlaylist(item.id)
                 if (onDownload != null) {
                     onDownload()
                 } else {

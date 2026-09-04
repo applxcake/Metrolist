@@ -25,7 +25,6 @@
     <string name="last_week">கடந்த வாரம்</string>
     <string name="search">தேடல்</string>
     <string name="filter_library">நூலகம்</string>
-    <string name="liked">பிடித்திருந்தது</string>
     <string name="filter_downloaded">பதிவிறக்கம்</string>
     <string name="filter_all">அனைத்தும்</string>
     <string name="filter_videos">வீடியோக்கள்</string>
@@ -56,7 +55,6 @@
     <string name="search_online">ஆன்லைனில் தேடுங்கள்</string>
     <string name="sort_by_create_date">தேதி சேர்க்கப்பட்டது</string>
     <string name="sort_by_name">பெயர்</string>
-    <string name="artist">கலைஞர்</string>
     <string name="sort_by_year">ஆண்டு</string>
     <string name="media_id">மீடியா ஐடி</string>
     <string name="mime_type">மைம் வகை</string>
@@ -167,7 +165,15 @@
     <string name="playlist_name">பிளேலிச்ட் பெயர்</string>
     <string name="scrobble_login_failed">உள்நுழைவு தோல்வியடைந்தது</string>
     <string name="equalizer">சமநிலைப்படுத்தி</string>
+    <string name="artist">கலைஞர்</string>
+    <string name="see_all">அனைவரையும் காண்க</string>
+    <string name="settings_storage_used">%1$s பயன்படுத்தப்படுகின்றன</string>
+    <string name="liked">பிடித்திருந்தது</string>
     <string name="widget_music_player">மியூசிக் பிளேயர்</string>
     <string name="ai_deepl_formality_default">இயல்புநிலை</string>
-    <string name="see_all">அனைவரையும் காண்க</string>
+    <string name="backup_restore">காப்புப்பிரதி மற்றும் மீட்டமை</string>
+    <string name="downloading">பதிவிறக்குகிறது</string>
+    <string name="remove_from_playlist">பிளேலிச்ட்டிலிருந்து அகற்று</string>
+    <string name="radio">வானொலி</string>
+    <string name="imported_playlist">இறக்குமதி செய்யப்பட்ட பிளேலிச்ட்</string>
 </resources>

@@ -21,4 +21,18 @@ object DesktopNavigation {
     fun navigate(route: Screen) {
         navigator.navigate(route)
     }
+
+    fun goBack(): Boolean {
+        val navigator = boundNavigator ?: return false
+        return performNavigationBack(navigator.canGoBack, navigator::goBack)
+    }
+}
+
+internal fun performNavigationBack(
+    canGoBack: Boolean,
+    onBack: () -> Unit,
+): Boolean {
+    if (!canGoBack) return false
+    onBack()
+    return true
 }

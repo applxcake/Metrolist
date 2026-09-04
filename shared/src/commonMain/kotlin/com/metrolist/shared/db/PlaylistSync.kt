@@ -1,0 +1,39 @@
+package com.metrolist.shared.db
+
+import com.metrolist.shared.db.entities.PlaylistEntity
+import com.metrolist.shared.model.PlaylistItem
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
+
+suspend fun MusicDatabase.syncRemotePlaylists(remotePlaylists: Iterable<PlaylistItem>) {
+    val dao = dao()
+    val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
+    remotePlaylists.forEach { item ->
+        val existing = dao.findPlaylistEntity(item.id)
+        dao.upsert(
+            existing?.copy(
+                name = item.title,
+                browseId = item.id.removePrefix("VL"),
+                thumbnailUrl = item.thumbnail,
+                remoteSongCount = item.songCount?.toIntOrNull(),
+                playEndpointParams = item.playEndpointParams,
+                radioEndpointParams = item.radioEndpointParams,
+                isEditable = item.isEditable,
+                description = item.description,
+                bookmarkedAt = existing.bookmarkedAt ?: now,
+                lastUpdateTime = now,
+            ) ?: PlaylistEntity(
+                name = item.title,
+                browseId = item.id.removePrefix("VL"),
+                thumbnailUrl = item.thumbnail,
+                remoteSongCount = item.songCount?.toIntOrNull(),
+                playEndpointParams = item.playEndpointParams,
+                radioEndpointParams = item.radioEndpointParams,
+                isEditable = item.isEditable,
+                description = item.description,
+                bookmarkedAt = now,
+            ),
+        )
+    }
+}

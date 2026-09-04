@@ -127,7 +127,7 @@ fun PlayerMenu(
     val playerConnection = LocalPlayerConnection.current
     val currentPlaybackResource by playerConnection?.currentPlaybackResource?.collectAsState() ?: remember { mutableStateOf(null) }
 
-    val editablePlaylists by database.dao().editablePlaylistsByCreateDateAsc().collectAsState(initial = emptyList())
+    val editablePlaylists = rememberEditablePlaylists(database)
 
     var showPlaylistChooser by remember { mutableStateOf(false) }
     var showPlaybackSpeed by remember { mutableStateOf(false) }

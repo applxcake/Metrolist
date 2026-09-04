@@ -24,7 +24,6 @@
     <string name="last_week">上週</string>
     <string name="search">搜尋</string>
     <string name="filter_library">媒體庫</string>
-    <string name="liked">已按讚</string>
     <string name="filter_downloaded">已下載</string>
     <string name="filter_all">全部</string>
     <string name="filter_videos">影片</string>
@@ -55,7 +54,6 @@
     <string name="search_online">線上搜尋</string>
     <string name="sort_by_create_date">新增時間</string>
     <string name="sort_by_name">名稱</string>
-    <string name="artist">藝人</string>
     <string name="sort_by_year">年份</string>
     <string name="media_id">Id</string>
     <string name="mime_type">MIME 類型</string>
@@ -161,7 +159,15 @@
     <string name="playlist_name">名稱</string>
     <string name="scrobble_login_failed">登入失敗</string>
     <string name="equalizer">等化器</string>
+    <string name="artist">藝人</string>
+    <string name="see_all">查看全部</string>
+    <string name="settings_storage_used">已使用 %1$s</string>
+    <string name="liked">已按讚</string>
     <string name="widget_music_player">音樂播放器</string>
     <string name="ai_deepl_formality_default">預設</string>
-    <string name="see_all">查看全部</string>
+    <string name="backup_restore">備份與還原</string>
+    <string name="downloading">下載中</string>
+    <string name="remove_from_playlist">從播放清單中移除</string>
+    <string name="radio">電台</string>
+    <string name="imported_playlist">已匯入的播放清單</string>
 </resources>

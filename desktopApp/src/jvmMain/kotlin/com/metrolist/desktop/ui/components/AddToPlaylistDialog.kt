@@ -5,7 +5,6 @@
 
 package com.metrolist.desktop.ui.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,11 +15,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,13 +33,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.AuthState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_to_playlist
+import com.metrolist.shared.generated.resources.already_in_playlist_name
 import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.could_not_add_to_playlist
+import com.metrolist.shared.generated.resources.error_unknown
+import com.metrolist.shared.generated.resources.no_editable_playlists
 import com.metrolist.shared.generated.resources.sign_in
 import com.metrolist.shared.generated.resources.sign_in_to_add_playlists
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
@@ -47,21 +54,19 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun AddToPlaylistDialog() {
     val song = PlayerState.showAddToPlaylistSong ?: return
+    var addErrorPlaylist by remember(song.id) { mutableStateOf<String?>(null) }
+    var addInProgress by remember(song.id) { mutableStateOf(false) }
 
-    // Always fetch playlists when dialog opens
-    LaunchedEffect(PlayerState.showAddToPlaylistSong) {
-        if (PlayerState.showAddToPlaylistSong != null) {
-            PlayerState.fetchUserPlaylists()
-        }
+    LaunchedEffect(song.id, AuthState.isSignedIn) {
+        if (AuthState.isSignedIn) PlayerState.fetchUserPlaylists(song)
     }
 
-    var addResult by remember { mutableStateOf<String?>(null) }
+    fun dismiss() {
+        PlayerState.showAddToPlaylistSong = null
+    }
 
     AlertDialog(
-        onDismissRequest = {
-            PlayerState.showAddToPlaylistSong = null
-            addResult = null
-        },
+        onDismissRequest = ::dismiss,
         title = { Text(stringResource(Res.string.add_to_playlist)) },
         text = {
             when {
@@ -79,7 +84,7 @@ fun AddToPlaylistDialog() {
                         )
                         Text(stringResource(Res.string.sign_in_to_add_playlists), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Button(onClick = {
-                            PlayerState.showAddToPlaylistSong = null
+                            dismiss()
                             UiState.showSignIn = true
                             UiState.showSwitchChannel = false
                         }) {
@@ -88,39 +93,79 @@ fun AddToPlaylistDialog() {
                     }
                 }
 
-                PlayerState.userPlaylists.isEmpty() -> {
+                PlayerState.isUserPlaylistsLoading -> {
                     Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) {
                         ContainedLoadingIndicator()
                     }
                 }
 
-                addResult != null -> {
+                PlayerState.userPlaylists.isEmpty() -> {
                     Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) {
-                        Text(addResult ?: "", color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(Res.string.no_editable_playlists))
                     }
                 }
 
                 else -> {
-                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
-                        items(PlayerState.userPlaylists) { playlist ->
-                            ListItem(
-                                headlineContent = { Text(playlist.title) },
-                                supportingContent = playlist.author?.let { { Text(it) } },
-                                leadingContent = {
-                                    if (playlist.thumbnail != null) {
-                                        AsyncImage(
-                                            url = playlist.thumbnail ?: "",
-                                            modifier = Modifier.size(40.dp),
-                                        )
-                                    }
-                                },
-                                modifier =
-                                    Modifier.clickable {
-                                        PlayerState.addToPlaylist(playlist.id, song)
-                                        addResult = "Added to \"${playlist.title}\"!"
-                                        // Optionally update playlist state here
-                                    },
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        addErrorPlaylist?.let {
+                            Text(
+                                stringResource(
+                                    Res.string.could_not_add_to_playlist,
+                                    it,
+                                    stringResource(Res.string.error_unknown),
+                                ),
+                                color = MaterialTheme.colorScheme.error,
                             )
+                        }
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            items(PlayerState.userPlaylists, key = { it.id }) { playlist ->
+                                val normalizedId = playlist.id.removePrefix("VL")
+                                val containsSong = normalizedId in PlayerState.userPlaylistMembership
+                                Surface(
+                                    onClick = {
+                                        addErrorPlaylist = null
+                                        addInProgress = true
+                                        PlayerState.addToPlaylist(playlist.id, song) { result ->
+                                            addInProgress = false
+                                            result.fold(
+                                                onSuccess = { dismiss() },
+                                                onFailure = { addErrorPlaylist = playlist.title },
+                                            )
+                                        }
+                                    },
+                                    enabled = !containsSong && !addInProgress,
+                                    shape = RoundedCornerShape(12.dp),
+                                    color =
+                                        if (containsSong) {
+                                            MaterialTheme.colorScheme.secondaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainer
+                                        },
+                                ) {
+                                    ListItem(
+                                        headlineContent = { Text(playlist.title) },
+                                        supportingContent =
+                                            if (containsSong) {
+                                                { Text(stringResource(Res.string.already_in_playlist_name, playlist.title)) }
+                                            } else {
+                                                playlist.author?.let { author -> { Text(author) } }
+                                            },
+                                        leadingContent =
+                                            playlist.thumbnail?.let { thumbnail ->
+                                                {
+                                                    AsyncImage(
+                                                        url = thumbnail,
+                                                        modifier = Modifier.size(40.dp),
+                                                    )
+                                                }
+                                            },
+                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -128,10 +173,7 @@ fun AddToPlaylistDialog() {
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = {
-                PlayerState.showAddToPlaylistSong = null
-                addResult = null
-            }) {
+            TextButton(onClick = ::dismiss) {
                 Text(stringResource(Res.string.cancel))
             }
         },

@@ -126,11 +126,13 @@ import org.jetbrains.compose.resources.stringResource
 fun ArtistScreen(
     artist: ArtistItem?,
     sections: Map<String, List<YTItem>>,
+    sectionBrowseIds: Map<String, Pair<String?, String?>> = emptyMap(),
     isLoading: Boolean,
     errorMessage: String?,
     onRefresh: () -> Unit,
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: (YTItem) -> Unit,
+    onSectionClick: ((String, String?, String) -> Unit)? = null,
     onPlayItem: ((YTItem) -> Unit)? = null,
     isSongLiked: ((String) -> Boolean)? = null,
     onLikeSong: ((SongItem) -> Unit)? = null,
@@ -167,8 +169,10 @@ fun ArtistScreen(
             ArtistScreenContent(
                 artist = loadedArtist,
                 sections = sections,
+                sectionBrowseIds = sectionBrowseIds,
                 onItemClick = onItemClick,
                 onItemLongClick = onItemLongClick,
+                onSectionClick = onSectionClick,
                 onPlayItem = onPlayItem,
                 isSongLiked = isSongLiked,
                 onLikeSong = onLikeSong,
@@ -258,8 +262,10 @@ private fun ArtistScreenLayout(
 private fun ArtistScreenContent(
     artist: ArtistItem,
     sections: Map<String, List<YTItem>>,
+    sectionBrowseIds: Map<String, Pair<String?, String?>>,
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: (YTItem) -> Unit,
+    onSectionClick: ((String, String?, String) -> Unit)?,
     onPlayItem: ((YTItem) -> Unit)? = null,
     isSongLiked: ((String) -> Boolean)? = null,
     onLikeSong: ((SongItem) -> Unit)? = null,
@@ -327,8 +333,10 @@ private fun ArtistScreenContent(
 
             renderArtistSections(
                 sections = sections,
+                sectionBrowseIds = sectionBrowseIds,
                 onItemClick = onItemClick,
                 onItemLongClick = onItemLongClick,
+                onSectionClick = onSectionClick,
                 onPlayItem = onPlayItem,
                 isSongLiked = isSongLiked,
                 onLikeSong = onLikeSong,
@@ -353,8 +361,10 @@ private fun ArtistScreenContent(
 
 private fun LazyListScope.renderArtistSections(
     sections: Map<String, List<YTItem>>,
+    sectionBrowseIds: Map<String, Pair<String?, String?>>,
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: (YTItem) -> Unit,
+    onSectionClick: ((String, String?, String) -> Unit)?,
     onPlayItem: ((YTItem) -> Unit)?,
     isSongLiked: ((String) -> Boolean)? = null,
     onLikeSong: ((SongItem) -> Unit)? = null,
@@ -363,12 +373,21 @@ private fun LazyListScope.renderArtistSections(
 ) {
     sections.forEach { (title, items) ->
         if (items.isNotEmpty() && title != "header") {
+            val browseTarget = sectionBrowseIds[title]
+            val browseId = browseTarget?.first
             item(key = "section_$title") {
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Column(modifier = Modifier.widthIn(max = 1400.dp).fillMaxWidth().padding(vertical = 16.dp)) {
                         SectionTitle(
                             title = title,
                             modifier = Modifier.padding(horizontal = if (isWide) 24.dp else 16.dp),
+                            seeAllLabel = stringResource(Res.string.see_all),
+                            onClick =
+                                if (browseId != null && onSectionClick != null) {
+                                    { onSectionClick(browseId, browseTarget.second, title) }
+                                } else {
+                                    null
+                                },
                             isWide = isWide || isMedium,
                         )
                         Spacer(Modifier.height(16.dp))

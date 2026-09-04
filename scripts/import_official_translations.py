@@ -33,6 +33,7 @@ RENAMED_RESOURCES = {
     "left": "lyrics_text_position_left",
     "center": "lyrics_text_position_center",
     "right": "lyrics_text_position_right",
+    "size_used": "settings_storage_used",
     "default_": "ai_deepl_formality_default",
     "misc": "appearance_misc",
     "default_open_tab": "appearance_default_open_tab",
@@ -41,17 +42,13 @@ RENAMED_RESOURCES = {
     "system_default": "app_font_system",
     "player_and_audio": "player_settings_title",
     "privacy": "privacy_settings_title",
-    "backup_restore": "backup_restore_title",
-    "about_artist": "about",
-    "discord_details": "details",
-    "discord_status_connected": "listen_together_connected",
     "filter_albums": "albums",
     "filter_artists": "artists",
     "filter_liked": "liked",
-    "listen_together_connecting": "scrobble_connecting",
-    "offline": "filter_downloaded",
     "sort_by_artist": "artist",
 }
+
+INDEXED_FORMAT_RENAMES = {"size_used"}
 
 
 def resource_map(path: Path) -> tuple[ElementTree.Element, dict[str, ElementTree.Element]]:
@@ -134,7 +131,12 @@ def validate_renames(
     target: dict[str, ElementTree.Element],
 ) -> None:
     for source_name, target_name in RENAMED_RESOURCES.items():
-        if signature(source[source_name]) != signature(target[target_name]):
+        signatures_match = signature(source[source_name]) == signature(target[target_name])
+        indexed_format_matches = (
+            source_name in INDEXED_FORMAT_RENAMES
+            and text(source[source_name]).replace("%s", "%1$s") == text(target[target_name])
+        )
+        if not signatures_match and not indexed_format_matches:
             raise ValueError(
                 f"Resource rename {source_name!r} -> {target_name!r} no longer has matching content"
             )
@@ -155,7 +157,10 @@ def render_locale(
             translated_by_target[name] = locale_resources[name]
     for source_name, target_name in RENAMED_RESOURCES.items():
         if source_name in locale_resources and target_name not in translated_by_target:
-            translated_by_target[target_name] = locale_resources[source_name]
+            translated = copy.deepcopy(locale_resources[source_name])
+            if source_name in INDEXED_FORMAT_RENAMES:
+                translated.text = (translated.text or "").replace("%s", "%1$s")
+            translated_by_target[target_name] = translated
 
     output_root = ElementTree.Element("resources")
     for target_element in target_root:

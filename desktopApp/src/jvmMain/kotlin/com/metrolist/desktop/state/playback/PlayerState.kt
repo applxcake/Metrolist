@@ -150,9 +150,28 @@ internal fun directPlaybackQueue(
     isBlocked: (SongItem) -> Boolean,
 ): List<SongItem> =
     listOf(target) +
-        radioSongs
-            .filterNot { it.id == target.id || isBlocked(it) }
+        varyRadioRecommendations(
+            radioSongs
+                .filterNot { it.id == target.id || isBlocked(it) }
+                .distinctBy(SongItem::id),
+        )
+
+internal fun selectFreshRecommendations(
+    songs: List<SongItem>,
+    excludedIds: Set<String>,
+    previousIds: Set<String>,
+    limit: Int,
+    isBlocked: (SongItem) -> Boolean,
+): List<SongItem> {
+    val eligible =
+        songs
+            .asSequence()
+            .filter { it.id.isNotBlank() && it.id !in excludedIds }
+            .filterNot(isBlocked)
             .distinctBy(SongItem::id)
+            .toList()
+    return (eligible.filterNot { it.id in previousIds } + eligible.filter { it.id in previousIds }).take(limit)
+}
 
 internal data class RetainedArtworkUrls(
     val appleMusicArtworkUrl: String?,
@@ -814,6 +833,7 @@ object PlayerState {
     internal val queuedSongIds = linkedSetOf<String>()
     private val recommendationLoadMutex = Mutex()
     private var recommendationPrefetchJob: Job? = null
+    private var recentRecommendationIds = emptySet<String>()
 
     var swapPlayerControls by Settings.shared::swapPlayerControls
     var animatedGradient by Settings.shared::animatedGradient
@@ -824,6 +844,8 @@ object PlayerState {
     // Liked songs
     var likedSongs by mutableStateOf<List<SongItem>>(emptyList())
     var userPlaylists by mutableStateOf<List<PlaylistItem>>(emptyList())
+    var userPlaylistMembership by mutableStateOf<Set<String>>(emptySet())
+    var isUserPlaylistsLoading by mutableStateOf(false)
     var showAddToPlaylistSong by mutableStateOf<SongItem?>(null)
 
     internal val scrobbleManager = ScrobbleManager(scope)
@@ -2660,13 +2682,14 @@ object PlayerState {
             try {
                 val radioSongs = GlobalYouTubeRepository.instance.startRadio(seedSong.id)
                 val candidates =
-                    varyRadioRecommendations(radioSongs)
-                        .asSequence()
-                        .filter { it.id.isNotBlank() }
-                        .filterNot { isSongQueued(it.id) || isSongBlocked(it) }
-                        .distinctBy { it.id }
-                        .take(candidateLimit)
-                        .toList()
+                    selectFreshRecommendations(
+                        songs = varyRadioRecommendations(radioSongs),
+                        excludedIds = queuedSongIds,
+                        previousIds = recentRecommendationIds,
+                        limit = candidateLimit,
+                        isBlocked = ::isSongBlocked,
+                    )
+                recentRecommendationIds = candidates.mapTo(mutableSetOf(), SongItem::id)
 
                 recommendationPool = candidates
                 recommendationCursor = 0
@@ -2693,6 +2716,8 @@ object PlayerState {
                         onTrackPlaybackStarted(firstRecommended, resource, playbackTransitionGeneration)
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val action = if (playImmediately) "load" else "prefetch"
                 Logger.w("PlayerState", "Failed to $action recommendations (${e::class.simpleName})")
@@ -2885,7 +2910,11 @@ object PlayerState {
         playbackTransitionJob =
             scope.launch {
                 val radioSongs = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.startRadio(song.id) }
-                val filteredSongs = BlockedContent.filterSongs((listOf(song) + radioSongs).distinctBy { it.id })
+                val filteredSongs =
+                    BlockedContent
+                        .filterSongs(
+                            listOf(song) + varyRadioRecommendations(radioSongs.filterNot { it.id == song.id }),
+                        ).distinctBy { it.id }
                 if (filteredSongs.isNotEmpty() && isCurrentPlaybackTransition(generation)) {
                     val seedIndex = filteredSongs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
                     val seed = filteredSongs[seedIndex]
@@ -2961,18 +2990,37 @@ object PlayerState {
             }
     }
 
-    fun fetchUserPlaylists() {
+    fun fetchUserPlaylists(song: SongItem) {
+        isUserPlaylistsLoading = true
+        userPlaylistMembership = emptySet()
         scope.launch {
-            userPlaylists = GlobalYouTubeRepository.instance.getUserPlaylists()
+            val playlists = GlobalYouTubeRepository.instance.getUserPlaylists().filter(PlaylistItem::isEditable)
+            val membership =
+                playlists
+                    .filter { playlist ->
+                        try {
+                            GlobalYouTubeRepository.instance.playlistContainsSong(playlist.id, song.id)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            false
+                        }
+                    }.mapTo(mutableSetOf()) { it.id.removePrefix("VL") }
+            if (showAddToPlaylistSong?.id == song.id) {
+                userPlaylists = playlists
+                userPlaylistMembership = membership
+                isUserPlaylistsLoading = false
+            }
         }
     }
 
     fun addToPlaylist(
         playlistId: String,
         song: SongItem,
+        onResult: (Result<Unit>) -> Unit,
     ) {
         scope.launch {
-            GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id)
+            onResult(GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id))
         }
     }
 

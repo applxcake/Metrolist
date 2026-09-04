@@ -1117,7 +1117,6 @@ fun StandardBottomPlayer(
                                     playerMenu.dismiss()
                                     PlayerState.currentTrack?.let { song ->
                                         PlayerState.showAddToPlaylistSong = song
-                                        PlayerState.fetchUserPlaylists()
                                     }
                                 },
                                 onShowDetailsDialog = {
@@ -1251,7 +1250,6 @@ fun StandardBottomPlayer(
                                             playerMenu.dismiss()
                                             PlayerState.currentTrack?.let { song ->
                                                 PlayerState.showAddToPlaylistSong = song
-                                                PlayerState.fetchUserPlaylists()
                                             }
                                         },
                                         onShowDetailsDialog = {

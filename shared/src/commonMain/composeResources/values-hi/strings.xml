@@ -25,7 +25,6 @@
     <string name="last_week">पिछले हफ्ते</string>
     <string name="search">खोजें</string>
     <string name="filter_library">संग्रह</string>
-    <string name="liked">पसंद किए गए</string>
     <string name="filter_downloaded">डाउनलोड किए गए</string>
     <string name="filter_all">सब</string>
     <string name="filter_videos">वीडिओ</string>
@@ -56,7 +55,6 @@
     <string name="search_online">ऑनलाइन खोजें</string>
     <string name="sort_by_create_date">जुडने की तारीख</string>
     <string name="sort_by_name">नाम</string>
-    <string name="artist">कलाकार</string>
     <string name="sort_by_year">वर्ष</string>
     <string name="media_id">मीडिया आइडी</string>
     <string name="mime_type">एम आइ एम ई का प्रकार</string>
@@ -124,7 +122,12 @@
     <string name="import_playlist">चाल सूची आयात करें</string>
     <string name="playlist_name">चाल सूची का नाम</string>
     <string name="scrobble_login_failed">लॉगिन असफल रहा</string>
+    <string name="artist">कलाकार</string>
+    <string name="see_all">सभी देखें</string>
+    <string name="liked">पसंद किए गए</string>
     <string name="widget_music_player">संगीत प्लेयर</string>
     <string name="ai_deepl_formality_default">डिफॉल्ट</string>
-    <string name="see_all">सभी देखें</string>
+    <string name="downloading">डाउनलोड हो रहा</string>
+    <string name="remove_from_playlist">चाल सूची से हटायें</string>
+    <string name="radio">आकाशवाणी</string>
 </resources>

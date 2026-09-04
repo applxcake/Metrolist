@@ -27,7 +27,6 @@
     <string name="last_week">Prejšnji teden</string>
     <string name="search">Išči</string>
     <string name="filter_library">Knjižnica</string>
-    <string name="liked">Všečkano</string>
     <string name="filter_downloaded">Preneseno</string>
     <string name="filter_all">Vse</string>
     <string name="filter_videos">Videi</string>
@@ -58,7 +57,6 @@
     <string name="search_online">Išči na spletu</string>
     <string name="sort_by_create_date">Datum dodajanja</string>
     <string name="sort_by_name">Ime</string>
-    <string name="artist">Izvajalec</string>
     <string name="sort_by_year">Leto</string>
     <string name="media_id">ID medija</string>
     <string name="mime_type">Vrsta MIME</string>
@@ -80,5 +78,10 @@
     <string name="error_playlist_name_empty">Ime seznama predvajanja ne sme biti prazno</string>
     <string name="import_playlist">Uvozi seznam predvajanja</string>
     <string name="playlist_name">Ime seznama predvajanja</string>
+    <string name="artist">Izvajalec</string>
     <string name="see_all">Poglej vse</string>
+    <string name="liked">Všečkano</string>
+    <string name="downloading">Prenašanje</string>
+    <string name="remove_from_playlist">Odstrani iz seznama predvajanja</string>
+    <string name="radio">Radio</string>
 </resources>

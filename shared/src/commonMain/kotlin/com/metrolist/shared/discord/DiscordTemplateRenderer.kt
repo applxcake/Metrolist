@@ -15,18 +15,26 @@ object DiscordTemplateRenderer {
         val albumUrl = if (albumId.isNotEmpty()) "https://music.youtube.com/playlist?list=$albumId" else songUrl
         return template
             .replace("{song.name}", title)
+            .replace("{song_name}", title)
             .replace("{song.url}", songUrl)
             .replace("{artist.name}", artist)
+            .replace("{artist_name}", artist)
             .replace("{artist.url}", artistUrl)
             .replace("{album.name}", album ?: DiscordDefaults.UNKNOWN_ALBUM)
+            .replace("{album_name}", album ?: DiscordDefaults.UNKNOWN_ALBUM)
             .replace("{album.url}", albumUrl)
+            .replace("{video_id}", songId)
     }
 
     val PLACEHOLDERS =
         listOf(
             "{song.name}",
+            "{song_name}",
             "{artist.name}",
+            "{artist_name}",
             "{album.name}",
+            "{album_name}",
+            "{video_id}",
             "{song.url}",
             "{artist.url}",
             "{album.url}",

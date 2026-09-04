@@ -21,7 +21,6 @@
     <string name="last_week">Nakaraang linggo</string>
     <string name="search">Maghanap</string>
     <string name="filter_library">Aklatan</string>
-    <string name="liked">Na-like</string>
     <string name="filter_downloaded">Na-download</string>
     <string name="filter_all">Lahat</string>
     <string name="filter_videos">Mga video</string>
@@ -52,7 +51,6 @@
     <string name="search_online">Maghanap online</string>
     <string name="sort_by_create_date">Idinagdag ang petsa</string>
     <string name="sort_by_name">Pangalan</string>
-    <string name="artist">Artista</string>
     <string name="sort_by_year">Taon</string>
     <string name="media_id">Media id</string>
     <string name="mime_type">Uri ng MIME</string>
@@ -163,7 +161,15 @@
     <string name="playlist_name">Pangalan ng playlist</string>
     <string name="scrobble_login_failed">Nabigong mag-login</string>
     <string name="equalizer">Pangbalanse</string>
+    <string name="artist">Artista</string>
+    <string name="see_all">Tingnan ang lahat</string>
+    <string name="settings_storage_used">%1$s ginamit</string>
+    <string name="liked">Na-like</string>
     <string name="widget_music_player">Manlalaro ng Kanta</string>
     <string name="ai_deepl_formality_default">Default</string>
-    <string name="see_all">Tingnan ang lahat</string>
+    <string name="backup_restore">I-backup at ibalik</string>
+    <string name="downloading">Nagda-download</string>
+    <string name="remove_from_playlist">Alisin mula sa playlist</string>
+    <string name="radio">Radyo</string>
+    <string name="imported_playlist">Na-import na playlist</string>
 </resources>

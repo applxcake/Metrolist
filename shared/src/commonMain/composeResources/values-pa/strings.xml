@@ -25,7 +25,6 @@
     <string name="last_week">ਪਿਛਲੇ ਹਫ਼ਤੇ</string>
     <string name="search">ਖੋਜੋ</string>
     <string name="filter_library">ਲਾਇਬ੍ਰੇਰੀ</string>
-    <string name="liked">ਪਸੰਦ ਕੀਤੇ</string>
     <string name="filter_downloaded">ਡਾਊਨਲੋਡ ਕੀਤੇ</string>
     <string name="filter_all">ਸਾਰੇ</string>
     <string name="filter_videos">ਵੀਡੀਓ</string>
@@ -55,7 +54,6 @@
     <string name="search_online">ਆਨਲਾਈਨ ਖੋਜ ਕਰੋ</string>
     <string name="sort_by_create_date">ਮਿਤੀ</string>
     <string name="sort_by_name">ਨਾਮ</string>
-    <string name="artist">ਕਲਾਕਾਰ</string>
     <string name="sort_by_year">ਸਾਲ</string>
     <string name="media_id">ਮੀਡੀਆ ਆਈਡੀ</string>
     <string name="mime_type">ਮਾਈਮ ਪ੍ਰਕਾਰ</string>
@@ -66,7 +64,7 @@
     <string name="volume">ਆਵਾਜ਼</string>
     <string name="file_size">ਫਾਈਲ ਆਕਾਰ</string>
     <string name="unknown">ਅਗਿਆਤ</string>
-    <string name="copied">ਕਲਿੱਪਬੋਰਡ ’ਤੇ ਕਾਪੀ ਕੀਤਾ ਗਿਆ</string>
+    <string name="copied">ਕਲਿੱਪਬੋਰਡ \'ਤੇ ਕਾਪੀ ਕੀਤਾ ਗਿਆ</string>
     <string name="edit_lyrics">ਬੋਲਾਂ ਨੂੰ ਸੰਪਾਦਿਤ ਕਰੋ</string>
     <string name="search_lyrics">ਬੋਲ ਖੋਜੋ</string>
     <string name="edit_song">ਗੀਤ ਸੰਪਾਦਿਤ ਕਰੋ</string>
@@ -147,6 +145,13 @@
     <string name="import_playlist">ਪਲੇਲਿਸਟ ਅਯਾਤ ਕਰੋ</string>
     <string name="playlist_name">ਪਲੇਲਿਸਟ ਦਾ ਨਾਮ</string>
     <string name="equalizer">ਈਕੋਲਾਈਜ਼ਰ</string>
-    <string name="widget_music_player">ਸੰਗੀਤ ਪਲੇਅਰ</string>
+    <string name="artist">ਕਲਾਕਾਰ</string>
     <string name="see_all">ਸਾਰੇ ਦੇਖੋ</string>
+    <string name="settings_storage_used">%1$s ਵਰਤਿਆ ਗਿਆ</string>
+    <string name="liked">ਪਸੰਦ ਕੀਤੇ</string>
+    <string name="widget_music_player">ਸੰਗੀਤ ਪਲੇਅਰ</string>
+    <string name="backup_restore">ਬੈਕਅੱਪ ਅਤੇ ਰੀਸਟੋਰ</string>
+    <string name="downloading">ਡਾਊਨਲੋਡ ਹੋ ਰਿਹਾ</string>
+    <string name="radio">ਰੇਡੀਓ</string>
+    <string name="imported_playlist">ਇੰਪੋਰਟ ਕੀਤੀ ਪਲੇਲਿਸਟ</string>
 </resources>

@@ -24,7 +24,6 @@
     <string name="last_week">先週</string>
     <string name="search">検索</string>
     <string name="filter_library">ライブラリ</string>
-    <string name="liked">高評価済み</string>
     <string name="filter_downloaded">ダウンロード済み</string>
     <string name="filter_all">すべて</string>
     <string name="filter_videos">動画</string>
@@ -55,7 +54,6 @@
     <string name="search_online">オンラインで検索</string>
     <string name="sort_by_create_date">追加日時</string>
     <string name="sort_by_name">曲名</string>
-    <string name="artist">アーティスト</string>
     <string name="sort_by_year">リリース年</string>
     <string name="media_id">メディアID</string>
     <string name="mime_type">MIMEタイプ</string>
@@ -161,7 +159,15 @@
     <string name="playlist_name">プレイリストの名前</string>
     <string name="scrobble_login_failed">ログインに失敗しました</string>
     <string name="equalizer">イコライザー</string>
+    <string name="artist">アーティスト</string>
+    <string name="see_all">すべて表示</string>
+    <string name="settings_storage_used">%1$s使用中</string>
+    <string name="liked">高評価済み</string>
     <string name="widget_music_player">音楽プレーヤー</string>
     <string name="ai_deepl_formality_default">標準</string>
-    <string name="see_all">すべて表示</string>
+    <string name="backup_restore">バックアップと復元</string>
+    <string name="downloading">ダウンロード中</string>
+    <string name="remove_from_playlist">プレイリストから削除</string>
+    <string name="radio">ラジオ</string>
+    <string name="imported_playlist">インポートしたプレイリスト</string>
 </resources>

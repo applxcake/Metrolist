@@ -25,7 +25,6 @@
     <string name="last_week">Eelmisel nädalal</string>
     <string name="search">Otsi</string>
     <string name="filter_library">Muusikakogu</string>
-    <string name="liked">Meeldivaks märgitud</string>
     <string name="filter_downloaded">Allalaaditud</string>
     <string name="filter_all">Kõik</string>
     <string name="filter_videos">Videod</string>
@@ -56,7 +55,6 @@
     <string name="search_online">Otsi veebist</string>
     <string name="sort_by_create_date">Lisamise kuupäev</string>
     <string name="sort_by_name">Nime alusel</string>
-    <string name="artist">Esitaja järgi</string>
     <string name="sort_by_year">Aasta järgi</string>
     <string name="media_id">Meedia tunnus</string>
     <string name="mime_type">Meedia tüüp</string>
@@ -167,7 +165,15 @@
     <string name="playlist_name">Esitusloendi nimi</string>
     <string name="scrobble_login_failed">Sisselogimine ei õnnestunud</string>
     <string name="equalizer">Ekvalaiser</string>
+    <string name="artist">Esitaja järgi</string>
+    <string name="see_all">Vaata kõiki</string>
+    <string name="settings_storage_used">%1$s kasutusel</string>
+    <string name="liked">Meeldivaks märgitud</string>
     <string name="widget_music_player">Muusikamängija</string>
     <string name="ai_deepl_formality_default">Vaikimisi</string>
-    <string name="see_all">Vaata kõiki</string>
+    <string name="backup_restore">Varukoopia ja taastamine</string>
+    <string name="downloading">Laadime alla</string>
+    <string name="remove_from_playlist">Eemalda esitusloendist</string>
+    <string name="radio">Raadio</string>
+    <string name="imported_playlist">Imporditud esitusloend</string>
 </resources>

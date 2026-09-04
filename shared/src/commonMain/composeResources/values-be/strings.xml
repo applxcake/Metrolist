@@ -49,7 +49,6 @@
     <string name="search_online">Шукаць у сетцы</string>
     <string name="sort_by_create_date">Нядаўна дададзена</string>
     <string name="sort_by_name">Назва</string>
-    <string name="artist">Выканаўца</string>
     <string name="sort_by_year">Год</string>
     <string name="media_id">Iдэнтыфікатар медыя</string>
     <string name="mime_type">Тып MIME</string>
@@ -151,6 +150,12 @@
     <string name="import_playlist">Імпартаваць плей-ліст</string>
     <string name="playlist_name">Назва плей-ліста</string>
     <string name="equalizer">Эквалайзер</string>
-    <string name="widget_music_player">Музычны прайгравальнік</string>
+    <string name="artist">Выканаўца</string>
     <string name="see_all">Праглядзе ўсе</string>
+    <string name="settings_storage_used">%1$s выкарыстоўваецца</string>
+    <string name="widget_music_player">Музычны прайгравальнік</string>
+    <string name="backup_restore">Рэзервовае капіраванне ды аднеўленне</string>
+    <string name="downloading">Спампоўка</string>
+    <string name="radio">Радыё</string>
+    <string name="imported_playlist">Імпартаваны плей-ліст</string>
 </resources>

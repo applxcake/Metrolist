@@ -26,7 +26,6 @@
     <string name="last_week">Prošle nedelje</string>
     <string name="search">Pretraži</string>
     <string name="filter_library">Biblioteka</string>
-    <string name="liked">Sviđa mi se</string>
     <string name="filter_downloaded">Preuzeto</string>
     <string name="filter_all">Sve</string>
     <string name="filter_videos">Videi</string>
@@ -57,7 +56,6 @@
     <string name="search_online">Pretraži preko mreže</string>
     <string name="sort_by_create_date">Datum dodavanja</string>
     <string name="sort_by_name">Ime</string>
-    <string name="artist">Umetnik</string>
     <string name="sort_by_year">Godina</string>
     <string name="media_id">Id medija</string>
     <string name="mime_type">MIME tip</string>
@@ -173,7 +171,15 @@
     <string name="playlist_name">Ime plejliste</string>
     <string name="scrobble_login_failed">Neuspešna prijava</string>
     <string name="equalizer">Ekvalizator</string>
+    <string name="artist">Umetnik</string>
+    <string name="see_all">Prikaži sve</string>
+    <string name="settings_storage_used">%1$s korišteno</string>
+    <string name="liked">Sviđa mi se</string>
     <string name="widget_music_player">Muzički Plejer</string>
     <string name="ai_deepl_formality_default">Podrazumevano</string>
-    <string name="see_all">Prikaži sve</string>
+    <string name="backup_restore">Rezervne kopije i vraćanje</string>
+    <string name="downloading">Preuzima se</string>
+    <string name="remove_from_playlist">Ukloni iz plejliste</string>
+    <string name="radio">Radio</string>
+    <string name="imported_playlist">Plejlista je uvezena</string>
 </resources>

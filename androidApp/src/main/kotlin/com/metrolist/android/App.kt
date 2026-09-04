@@ -243,6 +243,7 @@ class App :
 
     private fun startDatabaseDependentServices() {
         get<CoroutineScope>().launch { get<AudioCacheManager>().reconcileStorage() }
+        get<CoroutineScope>().launch { get<SongDownloadManager>().syncTrackedPlaylists() }
         get<CoroutineScope>().launch {
             SongLikeState.newLikes.collect { song ->
                 if (Settings.shared.autoDownloadOnLike) get<SongDownloadManager>().download(song)

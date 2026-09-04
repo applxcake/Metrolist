@@ -68,7 +68,7 @@ fun SongMenu(
     val database: MusicDatabase = koinInject()
     val downloadAction = rememberMediaDownloadAction(song, onDownload)
     val speedDialToggle = rememberSpeedDialToggle(song)
-    val editablePlaylists by database.dao().editablePlaylistsByCreateDateAsc().collectAsState(initial = emptyList())
+    val editablePlaylists = rememberEditablePlaylists(database)
     val listenTogetherManager = LocalListenTogetherManager.current
     val listenTogetherRole by listenTogetherManager?.role?.collectAsState()
         ?: remember { mutableStateOf(ListenTogetherRoomRole.NONE) }

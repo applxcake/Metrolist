@@ -60,6 +60,7 @@ val DevtoolsBenchmarkClientsKey = stringPreferencesKey("devtoolsBenchmarkClients
 val PlaybackClientHealthJsonKey = stringPreferencesKey("playbackClientHealthJson")
 val QueuedYouTubeHistoryJsonKey = stringPreferencesKey("queuedYouTubeHistoryJson")
 val DownloadQueueJsonKey = stringPreferencesKey("downloadQueueJson")
+val KeepDownloadedPlaylistsJsonKey = stringPreferencesKey("keepDownloadedPlaylistsJson")
 val LastLibraryRefreshEpochKey = longPreferencesKey("lastLibraryRefreshEpoch")
 val LastLibraryRefreshAccountKey = stringPreferencesKey("lastLibraryRefreshAccount")
 val LastRemoteLibraryItemKeysJsonKey = stringPreferencesKey("lastRemoteLibraryItemKeysJson")

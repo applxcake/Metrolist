@@ -1,6 +1,7 @@
 package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.shared.model.PlaylistItem
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -12,9 +13,20 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PlaylistBrowseIdTest {
+    @Test
+    fun userPlaylistFilterExcludesSystemCollections() {
+        fun playlist(id: String) = PlaylistItem(id = id, title = id, thumbnail = null)
+
+        assertTrue(playlist("VLPL_user").isUserPlaylist())
+        listOf("LM", "VLLM", "RDPN", "VLRDPN", "SE", "VLSE").forEach {
+            assertFalse(playlist(it).isUserPlaylist())
+        }
+    }
+
     @Test
     fun failedBrowseDoesNotCreateGenericPlaylist() =
         runBlocking {

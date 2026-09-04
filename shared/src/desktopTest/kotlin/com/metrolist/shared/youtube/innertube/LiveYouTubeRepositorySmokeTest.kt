@@ -26,6 +26,8 @@ class LiveYouTubeRepositorySmokeTest {
                 var song: SongItem? = null
                 var artist: ArtistItem? = null
                 var album: AlbumItem? = null
+                var userPlaylistId: String? = null
+                var userPlaylistSongId: String? = null
 
                 suspend fun check(
                     name: String,
@@ -102,6 +104,33 @@ class LiveYouTubeRepositorySmokeTest {
                     album != null
                 }
                 check("artistPage") { artist?.id?.let { repository.getArtist(it).sections.isNotEmpty() } == true }
+                check("userPlaylists") {
+                    for (playlist in repository.getUserPlaylists()) {
+                        val firstSongId =
+                            repository
+                                .getPlaylist(playlist.id)
+                                .values
+                                .flatten()
+                                .filterIsInstance<SongItem>()
+                                .firstOrNull()
+                                ?.id
+                                ?: continue
+                        userPlaylistId = playlist.id
+                        userPlaylistSongId = firstSongId
+                        break
+                    }
+                    true
+                }
+                val playlistId = userPlaylistId
+                val playlistSongId = userPlaylistSongId
+                if (playlistId != null && playlistSongId != null) {
+                    check("playlistMembership") {
+                        repository.playlistContainsSong(
+                            playlistId = playlistId,
+                            videoId = playlistSongId,
+                        )
+                    }
+                }
                 check("albumPage") { album?.id?.let { repository.getAlbum(it)?.songs?.isNotEmpty() } == true }
                 check(
                     "songPlayerInfo",

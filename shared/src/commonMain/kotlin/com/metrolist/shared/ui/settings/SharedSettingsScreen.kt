@@ -1434,7 +1434,7 @@ fun rememberMetrolistSettingsRegistry(
         icon = MetrolistIcons.Outlined.PlayArrow,
         tone = SettingsTone.ROSE,
     ) {
-        group("audio", stringResource(Res.string.player_settings_category)) {
+        group("audio", stringResource(Res.string.general)) {
             choice(
                 id = "audioQuality",
                 title = stringResource(Res.string.audio_quality),
@@ -1580,7 +1580,6 @@ fun rememberMetrolistSettingsRegistry(
             switch(
                 id = "autoDownloadOnLike",
                 title = stringResource(Res.string.auto_download_on_like),
-                description = stringResource(Res.string.auto_download_on_like_desc),
                 checked = settings.autoDownloadOnLike,
             ) { enabled ->
                 if (host.platform == SettingsPlatform.ANDROID) {

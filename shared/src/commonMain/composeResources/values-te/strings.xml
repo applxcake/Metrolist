@@ -25,7 +25,6 @@
     <string name="last_week">ముందు వారం</string>
     <string name="search">వెతుకు</string>
     <string name="filter_library">లైబ్రరీ</string>
-    <string name="liked">నచ్చినవి</string>
     <string name="filter_downloaded">డౌన్‌లోడ్ చేయబడింది</string>
     <string name="filter_all">అన్ని</string>
     <string name="filter_videos">వీడియో</string>
@@ -56,7 +55,6 @@
     <string name="search_online">ఆన్‌లైన్‌లో శోధించండి</string>
     <string name="sort_by_create_date">జోడించిన తేదీ</string>
     <string name="sort_by_name">పేరు</string>
-    <string name="artist">కళాకారుడు</string>
     <string name="sort_by_year">సంవత్సరం</string>
     <string name="media_id">మీడియా ఐడి</string>
     <string name="mime_type">మైమ్ రకం</string>
@@ -167,7 +165,15 @@
     <string name="playlist_name">ప్లేలిస్ట్ను పేరు</string>
     <string name="scrobble_login_failed">లాగిన్ విఫలమైంది</string>
     <string name="equalizer">సమానంగా</string>
+    <string name="artist">కళాకారుడు</string>
+    <string name="see_all">అన్నింటిని చూడండి</string>
+    <string name="settings_storage_used">%1$s ఉపయోగించబడింది</string>
+    <string name="liked">నచ్చినవి</string>
     <string name="widget_music_player">సంగీత ప్లేయర్</string>
     <string name="ai_deepl_formality_default">మముల్గా</string>
-    <string name="see_all">అన్నింటిని చూడండి</string>
+    <string name="backup_restore">బ్యాకప్ మరియు పునరుద్ధరణ</string>
+    <string name="downloading">డౌన్‌లోడ్ అవుతోంది</string>
+    <string name="remove_from_playlist">ప్లేలిస్ట్ నుండి తీసివేయండి</string>
+    <string name="radio">ఆకాశవాణి</string>
+    <string name="imported_playlist">ప్లేజాబితా దిగుమతి చేయబడింది</string>
 </resources>
