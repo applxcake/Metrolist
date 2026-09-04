@@ -8,7 +8,6 @@ package com.metrolist.desktop.update
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.update_not_published_stable
-import org.jetbrains.compose.resources.getString
 import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.WinReg
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +17,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.jetbrains.compose.resources.getString
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption

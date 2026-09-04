@@ -227,7 +227,14 @@ private fun DesktopNavigationScaffold(
                     ) {
                         Icon(
                             imageVector = if (LibraryState.isEditingSidebar) MetrolistIcons.Default.Check else MetrolistIcons.Default.Edit,
-                            contentDescription = if (LibraryState.isEditingSidebar) stringResource(Res.string.done) else stringResource(Res.string.edit_sidebar),
+                            contentDescription =
+                                if (LibraryState.isEditingSidebar) {
+                                    stringResource(
+                                        Res.string.done,
+                                    )
+                                } else {
+                                    stringResource(Res.string.edit_sidebar)
+                                },
                             tint = if (LibraryState.isEditingSidebar) colorScheme.primary else colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),
                         )
