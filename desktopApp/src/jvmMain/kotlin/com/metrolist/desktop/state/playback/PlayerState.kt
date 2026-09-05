@@ -974,6 +974,19 @@ object PlayerState {
                 }
         }
 
+        scope.launch {
+            snapshotFlow {
+                val song = currentTrack
+                val isVideoContext =
+                    song != null &&
+                        (song.isVideoSong || isVideoActive || UiState.showVideoViewer || UiState.showVideoFullscreen)
+                Triple(song?.id, isVideoContext, mvVideoId)
+            }.distinctUntilChanged()
+                .collectLatest {
+                    LyricsState.syncLyricsOffsetForVideoMode()
+                }
+        }
+
         // Observe terminal player load errors.
         scope.launch {
             player.loadFailure.collectLatest { failure ->

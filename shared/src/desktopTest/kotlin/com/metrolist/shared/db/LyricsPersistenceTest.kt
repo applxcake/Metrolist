@@ -189,6 +189,57 @@ class LyricsPersistenceTest {
                 Files.deleteIfExists(path)
             }
         }
+
+    @Test
+    fun setLyricsOffsetPersistsWithoutPriorLyricsRowAndPreservesOffsetOnFetch() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-lyrics-stub-offset", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+            try {
+                val repository = LyricsRepository(StaticLyricsFetcher, LyricsTranslationClient(client), database.dao())
+                assertTrue(repository.setLyricsOffset("mv_video_1", -250))
+                assertEquals(-250, repository.getLyricsOffset("mv_video_1"))
+
+                // Fetching lyrics should not treat the empty stub as cached lyrics, and should keep the offset
+                val lyrics =
+                    repository.getLyrics(
+                        videoId = "mv_video_1",
+                        title = "Song",
+                        artist = "Artist",
+                        duration = null,
+                        preferredProviders = listOf(LyricsProvider.YOUTUBE),
+                    )
+                assertEquals("[00:00.00]Lyrics", lyrics?.lyrics)
+                assertEquals(-250, repository.getLyricsOffset("mv_video_1"))
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun mvOffsetIsSeparatedFromSongOffset() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-lyrics-mv-offset", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+            try {
+                val repository = LyricsRepository(StaticLyricsFetcher, LyricsTranslationClient(client), database.dao())
+                repository.setLyricsOffset("song_audio_id", 350)
+                repository.setLyricsOffset("song_mv_id", -400)
+
+                assertEquals(350, repository.getLyricsOffset("song_audio_id"))
+                assertEquals(-400, repository.getLyricsOffset("song_mv_id"))
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
 }
 
 private object NoOpLyricsFetcher : LyricsFetcher {

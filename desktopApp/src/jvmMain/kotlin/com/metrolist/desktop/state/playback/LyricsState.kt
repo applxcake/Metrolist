@@ -97,8 +97,33 @@ object LyricsState {
             return Pair(resolved.videoId, resolved.positionMap)
         } else {
             PlayerState.mvResolutionFailedForSong = song.id
-            Logger.i("LyricsRetimer", "Counterpart music video not found for songId=${song.id}")
             return Pair(null, null)
+        }
+    }
+
+    fun isMvActive(song: SongItem? = PlayerState.currentTrack): Boolean {
+        if (song == null) return false
+        return song.isVideoSong ||
+            PlayerState.isVideoActive ||
+            UiState.showVideoViewer ||
+            UiState.showVideoFullscreen
+    }
+
+    fun activeLyricsVideoId(song: SongItem): String =
+        if (isMvActive(song)) {
+            PlayerState.mvVideoId ?: song.id
+        } else {
+            song.id
+        }
+
+    fun syncLyricsOffsetForVideoMode() {
+        val song = PlayerState.currentTrack ?: return
+        val targetId = activeLyricsVideoId(song)
+        AppState.scope.launch {
+            val offset = lyricsRepository.getLyricsOffset(targetId)
+            if (PlayerState.currentTrack?.id == song.id) {
+                currentLyricsOffsetMs = offset
+            }
         }
     }
 
@@ -165,7 +190,7 @@ object LyricsState {
                             lyricsProviderOrder,
                             lyricsEnabledProviders,
                         )
-                    val offsetMs = lyricsRepository.getLyricsOffset(song.id)
+                    val offsetMs = lyricsRepository.getLyricsOffset(activeLyricsVideoId(song))
                     val result =
                         lyricsRepository.getLyrics(
                             videoId = song.id,
@@ -337,10 +362,12 @@ object LyricsState {
     }
 
     fun updateLyricsOffset(offsetMs: Int) {
-        val songId = PlayerState.currentTrack?.id ?: return
+        val song = PlayerState.currentTrack ?: return
+        val songId = song.id
+        val targetId = activeLyricsVideoId(song)
         AppState.scope.launch {
             val clamped = offsetMs.coerceIn(-3000, 3000)
-            if (lyricsRepository.setLyricsOffset(songId, clamped) && PlayerState.currentTrack?.id == songId) {
+            if (lyricsRepository.setLyricsOffset(targetId, clamped) && PlayerState.currentTrack?.id == songId) {
                 currentLyricsOffsetMs = clamped
             }
         }

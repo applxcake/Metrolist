@@ -174,6 +174,7 @@ class PlayerViewModel(
                         mvVideoId = if (isNewSong) null else _uiState.value.mvVideoId,
                         mvPositionMap = if (isNewSong) null else _uiState.value.mvPositionMap,
                         mvLyricsRetimed = if (isNewSong) false else _uiState.value.mvLyricsRetimed,
+                        counterpartTrackId = if (isNewSong) null else _uiState.value.counterpartTrackId,
                         isVideoAvailable = if (isNewSong) song?.isVideoSong == true else _uiState.value.isVideoAvailable,
                     )
                 if (isNewSong) {
@@ -265,9 +266,11 @@ class PlayerViewModel(
         playerConnection.isVideoModeActive
             .onEach { isActive ->
                 _uiState.value = _uiState.value.copy(isVideoModeActive = isActive)
-                _uiState.value.currentSong
-                    ?.id
-                    ?.let { retimeLyricsIfVideoModeActive(it) }
+                val currentSong = _uiState.value.currentSong
+                if (currentSong != null) {
+                    syncLyricsOffsetForVideoMode(currentSong.id, isActive)
+                    retimeLyricsIfVideoModeActive(currentSong.id)
+                }
             }.launchIn(viewModelScope)
 
         playerConnection.isVideoModeResolving
@@ -368,6 +371,7 @@ class PlayerViewModel(
                         val track = result.song
                         _uiState.value =
                             _uiState.value.copy(
+                                counterpartTrackId = track.id,
                                 currentSong =
                                     _uiState.value.currentSong?.copy(
                                         thumbnail = track.thumbnail ?: _uiState.value.currentSong?.thumbnail,
@@ -375,6 +379,9 @@ class PlayerViewModel(
                                         albumId = track.album?.id ?: _uiState.value.currentSong?.albumId,
                                     ),
                             )
+                        if (!_uiState.value.isVideoModeActive) {
+                            syncLyricsOffsetForVideoMode(song.id, false)
+                        }
                     }
                     retimeLyricsIfVideoModeActive(song.id)
                 } else {
@@ -388,6 +395,9 @@ class PlayerViewModel(
                                 mvVideoId = result.videoId,
                                 mvPositionMap = result.positionMap,
                             )
+                        if (_uiState.value.isVideoModeActive) {
+                            syncLyricsOffsetForVideoMode(song.id, true)
+                        }
                         retimeLyricsIfVideoModeActive(song.id)
                     } else if (_uiState.value.currentSong?.id == song.id) {
                         _uiState.value =
@@ -888,7 +898,9 @@ class PlayerViewModel(
                             preferredProviders = preferredProviders,
                             skipCache = skipCache,
                         )
-                    val lyricsOffsetMs = lyricsRepository.getLyricsOffset(songId)
+                    val isVideo = _uiState.value.isVideoModeActive
+                    val activeOffsetVideoId = resolveActiveLyricsOffsetVideoId(songId, isVideo)
+                    val lyricsOffsetMs = lyricsRepository.getLyricsOffset(activeOffsetVideoId)
                     if (!isCurrentLyricsRequest(songId, requestId)) return@launch
 
                     val rawLyrics = result?.lyrics
@@ -1006,6 +1018,9 @@ class PlayerViewModel(
                                     mvVideoId = resolved.videoId,
                                     mvPositionMap = resolved.positionMap,
                                 )
+                            if (_uiState.value.isVideoModeActive) {
+                                syncLyricsOffsetForVideoMode(songId, true)
+                            }
                         }
                     }
                 }
@@ -1157,13 +1172,40 @@ class PlayerViewModel(
             }
     }
 
+    private fun resolveActiveLyricsOffsetVideoId(
+        songId: String,
+        isVideoActive: Boolean,
+    ): String {
+        val currentSong = _uiState.value.currentSong
+        return if (isVideoActive) {
+            if (currentSong?.isVideoSong == true) currentSong.id else (_uiState.value.mvVideoId ?: songId)
+        } else {
+            if (currentSong?.isVideoSong == true) (_uiState.value.counterpartTrackId ?: songId) else songId
+        }
+    }
+
+    private fun syncLyricsOffsetForVideoMode(
+        songId: String,
+        isVideoActive: Boolean,
+    ) {
+        viewModelScope.launch {
+            val targetId = resolveActiveLyricsOffsetVideoId(songId, isVideoActive)
+            val offset = lyricsRepository.getLyricsOffset(targetId)
+            if (_uiState.value.currentSong?.id == songId && _uiState.value.isVideoModeActive == isVideoActive) {
+                _uiState.value = _uiState.value.copy(lyricsOffsetMs = offset)
+            }
+        }
+    }
+
     fun setLyricsOffset(
         songId: String,
         offsetMs: Int,
     ) {
         viewModelScope.launch {
             val clamped = offsetMs.coerceIn(-3000, 3000)
-            if (lyricsRepository.setLyricsOffset(songId, clamped) && _uiState.value.currentSong?.id == songId) {
+            val isVideo = _uiState.value.isVideoModeActive
+            val targetId = resolveActiveLyricsOffsetVideoId(songId, isVideo)
+            if (lyricsRepository.setLyricsOffset(targetId, clamped) && _uiState.value.currentSong?.id == songId) {
                 _uiState.value = _uiState.value.copy(lyricsOffsetMs = clamped)
             }
         }
@@ -1276,6 +1318,8 @@ class PlayerViewModel(
         val mvVideoId: String? = null,
         /** The authoritative audio→video position map from the YouTube counterpart API. */
         val mvPositionMap: CounterpartPositionMap? = null,
+        /** The YouTube video ID of the resolved audio counterpart (for native video songs). */
+        val counterpartTrackId: String? = null,
         /** True when the currently displayed lyrics have been retimed to the music-video timeline. */
         val mvLyricsRetimed: Boolean = false,
     )

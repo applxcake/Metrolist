@@ -72,6 +72,7 @@ class LyricsRepository(
                 databaseDao
                     ?.lyrics(videoId)
                     ?.firstOrNull()
+                    ?.takeIf { it.lyrics.isNotBlank() }
                     ?.let { entity -> LyricsWithProviderModel(entity.lyrics, entity.provider) }
             }
         if (cachedResult != null) return cachedResult
@@ -187,7 +188,19 @@ class LyricsRepository(
     suspend fun setLyricsOffset(
         videoId: String,
         offsetMs: Int,
-    ): Boolean = databaseDao?.updateLyricsOffset(videoId, offsetMs.coerceIn(-3000, 3000)) == 1
+    ): Boolean {
+        val dao = databaseDao ?: return false
+        val clamped = offsetMs.coerceIn(-3000, 3000)
+        if (dao.updateLyricsOffset(videoId, clamped) == 1) return true
+        dao.upsert(
+            LyricsEntity(
+                id = videoId,
+                lyrics = "",
+                offsetMs = clamped,
+            ),
+        )
+        return true
+    }
 
     private suspend fun savedLyricsOffset(videoId: String): Int =
         databaseDao?.lyricsOffset(videoId) ?: databaseDao?.legacyLyricsOffset(videoId) ?: 0
