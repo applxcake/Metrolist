@@ -64,10 +64,33 @@ private class SimpleXmlParser(
     private var pos = 0
 
     fun parseDocument(): XmlElement {
-        skipWhitespace()
-        while (pos < input.length && input[pos] != '<') pos++
-        val root = parseElement()
-        return root
+        while (pos < input.length) {
+            skipWhitespace()
+            if (pos >= input.length) break
+            if (input[pos] != '<') {
+                pos++
+                continue
+            }
+            if (pos + 1 < input.length && input[pos + 1] == '?') {
+                val end = input.indexOf("?>", pos + 2)
+                pos = if (end != -1) end + 2 else input.length
+                continue
+            }
+            if (pos + 1 < input.length && input[pos + 1] == '!') {
+                if (pos + 3 < input.length && input.startsWith("<!--", pos)) {
+                    val end = input.indexOf("-->", pos + 4)
+                    pos = if (end != -1) end + 3 else input.length
+                    continue
+                }
+                if (pos + 8 < input.length && input.substring(pos, pos + 9).equals("<!DOCTYPE", ignoreCase = true)) {
+                    val end = input.indexOf('>', pos + 9)
+                    pos = if (end != -1) end + 1 else input.length
+                    continue
+                }
+            }
+            return parseElement()
+        }
+        return XmlElement("", emptyMap(), emptyMap())
     }
 
     private fun parseElement(): XmlElement {
@@ -88,6 +111,10 @@ private class SimpleXmlParser(
                 break
             }
             val attrName = readName()
+            if (attrName.isEmpty()) {
+                pos++
+                continue
+            }
             skipSpaces()
             if (pos < input.length && input[pos] == '=') {
                 pos++
@@ -182,12 +209,7 @@ private class SimpleXmlParser(
         pos++
         val start = pos
         while (pos < input.length && input[pos] != quote) {
-            if (input[pos] == '&' && pos + 1 < input.length) {
-                val end = input.indexOf(';', pos + 1)
-                if (end != -1) pos = end + 1 else pos++
-            } else {
-                pos++
-            }
+            pos++
         }
         val raw = input.substring(start, pos)
         if (pos < input.length) pos++ // skip closing quote
