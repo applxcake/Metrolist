@@ -65,6 +65,7 @@ val LastLibraryRefreshEpochKey = longPreferencesKey("lastLibraryRefreshEpoch")
 val LastLibraryRefreshAccountKey = stringPreferencesKey("lastLibraryRefreshAccount")
 val LastRemoteLibraryItemKeysJsonKey = stringPreferencesKey("lastRemoteLibraryItemKeysJson")
 val PendingRemoteLibraryRemovalKeysJsonKey = stringPreferencesKey("pendingRemoteLibraryRemovalKeysJson")
+val DeletedPlaylistIdsJsonKey = stringPreferencesKey("deletedPlaylistIdsJson")
 
 // Cache settings
 val AppleMusicArtistImagesKey = booleanPreferencesKey("enableAppleMusicArtistArtwork")

@@ -18,6 +18,7 @@ import com.metrolist.shared.constants.AppleMusicArtistImagesKey
 import com.metrolist.shared.constants.AppleMusicArtistVideoResolutionKey
 import com.metrolist.shared.constants.AppleMusicArtistVideosKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
+import com.metrolist.shared.constants.DeletedPlaylistIdsJsonKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
 import com.metrolist.shared.constants.DevtoolsUnlockedKey
@@ -426,6 +427,7 @@ class Settings(
     var lastLibraryRefreshAccount by preference(LastLibraryRefreshAccountKey.name, "")
     var lastRemoteLibraryItemKeysJson by preference(LastRemoteLibraryItemKeysJsonKey.name, "[]")
     var pendingRemoteLibraryRemovalKeysJson by preference(PendingRemoteLibraryRemovalKeysJsonKey.name, "[]")
+    var deletedPlaylistIdsJson by preference(DeletedPlaylistIdsJsonKey.name, "[]")
     var libraryGridView by preference(true)
     var hiddenLibraryPlaylistsJson by preference("[]")
 

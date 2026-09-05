@@ -483,7 +483,7 @@ fun MetrolistApp(
         }
 
         val currentRoute = navigationState.backStacks[navigationState.topLevelRoute]?.last()
-        val shouldShowNavigationBar = currentRoute in topLevelRoutes
+        val shouldShowNavigationBar = navigationState.topLevelRoute in topLevelRoutes
         val isAndroidTv = remember(context) { context.isAndroidTv() }
         val isAutomotive = remember(context) { context.isAndroidAutomotive() }
         val adaptiveFormFactor =

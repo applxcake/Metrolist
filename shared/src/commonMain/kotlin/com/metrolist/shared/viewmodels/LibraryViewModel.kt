@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 
@@ -46,22 +48,56 @@ fun mergeLibraryItems(
 
 object LibraryDeletionTracker {
     private val deletedKeys = mutableSetOf<String>()
+    private var loaded = false
+
+    private fun ensureLoaded() {
+        if (!loaded) {
+            loaded = true
+            try {
+                val json = Settings.shared.deletedPlaylistIdsJson
+                if (json.isNotBlank() && json != "[]") {
+                    val ids: List<String> = Json.decodeFromString(json)
+                    ids.forEach { deletedKeys += it }
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun persist() {
+        try {
+            Settings.shared.deletedPlaylistIdsJson = Json.encodeToString(ListSerializer(String.serializer()), deletedKeys.toList())
+        } catch (_: Exception) {
+        }
+    }
 
     fun trackDeletedKey(key: String) {
+        ensureLoaded()
         deletedKeys += key
+        persist()
     }
 
     fun trackDeletedPlaylist(id: String) {
+        ensureLoaded()
         deletedKeys += "playlist:${id.removePrefix("VL")}"
+        persist()
     }
 
     fun trackDeletedItem(item: YTItem) {
+        ensureLoaded()
         deletedKeys += libraryItemKey(item)
+        persist()
     }
 
-    fun isDeleted(key: String): Boolean = key in deletedKeys
+    fun isDeleted(key: String): Boolean {
+        ensureLoaded()
+        return key in deletedKeys
+    }
 
-    fun isDeleted(item: YTItem): Boolean = libraryItemKey(item) in deletedKeys
+    fun isDeleted(item: YTItem): Boolean {
+        ensureLoaded()
+        return libraryItemKey(item) in deletedKeys
+    }
 
     fun filterDeleted(items: List<YTItem>): List<YTItem> = items.filterNot { isDeleted(it) }
 
