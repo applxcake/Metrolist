@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -42,6 +43,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import com.metrolist.shared.ui.components.lyrics.words.WordLevelLyrics
 import com.metrolist.shared.ui.components.lyrics.words.buildFormattedMainText
+import com.metrolist.shared.ui.components.lyrics.words.isRtlText
 import kotlin.math.roundToInt
 
 @Composable
@@ -149,17 +151,20 @@ fun SubtitleOverlay(
                             val textMeasurer = rememberTextMeasurer()
                             val density = LocalDensity.current
                             val subtitleFontSize = Settings.shared.subtitleTextSize.sp
+                            val isRtlContent = isRtlText(textToShow)
                             val style =
                                 MaterialTheme.typography.titleMedium.copy(
                                     fontSize = subtitleFontSize,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
                                     textAlign = TextAlign.Center,
+                                    textDirection = if (isRtlContent) TextDirection.ContentOrRtl else TextDirection.ContentOrLtr,
                                 )
 
                             val showSyllables =
                                 Settings.shared.lyricsRomanizationEnabled &&
-                                    Settings.shared.lyricsSyllableRomanizationEnabled
+                                    Settings.shared.lyricsSyllableRomanizationEnabled &&
+                                    !isRtlContent
 
                             val textToMeasure =
                                 if (showSyllables && currentWords != null) {

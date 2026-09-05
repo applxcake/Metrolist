@@ -1024,7 +1024,7 @@ internal fun Char.isBidiOrInvisible(): Boolean =
 
 internal fun String.stripBidiControls(): String = filterNot { it.isBidiOrInvisible() }
 
-internal fun isRtlText(text: String): Boolean {
+fun isRtlText(text: String): Boolean {
     var i = 0
     while (i < text.length) {
         val cp = text.codePointAt(i)

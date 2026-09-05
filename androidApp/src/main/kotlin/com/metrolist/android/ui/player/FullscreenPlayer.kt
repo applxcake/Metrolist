@@ -68,6 +68,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -78,6 +79,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.metrolist.android.R
 import com.metrolist.android.extensions.findActivity
+import com.metrolist.shared.ui.components.lyrics.words.isRtlText
 import com.metrolist.android.ui.utils.nativeBlurCompat
 import com.metrolist.android.utils.formatQueueTime
 import com.metrolist.android.viewmodels.PlayerViewModel
@@ -644,12 +646,14 @@ private fun SubtitleOverlay(
 
                             val textMeasurer = rememberTextMeasurer()
                             val subtitleFontSize = Settings.shared.subtitleTextSize.sp
+                            val isRtlContent = isRtlText(textToShow)
                             val style =
                                 MaterialTheme.typography.titleMedium.copy(
                                     fontSize = subtitleFontSize,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
                                     textAlign = TextAlign.Center,
+                                    textDirection = if (isRtlContent) TextDirection.ContentOrRtl else TextDirection.ContentOrLtr,
                                 )
 
                             val isActiveLineForHighlight = lyricsPosition in line.time..lineEndTime
