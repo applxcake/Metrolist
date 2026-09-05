@@ -19,7 +19,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 const val AUTO_PLAYLIST_ICON_PREFIX = "auto_playlist_icon_"
 const val AUTO_PLAYLIST_ICON_LIKED = "auto_playlist_icon_liked"
 const val AUTO_PLAYLIST_ICON_DOWNLOADED = "auto_playlist_icon_downloaded"
-const val AUTO_PLAYLIST_ICON_TOP50 = "auto_playlist_icon_top50"
+const val AUTO_PLAYLIST_ICON_TOP100 = "auto_playlist_icon_top100"
 const val AUTO_PLAYLIST_ICON_UPLOADED = "auto_playlist_icon_uploaded"
 const val AUTO_PLAYLIST_ICON_CACHED = "auto_playlist_icon_cached"
 
@@ -69,7 +69,7 @@ private fun autoPlaylistIconStyle(iconIdentifier: String?): Triple<ImageVector, 
             )
         }
 
-        AUTO_PLAYLIST_ICON_TOP50 -> {
+        AUTO_PLAYLIST_ICON_TOP100 -> {
             Triple(
                 MetrolistIcons.AutoMirrored.Outlined.TrendingUp,
                 colorScheme.onPrimaryContainer,

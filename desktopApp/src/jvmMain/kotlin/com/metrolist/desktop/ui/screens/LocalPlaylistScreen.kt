@@ -89,7 +89,7 @@ import javax.swing.filechooser.FileNameExtensionFilter
 fun LocalPlaylistScreen(type: String) {
     when (type) {
         "liked" -> LikedPlaylistScreen()
-        "top50" -> TopPlaylistScreen()
+        "top100" -> TopPlaylistScreen()
         "downloaded" -> DownloadedPlaylistScreen()
         "cached" -> CachedPlaylistScreen()
         "uploaded" -> UploadedPlaylistScreen()
@@ -151,7 +151,7 @@ private fun TopPlaylistScreen() {
         }
 
     LocalPlaylistLayout(
-        type = "top50",
+        type = "top100",
         title = stringResource(Res.string.top_playlist_title),
         subtitle = stringResource(Res.string.top_playlist_subtitle),
         icon = MetrolistIcons.Outlined.Star,

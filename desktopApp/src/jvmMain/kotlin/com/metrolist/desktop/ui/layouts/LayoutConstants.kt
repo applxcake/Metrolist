@@ -16,7 +16,7 @@ object LayoutConstants {
 
     // Playlist types - replacing magic strings
     object PlaylistTypes {
-        const val TOP50 = "top50"
+        const val TOP100 = "top100"
         const val DOWNLOADED = "downloaded"
         const val CACHED = "cached"
         const val UPLOADED = "uploaded"

@@ -210,7 +210,7 @@ fun libraryAutoPlaylists(hasNewUploads: Boolean = false): List<LibraryAutoPlayli
         if (Settings.shared.showTopPlaylist) {
             add(
                 LibraryAutoPlaylist(
-                    "top50",
+                    "top100",
                     stringResource(Res.string.my_top_100),
                     stringResource(Res.string.library_top_songs),
                     MetrolistIcons.AutoMirrored.Outlined.TrendingUp,

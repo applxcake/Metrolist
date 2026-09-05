@@ -2864,7 +2864,7 @@ object PlayerState {
         scope.launch(Dispatchers.IO) {
             HistoryRepository.syncFromYouTubeHistory()
             val recent = HistoryRepository.getRecentHistory(50)
-            val top = HistoryRepository.getMostPlayed(50)
+            val top = HistoryRepository.getMostPlayed(100)
             withContext(Dispatchers.Main) {
                 historyEntries = recent
                 topSongs = top

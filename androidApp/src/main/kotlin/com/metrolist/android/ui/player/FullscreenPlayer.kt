@@ -79,7 +79,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.metrolist.android.R
 import com.metrolist.android.extensions.findActivity
-import com.metrolist.shared.ui.components.lyrics.words.isRtlText
 import com.metrolist.android.ui.utils.nativeBlurCompat
 import com.metrolist.android.utils.formatQueueTime
 import com.metrolist.android.viewmodels.PlayerViewModel
@@ -93,6 +92,7 @@ import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import com.metrolist.shared.ui.components.lyrics.words.WordLevelLyrics
+import com.metrolist.shared.ui.components.lyrics.words.isRtlText
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.PictureInPictureIcon
 import com.metrolist.shared.youtube.playback.PlaybackResource

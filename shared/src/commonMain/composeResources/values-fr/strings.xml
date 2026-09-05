@@ -2109,10 +2109,10 @@
     <string name="liked_songs_subtitle">Vos chansons préférées</string>
     <string name="liked_songs_empty">Aucune chanson aimée</string>
     <string name="liked_songs_empty_hint">Les chansons que vous aimez apparaîtront ici.\nAppuyez sur l’icône en forme de cœur sur n’importe quelle chanson pour l’ajouter à vos chansons préférées.</string>
-    <string name="top_playlist_title">Mon top 50</string>
+    <string name="top_playlist_title">Mon top 100</string>
     <string name="top_playlist_subtitle">Basé sur votre historique de jeu</string>
     <string name="top_playlist_empty">Pas encore de chansons</string>
-    <string name="top_playlist_empty_hint">Jouez de la musique pour construire votre top 50.</string>
+    <string name="top_playlist_empty_hint">Jouez de la musique pour construire votre top 100.</string>
     <string name="downloaded_songs_title">Chansons téléchargées</string>
     <string name="downloaded_songs_subtitle">Disponible hors ligne</string>
     <string name="downloaded_songs_empty">Aucune chanson téléchargée</string>

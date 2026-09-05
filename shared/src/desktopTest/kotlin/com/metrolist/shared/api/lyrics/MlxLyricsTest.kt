@@ -169,12 +169,13 @@ class MlxLyricsTest {
         // Using LyricsPlusProvider convertToMlx logic via reflection or parser test
         val provider = LyricsPlusProvider(io.ktor.client.HttpClient())
         val convertMethod =
-            LyricsPlusProvider::class.java.getDeclaredMethod(
-                "convertToMlx",
-                LyricsPlusResponse::class.java,
-                String::class.java,
-                String::class.java,
-            ).apply { isAccessible = true }
+            LyricsPlusProvider::class.java
+                .getDeclaredMethod(
+                    "convertToMlx",
+                    LyricsPlusResponse::class.java,
+                    String::class.java,
+                    String::class.java,
+                ).apply { isAccessible = true }
 
         val mlx = convertMethod.invoke(provider, response, "My Title", "My Artist") as String
         assertTrue(mlx.contains("songwriters=Alice, Bob"))
@@ -222,7 +223,8 @@ class MlxLyricsTest {
 
     @Test
     fun extractSongwritersFromYouTubeBrowseResponse() {
-        val jsonString = """
+        val jsonString =
+            """
             {
                 "onResponseReceivedActions": [
                     {
@@ -270,7 +272,7 @@ class MlxLyricsTest {
                     }
                 ]
             }
-        """.trimIndent()
+            """.trimIndent()
 
         val json = Json { ignoreUnknownKeys = true }
         val jsonObject = json.parseToJsonElement(jsonString).jsonObject
@@ -313,4 +315,3 @@ class MlxLyricsTest {
         assertEquals(false, line.words[4].hasTrailingSpace)
     }
 }
-

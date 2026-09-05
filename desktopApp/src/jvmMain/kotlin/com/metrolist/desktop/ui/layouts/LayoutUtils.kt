@@ -113,7 +113,7 @@ object LayoutUtils {
             }
         val autoPlaylistTitle =
             when ((route as? Screen.AutoPlaylist)?.type) {
-                LayoutConstants.PlaylistTypes.TOP50 -> stringResource(Res.string.top_playlist_title)
+                LayoutConstants.PlaylistTypes.TOP100 -> stringResource(Res.string.top_playlist_title)
                 LayoutConstants.PlaylistTypes.DOWNLOADED -> stringResource(Res.string.downloaded)
                 LayoutConstants.PlaylistTypes.CACHED -> stringResource(Res.string.cached_playlist)
                 LayoutConstants.PlaylistTypes.UPLOADED -> stringResource(Res.string.uploaded_playlist_name)

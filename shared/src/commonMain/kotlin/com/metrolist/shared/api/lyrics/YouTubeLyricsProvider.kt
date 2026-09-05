@@ -26,8 +26,7 @@ class YouTubeLyricsProvider(
                         song(songwriters = songwriters)
                     }
                     text.lines().forEach { line -> if (line.isNotBlank()) unsyncedLine(line.trim()) }
-                }
-                .build()
+                }.build()
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
@@ -35,8 +34,8 @@ class YouTubeLyricsProvider(
         }
     }
 
-    suspend fun getSongwriters(videoId: String): List<String> {
-        return try {
+    suspend fun getSongwriters(videoId: String): List<String> =
+        try {
             val browseResponse = youtubeLyricsApi.browse("MPTC$videoId")
             extractSongwriters(browseResponse)
         } catch (error: CancellationException) {
@@ -44,7 +43,6 @@ class YouTubeLyricsProvider(
         } catch (_: Exception) {
             emptyList()
         }
-    }
 
     private fun extractLyricsEndpointId(nextResponse: JsonObject): String? {
         val tabs =
@@ -103,7 +101,9 @@ class YouTubeLyricsProvider(
                 val contentSection = sectionObj["dismissableDialogContentSectionRenderer"]?.jsonObject ?: sectionObj
                 val titleObj = contentSection["title"]?.jsonObject
                 val titleText =
-                    titleObj?.get("runs")?.jsonArray
+                    titleObj
+                        ?.get("runs")
+                        ?.jsonArray
                         ?.joinToString("") { (it as? JsonObject)?.get("text")?.jsonPrimitive?.contentOrNull ?: "" }
                         ?: titleObj?.get("simpleText")?.jsonPrimitive?.contentOrNull
                         ?: contentSection["title"]?.jsonPrimitive?.contentOrNull
@@ -146,8 +146,10 @@ class YouTubeLyricsProvider(
                 for (action in actions) {
                     val popup =
                         (action as? JsonObject)
-                            ?.get("openPopupAction")?.jsonObject
-                            ?.get("popup")?.jsonObject ?: continue
+                            ?.get("openPopupAction")
+                            ?.jsonObject
+                            ?.get("popup")
+                            ?.jsonObject ?: continue
                     val dialog =
                         popup["dismissableDialogRenderer"]?.jsonObject
                             ?: popup.values.filterIsInstance<JsonObject>().firstOrNull { it.containsKey("sections") }

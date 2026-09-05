@@ -288,7 +288,8 @@ object LyricsState {
                                 "LyricsRetimer",
                                 "fetchLyrics: Retiming succeeded (${retimedDoc.lines.size} lines retimed). Updating currentLyricsEntries.",
                             )
-                            val enrichedRetimed = withContext(Dispatchers.IO) { lyricsRepository.enrichLyricsEntries(song.id, retimedDoc.lines) }
+                            val enrichedRetimed =
+                                withContext(Dispatchers.IO) { lyricsRepository.enrichLyricsEntries(song.id, retimedDoc.lines) }
                             if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                             currentLyricsEntries = enrichedRetimed
                             currentLyricsAgents = retimedDoc.agents

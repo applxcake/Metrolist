@@ -178,10 +178,11 @@ class LyricsPlusProvider(
         for (line in lyrics) {
             val partIdx =
                 line.element?.songPartIndex ?: line.songPartIndex
-                    ?: songParts.indexOfFirst { p ->
-                        val end = p.time + p.duration
-                        if (p.duration > 0) line.time in p.time..end else line.time >= p.time
-                    }.takeIf { it >= 0 }
+                    ?: songParts
+                        .indexOfFirst { p ->
+                            val end = p.time + p.duration
+                            if (p.duration > 0) line.time in p.time..end else line.time >= p.time
+                        }.takeIf { it >= 0 }
 
             if (partIdx != null && partIdx != lastMainPartIndex) {
                 val part = songParts.getOrNull(partIdx)

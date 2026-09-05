@@ -146,7 +146,7 @@ class PlaylistWidgetManager(
             dao
                 .mostPlayedSongs(
                     fromTimeStamp = 0L,
-                    limit = 50,
+                    limit = 100,
                     offset = 0,
                     toTimeStamp = Clock.System.now().toEpochMilliseconds(),
                 ).map { songs ->
@@ -334,7 +334,7 @@ class PlaylistWidgetManager(
                     dao
                         .mostPlayedSongs(
                             fromTimeStamp = 0L,
-                            limit = 50,
+                            limit = 100,
                             offset = 0,
                             toTimeStamp = Clock.System.now().toEpochMilliseconds(),
                         ).first()
@@ -409,9 +409,9 @@ class PlaylistWidgetManager(
             topSongsDeferred.await().takeIf { it.isNotEmpty() }?.let { songs ->
                 add(
                     QuickPick(
-                        "auto:top50",
+                        "auto:top100",
                         PlaylistWidgetReceiver.TARGET_TYPE_TOP,
-                        "50",
+                        "100",
                         context.getString(R.string.my_top),
                         songs.firstOrNull()?.thumbnailUrl,
                         R.drawable.ic_widget_play,

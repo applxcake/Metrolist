@@ -295,7 +295,7 @@ fun LibraryScreen(
                     }
                 }
 
-                "top50" -> {
+                "top100" -> {
                     database
                         .dao()
                         .mostPlayedSongs(0L, limit = 100)

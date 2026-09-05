@@ -112,7 +112,10 @@ private class SimpleXmlParser(
         return element
     }
 
-    private fun addChild(parent: XmlElement, child: XmlNode) {
+    private fun addChild(
+        parent: XmlElement,
+        child: XmlNode,
+    ) {
         val prev = parent.childNodes.lastOrNull()
         if (prev != null) {
             prev.nextSibling = child

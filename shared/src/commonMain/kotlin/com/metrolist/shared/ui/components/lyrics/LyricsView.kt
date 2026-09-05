@@ -835,4 +835,3 @@ private fun formatWrittenByText(
         AnnotatedString(template)
     }
 }
-

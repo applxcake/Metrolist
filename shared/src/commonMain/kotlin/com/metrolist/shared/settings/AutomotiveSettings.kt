@@ -18,7 +18,7 @@ enum class AutomotiveAutoPlaylist(
 ) {
     LIKED("liked"),
     DOWNLOADED("downloaded"),
-    TOP("top50"),
+    TOP("top100"),
     CACHED("cached"),
     UPLOADED("uploaded"),
     PODCASTS("podcasts"),

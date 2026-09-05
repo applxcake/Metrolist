@@ -145,7 +145,7 @@ fun AutoPlaylistScreen(
             when (type) {
                 "liked" -> R.string.liked_songs
                 "downloaded" -> R.string.filter_downloaded
-                "top50" -> R.string.my_top_100
+                "top100" -> R.string.my_top_100
                 "cached" -> R.string.cached_playlist
                 "uploaded" -> R.string.uploaded_playlist_name
                 "podcasts" -> R.string.podcasts
@@ -158,7 +158,7 @@ fun AutoPlaylistScreen(
         when (type) {
             "liked" -> MetrolistIcons.Rounded.FavoriteBorder
             "downloaded" -> MetrolistIcons.Outlined.Download
-            "top50" -> MetrolistIcons.AutoMirrored.Outlined.TrendingUp
+            "top100" -> MetrolistIcons.AutoMirrored.Outlined.TrendingUp
             "cached" -> MetrolistIcons.Outlined.Cached
             "uploaded" -> MetrolistIcons.Outlined.CloudUpload
             "podcasts" -> MetrolistIcons.Filled.Podcasts
@@ -170,7 +170,7 @@ fun AutoPlaylistScreen(
         listOf(
             DetailGalleryItem("liked", autoPlaylistTitle("liked"), null),
             DetailGalleryItem("downloaded", autoPlaylistTitle("downloaded"), null),
-            DetailGalleryItem("top50", autoPlaylistTitle("top50"), null),
+            DetailGalleryItem("top100", autoPlaylistTitle("top100"), null),
             DetailGalleryItem("cached", autoPlaylistTitle("cached"), null),
             DetailGalleryItem("uploaded", autoPlaylistTitle("uploaded"), null),
             DetailGalleryItem("podcasts", autoPlaylistTitle("podcasts"), null),
@@ -382,7 +382,7 @@ fun AutoPlaylistScreen(
                 return@LaunchedEffect
             }
 
-            "top50" -> {
+            "top100" -> {
                 songs =
                     database
                         .dao()

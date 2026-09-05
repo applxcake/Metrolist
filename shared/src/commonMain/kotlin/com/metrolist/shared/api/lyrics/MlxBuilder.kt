@@ -211,7 +211,10 @@ class MlxBuilder {
         return this
     }
 
-    private fun appendWords(target: StringBuilder, words: List<MlxWord>) {
+    private fun appendWords(
+        target: StringBuilder,
+        words: List<MlxWord>,
+    ) {
         var lastEmittedMs: Long? = null
         for (w in words) {
             if (lastEmittedMs != w.startMs) {

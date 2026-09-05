@@ -55,7 +55,9 @@ object MlxParser {
     private val LINE_HEADER =
         """\[(\d{1,2}:\d{2}[.:]\d{2,3})(?:~(\d{1,2}:\d{2}[.:]\d{2,3}))?(?:\|([^\]|]+))?\]""".toRegex()
     private val PART_TAG =
-        """^\[(?:part|songpart):?(?:(\d{1,2}:\d{2}[.:]\d{2,3})(?:~(\d{1,2}:\d{2}[.:]\d{2,3}))?)?\]\s*(.*)$""".toRegex(RegexOption.IGNORE_CASE)
+        """^\[(?:part|songpart):?(?:(\d{1,2}:\d{2}[.:]\d{2,3})(?:~(\d{1,2}:\d{2}[.:]\d{2,3}))?)?\]\s*(.*)$""".toRegex(
+            RegexOption.IGNORE_CASE,
+        )
 
     private val WORD_TS = """<(\d{1,2}):(\d{2})[.:](\d{2,3})>""".toRegex()
     private val INLINE_BG = """\s*\[bg:(.*)\]$""".toRegex()
@@ -91,10 +93,14 @@ object MlxParser {
             if (combinedSongParts.isNotEmpty() && mainLines.any { it.songPart == null }) {
                 mainLines.map { entry ->
                     if (entry.songPart == null) {
-                        val matching = combinedSongParts.firstOrNull { p ->
-                            if (p.endMs != null) entry.time >= p.startMs && entry.time <= p.endMs
-                            else false
-                        } ?: combinedSongParts.lastOrNull { it.startMs <= entry.time }
+                        val matching =
+                            combinedSongParts.firstOrNull { p ->
+                                if (p.endMs != null) {
+                                    entry.time >= p.startMs && entry.time <= p.endMs
+                                } else {
+                                    false
+                                }
+                            } ?: combinedSongParts.lastOrNull { it.startMs <= entry.time }
                         entry.copy(songPart = matching?.name)
                     } else {
                         entry
@@ -104,20 +110,21 @@ object MlxParser {
                 mainLines
             }
 
-        val resolvedSongParts = combinedSongParts.map { part ->
-            if (part.startMs == 0L && part.endMs == null) {
-                val matchingLines = linesWithSongParts.filter { it.songPart == part.name }
-                if (matchingLines.isNotEmpty()) {
-                    val minTime = matchingLines.minOf { it.time }
-                    val maxTime = matchingLines.mapNotNull { it.endTime ?: it.time }.maxOrNull()
-                    part.copy(startMs = minTime, endMs = maxTime)
+        val resolvedSongParts =
+            combinedSongParts.map { part ->
+                if (part.startMs == 0L && part.endMs == null) {
+                    val matchingLines = linesWithSongParts.filter { it.songPart == part.name }
+                    if (matchingLines.isNotEmpty()) {
+                        val minTime = matchingLines.minOf { it.time }
+                        val maxTime = matchingLines.mapNotNull { it.endTime ?: it.time }.maxOrNull()
+                        part.copy(startMs = minTime, endMs = maxTime)
+                    } else {
+                        part
+                    }
                 } else {
                     part
                 }
-            } else {
-                part
             }
-        }
 
         val romanSection = sections["romanlyrics"] ?: sections["roman_lyrics"]
         val finalLines =

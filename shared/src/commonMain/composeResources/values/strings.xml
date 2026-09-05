@@ -2498,10 +2498,10 @@
     <string name="liked_songs_subtitle">Your favorite songs</string>
     <string name="liked_songs_empty">No liked songs</string>
     <string name="liked_songs_empty_hint">Songs you like will appear here.\nTap the heart icon on any song to add it to your liked songs.</string>
-    <string name="top_playlist_title">My Top 50</string>
+    <string name="top_playlist_title">My Top 100</string>
     <string name="top_playlist_subtitle">Based on your play history</string>
     <string name="top_playlist_empty">No songs yet</string>
-    <string name="top_playlist_empty_hint">Play some music to build your top 50.</string>
+    <string name="top_playlist_empty_hint">Play some music to build your top 100.</string>
     <string name="downloaded_songs_title">Downloaded Songs</string>
     <string name="downloaded_songs_subtitle">Available offline</string>
     <string name="downloaded_songs_empty">No downloaded songs</string>

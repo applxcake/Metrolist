@@ -2109,10 +2109,10 @@
     <string name="liked_songs_subtitle">I tuoi brani preferiti</string>
     <string name="liked_songs_empty">Nessun brano piaciuto</string>
     <string name="liked_songs_empty_hint">I brani che ti piacciono appariranno qui.\nTocca l’icona a forma di cuore su qualsiasi brano per aggiungerlo ai preferiti.</string>
-    <string name="top_playlist_title">I miei top 50</string>
+    <string name="top_playlist_title">I miei top 100</string>
     <string name="top_playlist_subtitle">In base alla tua cronologia di ascolto</string>
     <string name="top_playlist_empty">Ancora nessun brano</string>
-    <string name="top_playlist_empty_hint">Ascolta un po’ di musica per creare la tua top 50.</string>
+    <string name="top_playlist_empty_hint">Ascolta un po’ di musica per creare la tua top 100.</string>
     <string name="downloaded_songs_title">Brani scaricati</string>
     <string name="downloaded_songs_subtitle">Disponibili offline</string>
     <string name="downloaded_songs_empty">Nessun brano scaricato</string>
