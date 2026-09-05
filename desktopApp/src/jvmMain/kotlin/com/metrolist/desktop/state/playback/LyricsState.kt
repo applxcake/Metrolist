@@ -187,8 +187,10 @@ object LyricsState {
         isLyricsLoading = true
         lyricsFetchJob =
             AppState.scope.launch {
-                previousFetchJob?.join()
-                previousRetimeJob?.join()
+                withContext(Dispatchers.IO) {
+                    previousFetchJob?.join()
+                    previousRetimeJob?.join()
+                }
                 if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                 try {
                     val preferred =
@@ -196,17 +198,19 @@ object LyricsState {
                             lyricsProviderOrder,
                             lyricsEnabledProviders,
                         )
-                    val offsetMs = lyricsRepository.getLyricsOffset(activeLyricsVideoId(song))
+                    val offsetMs = withContext(Dispatchers.IO) { lyricsRepository.getLyricsOffset(activeLyricsVideoId(song)) }
                     val result =
-                        lyricsRepository.getLyrics(
-                            videoId = song.id,
-                            title = song.title,
-                            artist = song.artists.joinToString { it.name },
-                            duration = (song.duration ?: 0) * 1000,
-                            album = song.album?.name,
-                            preferredProviders = preferred,
-                            skipCache = skipCache,
-                        )
+                        withContext(Dispatchers.IO) {
+                            lyricsRepository.getLyrics(
+                                videoId = song.id,
+                                title = song.title,
+                                artist = song.artists.joinToString { it.name },
+                                duration = (song.duration ?: 0) * 1000,
+                                album = song.album?.name,
+                                preferredProviders = preferred,
+                                skipCache = skipCache,
+                            )
+                        }
 
                     if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
 
@@ -225,13 +229,13 @@ object LyricsState {
                     mvLyricsRetimed = false
 
                     if (mlxSongwriters.isEmpty()) {
-                        val ytSongwriters = lyricsRepository.getSongwriters(song.id)
+                        val ytSongwriters = withContext(Dispatchers.IO) { lyricsRepository.getSongwriters(song.id) }
                         if (PlayerState.currentTrack?.id == song.id && requestId == lyricsRequestId && ytSongwriters.isNotEmpty()) {
                             currentLyricsSongwriters = ytSongwriters
                         }
                     }
 
-                    val enriched = lyricsRepository.enrichLyricsEntries(song.id, parsed)
+                    val enriched = withContext(Dispatchers.IO) { lyricsRepository.enrichLyricsEntries(song.id, parsed) }
                     if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                     if (enriched != parsed) currentLyricsEntries = enriched
 
@@ -263,14 +267,16 @@ object LyricsState {
                                 }
                             } else if (mvId != null) {
                                 runCatching {
-                                    lyricsRepository.getRetimedMvLyrics(
-                                        videoId = mvId,
-                                        richLyrics = document,
-                                        title = song.title,
-                                        artist = song.artists.joinToString { it.name },
-                                        duration = (song.duration ?: 0) * 1000L,
-                                        album = song.album?.name,
-                                    )
+                                    withContext(Dispatchers.IO) {
+                                        lyricsRepository.getRetimedMvLyrics(
+                                            videoId = mvId,
+                                            richLyrics = document,
+                                            title = song.title,
+                                            artist = song.artists.joinToString { it.name },
+                                            duration = (song.duration ?: 0) * 1000L,
+                                            album = song.album?.name,
+                                        )
+                                    }
                                 }.onFailure {
                                     Logger.w("LyricsRetimer", "fetchLyrics: getRetimedMvLyrics failed: ${it::class.simpleName}")
                                 }.getOrNull()
@@ -282,7 +288,7 @@ object LyricsState {
                                 "LyricsRetimer",
                                 "fetchLyrics: Retiming succeeded (${retimedDoc.lines.size} lines retimed). Updating currentLyricsEntries.",
                             )
-                            val enrichedRetimed = lyricsRepository.enrichLyricsEntries(song.id, retimedDoc.lines)
+                            val enrichedRetimed = withContext(Dispatchers.IO) { lyricsRepository.enrichLyricsEntries(song.id, retimedDoc.lines) }
                             if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                             currentLyricsEntries = enrichedRetimed
                             currentLyricsAgents = retimedDoc.agents
@@ -322,20 +328,25 @@ object LyricsState {
                             lyricsProviderOrder,
                             lyricsEnabledProviders,
                         )
-                    lyricsRepository
-                        .getProviderResultsFlow(
-                            videoId = song.id,
-                            title = song.title,
-                            artist = song.artists.joinToString { it.name },
-                            duration = (song.duration ?: 0) * 1000,
-                            album = song.album?.name,
-                            preferredProviders = preferred,
-                        ).collect { result ->
-                            if (requestId != providerResultsRequestId || PlayerState.currentTrack?.id != song.id) {
-                                return@collect
+                    withContext(Dispatchers.IO) {
+                        lyricsRepository
+                            .getProviderResultsFlow(
+                                videoId = song.id,
+                                title = song.title,
+                                artist = song.artists.joinToString { it.name },
+                                duration = (song.duration ?: 0) * 1000,
+                                album = song.album?.name,
+                                preferredProviders = preferred,
+                            ).collect { result ->
+                                if (requestId != providerResultsRequestId || PlayerState.currentTrack?.id != song.id) {
+                                    return@collect
+                                }
+                                // Switch back to Main to write Compose state
+                                withContext(Dispatchers.Main) {
+                                    providerResults = providerResults + result
+                                }
                             }
-                            providerResults = providerResults + result
-                        }
+                    }
                 } finally {
                     if (requestId == providerResultsRequestId && PlayerState.currentTrack?.id == song.id) {
                         isProviderResultsLoading = false
@@ -356,10 +367,12 @@ object LyricsState {
         isLyricsLoading = false
         lyricsFetchJob =
             AppState.scope.launch {
-                previousFetchJob?.join()
-                previousRetimeJob?.join()
+                withContext(Dispatchers.IO) {
+                    previousFetchJob?.join()
+                    previousRetimeJob?.join()
+                }
                 if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
-                lyricsRepository.selectProviderResult(song.id, result)
+                withContext(Dispatchers.IO) { lyricsRepository.selectProviderResult(song.id, result) }
                 if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                 val document = withContext(Dispatchers.Default) { LyricsUtils.parseMlxDocument(result.lyrics) }
                 val parsed = document?.lines ?: withContext(Dispatchers.Default) { LyricsUtils.parseLyrics(result.lyrics) }
@@ -374,12 +387,12 @@ object LyricsState {
                 isLyricsLoading = false
 
                 if (mlxSongwriters.isEmpty()) {
-                    val ytSongwriters = lyricsRepository.getSongwriters(song.id)
+                    val ytSongwriters = withContext(Dispatchers.IO) { lyricsRepository.getSongwriters(song.id) }
                     if (PlayerState.currentTrack?.id == song.id && requestId == lyricsRequestId && ytSongwriters.isNotEmpty()) {
                         currentLyricsSongwriters = ytSongwriters
                     }
                 }
-                val enriched = lyricsRepository.enrichLyricsEntries(song.id, parsed)
+                val enriched = withContext(Dispatchers.IO) { lyricsRepository.enrichLyricsEntries(song.id, parsed) }
                 if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                 if (enriched != parsed) currentLyricsEntries = enriched
                 retimeCurrentLyricsIfPossible()
@@ -392,7 +405,8 @@ object LyricsState {
         val targetId = activeLyricsVideoId(song)
         AppState.scope.launch {
             val clamped = offsetMs.coerceIn(-3000, 3000)
-            if (lyricsRepository.setLyricsOffset(targetId, clamped) && PlayerState.currentTrack?.id == songId) {
+            val saved = withContext(Dispatchers.IO) { lyricsRepository.setLyricsOffset(targetId, clamped) }
+            if (saved && PlayerState.currentTrack?.id == songId) {
                 currentLyricsOffsetMs = clamped
             }
         }
@@ -410,10 +424,12 @@ object LyricsState {
         isLyricsLoading = false
         lyricsFetchJob =
             AppState.scope.launch {
-                previousFetchJob?.join()
-                previousRetimeJob?.join()
+                withContext(Dispatchers.IO) {
+                    previousFetchJob?.join()
+                    previousRetimeJob?.join()
+                }
                 if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
-                lyricsRepository.saveCustomLyrics(song.id, lyricsText)
+                withContext(Dispatchers.IO) { lyricsRepository.saveCustomLyrics(song.id, lyricsText) }
                 if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                 val document = withContext(Dispatchers.Default) { LyricsUtils.parseMlxDocument(lyricsText) }
                 val parsed = document?.lines ?: withContext(Dispatchers.Default) { LyricsUtils.parseLyrics(lyricsText) }
@@ -424,7 +440,7 @@ object LyricsState {
                 currentLyricsEntries = parsed
                 currentLyricsProvider = LOCAL_LYRICS_PROVIDER
                 mvLyricsRetimed = false
-                val enriched = lyricsRepository.enrichLyricsEntries(song.id, parsed)
+                val enriched = withContext(Dispatchers.IO) { lyricsRepository.enrichLyricsEntries(song.id, parsed) }
                 if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                 if (enriched != parsed) currentLyricsEntries = enriched
                 retimeCurrentLyricsIfPossible()
@@ -484,21 +500,23 @@ object LyricsState {
                         }
                     } else if (mvId != null) {
                         runCatching {
-                            lyricsRepository.getRetimedMvLyrics(
-                                videoId = mvId,
-                                richLyrics = document,
-                                title = song.title,
-                                artist = song.artists.joinToString { it.name },
-                                duration = (song.duration ?: 0) * 1000L,
-                                album = song.album?.name,
-                            )
+                            withContext(Dispatchers.IO) {
+                                lyricsRepository.getRetimedMvLyrics(
+                                    videoId = mvId,
+                                    richLyrics = document,
+                                    title = song.title,
+                                    artist = song.artists.joinToString { it.name },
+                                    duration = (song.duration ?: 0) * 1000L,
+                                    album = song.album?.name,
+                                )
+                            }
                         }.onFailure {
                         }.getOrNull()
                     } else {
                         null
                     }
                 if (retimedDoc != null && PlayerState.currentTrack?.id == songId && requestId == lyricsRequestId) {
-                    val enriched = lyricsRepository.enrichLyricsEntries(songId, retimedDoc.lines)
+                    val enriched = withContext(Dispatchers.IO) { lyricsRepository.enrichLyricsEntries(songId, retimedDoc.lines) }
                     if (PlayerState.currentTrack?.id == songId && requestId == lyricsRequestId) {
                         currentLyricsEntries = enriched
                         currentLyricsAgents = retimedDoc.agents
@@ -520,7 +538,7 @@ object LyricsState {
         lyricsRetimingJob =
             AppState.scope.launch {
                 val document = withContext(Dispatchers.Default) { LyricsUtils.parseMlxDocument(rawLyricsText) } ?: return@launch
-                val enriched = lyricsRepository.enrichLyricsEntries(songId, document.lines)
+                val enriched = withContext(Dispatchers.IO) { lyricsRepository.enrichLyricsEntries(songId, document.lines) }
                 if (PlayerState.currentTrack?.id == songId && requestId == lyricsRequestId) {
                     currentLyricsEntries = enriched
                     currentLyricsAgents = document.agents
