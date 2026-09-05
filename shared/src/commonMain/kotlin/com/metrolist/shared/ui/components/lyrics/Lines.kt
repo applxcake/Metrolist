@@ -116,10 +116,8 @@ internal fun InlineLyricsLine(
         } else {
             0.15f
         }
-    val targetAlpha =
-        if (isActive) {
-            activeAlpha
-        } else if (isSelectionMode) {
+    val targetInactiveAlpha =
+        if (isSelectionMode) {
             0.4f
         } else if (!isAutoScrollEnabled) {
             0.6f
@@ -133,6 +131,31 @@ internal fun InlineLyricsLine(
         } else {
             0.6f
         }
+    val targetAlpha =
+        if (isActive) {
+            activeAlpha
+        } else {
+            targetInactiveAlpha
+        }
+    val targetTranslationAlpha =
+        if (isSelectionMode) {
+            0.4f
+        } else if (!isAutoScrollEnabled) {
+            0.6f
+        } else if (isLrcSynced) {
+            if (isActive) {
+                0.45f
+            } else {
+                when (distance) {
+                    0 -> targetFocusedAlpha
+                    1, 2 -> 0.12f
+                    3 -> 0.09f
+                    else -> 0.06f
+                }
+            }
+        } else {
+            0.6f
+        }
 
     val staggerDurationMs = (750 + staggerDelayMs).toInt()
     val scaleStaggerDurationMs = (800 + staggerDelayMs * 2).toInt()
@@ -140,6 +163,11 @@ internal fun InlineLyricsLine(
         targetAlpha,
         tween(staggerDurationMs, easing = FastOutSlowInEasing),
         label = "lyricsLineAlpha",
+    )
+    val animatedTranslationAlpha by animateFloatAsState(
+        targetTranslationAlpha,
+        tween(staggerDurationMs, easing = FastOutSlowInEasing),
+        label = "lyricsTranslationAlpha",
     )
     val animatedFocusedAlpha by animateFloatAsState(
         targetFocusedAlpha,
@@ -172,6 +200,7 @@ internal fun InlineLyricsLine(
             label = "lyricsLineScale",
         )
     val lineColor = textColor.copy(alpha = animatedAlpha)
+    val translationColor = textColor.copy(alpha = animatedTranslationAlpha)
 
     val isRtlContent = remember(entry.text) { isRtlText(entry.text) }
     val hasJoiningScript = remember(entry.text) { containsJoiningScript(entry.text) }
@@ -567,7 +596,7 @@ internal fun InlineLyricsLine(
             if (translated != null) {
                 Text(
                     text = translated,
-                    style = bgStyle.copy(color = lineColor),
+                    style = bgStyle.copy(color = translationColor),
                     textAlign = alignment,
                     modifier =
                         Modifier
