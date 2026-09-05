@@ -451,11 +451,7 @@ private fun parseWordSpan(
     val nextText = if (next is XmlText) next.value else ""
     val extraWhitespace =
         if (nextText.startsWith("\n") || nextText.startsWith("\r")) {
-            var sibling = next?.nextSibling
-            while (sibling is XmlText && sibling.value.isBlank()) {
-                sibling = sibling.nextSibling
-            }
-            if (sibling is XmlElement) " " else ""
+            if (nextText.trim().isEmpty()) "" else " "
         } else {
             nextText.takeWhile { it == ' ' || it == '\t' }
         }

@@ -82,10 +82,9 @@ private class SimpleXmlParser(
                     pos = if (end != -1) end + 3 else input.length
                     continue
                 }
-                if (pos + 8 < input.length && input.substring(pos, pos + 9).equals("<!DOCTYPE", ignoreCase = true)) {
-                    val end = input.indexOf('>', pos + 9)
-                    pos = if (end != -1) end + 1 else input.length
-                    continue
+                val rest = input.substring(pos, minOf(pos + 9, input.length))
+                if (rest.startsWith("<!DOCTYPE", ignoreCase = true) || rest.startsWith("<!ENTITY", ignoreCase = true)) {
+                    throw IllegalArgumentException("DOCTYPE and ENTITY declarations are not allowed")
                 }
             }
             return parseElement()
@@ -179,6 +178,10 @@ private class SimpleXmlParser(
                     val end = input.indexOf("-->", pos + 4)
                     pos = if (end != -1) end + 3 else input.length
                 } else {
+                    val rest = input.substring(pos, minOf(pos + 9, input.length))
+                    if (rest.startsWith("<!DOCTYPE", ignoreCase = true) || rest.startsWith("<!ENTITY", ignoreCase = true)) {
+                        throw IllegalArgumentException("DOCTYPE and ENTITY declarations are not allowed")
+                    }
                     pos++
                 }
                 continue
