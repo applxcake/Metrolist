@@ -2,15 +2,16 @@ package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -41,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -101,9 +103,6 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.EaseOutCubic
 
 @Composable
 fun FullscreenPlayerView(
@@ -147,7 +146,15 @@ fun FullscreenPlayerView(
                 } else {
                     420.dp
                 }
-            val queueDrawerWidth = if (UiState.showPersistentPlayerDrawer) minOf(preferredWidth, (availableWidth - 260.dp).coerceAtLeast(260.dp)) else 0.dp
+            val queueDrawerWidth =
+                if (UiState.showPersistentPlayerDrawer) {
+                    minOf(
+                        preferredWidth,
+                        (availableWidth - 260.dp).coerceAtLeast(260.dp),
+                    )
+                } else {
+                    0.dp
+                }
             val animatedQueueWidth by animateDpAsState(
                 targetValue = queueDrawerWidth,
                 animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),

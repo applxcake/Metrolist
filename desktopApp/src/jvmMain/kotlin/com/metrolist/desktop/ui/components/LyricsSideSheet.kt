@@ -221,7 +221,17 @@ fun LyricsDrawer(
                             autoScrollText = stringResource(Res.string.lyrics_auto_scroll_btn),
                             lyricsProvidedBy = { provider -> String.format(lyricsProvidedByFmt, provider) },
                             lyrics = lyrics,
-                            songwriters = if (isMatchingTrack) lyricsDoc?.song?.songwriters?.takeIf { it.isNotEmpty() } ?: LyricsState.currentLyricsSongwriters else emptyList(),
+                            songwriters =
+                                if (isMatchingTrack) {
+                                    val writers = lyricsDoc?.song?.songwriters
+                                    if (!writers.isNullOrEmpty()) {
+                                        writers
+                                    } else {
+                                        LyricsState.currentLyricsSongwriters
+                                    }
+                                } else {
+                                    emptyList()
+                                },
                             agents = if (isMatchingTrack) lyricsDoc?.agents ?: LyricsState.currentLyricsAgents else emptyMap(),
                             provider =
                                 if (isMatchingTrack) {
@@ -237,7 +247,9 @@ fun LyricsDrawer(
                             timingOffsetMs = if (isMatchingTrack) LyricsState.currentLyricsOffsetMs else 0,
                             isPlaying = PlayerState.isPlaying,
                             onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.seekToPosition(pos) },
-                            isLoading = LyricsState.isLyricsLoading || (currentSongId != null && currentSongId != LyricsState.currentLyricsSongId),
+                            isLoading =
+                                LyricsState.isLyricsLoading ||
+                                    (currentSongId != null && currentSongId != LyricsState.currentLyricsSongId),
                             onLyricsClosed = { SkiaCacheCleaner.schedulePurge() },
                             songId = PlayerState.currentTrack?.id,
                             isSelectionMode = isSelectionMode,
