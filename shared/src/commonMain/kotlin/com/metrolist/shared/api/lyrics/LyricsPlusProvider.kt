@@ -17,10 +17,21 @@ internal data class LpAgentInfo(
 )
 
 @Serializable
+internal data class LpSongPart(
+    val name: String = "",
+    val time: Long = 0,
+    val duration: Long = 0,
+    val divIndex: Int? = null,
+)
+
+@Serializable
 internal data class LyricsMetadata(
     val agents: Map<String, LpAgentInfo>? = null,
     val title: String? = null,
     val language: String? = null,
+    val songWriters: List<String>? = null,
+    val songwriters: List<String>? = null,
+    val songParts: List<LpSongPart>? = null,
 )
 
 @Serializable
@@ -35,6 +46,7 @@ internal data class LyricWord(
 internal data class LineElement(
     val key: String? = null,
     val singer: String? = null,
+    val songPartIndex: Int? = null,
 )
 
 @Serializable
@@ -52,6 +64,7 @@ internal data class LyricLine(
     val syllabus: List<LyricWord>? = null,
     val element: LineElement? = null,
     val transliteration: TransliterationInfo? = null,
+    val songPartIndex: Int? = null,
 )
 
 @Serializable
@@ -148,16 +161,37 @@ class LyricsPlusProvider(
 
         val isMultiAgent = agentEntries.size > 1
 
+        val songwriters = response.metadata?.songWriters ?: response.metadata?.songwriters
+        val songParts = response.metadata?.songParts.orEmpty()
         val builder =
             MlxBuilder()
                 .meta(source = "LyricsPlus")
-                .song(title = title, artist = artist)
+                .song(title = title, artist = artist, songwriters = songwriters?.takeIf { it.isNotEmpty() })
 
         if (isMultiAgent) {
             agentEntries.values.forEach { e -> builder.agent(e.mlxId, e.type, e.name) }
         }
 
+        var lastMainPartIndex: Int? = null
+        var lastRomanPartIndex: Int? = null
+
         for (line in lyrics) {
+            val partIdx =
+                line.element?.songPartIndex ?: line.songPartIndex
+                    ?: songParts.indexOfFirst { p ->
+                        val end = p.time + p.duration
+                        if (p.duration > 0) line.time in p.time..end else line.time >= p.time
+                    }.takeIf { it >= 0 }
+
+            if (partIdx != null && partIdx != lastMainPartIndex) {
+                val part = songParts.getOrNull(partIdx)
+                if (part != null) {
+                    val endMs = if (part.duration > 0) part.time + part.duration else null
+                    builder.songPart(part.name, part.time, endMs)
+                }
+                lastMainPartIndex = partIdx
+            }
+
             val startMs = line.time
             val endMs = line.time + line.duration
             val agentKey = line.element?.singer?.lowercase()
@@ -208,6 +242,14 @@ class LyricsPlusProvider(
 
             val trans = line.transliteration
             if (trans != null) {
+                if (partIdx != null && partIdx != lastRomanPartIndex) {
+                    val part = songParts.getOrNull(partIdx)
+                    if (part != null) {
+                        val endMs = if (part.duration > 0) part.time + part.duration else null
+                        builder.romanSongPart(part.name, part.time, endMs)
+                    }
+                    lastRomanPartIndex = partIdx
+                }
                 val transSyls = trans.syllabus?.filter { !it.isBackground } ?: emptyList()
                 val transBgSyls = trans.syllabus?.filter { it.isBackground } ?: emptyList()
 

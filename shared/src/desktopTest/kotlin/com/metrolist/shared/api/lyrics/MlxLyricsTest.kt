@@ -1,0 +1,221 @@
+package com.metrolist.shared.api.lyrics
+
+import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
+import com.metrolist.shared.api.musicvideo.CounterpartSegment
+import com.metrolist.shared.model.AgentType
+import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.model.MlxDocument
+import com.metrolist.shared.model.MlxSongPart
+import kotlinx.serialization.json.Json
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class MlxLyricsTest {
+    @Test
+    fun mlxBuilderAndParserPreserveSongwritersAndSongParts() {
+        val mlx =
+            MlxBuilder()
+                .meta(source = "Apple")
+                .song(
+                    title = "MALU MALU",
+                    artist = "dia & INDAHKUS",
+                    songwriters = listOf("Anangga Surya Dewangga", "Indah Kusuma", "Yosua Albert Simanjuntak"),
+                ).agent("v1", AgentType.PERSON)
+                .songPart("Chorus", startMs = 25188L, endMs = 43788L)
+                .line(
+                    startMs = 25188L,
+                    endMs = 29495L,
+                    agentId = "v1",
+                    words =
+                        listOf(
+                            MlxWord("Pan", 25188L, 25388L, false),
+                            MlxWord("dang", 25388L, 25569L, false),
+                            MlxWord("ku", 25569L, 25747L, true),
+                            MlxWord("ha", 25747L, 26035L, false),
+                            MlxWord("nya", 26035L, 26378L, true),
+                        ),
+                ).songPart("Verse", startMs = 62344L, endMs = 80374L)
+                .line(
+                    startMs = 62344L,
+                    endMs = 64260L,
+                    agentId = "v1",
+                    text = "Isi pikiranku kamu",
+                ).build()
+
+        assertTrue(mlx.contains("songwriters=Anangga Surya Dewangga, Indah Kusuma, Yosua Albert Simanjuntak"))
+        assertTrue(mlx.contains("[part:00:25.188~00:43.788]Chorus"))
+        assertTrue(mlx.contains("[part:01:02.344~01:20.374]Verse"))
+        // Check single timestamp between adjacent syllables
+        assertTrue(mlx.contains("<00:25.188>Pan<00:25.388>dang<00:25.569>ku <00:25.747>ha<00:26.035>nya<00:26.378>"))
+
+        val doc = MlxParser.parse(mlx)
+        assertNotNull(doc)
+        assertEquals(listOf("Anangga Surya Dewangga", "Indah Kusuma", "Yosua Albert Simanjuntak"), doc.song.songwriters)
+        assertEquals(2, doc.songParts.size)
+        assertEquals("Chorus", doc.songParts[0].name)
+        assertEquals(25188L, doc.songParts[0].startMs)
+        assertEquals(43788L, doc.songParts[0].endMs)
+        assertEquals("Verse", doc.songParts[1].name)
+        assertEquals(62344L, doc.songParts[1].startMs)
+        assertEquals(80374L, doc.songParts[1].endMs)
+
+        assertEquals(2, doc.lines.size)
+        assertEquals("Chorus", doc.lines[0].songPart)
+        assertEquals("Verse", doc.lines[1].songPart)
+    }
+
+    @Test
+    fun parseTtmlExtractsSongwritersAndSongParts() {
+        val ttml =
+            """
+            <tt xmlns="http://www.w3.org/ns/ttml" xmlns:itunes="http://music.apple.com/lyric-ttml-internal" xmlns:ttm="http://www.w3.org/ns/ttml#metadata">
+                <head>
+                    <metadata>
+                        <ttm:agent type="person" xml:id="v1"/>
+                        <iTunesMetadata xmlns="http://music.apple.com/lyric-ttml-internal">
+                            <songwriters>
+                                <songwriter>Songwriter One</songwriter>
+                                <songwriter>Songwriter Two</songwriter>
+                            </songwriters>
+                        </iTunesMetadata>
+                    </metadata>
+                </head>
+                <body>
+                    <div begin="10.000" end="20.000" itunes:songPart="Chorus">
+                        <p begin="10.000" end="15.000" ttm:agent="v1">
+                            <span begin="10.000" end="12.000">Hello </span>
+                            <span begin="12.000" end="15.000">World</span>
+                        </p>
+                    </div>
+                    <div begin="25.000" end="35.000" itunes:songPart="Verse">
+                        <p begin="25.000" end="30.000" ttm:agent="v1">
+                            <span>Simple line</span>
+                        </p>
+                    </div>
+                </body>
+            </tt>
+            """.trimIndent()
+
+        val mlx = parseTtmlToMlx(ttml, "Test Title", "Test Artist", "Apple")
+        assertTrue(mlx.contains("songwriters=Songwriter One, Songwriter Two"))
+        assertTrue(mlx.contains("[part:00:10.000~00:20.000]Chorus"))
+        assertTrue(mlx.contains("[part:00:25.000~00:35.000]Verse"))
+
+        val doc = MlxParser.parse(mlx)
+        assertNotNull(doc)
+        assertEquals(listOf("Songwriter One", "Songwriter Two"), doc.song.songwriters)
+        assertEquals(2, doc.songParts.size)
+        assertEquals("Chorus", doc.songParts[0].name)
+        assertEquals(10000L, doc.songParts[0].startMs)
+        assertEquals(20000L, doc.songParts[0].endMs)
+        assertEquals("Chorus", doc.lines[0].songPart)
+        assertEquals("Verse", doc.lines[1].songPart)
+    }
+
+    @Test
+    fun lyricsPlusJsonExtractsSongwritersAndSongParts() {
+        val jsonText =
+            """
+            {
+                "type": "Word",
+                "metadata": {
+                    "source": "Apple",
+                    "songWriters": [
+                        "Alice",
+                        "Bob"
+                    ],
+                    "songParts": [
+                        {
+                            "name": "Intro",
+                            "time": 5000,
+                            "duration": 5000,
+                            "divIndex": 0
+                        },
+                        {
+                            "name": "Chorus",
+                            "time": 10000,
+                            "duration": 10000,
+                            "divIndex": 1
+                        }
+                    ]
+                },
+                "lyrics": [
+                    {
+                        "time": 5000,
+                        "duration": 4000,
+                        "text": "Intro text",
+                        "element": {
+                            "songPartIndex": 0
+                        }
+                    },
+                    {
+                        "time": 10000,
+                        "duration": 5000,
+                        "text": "Chorus text",
+                        "element": {
+                            "songPartIndex": 1
+                        }
+                    }
+                ]
+            }
+            """.trimIndent()
+
+        val json = Json { ignoreUnknownKeys = true }
+        val response = json.decodeFromString<LyricsPlusResponse>(jsonText)
+
+        // Using LyricsPlusProvider convertToMlx logic via reflection or parser test
+        val provider = LyricsPlusProvider(io.ktor.client.HttpClient())
+        val convertMethod =
+            LyricsPlusProvider::class.java.getDeclaredMethod(
+                "convertToMlx",
+                LyricsPlusResponse::class.java,
+                String::class.java,
+                String::class.java,
+            ).apply { isAccessible = true }
+
+        val mlx = convertMethod.invoke(provider, response, "My Title", "My Artist") as String
+        assertTrue(mlx.contains("songwriters=Alice, Bob"))
+        assertTrue(mlx.contains("[part:00:05.000~00:10.000]Intro"))
+        assertTrue(mlx.contains("[part:00:10.000~00:20.000]Chorus"))
+
+        val doc = MlxParser.parse(mlx)
+        assertNotNull(doc)
+        assertEquals(listOf("Alice", "Bob"), doc.song.songwriters)
+        assertEquals(2, doc.songParts.size)
+        assertEquals("Intro", doc.songParts[0].name)
+        assertEquals(5000L, doc.songParts[0].startMs)
+        assertEquals(10000L, doc.songParts[0].endMs)
+        assertEquals("Intro", doc.lines[0].songPart)
+        assertEquals("Chorus", doc.lines[1].songPart)
+    }
+
+    @Test
+    fun retimerRetimesSongParts() {
+        val doc =
+            MlxDocument(
+                lines = listOf(LyricsEntry(time = 10000L, text = "Hello", endTime = 15000L)),
+                songParts = listOf(MlxSongPart(name = "Chorus", startMs = 10000L, endMs = 20000L)),
+            )
+
+        val positionMap =
+            CounterpartPositionMap(
+                segments =
+                    listOf(
+                        CounterpartSegment(
+                            sourceStartMs = 0L,
+                            targetStartMs = 2000L,
+                            durationMs = 30000L,
+                        ),
+                    ),
+            )
+
+        val retimed = MusicVideoLyricsRetimer.retimeLyricsWithPositionMap(doc, positionMap)
+        assertEquals(1, retimed.songParts.size)
+        assertEquals("Chorus", retimed.songParts[0].name)
+        assertEquals(12000L, retimed.songParts[0].startMs)
+        assertEquals(22000L, retimed.songParts[0].endMs)
+        assertEquals(12000L, retimed.lines[0].time)
+    }
+}

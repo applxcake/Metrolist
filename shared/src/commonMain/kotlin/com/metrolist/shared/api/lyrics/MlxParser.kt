@@ -6,6 +6,7 @@ import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.MlxDocument
 import com.metrolist.shared.model.MlxMeta
 import com.metrolist.shared.model.MlxSong
+import com.metrolist.shared.model.MlxSongPart
 import com.metrolist.shared.model.WordTimestamp
 
 /**
@@ -19,12 +20,14 @@ import com.metrolist.shared.model.WordTimestamp
  * title=Song Title
  * artist=Artist
  * youtube_id=dQw4w9WgXcQ
+ * songwriters=Writer 1, Writer 2
  *
  * [agents]
  * v1=person,Billie Eilish
  * v1000=group
  *
  * [lyrics]
+ * [part:00:25.188~00:43.788]Chorus
  * // comment
  * Unsynced line
  * [MM:SS.mmm]Simple synced line
@@ -32,6 +35,7 @@ import com.metrolist.shared.model.WordTimestamp
  * [MM:SS.mmm~MM:SS.mmm|agentId]<MM:SS.mmm>word <MM:SS.mmm>word [bg:<MM:SS.mmm>word<MM:SS.mmm>]
  *
  * [romanLyrics]
+ * [part:00:25.188~00:43.788]Chorus
  * // comment
  * Unsynced line
  * [MM:SS.mmm]Simple synced line
@@ -50,6 +54,8 @@ object MlxParser {
     private val SECTION_HEADER = """^\[([a-zA-Z_]+)\]$""".toRegex()
     private val LINE_HEADER =
         """\[(\d{1,2}:\d{2}[.:]\d{2,3})(?:~(\d{1,2}:\d{2}[.:]\d{2,3}))?(?:\|([^\]|]+))?\]""".toRegex()
+    private val PART_TAG =
+        """^\[(?:part|songpart):?(?:(\d{1,2}:\d{2}[.:]\d{2,3})(?:~(\d{1,2}:\d{2}[.:]\d{2,3}))?)?\]\s*(.*)$""".toRegex(RegexOption.IGNORE_CASE)
 
     private val WORD_TS = """<(\d{1,2}):(\d{2})[.:](\d{2,3})>""".toRegex()
     private val INLINE_BG = """\s*\[bg:(.*)\]$""".toRegex()
@@ -76,13 +82,49 @@ object MlxParser {
         }
 
         val agents = parseAgents(sections["agents"] ?: emptyList())
-        val mainLines = parseLyricsSection(sections["lyrics"] ?: emptyList(), agents)
+        val parsedSongParts = mutableListOf<MlxSongPart>()
+        val mainLines = parseLyricsSection(sections["lyrics"] ?: emptyList(), agents, parsedSongParts)
+        val externalSongParts = parseSongParts(sections["songparts"] ?: sections["song_parts"] ?: emptyList())
+        val combinedSongParts = if (parsedSongParts.isNotEmpty()) parsedSongParts else externalSongParts
+
+        val linesWithSongParts =
+            if (combinedSongParts.isNotEmpty() && mainLines.any { it.songPart == null }) {
+                mainLines.map { entry ->
+                    if (entry.songPart == null) {
+                        val matching = combinedSongParts.firstOrNull { p ->
+                            if (p.endMs != null) entry.time >= p.startMs && entry.time <= p.endMs
+                            else false
+                        } ?: combinedSongParts.lastOrNull { it.startMs <= entry.time }
+                        entry.copy(songPart = matching?.name)
+                    } else {
+                        entry
+                    }
+                }
+            } else {
+                mainLines
+            }
+
+        val resolvedSongParts = combinedSongParts.map { part ->
+            if (part.startMs == 0L && part.endMs == null) {
+                val matchingLines = linesWithSongParts.filter { it.songPart == part.name }
+                if (matchingLines.isNotEmpty()) {
+                    val minTime = matchingLines.minOf { it.time }
+                    val maxTime = matchingLines.mapNotNull { it.endTime ?: it.time }.maxOrNull()
+                    part.copy(startMs = minTime, endMs = maxTime)
+                } else {
+                    part
+                }
+            } else {
+                part
+            }
+        }
+
         val romanSection = sections["romanlyrics"] ?: sections["roman_lyrics"]
         val finalLines =
             if (!romanSection.isNullOrEmpty()) {
                 val romanLines = parseLyricsSection(romanSection, agents)
                 val romanMap = romanLines.associateBy { it.time }
-                mainLines.mapIndexed { index, mainEntry ->
+                linesWithSongParts.mapIndexed { index, mainEntry ->
                     val matchingRoman = romanMap[mainEntry.time] ?: romanLines.getOrNull(index)
                     if (matchingRoman != null) {
                         mainEntry.copy(
@@ -94,7 +136,7 @@ object MlxParser {
                     }
                 }
             } else {
-                mainLines
+                linesWithSongParts
             }
 
         return MlxDocument(
@@ -102,6 +144,7 @@ object MlxParser {
             song = parseSong(sections["song"] ?: emptyList()),
             agents = agents,
             lines = finalLines,
+            songParts = resolvedSongParts,
         )
     }
 
@@ -116,11 +159,54 @@ object MlxParser {
 
     private fun parseSong(lines: List<String>): MlxSong {
         val kv = parseKeyValue(lines)
+        val songwriters = mutableListOf<String>()
+        val songwritersVal = kv["songwriters"] ?: kv["song_writers"]
+        if (!songwritersVal.isNullOrBlank()) {
+            songwriters.addAll(songwritersVal.split(",").map { it.trim() }.filter { it.isNotBlank() })
+        }
+        for (rawLine in lines) {
+            val trimmed = rawLine.trim()
+            if (trimmed.startsWith("songwriter=", ignoreCase = true) || trimmed.startsWith("song_writer=", ignoreCase = true)) {
+                val value = trimmed.substringAfter('=').trim()
+                if (value.isNotBlank() && value !in songwriters) {
+                    songwriters.add(value)
+                }
+            }
+        }
         return MlxSong(
             title = kv["title"]?.takeIf { it.isNotBlank() },
             artist = kv["artist"]?.takeIf { it.isNotBlank() },
             youtubeId = kv["youtube_id"]?.takeIf { it.isNotBlank() },
+            songwriters = songwriters,
         )
+    }
+
+    private fun parseSongParts(lines: List<String>): List<MlxSongPart> {
+        val parts = mutableListOf<MlxSongPart>()
+        for (rawLine in lines) {
+            val trimmed = rawLine.trim()
+            if (trimmed.isBlank() || trimmed.startsWith("//")) continue
+            val headerMatch = LINE_HEADER.find(trimmed)
+            if (headerMatch != null) {
+                val startMs = tsToMs(headerMatch.groupValues[1])
+                val endMs = headerMatch.groupValues[2].takeIf { it.isNotBlank() }?.let { tsToMs(it) }
+                val name = trimmed.substring(headerMatch.range.last + 1).trim()
+                if (name.isNotEmpty()) {
+                    parts.add(MlxSongPart(name = name, startMs = startMs, endMs = endMs))
+                }
+            } else if (trimmed.contains('=')) {
+                val name = trimmed.substringBefore('=').trim()
+                val timing = trimmed.substringAfter('=').trim()
+                if (timing.contains('~')) {
+                    val startStr = timing.substringBefore('~').trim()
+                    val endStr = timing.substringAfter('~').trim()
+                    parts.add(MlxSongPart(name = name, startMs = tsToMs(startStr), endMs = tsToMs(endStr)))
+                } else {
+                    parts.add(MlxSongPart(name = name, startMs = tsToMs(timing)))
+                }
+            }
+        }
+        return parts
     }
 
     private fun parseAgents(lines: List<String>): Map<String, AgentInfo> {
@@ -145,17 +231,33 @@ object MlxParser {
     private fun parseLyricsSection(
         lines: List<String>,
         agents: Map<String, AgentInfo>,
+        outSongParts: MutableList<MlxSongPart>? = null,
     ): List<LyricsEntry> {
         val result = mutableListOf<LyricsEntry>()
+        var currentSongPart: String? = null
 
         for (rawLine in lines) {
             val trimmed = rawLine.trim()
             if (trimmed.isBlank() || trimmed.startsWith("//")) continue
 
+            val partMatch = PART_TAG.matchEntire(trimmed)
+            if (partMatch != null) {
+                val startStr = partMatch.groupValues[1]
+                val endStr = partMatch.groupValues[2]
+                val name = partMatch.groupValues[3].trim()
+                if (name.isNotEmpty()) {
+                    currentSongPart = name
+                    val startMs = if (startStr.isNotBlank()) tsToMs(startStr) else 0L
+                    val endMs = if (endStr.isNotBlank()) tsToMs(endStr) else null
+                    outSongParts?.add(MlxSongPart(name = name, startMs = startMs, endMs = endMs))
+                }
+                continue
+            }
+
             val headerMatch = LINE_HEADER.find(trimmed)
             if (headerMatch == null) {
                 // Unsynced plain text line
-                result.add(LyricsEntry(time = 0L, text = trimmed))
+                result.add(LyricsEntry(time = 0L, text = trimmed, songPart = currentSongPart))
                 continue
             }
 
@@ -193,6 +295,7 @@ object MlxParser {
                     words = allWords,
                     agent = agentId,
                     endTime = endMs,
+                    songPart = currentSongPart,
                 ),
             )
         }

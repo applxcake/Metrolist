@@ -48,7 +48,13 @@ object MusicVideoLyricsRetimer {
                     romanizedWords = newRomanWords,
                 )
             }
-        return lyrics.copy(lines = retimedLines)
+        val retimedSongParts =
+            lyrics.songParts.map { part ->
+                val newStart = positionMap.mapPosition(part.startMs).coerceAtLeast(0L)
+                val newEnd = part.endMs?.let { positionMap.mapPosition(it).coerceAtLeast(newStart + 1L) }
+                part.copy(startMs = newStart, endMs = newEnd)
+            }
+        return lyrics.copy(lines = retimedLines, songParts = retimedSongParts)
     }
 
     fun retimeLyrics(
@@ -451,7 +457,14 @@ object MusicVideoLyricsRetimer {
                 val block = findBlock(entry.time, blocks)
                 entry.retime(block.offsetMs)
             }
-        return lyrics.copy(lines = retimedLines)
+        val retimedSongParts =
+            lyrics.songParts.map { part ->
+                val block = findBlock(part.startMs, blocks)
+                val newStart = (part.startMs + block.offsetMs).coerceAtLeast(0L)
+                val newEnd = part.endMs?.let { (it + block.offsetMs).coerceAtLeast(newStart + 1L) }
+                part.copy(startMs = newStart, endMs = newEnd)
+            }
+        return lyrics.copy(lines = retimedLines, songParts = retimedSongParts)
     }
 
     private fun findBlock(

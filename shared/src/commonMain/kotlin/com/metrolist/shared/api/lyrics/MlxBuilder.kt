@@ -27,11 +27,59 @@ class MlxBuilder {
         title: String? = null,
         artist: String? = null,
         youtubeId: String? = null,
+        songwriters: List<String>? = null,
     ): MlxBuilder {
         songLines.clear()
         if (title != null) songLines.appendLine("title=$title")
         if (artist != null) songLines.appendLine("artist=$artist")
         if (youtubeId != null) songLines.appendLine("youtube_id=$youtubeId")
+        if (!songwriters.isNullOrEmpty()) {
+            songLines.appendLine("songwriters=${songwriters.joinToString(", ")}")
+        }
+        return this
+    }
+
+    fun songPart(
+        name: String,
+        startMs: Long? = null,
+        endMs: Long? = null,
+    ): MlxBuilder {
+        if (startMs != null && endMs != null) {
+            lyricLines.append("[part:")
+            lyricLines.append(formatMs(startMs))
+            lyricLines.append('~')
+            lyricLines.append(formatMs(endMs))
+            lyricLines.append(']')
+        } else if (startMs != null) {
+            lyricLines.append("[part:")
+            lyricLines.append(formatMs(startMs))
+            lyricLines.append(']')
+        } else {
+            lyricLines.append("[part]")
+        }
+        lyricLines.appendLine(name)
+        return this
+    }
+
+    fun romanSongPart(
+        name: String,
+        startMs: Long? = null,
+        endMs: Long? = null,
+    ): MlxBuilder {
+        if (startMs != null && endMs != null) {
+            romanLyricLines.append("[part:")
+            romanLyricLines.append(formatMs(startMs))
+            romanLyricLines.append('~')
+            romanLyricLines.append(formatMs(endMs))
+            romanLyricLines.append(']')
+        } else if (startMs != null) {
+            romanLyricLines.append("[part:")
+            romanLyricLines.append(formatMs(startMs))
+            romanLyricLines.append(']')
+        } else {
+            romanLyricLines.append("[part]")
+        }
+        romanLyricLines.appendLine(name)
         return this
     }
 
@@ -104,22 +152,11 @@ class MlxBuilder {
         if (words.isEmpty()) return this
 
         lyricLines.append(header(startMs, endMs, agentId))
-
-        words.forEach { w ->
-            lyricLines.append(wts(w.startMs))
-            lyricLines.append(w.text)
-            if (w.hasTrailingSpace) lyricLines.append(' ')
-            lyricLines.append(wts(w.endMs))
-        }
+        appendWords(lyricLines, words)
 
         if (!backgroundWords.isNullOrEmpty()) {
             lyricLines.append(" [bg:")
-            backgroundWords.forEach { w ->
-                lyricLines.append(wts(w.startMs))
-                lyricLines.append(w.text)
-                if (w.hasTrailingSpace) lyricLines.append(' ')
-                lyricLines.append(wts(w.endMs))
-            }
+            appendWords(lyricLines, backgroundWords)
             lyricLines.append(']')
         }
 
@@ -162,27 +199,29 @@ class MlxBuilder {
         if (words.isEmpty()) return this
 
         romanLyricLines.append(header(startMs, endMs, agentId))
-
-        words.forEach { w ->
-            romanLyricLines.append(wts(w.startMs))
-            romanLyricLines.append(w.text)
-            if (w.hasTrailingSpace) romanLyricLines.append(' ')
-            romanLyricLines.append(wts(w.endMs))
-        }
+        appendWords(romanLyricLines, words)
 
         if (!backgroundWords.isNullOrEmpty()) {
             romanLyricLines.append(" [bg:")
-            backgroundWords.forEach { w ->
-                romanLyricLines.append(wts(w.startMs))
-                romanLyricLines.append(w.text)
-                if (w.hasTrailingSpace) romanLyricLines.append(' ')
-                romanLyricLines.append(wts(w.endMs))
-            }
+            appendWords(romanLyricLines, backgroundWords)
             romanLyricLines.append(']')
         }
 
         romanLyricLines.append('\n')
         return this
+    }
+
+    private fun appendWords(target: StringBuilder, words: List<MlxWord>) {
+        var lastEmittedMs: Long? = null
+        for (w in words) {
+            if (lastEmittedMs != w.startMs) {
+                target.append(wts(w.startMs))
+            }
+            target.append(w.text)
+            if (w.hasTrailingSpace) target.append(' ')
+            target.append(wts(w.endMs))
+            lastEmittedMs = w.endMs
+        }
     }
 
     // Builder

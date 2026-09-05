@@ -33,6 +33,7 @@ data class LyricsEntry(
     val translatedText: String? = null,
     val romanizedText: String? = null,
     val romanizedWords: List<WordTimestamp>? = null,
+    val songPart: String? = null,
 ) : Comparable<LyricsEntry> {
     override fun compareTo(other: LyricsEntry): Int = (time - other.time).toInt()
 
@@ -82,15 +83,25 @@ data class MlxSong(
     val title: String? = null,
     val artist: String? = null,
     val youtubeId: String? = null,
+    val songwriters: List<String> = emptyList(),
+)
+
+/** A song section/part (e.g. Chorus, Verse, Bridge, Outro). */
+@Serializable
+data class MlxSongPart(
+    val name: String,
+    val startMs: Long,
+    val endMs: Long? = null,
 )
 
 /** A fully parsed MLX lyrics document. */
 data class MlxDocument(
-    val meta: MlxMeta,
-    val song: MlxSong,
-    val agents: Map<String, AgentInfo>,
+    val meta: MlxMeta = MlxMeta(),
+    val song: MlxSong = MlxSong(),
+    val agents: Map<String, AgentInfo> = emptyMap(),
     /** All lyric lines, sorted by time. Background lines have [LyricsEntry.isBackground] = true. */
-    val lines: List<LyricsEntry>,
+    val lines: List<LyricsEntry> = emptyList(),
+    val songParts: List<MlxSongPart> = emptyList(),
 )
 
 //  Legacy provider wrappers (kept for compatibility)
