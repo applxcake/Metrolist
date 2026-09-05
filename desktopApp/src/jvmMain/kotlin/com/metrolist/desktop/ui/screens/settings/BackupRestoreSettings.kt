@@ -277,18 +277,21 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
     fun startUnifiedImport(
         data: ImportedPlaylistData,
         destination: PlaylistImportManager.Destination,
+        ignoreDuplicate: Boolean = false,
     ) {
         val targetTitle = customPlaylistTitle.ifBlank { data.title }
         val job =
             AppState.scope.launch(Dispatchers.Default) {
                 isBusy = true
                 try {
-                    val dup = UnifiedPlaylistImporter.checkForDuplicate(database, targetTitle, destination)
-                    if (dup != null) {
-                        duplicateWarning = dup
-                        pendingDuplicateDestination = destination
-                        isBusy = false
-                        return@launch
+                    if (!ignoreDuplicate) {
+                        val dup = UnifiedPlaylistImporter.checkForDuplicate(database, targetTitle, destination)
+                        if (dup != null) {
+                            duplicateWarning = dup
+                            pendingDuplicateDestination = destination
+                            isBusy = false
+                            return@launch
+                        }
                     }
 
                     val result =
@@ -1425,7 +1428,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                         val data = pendingImportData ?: return@TextButton
                         duplicateWarning = null
                         pendingDuplicateDestination = null
-                        startUnifiedImport(data, dest)
+                        startUnifiedImport(data, dest, ignoreDuplicate = true)
                     },
                 ) {
                     Text(stringResource(Res.string.import_duplicate_playlist_import_anyway))

@@ -5,6 +5,8 @@
 
 package com.metrolist.android.ui.screens
 
+import android.content.Intent
+import android.content.res.Resources
 import android.widget.Toast
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,6 +47,7 @@ import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -63,6 +67,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -87,7 +92,6 @@ import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.viewmodels.PlaylistViewModel
-import com.metrolist.android.viewmodels.deduplicatePlaylists
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.filterForPlaylistSearch
@@ -98,8 +102,6 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
-import com.metrolist.shared.ui.components.DetailArtGallery
-import com.metrolist.shared.ui.components.DetailGalleryItem
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -119,7 +121,6 @@ import org.koin.core.parameter.parametersOf
 @Composable
 fun PlaylistScreen(
     playlistId: String,
-    galleryEnabled: Boolean = false,
     viewModel: PlaylistViewModel =
         koinViewModel(
             key = playlistId,
@@ -133,9 +134,7 @@ fun PlaylistScreen(
     val songs by viewModel.songs
     val suggestions by viewModel.suggestions
     val downloadedSongIds by viewModel.downloadedSongIds
-    val libraryPlaylists by viewModel.libraryPlaylists
     val isFavorite by viewModel.isFavorite
-    var galleryItems by remember { mutableStateOf<List<DetailGalleryItem>>(emptyList()) }
     val isLoading by viewModel.isLoading
     val error by viewModel.errorMessage
     val operationState by viewModel.operationState
@@ -213,20 +212,6 @@ fun PlaylistScreen(
                     )
                 }
             }
-    }
-
-    androidx.compose.runtime.LaunchedEffect(galleryEnabled, libraryPlaylists, playlistInfo) {
-        val currentPlaylist = playlistInfo ?: return@LaunchedEffect
-        val nextGalleryItems =
-            deduplicatePlaylists(listOf(currentPlaylist) + libraryPlaylists.takeIf { galleryEnabled }.orEmpty())
-                .map { DetailGalleryItem(it.id, it.title, it.thumbnail) }
-        if (
-            galleryItems.isEmpty() ||
-            galleryItems.none { it.id == currentPlaylist.id } ||
-            (galleryEnabled && galleryItems.size == 1 && nextGalleryItems.size > 1)
-        ) {
-            galleryItems = nextGalleryItems
-        }
     }
 
     LaunchedEffect(operationState.message) {
@@ -385,16 +370,6 @@ fun PlaylistScreen(
                     } else {
                         null
                     },
-                header = {
-                    DetailArtGallery(
-                        items =
-                            galleryItems.ifEmpty {
-                                playlistInfo?.let { listOf(DetailGalleryItem(it.id, it.title, it.thumbnail)) } ?: emptyList()
-                            },
-                        selectedId = playlistInfo?.id,
-                        onItemSelected = { viewModel.loadPlaylist(it.id) },
-                    )
-                },
                 orderControls = {
                     PlaylistOrderControls(
                         text = playlistOrderControlsText(),
@@ -552,14 +527,14 @@ fun PlaylistScreen(
                     onDownload = { downloadSongs(displayedSongs) },
                     onShare = {
                         val intent =
-                            android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
                                 putExtra(
-                                    android.content.Intent.EXTRA_TEXT,
+                                    Intent.EXTRA_TEXT,
                                     "https://music.youtube.com/playlist?list=${playlist.id.removePrefix("VL")}",
                                 )
                             }
-                        context.startActivity(android.content.Intent.createChooser(intent, resources.getString(R.string.share_playlist)))
+                        context.startActivity(Intent.createChooser(intent, resources.getString(R.string.share_playlist)))
                     },
                     onPlayNext = {
                         displayedSongs.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) }
@@ -588,7 +563,7 @@ fun PlaylistScreen(
         }
 
         if (showRenameDialog) {
-            androidx.compose.material3.AlertDialog(
+            AlertDialog(
                 onDismissRequest = { showRenameDialog = false },
                 title = { Text(stringResource(R.string.edit_playlist)) },
                 text = {
@@ -631,7 +606,7 @@ fun PlaylistScreen(
         }
 
         if (showDeleteDialog) {
-            androidx.compose.material3.AlertDialog(
+            AlertDialog(
                 onDismissRequest = { showDeleteDialog = false },
                 title = { Text(stringResource(R.string.delete_playlist_question)) },
                 text = { Text(stringResource(R.string.delete_playlist_description)) },
@@ -678,11 +653,11 @@ fun PlaylistScreen(
                 onLike = { SongLikeState.toggleLike(song) },
                 onShare = {
                     val intent =
-                        android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(android.content.Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
+                            putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
                         }
-                    context.startActivity(android.content.Intent.createChooser(intent, resources.getString(R.string.share_song)))
+                    context.startActivity(Intent.createChooser(intent, resources.getString(R.string.share_song)))
                 },
                 onDownload = { downloadSongs(listOf(song)) },
                 onGoToAlbum = song.album?.id?.let { albumId -> { onAlbumClick(albumId) } },
@@ -845,7 +820,7 @@ private fun AddSongSheet(
         }
     }
     duplicateSong?.let { song ->
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { duplicateSong = null },
             title = { Text(stringResource(R.string.duplicate_song)) },
             text = { Text(stringResource(R.string.song_already_in_playlist, song.title)) },
@@ -866,7 +841,7 @@ private fun AddSongResultRow(
     song: SongItem,
     onClick: () -> Unit,
 ) {
-    androidx.compose.material3.Surface(
+    Surface(
         onClick = onClick,
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
         shape = RoundedCornerShape(16.dp),
@@ -886,7 +861,7 @@ private fun AddSongResultRow(
                     Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(8.dp)),
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                contentScale = ContentScale.Crop,
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -899,7 +874,7 @@ private fun AddSongResultRow(
 }
 
 private fun localizePlaylistFailure(
-    resources: android.content.res.Resources,
+    resources: Resources,
     message: String?,
     fallback: Int,
 ): String = message ?: resources.getString(fallback)

@@ -1,9 +1,11 @@
 package com.metrolist.android.ui.screens.settings
 
 import android.content.ClipboardManager
+import android.content.ContentResolver
 import android.content.Context
 import android.content.res.Resources
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -262,13 +264,18 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             if (tracks.isEmpty()) {
                                 errorDetails = resources.getString(R.string.import_error_empty_playlist) to emptyList()
                             } else {
-                                val fileName = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: "Imported playlist"
-                                customPlaylistTitle = fileName
+                                val fullFileName = context.getDisplayName(uri) ?: uri.lastPathSegment?.substringAfterLast('/')
+                                val baseName =
+                                    fullFileName?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+                                        ?: resources.getString(R.string.imported_playlist)
+                                val extension = fullFileName?.substringAfterLast('.', "")?.uppercase()?.takeIf { it.isNotBlank() }
+                                val source = if (extension != null) "File ($extension)" else "File"
+                                customPlaylistTitle = baseName
                                 pendingImportData =
                                     ImportedPlaylistData(
-                                        title = fileName,
+                                        title = baseName,
                                         tracks = tracks,
-                                        source = "File",
+                                        source = source,
                                     )
                                 showDestinationPicker = true
                             }
@@ -282,18 +289,21 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     fun startUnifiedImport(
         data: ImportedPlaylistData,
         destination: PlaylistImportManager.Destination,
+        ignoreDuplicate: Boolean = false,
     ) {
         val targetTitle = customPlaylistTitle.ifBlank { data.title }
         val job =
             applicationScope.launch(Dispatchers.Main.immediate) {
                 isBusy = true
                 try {
-                    val dup = UnifiedPlaylistImporter.checkForDuplicate(database, targetTitle, destination)
-                    if (dup != null) {
-                        duplicateWarning = dup
-                        pendingDuplicateDestination = destination
-                        isBusy = false
-                        return@launch
+                    if (!ignoreDuplicate) {
+                        val dup = UnifiedPlaylistImporter.checkForDuplicate(database, targetTitle, destination)
+                        if (dup != null) {
+                            duplicateWarning = dup
+                            pendingDuplicateDestination = destination
+                            isBusy = false
+                            return@launch
+                        }
                     }
 
                     AndroidPlaylistImportNotifier.showProgress(
@@ -469,6 +479,15 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         val trimmed = rawInput.trim()
         if (trimmed.isBlank()) return
 
+        if (trimmed.contains("collection/tracks")) {
+            if (spotifyImportManager.isAuthenticated) {
+                loadSpotifyLibrary()
+            } else {
+                showSpotifyLogin = true
+            }
+            return
+        }
+
         scope.launch {
             isBusy = true
             val initialSource = UnifiedPlaylistImporter.detectSource(trimmed).name.replace('_', ' ')
@@ -477,7 +496,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                     .substringAfterLast('/')
                     .substringBefore('?')
                     .take(30)
-                    .ifBlank { "Playlist" }
+                    .ifBlank { resources.getString(R.string.playlist) }
             PlaylistImportStatusManager.startImport(
                 playlistTitle = guessedTitle,
                 source = initialSource,
@@ -1075,7 +1094,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         ) {
                             items(unimported) { track ->
                                 Text(
-                                    text = "• ${track.artist.ifBlank { "Unknown" }} - ${track.title}",
+                                    text = "• ${track.artist.ifBlank { resources.getString(R.string.unknown) }} - ${track.title}",
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.padding(vertical = 2.dp),
                                 )
@@ -1111,7 +1130,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         val data = pendingImportData ?: return@TextButton
                         duplicateWarning = null
                         pendingDuplicateDestination = null
-                        startUnifiedImport(data, dest)
+                        startUnifiedImport(data, dest, ignoreDuplicate = true)
                     },
                 ) {
                     Text(stringResource(R.string.import_duplicate_playlist_import_anyway))
@@ -1146,7 +1165,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             loadSpotifyLibrary()
                         } catch (e: Exception) {
                             Timber.e(e, "Spotify login error")
-                            spotifyAuthenticationError = e.message ?: "Login failed"
+                            spotifyAuthenticationError = e.message ?: resources.getString(R.string.spotify_import_error_sign_in_failed)
                         } finally {
                             isSpotifyAuthenticating = false
                         }
@@ -1186,7 +1205,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             showSpotifyPreviewSheet = true
                         } catch (e: Exception) {
                             Timber.e(e, "Failed to load Spotify tracks")
-                            errorDetails = (e.message ?: "Failed to load tracks") to emptyList()
+                            errorDetails = (e.message ?: resources.getString(R.string.spotify_import_error_load_playlists)) to emptyList()
                         } finally {
                             isBusy = false
                             liveProgressState = ImportProgressState.Idle
@@ -1430,9 +1449,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                     deezerAuthenticationError = null
                     scope.launch {
                         try {
-                            val deezerManager =
-                                com.metrolist.shared.deezerimport
-                                    .DeezerImportManager()
+                            val deezerManager = DeezerImportManager()
                             deezerManager.authenticate(arl)
                             val playlists = deezerManager.loadPlaylists()
                             val allTracks = mutableListOf<PlaylistImportManager.CsvTrack>()
@@ -1452,7 +1469,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             showDestinationPicker = true
                         } catch (e: Exception) {
                             Timber.e(e, "Deezer import error")
-                            deezerAuthenticationError = e.message ?: "Login failed"
+                            deezerAuthenticationError = e.message ?: resources.getString(R.string.deezer_login_failed)
                         } finally {
                             isDeezerAuthenticating = false
                         }
@@ -1571,9 +1588,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                     tidalAuthenticationError = null
                     scope.launch {
                         try {
-                            val tidalManager =
-                                com.metrolist.shared.tidalimport
-                                    .TidalImportManager()
+                            val tidalManager = TidalImportManager()
                             tidalManager.authenticate(sid, uid)
                             val playlists = tidalManager.loadPlaylists()
                             val allTracks = mutableListOf<PlaylistImportManager.CsvTrack>()
@@ -1593,7 +1608,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             showDestinationPicker = true
                         } catch (e: Exception) {
                             Timber.e(e, "Tidal import error")
-                            tidalAuthenticationError = e.message ?: "Login failed"
+                            tidalAuthenticationError = e.message ?: resources.getString(R.string.tidal_login_failed)
                         } finally {
                             isTidalAuthenticating = false
                         }
@@ -1712,9 +1727,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                     amazonAuthenticationError = null
                     scope.launch {
                         try {
-                            val amazonManager =
-                                com.metrolist.shared.amazonmusicimport
-                                    .AmazonMusicImportManager()
+                            val amazonManager = AmazonMusicImportManager()
                             amazonManager.authenticate(cookies)
                             val playlists = amazonManager.loadPlaylists()
                             val allTracks = mutableListOf<PlaylistImportManager.CsvTrack>()
@@ -1734,7 +1747,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             showDestinationPicker = true
                         } catch (e: Exception) {
                             Timber.e(e, "Amazon Music import error")
-                            amazonAuthenticationError = e.message ?: "Login failed"
+                            amazonAuthenticationError = e.message ?: resources.getString(R.string.amazon_music_login_failed)
                         } finally {
                             isAmazonAuthenticating = false
                         }
@@ -1793,94 +1806,88 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         SettingsSubScreenGroup(
             title = stringResource(R.string.playlist_imports_title),
             description = stringResource(R.string.playlist_imports_description),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SettingsSubScreenItem(
-                    title = stringResource(R.string.import_provider_spotify),
-                    description = stringResource(R.string.import_provider_spotify_desc),
-                    enabled = !isBusy,
-                    onClick = {
-                        spotifyInputUrl = ""
-                        showSpotifyProviderDialog = true
-                    },
-                )
-
-                SettingsSubScreenItem(
-                    title = stringResource(R.string.import_provider_apple_music),
-                    description = stringResource(R.string.import_provider_apple_music_desc),
-                    enabled = !isBusy,
-                    onClick = {
-                        appleMusicInputUrl = ""
-                        showAppleMusicProviderDialog = true
-                    },
-                )
-
-                SettingsSubScreenItem(
-                    title = stringResource(R.string.import_provider_youtube),
-                    description = stringResource(R.string.import_provider_youtube_desc),
-                    enabled = !isBusy,
-                    onClick = {
-                        openLinkOrTextInput(
-                            titleRes = R.string.import_provider_youtube,
-                            promptRes = R.string.import_paste_youtube_link,
-                            hintRes = R.string.import_paste_youtube_hint,
-                            isMultiline = false,
-                            onSubmit = ::handleLinkOrTextSubmitted,
-                        )
-                    },
-                )
-
-                SettingsSubScreenItem(
-                    title = stringResource(R.string.import_provider_deezer),
-                    description = stringResource(R.string.import_provider_deezer_desc),
-                    enabled = !isBusy,
-                    onClick = {
-                        deezerInputUrl = ""
-                        showDeezerProviderDialog = true
-                    },
-                )
-
-                SettingsSubScreenItem(
-                    title = stringResource(R.string.import_provider_tidal),
-                    description = stringResource(R.string.import_provider_tidal_desc),
-                    enabled = !isBusy,
-                    onClick = {
-                        tidalInputUrl = ""
-                        showTidalProviderDialog = true
-                    },
-                )
-
-                SettingsSubScreenItem(
-                    title = stringResource(R.string.import_provider_amazon),
-                    description = stringResource(R.string.import_provider_amazon_desc),
-                    enabled = !isBusy,
-                    onClick = {
-                        amazonInputUrl = ""
-                        showAmazonProviderDialog = true
-                    },
-                )
-
-                SettingsSubScreenItem(
-                    title = stringResource(R.string.import_provider_file),
-                    description = stringResource(R.string.import_provider_file_desc),
-                    enabled = !isBusy,
-                    onClick = {
-                        filePickerLauncher.launch(
-                            arrayOf(
-                                "text/csv",
-                                "text/comma-separated-values",
-                                "text/tab-separated-values",
-                                "text/plain",
-                                "application/json",
-                                "audio/x-mpegurl",
-                                "audio/mpegurl",
-                                "*/*",
-                            ),
-                        )
-                    },
-                )
-            }
-        }
+            items =
+                listOf(
+                    SettingsSubScreenItem(
+                        title = stringResource(R.string.import_provider_spotify),
+                        description = stringResource(R.string.import_provider_spotify_desc),
+                        enabled = !isBusy,
+                        onClick = {
+                            spotifyInputUrl = ""
+                            showSpotifyProviderDialog = true
+                        },
+                    ),
+                    SettingsSubScreenItem(
+                        title = stringResource(R.string.import_provider_apple_music),
+                        description = stringResource(R.string.import_provider_apple_music_desc),
+                        enabled = !isBusy,
+                        onClick = {
+                            appleMusicInputUrl = ""
+                            showAppleMusicProviderDialog = true
+                        },
+                    ),
+                    SettingsSubScreenItem(
+                        title = stringResource(R.string.import_provider_youtube),
+                        description = stringResource(R.string.import_provider_youtube_desc),
+                        enabled = !isBusy,
+                        onClick = {
+                            openLinkOrTextInput(
+                                titleRes = R.string.import_provider_youtube,
+                                promptRes = R.string.import_paste_youtube_link,
+                                hintRes = R.string.import_paste_youtube_hint,
+                                isMultiline = false,
+                                onSubmit = ::handleLinkOrTextSubmitted,
+                            )
+                        },
+                    ),
+                    SettingsSubScreenItem(
+                        title = stringResource(R.string.import_provider_deezer),
+                        description = stringResource(R.string.import_provider_deezer_desc),
+                        enabled = !isBusy,
+                        onClick = {
+                            deezerInputUrl = ""
+                            showDeezerProviderDialog = true
+                        },
+                    ),
+                    SettingsSubScreenItem(
+                        title = stringResource(R.string.import_provider_tidal),
+                        description = stringResource(R.string.import_provider_tidal_desc),
+                        enabled = !isBusy,
+                        onClick = {
+                            tidalInputUrl = ""
+                            showTidalProviderDialog = true
+                        },
+                    ),
+                    SettingsSubScreenItem(
+                        title = stringResource(R.string.import_provider_amazon),
+                        description = stringResource(R.string.import_provider_amazon_desc),
+                        enabled = !isBusy,
+                        onClick = {
+                            amazonInputUrl = ""
+                            showAmazonProviderDialog = true
+                        },
+                    ),
+                    SettingsSubScreenItem(
+                        title = stringResource(R.string.import_provider_file),
+                        description = stringResource(R.string.import_provider_file_desc),
+                        enabled = !isBusy,
+                        onClick = {
+                            filePickerLauncher.launch(
+                                arrayOf(
+                                    "text/csv",
+                                    "text/comma-separated-values",
+                                    "text/tab-separated-values",
+                                    "text/plain",
+                                    "application/json",
+                                    "audio/x-mpegurl",
+                                    "audio/mpegurl",
+                                    "*/*",
+                                ),
+                            )
+                        },
+                    ),
+                ),
+        )
     }
 }
 
@@ -1924,3 +1931,19 @@ private val BackupRestoreManager.RestoreStage.descriptionResource: Int
             BackupRestoreManager.RestoreStage.APPLYING_SETTINGS -> R.string.restore_stage_applying_settings
             BackupRestoreManager.RestoreStage.RESTARTING_APP -> R.string.restore_stage_restarting_app
         }
+
+private fun Context.getDisplayName(uri: Uri): String? {
+    if (uri.scheme == ContentResolver.SCHEME_CONTENT) {
+        runCatching {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (index != -1) cursor.getString(index) else cursor.getString(0)
+                } else {
+                    null
+                }
+            }
+        }.getOrNull()?.let { return it }
+    }
+    return uri.lastPathSegment?.substringAfterLast('/')
+}

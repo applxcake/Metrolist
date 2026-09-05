@@ -40,11 +40,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
@@ -145,7 +148,7 @@ fun SettingsSubScreenGroup(
     title: String? = null,
     description: String? = null,
     isBeta: Boolean = false,
-    titleColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary,
+    titleColor: Color = MaterialTheme.colorScheme.primary,
     content: @Composable () -> Unit,
 ) {
     Column(
@@ -189,18 +192,24 @@ fun SettingsSubScreenGroup(
  * Follows Material 3 Expressive design with rounded corners and grouped cards.
  *
  * @param title Optional group title displayed in primary color
+ * @param description Optional group description displayed beneath title
  * @param isBeta Whether this category is in BETA - shows [BETA] tag after title
+ * @param titleColor Color for the group title
  * @param items List of settings items to display
  */
 @Composable
 fun SettingsSubScreenGroup(
     title: String? = null,
+    description: String? = null,
     isBeta: Boolean = false,
+    titleColor: Color = MaterialTheme.colorScheme.primary,
     items: List<SettingsSubScreenItem>,
 ) {
     SettingsSubScreenGroup(
         title = title,
+        description = description,
         isBeta = isBeta,
+        titleColor = titleColor,
     ) {
         if (items.isNotEmpty()) {
             Column(
@@ -362,12 +371,12 @@ internal fun SettingsSubScreenItemRow(
 
         item.trailingContent?.let { trailing ->
             Spacer(modifier = Modifier.width(8.dp))
-            androidx.compose.runtime.CompositionLocalProvider(LocalSettingsRowIsTv provides isTv) { trailing() }
+            CompositionLocalProvider(LocalSettingsRowIsTv provides isTv) { trailing() }
         }
     }
 }
 
-internal val LocalSettingsRowIsTv = androidx.compose.runtime.staticCompositionLocalOf { false }
+internal val LocalSettingsRowIsTv = staticCompositionLocalOf { false }
 
 /**
  * Data class for settings sub-screen items (no icons)

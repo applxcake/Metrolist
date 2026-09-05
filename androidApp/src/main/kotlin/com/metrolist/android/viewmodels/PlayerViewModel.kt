@@ -999,7 +999,8 @@ class PlayerViewModel(
                                 _uiState.value.copy(
                                     lyrics = enrichedLyrics,
                                     lyricsAgents = lyricsDoc.agents,
-                                    lyricsSongwriters = lyricsDoc.song.songwriters.takeIf { it.isNotEmpty() } ?: _uiState.value.lyricsSongwriters,
+                                    lyricsSongwriters =
+                                        lyricsDoc.song.songwriters.takeIf { it.isNotEmpty() } ?: _uiState.value.lyricsSongwriters,
                                     mvLyricsRetimed = false,
                                 )
                         }
@@ -1078,7 +1079,8 @@ class PlayerViewModel(
                             _uiState.value.copy(
                                 lyrics = enrichedRetimed,
                                 lyricsAgents = retimedDoc.agents,
-                                lyricsSongwriters = retimedDoc.song.songwriters.takeIf { it.isNotEmpty() } ?: _uiState.value.lyricsSongwriters,
+                                lyricsSongwriters =
+                                    retimedDoc.song.songwriters.takeIf { it.isNotEmpty() } ?: _uiState.value.lyricsSongwriters,
                                 mvLyricsRetimed = true,
                             )
                     }

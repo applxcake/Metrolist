@@ -1691,7 +1691,7 @@ fun getEntryProvider(
                     )
                 },
                 onNavigateToPlaylist = { playlistId ->
-                    navigator.navigate(Screen.Playlist(playlistId, galleryEnabled = true))
+                    navigator.navigate(Screen.Playlist(playlistId))
                 },
                 onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
                 onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
@@ -1721,7 +1721,6 @@ fun getEntryProvider(
             } else {
                 PlaylistScreen(
                     playlistId = playlist.id,
-                    galleryEnabled = playlist.galleryEnabled,
                     onBackClick = { navigator.goBack() },
                     onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
                     onAlbumClick = { albumId -> navigator.navigate(Screen.Album(albumId)) },
