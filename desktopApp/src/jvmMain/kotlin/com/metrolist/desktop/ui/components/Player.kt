@@ -13,6 +13,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.EaseInBack
 import androidx.compose.animation.core.EaseOutBack
 import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -128,6 +129,7 @@ import com.metrolist.shared.generated.resources.detail_remove_token
 import com.metrolist.shared.generated.resources.detail_thumbnail_url
 import com.metrolist.shared.generated.resources.detail_title
 import com.metrolist.shared.generated.resources.detail_video_id
+import com.metrolist.shared.generated.resources.expand
 import com.metrolist.shared.generated.resources.fade_out_audio
 import com.metrolist.shared.generated.resources.library_status
 import com.metrolist.shared.generated.resources.media_details
@@ -955,19 +957,45 @@ fun StandardBottomPlayer(
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        AsyncImage(
-                            url = PlayerState.currentArtworkUrl ?: "",
+                        val compactCoverInteractionSource = remember { MutableInteractionSource() }
+                        val isCompactCoverHovered by compactCoverInteractionSource.collectIsHoveredAsState()
+                        val compactCoverOverlayAlpha by animateFloatAsState(
+                            targetValue = if (isCompactCoverHovered) 1f else 0f,
+                            animationSpec = spring(stiffness = Spring.StiffnessHigh),
+                        )
+                        Box(
                             modifier =
                                 Modifier
                                     .songThumbSize(PlayerState.currentTrack, 44.dp)
                                     .clip(RoundedCornerShape(8.dp))
+                                    .hoverable(compactCoverInteractionSource)
                                     .clickable(
                                         indication = null,
                                         interactionSource = remember { MutableInteractionSource() },
                                     ) { PlayerState.enterExpanded() },
-                            extractColor = true,
-                            contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
-                        )
+                        ) {
+                            AsyncImage(
+                                url = PlayerState.currentArtworkUrl ?: "",
+                                modifier = Modifier.fillMaxSize(),
+                                extractColor = true,
+                                contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
+                            )
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer { alpha = compactCoverOverlayAlpha }
+                                        .background(Color.Black.copy(alpha = 0.6f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    MetrolistIcons.Outlined.KeyboardArrowUp,
+                                    contentDescription = stringResource(Res.string.expand),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
                         Spacer(Modifier.width(8.dp))
 
                         Column(modifier = Modifier.weight(1f)) {
@@ -1147,19 +1175,45 @@ fun StandardBottomPlayer(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = if (isCentered) Arrangement.Center else Arrangement.Start,
                         ) {
-                            AsyncImage(
-                                url = PlayerState.currentArtworkUrl ?: "",
+                            val standardCoverInteractionSource = remember { MutableInteractionSource() }
+                            val isStandardCoverHovered by standardCoverInteractionSource.collectIsHoveredAsState()
+                            val standardCoverOverlayAlpha by animateFloatAsState(
+                                targetValue = if (isStandardCoverHovered) 1f else 0f,
+                                animationSpec = spring(stiffness = Spring.StiffnessHigh),
+                            )
+                            Box(
                                 modifier =
                                     Modifier
                                         .songThumbSize(PlayerState.currentTrack, 48.dp)
                                         .clip(RoundedCornerShape(8.dp))
+                                        .hoverable(standardCoverInteractionSource)
                                         .clickable(
                                             indication = null,
                                             interactionSource = remember { MutableInteractionSource() },
                                         ) { PlayerState.enterExpanded() },
-                                extractColor = true,
-                                contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
-                            )
+                            ) {
+                                AsyncImage(
+                                    url = PlayerState.currentArtworkUrl ?: "",
+                                    modifier = Modifier.fillMaxSize(),
+                                    extractColor = true,
+                                    contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
+                                )
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxSize()
+                                            .graphicsLayer { alpha = standardCoverOverlayAlpha }
+                                            .background(Color.Black.copy(alpha = 0.6f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        MetrolistIcons.Outlined.KeyboardArrowUp,
+                                        contentDescription = stringResource(Res.string.expand),
+                                        tint = Color.White,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+                            }
                             Spacer(Modifier.width(8.dp))
 
                             // Title and artists - weight(1f, fill = false) bounds width so marquee activates smoothly
