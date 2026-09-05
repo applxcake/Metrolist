@@ -98,7 +98,7 @@ fun SpeedDialGrid(
     val enabledItems = items.filter(isItemEnabled)
     val showSurprise =
         showSurprise && enabledItems.isNotEmpty() && shouldShowSpeedDialSurprise(items.size, surprisePinned)
-    val surpriseIndex = if (showSurprise) minOf(8, items.size) else -1
+    val surpriseIndex = if (showSurprise) 0 else -1
     val contentCount = items.size + if (showSurprise) 1 else 0
     val itemGap = 6.dp
 

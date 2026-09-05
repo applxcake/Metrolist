@@ -24,8 +24,11 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.canonicalHomeItemId
+import com.metrolist.shared.model.isLibrarySection
 import com.metrolist.shared.model.isNonMusicalVideo
 import com.metrolist.shared.model.isPodcast
+import com.metrolist.shared.model.mergeAndDeduplicateHomeSections
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -214,7 +217,13 @@ class HomeViewModel(
         AuthManager().restorePersistedSession()
         val restoredState = loadLastHomePage()
         if (restoredState != null) {
-            speedDialRecommendationItems = restoredState.speedDialUnpinnedItems()
+            val userPlaylistIds = restoredState.userPlaylists.map { it.id.removePrefix("VL") }.toSet()
+            speedDialRecommendationItems =
+                restoredState
+                    .speedDialUnpinnedItems()
+                    .filterNot { item ->
+                        item is PlaylistItem && (item.isEditable || canonicalHomeItemId(item) in userPlaylistIds)
+                    }
             latestSpeedDialItemMetadata =
                 restoredState.speedDialItems
                     .associateBy { it.id }
@@ -243,7 +252,13 @@ class HomeViewModel(
                 _uiState.update { state ->
                     val hydratedState = state.withLocalSongMetadata(restoredMetadata).withoutBlockedContent()
                     if (hydratedState.selectedChip == null) {
-                        speedDialRecommendationItems = hydratedState.speedDialUnpinnedItems()
+                        val hydratedUserPlaylistIds = hydratedState.userPlaylists.map { it.id.removePrefix("VL") }.toSet()
+                        speedDialRecommendationItems =
+                            hydratedState
+                                .speedDialUnpinnedItems()
+                                .filterNot { item ->
+                                    item is PlaylistItem && (item.isEditable || canonicalHomeItemId(item) in hydratedUserPlaylistIds)
+                                }
                     }
                     hydratedState
                 }
@@ -492,47 +507,56 @@ class HomeViewModel(
                     if (generation != contentLoadGeneration) return@launch
                     // API home cards omit some local status fields; preserve them when the song is cached.
                     val homeSections = rawHomeSections.withLocalSongMetadata(localSongMetadata)
-                    val sections =
+                    val rawCombined =
                         BlockedContent
                             .filterSections(homeSections + exploreSections.withLocalSongMetadata(localSongMetadata))
-                            .let { combined ->
-                                val seenBrowseIds = mutableSetOf<String>()
-                                combined.filter { section ->
-                                    if (section.isMoodAndGenresSection()) {
-                                        true
-                                    } else {
-                                        val browseId = section.browseId
-                                        browseId == null || seenBrowseIds.add(browseId)
-                                    }
-                                }
-                            }.withoutNonMusicalVideos()
+                            .withoutNonMusicalVideos()
+                    val userPlaylistIds = userPlaylists.map { it.id.removePrefix("VL") }.toSet()
+                    val sections = mergeAndDeduplicateHomeSections(rawCombined, userPlaylistIds)
 
                     // Prefer YouTube Music's personalized sections; local heuristics are a fallback only.
                     val apiQuickPicks = findSectionSongs(sections, "FEmusic_quickpicks")
                     val apiKeepListening = findSectionSongs(sections, "FEmusic_listen_again")
                     val apiForgottenFavorites = findSectionSongs(sections, "FEmusic_forgotten_favorites")
 
-                    val quickPicks = personalizedSection(apiQuickPicks, localQuickPicks, isFiltered)
-                    val keepListening = personalizedSection(apiKeepListening, localKeepListening, isFiltered)
-                    val forgottenFavorites = personalizedSection(apiForgottenFavorites, localForgottenFavorites, isFiltered)
+                    val quickPicks = personalizedSection(apiQuickPicks, localQuickPicks, isFiltered).distinctBy(::canonicalHomeItemId)
+                    val keepListening =
+                        personalizedSection(
+                            apiKeepListening,
+                            localKeepListening,
+                            isFiltered,
+                        ).distinctBy(::canonicalHomeItemId)
+                    val forgottenFavorites =
+                        personalizedSection(
+                            apiForgottenFavorites,
+                            localForgottenFavorites,
+                            isFiltered,
+                        ).distinctBy(::canonicalHomeItemId)
 
                     val speedDialSections =
                         BlockedContent
                             .filterSections(rawSpeedDialSections.withLocalSongMetadata(localSongMetadata))
                             .withoutNonMusicalVideos()
+                            .filterNot { it.isLibrarySection(userPlaylistIds) }
                     Logger.d(
                         HOME_LOG_TAG,
                         "metadata merge localSongs=${localSongMetadata.size} homeSections=${homeSections.size} " +
                             "speedDialSections=${speedDialSections.size}",
                     )
                     val speedDialApiQuickPicks = findSectionSongs(speedDialSections, "FEmusic_quickpicks")
-                    val speedDialApiItems = speedDialSections.flatMap { it.items }
+                    val speedDialApiItems =
+                        speedDialSections
+                            .flatMap { it.items }
+                            .filterNot { item ->
+                                item is PlaylistItem && (item.isEditable || canonicalHomeItemId(item) in userPlaylistIds)
+                            }
 
                     val speedDialRecommendations =
                         speedDialRecommendations(
                             apiQuickPicks = speedDialApiQuickPicks,
                             allApiItems = speedDialApiItems,
                             localFallback = if (isFiltered) emptyList() else localKeepListening + localQuickPicks,
+                            excludedPlaylistIds = userPlaylistIds,
                         )
                     val speedDialItems =
                         buildSpeedDialItems(
@@ -556,26 +580,29 @@ class HomeViewModel(
                             continuation = homePageData.continuation,
                             trending =
                                 findSectionsByBrowseId(sections, "FEmusic_charts")
-                                    .flatMap { it.items.filterIsInstance<SongItem>() },
+                                    .flatMap { it.items.filterIsInstance<SongItem>() }
+                                    .distinctBy(::canonicalHomeItemId),
                             albumCharts =
                                 findSectionsByBrowseId(sections, "FEmusic_charts")
                                     .flatMap { it.items.filterIsInstance<AlbumItem>() }
-                                    .distinctBy { it.id },
+                                    .distinctBy(::canonicalHomeItemId),
                             quickPicks = quickPicks,
-                            newReleases = newReleasesFrom(sections).distinctBy { it.id },
+                            newReleases = newReleasesFrom(sections).distinctBy(::canonicalHomeItemId),
                             keepListening = keepListening,
                             forgottenFavorites = forgottenFavorites,
-                            speedDialItems = speedDialItems,
+                            speedDialItems = speedDialItems.distinctBy(::canonicalHomeItemId),
                             speedDialPinnedIds = if (isFiltered) emptyList() else localSpeedDial.map { it.id },
-                            communityPlaylist = youtubeMusicEditorialPlaylists,
+                            communityPlaylist = youtubeMusicEditorialPlaylists.distinctBy(::canonicalHomeItemId),
                             moodsAndGenres = findMoodsAndGenresByBrowseId(sections),
                             podcasts =
                                 findSectionsByBrowseId(sections, "FEmusic_immersive")
-                                    .flatMap { it.items.filterIsInstance<PodcastItem>() },
+                                    .flatMap { it.items.filterIsInstance<PodcastItem>() }
+                                    .distinctBy(::canonicalHomeItemId),
                             similarRecommendations = findSimilarRecommendations(sections),
                             recapPlaylists =
                                 findSectionsByBrowseId(sections, "FEmusic_listening_review")
-                                    .flatMap { it.items.filterIsInstance<PlaylistItem>() },
+                                    .flatMap { it.items.filterIsInstance<PlaylistItem>() }
+                                    .distinctBy(::canonicalHomeItemId),
                             // User library
                             userPlaylists = userPlaylists,
                             // Generic sections for anything we couldn't categorize by browseId
@@ -700,7 +727,12 @@ class HomeViewModel(
         newSections: List<HomeSection>,
         nextContinuation: String?,
     ): HomeUiState {
-        val allSections = data.orEmpty() + newSections.withoutNonMusicalVideos()
+        val userPlaylistIds = userPlaylists.map { it.id.removePrefix("VL") }.toSet()
+        val allSections =
+            mergeAndDeduplicateHomeSections(
+                data.orEmpty() + newSections.withoutNonMusicalVideos(),
+                userPlaylistIds,
+            )
         val apiQuickPicks = findSectionSongs(allSections, "FEmusic_quickpicks")
         val apiKeepListening = findSectionSongs(allSections, "FEmusic_listen_again")
         val apiForgottenFavorites = findSectionSongs(allSections, "FEmusic_forgotten_favorites")
@@ -712,22 +744,25 @@ class HomeViewModel(
             similarRecommendations = findSimilarRecommendations(allSections),
             trending =
                 findSectionsByBrowseId(allSections, "FEmusic_charts")
-                    .flatMap { it.items.filterIsInstance<SongItem>() },
+                    .flatMap { it.items.filterIsInstance<SongItem>() }
+                    .distinctBy(::canonicalHomeItemId),
             albumCharts =
                 findSectionsByBrowseId(allSections, "FEmusic_charts")
                     .flatMap { it.items.filterIsInstance<AlbumItem>() }
-                    .distinctBy { it.id },
-            quickPicks = apiQuickPicks.ifEmpty { quickPicks },
-            newReleases = newReleasesFrom(allSections),
-            keepListening = apiKeepListening.ifEmpty { keepListening },
-            forgottenFavorites = apiForgottenFavorites.ifEmpty { forgottenFavorites },
+                    .distinctBy(::canonicalHomeItemId),
+            quickPicks = apiQuickPicks.ifEmpty { quickPicks }.distinctBy(::canonicalHomeItemId),
+            newReleases = newReleasesFrom(allSections).distinctBy(::canonicalHomeItemId),
+            keepListening = apiKeepListening.ifEmpty { keepListening }.distinctBy(::canonicalHomeItemId),
+            forgottenFavorites = apiForgottenFavorites.ifEmpty { forgottenFavorites }.distinctBy(::canonicalHomeItemId),
             moodsAndGenres = findMoodsAndGenresByBrowseId(allSections),
             podcasts =
                 findSectionsByBrowseId(allSections, "FEmusic_immersive")
-                    .flatMap { it.items.filterIsInstance<PodcastItem>() },
+                    .flatMap { it.items.filterIsInstance<PodcastItem>() }
+                    .distinctBy(::canonicalHomeItemId),
             recapPlaylists =
                 findSectionsByBrowseId(allSections, "FEmusic_listening_review")
-                    .flatMap { it.items.filterIsInstance<PlaylistItem>() },
+                    .flatMap { it.items.filterIsInstance<PlaylistItem>() }
+                    .distinctBy(::canonicalHomeItemId),
         )
     }
 
@@ -940,7 +975,13 @@ class HomeViewModel(
                     isLoadingMore = false,
                     error = null,
                 )
-            speedDialRecommendationItems = restored.speedDialUnpinnedItems()
+            val userPlaylistIds = restored.userPlaylists.map { it.id.removePrefix("VL") }.toSet()
+            speedDialRecommendationItems =
+                restored
+                    .speedDialUnpinnedItems()
+                    .filterNot { item ->
+                        item is PlaylistItem && (item.isEditable || canonicalHomeItemId(item) in userPlaylistIds)
+                    }
             _uiState.value = restored
             saveLastHomePage(_uiState.value)
         } else {
@@ -1160,7 +1201,7 @@ class HomeViewModel(
         findNewReleaseSections(sections)
             .flatMap { it.items }
             .filterIsInstance<AlbumItem>()
-            .distinctBy { it.id }
+            .distinctBy(::canonicalHomeItemId)
 
     private fun findMoodsAndGenresByBrowseId(sections: List<HomeSection>): List<Genre> {
         val genreSections = sections.filter(HomeSection::isMoodAndGenresSection)
@@ -1176,7 +1217,7 @@ class HomeViewModel(
         sections
             .filter { section -> section.browseId?.startsWith("FEmusic_similar") == true }
             .mapNotNull { section ->
-                val items = section.items
+                val items = section.items.distinctBy(::canonicalHomeItemId)
                 if (items.isEmpty()) return@mapNotNull null
                 val artistItem =
                     items.filterIsInstance<ArtistItem>().firstOrNull()
@@ -1403,5 +1444,6 @@ internal fun uncategorizedHomeSections(sections: List<HomeSection>): List<HomeSe
                     section.items
                 }
             }
-        section.copy(items = remainingItems).takeIf { remainingItems.isNotEmpty() }
+        val uniqueItems = remainingItems.distinctBy(::canonicalHomeItemId)
+        section.copy(items = uniqueItems).takeIf { uniqueItems.isNotEmpty() }
     }

@@ -22,6 +22,7 @@ import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.HomePageData
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.isDesktopHomeDiscoverySection
 import com.metrolist.shared.viewmodels.HomeViewModel
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
@@ -47,11 +48,13 @@ object HomeState {
     init {
         AppState.scope.launch {
             homeViewModel.uiState.collect { state ->
-                uiState = state
+                val userPlaylistIds = state.userPlaylists.map { it.id.removePrefix("VL") }.toSet()
+                val desktopSections = state.sections.filter { it.isDesktopHomeDiscoverySection(userPlaylistIds) }
+                uiState = state.copy(sections = desktopSections)
                 homePageData =
                     HomePageData(
                         chips = state.chips,
-                        sections = state.data.orEmpty(),
+                        sections = (state.data.orEmpty()).filter { it.isDesktopHomeDiscoverySection(userPlaylistIds) },
                         continuation = state.continuation,
                     )
                 selectedChip = state.selectedChip

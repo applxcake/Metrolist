@@ -6,22 +6,25 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.canonicalHomeItemId
 
 internal const val SPEED_DIAL_ITEM_LIMIT = 27
 
 fun shouldShowSpeedDialSurprise(
     mediaItemCount: Int,
     isPinned: Boolean,
-): Boolean = isPinned || mediaItemCount >= 9
+): Boolean = isPinned || mediaItemCount > 0
 
 internal fun speedDialRecommendations(
     apiQuickPicks: List<SongItem>,
     allApiItems: List<YTItem>,
     localFallback: List<SongItem>,
+    excludedPlaylistIds: Set<String> = emptySet(),
 ): List<YTItem> =
     (apiQuickPicks + allApiItems.filterIsInstance<SongItem>() + allApiItems)
-        .distinctBy { it.id }
-        .ifEmpty { localFallback.distinctBy { it.id } }
+        .filterNot { it is PlaylistItem && (it.isEditable || canonicalHomeItemId(it) in excludedPlaylistIds) }
+        .distinctBy(::canonicalHomeItemId)
+        .ifEmpty { localFallback.distinctBy(::canonicalHomeItemId) }
 
 internal fun <T> personalizedSection(
     apiItems: List<T>,
@@ -34,7 +37,7 @@ internal fun mergeSpeedDialItems(
     recommendations: List<YTItem>,
 ): List<YTItem> =
     (enrichSpeedDialPins(pinned, recommendations.associateBy { it.id }) + recommendations)
-        .distinctBy { it.id }
+        .distinctBy(::canonicalHomeItemId)
         .take(SPEED_DIAL_ITEM_LIMIT)
 
 internal fun enrichSpeedDialPins(
