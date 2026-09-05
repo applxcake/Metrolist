@@ -5,7 +5,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.metrolist.android.LocalMiniPlayerBottomInset
@@ -13,14 +16,18 @@ import com.metrolist.android.R
 import com.metrolist.android.data.HistoryAlbumStat
 import com.metrolist.android.data.HistoryArtistStat
 import com.metrolist.android.data.HistorySongStat
+import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.viewmodels.StatsPeriod
 import com.metrolist.android.viewmodels.StatsViewModel
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.screens.StatisticsDetail
 import com.metrolist.shared.ui.screens.StatisticsDetailScreen
 import com.metrolist.shared.ui.screens.StatisticsItem
 import com.metrolist.shared.ui.screens.StatisticsPeriod
 import com.metrolist.shared.ui.screens.StatisticsScreen
 import com.metrolist.shared.ui.screens.StatisticsUiState
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -30,6 +37,7 @@ fun StatsScreen(
     viewModel: StatsViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val playItem = rememberStatisticsPlaybackAction()
     StatisticsScreen(
         state =
             StatisticsUiState(
@@ -56,6 +64,7 @@ fun StatsScreen(
                 }
             onOpenDetail(detail.name, uiState.period.name)
         },
+        onPlayItem = playItem,
         onNavigateBack = onNavigateBack,
     )
 }
@@ -70,6 +79,7 @@ fun StatsDetailScreen(
     val uiState by viewModel.uiState.collectAsState()
     val selectedPeriod = remember(period) { StatsPeriod.entries.firstOrNull { it.name == period } ?: StatsPeriod.WEEK }
     val selectedDetail = remember(detail) { StatisticsDetail.entries.firstOrNull { it.name == detail } ?: StatisticsDetail.TRACKS }
+    val playItem = rememberStatisticsPlaybackAction()
 
     LaunchedEffect(selectedPeriod) {
         if (uiState.period != selectedPeriod) viewModel.setPeriod(selectedPeriod)
@@ -86,7 +96,26 @@ fun StatsDetailScreen(
         items = items,
         onNavigateBack = onNavigateBack,
         contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
+        onPlayItem = playItem,
     )
+}
+
+@Composable
+private fun rememberStatisticsPlaybackAction(): (StatisticsItem) -> Unit {
+    val playerConnection = LocalPlayerConnection.current
+    val scope = rememberCoroutineScope()
+    var playbackJob by remember { mutableStateOf<Job?>(null) }
+    return { item ->
+        if (item.id.startsWith("track:")) {
+            playbackJob?.cancel()
+            playbackJob =
+                scope.launch {
+                    GlobalYouTubeRepository.instance
+                        .getSongMetadata(item.id.removePrefix("track:"))
+                        ?.let { playerConnection?.playQueue(listOf(it), 0) }
+                }
+        }
+    }
 }
 
 @Composable

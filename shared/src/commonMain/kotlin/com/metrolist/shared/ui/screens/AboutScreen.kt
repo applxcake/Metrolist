@@ -5,7 +5,6 @@
 
 package com.metrolist.shared.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,10 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -29,7 +25,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +51,7 @@ import com.metrolist.shared.generated.resources.build_type_debug
 import com.metrolist.shared.generated.resources.devmode_already_active
 import com.metrolist.shared.generated.resources.devtools_enabled
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.SegmentedToggle
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.stringResource
 import kotlinx.coroutines.launch
@@ -132,56 +128,16 @@ fun AboutScreen(
         ) {
             GalaxyBackground(colorScheme = colorScheme)
             Column(modifier = Modifier.fillMaxSize()) {
-                val teamLabel = stringResource(Res.string.about_tab_team)
-                val infoLabel = stringResource(Res.string.about_tab_info)
                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                    ButtonGroup(
-                        overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
-                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-                    ) {
-                        customItem(
-                            buttonGroupContent = {
-                                ToggleButton(
-                                    checked = selectedTab == 0,
-                                    onCheckedChange = { selectedTab = 0 },
-                                    shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
-                                    modifier = Modifier.height(48.dp),
-                                ) {
-                                    Text(
-                                        text = teamLabel,
-                                        style = MaterialTheme.typography.titleMedium,
-                                    )
-                                }
-                            },
-                            menuContent = {
-                                DropdownMenuItem(
-                                    text = { Text(teamLabel) },
-                                    onClick = { selectedTab = 0 },
-                                )
-                            },
-                        )
-                        customItem(
-                            buttonGroupContent = {
-                                ToggleButton(
-                                    checked = selectedTab == 1,
-                                    onCheckedChange = { selectedTab = 1 },
-                                    shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                                    modifier = Modifier.height(48.dp),
-                                ) {
-                                    Text(
-                                        text = infoLabel,
-                                        style = MaterialTheme.typography.titleMedium,
-                                    )
-                                }
-                            },
-                            menuContent = {
-                                DropdownMenuItem(
-                                    text = { Text(infoLabel) },
-                                    onClick = { selectedTab = 1 },
-                                )
-                            },
-                        )
-                    }
+                    SegmentedToggle(
+                        selectedIndex = selectedTab,
+                        labels =
+                            listOf(
+                                stringResource(Res.string.about_tab_team),
+                                stringResource(Res.string.about_tab_info),
+                            ),
+                        onSelected = { selectedTab = it },
+                    )
                 }
 
                 Spacer(Modifier.height(16.dp))

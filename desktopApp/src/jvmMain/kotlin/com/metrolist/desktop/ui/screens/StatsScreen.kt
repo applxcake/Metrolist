@@ -24,6 +24,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.listening_times
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.screens.StatisticsItem
 import com.metrolist.shared.ui.screens.StatisticsPeriod
@@ -51,6 +52,7 @@ fun StatsScreen() {
     var hourlyStats by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
     var isLoading by remember { mutableStateOf(true) }
     val artistThumbnails = remember { mutableStateMapOf<String, String?>() }
+    val artistIds = remember { mutableStateMapOf<String, String>() }
 
     LaunchedEffect(period, refreshKey) {
         isLoading = true
@@ -69,28 +71,48 @@ fun StatsScreen() {
         isLoading = false
     }
 
-    LaunchedEffect(topArtists) {
-        coroutineScope {
+    LaunchedEffect(topArtists, topSongs) {
+        withContext(Dispatchers.IO) {
             topArtists
-                .take(12)
-                .filterNot { artistThumbnails.containsKey(it.name) }
-                .map { artist ->
-                    async {
-                        val thumbnail =
-                            runCatching {
-                                val results =
-                                    GlobalYouTubeRepository.instance
-                                        .search(artist.name)
-                                        .filterIsInstance<ArtistItem>()
-                                (
-                                    results.firstOrNull { it.title.equals(artist.name, ignoreCase = true) }
-                                        ?: results.firstOrNull()
-                                )?.thumbnail
-                            }.getOrNull()
-                        artist.name to thumbnail
-                    }
-                }.awaitAll()
-                .forEach { (name, thumbnail) -> artistThumbnails[name] = thumbnail }
+                .filter { artistThumbnails[it.name] == null }
+                .take(50)
+                .chunked(6)
+                .forEach { chunk ->
+                    chunk
+                        .map { artist ->
+                            async {
+                                val (thumb, id) =
+                                    runCatching {
+                                        val filtered =
+                                            GlobalYouTubeRepository.instance
+                                                .searchFiltered(artist.name, SearchFilter.ARTIST)
+                                                .items
+                                                .filterIsInstance<ArtistItem>()
+                                        val bestMatch =
+                                            filtered.firstOrNull { it.title.equals(artist.name, ignoreCase = true) }
+                                                ?: filtered.firstOrNull()
+                                                ?: GlobalYouTubeRepository.instance
+                                                    .search(artist.name)
+                                                    .filterIsInstance<ArtistItem>()
+                                                    .firstOrNull()
+                                        val thumbUrl =
+                                            bestMatch?.thumbnail
+                                                ?: topSongs.firstOrNull { it.artists.contains(artist.name) }?.thumbnailUrl
+                                        thumbUrl to bestMatch?.id
+                                    }.getOrElse {
+                                        val fallbackThumb = topSongs.firstOrNull { it.artists.contains(artist.name) }?.thumbnailUrl
+                                        fallbackThumb to null
+                                    }
+
+                                if (thumb != null) {
+                                    artistThumbnails[artist.name] = thumb
+                                }
+                                if (id != null) {
+                                    artistIds[artist.name] = id
+                                }
+                            }
+                        }.awaitAll()
+                }
         }
     }
 
@@ -175,28 +197,42 @@ fun StatsScreen() {
 
                 item.id.startsWith("artist:") -> {
                     val artistName = item.id.substringAfterLast(':')
-                    AppState.scope.launch {
-                        val foundId =
-                            withContext(Dispatchers.IO) {
-                                runCatching {
-                                    GlobalYouTubeRepository.instance
-                                        .search(artistName)
-                                        .filterIsInstance<ArtistItem>()
-                                        .firstOrNull { it.title.equals(artistName, ignoreCase = true) }
-                                        ?.id
-                                        ?: GlobalYouTubeRepository.instance
-                                            .search(
-                                                artistName,
-                                            ).filterIsInstance<ArtistItem>()
-                                            .firstOrNull()
-                                            ?.id
-                                }.getOrNull()
+                    val cachedId = artistIds[artistName]
+                    if (cachedId != null) {
+                        ArtistState.fetchArtistData(cachedId)
+                    } else {
+                        AppState.scope.launch {
+                            val foundId =
+                                withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        val filtered =
+                                            GlobalYouTubeRepository.instance
+                                                .searchFiltered(artistName, SearchFilter.ARTIST)
+                                                .items
+                                                .filterIsInstance<ArtistItem>()
+                                        (
+                                            filtered.firstOrNull { it.title.equals(artistName, ignoreCase = true) }
+                                                ?: filtered.firstOrNull()
+                                        )?.id
+                                            ?: GlobalYouTubeRepository.instance
+                                                .search(artistName)
+                                                .filterIsInstance<ArtistItem>()
+                                                .firstOrNull()
+                                                ?.id
+                                    }.getOrNull()
+                                }
+                            if (foundId != null) {
+                                artistIds[artistName] = foundId
+                                ArtistState.fetchArtistData(foundId)
                             }
-                        if (foundId != null) {
-                            ArtistState.fetchArtistData(foundId)
                         }
                     }
                 }
+            }
+        },
+        onPlayItem = { item ->
+            if (item.id.startsWith("track:")) {
+                item.id.removePrefix("track:").let(PlayerState::playFromId)
             }
         },
     )
