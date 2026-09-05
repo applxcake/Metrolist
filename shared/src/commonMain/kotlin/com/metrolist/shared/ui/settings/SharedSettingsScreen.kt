@@ -3435,6 +3435,7 @@ private fun lyricsProviderLabel(provider: LyricsProvider): String =
         LyricsProvider.KUGOU -> stringResource(Res.string.brand_kugou)
         LyricsProvider.PAXSENIX -> stringResource(Res.string.brand_paxsenix)
         LyricsProvider.LYRICSPLUS -> stringResource(Res.string.brand_lyrics_plus)
+        LyricsProvider.ZEMER -> stringResource(Res.string.brand_zemer)
         else -> provider.name
     }
 
@@ -3448,6 +3449,7 @@ private fun lyricsProviderDescription(provider: LyricsProvider): String =
             LyricsProvider.KUGOU -> Res.string.lyrics_provider_kugou_description
             LyricsProvider.PAXSENIX -> Res.string.lyrics_provider_paxsenix_description
             LyricsProvider.LYRICSPLUS -> Res.string.lyrics_provider_lyrics_plus_description
+            LyricsProvider.ZEMER -> Res.string.lyrics_provider_zemer_description
             else -> Res.string.lyrics_provider_unknown_description
         },
     )

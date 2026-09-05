@@ -206,7 +206,7 @@ class Settings(
     /** LEFT, CENTER, or RIGHT */
     var lyricsTextPosition by preference("CENTER")
     var lyricsAutoScroll by preference(true)
-    var lyricsProviderOrder by preference("BETTERLYRICS,UNISON,LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS")
+    var lyricsProviderOrder by preference("BETTERLYRICS,UNISON,LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS,ZEMER")
     var lyricsEnabledProviders by preference("")
     var lyricsAiTranslationEnabled by preference(false)
     var lyricsAiProvider by preference("OpenRouter")

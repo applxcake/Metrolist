@@ -602,6 +602,7 @@
     <string name="lyrics_provider_kugou_description">Line-synced LRC with duration matching, especially useful for Chinese and Asian music.</string>
     <string name="lyrics_provider_paxsenix_description">Searches Apple Music and retrieves word-synced lyrics, background vocals, and transliterations.</string>
     <string name="lyrics_provider_lyrics_plus_description">Multi-backend source with word or line timing, singer roles, background vocals, and transliterations.</string>
+    <string name="lyrics_provider_zemer_description">Lyrics for Jewish music, matched by exact video ID.</string>
     <string name="lyrics_provider_unknown_description">Additional lyric source.</string>
     <string name="lyrics_text_position_left">Left</string>
     <string name="lyrics_text_position_center">Center</string>
@@ -970,6 +971,7 @@
     <string name="brand_lrclib" translatable="false">LrcLib</string>
     <string name="brand_kugou" translatable="false">KuGou</string>
     <string name="brand_paxsenix" translatable="false">Paxsenix</string>
+    <string name="brand_zemer" translatable="false">Zemer</string>
     <string name="ai_runtime">Runtime</string>
     <string name="ai_same_provider_default">Same provider default</string>
     <string name="ai_api_key_label">AI API key</string>

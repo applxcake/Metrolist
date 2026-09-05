@@ -378,6 +378,7 @@ enum class LyricsProvider {
     PAXSENIX,
     YOUTUBESUBTITLE,
     LYRICSPLUS,
+    ZEMER,
     YOUTUBE,
     ;
 
@@ -387,7 +388,7 @@ enum class LyricsProvider {
 
         /** Shown in lyrics source settings (reorder / enable). */
         val userConfigurable: List<LyricsProvider> =
-            listOf(BETTERLYRICS, UNISON, LRCLIB, KUGOU, PAXSENIX, LYRICSPLUS)
+            listOf(BETTERLYRICS, UNISON, LRCLIB, KUGOU, PAXSENIX, LYRICSPLUS, ZEMER)
 
         private val legacyDefaultUserOrder = listOf(LYRICSPLUS, BETTERLYRICS, LRCLIB, KUGOU)
 
@@ -412,6 +413,7 @@ enum class LyricsProvider {
                 "KuGou" -> KUGOU
                 "Paxsenix" -> PAXSENIX
                 "SimpMusic" -> SIMPMUSIC
+                "Zemer" -> ZEMER
                 "YouTubeSubtitle" -> YOUTUBESUBTITLE
                 "YouTube Music", "YouTube" -> YOUTUBE
                 else -> null

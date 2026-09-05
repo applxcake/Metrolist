@@ -26,6 +26,7 @@ class LyricsClient(
     private val simpMusicProvider = SimpMusicLyricsProvider(httpClient)
     private val kuGouLyricsProvider = KuGouLyricsProvider(httpClient)
     private val paxsenixLyricsProvider = PaxsenixLyricsProvider(httpClient)
+    private val zemerLyricsProvider = ZemerLyricsProvider(httpClient)
     private val youtubeLyricsProvider = YouTubeLyricsProvider(youtubeLyricsApi)
     private val youtubeSubtitleLyricsProvider = YouTubeSubtitleLyricsProvider(youtubeLyricsApi)
 
@@ -72,6 +73,10 @@ class LyricsClient(
                 result("LyricsPlus") { lyricsPlusProvider.getLyrics(title, artist, duration, videoId) }
             }
 
+            LyricsProvider.ZEMER -> {
+                result("Zemer") { videoId?.let { zemerLyricsProvider.getLyrics(it, title, artist) } }
+            }
+
             LyricsProvider.YOUTUBE -> {
                 result("YouTube Music") { videoId?.let { youtubeLyricsProvider.getLyrics(it) } }
             }
@@ -105,6 +110,7 @@ class LyricsClient(
                 LyricsProvider.KUGOU,
                 LyricsProvider.PAXSENIX,
                 LyricsProvider.LYRICSPLUS,
+                LyricsProvider.ZEMER,
                 LyricsProvider.YOUTUBESUBTITLE,
                 LyricsProvider.YOUTUBE,
             )
