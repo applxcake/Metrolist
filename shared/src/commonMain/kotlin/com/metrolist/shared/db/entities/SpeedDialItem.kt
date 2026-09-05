@@ -87,6 +87,7 @@ data class SpeedDialItem(
                     title = title,
                     thumbnail = thumbnailUrl,
                     author = subtitle,
+                    isLocal = type == "LOCAL_PLAYLIST",
                 )
             }
 
@@ -150,7 +151,7 @@ data class SpeedDialItem(
                         title = item.title,
                         subtitle = item.author,
                         thumbnailUrl = item.thumbnail,
-                        type = "PLAYLIST",
+                        type = if (item.isLocal) "LOCAL_PLAYLIST" else "PLAYLIST",
                     )
                 }
 

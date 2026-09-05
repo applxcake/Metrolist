@@ -59,6 +59,7 @@ import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.PodcastContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_cannot_be_undone
 import com.metrolist.shared.generated.resources.artist
 import com.metrolist.shared.generated.resources.artists
 import com.metrolist.shared.generated.resources.auto_playlist_cached_subtitle
@@ -76,7 +77,7 @@ import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.create_playlist_dialog_title
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.delete_playlist_confirm
-import com.metrolist.shared.generated.resources.delete_playlist_desc
+import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.grid_view
 import com.metrolist.shared.generated.resources.hidden_items_count
 import com.metrolist.shared.generated.resources.hidden_library_items
@@ -94,6 +95,7 @@ import com.metrolist.shared.generated.resources.new_playlist
 import com.metrolist.shared.generated.resources.playlist_create_action
 import com.metrolist.shared.generated.resources.playlist_name
 import com.metrolist.shared.generated.resources.playlist_rename_action
+import com.metrolist.shared.generated.resources.remove_from_library
 import com.metrolist.shared.generated.resources.rename_playlist_dialog_title
 import com.metrolist.shared.generated.resources.restore
 import com.metrolist.shared.generated.resources.sort_options
@@ -169,6 +171,7 @@ fun LibraryScreen(
     var playlistToRename by remember { mutableStateOf<PlaylistItem?>(null) }
     var renameName by remember { mutableStateOf("") }
     var playlistToDelete by remember { mutableStateOf<PlaylistItem?>(null) }
+    var playlistDeleteFailed by remember { mutableStateOf(false) }
     var showHiddenItems by remember { mutableStateOf(false) }
     val libraryGridState = rememberLazyGridState()
     val hiddenItemKeys = remember(hiddenItemVersion) { HiddenLibraryItems.keys() }
@@ -300,7 +303,10 @@ fun LibraryScreen(
                                             playlistToRename = it
                                         }
                                     },
-                                onDelete = { playlistToDelete = item },
+                                onDelete = {
+                                    playlistDeleteFailed = false
+                                    playlistToDelete = item
+                                },
                                 onDismiss = contextMenu::dismiss,
                             )
                         }
@@ -401,24 +407,53 @@ fun LibraryScreen(
         }
     }
     playlistToDelete?.let { playlist ->
+        val isLocal = playlist.isLocal
         val cancelFocusRequester = remember { FocusRequester() }
         LaunchedEffect(playlist.id) { cancelFocusRequester.requestFocus() }
         AlertDialog(
-            onDismissRequest = { playlistToDelete = null },
-            title = { Text(stringResource(Res.string.delete_playlist_confirm)) },
-            text = { Text(stringResource(Res.string.delete_playlist_desc, playlist.title)) },
+            onDismissRequest = {
+                playlistToDelete = null
+                playlistDeleteFailed = false
+            },
+            title = {
+                Text(
+                    if (isLocal) stringResource(Res.string.delete_playlist_confirm) else playlist.title,
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        stringResource(
+                            if (isLocal) Res.string.action_cannot_be_undone else Res.string.remove_from_library,
+                        ),
+                    )
+                    if (playlistDeleteFailed) {
+                        Text(stringResource(Res.string.error_occurred), color = colorScheme.error)
+                    }
+                }
+            },
             confirmButton = {
                 Button(
                     onClick = {
-                        LibraryContentState.deletePlaylist(playlist) {}
-                        playlistToDelete = null
+                        LibraryContentState.deletePlaylist(playlist) { result ->
+                            result.onSuccess {
+                                playlistToDelete = null
+                                playlistDeleteFailed = false
+                            }
+                            result.onFailure { playlistDeleteFailed = true }
+                        }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
-                ) { Text(stringResource(Res.string.delete)) }
+                ) {
+                    Text(stringResource(if (isLocal) Res.string.delete else Res.string.remove_from_library))
+                }
             },
             dismissButton = {
                 TextButton(
-                    onClick = { playlistToDelete = null },
+                    onClick = {
+                        playlistToDelete = null
+                        playlistDeleteFailed = false
+                    },
                     modifier = Modifier.focusRequester(cancelFocusRequester),
                 ) { Text(stringResource(Res.string.cancel)) }
             },

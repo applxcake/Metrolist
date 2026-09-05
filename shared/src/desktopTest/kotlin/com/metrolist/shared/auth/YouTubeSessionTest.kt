@@ -14,4 +14,22 @@ class YouTubeSessionTest {
         assertFalse(isExpiredYouTubeSessionResponse(429, hasAuthenticatedSession = true))
         assertFalse(isExpiredYouTubeSessionResponse(500, hasAuthenticatedSession = true))
     }
+
+    @Test
+    fun forbiddenCanExpireEndpointSpecificAuthenticatedSession() {
+        assertTrue(
+            isExpiredYouTubeSessionResponse(
+                403,
+                hasAuthenticatedSession = true,
+                forbiddenExpiresSession = true,
+            ),
+        )
+        assertFalse(
+            isExpiredYouTubeSessionResponse(
+                403,
+                hasAuthenticatedSession = false,
+                forbiddenExpiresSession = true,
+            ),
+        )
+    }
 }

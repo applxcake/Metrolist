@@ -1,6 +1,7 @@
 package com.metrolist.shared.db
 
 import com.metrolist.shared.db.entities.SpeedDialItem
+import com.metrolist.shared.model.PlaylistItem
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -34,6 +35,17 @@ class SpeedDialDaoTest {
             dao.clearPinned()
             assertEquals(emptyList(), dao.getAllOnce())
         }
+
+    @Test
+    fun localPlaylistRoundTripPreservesLocalStatus() {
+        val stored =
+            SpeedDialItem.fromYTItem(
+                PlaylistItem(id = "42", title = "Restored local", thumbnail = null, isLocal = true),
+            )
+
+        assertEquals("LOCAL_PLAYLIST", stored.type)
+        assertEquals(true, (stored.toYTItem() as PlaylistItem).isLocal)
+    }
 
     @Test
     fun flowEmitsAfterPin() =

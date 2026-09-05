@@ -85,6 +85,10 @@ private const val FEED_RESPONSE_LIMIT = 16 * 1024 * 1024
 private const val MAX_SEARCH_HISTORY_CLEAR_PAGES = 100
 private const val MAX_STALE_SEARCH_HISTORY_READS = 5
 
+internal class YouTubeSessionExpiredException : Exception()
+
+class PlaylistRemovalFailedException : Exception()
+
 private val repositoryJson =
     Json {
         ignoreUnknownKeys = true
@@ -4270,14 +4274,7 @@ class YouTubeRepository(
                         playlist
                     } else {
                         try {
-                            val response =
-                                innerTube
-                                    .browse(
-                                        YouTubeClient.WEB_REMIX,
-                                        browseId = playlist.id.toPlaylistBrowseId(),
-                                        setLogin = true,
-                                    ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
-                            playlist.copy(isEditable = response.toString().hasPlaylistEditControls())
+                            playlist.copy(isEditable = resolvePlaylistEditability(playlist.id))
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: Exception) {
@@ -4292,6 +4289,31 @@ class YouTubeRepository(
         }
 
     fun canManagePlaylists(): Boolean = innerTube.hasSapCookieAuth()
+
+    internal suspend fun resolvePlaylistEditability(playlistId: String): Boolean {
+        val requestSession = innerTube.sessionSnapshot()
+        val response =
+            innerTube.browse(
+                YouTubeClient.WEB_REMIX,
+                browseId = playlistId.toPlaylistBrowseId(),
+                setLogin = true,
+            )
+        if (
+            isExpiredYouTubeSessionResponse(
+                response.status.value,
+                innerTube.hasSapCookieAuth(requestSession),
+                forbiddenExpiresSession = true,
+            )
+        ) {
+            invalidateExpiredSession(requestSession)
+            throw YouTubeSessionExpiredException()
+        }
+        if (!response.status.isSuccess()) return false
+        return response
+            .bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
+            .toString()
+            .hasPlaylistEditControls()
+    }
 
     suspend fun createPlaylist(title: String): Result<String> =
         try {
@@ -4346,10 +4368,62 @@ class YouTubeRepository(
 
     suspend fun deletePlaylist(playlistId: String): Result<Unit> =
         try {
-            require(canManagePlaylists()) { "YouTube Music sign-in is required" }
             runQueuedPlaylistEdit {
-                val response = innerTube.deletePlaylist(YouTubeClient.WEB_REMIX, playlistId)
-                check(response.status.isSuccess()) { "Delete playlist failed with HTTP ${response.status.value}" }
+                val requestSession = innerTube.sessionSnapshot()
+                require(innerTube.hasSapCookieAuth(requestSession)) { "YouTube Music sign-in is required" }
+                val ownershipResponse =
+                    innerTube.browse(
+                        YouTubeClient.WEB_REMIX,
+                        browseId = playlistId.toPlaylistBrowseId(),
+                        setLogin = true,
+                    )
+                if (innerTube.sessionSnapshot() != requestSession) {
+                    throw CancellationException("InnerTube session changed")
+                }
+                if (
+                    isExpiredYouTubeSessionResponse(
+                        ownershipResponse.status.value,
+                        hasAuthenticatedSession = true,
+                        forbiddenExpiresSession = true,
+                    )
+                ) {
+                    invalidateExpiredSession(requestSession)
+                    throw YouTubeSessionExpiredException()
+                }
+                check(ownershipResponse.status.isSuccess()) {
+                    "Resolve playlist ownership failed with HTTP ${ownershipResponse.status.value}"
+                }
+                val owned =
+                    ownershipResponse
+                        .bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
+                        .header
+                        ?.musicEditablePlaylistDetailHeaderRenderer
+                        ?.get("editHeader")
+                        ?.jsonObject
+                        ?.get("musicPlaylistEditHeaderRenderer") != null
+                val response =
+                    if (owned) {
+                        innerTube.deletePlaylist(YouTubeClient.WEB_REMIX, playlistId, requestSession)
+                    } else {
+                        innerTube.unlikePlaylist(YouTubeClient.WEB_REMIX, playlistId, requestSession)
+                    }
+                if (
+                    isExpiredYouTubeSessionResponse(
+                        response.status.value,
+                        hasAuthenticatedSession = true,
+                        forbiddenExpiresSession = true,
+                    )
+                ) {
+                    invalidateExpiredSession(requestSession)
+                    throw YouTubeSessionExpiredException()
+                }
+                if (!response.status.isSuccess()) {
+                    if (owned) {
+                        error("Delete playlist failed with HTTP ${response.status.value}")
+                    } else {
+                        throw PlaylistRemovalFailedException()
+                    }
+                }
             }
             Result.success(Unit)
         } catch (e: kotlinx.coroutines.CancellationException) {

@@ -28,6 +28,7 @@ import com.metrolist.shared.generated.resources.play_next_desc
 import com.metrolist.shared.generated.resources.remove
 import com.metrolist.shared.generated.resources.remove_dislike
 import com.metrolist.shared.generated.resources.remove_download
+import com.metrolist.shared.generated.resources.remove_from_library
 import com.metrolist.shared.generated.resources.remove_from_saved_podcasts
 import com.metrolist.shared.generated.resources.rename
 import com.metrolist.shared.generated.resources.rename_playlist_description
@@ -401,7 +402,18 @@ fun playlistMediaMenuModel(
                         )
                     },
                     onDelete?.let {
-                        action(MetrolistIcons.Outlined.Delete, stringResource(Res.string.delete_playlist), onDismiss, it)
+                        action(
+                            MetrolistIcons.Outlined.Delete,
+                            stringResource(
+                                if (playlist.isLocal) {
+                                    Res.string.delete_playlist
+                                } else {
+                                    Res.string.remove_from_library
+                                },
+                            ),
+                            onDismiss,
+                            it,
+                        )
                     },
                 ),
                 additionalActions,

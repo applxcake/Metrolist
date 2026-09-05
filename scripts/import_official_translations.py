@@ -50,6 +50,11 @@ RENAMED_RESOURCES = {
 
 INDEXED_FORMAT_RENAMES = {"size_used"}
 
+# Reviewed corrections for source translations whose meaning contradicts the base resource.
+SOURCE_TRANSLATION_CORRECTIONS = {
+    ("remove_from_library", "లైబ్రరీకి అన్నీ జోడించండి"): "లైబ్రరీ నుండి తీసివేయండి",
+}
+
 
 def resource_map(path: Path) -> tuple[ElementTree.Element, dict[str, ElementTree.Element]]:
     root = ElementTree.parse(path).getroot()
@@ -154,7 +159,12 @@ def render_locale(
     translated_by_target: dict[str, ElementTree.Element] = {}
     for name in compatible_direct:
         if name in locale_resources:
-            translated_by_target[name] = locale_resources[name]
+            translated = copy.deepcopy(locale_resources[name])
+            translated.text = SOURCE_TRANSLATION_CORRECTIONS.get(
+                (name, text(translated)),
+                translated.text,
+            )
+            translated_by_target[name] = translated
     for source_name, target_name in RENAMED_RESOURCES.items():
         if source_name in locale_resources and target_name not in translated_by_target:
             translated = copy.deepcopy(locale_resources[source_name])

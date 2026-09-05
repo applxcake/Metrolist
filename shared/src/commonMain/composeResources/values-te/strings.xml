@@ -42,7 +42,7 @@
     <string name="play">మొదలు పెట్టు</string>
     <string name="play_next">తరువాతి పాట</string>
     <string name="add_to_queue">వరుసలోకి జోడించు</string>
-    <string name="remove_from_library">లైబ్రరీకి అన్నీ జోడించండి</string>
+    <string name="remove_from_library">లైబ్రరీ నుండి తీసివేయండి</string>
     <string name="action_download">డౌన్లోడ్</string>
     <string name="remove_download">డౌన్‌లోడ్ ని తొలగించు</string>
     <string name="add_to_playlist">ప్లేలిస్ట్ లో వేసుకోండి</string>

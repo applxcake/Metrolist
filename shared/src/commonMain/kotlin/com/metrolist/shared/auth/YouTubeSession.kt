@@ -23,7 +23,10 @@ object YouTubeSessionState {
 internal fun isExpiredYouTubeSessionResponse(
     statusCode: Int,
     hasAuthenticatedSession: Boolean,
-): Boolean = statusCode == 401 && hasAuthenticatedSession
+    forbiddenExpiresSession: Boolean = false,
+): Boolean =
+    hasAuthenticatedSession &&
+        (statusCode == 401 || (forbiddenExpiresSession && statusCode == 403))
 
 internal fun invalidateYouTubeSession(innerTube: InnerTube) {
     clearStoredYouTubeSession()

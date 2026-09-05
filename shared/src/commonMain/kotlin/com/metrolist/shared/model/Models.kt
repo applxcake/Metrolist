@@ -74,6 +74,7 @@ data class PlaylistItem(
     val radioEndpointParams: String? = null,
     val isEditable: Boolean = false,
     val description: String? = null,
+    val isLocal: Boolean = false,
 ) : YTItem()
 
 @Serializable

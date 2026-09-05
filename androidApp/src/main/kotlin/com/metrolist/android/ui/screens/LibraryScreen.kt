@@ -14,6 +14,7 @@ import android.net.NetworkRequest
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.clickable
@@ -560,7 +561,7 @@ fun LibraryScreen(
                     onPlay = { withSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title, finite = true) } },
                     onShuffle = { withSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title, finite = true) } },
                     onShare =
-                        item.takeUnless { it.id.startsWith("LP") }?.let {
+                        item.takeUnless { it.isLocal }?.let {
                             {
                                 share(
                                     "https://music.youtube.com/playlist?list=${item.id.removePrefix("VL")}",
@@ -693,15 +694,30 @@ fun LibraryScreen(
         }
     }
     playlistToDelete?.let { playlist ->
+        val isLocal = playlist.isLocal
         AlertDialog(
             onDismissRequest = { playlistToDelete = null },
-            title = { Text(stringResource(R.string.delete_playlist_question)) },
-            text = { Text(stringResource(R.string.delete_playlist_youtube_message, playlist.title)) },
+            title = {
+                Text(
+                    if (isLocal) stringResource(R.string.delete_playlist_question) else playlist.title,
+                )
+            },
+            text = {
+                Text(
+                    stringResource(if (isLocal) R.string.action_cannot_be_undone else R.string.remove_from_library),
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.deletePlaylist(playlist) {}
-                    playlistToDelete = null
-                }) { Text(stringResource(R.string.delete)) }
+                    viewModel.deletePlaylist(playlist) { result ->
+                        result.onSuccess { playlistToDelete = null }
+                        result.onFailure {
+                            Toast.makeText(context, R.string.error_occurred, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }) {
+                    Text(stringResource(if (isLocal) R.string.delete else R.string.remove_from_library))
+                }
             },
             dismissButton = { TextButton(onClick = { playlistToDelete = null }) { Text(stringResource(R.string.cancel)) } },
         )

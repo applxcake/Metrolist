@@ -354,12 +354,13 @@ fun PlaylistContextMenu(
     onRename: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     onHideFromLibrary: (() -> Unit)? = null,
+    hideFromLibraryLabel: String? = null,
     pinnedId: String? = null,
     additionalActions: List<PlayerMenuAction> = emptyList(),
 ) {
     val playback = LocalPlaybackController.current
     val isPinned = playlist.id in HomeState.uiState.speedDialPinnedIds
-    val isLocal = playlist.id.startsWith("LP") || playlist.id.startsWith("auto:")
+    val isLocal = playlist.isLocal || playlist.id.startsWith("auto:")
     val model =
         playlistMediaMenuModel(
             playlist = playlist,
@@ -385,6 +386,7 @@ fun PlaylistContextMenu(
             },
             onDownload = { withMediaSongs(playlist, songs) { loaded -> loaded.forEach(DownloadManager::download) } },
             onHideFromLibrary = onHideFromLibrary,
+            hideFromLibraryLabel = hideFromLibraryLabel,
             onSelect = onSelect,
             onRename = onRename,
             onDelete = onDelete,

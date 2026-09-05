@@ -40,7 +40,7 @@ fun PlaylistMenu(
             downloadState = if (download.isDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED,
             onPlay = onPlay,
             onShuffle = onShuffle,
-            onShare = onShare.takeUnless { playlist.id.startsWith("LP") || playlist.id.startsWith("auto:") },
+            onShare = onShare.takeUnless { playlist.isLocal || playlist.id.startsWith("auto:") },
             onPlayNext = onPlayNext,
             onAddToQueue = onAddToQueue,
             onTogglePin = pin.toggle,

@@ -279,6 +279,7 @@ class LibraryViewModel(
                         radioEndpointParams = entity.radioEndpointParams,
                         isEditable = entity.isEditable,
                         description = entity.description,
+                        isLocal = entity.isLocal || entity.browseId == null,
                     )
                 }
         val episodes =

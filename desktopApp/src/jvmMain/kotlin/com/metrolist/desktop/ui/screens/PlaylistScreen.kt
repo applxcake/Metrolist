@@ -8,6 +8,7 @@ package com.metrolist.desktop.ui.screens
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,13 +41,15 @@ import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.api.playlistSuggestions
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_cannot_be_undone
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.delete_playlist_confirm
-import com.metrolist.shared.generated.resources.delete_playlist_desc
 import com.metrolist.shared.generated.resources.done
+import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.playlist_name
 import com.metrolist.shared.generated.resources.playlist_rename_action
+import com.metrolist.shared.generated.resources.remove_from_library
 import com.metrolist.shared.generated.resources.rename_playlist_dialog_title
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
@@ -102,8 +105,11 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     var editName by remember { mutableStateOf("") }
     var editDescription by remember { mutableStateOf("") }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var deleteFailed by remember { mutableStateOf(false) }
 
     val isEditable = playlistInfo.isUserCreatedPlaylist()
+    val isLocal = playlistInfo?.isLocal == true || playlistInfo?.id?.startsWith("LP") == true
+    val canRemoveFromLibrary = !isLocal && (PlaylistAlbumState.isPlaylistBookmarked || isEditable)
     val navigator = LocalNavigator.current
 
     Box(Modifier.fillMaxSize().cursorContextMenu(playlistMenu, openOnSecondaryClick = false)) {
@@ -144,7 +150,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             searchQuery = searchQuery,
             onSearchQueryChange = { searchQuery = it },
             onMoreOptions =
-                if (isEditable) {
+                if (isEditable || canRemoveFromLibrary) {
                     { playlistActionsMenu.open() }
                 } else {
                     null
@@ -219,11 +225,24 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                         null
                     },
                 onDelete =
-                    if (isEditable) {
-                        { showDeleteDialog = true }
+                    if (isEditable && isLocal) {
+                        {
+                            deleteFailed = false
+                            showDeleteDialog = true
+                        }
                     } else {
                         null
                     },
+                onHideFromLibrary =
+                    if (canRemoveFromLibrary) {
+                        {
+                            deleteFailed = false
+                            showDeleteDialog = true
+                        }
+                    } else {
+                        null
+                    },
+                hideFromLibraryLabel = stringResource(Res.string.remove_from_library),
                 onDismiss = playlistActionsMenu::dismiss,
             )
         }
@@ -258,23 +277,53 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
         val cancelFocusRequester = remember { FocusRequester() }
         LaunchedEffect(Unit) { cancelFocusRequester.requestFocus() }
         AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text(stringResource(Res.string.delete_playlist_confirm)) },
-            text = { Text(stringResource(Res.string.delete_playlist_desc, playlistInfo?.title.orEmpty())) },
+            onDismissRequest = {
+                showDeleteDialog = false
+                deleteFailed = false
+            },
+            title = {
+                Text(
+                    stringResource(
+                        if (isLocal) Res.string.delete_playlist_confirm else Res.string.remove_from_library,
+                    ),
+                )
+            },
+            text =
+                if (isLocal || deleteFailed) {
+                    {
+                        Column {
+                            if (isLocal) Text(stringResource(Res.string.action_cannot_be_undone))
+                            if (deleteFailed) {
+                                Text(stringResource(Res.string.error_occurred), color = colorScheme.error)
+                            }
+                        }
+                    }
+                } else {
+                    null
+                },
             confirmButton = {
                 Button(
                     onClick = {
-                        showDeleteDialog = false
                         PlaylistAlbumState.deleteSelectedPlaylist { result ->
-                            result.onSuccess { navigator.goBack() }
+                            result.onSuccess {
+                                showDeleteDialog = false
+                                deleteFailed = false
+                                navigator.goBack()
+                            }
+                            result.onFailure { deleteFailed = true }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
-                ) { Text(stringResource(Res.string.delete)) }
+                ) {
+                    Text(stringResource(if (isLocal) Res.string.delete else Res.string.remove_from_library))
+                }
             },
             dismissButton = {
                 TextButton(
-                    onClick = { showDeleteDialog = false },
+                    onClick = {
+                        showDeleteDialog = false
+                        deleteFailed = false
+                    },
                     modifier = Modifier.focusRequester(cancelFocusRequester),
                 ) { Text(stringResource(Res.string.cancel)) }
             },

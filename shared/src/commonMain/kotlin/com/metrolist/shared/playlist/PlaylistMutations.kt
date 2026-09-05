@@ -60,10 +60,8 @@ suspend fun deleteStoredPlaylist(
         val entity = database.dao().findPlaylistEntity(id)
         val remoteId = remotePlaylistId(entity, id)
         if (remoteId == null && entity == null) throw NoSuchElementException()
-        if (remoteId != null && (entity == null || entity.isEditable)) {
-            if (repository.canManagePlaylists()) {
-                repository.deletePlaylist(remoteId).getOrThrow()
-            }
+        if (remoteId != null && repository.canManagePlaylists()) {
+            repository.deletePlaylist(remoteId).getOrThrow()
         }
         if (entity != null) {
             database.dao().clearPlaylist(entity.id)

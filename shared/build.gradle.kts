@@ -18,7 +18,7 @@ plugins {
 }
 
 val appVersion = providers.gradleProperty("appVersion").get()
-val innerTubeXVersion = providers.gradleProperty("innerTubeXVersion").getOrElse("0.4.1")
+val innerTubeXVersion = providers.gradleProperty("innerTubeXVersion").get()
 val enableIosTarget = providers.gradleProperty("enableIosTarget").map { it.toBoolean() }.getOrElse(false)
 
 kotlin {

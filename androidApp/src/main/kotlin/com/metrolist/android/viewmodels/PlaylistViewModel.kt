@@ -192,6 +192,7 @@ class PlaylistViewModel(
                 songCount = playlist.songCount.toString(),
                 isEditable = playlist.playlist.isEditable,
                 description = playlist.playlist.description,
+                isLocal = playlist.playlist.isLocal || playlist.playlist.browseId == null,
             )
         _songs.value =
             BlockedContent.filterSongs(

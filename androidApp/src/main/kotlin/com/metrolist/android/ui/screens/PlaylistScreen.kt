@@ -92,6 +92,7 @@ import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.viewmodels.PlaylistViewModel
+import com.metrolist.shared.api.PlaylistRemovalFailedException
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.filterForPlaylistSearch
@@ -169,6 +170,8 @@ fun PlaylistScreen(
     val isEditablePlaylist =
         playlistInfo?.isEditable == true &&
             playlistInfo?.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED")
+    val isLocalPlaylist = playlistInfo?.isLocal == true || playlistId.startsWith("LP")
+    val canRemoveFromLibrary = !isLocalPlaylist && (isFavorite || isEditablePlaylist)
     val displayedSongs =
         remember(songs, sortType, sortDirection, reorderMode, searchQuery) {
             val ordered = if (reorderMode) songs else songs.sortedForPlaylist(sortType, sortDirection)
@@ -553,11 +556,18 @@ fun PlaylistScreen(
                             null
                         },
                     onDelete =
-                        if (isEditablePlaylist) {
+                        if (isEditablePlaylist && isLocalPlaylist) {
                             { showDeleteDialog = true }
                         } else {
                             null
                         },
+                    onHideFromLibrary =
+                        if (canRemoveFromLibrary) {
+                            { showDeleteDialog = true }
+                        } else {
+                            null
+                        },
+                    hideFromLibraryLabel = stringResource(R.string.remove_from_library),
                 )
             }
         }
@@ -592,7 +602,7 @@ fun PlaylistScreen(
                                     Toast
                                         .makeText(
                                             context,
-                                            localizePlaylistFailure(resources, it.message, R.string.playlist_update_failed),
+                                            localizePlaylistFailure(resources, it, R.string.playlist_update_failed),
                                             Toast.LENGTH_SHORT,
                                         ).show()
                                 }
@@ -608,25 +618,40 @@ fun PlaylistScreen(
         if (showDeleteDialog) {
             AlertDialog(
                 onDismissRequest = { showDeleteDialog = false },
-                title = { Text(stringResource(R.string.delete_playlist_question)) },
-                text = { Text(stringResource(R.string.delete_playlist_description)) },
+                title = {
+                    Text(
+                        stringResource(
+                            if (isLocalPlaylist) R.string.delete_playlist_question else R.string.remove_from_library,
+                        ),
+                    )
+                },
+                text =
+                    if (isLocalPlaylist) {
+                        { Text(stringResource(R.string.action_cannot_be_undone)) }
+                    } else {
+                        null
+                    },
                 confirmButton = {
                     TextButton(
                         onClick = {
-                            showDeleteDialog = false
                             viewModel.deletePlaylist { result ->
-                                result.onSuccess { onBackClick() }
+                                result.onSuccess {
+                                    showDeleteDialog = false
+                                    onBackClick()
+                                }
                                 result.onFailure {
                                     Toast
                                         .makeText(
                                             context,
-                                            localizePlaylistFailure(resources, it.message, R.string.delete_failed),
+                                            localizePlaylistFailure(resources, it, R.string.delete_failed),
                                             Toast.LENGTH_SHORT,
                                         ).show()
                                 }
                             }
                         },
-                    ) { Text(stringResource(R.string.delete)) }
+                    ) {
+                        Text(stringResource(if (isLocalPlaylist) R.string.delete else R.string.remove_from_library))
+                    }
                 },
                 dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(R.string.cancel)) } },
             )
@@ -875,9 +900,14 @@ private fun AddSongResultRow(
 
 private fun localizePlaylistFailure(
     resources: Resources,
-    message: String?,
+    error: Throwable,
     fallback: Int,
-): String = message ?: resources.getString(fallback)
+): String =
+    if (error is PlaylistRemovalFailedException) {
+        resources.getString(R.string.error_occurred)
+    } else {
+        resources.getString(fallback)
+    }
 
 private fun Set<String>.toggle(value: String): Set<String> = if (value in this) this - value else this + value
 
