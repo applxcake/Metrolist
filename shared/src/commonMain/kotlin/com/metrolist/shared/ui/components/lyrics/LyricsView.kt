@@ -123,7 +123,7 @@ fun LyricsView(
 ) {
     val isLrcSynced = remember(lyrics) { lyrics.any { it.time > 0 } }
     val shouldFollowPlayback = Settings.shared.lyricsAutoScroll && isLrcSynced
-    val colorScheme = MaterialTheme.colorScheme
+    val secondaryTextColor = remember(textColor) { textColor.copy(alpha = 0.7f) }
     val textMeasurer = rememberTextMeasurer()
 
     var smoothPosition by remember { mutableStateOf(currentPosition) }
@@ -502,7 +502,7 @@ fun LyricsView(
                     Text(
                         text = noLyricsText,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = colorScheme.onSurfaceVariant,
+                        color = secondaryTextColor,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
@@ -542,7 +542,7 @@ fun LyricsView(
                                             Text(
                                                 text = formatWrittenByText(validSongwriters, lyricsWrittenBy),
                                                 style = MaterialTheme.typography.labelLarge,
-                                                color = colorScheme.onSurfaceVariant,
+                                                color = secondaryTextColor,
                                                 modifier = Modifier.fillMaxWidth(),
                                                 textAlign = providerTextAlign,
                                             )
@@ -551,7 +551,7 @@ fun LyricsView(
                                             Text(
                                                 text = lyricsProvidedBy(provider),
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = colorScheme.onSurfaceVariant,
+                                                color = secondaryTextColor,
                                                 modifier =
                                                     Modifier
                                                         .fillMaxWidth()
@@ -731,7 +731,7 @@ fun LyricsView(
                                                         Text(
                                                             text = formatWrittenByText(listItem.songwriters, lyricsWrittenBy),
                                                             style = MaterialTheme.typography.labelLarge,
-                                                            color = colorScheme.onSurfaceVariant,
+                                                            color = secondaryTextColor,
                                                             modifier = Modifier.fillMaxWidth(),
                                                             textAlign = providerTextAlign,
                                                         )
@@ -740,7 +740,7 @@ fun LyricsView(
                                                         Text(
                                                             text = lyricsProvidedBy(listItem.name),
                                                             style = MaterialTheme.typography.labelMedium,
-                                                            color = colorScheme.onSurfaceVariant,
+                                                            color = secondaryTextColor,
                                                             modifier =
                                                                 Modifier
                                                                     .fillMaxWidth()
