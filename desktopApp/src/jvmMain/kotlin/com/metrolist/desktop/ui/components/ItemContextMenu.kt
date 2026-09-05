@@ -103,6 +103,7 @@ import com.metrolist.shared.generated.resources.download_all
 import com.metrolist.shared.generated.resources.download_episodes
 import com.metrolist.shared.generated.resources.download_playlist
 import com.metrolist.shared.generated.resources.downloading_percent
+import com.metrolist.shared.generated.resources.hide_from_library
 import com.metrolist.shared.generated.resources.make_available_offline
 import com.metrolist.shared.generated.resources.move_down
 import com.metrolist.shared.generated.resources.move_up
@@ -111,7 +112,6 @@ import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.play_next
 import com.metrolist.shared.generated.resources.remove_dislike
 import com.metrolist.shared.generated.resources.remove_download
-import com.metrolist.shared.generated.resources.remove_from_library
 import com.metrolist.shared.generated.resources.remove_from_playlist
 import com.metrolist.shared.generated.resources.remove_from_saved_episodes
 import com.metrolist.shared.generated.resources.remove_from_saved_podcasts
@@ -652,7 +652,7 @@ private fun speedDialAction(
 private fun hideFromLibraryAction(
     action: () -> Unit,
     onDismiss: () -> Unit,
-) = PlayerMenuAction(MetrolistIcons.Filled.VisibilityOff, stringResource(Res.string.remove_from_library)) {
+) = PlayerMenuAction(MetrolistIcons.Filled.VisibilityOff, stringResource(Res.string.hide_from_library)) {
     action()
     onDismiss()
 }

@@ -13,6 +13,7 @@ import com.metrolist.shared.playlist.renameStoredPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.viewmodels.LibraryDeletionTracker
 import com.metrolist.shared.viewmodels.LibraryViewModel
 import com.metrolist.shared.viewmodels.UserPlaylist
 import kotlinx.coroutines.Dispatchers
@@ -107,7 +108,12 @@ object LibraryContentState {
                 withContext(Dispatchers.IO) {
                     deleteStoredPlaylist(database, GlobalYouTubeRepository.instance, playlist.id)
                 }
-            if (result.isSuccess) fetchLibraryData(force = true)
+            if (result.isSuccess) {
+                libraryViewModel.onPlaylistDeleted(playlist.id)
+                val normalizedId = playlist.id.removePrefix("VL")
+                userPlaylists = userPlaylists.filterNot { it.id.removePrefix("VL") == normalizedId }
+                fetchLibraryData(force = true)
+            }
             onResult(result)
         }
     }
@@ -125,7 +131,9 @@ object LibraryContentState {
                 val canManageRemote = runCatching { GlobalYouTubeRepository.instance.canManagePlaylists() }.getOrDefault(false)
                 val remotePlaylists =
                     if (canManageRemote) {
-                        runCatching { GlobalYouTubeRepository.instance.getUserPlaylists() }.getOrDefault(emptyList())
+                        runCatching { GlobalYouTubeRepository.instance.getUserPlaylists() }
+                            .getOrDefault(emptyList())
+                            .filterNot { LibraryDeletionTracker.isDeleted("playlist:${it.id.removePrefix("VL")}") }
                     } else {
                         emptyList()
                     }

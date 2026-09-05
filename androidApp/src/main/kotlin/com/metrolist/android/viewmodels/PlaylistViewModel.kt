@@ -26,6 +26,7 @@ import com.metrolist.shared.playlist.updateStoredPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.viewmodels.LibraryDeletionTracker
 import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -655,9 +656,12 @@ class PlaylistViewModel(
                     .filter { it.isEditable }
                     .filterNot { it.isHiddenLibraryPlaylist() }
         }.onSuccess { playlists ->
-            _libraryPlaylists.value = deduplicatePlaylists(playlists)
+            _libraryPlaylists.value =
+                deduplicatePlaylists(playlists)
+                    .filterNot { LibraryDeletionTracker.isDeleted("playlist:${it.id.removePrefix("VL")}") }
         }.onFailure {
-            _libraryPlaylists.value = localPlaylists
+            _libraryPlaylists.value =
+                localPlaylists.filterNot { LibraryDeletionTracker.isDeleted("playlist:${it.id.removePrefix("VL")}") }
         }
     }
 

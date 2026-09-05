@@ -44,6 +44,32 @@ fun mergeLibraryItems(
     remote: List<YTItem>,
 ): List<YTItem> = (remote + local).distinctBy(::libraryItemKey)
 
+object LibraryDeletionTracker {
+    private val deletedKeys = mutableSetOf<String>()
+
+    fun trackDeletedKey(key: String) {
+        deletedKeys += key
+    }
+
+    fun trackDeletedPlaylist(id: String) {
+        deletedKeys += "playlist:${id.removePrefix("VL")}"
+    }
+
+    fun trackDeletedItem(item: YTItem) {
+        deletedKeys += libraryItemKey(item)
+    }
+
+    fun isDeleted(key: String): Boolean = key in deletedKeys
+
+    fun isDeleted(item: YTItem): Boolean = libraryItemKey(item) in deletedKeys
+
+    fun filterDeleted(items: List<YTItem>): List<YTItem> = items.filterNot { isDeleted(it) }
+
+    fun clear() {
+        deletedKeys.clear()
+    }
+}
+
 class LibraryViewModel(
     private val scope: CoroutineScope,
     private val database: MusicDatabase? = null,
@@ -55,6 +81,18 @@ class LibraryViewModel(
     private var pendingRefresh = false
     private var refreshGeneration = 0L
     private var cachedRemoteItems: List<YTItem> = emptyList()
+
+    fun onItemDeleted(item: YTItem) {
+        LibraryDeletionTracker.trackDeletedItem(item)
+        cachedRemoteItems = LibraryDeletionTracker.filterDeleted(cachedRemoteItems)
+        _uiState.update { it.copy(items = LibraryDeletionTracker.filterDeleted(it.items)) }
+    }
+
+    fun onPlaylistDeleted(id: String) {
+        LibraryDeletionTracker.trackDeletedPlaylist(id)
+        cachedRemoteItems = LibraryDeletionTracker.filterDeleted(cachedRemoteItems)
+        _uiState.update { it.copy(items = LibraryDeletionTracker.filterDeleted(it.items)) }
+    }
 
     init {
         scope.launch {
@@ -103,7 +141,6 @@ class LibraryViewModel(
         refreshInProgress = true
         val generation = ++refreshGeneration
         scope.launch {
-            val previousItems = _uiState.value.items
             _uiState.update { it.copy(isLoading = it.items.isEmpty(), isRefreshing = it.items.isNotEmpty(), error = null) }
             try {
                 val repository = GlobalYouTubeRepository.instance
@@ -123,7 +160,10 @@ class LibraryViewModel(
                 }
                 val podcasts = podcastsResult.getOrDefault(emptyList())
                 val episodes = episodesResult.getOrDefault(emptyList())
-                val remote = (musicResult.items + podcasts + episodes).distinctBy(::libraryItemKey)
+                val remote =
+                    (musicResult.items + podcasts + episodes)
+                        .let(LibraryDeletionTracker::filterDeleted)
+                        .distinctBy(::libraryItemKey)
                 if (generation != refreshGeneration || currentLibraryAccountKey() != accountKey) {
                     pendingRefresh = true
                     return@launch
@@ -135,14 +175,14 @@ class LibraryViewModel(
                     return@launch
                 }
                 cachedRemoteItems = remote
-                val loadedLocal = database?.let { loadLocalItems(it) }.orEmpty()
+                val loadedLocal = database?.let { loadLocalItems(it) }.orEmpty().let(LibraryDeletionTracker::filterDeleted)
                 val local =
                     if ((canReconcile && completeRefresh) || accountChanged) {
                         filterReconciledLocalItems(loadedLocal, remote)
                     } else {
                         loadedLocal
                     }
-                _uiState.value = LibraryUiState(items = mergeLibraryItems(local, remote).ifEmpty { previousItems })
+                _uiState.value = LibraryUiState(items = mergeLibraryItems(local, remote))
                 Settings.shared.lastLibraryRefreshEpoch = Clock.System.now().toEpochMilliseconds()
                 Settings.shared.lastLibraryRefreshAccount = accountKey
             } catch (e: Exception) {
@@ -165,11 +205,11 @@ class LibraryViewModel(
     }
 
     private suspend fun loadLocal() {
-        val local = database?.let { loadLocalItems(it) }.orEmpty()
+        val local = database?.let { loadLocalItems(it) }.orEmpty().let(LibraryDeletionTracker::filterDeleted)
         _uiState.update { current ->
             val items =
                 if (cachedRemoteItems.isNotEmpty()) {
-                    mergeLibraryItems(local, cachedRemoteItems)
+                    mergeLibraryItems(local, cachedRemoteItems.let(LibraryDeletionTracker::filterDeleted))
                 } else {
                     local
                 }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -131,34 +132,55 @@ fun AboutScreen(
         ) {
             GalaxyBackground(colorScheme = colorScheme)
             Column(modifier = Modifier.fillMaxSize()) {
+                val teamLabel = stringResource(Res.string.about_tab_team)
+                val infoLabel = stringResource(Res.string.about_tab_info)
                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                     ButtonGroup(
+                        overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
                         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                     ) {
-                        listOf(0, 1).forEachIndexed { index, value ->
-                            val label =
-                                if (value == 0) {
-                                    stringResource(Res.string.about_tab_team)
-                                } else {
-                                    stringResource(Res.string.about_tab_info)
+                        customItem(
+                            buttonGroupContent = {
+                                ToggleButton(
+                                    checked = selectedTab == 0,
+                                    onCheckedChange = { selectedTab = 0 },
+                                    shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                                    modifier = Modifier.height(48.dp),
+                                ) {
+                                    Text(
+                                        text = teamLabel,
+                                        style = MaterialTheme.typography.titleMedium,
+                                    )
                                 }
-                            ToggleButton(
-                                checked = selectedTab == value,
-                                onCheckedChange = { selectedTab = value },
-                                shapes =
-                                    if (index == 0) {
-                                        ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                    } else {
-                                        ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                    },
-                                modifier = Modifier.height(48.dp),
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.titleMedium,
+                            },
+                            menuContent = {
+                                DropdownMenuItem(
+                                    text = { Text(teamLabel) },
+                                    onClick = { selectedTab = 0 },
                                 )
-                            }
-                        }
+                            },
+                        )
+                        customItem(
+                            buttonGroupContent = {
+                                ToggleButton(
+                                    checked = selectedTab == 1,
+                                    onCheckedChange = { selectedTab = 1 },
+                                    shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                                    modifier = Modifier.height(48.dp),
+                                ) {
+                                    Text(
+                                        text = infoLabel,
+                                        style = MaterialTheme.typography.titleMedium,
+                                    )
+                                }
+                            },
+                            menuContent = {
+                                DropdownMenuItem(
+                                    text = { Text(infoLabel) },
+                                    onClick = { selectedTab = 1 },
+                                )
+                            },
+                        )
                     }
                 }
 

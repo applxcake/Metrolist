@@ -300,10 +300,7 @@ fun LibraryScreen(
                                             playlistToRename = it
                                         }
                                     },
-                                onDelete =
-                                    item.takeIf { it.isEditable }?.let {
-                                        { playlistToDelete = it }
-                                    },
+                                onDelete = { playlistToDelete = item },
                                 onDismiss = contextMenu::dismiss,
                             )
                         }

@@ -577,10 +577,7 @@ fun LibraryScreen(
                                 playlistToRename = playlist
                             }
                         },
-                    onDelete =
-                        item.takeIf { it.isEditable }?.let { playlist ->
-                            { playlistToDelete = playlist }
-                        },
+                    onDelete = { playlistToDelete = item },
                     onHideFromLibrary = hideFromLibrary,
                     onExport = { exportItem = item },
                 )

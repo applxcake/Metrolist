@@ -165,8 +165,13 @@ interface PlaylistDao {
         from: Int,
     ): List<PlaylistSongMap>
 
-    @Query("DELETE FROM playlist WHERE browseId = :browseId")
-    suspend fun deletePlaylistById(browseId: String)
+    @Query(
+        "DELETE FROM playlist WHERE id = :id OR browseId = :id OR browseId = :normalizedId OR browseId = 'VL' || :normalizedId",
+    )
+    suspend fun deletePlaylistById(
+        id: String,
+        normalizedId: String = id.removePrefix("VL"),
+    )
 
     @Query(
         "SELECT * FROM playlist WHERE id = :id OR browseId = :id OR browseId = :normalizedId OR browseId = 'VL' || :normalizedId LIMIT 1",

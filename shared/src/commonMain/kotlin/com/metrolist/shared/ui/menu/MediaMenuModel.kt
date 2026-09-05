@@ -18,6 +18,7 @@ import com.metrolist.shared.generated.resources.edit
 import com.metrolist.shared.generated.resources.edit_song_description
 import com.metrolist.shared.generated.resources.export_album
 import com.metrolist.shared.generated.resources.export_playlist
+import com.metrolist.shared.generated.resources.hide_from_library
 import com.metrolist.shared.generated.resources.move_down
 import com.metrolist.shared.generated.resources.move_up
 import com.metrolist.shared.generated.resources.pin_to_speed_dial
@@ -27,7 +28,6 @@ import com.metrolist.shared.generated.resources.play_next_desc
 import com.metrolist.shared.generated.resources.remove
 import com.metrolist.shared.generated.resources.remove_dislike
 import com.metrolist.shared.generated.resources.remove_download
-import com.metrolist.shared.generated.resources.remove_from_library
 import com.metrolist.shared.generated.resources.remove_from_saved_podcasts
 import com.metrolist.shared.generated.resources.rename
 import com.metrolist.shared.generated.resources.rename_playlist_description
@@ -570,7 +570,7 @@ private fun hideAction(
     onHide: (() -> Unit)?,
     label: String? = null,
 ) = onHide?.let {
-    action(MetrolistIcons.Filled.VisibilityOff, label ?: stringResource(Res.string.remove_from_library), onDismiss, it)
+    action(MetrolistIcons.Filled.VisibilityOff, label ?: stringResource(Res.string.hide_from_library), onDismiss, it)
 }
 
 @Composable

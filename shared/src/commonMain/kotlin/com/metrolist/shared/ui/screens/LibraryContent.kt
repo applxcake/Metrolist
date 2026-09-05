@@ -372,7 +372,6 @@ private fun LibraryHeader(
             Spacer(Modifier.weight(1f))
             ButtonGroup(
                 overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
-                expandedRatio = 1f,
                 horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
             ) {
                 listOf(false, true).forEachIndexed { index, grid ->
