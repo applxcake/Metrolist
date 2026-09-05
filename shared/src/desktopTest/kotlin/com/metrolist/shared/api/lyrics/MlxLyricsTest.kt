@@ -277,4 +277,40 @@ class MlxLyricsTest {
         val songwriters = YouTubeLyricsProvider.extractSongwriters(jsonObject)
         assertEquals(listOf("Anthon Batkormbawa"), songwriters)
     }
+
+    @Test
+    fun ttmlPreservesSpacesBetweenSiblingSpans() {
+        val ttml =
+            """
+            <tt xmlns="http://www.w3.org/ns/ttml">
+                <body>
+                    <div>
+                        <p begin="25.188" end="29.495">
+                            <span begin="25.188" end="25.388">Pan</span><span begin="25.388" end="25.569">dang</span><span begin="25.569" end="25.747">ku</span> <span begin="25.747" end="26.035">ha</span><span begin="26.035" end="26.378">nya</span>
+                        </p>
+                    </div>
+                </body>
+            </tt>
+            """.trimIndent()
+
+        val mlx = parseTtmlToMlx(ttml, "Title", "Artist", "Apple")
+        val doc = MlxParser.parse(mlx)
+        assertNotNull(doc)
+        assertEquals(1, doc.lines.size)
+        val line = doc.lines[0]
+        assertEquals("Pandangku hanya", line.text)
+        assertNotNull(line.words)
+        assertEquals(5, line.words.size)
+        assertEquals("Pan", line.words[0].text)
+        assertEquals(false, line.words[0].hasTrailingSpace)
+        assertEquals("dang", line.words[1].text)
+        assertEquals(false, line.words[1].hasTrailingSpace)
+        assertEquals("ku", line.words[2].text)
+        assertEquals(true, line.words[2].hasTrailingSpace)
+        assertEquals("ha", line.words[3].text)
+        assertEquals(false, line.words[3].hasTrailingSpace)
+        assertEquals("nya", line.words[4].text)
+        assertEquals(false, line.words[4].hasTrailingSpace)
+    }
 }
+

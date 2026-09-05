@@ -4,7 +4,10 @@ package com.metrolist.shared.api.lyrics
  * Minimal multiplatform XML parser for TTML lyrics.
  * Handles well-formed XML without DTD, entities, or processing instructions.
  */
-internal sealed class XmlNode
+internal sealed class XmlNode {
+    var nextSibling: XmlNode? = null
+    var previousSibling: XmlNode? = null
+}
 
 internal class XmlText(
     val value: String,
@@ -109,14 +112,21 @@ private class SimpleXmlParser(
         return element
     }
 
+    private fun addChild(parent: XmlElement, child: XmlNode) {
+        val prev = parent.childNodes.lastOrNull()
+        if (prev != null) {
+            prev.nextSibling = child
+            child.previousSibling = prev
+        }
+        parent.childNodes.add(child)
+    }
+
     private fun parseChildren(parent: XmlElement) {
         while (pos < input.length) {
-            skipWhitespace()
-            if (pos >= input.length) break
             if (input[pos] != '<') {
                 val text = readUntil('<')
                 if (text.isNotEmpty()) {
-                    parent.childNodes.add(XmlText(text))
+                    addChild(parent, XmlText(decodeXmlEntities(text)))
                 }
                 continue
             }
@@ -128,8 +138,14 @@ private class SimpleXmlParser(
                 return
             }
             if (pos + 1 < input.length && input[pos + 1] == '!') {
-                // Skip comments and CDATA
-                if (pos + 3 < input.length && input.substring(pos, pos + 4) == "<!--") {
+                if (pos + 8 < input.length && input.substring(pos, pos + 9) == "<![CDATA[") {
+                    val end = input.indexOf("]]>", pos + 9)
+                    val cdataText = if (end != -1) input.substring(pos + 9, end) else input.substring(pos + 9)
+                    pos = if (end != -1) end + 3 else input.length
+                    if (cdataText.isNotEmpty()) {
+                        addChild(parent, XmlText(cdataText))
+                    }
+                } else if (pos + 3 < input.length && input.substring(pos, pos + 4) == "<!--") {
                     val end = input.indexOf("-->", pos + 4)
                     pos = if (end != -1) end + 3 else input.length
                 } else {
@@ -142,7 +158,7 @@ private class SimpleXmlParser(
                 pos = if (end != -1) end + 2 else input.length
                 continue
             }
-            parent.childNodes.add(parseElement())
+            addChild(parent, parseElement())
         }
     }
 

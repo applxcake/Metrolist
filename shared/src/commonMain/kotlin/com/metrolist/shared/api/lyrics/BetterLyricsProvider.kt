@@ -447,8 +447,21 @@ private fun parseWordSpan(
     val end = timingAttr(span, "end")
     if (begin.isEmpty() || end.isEmpty()) return
     val text = span.textContent
-    val hasTrailingSpace = text.isNotEmpty() && text.last().isWhitespace()
-    val wordText = if (hasTrailingSpace && text.endsWith(' ')) text.dropLast(1) else text
+    val next = span.nextSibling
+    val nextText = if (next is XmlText) next.value else ""
+    val extraWhitespace =
+        if (nextText.startsWith("\n") || nextText.startsWith("\r")) {
+            var sibling = next?.nextSibling
+            while (sibling is XmlText && sibling.value.isBlank()) {
+                sibling = sibling.nextSibling
+            }
+            if (sibling is XmlElement) " " else ""
+        } else {
+            nextText.takeWhile { it == ' ' || it == '\t' }
+        }
+    val fullText = text + extraWhitespace
+    val hasTrailingSpace = fullText.isNotEmpty() && fullText.last().isWhitespace()
+    val wordText = if (hasTrailingSpace && fullText.endsWith(' ')) fullText.dropLast(1) else fullText
     out.add(TtmlWord(wordText, parseTime(begin) + offset, parseTime(end) + offset, hasTrailingSpace))
 }
 
