@@ -35,7 +35,7 @@ class MlxLyricsTest {
                             MlxWord("dang", 25388L, 25569L, false),
                             MlxWord("ku", 25569L, 25747L, true),
                             MlxWord("ha", 25747L, 26035L, false),
-                            MlxWord("nya", 26035L, 26378L, true),
+                            MlxWord("nya", 26035L, 26378L, false),
                         ),
                 ).songPart("Verse", startMs = 62344L, endMs = 80374L)
                 .line(
