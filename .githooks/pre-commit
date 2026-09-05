@@ -19,6 +19,8 @@ if [ -z "$ANDROID_HOME" ] || [ ! -d "$ANDROID_HOME" ]; then
     exit 1
 fi
 
+ANDROID=1
+
 FAIL=0
 
 if STAGED="$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.(kt|kts)$')"; then
@@ -54,6 +56,19 @@ if [ -n "$STAGED" ]; then
     done <<< "$(git diff --name-only)"
 fi
 
+if STAGED_SWIFT="$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.swift$')"; then
+    [ -n "$STAGED_SWIFT" ] || STAGED_SWIFT=""
+else
+    STAGED_SWIFT=""
+fi
+
+if [ -n "$STAGED_SWIFT" ]; then
+    if command -v swiftlint &>/dev/null; then
+        printf '%s\n' "pre-commit: running SwiftLint on staged files..."
+        swiftlint lint --quiet
+    fi
+fi
+
 run_check() {
     local label="$1"
     shift
@@ -63,7 +78,24 @@ run_check() {
     fi
 }
 
-run_check "ktlintCheck" ./gradlew :desktopApp:ktlintCheck :listenTogetherProto:ktlintCheck :shared:ktlintCheck :androidApp:ktlintCheck --no-daemon
+KTLINT_TASKS=":desktopApp:ktlintCheck :listenTogetherProto:ktlintCheck"
+if [ "$ANDROID" -eq 1 ]; then
+    KTLINT_TASKS="$KTLINT_TASKS :shared:ktlintCheck :androidApp:ktlintCheck"
+else
+    KTLINT_TASKS="$KTLINT_TASKS :shared:ktlintDesktopMainSourceSetCheck :shared:ktlintJvmSharedMainSourceSetCheck :shared:ktlintCommonMainSourceSetCheck"
+fi
+run_check "ktlintCheck" ./gradlew $KTLINT_TASKS --no-daemon
+
+if [ "$ANDROID" -eq 1 ]; then
+    run_check "Android assembleDebug" ./gradlew :androidApp:assembleDebug --no-daemon
+    run_check "Android lintDebug" ./gradlew :androidApp:lintDebug --no-daemon
+    run_check "Unit tests" ./gradlew :androidApp:testDebugUnitTest :shared:testAndroidHostTest :shared:desktopTest --no-daemon
+else
+    run_check "Unit tests (desktop)" ./gradlew :shared:desktopTest --no-daemon
+fi
+
+run_check "Desktop build" ./gradlew :desktopApp:build --no-daemon
+run_check "iOS validation" ./scripts/build_ios.sh --sim
 
 if [ "$FAIL" -ne 0 ]; then
     exit 1

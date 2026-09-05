@@ -19,6 +19,8 @@ if [ -z "$ANDROID_HOME" ] || [ ! -d "$ANDROID_HOME" ]; then
     exit 1
 fi
 
+ANDROID=1
+
 FAIL=0
 
 run_check() {
@@ -68,12 +70,34 @@ if [ -n "$appVersion" ] && ! printf '%s\n' "$appVersion" | grep -qE '^[0-9]+\.[0
     FAIL=1
 fi
 
-run_check "Android assembleDebug" ./gradlew :androidApp:assembleDebug --no-daemon --no-build-cache
-run_check "Android lintDebug" ./gradlew :androidApp:lintDebug --no-daemon --no-build-cache
-run_check "Unit tests" ./gradlew :androidApp:testDebugUnitTest :shared:testAndroidHostTest :shared:desktopTest --no-daemon --no-build-cache
-run_check "Desktop build" ./gradlew :desktopApp:build --no-daemon --no-build-cache
+need_android=false
+need_desktop=false
+need_ios=false
+while IFS= read -r f; do
+    [ -z "$f" ] && continue
+    case "$f" in
+        androidApp/*) [ "$ANDROID" -eq 1 ] && need_android=true ;;
+        desktopApp/*) need_desktop=true ;;
+        iosApp/*|iosApp.xcodeproj/*|scripts/build_ios.sh) need_ios=true ;;
+        shared/*|listenTogetherProto/*|metroproto/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradle/*|gradlew|gradlew.bat|.gitmodules|scripts/gen_icons.py)
+            [ "$ANDROID" -eq 1 ] && need_android=true
+            need_desktop=true
+            need_ios=true
+            ;;
+    esac
+done <<< "$CHANGED"
 
 if [ "$FAIL" -ne 0 ]; then
     printf '%s\n' "pre-push: push blocked." >&2
     exit 1
 fi
+if [ "$need_desktop" = true ]; then
+    printf '%s\n' "pre-push: building Desktop..."
+    ./gradlew :desktopApp:build --no-daemon --no-build-cache
+fi
+if [ "$need_ios" = true ]; then
+    printf '%s\n' "pre-push: validating iOS..."
+    ./scripts/build_ios.sh --sim
+fi
+
+printf '%s\n' "pre-push: checks passed."

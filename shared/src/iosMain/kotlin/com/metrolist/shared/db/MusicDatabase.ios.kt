@@ -1,0 +1,123 @@
+package com.metrolist.shared.db
+
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import platform.Foundation.NSApplicationSupportDirectory
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSSearchPathForDirectoriesInDomains
+import platform.Foundation.NSUserDomainMask
+
+val MIGRATION_45_46 =
+    object : Migration(45, 46) {
+        override fun migrate(connection: SQLiteConnection) {
+            MIGRATION_45_46_SQL.forEach { connection.execSQL(it) }
+        }
+    }
+
+val MIGRATION_46_47 =
+    object : Migration(46, 47) {
+        override fun migrate(connection: SQLiteConnection) {
+            MIGRATION_46_47_SQL.forEach { connection.execSQL(it) }
+        }
+    }
+
+val MIGRATION_44_45 =
+    object : Migration(44, 45) {
+        override fun migrate(connection: SQLiteConnection) {
+            MIGRATION_44_45_SQL.forEach { connection.execSQL(it) }
+        }
+    }
+
+val MIGRATION_39_40 =
+    object : Migration(39, 40) {
+        override fun migrate(connection: SQLiteConnection) {
+            MIGRATION_39_40_SQL.forEach { connection.execSQL(it) }
+        }
+    }
+
+val MIGRATION_40_41 =
+    object : Migration(40, 41) {
+        override fun migrate(connection: SQLiteConnection) {
+            MIGRATION_40_41_SQL.forEach { connection.execSQL(it) }
+        }
+    }
+
+val MIGRATION_41_42 =
+    object : Migration(41, 42) {
+        override fun migrate(connection: SQLiteConnection) {
+            MIGRATION_41_42_SQL.forEach { connection.execSQL(it) }
+        }
+    }
+
+val MIGRATION_42_43 =
+    object : Migration(42, 43) {
+        override fun migrate(connection: SQLiteConnection) {
+            MIGRATION_42_43_SQL.forEach { connection.execSQL(it) }
+        }
+    }
+
+val MIGRATION_43_44 =
+    object : Migration(43, 44) {
+        override fun migrate(connection: SQLiteConnection) {
+            MIGRATION_43_44_SQL.forEach { connection.execSQL(it) }
+        }
+    }
+
+val MIGRATION_38_39 =
+    object : Migration(38, 39) {
+        override fun migrate(connection: SQLiteConnection) {
+            // iOS starts clean
+        }
+    }
+
+val MIGRATION_37_38 =
+    object : Migration(37, 38) {
+        override fun migrate(connection: SQLiteConnection) {
+            // No schema changes
+        }
+    }
+
+val MIGRATION_36_37 =
+    object : Migration(36, 37) {
+        override fun migrate(connection: SQLiteConnection) {
+            // No schema changes
+        }
+    }
+
+@OptIn(ExperimentalForeignApi::class)
+actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase> {
+    val paths = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, true)
+    val appSupportDir = paths.firstOrNull() as? String ?: ""
+    val metrolistDir = "$appSupportDir/metrolist"
+    val fileManager = NSFileManager.defaultManager
+    if (!fileManager.fileExistsAtPath(metrolistDir)) {
+        fileManager.createDirectoryAtPath(metrolistDir, withIntermediateDirectories = true, attributes = null, error = null)
+    }
+    val dbFilePath = "$metrolistDir/metrolist.db"
+
+    return Room
+        .databaseBuilder<MusicDatabase>(
+            name = dbFilePath,
+        ).setDriver(BundledSQLiteDriver())
+        .setQueryCoroutineContext(Dispatchers.IO)
+        .addMigrations(
+            MIGRATION_36_37,
+            MIGRATION_37_38,
+            MIGRATION_38_39,
+            MIGRATION_39_40,
+            MIGRATION_40_41,
+            MIGRATION_41_42,
+            MIGRATION_42_43,
+            MIGRATION_43_44,
+            MIGRATION_44_45,
+            MIGRATION_45_46,
+            MIGRATION_46_47,
+        )
+}

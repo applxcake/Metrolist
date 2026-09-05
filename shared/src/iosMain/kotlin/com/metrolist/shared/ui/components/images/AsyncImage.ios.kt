@@ -1,0 +1,62 @@
+package com.metrolist.shared.ui.components.images
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImagePainter
+import coil3.compose.LocalPlatformContext
+import coil3.compose.rememberAsyncImagePainter
+import coil3.compose.rememberConstraintsSizeResolver
+import coil3.request.ImageRequest
+
+@Composable
+actual fun AsyncImage(
+    url: String?,
+    modifier: Modifier,
+    contentDescription: String?,
+    contentScale: ContentScale,
+    alignment: Alignment,
+    shape: Shape?,
+    error: Painter?,
+) {
+    val context = LocalPlatformContext.current
+    val sizeResolver = rememberConstraintsSizeResolver()
+    val request =
+        remember(url, context, sizeResolver) {
+            ImageRequest
+                .Builder(context)
+                .data(url)
+                .size(sizeResolver)
+                .build()
+        }
+    val painter = rememberAsyncImagePainter(model = request)
+    val state by painter.state.collectAsState()
+    val errorPainter = error.takeIf { state is AsyncImagePainter.State.Error }
+    val showImage = state is AsyncImagePainter.State.Success || errorPainter != null
+
+    Box(modifier = (if (shape != null) modifier.clip(shape) else modifier).then(sizeResolver)) {
+        if (!url.isNullOrBlank() && !showImage) {
+            ImageLoadingPlaceholder(
+                modifier = Modifier.fillMaxSize(),
+                animated = state !is AsyncImagePainter.State.Error,
+            )
+        }
+        Image(
+            painter = errorPainter ?: painter,
+            contentDescription = contentDescription,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = contentScale,
+            alignment = alignment,
+        )
+    }
+}

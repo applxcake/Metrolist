@@ -61,3 +61,8 @@ actual fun openUrl(url: String) {
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { context.startActivity(intent) }
 }
+
+actual fun getSystemLanguage(): String =
+    java.util.Locale
+        .getDefault()
+        .language

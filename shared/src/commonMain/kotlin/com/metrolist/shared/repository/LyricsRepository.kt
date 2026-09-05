@@ -18,6 +18,7 @@ import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.MlxDocument
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.utils.getSystemLanguage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -513,9 +514,7 @@ class LyricsRepository(
     private fun resolveTargetLanguage(configuredLanguage: String): String {
         if (configuredLanguage == "device" || configuredLanguage.isBlank()) {
             return runCatching {
-                java.util.Locale
-                    .getDefault()
-                    .language
+                getSystemLanguage()
             }.getOrNull().orEmpty()
         }
         return configuredLanguage

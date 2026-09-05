@@ -1,9 +1,13 @@
 package com.metrolist.shared.discord
 
 import com.metrolist.shared.utils.Logger
-import kotlinx.serialization.json.*
-import java.util.UUID
-import kotlin.io.encoding.*
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlin.uuid.Uuid
 
 expect fun getSystemLocale(): String
 
@@ -27,8 +31,8 @@ object DiscordSuperProperties {
     private var _superProperties: JsonObject? = null
 
     private fun buildSuperProperties(): JsonObject {
-        val vendorId = DiscordTokenStore.getDeviceVendorId() ?: UUID.randomUUID().toString()
-        val clientUuid = DiscordTokenStore.getClientUuid() ?: UUID.randomUUID().toString()
+        val vendorId = DiscordTokenStore.getDeviceVendorId() ?: Uuid.random().toString()
+        val clientUuid = DiscordTokenStore.getClientUuid() ?: Uuid.random().toString()
 
         Logger.d(TAG, "superProperties: building (vendorId=${vendorId.take(8)})")
 
@@ -41,7 +45,7 @@ object DiscordSuperProperties {
             put("release_channel", RELEASE_CHANNEL)
             put("device_vendor_id", vendorId)
             put("client_uuid", clientUuid)
-            put("client_launch_id", UUID.randomUUID().toString())
+            put("client_launch_id", Uuid.random().toString())
             put("os_version", platformOsVersion)
             put("os_sdk_version", platformOsSdkVersion)
             put("client_build_number", CLIENT_BUILD_NUMBER)

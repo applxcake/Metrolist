@@ -9,3 +9,5 @@ expect fun getDeviceDisplayMaxVideoHeight(): Int
 expect val isPullToRefreshSupported: Boolean
 
 expect fun openUrl(url: String)
+
+expect fun getSystemLanguage(): String

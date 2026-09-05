@@ -29,6 +29,15 @@ local.properties
 *.class
 bin/
 
+# iOS / Xcode
+DerivedData/
+iosApp/DerivedData/
+iosApp/build/
+project.xcworkspace/
+xcuserdata/
+*.xcuserstate
+*.ipa
+
 # Native libraries
 !external/*.dll
 !external/*.so
@@ -72,7 +81,7 @@ metro-wv2-helper/obj/
 Screenshot_*.png
 HANDOFF.md
 .mcp.json
-
 #swift
 .swift-version
 swiftly-x86_64.tar.gz
+scripts/__pycache__/

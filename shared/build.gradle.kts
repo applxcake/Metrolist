@@ -19,6 +19,7 @@ plugins {
 
 val appVersion = providers.gradleProperty("appVersion").get()
 val innerTubeXVersion = providers.gradleProperty("innerTubeXVersion").getOrElse("0.4.1")
+val enableIosTarget = providers.gradleProperty("enableIosTarget").map { it.toBoolean() }.getOrElse(false)
 
 kotlin {
     // Standard KMP configuration for Android
@@ -31,6 +32,18 @@ kotlin {
     }
 
     jvm("desktop")
+
+    if (enableIosTarget) {
+        listOf(
+            iosArm64(),
+            iosSimulatorArm64(),
+        ).forEach { iosTarget ->
+            iosTarget.binaries.framework {
+                baseName = "Shared"
+                isStatic = true
+            }
+        }
+    }
 
     jvmToolchain(21)
     applyDefaultHierarchyTemplate()
@@ -168,6 +181,14 @@ kotlin {
                 implementation(libs.ktor.client.cio)
             }
         }
+        if (enableIosTarget) {
+            getByName("iosMain") {
+                dependencies {
+                    implementation(libs.ktor.client.darwin)
+                    implementation(libs.sqlite.bundled)
+                }
+            }
+        }
     }
 
     targets.all {
@@ -272,6 +293,10 @@ dependencies {
     add("androidRuntimeClasspath", libs.ui.tooling)
     add("kspAndroid", libs.room.compiler)
     add("kspDesktop", libs.room.compiler)
+    if (enableIosTarget) {
+        add("kspIosArm64", libs.room.compiler)
+        add("kspIosSimulatorArm64", libs.room.compiler)
+    }
 }
 
 ksp {

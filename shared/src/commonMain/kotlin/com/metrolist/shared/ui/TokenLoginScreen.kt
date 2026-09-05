@@ -409,7 +409,7 @@ fun TokenLoginScreen(
                                     isSaving = false
                                     onNavigateBack()
                                 } catch (e: Exception) {
-                                    errorMessage = text.loginFailed(e.message ?: e.javaClass.simpleName)
+                                    errorMessage = text.loginFailed(e.message ?: e::class.simpleName.orEmpty())
                                     isSaving = false
                                 }
                             }

@@ -11,9 +11,6 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import org.w3c.dom.Element
-import org.w3c.dom.Node
-import javax.xml.parsers.DocumentBuilderFactory
 
 @Serializable
 private data class BetterLyricsResponse(
@@ -98,36 +95,21 @@ internal fun parseTtmlToMlx(
     val agentTypes = mutableMapOf<String, String>()
 
     try {
-        val factory =
-            DocumentBuilderFactory.newInstance().apply {
-                isNamespaceAware = true
-                isExpandEntityReferences = false
-                runCatching { isXIncludeAware = false }
-                runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
-                runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
-                runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
-                runCatching { setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) }
-            }
-
-        val root = factory.newDocumentBuilder().parse(ttml.byteInputStream()).documentElement
+        val root = parseXml(ttml)
 
         var globalOffset = 0.0
         val songwriters = mutableListOf<String>()
         findChild(root, "head")?.let { head ->
             findChild(head, "metadata")?.let { meta ->
                 findChild(meta, "audio")?.let { globalOffset = it.getAttribute("lyricOffset").toDoubleOrNull() ?: 0.0 }
-                var child = meta.firstChild
-                while (child != null) {
-                    if (child is Element) {
-                        val name = localName(child)
-                        if (name == "agent") {
-                            val id = child.getAttribute("xml:id")
-                            if (id.isNotEmpty()) agentTypes[id] = getAttr(child, "type").lowercase()
-                        } else if (name == "iTunesMetadata" || name == "itunesmetadata" || name == "songwriters") {
-                            extractSongwriters(child, songwriters)
-                        }
+                for (child in meta.children) {
+                    val name = child.localName
+                    if (name == "agent") {
+                        val id = child.getAttribute("xml:id")
+                        if (id.isNotEmpty()) agentTypes[id] = getAttr(child, "type").lowercase()
+                    } else if (name == "iTunesMetadata" || name == "itunesmetadata" || name == "songwriters") {
+                        extractSongwriters(child, songwriters)
                     }
-                    child = child.nextSibling
                 }
             }
         }
@@ -309,22 +291,15 @@ internal fun isTtmlWithinLimits(text: String): Boolean {
     return depth == 0
 }
 
-private fun localName(el: Element) = el.localName ?: el.nodeName.substringAfterLast(':')
+private fun localName(el: XmlElement) = el.localName
 
 private fun findChild(
-    parent: Element,
+    parent: XmlElement,
     name: String,
-): Element? {
-    var child = parent.firstChild
-    while (child != null) {
-        if (child is Element && localName(child) == name) return child
-        child = child.nextSibling
-    }
-    return null
-}
+): XmlElement? = parent.children.firstOrNull { it.localName == name }
 
 private fun getAttr(
-    el: Element,
+    el: XmlElement,
     localName: String,
 ): String {
     val itunes = el.getAttribute("itunes:$localName")
@@ -339,7 +314,7 @@ private fun getAttr(
 }
 
 private fun timingAttr(
-    el: Element,
+    el: XmlElement,
     localName: String,
 ): String {
     val direct = el.getAttribute(localName)
@@ -347,12 +322,11 @@ private fun timingAttr(
     return el.getAttributeNS(TTML_PARAMETER_NS, localName)
 }
 
-private fun findFirstSpanBegin(p: Element): String? {
-    var child = p.firstChild
+private fun findFirstSpanBegin(p: XmlElement): String? {
     var best: String? = null
     var bestSeconds = Double.POSITIVE_INFINITY
-    while (child != null) {
-        if (child is Element && localName(child) == "span") {
+    for (child in p.children) {
+        if (child.localName == "span") {
             val b = timingAttr(child, "begin")
             if (b.isNotEmpty()) {
                 val s = parseTime(b)
@@ -362,19 +336,18 @@ private fun findFirstSpanBegin(p: Element): String? {
                 }
             }
         }
-        child = child.nextSibling
     }
     return best
 }
 
 private data class WalkItem(
-    val element: Element,
+    val element: XmlElement,
     val agent: String?,
     val songPart: TtmlSongPartInfo?,
 )
 
 private fun walk(
-    element: Element,
+    element: XmlElement,
     lines: MutableList<TtmlLine>,
     offset: Double,
     parentAgent: String?,
@@ -385,7 +358,7 @@ private fun walk(
         val (current, inheritedAgent, inheritedSongPart) = pending.removeLast()
         var currentAgent = inheritedAgent
         var currentSongPart = inheritedSongPart
-        when (localName(current)) {
+        when (current.localName) {
             "div" -> {
                 getAttr(current, "agent").let { if (it.isNotEmpty()) currentAgent = it }
                 val partName = getAttr(current, "songPart").takeIf { it.isNotEmpty() }
@@ -401,12 +374,7 @@ private fun walk(
                 continue
             }
         }
-        val children = mutableListOf<Element>()
-        var child = current.firstChild
-        while (child != null) {
-            if (child is Element) children.add(child)
-            child = child.nextSibling
-        }
+        val children = current.children
         for (index in children.lastIndex downTo 0) {
             pending.addLast(WalkItem(children[index], currentAgent, currentSongPart))
         }
@@ -414,7 +382,7 @@ private fun walk(
 }
 
 private fun parseP(
-    p: Element,
+    p: XmlElement,
     lines: MutableList<TtmlLine>,
     offset: Double,
     divAgent: String?,
@@ -439,9 +407,8 @@ private fun parseP(
     val spanInfos = mutableListOf<TtmlWord>()
     val backgroundLines = mutableListOf<TtmlLine>()
 
-    var child = p.firstChild
-    while (child != null) {
-        if (child is Element && localName(child) == "span") {
+    for (child in p.children) {
+        if (child.localName == "span") {
             when (getAttr(child, "role")) {
                 "x-bg" -> {
                     if (isPBackground) {
@@ -458,7 +425,6 @@ private fun parseP(
                 }
             }
         }
-        child = child.nextSibling
     }
 
     val words = spanInfos.filter { it.text.isNotEmpty() }
@@ -473,30 +439,21 @@ private fun parseP(
 }
 
 private fun parseWordSpan(
-    span: Element,
+    span: XmlElement,
     offset: Double,
     out: MutableList<TtmlWord>,
 ) {
     val begin = timingAttr(span, "begin")
     val end = timingAttr(span, "end")
     if (begin.isEmpty() || end.isEmpty()) return
-    val text = span.textContent ?: ""
-    val next = span.nextSibling
-    val nextText = if (next?.nodeType == Node.TEXT_NODE) next.textContent.orEmpty() else ""
-    val extraWhitespace =
-        if (nextText.startsWith("\n") || nextText.startsWith("\r")) {
-            if (nextText.trim().isEmpty()) "" else " "
-        } else {
-            nextText.takeWhile { it == ' ' || it == '\t' }
-        }
-    val fullText = text + extraWhitespace
-    val hasTrailingSpace = fullText.isNotEmpty() && fullText.last().isWhitespace()
-    val wordText = if (hasTrailingSpace && fullText.endsWith(' ')) fullText.dropLast(1) else fullText
+    val text = span.textContent
+    val hasTrailingSpace = text.isNotEmpty() && text.last().isWhitespace()
+    val wordText = if (hasTrailingSpace && text.endsWith(' ')) text.dropLast(1) else text
     out.add(TtmlWord(wordText, parseTime(begin) + offset, parseTime(end) + offset, hasTrailingSpace))
 }
 
 private fun parseBackgroundSpan(
-    span: Element,
+    span: XmlElement,
     parentStart: Double,
     offset: Double,
     songPart: TtmlSongPartInfo? = null,
@@ -508,18 +465,16 @@ private fun parseBackgroundSpan(
 
     val spanInfos = mutableListOf<TtmlWord>()
     var hasSpans = false
-    var child = span.firstChild
-    while (child != null) {
-        if (child is Element && localName(child) == "span") {
+    for (child in span.children) {
+        if (child.localName == "span") {
             hasSpans = true
             val role = getAttr(child, "role")
             if (role != "x-translation" && role != "x-roman") parseWordSpan(child, offset, spanInfos)
         }
-        child = child.nextSibling
     }
 
     if (!hasSpans) {
-        val text = span.textContent?.trim() ?: ""
+        val text = span.textContent.trim()
         return if (text.isEmpty()) null else TtmlLine(text, start, endTime, emptyList(), null, true, songPart = songPart)
     }
 
@@ -529,37 +484,31 @@ private fun parseBackgroundSpan(
 }
 
 private fun extractSongwriters(
-    element: Element,
+    element: XmlElement,
     out: MutableList<String>,
 ) {
-    var child = element.firstChild
-    while (child != null) {
-        if (child is Element) {
-            val name = localName(child)
-            if (name == "songwriters" || name == "songWriters" || name == "iTunesMetadata" || name == "itunesmetadata") {
-                extractSongwriters(child, out)
-            } else if (name == "songwriter" || name == "songWriter") {
-                val writer = child.textContent?.trim().orEmpty()
-                if (writer.isNotEmpty() && writer !in out) {
-                    out.add(writer)
-                }
+    for (child in element.children) {
+        val name = child.localName
+        if (name == "songwriters" || name == "songWriters" || name == "iTunesMetadata" || name == "itunesmetadata") {
+            extractSongwriters(child, out)
+        } else if (name == "songwriter" || name == "songWriter") {
+            val writer = child.textContent.trim()
+            if (writer.isNotEmpty() && writer !in out) {
+                out.add(writer)
             }
         }
-        child = child.nextSibling
     }
 }
 
-private fun getDirectText(el: Element): String {
+private fun getDirectText(el: XmlElement): String {
     val sb = StringBuilder()
-    var child = el.firstChild
-    while (child != null) {
-        if (child.nodeType == Node.TEXT_NODE) {
-            sb.append(child.textContent)
-        } else if (child is Element && localName(child) == "span") {
+    for (child in el.childNodes) {
+        if (child is XmlText) {
+            sb.append(child.value)
+        } else if (child is XmlElement && child.localName == "span") {
             val role = getAttr(child, "role")
             if (role != "x-bg" && role != "x-translation" && role != "x-roman") sb.append(child.textContent)
         }
-        child = child.nextSibling
     }
     return sb.toString()
 }
@@ -573,23 +522,19 @@ private fun buildLineText(words: List<TtmlWord>) =
     }.trim()
 
 private fun parseTransliterations(
-    root: Element,
+    root: XmlElement,
     globalOffset: Double,
 ): List<TtmlLine> {
     val result = mutableListOf<TtmlLine>()
 
-    fun walkForTransliteration(node: Node) {
-        var child = node.firstChild
-        while (child != null) {
-            if (child is Element) {
-                val name = localName(child)
-                if (name == "transliteration" || name == "transliterations") {
-                    parseTransliterationElement(child, globalOffset, result)
-                } else {
-                    walkForTransliteration(child)
-                }
+    fun walkForTransliteration(node: XmlElement) {
+        for (child in node.children) {
+            val name = child.localName
+            if (name == "transliteration" || name == "transliterations") {
+                parseTransliterationElement(child, globalOffset, result)
+            } else {
+                walkForTransliteration(child)
             }
-            child = child.nextSibling
         }
     }
     walkForTransliteration(root)
@@ -597,46 +542,40 @@ private fun parseTransliterations(
 }
 
 private fun parseTransliterationElement(
-    container: Element,
+    container: XmlElement,
     offset: Double,
     out: MutableList<TtmlLine>,
 ) {
-    var child = container.firstChild
-    while (child != null) {
-        if (child is Element) {
-            val name = localName(child)
-            if (name == "transliteration") {
-                parseTransliterationElement(child, offset, out)
-            } else if (name == "text" || name == "p") {
-                val lineKey =
-                    getAttr(
-                        child,
-                        "for",
-                    ).ifEmpty { getAttr(child, "key") }.ifEmpty { getAttr(child, "id") }.takeIf { it.isNotEmpty() }
-                val spanInfos = mutableListOf<TtmlWord>()
-                var spanChild = child.firstChild
-                var firstBegin: String? = null
-                var lastEnd: String? = null
-                while (spanChild != null) {
-                    if (spanChild is Element && localName(spanChild) == "span") {
-                        val begin = timingAttr(spanChild, "begin")
-                        val end = timingAttr(spanChild, "end")
-                        if (firstBegin == null && begin.isNotEmpty()) firstBegin = begin
-                        if (end.isNotEmpty()) lastEnd = end
-                        parseWordSpan(spanChild, offset, spanInfos)
-                    }
-                    spanChild = spanChild.nextSibling
-                }
-                val words = spanInfos.filter { it.text.isNotEmpty() }
-                val lineText = if (words.isEmpty()) child.textContent?.trim().orEmpty() else buildLineText(words)
-                val startSec = (firstBegin?.let { parseTime(it) } ?: words.firstOrNull()?.startSec ?: 0.0) + offset
-                val endSec = (lastEnd?.let { parseTime(it) } ?: words.lastOrNull()?.endSec)
-                if (lineText.isNotEmpty()) {
-                    out.add(TtmlLine(lineText, startSec, endSec, words, null, false, lineKey))
+    for (child in container.children) {
+        val name = child.localName
+        if (name == "transliteration") {
+            parseTransliterationElement(child, offset, out)
+        } else if (name == "text" || name == "p") {
+            val lineKey =
+                getAttr(
+                    child,
+                    "for",
+                ).ifEmpty { getAttr(child, "key") }.ifEmpty { getAttr(child, "id") }.takeIf { it.isNotEmpty() }
+            val spanInfos = mutableListOf<TtmlWord>()
+            var firstBegin: String? = null
+            var lastEnd: String? = null
+            for (spanChild in child.children) {
+                if (spanChild.localName == "span") {
+                    val begin = timingAttr(spanChild, "begin")
+                    val end = timingAttr(spanChild, "end")
+                    if (firstBegin == null && begin.isNotEmpty()) firstBegin = begin
+                    if (end.isNotEmpty()) lastEnd = end
+                    parseWordSpan(spanChild, offset, spanInfos)
                 }
             }
+            val words = spanInfos.filter { it.text.isNotEmpty() }
+            val lineText = if (words.isEmpty()) child.textContent.trim() else buildLineText(words)
+            val startSec = (firstBegin?.let { parseTime(it) } ?: words.firstOrNull()?.startSec ?: 0.0) + offset
+            val endSec = (lastEnd?.let { parseTime(it) } ?: words.lastOrNull()?.endSec)
+            if (lineText.isNotEmpty()) {
+                out.add(TtmlLine(lineText, startSec, endSec, words, null, false, lineKey))
+            }
         }
-        child = child.nextSibling
     }
 }
 

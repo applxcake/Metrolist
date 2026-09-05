@@ -1,0 +1,43 @@
+package com.metrolist.shared.ui.theme
+
+import androidx.compose.material3.ColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import com.materialkolor.PaletteStyle
+import com.materialkolor.rememberDynamicColorScheme
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.ThemePaletteStyle
+
+@Composable
+actual fun rememberDynamicColorScheme(
+    seedColor: Color,
+    isDark: Boolean,
+): ColorScheme {
+    val paletteStyle =
+        when (Settings.shared.themePaletteStyle) {
+            ThemePaletteStyle.TONAL_SPOT -> PaletteStyle.TonalSpot
+            ThemePaletteStyle.VIBRANT -> PaletteStyle.Vibrant
+            ThemePaletteStyle.EXPRESSIVE -> PaletteStyle.Expressive
+            ThemePaletteStyle.RAINBOW -> PaletteStyle.Rainbow
+            ThemePaletteStyle.FRUIT_SALAD -> PaletteStyle.FruitSalad
+            ThemePaletteStyle.MONOCHROME -> PaletteStyle.Monochrome
+            ThemePaletteStyle.NEUTRAL -> PaletteStyle.Neutral
+        }
+
+    return rememberDynamicColorScheme(
+        seedColor = seedColor,
+        isDark = isDark,
+        style = paletteStyle,
+    )
+}
+
+actual class ThemeColorExtractor {
+    actual fun extractSeedColor(image: Any): Color = DefaultThemeColor
+
+    actual fun extractGradientColors(
+        image: Any,
+        fallback: Color,
+    ): List<Color> = getGradientColors(fallback)
+
+    actual fun isArtworkBright(image: Any): Boolean = false
+}

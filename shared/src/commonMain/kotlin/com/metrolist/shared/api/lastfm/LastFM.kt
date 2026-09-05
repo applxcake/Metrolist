@@ -5,6 +5,7 @@ import com.metrolist.shared.api.ScrobbleFailureDisposition
 import com.metrolist.shared.api.parseRetryAfter
 import com.metrolist.shared.api.scrobbleStatusDisposition
 import com.metrolist.shared.network.bodyAsTextLimited
+import com.metrolist.shared.utils.md5Hex
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.submitForm
@@ -26,7 +27,6 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.security.MessageDigest
 
 @Serializable
 data class LastFmSession(
@@ -196,7 +196,7 @@ object LastFM {
 
     private fun generateSignature(params: Map<String, String>): String {
         val signature = params.toSortedMap().entries.joinToString("") { it.key + it.value } + secret
-        return MessageDigest.getInstance("MD5").digest(signature.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        return md5Hex(signature)
     }
 
     suspend fun getMobileSession(

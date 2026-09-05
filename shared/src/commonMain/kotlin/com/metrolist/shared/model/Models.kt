@@ -427,7 +427,7 @@ enum class LyricsProvider {
                 csv.split(",").mapNotNull { parseTokenFromSettings(it) }.filter { it != AUTO }
             if (parsed.isEmpty() || parsed == legacyDefaultUserOrder) return userConfigurable
             val withoutFallbacks = parsed.filter { it !in alwaysLastFallbacks }
-            val seen = LinkedHashSet<LyricsProvider>()
+            val seen = mutableSetOf<LyricsProvider>()
             for (p in withoutFallbacks) {
                 if (p in userConfigurable) seen.add(p)
             }

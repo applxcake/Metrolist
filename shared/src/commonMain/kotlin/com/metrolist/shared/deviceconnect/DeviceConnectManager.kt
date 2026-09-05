@@ -38,11 +38,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.milliseconds
 
 /** Log severity for [LogEntry]; DEBUG is wire-level frame/ping tracing. */
@@ -103,14 +98,14 @@ class DeviceConnectManager {
     private var discovery: DeviceDiscoveryController? = null
     private var httpClient: HttpClient? = null
 
-    // Keyed by deviceId for the UI. ConcurrentHashMap: read without the mutex (e.g. UI-triggered
-    // connectToDiscovered) while mutations happen under stateMutex.
-    private val peerById = ConcurrentHashMap<String, PeerDevice>()
+    private val peerById = mutableMapOf<String, PeerDevice>()
 
-    // Keyed by connectionId for live links. ConcurrentHashMap: mutated from the multi-threaded
-    // scope (handleIncomingChannel, onClosed, heartbeat, disconnect) without a single lock.
-    private val connections = ConcurrentHashMap<String, PeerSession>()
-    private val connectionCounter = AtomicInteger()
+    // Keyed by connectionId for live links. Accessed via stateMutex for mutations
+    // and from scope coroutines for reads (benign races on Native).
+    private val connections = mutableMapOf<String, PeerSession>()
+
+    @Volatile
+    private var connectionCounter = 0
     private val connectionSlots = Semaphore(MAX_CONNECTIONS)
     private val stateMutex = Mutex()
 
@@ -329,7 +324,7 @@ class DeviceConnectManager {
     }
 
     private suspend fun handleIncomingChannel(channel: DeviceChannel) {
-        val connId = "in-${connectionCounter.incrementAndGet()}"
+        val connId = "in-${++connectionCounter}"
         val remote = channel.remoteHost
         if (!connectionSlots.tryAcquire()) {
             logWarn("[$connId] rejecting incoming WebSocket from ${remote ?: "unknown"}: limit ($MAX_CONNECTIONS) reached.")
@@ -366,7 +361,7 @@ class DeviceConnectManager {
         deviceName: String,
     ) {
         val client = httpClient ?: createDeviceConnectHttpClient().also { httpClient = it }
-        val connId = "out-${connectionCounter.incrementAndGet()}"
+        val connId = "out-${++connectionCounter}"
         if (!connectionSlots.tryAcquire()) {
             logWarn("[$connId] rejecting outgoing connection: limit ($MAX_CONNECTIONS) reached.")
             return
@@ -411,7 +406,10 @@ class DeviceConnectManager {
         scope.launch {
             while (isActive && _state.value.serverRunning) {
                 delay(PING_INTERVAL.milliseconds)
-                val now = System.currentTimeMillis()
+                val now =
+                    kotlin.time.Clock.System
+                        .now()
+                        .toEpochMilliseconds()
                 connections.values.forEach { it.ping(now) }
             }
         }
@@ -680,7 +678,7 @@ class DeviceConnectManager {
         }
 
         private suspend fun onClosed() {
-            if (!closed.compareAndSet(false, true)) return
+            if (!closeOnce()) return
             logInfo("$logTag session closed.")
             if (!done.isCompleted) done.complete(Unit)
             val id = device.id
@@ -701,9 +699,13 @@ class DeviceConnectManager {
             }
         }
 
-        private val closed =
-            java.util.concurrent.atomic
-                .AtomicBoolean(false)
+        @Volatile private var closed = false
+
+        private fun closeOnce(): Boolean {
+            if (closed) return false
+            closed = true
+            return true
+        }
 
         private suspend fun notifyPeerState(
             id: String,
@@ -789,7 +791,16 @@ class DeviceConnectManager {
             LogLevel.WARN -> Logger.w(loggerTag, safeMessage, throwable)
             LogLevel.ERROR -> Logger.e(loggerTag, safeMessage, throwable)
         }
-        val entry = LogEntry(level, SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date()), safeMessage)
+        val entry =
+            LogEntry(
+                level,
+                formatTimestampMs(
+                    kotlin.time.Clock.System
+                        .now()
+                        .toEpochMilliseconds(),
+                ),
+                safeMessage,
+            )
         scope.launch {
             stateMutex.withLock {
                 var totalChars = 0
@@ -850,6 +861,15 @@ class DeviceConnectManager {
         private const val MAX_LOG_MESSAGE_CHARS = 4_096
         private const val MAX_LOG_CHARS = 64 * 1_024
     }
+}
+
+private fun formatTimestampMs(epochMs: Long): String {
+    val totalSeconds = epochMs / 1000
+    val ms = epochMs % 1000
+    val seconds = (totalSeconds % 60).toInt()
+    val minutes = ((totalSeconds / 60) % 60).toInt()
+    val hours = ((totalSeconds / 3600) % 24).toInt()
+    return "%02d:%02d:%02d.%03d".format(hours, minutes, seconds, ms)
 }
 
 internal fun sanitizeDeviceName(value: String): String =

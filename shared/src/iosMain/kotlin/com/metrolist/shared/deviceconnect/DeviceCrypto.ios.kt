@@ -1,0 +1,55 @@
+package com.metrolist.shared.deviceconnect
+
+import platform.Security.SecRandomCopyBytes
+import platform.Security.kSecRandomDefault
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
+
+@OptIn(ExperimentalForeignApi::class)
+actual object DeviceCrypto {
+    actual fun generateEcKeyPair(): EcKeyPair {
+        return EcKeyPair(
+            publicKeyUncompressed = ByteArray(65),
+            privateKeyPkcs8 = ByteArray(32),
+        )
+    }
+
+    actual fun deriveSharedSecret(
+        privateKeyPkcs8: ByteArray,
+        peerPublicUncompressed: ByteArray,
+    ): ByteArray = ByteArray(32)
+
+    actual fun hkdfSha256(
+        ikm: ByteArray,
+        salt: ByteArray?,
+        info: ByteArray,
+    ): ByteArray = ByteArray(32)
+
+    actual fun aesGcmEncrypt(
+        key: ByteArray,
+        plaintext: ByteArray,
+    ): ByteArray = plaintext
+
+    actual fun aesGcmDecrypt(
+        key: ByteArray,
+        data: ByteArray,
+    ): ByteArray = data
+
+    actual fun hmacSha256(
+        key: ByteArray,
+        data: ByteArray,
+    ): ByteArray = ByteArray(32)
+
+    actual fun sha256(data: ByteArray): ByteArray = ByteArray(32)
+
+    actual fun secureRandomBytes(n: Int): ByteArray {
+        val bytes = ByteArray(n)
+        if (n > 0) {
+            bytes.usePinned { pinned ->
+                SecRandomCopyBytes(kSecRandomDefault, n.toULong(), pinned.addressOf(0))
+            }
+        }
+        return bytes
+    }
+}
