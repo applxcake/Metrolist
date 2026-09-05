@@ -195,15 +195,21 @@ fun LyricsDrawer(
                     }
 
                     Box(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                        val lyricsRaw = LyricsState.currentLyrics ?: ""
+                        val currentSongId = PlayerState.currentTrack?.id
+                        val isMatchingTrack = currentSongId != null && currentSongId == LyricsState.currentLyricsSongId
+                        val lyricsRaw = if (isMatchingTrack) LyricsState.currentLyrics ?: "" else ""
                         val playerPos by PlayerState.playbackPosition.collectAsState(0L)
                         val lyricsDoc = remember(lyricsRaw) { LyricsUtils.parseMlxDocument(lyricsRaw) }
-                        val enrichedLyrics = LyricsState.currentLyricsEntries
+                        val enrichedLyrics = if (isMatchingTrack) LyricsState.currentLyricsEntries else emptyList()
                         val lyrics =
-                            remember(lyricsDoc, enrichedLyrics) {
-                                enrichedLyrics.ifEmpty {
-                                    lyricsDoc?.lines
-                                        ?: LyricsUtils.parseLyrics(lyricsRaw)
+                            remember(lyricsDoc, enrichedLyrics, isMatchingTrack) {
+                                if (!isMatchingTrack) {
+                                    emptyList()
+                                } else {
+                                    enrichedLyrics.ifEmpty {
+                                        lyricsDoc?.lines
+                                            ?: LyricsUtils.parseLyrics(lyricsRaw)
+                                    }
                                 }
                             }
                         var isSelectionMode by remember { mutableStateOf(false) }
@@ -215,18 +221,22 @@ fun LyricsDrawer(
                             autoScrollText = stringResource(Res.string.lyrics_auto_scroll_btn),
                             lyricsProvidedBy = { provider -> String.format(lyricsProvidedByFmt, provider) },
                             lyrics = lyrics,
-                            agents = lyricsDoc?.agents ?: LyricsState.currentLyricsAgents,
+                            agents = if (isMatchingTrack) lyricsDoc?.agents ?: LyricsState.currentLyricsAgents else emptyMap(),
                             provider =
-                                if (isLocalLyricsProvider(LyricsState.currentLyricsProvider)) {
-                                    stringResource(Res.string.local)
+                                if (isMatchingTrack) {
+                                    if (isLocalLyricsProvider(LyricsState.currentLyricsProvider)) {
+                                        stringResource(Res.string.local)
+                                    } else {
+                                        LyricsState.currentLyricsProvider
+                                    }
                                 } else {
-                                    LyricsState.currentLyricsProvider
+                                    null
                                 },
                             currentPosition = playerPos,
-                            timingOffsetMs = LyricsState.currentLyricsOffsetMs,
+                            timingOffsetMs = if (isMatchingTrack) LyricsState.currentLyricsOffsetMs else 0,
                             isPlaying = PlayerState.isPlaying,
                             onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.seekToPosition(pos) },
-                            isLoading = LyricsState.isLyricsLoading,
+                            isLoading = LyricsState.isLyricsLoading || (currentSongId != null && currentSongId != LyricsState.currentLyricsSongId),
                             onLyricsClosed = { SkiaCacheCleaner.schedulePurge() },
                             songId = PlayerState.currentTrack?.id,
                             isSelectionMode = isSelectionMode,

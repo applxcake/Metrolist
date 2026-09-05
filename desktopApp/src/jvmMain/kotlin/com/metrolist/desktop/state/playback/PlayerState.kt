@@ -1420,13 +1420,15 @@ object PlayerState {
                             DiscordRpcState.updateDiscordRpc()
                         }
                     }
-                    if (previousTrack?.id != song.id) {
-                        LyricsState.clearLyrics()
+                    if (previousSongId != song.id || previousTrack?.id != song.id || LyricsState.currentLyricsSongId != song.id) {
+                        if (LyricsState.currentLyricsSongId != song.id) {
+                            LyricsState.clearLyrics()
+                        }
                         val shouldFetchLyrics =
                             UiState.showLyricsDrawer ||
                                 (UiState.showVideoFullscreen && UiState.showVideoFullscreenLyrics) ||
                                 isSubtitleActive
-                        if (shouldFetchLyrics) {
+                        if (shouldFetchLyrics && LyricsState.currentLyricsSongId != song.id) {
                             LyricsState.fetchLyrics(song)
                         }
                     }
@@ -2322,6 +2324,16 @@ object PlayerState {
                     }
                 if (!isCurrentPlaybackTransition(generation)) return@launch
                 val pendingTransitionId = player.beginPendingPlayback(playableTrack)
+                if (currentTrack?.id != playableTrack.id || currentPlaybackSongId != playableTrack.id) {
+                    LyricsState.clearLyrics()
+                    val shouldFetchLyrics =
+                        UiState.showLyricsDrawer ||
+                            (UiState.showVideoFullscreen && UiState.showVideoFullscreenLyrics) ||
+                            isSubtitleActive
+                    if (shouldFetchLyrics) {
+                        LyricsState.fetchLyrics(playableTrack)
+                    }
+                }
                 currentTrack = playableTrack
                 markVideoUnavailable()
                 isVideoResolving = true
@@ -2416,6 +2428,16 @@ object PlayerState {
             val pendingTransitionId =
                 withContext(Dispatchers.Main) {
                     val pendingTransitionId = player.beginPendingPlayback(playableTrack)
+                    if (currentTrack?.id != playableTrack.id || currentPlaybackSongId != playableTrack.id) {
+                        LyricsState.clearLyrics()
+                        val shouldFetchLyrics =
+                            UiState.showLyricsDrawer ||
+                                (UiState.showVideoFullscreen && UiState.showVideoFullscreenLyrics) ||
+                                isSubtitleActive
+                        if (shouldFetchLyrics) {
+                            LyricsState.fetchLyrics(playableTrack)
+                        }
+                    }
                     currentTrack = playableTrack
                     markVideoUnavailable()
                     isVideoResolving = true

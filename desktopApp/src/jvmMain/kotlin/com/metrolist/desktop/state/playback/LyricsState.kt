@@ -45,6 +45,7 @@ object LyricsState {
     var currentLyricsOffsetMs by mutableStateOf(0)
     var providerResults by mutableStateOf<List<LyricsProviderResult>>(emptyList())
     var isProviderResultsLoading by mutableStateOf(false)
+    var currentLyricsSongId by mutableStateOf<String?>(null)
 
     /** True when the displayed lyrics have been retimed to the music-video timeline. */
     var mvLyricsRetimed by mutableStateOf(false)
@@ -137,6 +138,7 @@ object LyricsState {
         currentLyrics = null
         currentLyricsAgents = emptyMap()
         currentLyricsEntries = emptyList()
+        currentLyricsSongId = null
         isLyricsLoading = false
         currentLyricsProvider = null
         currentLyricsOffsetMs = 0
@@ -173,6 +175,7 @@ object LyricsState {
         currentLyrics = null
         currentLyricsAgents = emptyMap()
         currentLyricsEntries = emptyList()
+        currentLyricsSongId = song.id
         currentLyricsProvider = null
         currentLyricsOffsetMs = 0
         providerResults = emptyList()
