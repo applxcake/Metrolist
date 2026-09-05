@@ -15,7 +15,8 @@ sealed interface LyricsListItem {
     ) : LyricsListItem
 
     data class Provider(
-        val name: String,
+        val name: String? = null,
+        val songwriters: List<String> = emptyList(),
     ) : LyricsListItem
 }
 

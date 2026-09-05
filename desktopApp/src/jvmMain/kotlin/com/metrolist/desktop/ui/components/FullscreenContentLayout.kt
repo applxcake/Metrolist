@@ -253,6 +253,7 @@ private fun LyricsSection() {
             autoScrollText = stringResource(Res.string.lyrics_auto_scroll_btn),
             lyricsProvidedBy = { provider -> String.format(lyricsProvidedByFmt, provider) },
             lyrics = lyrics,
+            songwriters = if (isMatchingTrack) lyricsDoc?.song?.songwriters ?: LyricsState.currentLyricsSongwriters else emptyList(),
             agents = if (isMatchingTrack) lyricsDoc?.agents ?: LyricsState.currentLyricsAgents else emptyMap(),
             provider =
                 if (isMatchingTrack) {

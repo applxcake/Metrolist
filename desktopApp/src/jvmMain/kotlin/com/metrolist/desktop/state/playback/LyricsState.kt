@@ -39,6 +39,7 @@ object LyricsState {
     }
     var currentLyrics by mutableStateOf<String?>(null)
     var currentLyricsAgents by mutableStateOf<Map<String, AgentInfo>>(emptyMap())
+    var currentLyricsSongwriters by mutableStateOf<List<String>>(emptyList())
     var currentLyricsEntries by mutableStateOf<List<LyricsEntry>>(emptyList())
     var isLyricsLoading by mutableStateOf(false)
     var currentLyricsProvider by mutableStateOf<String?>(null)
@@ -137,6 +138,7 @@ object LyricsState {
         lyricsRetimingJob?.cancel()
         currentLyrics = null
         currentLyricsAgents = emptyMap()
+        currentLyricsSongwriters = emptyList()
         currentLyricsEntries = emptyList()
         currentLyricsSongId = null
         isLyricsLoading = false
@@ -174,6 +176,7 @@ object LyricsState {
         previousRetimeJob?.cancel()
         currentLyrics = null
         currentLyricsAgents = emptyMap()
+        currentLyricsSongwriters = emptyList()
         currentLyricsEntries = emptyList()
         currentLyricsSongId = song.id
         currentLyricsProvider = null
@@ -214,6 +217,7 @@ object LyricsState {
                     if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                     currentLyrics = result?.lyrics
                     currentLyricsAgents = document?.agents ?: emptyMap()
+                    currentLyricsSongwriters = document?.song?.songwriters ?: emptyList()
                     currentLyricsEntries = parsed
                     currentLyricsProvider = result?.provider
                     currentLyricsOffsetMs = offsetMs
@@ -274,6 +278,7 @@ object LyricsState {
                             if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                             currentLyricsEntries = enrichedRetimed
                             currentLyricsAgents = retimedDoc.agents
+                            currentLyricsSongwriters = retimedDoc.song.songwriters
                             mvLyricsRetimed = true
                         } else {
                             Logger.i(
@@ -353,6 +358,7 @@ object LyricsState {
                 if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                 currentLyrics = result.lyrics
                 currentLyricsAgents = document?.agents ?: emptyMap()
+                currentLyricsSongwriters = document?.song?.songwriters ?: emptyList()
                 currentLyricsEntries = parsed
                 currentLyricsProvider = result.providerName
                 mvLyricsRetimed = false
@@ -398,6 +404,7 @@ object LyricsState {
                 if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                 currentLyrics = lyricsText
                 currentLyricsAgents = document?.agents ?: emptyMap()
+                currentLyricsSongwriters = document?.song?.songwriters ?: emptyList()
                 currentLyricsEntries = parsed
                 currentLyricsProvider = LOCAL_LYRICS_PROVIDER
                 mvLyricsRetimed = false
@@ -479,6 +486,7 @@ object LyricsState {
                     if (PlayerState.currentTrack?.id == songId && requestId == lyricsRequestId) {
                         currentLyricsEntries = enriched
                         currentLyricsAgents = retimedDoc.agents
+                        currentLyricsSongwriters = retimedDoc.song.songwriters
                         mvLyricsRetimed = true
                     }
                 }
@@ -500,6 +508,7 @@ object LyricsState {
                 if (PlayerState.currentTrack?.id == songId && requestId == lyricsRequestId) {
                     currentLyricsEntries = enriched
                     currentLyricsAgents = document.agents
+                    currentLyricsSongwriters = document.song.songwriters
                     mvLyricsRetimed = false
                 }
             }

@@ -251,6 +251,7 @@
     <string name="theme_mode">Theme Mode</string>
     <string name="pure_black">Pure black</string>
     <string name="lyrics_provided_by">Lyrics provided by %1$s</string>
+    <string name="lyrics_written_by">Written by: %1$s</string>
     <string name="lyrics_auto_scroll_btn">Auto scroll</string>
     <string name="squiggly">Squiggly</string>
 

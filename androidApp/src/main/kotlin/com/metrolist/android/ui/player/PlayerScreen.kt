@@ -973,6 +973,7 @@ fun PlayerScreen(
                                 LyricsViewWithPosition(
                                     viewModel = viewModel,
                                     lyrics = uiState.lyrics,
+                                    songwriters = uiState.lyricsSongwriters,
                                     agents = uiState.lyricsAgents,
                                     provider = uiState.lyricsProvider,
                                     timingOffsetMs = uiState.lyricsOffsetMs,
@@ -2168,6 +2169,7 @@ private fun TabletPlayerContent(
                     LyricsViewWithPosition(
                         viewModel = viewModel,
                         lyrics = uiState.lyrics,
+                        songwriters = uiState.lyricsSongwriters,
                         agents = uiState.lyricsAgents,
                         provider = uiState.lyricsProvider,
                         timingOffsetMs = uiState.lyricsOffsetMs,
@@ -2283,6 +2285,7 @@ private fun LandscapePlayerContent(
                         LyricsViewWithPosition(
                             viewModel = viewModel,
                             lyrics = uiState.lyrics,
+                            songwriters = uiState.lyricsSongwriters,
                             agents = uiState.lyricsAgents,
                             provider = uiState.lyricsProvider,
                             timingOffsetMs = uiState.lyricsOffsetMs,
@@ -2932,6 +2935,7 @@ private fun PlayerActionRow(
 internal fun LyricsViewWithPosition(
     viewModel: PlayerViewModel,
     lyrics: List<LyricsEntry>,
+    songwriters: List<String> = emptyList(),
     agents: Map<String, AgentInfo> = emptyMap(),
     provider: String?,
     timingOffsetMs: Int,
@@ -2950,6 +2954,7 @@ internal fun LyricsViewWithPosition(
             resources.getString(R.string.lyrics_provided_by, providerName)
         },
         lyrics = lyrics,
+        songwriters = songwriters,
         agents = agents,
         provider = if (isLocalLyricsProvider(provider)) stringResource(R.string.local) else provider,
         currentPosition = currentPosition,

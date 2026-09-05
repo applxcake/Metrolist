@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,10 +52,17 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.lyrics_written_by
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.settings.Settings
@@ -64,6 +72,7 @@ import com.metrolist.shared.ui.utils.fadingEdge
 import com.metrolist.shared.ui.utils.modifier.springPlacement
 import com.metrolist.shared.utils.MetrolistClock
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.time.Duration.Companion.milliseconds
@@ -94,6 +103,8 @@ fun LyricsView(
     autoScrollText: String,
     lyricsProvidedBy: (String) -> String,
     lyrics: List<LyricsEntry>,
+    songwriters: List<String> = emptyList(),
+    lyricsWrittenBy: ((List<String>) -> String)? = null,
     agents: Map<String, AgentInfo> = emptyMap(),
     provider: String? = null,
     currentPosition: Long,
@@ -210,8 +221,13 @@ fun LyricsView(
             buildAdjustedEndMaxByIndex(retimedLyrics)
         }
 
+    val validSongwriters =
+        remember(songwriters) {
+            songwriters.filter { it.isNotBlank() }.distinct()
+        }
+
     val processedItems =
-        remember(lyrics, provider) {
+        remember(lyrics, provider, validSongwriters) {
             val items = mutableListOf<LyricsListItem>()
             var lastEndTime: Long? = null
 
@@ -232,8 +248,8 @@ fun LyricsView(
                     ?.toLong() ?: entry.time
             }
 
-            if (!provider.isNullOrEmpty()) {
-                items.add(LyricsListItem.Provider(provider))
+            if (!provider.isNullOrEmpty() || validSongwriters.isNotEmpty()) {
+                items.add(LyricsListItem.Provider(provider, validSongwriters))
             }
             items
         }
@@ -514,18 +530,36 @@ fun LyricsView(
                                     textAlign = providerTextAlign,
                                 )
                             }
-                            if (!provider.isNullOrEmpty()) {
+                            if (!provider.isNullOrEmpty() || validSongwriters.isNotEmpty()) {
                                 item(key = "provider") {
-                                    Text(
-                                        text = lyricsProvidedBy(provider),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = colorScheme.onSurfaceVariant,
+                                    Column(
                                         modifier =
                                             Modifier
                                                 .fillMaxWidth()
                                                 .padding(top = 16.dp),
-                                        textAlign = providerTextAlign,
-                                    )
+                                    ) {
+                                        if (validSongwriters.isNotEmpty()) {
+                                            Text(
+                                                text = formatWrittenByText(validSongwriters, lyricsWrittenBy),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.fillMaxWidth(),
+                                                textAlign = providerTextAlign,
+                                            )
+                                        }
+                                        if (!provider.isNullOrEmpty()) {
+                                            Text(
+                                                text = lyricsProvidedBy(provider),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = colorScheme.onSurfaceVariant,
+                                                modifier =
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(top = if (validSongwriters.isNotEmpty()) 4.dp else 0.dp),
+                                                textAlign = providerTextAlign,
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -555,7 +589,7 @@ fun LyricsView(
                                         when (item) {
                                             is LyricsListItem.Line -> "line_${item.index}"
                                             is LyricsListItem.Indicator -> "ind_${item.afterLineIndex}_${item.gapStartMs}"
-                                            is LyricsListItem.Provider -> "prov_${item.name}"
+                                            is LyricsListItem.Provider -> "prov_${item.name}_${item.songwriters.joinToString(",")}"
                                         }
                                     },
                                 ) { index, listItem ->
@@ -563,7 +597,7 @@ fun LyricsView(
                                         when (listItem) {
                                             is LyricsListItem.Line -> "line_${listItem.index}"
                                             is LyricsListItem.Indicator -> "ind_${listItem.afterLineIndex}_${listItem.gapStartMs}"
-                                            is LyricsListItem.Provider -> "prov_${listItem.name}"
+                                            is LyricsListItem.Provider -> "prov_${listItem.name}_${listItem.songwriters.joinToString(",")}"
                                         }
                                     val itemStiffness =
                                         when (listItem) {
@@ -686,17 +720,35 @@ fun LyricsView(
                                             }
 
                                             is LyricsListItem.Provider -> {
-                                                Text(
-                                                    text = lyricsProvidedBy(listItem.name),
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = colorScheme.onSurfaceVariant,
+                                                Column(
                                                     modifier =
                                                         Modifier
                                                             .fillMaxWidth()
                                                             .padding(horizontal = 12.dp)
                                                             .padding(top = 8.dp, bottom = 32.dp),
-                                                    textAlign = providerTextAlign,
-                                                )
+                                                ) {
+                                                    if (listItem.songwriters.isNotEmpty()) {
+                                                        Text(
+                                                            text = formatWrittenByText(listItem.songwriters, lyricsWrittenBy),
+                                                            style = MaterialTheme.typography.labelLarge,
+                                                            color = colorScheme.onSurfaceVariant,
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            textAlign = providerTextAlign,
+                                                        )
+                                                    }
+                                                    if (!listItem.name.isNullOrEmpty()) {
+                                                        Text(
+                                                            text = lyricsProvidedBy(listItem.name),
+                                                            style = MaterialTheme.typography.labelMedium,
+                                                            color = colorScheme.onSurfaceVariant,
+                                                            modifier =
+                                                                Modifier
+                                                                    .fillMaxWidth()
+                                                                    .padding(top = if (listItem.songwriters.isNotEmpty()) 4.dp else 0.dp),
+                                                            textAlign = providerTextAlign,
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -735,3 +787,52 @@ fun LyricsView(
         }
     }
 }
+
+@Composable
+private fun formatWrittenByText(
+    writers: List<String>,
+    lyricsWrittenBy: ((List<String>) -> String)?,
+): AnnotatedString {
+    val writersText = writers.joinToString(", ")
+    if (lyricsWrittenBy != null) {
+        val custom = lyricsWrittenBy(writers)
+        val colonIndex = custom.indexOf(':')
+        return if (colonIndex >= 0 && colonIndex + 1 < custom.length) {
+            buildAnnotatedString {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                    append(custom.substring(0, colonIndex + 1))
+                }
+                withStyle(SpanStyle(fontWeight = FontWeight.Normal)) {
+                    append(custom.substring(colonIndex + 1))
+                }
+            }
+        } else {
+            AnnotatedString(custom)
+        }
+    }
+    val placeholder = "\u0000"
+    val template = stringResource(Res.string.lyrics_written_by, placeholder)
+    val placeholderIndex = template.indexOf(placeholder)
+    return if (placeholderIndex >= 0) {
+        buildAnnotatedString {
+            val prefix = template.substring(0, placeholderIndex)
+            if (prefix.isNotEmpty()) {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                    append(prefix)
+                }
+            }
+            withStyle(SpanStyle(fontWeight = FontWeight.Normal)) {
+                append(writersText)
+            }
+            val suffix = template.substring(placeholderIndex + placeholder.length)
+            if (suffix.isNotEmpty()) {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                    append(suffix)
+                }
+            }
+        }
+    } else {
+        AnnotatedString(template)
+    }
+}
+

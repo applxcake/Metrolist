@@ -228,6 +228,7 @@ fun FullscreenPlayerContent(
                             LyricsViewWithPosition(
                                 viewModel = viewModel,
                                 lyrics = uiState.lyrics,
+                                songwriters = uiState.lyricsSongwriters,
                                 agents = uiState.lyricsAgents,
                                 provider = uiState.lyricsProvider,
                                 timingOffsetMs = uiState.lyricsOffsetMs,

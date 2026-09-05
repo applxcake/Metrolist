@@ -163,6 +163,7 @@ class PlayerViewModel(
                             },
                         lyrics = if (isNewSong) emptyList() else _uiState.value.lyrics,
                         lyricsAgents = if (isNewSong) emptyMap() else _uiState.value.lyricsAgents,
+                        lyricsSongwriters = if (isNewSong) emptyList() else _uiState.value.lyricsSongwriters,
                         rawLyrics = if (isNewSong) null else _uiState.value.rawLyrics,
                         isLyricsLoading = if (isNewSong) false else _uiState.value.isLyricsLoading,
                         lyricsProvider = if (isNewSong) null else _uiState.value.lyricsProvider,
@@ -919,6 +920,7 @@ class PlayerViewModel(
                         _uiState.value.copy(
                             lyrics = parsedLyrics,
                             lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
+                            lyricsSongwriters = lyricsDoc?.song?.songwriters ?: emptyList(),
                             rawLyrics = rawLyrics,
                             currentLyricLine = 0,
                             lyricsProvider = result?.provider,
@@ -990,6 +992,7 @@ class PlayerViewModel(
                                 _uiState.value.copy(
                                     lyrics = enrichedLyrics,
                                     lyricsAgents = lyricsDoc.agents,
+                                    lyricsSongwriters = lyricsDoc.song.songwriters,
                                     mvLyricsRetimed = false,
                                 )
                         }
@@ -1068,6 +1071,7 @@ class PlayerViewModel(
                             _uiState.value.copy(
                                 lyrics = enrichedRetimed,
                                 lyricsAgents = retimedDoc.agents,
+                                lyricsSongwriters = retimedDoc.song.songwriters,
                                 mvLyricsRetimed = true,
                             )
                     }
@@ -1157,6 +1161,7 @@ class PlayerViewModel(
                     _uiState.value.copy(
                         lyrics = parsed,
                         lyricsAgents = document?.agents ?: emptyMap(),
+                        lyricsSongwriters = document?.song?.songwriters ?: emptyList(),
                         rawLyrics = result.lyrics,
                         lyricsProvider = result.providerName,
                         currentLyricLine = 0,
@@ -1246,6 +1251,7 @@ class PlayerViewModel(
                     _uiState.value.copy(
                         lyrics = parsed,
                         lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
+                        lyricsSongwriters = lyricsDoc?.song?.songwriters ?: emptyList(),
                         rawLyrics = lyricsText,
                         lyricsProvider = LOCAL_LYRICS_PROVIDER,
                         currentLyricLine = 0,
@@ -1278,6 +1284,7 @@ class PlayerViewModel(
         val error: String? = null,
         val lyrics: List<LyricsEntry> = emptyList(),
         val lyricsAgents: Map<String, AgentInfo> = emptyMap(),
+        val lyricsSongwriters: List<String> = emptyList(),
         /** Raw lyrics string exactly as stored in the database (LRC/MLX/plain). Used for the edit dialog. */
         val rawLyrics: String? = null,
         val isLyricsLoading: Boolean = false,
