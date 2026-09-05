@@ -6,6 +6,7 @@ import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.api.lyrics.MusicVideoLyricsRetimer
 import com.metrolist.shared.api.lyrics.YouTubeLyricsApi
+import com.metrolist.shared.api.lyrics.YouTubeLyricsProvider
 import com.metrolist.shared.api.lyrics.YouTubeSubtitleLyricsProvider
 import com.metrolist.shared.api.lyrics.YouTubeTranscriptCue
 import com.metrolist.shared.api.lyrics.romanizer.LyricsRomanizer
@@ -55,6 +56,31 @@ class LyricsRepository(
 ) {
     private val translationLocksGuard = Mutex()
     private val translationLocks = linkedMapOf<String, Mutex>()
+    private val songwritersCacheGuard = Mutex()
+    private val songwritersCache = linkedMapOf<String, List<String>>()
+
+    suspend fun getSongwriters(videoId: String): List<String> {
+        songwritersCacheGuard.withLock {
+            songwritersCache[videoId]?.let { return it }
+        }
+        val api = youtubeLyricsApi ?: return emptyList()
+        return try {
+            val browseResponse = api.browse("MPTC$videoId")
+            val songwriters = YouTubeLyricsProvider.extractSongwriters(browseResponse)
+            songwritersCacheGuard.withLock {
+                if (songwritersCache.size >= 100) {
+                    val oldestKey = songwritersCache.keys.firstOrNull()
+                    if (oldestKey != null) songwritersCache.remove(oldestKey)
+                }
+                songwritersCache[videoId] = songwriters
+            }
+            songwriters
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
 
     suspend fun getLyrics(
         videoId: String,

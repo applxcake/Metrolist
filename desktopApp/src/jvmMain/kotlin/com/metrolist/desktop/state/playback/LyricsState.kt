@@ -217,11 +217,19 @@ object LyricsState {
                     if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                     currentLyrics = result?.lyrics
                     currentLyricsAgents = document?.agents ?: emptyMap()
-                    currentLyricsSongwriters = document?.song?.songwriters ?: emptyList()
+                    val mlxSongwriters = document?.song?.songwriters.orEmpty()
+                    currentLyricsSongwriters = mlxSongwriters
                     currentLyricsEntries = parsed
                     currentLyricsProvider = result?.provider
                     currentLyricsOffsetMs = offsetMs
                     mvLyricsRetimed = false
+
+                    if (mlxSongwriters.isEmpty()) {
+                        val ytSongwriters = lyricsRepository.getSongwriters(song.id)
+                        if (PlayerState.currentTrack?.id == song.id && requestId == lyricsRequestId && ytSongwriters.isNotEmpty()) {
+                            currentLyricsSongwriters = ytSongwriters
+                        }
+                    }
 
                     val enriched = lyricsRepository.enrichLyricsEntries(song.id, parsed)
                     if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
@@ -358,11 +366,19 @@ object LyricsState {
                 if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                 currentLyrics = result.lyrics
                 currentLyricsAgents = document?.agents ?: emptyMap()
-                currentLyricsSongwriters = document?.song?.songwriters ?: emptyList()
+                val mlxSongwriters = document?.song?.songwriters.orEmpty()
+                currentLyricsSongwriters = mlxSongwriters
                 currentLyricsEntries = parsed
                 currentLyricsProvider = result.providerName
                 mvLyricsRetimed = false
                 isLyricsLoading = false
+
+                if (mlxSongwriters.isEmpty()) {
+                    val ytSongwriters = lyricsRepository.getSongwriters(song.id)
+                    if (PlayerState.currentTrack?.id == song.id && requestId == lyricsRequestId && ytSongwriters.isNotEmpty()) {
+                        currentLyricsSongwriters = ytSongwriters
+                    }
+                }
                 val enriched = lyricsRepository.enrichLyricsEntries(song.id, parsed)
                 if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                 if (enriched != parsed) currentLyricsEntries = enriched
@@ -486,7 +502,7 @@ object LyricsState {
                     if (PlayerState.currentTrack?.id == songId && requestId == lyricsRequestId) {
                         currentLyricsEntries = enriched
                         currentLyricsAgents = retimedDoc.agents
-                        currentLyricsSongwriters = retimedDoc.song.songwriters
+                        currentLyricsSongwriters = retimedDoc.song.songwriters.takeIf { it.isNotEmpty() } ?: currentLyricsSongwriters
                         mvLyricsRetimed = true
                     }
                 }
@@ -508,7 +524,7 @@ object LyricsState {
                 if (PlayerState.currentTrack?.id == songId && requestId == lyricsRequestId) {
                     currentLyricsEntries = enriched
                     currentLyricsAgents = document.agents
-                    currentLyricsSongwriters = document.song.songwriters
+                    currentLyricsSongwriters = document.song.songwriters.takeIf { it.isNotEmpty() } ?: currentLyricsSongwriters
                     mvLyricsRetimed = false
                 }
             }

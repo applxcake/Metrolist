@@ -7,6 +7,7 @@ import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.MlxDocument
 import com.metrolist.shared.model.MlxSongPart
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -217,5 +218,63 @@ class MlxLyricsTest {
         assertEquals(12000L, retimed.songParts[0].startMs)
         assertEquals(22000L, retimed.songParts[0].endMs)
         assertEquals(12000L, retimed.lines[0].time)
+    }
+
+    @Test
+    fun extractSongwritersFromYouTubeBrowseResponse() {
+        val jsonString = """
+            {
+                "onResponseReceivedActions": [
+                    {
+                        "openPopupAction": {
+                            "popup": {
+                                "dismissableDialogRenderer": {
+                                    "title": "Song credits",
+                                    "sections": [
+                                        {
+                                            "dismissableDialogContentSectionRenderer": {
+                                                "title": { "runs": [{ "text": "Performed by" }] },
+                                                "subtitle": {
+                                                    "runs": [
+                                                        { "text": "Toton Caribo" },
+                                                        { "text": "\n" },
+                                                        { "text": "Justy Aldrin" }
+                                                    ]
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "dismissableDialogContentSectionRenderer": {
+                                                "title": { "runs": [{ "text": "Written by" }] },
+                                                "subtitle": {
+                                                    "runs": [
+                                                        { "text": "Anthon Batkormbawa" }
+                                                    ]
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "dismissableDialogContentSectionRenderer": {
+                                                "title": { "runs": [{ "text": "Produced by" }] },
+                                                "subtitle": {
+                                                    "runs": [
+                                                        { "text": "Toton Caribo" }
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        """.trimIndent()
+
+        val json = Json { ignoreUnknownKeys = true }
+        val jsonObject = json.parseToJsonElement(jsonString).jsonObject
+        val songwriters = YouTubeLyricsProvider.extractSongwriters(jsonObject)
+        assertEquals(listOf("Anthon Batkormbawa"), songwriters)
     }
 }

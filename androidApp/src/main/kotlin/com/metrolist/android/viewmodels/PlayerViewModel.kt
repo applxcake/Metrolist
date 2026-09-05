@@ -916,11 +916,12 @@ class PlayerViewModel(
                             }
                     if (!isCurrentLyricsRequest(songId, requestId)) return@launch
 
+                    val mlxSongwriters = lyricsDoc?.song?.songwriters.orEmpty()
                     _uiState.value =
                         _uiState.value.copy(
                             lyrics = parsedLyrics,
                             lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
-                            lyricsSongwriters = lyricsDoc?.song?.songwriters ?: emptyList(),
+                            lyricsSongwriters = mlxSongwriters,
                             rawLyrics = rawLyrics,
                             currentLyricLine = 0,
                             lyricsProvider = result?.provider,
@@ -928,6 +929,12 @@ class PlayerViewModel(
                             manualAiTranslationEnabled = forceAiTranslation,
                             mvLyricsRetimed = false,
                         )
+                    if (mlxSongwriters.isEmpty()) {
+                        val ytWriters = lyricsRepository.getSongwriters(songId)
+                        if (isCurrentLyricsRequest(songId, requestId) && ytWriters.isNotEmpty()) {
+                            _uiState.value = _uiState.value.copy(lyricsSongwriters = ytWriters)
+                        }
+                    }
                     if (parsedLyrics.isEmpty()) return@launch
 
                     val enrichedLyrics = lyricsRepository.enrichLyricsEntries(songId, parsedLyrics, forceAiTranslation)
@@ -992,7 +999,7 @@ class PlayerViewModel(
                                 _uiState.value.copy(
                                     lyrics = enrichedLyrics,
                                     lyricsAgents = lyricsDoc.agents,
-                                    lyricsSongwriters = lyricsDoc.song.songwriters,
+                                    lyricsSongwriters = lyricsDoc.song.songwriters.takeIf { it.isNotEmpty() } ?: _uiState.value.lyricsSongwriters,
                                     mvLyricsRetimed = false,
                                 )
                         }
@@ -1071,7 +1078,7 @@ class PlayerViewModel(
                             _uiState.value.copy(
                                 lyrics = enrichedRetimed,
                                 lyricsAgents = retimedDoc.agents,
-                                lyricsSongwriters = retimedDoc.song.songwriters,
+                                lyricsSongwriters = retimedDoc.song.songwriters.takeIf { it.isNotEmpty() } ?: _uiState.value.lyricsSongwriters,
                                 mvLyricsRetimed = true,
                             )
                     }
@@ -1156,18 +1163,24 @@ class PlayerViewModel(
                         ?: withContext(Dispatchers.Default) {
                             LyricsUtils.parseLyrics(result.lyrics)
                         }
-                if (!isCurrentLyricsRequest(songId, requestId)) return@launch
+                val mlxSongwriters = document?.song?.songwriters.orEmpty()
                 _uiState.value =
                     _uiState.value.copy(
                         lyrics = parsed,
                         lyricsAgents = document?.agents ?: emptyMap(),
-                        lyricsSongwriters = document?.song?.songwriters ?: emptyList(),
+                        lyricsSongwriters = mlxSongwriters,
                         rawLyrics = result.lyrics,
                         lyricsProvider = result.providerName,
                         currentLyricLine = 0,
                         manualAiTranslationEnabled = false,
                         mvLyricsRetimed = false,
                     )
+                if (mlxSongwriters.isEmpty()) {
+                    val ytWriters = lyricsRepository.getSongwriters(songId)
+                    if (isCurrentLyricsRequest(songId, requestId) && ytWriters.isNotEmpty()) {
+                        _uiState.value = _uiState.value.copy(lyricsSongwriters = ytWriters)
+                    }
+                }
                 val enriched = lyricsRepository.enrichLyricsEntries(songId, parsed)
                 if (!isCurrentLyricsRequest(songId, requestId)) return@launch
                 if (enriched != parsed) {
@@ -1246,17 +1259,23 @@ class PlayerViewModel(
                         ?: withContext(Dispatchers.Default) {
                             LyricsUtils.parseLyrics(lyricsText)
                         }
-                if (!isCurrentLyricsRequest(songId, requestId)) return@launch
+                val mlxSongwriters = lyricsDoc?.song?.songwriters.orEmpty()
                 _uiState.value =
                     _uiState.value.copy(
                         lyrics = parsed,
                         lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
-                        lyricsSongwriters = lyricsDoc?.song?.songwriters ?: emptyList(),
+                        lyricsSongwriters = mlxSongwriters,
                         rawLyrics = lyricsText,
                         lyricsProvider = LOCAL_LYRICS_PROVIDER,
                         currentLyricLine = 0,
                         mvLyricsRetimed = false,
                     )
+                if (mlxSongwriters.isEmpty()) {
+                    val ytWriters = lyricsRepository.getSongwriters(songId)
+                    if (isCurrentLyricsRequest(songId, requestId) && ytWriters.isNotEmpty()) {
+                        _uiState.value = _uiState.value.copy(lyricsSongwriters = ytWriters)
+                    }
+                }
                 val enriched = lyricsRepository.enrichLyricsEntries(songId, parsed)
                 if (!isCurrentLyricsRequest(songId, requestId)) return@launch
                 if (enriched != parsed) {
