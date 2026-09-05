@@ -92,6 +92,7 @@ fun PlaylistContent(
     onReorderFinished: () -> Unit = {},
     searchQuery: String = "",
     onSearchQueryChange: ((String) -> Unit)? = null,
+    onMoreOptions: (() -> Unit)? = null,
 ) {
     var isSearchOpen by remember(playlist?.id) { mutableStateOf(searchQuery.isNotBlank()) }
     var internalSearchQuery by remember(playlist?.id) { mutableStateOf("") }
@@ -203,6 +204,7 @@ fun PlaylistContent(
                             searchQuery = effectiveQuery,
                             onSearchQueryChange = updateQuery,
                             isSearchAvailable = !reorderMode,
+                            onMoreOptions = onMoreOptions,
                         )
                     }
 
@@ -364,6 +366,7 @@ fun PlaylistContent(
                                 searchQuery = effectiveQuery,
                                 onSearchQueryChange = updateQuery,
                                 isSearchAvailable = !reorderMode,
+                                onMoreOptions = onMoreOptions,
                             )
                         }
                     }

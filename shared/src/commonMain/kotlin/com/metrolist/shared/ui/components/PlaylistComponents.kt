@@ -57,6 +57,7 @@ fun PlaylistHeader(
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
     isSearchAvailable: Boolean = true,
+    onMoreOptions: (() -> Unit)? = null,
 ) {
     when {
         isWide -> {
@@ -75,6 +76,7 @@ fun PlaylistHeader(
                 searchQuery = searchQuery,
                 onSearchQueryChange = onSearchQueryChange,
                 isSearchAvailable = isSearchAvailable,
+                onMoreOptions = onMoreOptions,
             )
         }
 
@@ -94,6 +96,7 @@ fun PlaylistHeader(
                 searchQuery = searchQuery,
                 onSearchQueryChange = onSearchQueryChange,
                 isSearchAvailable = isSearchAvailable,
+                onMoreOptions = onMoreOptions,
             )
         }
 
@@ -112,6 +115,7 @@ fun PlaylistHeader(
                 searchQuery = searchQuery,
                 onSearchQueryChange = onSearchQueryChange,
                 isSearchAvailable = isSearchAvailable,
+                onMoreOptions = onMoreOptions,
             )
         }
     }
@@ -134,6 +138,7 @@ fun PlaylistHeaderMedium(
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
     isSearchAvailable: Boolean = true,
+    onMoreOptions: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
@@ -211,6 +216,7 @@ fun PlaylistHeaderMedium(
                 searchQuery = searchQuery,
                 onSearchQueryChange = onSearchQueryChange,
                 isSearchAvailable = isSearchAvailable,
+                onMoreOptions = onMoreOptions,
             )
         }
     }
@@ -231,6 +237,7 @@ private fun PlaylistHeaderCompact(
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
     isSearchAvailable: Boolean = true,
+    onMoreOptions: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 8.dp),
@@ -282,6 +289,7 @@ private fun PlaylistHeaderCompact(
             searchQuery = searchQuery,
             onSearchQueryChange = onSearchQueryChange,
             isSearchAvailable = isSearchAvailable,
+            onMoreOptions = onMoreOptions,
         )
     }
 }
@@ -302,6 +310,7 @@ private fun PlaylistHeaderWide(
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
     isSearchAvailable: Boolean = true,
+    onMoreOptions: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -374,6 +383,7 @@ private fun PlaylistHeaderWide(
             searchQuery = searchQuery,
             onSearchQueryChange = onSearchQueryChange,
             isSearchAvailable = isSearchAvailable,
+            onMoreOptions = onMoreOptions,
         )
     }
 }

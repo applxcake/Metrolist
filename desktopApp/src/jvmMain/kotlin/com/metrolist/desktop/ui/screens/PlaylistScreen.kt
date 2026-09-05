@@ -13,21 +13,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.HomeState
@@ -38,27 +40,16 @@ import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.api.playlistSuggestions
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.album
-import com.metrolist.shared.generated.resources.artist
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.delete
+import com.metrolist.shared.generated.resources.delete_playlist_confirm
+import com.metrolist.shared.generated.resources.delete_playlist_desc
 import com.metrolist.shared.generated.resources.done
-import com.metrolist.shared.generated.resources.duration
-import com.metrolist.shared.generated.resources.play
-import com.metrolist.shared.generated.resources.playlist_direction_ascending
-import com.metrolist.shared.generated.resources.playlist_direction_descending
-import com.metrolist.shared.generated.resources.playlist_reorder
-import com.metrolist.shared.generated.resources.search_songs
-import com.metrolist.shared.generated.resources.shuffle
-import com.metrolist.shared.generated.resources.songs
-import com.metrolist.shared.generated.resources.sort_by_create_date
-import com.metrolist.shared.generated.resources.sort_by_year
-import com.metrolist.shared.generated.resources.sort_options
-import com.metrolist.shared.generated.resources.suggestions
-import com.metrolist.shared.generated.resources.title
-import com.metrolist.shared.generated.resources.unknown_track
+import com.metrolist.shared.generated.resources.playlist_name
+import com.metrolist.shared.generated.resources.playlist_rename_action
+import com.metrolist.shared.generated.resources.rename_playlist_dialog_title
 import com.metrolist.shared.model.PlaylistItem
-import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.sortedForPlaylist
@@ -68,6 +59,7 @@ import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PlaylistOrderControlsText
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
+import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
@@ -104,6 +96,15 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     val listState = HomeState.rememberListState("playlist_${playlistInfo?.id ?: "unknown"}")
     val playlistMenu = rememberCursorContextMenuState()
     var menuSong by remember { mutableStateOf<SongItem?>(null) }
+
+    val playlistActionsMenu = rememberCursorContextMenuState()
+    var showRenameDialog by remember { mutableStateOf(false) }
+    var editName by remember { mutableStateOf("") }
+    var editDescription by remember { mutableStateOf("") }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+
+    val isEditable = playlistInfo.isUserCreatedPlaylist()
+    val navigator = LocalNavigator.current
 
     Box(Modifier.fillMaxSize().cursorContextMenu(playlistMenu, openOnSecondaryClick = false)) {
         PlaylistContent(
@@ -142,13 +143,19 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             onArtistClick = ArtistState::fetchArtistData,
             searchQuery = searchQuery,
             onSearchQueryChange = { searchQuery = it },
+            onMoreOptions =
+                if (isEditable) {
+                    { playlistActionsMenu.open() }
+                } else {
+                    null
+                },
             orderControls = {
                 PlaylistOrderControls(
                     text = playlistOrderControlsText(),
                     sort = sortMode,
                     sortDirection = sortDirection,
                     reorderMode = reorderMode,
-                    canReorder = playlistInfo.isUserCreatedPlaylist(),
+                    canReorder = isEditable,
                     onSortChange = {
                         sortMode = it
                         Settings.shared.playlistSongSort = it
@@ -181,7 +188,6 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                             selectionMode = false
                             selectedKeys = emptySet()
                         }) { Text(stringResource(Res.string.done)) }
-                        // ... more selection buttons
                     }
                 }
             },
@@ -195,6 +201,84 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                 onDismiss = playlistMenu::dismiss,
             )
         }
+
+        playlistInfo?.let { playlist ->
+            PlaylistContextMenu(
+                playlist = playlist,
+                songs = songs,
+                expanded = playlistActionsMenu.expanded,
+                offset = playlistActionsMenu.offset,
+                onRename =
+                    if (isEditable) {
+                        {
+                            editName = playlist.title
+                            editDescription = playlist.description.orEmpty()
+                            showRenameDialog = true
+                        }
+                    } else {
+                        null
+                    },
+                onDelete =
+                    if (isEditable) {
+                        { showDeleteDialog = true }
+                    } else {
+                        null
+                    },
+                onDismiss = playlistActionsMenu::dismiss,
+            )
+        }
+    }
+
+    if (showRenameDialog) {
+        AlertDialog(
+            onDismissRequest = { showRenameDialog = false },
+            title = { Text(stringResource(Res.string.rename_playlist_dialog_title)) },
+            text = {
+                OutlinedTextField(
+                    value = editName,
+                    onValueChange = { editName = it },
+                    label = { Text(stringResource(Res.string.playlist_name)) },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = editName.isNotBlank(),
+                    onClick = {
+                        PlaylistAlbumState.updateSelectedPlaylist(editName, editDescription) {}
+                        showRenameDialog = false
+                    },
+                ) { Text(stringResource(Res.string.playlist_rename_action)) }
+            },
+            dismissButton = { TextButton(onClick = { showRenameDialog = false }) { Text(stringResource(Res.string.cancel)) } },
+        )
+    }
+
+    if (showDeleteDialog) {
+        val cancelFocusRequester = remember { FocusRequester() }
+        LaunchedEffect(Unit) { cancelFocusRequester.requestFocus() }
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text(stringResource(Res.string.delete_playlist_confirm)) },
+            text = { Text(stringResource(Res.string.delete_playlist_desc, playlistInfo?.title.orEmpty())) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteDialog = false
+                        PlaylistAlbumState.deleteSelectedPlaylist { result ->
+                            result.onSuccess { navigator.goBack() }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
+                ) { Text(stringResource(Res.string.delete)) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDeleteDialog = false },
+                    modifier = Modifier.focusRequester(cancelFocusRequester),
+                ) { Text(stringResource(Res.string.cancel)) }
+            },
+        )
     }
 }
 

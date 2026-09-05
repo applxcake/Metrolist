@@ -69,6 +69,7 @@ fun MediaHeaderActions(
     buttonHeight: Dp = 48.dp,
     wrapContent: Boolean = false,
     isSearchAvailable: Boolean = true,
+    onMoreOptions: (() -> Unit)? = null,
     searchPlaceholder: String = stringResource(Res.string.search_songs),
 ) {
     Row(
@@ -180,6 +181,22 @@ fun MediaHeaderActions(
                         stringResource(
                             if (isSearchOpen) Res.string.clear_search else Res.string.search_songs,
                         ),
+                )
+            }
+        }
+
+        if (onMoreOptions != null) {
+            FilledTonalIconButton(
+                onClick = onMoreOptions,
+                modifier = Modifier.size(buttonHeight),
+                colors =
+                    IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                    ),
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Default.MoreVert,
+                    contentDescription = null,
                 )
             }
         }
