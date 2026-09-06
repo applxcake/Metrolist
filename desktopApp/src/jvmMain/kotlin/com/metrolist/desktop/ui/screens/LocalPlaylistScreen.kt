@@ -54,6 +54,7 @@ import com.metrolist.shared.generated.resources.liked_songs_empty_hint
 import com.metrolist.shared.generated.resources.liked_songs_subtitle
 import com.metrolist.shared.generated.resources.liked_songs_title
 import com.metrolist.shared.generated.resources.local_file
+import com.metrolist.shared.generated.resources.remove
 import com.metrolist.shared.generated.resources.top_playlist_empty
 import com.metrolist.shared.generated.resources.top_playlist_empty_hint
 import com.metrolist.shared.generated.resources.top_playlist_subtitle
@@ -363,11 +364,13 @@ private fun LocalPlaylistLayout(
             offset = collectionMenu.offset,
             onDismiss = collectionMenu::dismiss,
         )
-        menuSong?.let {
+        menuSong?.let { song ->
             SongContextMenu(
-                song = it,
+                song = song,
                 expanded = songMenu.expanded,
                 offset = songMenu.offset,
+                onRemoveFromPlaylist = onRemoveSongs?.let { action -> { action(setOf(song.id)) } },
+                removeLabel = stringResource(Res.string.remove),
                 onDismiss = {
                     songMenu.dismiss()
                     menuSong = null

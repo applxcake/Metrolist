@@ -29,6 +29,7 @@ import com.metrolist.shared.generated.resources.remove
 import com.metrolist.shared.generated.resources.remove_dislike
 import com.metrolist.shared.generated.resources.remove_download
 import com.metrolist.shared.generated.resources.remove_from_library
+import com.metrolist.shared.generated.resources.remove_from_playlist
 import com.metrolist.shared.generated.resources.remove_from_saved_podcasts
 import com.metrolist.shared.generated.resources.rename
 import com.metrolist.shared.generated.resources.rename_playlist_description
@@ -169,7 +170,7 @@ fun songMediaMenuModel(
                     onRemove?.let {
                         action(
                             MetrolistIcons.Outlined.Delete,
-                            removeLabel ?: stringResource(Res.string.remove),
+                            removeLabel ?: stringResource(Res.string.remove_from_playlist),
                             onDismiss,
                             it,
                         )
@@ -180,7 +181,7 @@ fun songMediaMenuModel(
                     hideAction(onDismiss, onHideFromLibrary),
                     onDislike?.let {
                         action(
-                            MetrolistIcons.Filled.Remove,
+                            if (isDisliked) MetrolistIcons.Filled.ThumbDown else MetrolistIcons.Outlined.ThumbDown,
                             stringResource(if (isDisliked) Res.string.remove_dislike else Res.string.dislike_song),
                             onDismiss,
                             it,

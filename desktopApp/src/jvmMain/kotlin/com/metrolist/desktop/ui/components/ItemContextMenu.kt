@@ -246,7 +246,7 @@ fun SongContextMenu(
             onMoveUp = onMoveUp,
             onMoveDown = onMoveDown,
             onRemove = onRemoveFromPlaylist,
-            removeLabel = removeLabel,
+            removeLabel = removeLabel ?: stringResource(Res.string.remove_from_playlist),
             onEdit = { showEditDialog = true },
             onGoToArtist = ArtistState::fetchArtistData,
             onGoToAlbum =

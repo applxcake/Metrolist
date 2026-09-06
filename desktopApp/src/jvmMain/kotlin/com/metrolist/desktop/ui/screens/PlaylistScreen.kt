@@ -50,6 +50,7 @@ import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.playlist_name
 import com.metrolist.shared.generated.resources.playlist_rename_action
 import com.metrolist.shared.generated.resources.remove_from_library
+import com.metrolist.shared.generated.resources.remove_from_playlist
 import com.metrolist.shared.generated.resources.rename_playlist_dialog_title
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
@@ -194,6 +195,13 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                             selectionMode = false
                             selectedKeys = emptySet()
                         }) { Text(stringResource(Res.string.done)) }
+                        if (isEditable && selectedSongs.isNotEmpty()) {
+                            TextButton(onClick = {
+                                PlaylistAlbumState.removeSongs(selectedSongs)
+                                selectedKeys = emptySet()
+                                selectionMode = false
+                            }) { Text(stringResource(Res.string.remove_from_playlist)) }
+                        }
                     }
                 }
             },
@@ -204,6 +212,25 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                 song = song,
                 expanded = playlistMenu.expanded,
                 offset = playlistMenu.offset,
+                onRemoveFromPlaylist =
+                    if (isEditable) {
+                        { PlaylistAlbumState.removeSong(song) }
+                    } else {
+                        null
+                    },
+                removeLabel = stringResource(Res.string.remove_from_playlist),
+                onMoveUp =
+                    if (isEditable && !reorderMode) {
+                        { PlaylistAlbumState.moveSong(song, -1) }
+                    } else {
+                        null
+                    },
+                onMoveDown =
+                    if (isEditable && !reorderMode) {
+                        { PlaylistAlbumState.moveSong(song, 1) }
+                    } else {
+                        null
+                    },
                 onDismiss = playlistMenu::dismiss,
             )
         }

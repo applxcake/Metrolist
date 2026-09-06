@@ -450,7 +450,7 @@ fun PlaylistScreen(
                                     viewModel.removeSongs(selectedSongs)
                                     selectedSongKeys = emptySet()
                                     selectionMode = false
-                                }) { Text(stringResource(R.string.remove)) }
+                                }) { Text(stringResource(R.string.remove_from_playlist)) }
                             }
                         }
                     }
@@ -692,6 +692,7 @@ fun PlaylistScreen(
                         ?.id
                         ?.let { artistId -> { onArtistClick(artistId) } },
                 onRemove = if (isEditablePlaylist) ({ viewModel.removeSong(song) }) else null,
+                removeLabel = stringResource(R.string.remove_from_playlist),
             )
         }
     }

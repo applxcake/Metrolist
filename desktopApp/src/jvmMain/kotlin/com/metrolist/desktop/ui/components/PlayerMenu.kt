@@ -684,20 +684,15 @@ fun PlayerMenuPanel(
                 },
                 listOfNotNull(
                     currentTrack?.let { track ->
+                        val isDisliked = PlayerState.isDisliked(track.id)
                         PlayerMenuAction(
-                            MetrolistIcons.Filled.Remove,
-                            if (PlayerState.isDisliked(
-                                    track.id,
-                                )
-                            ) {
+                            if (isDisliked) MetrolistIcons.Filled.ThumbDown else MetrolistIcons.Outlined.ThumbDown,
+                            if (isDisliked) {
                                 stringResource(Res.string.remove_dislike)
                             } else {
                                 stringResource(Res.string.dislike_song)
                             },
-                            if (PlayerState.isDisliked(
-                                    track.id,
-                                )
-                            ) {
+                            if (isDisliked) {
                                 stringResource(Res.string.allow_song_to_be_liked_again)
                             } else {
                                 stringResource(Res.string.dislike_this_song_on_youtube_music)
