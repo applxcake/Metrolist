@@ -1,14 +1,16 @@
-/*
+/**
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
 package com.metrolist.shared.deviceconnect
 
+import com.metrolist.shared.settings.Settings
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -34,13 +36,29 @@ class DeviceConnectCryptoTest {
     }
 
     @Test
+    fun hkdfMatchesRfc5869TestVector() {
+        val output =
+            DeviceCrypto.hkdfSha256(
+                ikm = "0b".repeat(22).hexToBytes(),
+                salt = "000102030405060708090a0b0c".hexToBytes(),
+                info = "f0f1f2f3f4f5f6f7f8f9".hexToBytes(),
+            )
+
+        assertContentEquals(
+            "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf".hexToBytes(),
+            output,
+        )
+    }
+
+    @Test
     fun aesGcmRoundTrip() {
         if (!deviceConnectCryptoAvailable) return
         val key = DeviceCrypto.hkdfSha256("k".encodeToByteArray(), null, "i".encodeToByteArray())
         val plain = "secret payload".encodeToByteArray()
-        val ct = DeviceCrypto.aesGcmEncrypt(key, plain)
+        val aad = deviceConnectAad(DcMessageTypes.PING, 1)
+        val ct = DeviceCrypto.aesGcmEncrypt(key, plain, aad)
         assertTrue(ct.size > plain.size)
-        val back = DeviceCrypto.aesGcmDecrypt(key, ct)
+        val back = DeviceCrypto.aesGcmDecrypt(key, ct, aad)
         assertContentEquals(plain, back)
     }
 
@@ -49,295 +67,172 @@ class DeviceConnectCryptoTest {
         if (!deviceConnectCryptoAvailable) return
         val key1 = DeviceCrypto.hkdfSha256("a".encodeToByteArray(), null, "i".encodeToByteArray())
         val key2 = DeviceCrypto.hkdfSha256("b".encodeToByteArray(), null, "i".encodeToByteArray())
-        val ct = DeviceCrypto.aesGcmEncrypt(key1, "x".encodeToByteArray())
-        assertTrue(runCatching { DeviceCrypto.aesGcmDecrypt(key2, ct) }.isFailure)
+        val aad = deviceConnectAad(DcMessageTypes.PING, 1)
+        val ct = DeviceCrypto.aesGcmEncrypt(key1, "x".encodeToByteArray(), aad)
+        var threw = false
+        try {
+            DeviceCrypto.aesGcmDecrypt(key2, ct, aad)
+        } catch (_: Exception) {
+            threw = true
+        }
+        assertTrue(threw)
     }
 
     @Test
-    fun mixedAccountHintsUseMatchingDataSyncId() {
+    fun aesGcmRejectsChangedEnvelopeMetadata() {
+        val key = DeviceCrypto.hkdfSha256("k".encodeToByteArray(), null, "i".encodeToByteArray())
+        val ciphertext =
+            DeviceCrypto.aesGcmEncrypt(
+                key,
+                "payload".encodeToByteArray(),
+                deviceConnectAad(DcMessageTypes.PING, 1),
+            )
+
+        assertFailsWith<Exception> {
+            DeviceCrypto.aesGcmDecrypt(key, ciphertext, deviceConnectAad(DcMessageTypes.PONG, 1))
+        }
+        assertFailsWith<Exception> {
+            DeviceCrypto.aesGcmDecrypt(key, ciphertext, deviceConnectAad(DcMessageTypes.PING, 2))
+        }
+    }
+
+    @Test
+    fun base64RejectsMalformedInput() {
+        assertContentEquals("hello".encodeToByteArray(), "aGVsbG8=".fromBase64())
+        assertFailsWith<IllegalArgumentException> { "aGV!sbG8=".fromBase64() }
+        assertFailsWith<IllegalArgumentException> { "a===".fromBase64() }
+    }
+
+    @Test
+    fun heartbeatExpiresOnlyAfterTimeout() {
+        assertFalse(isHeartbeatExpired(1_000, 21_000, 20_000))
+        assertTrue(isHeartbeatExpired(1_000, 21_001, 20_000))
+    }
+
+    @Test
+    fun handshakeRequiresMutualAuthentication() {
+        assertFalse(isHandshakeComplete(peerAuthenticated = false, ourProofAccepted = false))
+        assertFalse(isHandshakeComplete(peerAuthenticated = true, ourProofAccepted = false))
+        assertFalse(isHandshakeComplete(peerAuthenticated = false, ourProofAccepted = true))
+        assertTrue(isHandshakeComplete(peerAuthenticated = true, ourProofAccepted = true))
+    }
+
+    @Test
+    fun deviceIdsAcceptOnlyBoundedAsciiTokens() {
+        assertTrue(isValidDeviceId("abc-DEF_123"))
+        assertFalse(isValidDeviceId(""))
+        assertFalse(isValidDeviceId("device/id"))
+        assertFalse(isValidDeviceId("dévice"))
+    }
+
+    @Test
+    fun accountProofVerifiesForSameSecret() {
+        val secret = "account-material"
         val sessionKey = DeviceCrypto.hkdfSha256("sk".encodeToByteArray(), null, "i".encodeToByteArray())
-        val left = AccountIdentity.canonicalAccount("SAPISID=private-a", "sync || channel", "User@Example.com")
-        val right = AccountIdentity.canonicalAccount("SAPISID=private-b", "sync", "")
-        val leftPublicKey = byteArrayOf(1)
+        val proof = AccountIdentity.accountProof(sessionKey, secret)
+        assertTrue(AccountIdentity.verifyAccountProof(sessionKey, secret, proof))
+        assertFalse(AccountIdentity.verifyAccountProof(sessionKey, "other", proof))
+    }
 
-        assertEquals(
-            AccountAuthDecision.CONFIRM,
-            AccountIdentity.authDecision(
-                sessionKey,
-                right,
-                AccountIdentity.accountHints(left),
-                AccountIdentity.accountProof(sessionKey, left.proofSecret, leftPublicKey),
-                leftPublicKey,
-            ),
-        )
-
-        val emailOnly = AccountIdentity.canonicalAccount("SAPISID=private-a", "", "user@example.com")
-        val syncOnly = AccountIdentity.canonicalAccount("SAPISID=private-b", "sync", "")
-        assertEquals(
-            AccountAuthDecision.CONFIRM,
-            AccountIdentity.authDecision(
-                sessionKey,
-                syncOnly,
-                AccountIdentity.accountHints(emailOnly),
-                AccountIdentity.accountProof(sessionKey, emailOnly.proofSecret, leftPublicKey),
-                leftPublicKey,
-            ),
+    @Test
+    fun fingerprintsMatchForSameSecret() {
+        assertEquals(AccountIdentity.accountFingerprint("same"), AccountIdentity.accountFingerprint("same"))
+        assertNotEquals(
+            AccountIdentity.accountFingerprint("a"),
+            AccountIdentity.accountFingerprint("b"),
         )
     }
 
     @Test
-    fun mixedHintHandshakeCompletesEncryptedConfirmationLifecycle() {
-        if (!deviceConnectCryptoAvailable) return
-        val leftKeys = DeviceCrypto.generateEcKeyPair()
-        val rightKeys = DeviceCrypto.generateEcKeyPair()
-        val leftSession = DeviceCrypto.deriveSharedSecret(leftKeys.privateKeyPkcs8, rightKeys.publicKeyUncompressed)
-        val rightSession = DeviceCrypto.deriveSharedSecret(rightKeys.privateKeyPkcs8, leftKeys.publicKeyUncompressed)
-        val sessionKey = DeviceCrypto.hkdfSha256(leftSession, null, "metrolist-device-connect-v1".encodeToByteArray())
-        val rightSessionKey = DeviceCrypto.hkdfSha256(rightSession, null, "metrolist-device-connect-v1".encodeToByteArray())
-        val leftDirections = deriveDirectionalSessionKeys(sessionKey, leftKeys.publicKeyUncompressed, rightKeys.publicKeyUncompressed)
-        val rightDirections = deriveDirectionalSessionKeys(rightSessionKey, rightKeys.publicKeyUncompressed, leftKeys.publicKeyUncompressed)
-        val leftAccount = AccountIdentity.canonicalAccount("SAPISID=private-a", "sync || channel", "user@example.com")
-        val rightAccount = AccountIdentity.canonicalAccount("SAPISID=private-b", "sync", "")
-        val proof =
-            AuthProofPayload(
-                accountHints = AccountIdentity.accountHints(leftAccount),
-                challenge = AccountIdentity.accountProof(sessionKey, leftAccount.proofSecret, leftKeys.publicKeyUncompressed),
-                deviceId = "left",
-                deviceName = "Left",
-            )
-        val proofWire =
-            DcWire(
-                type = DcMessageTypes.AUTH_PROOF,
-                payload =
-                    encryptAuthenticatedPayload(
-                        leftDirections.outgoing,
-                        DcMessageTypes.AUTH_PROOF,
-                        1,
-                        DcJson.encodeToString(proof),
-                    ),
-                encrypted = true,
-                seq = 1,
-            )
-        val receivedProof =
-            decodePayload(
-                DcMessageTypes.AUTH_PROOF,
-                decryptAuthenticatedPayload(rightDirections.incoming, proofWire),
-            ) as AuthProofPayload
-        val rightProof =
-            AuthProofPayload(
-                accountHints = AccountIdentity.accountHints(rightAccount),
-                challenge = AccountIdentity.accountProof(rightSessionKey, rightAccount.proofSecret, rightKeys.publicKeyUncompressed),
-                deviceId = "right",
-                deviceName = "Right",
-            )
-        val receivedRightProof =
-            decodePayload(
-                DcMessageTypes.AUTH_PROOF,
-                decryptAuthenticatedPayload(
-                    leftDirections.incoming,
-                    DcWire(
-                        type = DcMessageTypes.AUTH_PROOF,
-                        payload =
-                            encryptAuthenticatedPayload(
-                                rightDirections.outgoing,
-                                DcMessageTypes.AUTH_PROOF,
-                                1,
-                                DcJson.encodeToString(rightProof),
-                            ),
-                        encrypted = true,
-                        seq = 1,
-                    ),
-                ),
-            ) as AuthProofPayload
+    fun accountSnapshotTracksCredentialChanges() {
+        val oldCookie = Settings.shared.innerTubeCookie
+        val oldDataSyncId = Settings.shared.dataSyncId
+        val oldEmail = Settings.shared.accountEmail
+        val oldChannelHandle = Settings.shared.accountChannelHandle
+        try {
+            Settings.shared.innerTubeCookie = ""
+            Settings.shared.dataSyncId = ""
+            Settings.shared.accountEmail = ""
+            Settings.shared.accountChannelHandle = ""
+            val anonymous = AccountIdentity.snapshot()
 
-        assertContentEquals(sessionKey, rightSessionKey)
-        assertEquals(
-            AccountAuthDecision.CONFIRM,
-            AccountIdentity.authDecision(
-                rightSessionKey,
-                rightAccount,
-                receivedProof.accountHints,
-                receivedProof.challenge,
-                leftKeys.publicKeyUncompressed,
-            ),
-        )
-        assertEquals(
-            AccountAuthDecision.CONFIRM,
-            AccountIdentity.authDecision(
-                sessionKey,
-                leftAccount,
-                receivedRightProof.accountHints,
-                receivedRightProof.challenge,
-                rightKeys.publicKeyUncompressed,
-            ),
-        )
-        assertEquals(AccountIdentity.confirmationCode(sessionKey), AccountIdentity.confirmationCode(rightSessionKey))
+            Settings.shared.innerTubeCookie = "SAPISID=test"
+            Settings.shared.dataSyncId = "test-sync"
+            val signedIn = AccountIdentity.snapshot()
 
-        val approvalWire =
-            DcWire(
-                type = DcMessageTypes.AUTH_RESULT,
-                payload =
-                    encryptAuthenticatedPayload(
-                        rightDirections.outgoing,
-                        DcMessageTypes.AUTH_RESULT,
-                        2,
-                        DcJson.encodeToString(AuthResultPayload(accepted = true)),
-                    ),
-                encrypted = true,
-                seq = 2,
-            )
-        val approval =
-            decodePayload(
-                DcMessageTypes.AUTH_RESULT,
-                decryptAuthenticatedPayload(leftDirections.incoming, approvalWire),
-            ) as AuthResultPayload
-        val peerApproval =
-            decodePayload(
-                DcMessageTypes.AUTH_RESULT,
-                decryptAuthenticatedPayload(
-                    rightDirections.incoming,
-                    DcWire(
-                        type = DcMessageTypes.AUTH_RESULT,
-                        payload =
-                            encryptAuthenticatedPayload(
-                                leftDirections.outgoing,
-                                DcMessageTypes.AUTH_RESULT,
-                                2,
-                                DcJson.encodeToString(AuthResultPayload(accepted = true)),
-                            ),
-                        encrypted = true,
-                        seq = 2,
-                    ),
-                ),
-            ) as AuthResultPayload
-        assertTrue(approval.accepted)
-        assertTrue(peerApproval.accepted)
+            assertTrue(anonymous.anonymous)
+            assertFalse(signedIn.anonymous)
+            assertNotEquals(anonymous.fingerprint, signedIn.fingerprint)
+        } finally {
+            Settings.shared.innerTubeCookie = oldCookie
+            Settings.shared.dataSyncId = oldDataSyncId
+            Settings.shared.accountEmail = oldEmail
+            Settings.shared.accountChannelHandle = oldChannelHandle
+        }
     }
 
     @Test
-    fun publicAccountIdentityCannotAuthenticateAnAttacker() {
-        val sessionKey = DeviceCrypto.hkdfSha256("sk".encodeToByteArray(), null, "i".encodeToByteArray())
-        val account = AccountIdentity.canonicalAccount("SAPISID=private", "sync", "user@example.com")
-        val attackerPublicKey = byteArrayOf(2)
-        val forgedProof = AccountIdentity.accountProof(sessionKey, "user@example.com", attackerPublicKey)
-        val reflectedProof = AccountIdentity.accountProof(sessionKey, account.proofSecret, byteArrayOf(1))
+    fun accountSnapshotIgnoresDeviceSpecificCookies() {
+        val oldCookie = Settings.shared.innerTubeCookie
+        val oldDataSyncId = Settings.shared.dataSyncId
+        val oldEmail = Settings.shared.accountEmail
+        val oldChannelHandle = Settings.shared.accountChannelHandle
+        try {
+            Settings.shared.dataSyncId = "same-account"
+            Settings.shared.accountEmail = ""
+            Settings.shared.accountChannelHandle = ""
+            Settings.shared.innerTubeCookie = "SAPISID=device-a"
+            val first = AccountIdentity.snapshot()
 
-        assertEquals(
-            AccountAuthDecision.CONFIRM,
-            AccountIdentity.authDecision(
-                sessionKey,
-                account,
-                AccountIdentity.accountHints(account),
-                forgedProof,
-                attackerPublicKey,
-            ),
-        )
-        assertEquals(
-            AccountAuthDecision.CONFIRM,
-            AccountIdentity.authDecision(
-                sessionKey,
-                account,
-                AccountIdentity.accountHints(account),
-                reflectedProof,
-                attackerPublicKey,
-            ),
-        )
+            Settings.shared.innerTubeCookie = "SAPISID=device-b"
+            val second = AccountIdentity.snapshot()
+
+            assertEquals(first.fingerprint, second.fingerprint)
+        } finally {
+            Settings.shared.innerTubeCookie = oldCookie
+            Settings.shared.dataSyncId = oldDataSyncId
+            Settings.shared.accountEmail = oldEmail
+            Settings.shared.accountChannelHandle = oldChannelHandle
+        }
     }
 
     @Test
-    fun privateCredentialProofAuthenticatesAndAccountMismatchRejects() {
-        val sessionKey = DeviceCrypto.hkdfSha256("sk".encodeToByteArray(), null, "i".encodeToByteArray())
-        val account = AccountIdentity.canonicalAccount("SAPISID=private; PREF=public", "sync", "")
-        val conflictingAccount = AccountIdentity.canonicalAccount("SAPISID=private; PREF=other", "other-sync", "")
-        val peerPublicKey = byteArrayOf(1)
-        val proof = AccountIdentity.accountProof(sessionKey, account.proofSecret, peerPublicKey)
+    fun cookieOnlyAccountIsNotAnonymous() {
+        val oldCookie = Settings.shared.innerTubeCookie
+        val oldDataSyncId = Settings.shared.dataSyncId
+        val oldEmail = Settings.shared.accountEmail
+        val oldChannelHandle = Settings.shared.accountChannelHandle
+        try {
+            Settings.shared.dataSyncId = ""
+            Settings.shared.accountEmail = ""
+            Settings.shared.accountChannelHandle = ""
+            Settings.shared.innerTubeCookie = "SAPISID=signed-in-but-unresolved"
 
-        assertEquals(
-            AccountAuthDecision.TRUSTED,
-            AccountIdentity.authDecision(sessionKey, account, AccountIdentity.accountHints(account), proof, peerPublicKey),
-        )
-        assertEquals(
-            AccountAuthDecision.REJECT,
-            AccountIdentity.authDecision(
-                sessionKey,
-                account,
-                AccountIdentity.accountHints(conflictingAccount),
-                proof,
-                peerPublicKey,
-            ),
-        )
+            assertFalse(AccountIdentity.snapshot().anonymous)
+        } finally {
+            Settings.shared.innerTubeCookie = oldCookie
+            Settings.shared.dataSyncId = oldDataSyncId
+            Settings.shared.accountEmail = oldEmail
+            Settings.shared.accountChannelHandle = oldChannelHandle
+        }
     }
 
     @Test
-    fun bothSignedOutDevicesUseDocumentedOpenMode() {
-        val sessionKey = DeviceCrypto.hkdfSha256("sk".encodeToByteArray(), null, "i".encodeToByteArray())
-        val left = AccountIdentity.canonicalAccount("PREF=stale", "old-sync", "old@example.com")
-        val right = AccountIdentity.canonicalAccount("", "", "")
-        val leftPublicKey = byteArrayOf(1)
+    fun emailAloneIsNotUsedAsAccountProof() {
+        val oldCookie = Settings.shared.innerTubeCookie
+        val oldDataSyncId = Settings.shared.dataSyncId
+        val oldEmail = Settings.shared.accountEmail
+        try {
+            Settings.shared.innerTubeCookie = ""
+            Settings.shared.dataSyncId = ""
+            Settings.shared.accountEmail = "person@example.com"
 
-        assertTrue(left.anonymous)
-        assertEquals(left, right)
-        assertEquals(
-            AccountAuthDecision.TRUSTED,
-            AccountIdentity.authDecision(
-                sessionKey,
-                right,
-                AccountIdentity.accountHints(left),
-                AccountIdentity.accountProof(sessionKey, left.proofSecret, leftPublicKey),
-                leftPublicKey,
-            ),
-        )
-    }
-
-    @Test
-    fun confirmationCodeMatchesForSharedSessionOnly() {
-        val sessionKey = DeviceCrypto.hkdfSha256("sk".encodeToByteArray(), null, "i".encodeToByteArray())
-        val code = AccountIdentity.confirmationCode(sessionKey)
-
-        assertEquals(6, code.length)
-        assertTrue(code.all(Char::isDigit))
-        assertEquals(code, AccountIdentity.confirmationCode(sessionKey))
-        val otherKey = DeviceCrypto.hkdfSha256("other".encodeToByteArray(), null, "i".encodeToByteArray())
-        assertNotEquals(code, AccountIdentity.confirmationCode(otherKey))
-    }
-
-    @Test
-    fun directionalKeysRejectReflectedFrames() {
-        if (!deviceConnectCryptoAvailable) return
-        val sessionKey = DeviceCrypto.hkdfSha256("key".encodeToByteArray(), null, "root".encodeToByteArray())
-        val first = deriveDirectionalSessionKeys(sessionKey, byteArrayOf(1), byteArrayOf(2))
-        val second = deriveDirectionalSessionKeys(sessionKey, byteArrayOf(2), byteArrayOf(1))
-        val payload = "{\"accepted\":true}"
-        val wire =
-            DcWire(
-                DcMessageTypes.AUTH_RESULT,
-                encryptAuthenticatedPayload(first.outgoing, DcMessageTypes.AUTH_RESULT, 1, payload),
-                encrypted = true,
-                seq = 1,
-            )
-
-        assertContentEquals(first.outgoing, second.incoming)
-        assertContentEquals(first.incoming, second.outgoing)
-        assertEquals(payload, decryptAuthenticatedPayload(second.incoming, wire))
-        assertFails { decryptAuthenticatedPayload(first.incoming, wire) }
-    }
-
-    @Test
-    fun encryptedPayloadAuthenticatesItsSequence() {
-        if (!deviceConnectCryptoAvailable) return
-        val key = DeviceCrypto.hkdfSha256("key".encodeToByteArray(), null, "info".encodeToByteArray())
-        val payload = "{\"accepted\":true}"
-        val wire =
-            DcWire(
-                DcMessageTypes.AUTH_RESULT,
-                encryptAuthenticatedPayload(key, DcMessageTypes.AUTH_RESULT, 7, payload),
-                encrypted = true,
-                seq = 7,
-            )
-
-        assertEquals(payload, decryptAuthenticatedPayload(key, wire))
-        assertFails { decryptAuthenticatedPayload(key, wire.copy(seq = 8)) }
-        assertFails { decryptAuthenticatedPayload(key, wire.copy(type = DcMessageTypes.BYE)) }
+            assertTrue(AccountIdentity.snapshot().anonymous)
+        } finally {
+            Settings.shared.innerTubeCookie = oldCookie
+            Settings.shared.dataSyncId = oldDataSyncId
+            Settings.shared.accountEmail = oldEmail
+        }
     }
 
     @Test
@@ -350,14 +245,15 @@ class DeviceConnectCryptoTest {
 
         val proof =
             AuthProofPayload(
-                accountHints = mapOf("email" to "fp"),
+                fingerprint = "fp",
                 challenge = "ch",
                 deviceId = "dev1",
                 deviceName = "Phone",
             )
         val inner = DcJson.encodeToString(proof)
         val decoded = decodePayload(DcMessageTypes.AUTH_PROOF, inner) as AuthProofPayload
-        assertEquals("fp", decoded.accountHints["email"])
         assertEquals("dev1", decoded.deviceId)
     }
 }
+
+private fun String.hexToBytes(): ByteArray = chunked(2).map { it.toInt(16).toByte() }.toByteArray()

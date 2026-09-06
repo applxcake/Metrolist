@@ -1,4 +1,4 @@
-/*
+/**
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  *
@@ -8,7 +8,7 @@
  * is either:
  *  - cleartext JSON (only for [DcMessageTypes.HELLO], which carries the ephemeral
  *    ECDH public key), or
- *  - base64( IV(12) || AES-GCM ciphertext ) of a sequence-bound JSON payload (every other message).
+ *  - base64( IV(12) || AES-GCM ciphertext ) of a JSON payload (every other message).
  *
  * This is an independent protocol from ListenTogether (whose proto is read-only);
  * we reuse the *patterns* (envelope + kotlinx-serialization) only.
@@ -49,7 +49,8 @@ object DcMessageTypes {
 }
 
 /** Wire envelope. [encrypted]=false only for HELLO. [seq] is a monotonic per-sender
- *  counter (0 for cleartext HELLO) authenticated inside every encrypted payload. */
+ *  counter (0 for cleartext HELLO); receivers drop encrypted frames whose seq is not
+ *  strictly greater than the last seen, mitigating replay of captured frames. */
 @Serializable
 data class DcWire(
     val type: String,
@@ -58,29 +59,17 @@ data class DcWire(
     val seq: Long = 0,
 )
 
-internal data class DirectionalSessionKeys(
-    val outgoing: ByteArray,
-    val incoming: ByteArray,
-)
-
-@Serializable
-private data class AuthenticatedPayload(
-    val type: String,
-    val seq: Long,
-    val json: String,
-)
-
 @Serializable
 data class HelloPayload(
-    /** base64 of the uncompressed P-256 public key. */
+    /** base64 of the X.509-encoded P-256 public key. */
     val publicKey: String,
 )
 
 @Serializable
 data class AuthProofPayload(
-    /** Public, non-secret fingerprints keyed by account-hint type. */
-    val accountHints: Map<String, String>,
-    /** Base64 HMAC proving possession of private account/session credentials. */
+    /** Public, non-secret account fingerprint (SHA-256 of the account secret material). */
+    val fingerprint: String,
+    /** base64 of HMAC(sessionKey, accountSecret) — proves the peer knows the same secret. */
     val challenge: String,
     val deviceId: String,
     val deviceName: String,
@@ -147,57 +136,7 @@ data class ByePayload(
 val DcJson =
     Json {
         ignoreUnknownKeys = true
-        isLenient = true
     }
-
-internal fun deriveDirectionalSessionKeys(
-    sessionKey: ByteArray,
-    localPublicKey: ByteArray,
-    peerPublicKey: ByteArray,
-): DirectionalSessionKeys {
-    require(!localPublicKey.contentEquals(peerPublicKey)) { "Peer public key matches local key" }
-    val localKeyIsFirst = compareUnsigned(localPublicKey, peerPublicKey) < 0
-    val firstToSecond = DeviceCrypto.hkdfSha256(sessionKey, null, "device-connect-first-to-second-v1".encodeToByteArray())
-    val secondToFirst = DeviceCrypto.hkdfSha256(sessionKey, null, "device-connect-second-to-first-v1".encodeToByteArray())
-    return if (localKeyIsFirst) {
-        DirectionalSessionKeys(firstToSecond, secondToFirst)
-    } else {
-        DirectionalSessionKeys(secondToFirst, firstToSecond)
-    }
-}
-
-private fun compareUnsigned(
-    left: ByteArray,
-    right: ByteArray,
-): Int {
-    for (index in 0 until minOf(left.size, right.size)) {
-        val difference = (left[index].toInt() and 0xff) - (right[index].toInt() and 0xff)
-        if (difference != 0) return difference
-    }
-    return left.size.compareTo(right.size)
-}
-
-internal fun encryptAuthenticatedPayload(
-    key: ByteArray,
-    type: String,
-    seq: Long,
-    json: String,
-): String =
-    DeviceCrypto
-        .aesGcmEncrypt(key, DcJson.encodeToString(AuthenticatedPayload(type, seq, json)).encodeToByteArray())
-        .toBase64()
-
-internal fun decryptAuthenticatedPayload(
-    key: ByteArray,
-    wire: DcWire,
-): String {
-    val payload =
-        DcJson.decodeFromString<AuthenticatedPayload>(
-            DeviceCrypto.aesGcmDecrypt(key, wire.payload.fromBase64()).decodeToString(),
-        )
-    require(payload.type == wire.type && payload.seq == wire.seq) { "Encrypted envelope mismatch" }
-    return payload.json
-}
 
 /** Decode a decrypted payload JSON string into its typed model based on [type]. */
 fun decodePayload(

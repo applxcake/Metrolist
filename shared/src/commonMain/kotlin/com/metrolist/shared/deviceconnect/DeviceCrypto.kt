@@ -14,7 +14,7 @@ package com.metrolist.shared.deviceconnect
 /**
  * An EC P-256 key pair.
  *
- * @param publicKeyUncompressed X.509 encoded uncompressed public key (65 bytes for P-256).
+ * @param publicKeyUncompressed X.509-encoded P-256 public key. The legacy property name is retained for source compatibility.
  * @param privateKeyPkcs8 PKCS#8 encoded private key.
  */
 class EcKeyPair(
@@ -43,12 +43,14 @@ expect object DeviceCrypto {
     fun aesGcmEncrypt(
         key: ByteArray,
         plaintext: ByteArray,
+        associatedData: ByteArray,
     ): ByteArray
 
     /** AES/GCM/NoPadding decryption of [data] produced by [aesGcmEncrypt]. */
     fun aesGcmDecrypt(
         key: ByteArray,
         data: ByteArray,
+        associatedData: ByteArray,
     ): ByteArray
 
     /** HMAC-SHA256 over [data] with [key]. */

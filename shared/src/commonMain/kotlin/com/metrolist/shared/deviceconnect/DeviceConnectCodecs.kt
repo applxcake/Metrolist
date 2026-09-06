@@ -28,14 +28,17 @@ fun ByteArray.toBase64(): String {
 }
 
 fun String.fromBase64(): ByteArray {
-    val clean = filter { it != '=' && it != '\n' && it != '\r' && it != ' ' }
-    val out = ByteArray(clean.length * 6 / 8)
+    require(length % 4 == 0) { "invalid base64 length" }
+    require(all { it in BASE64_ALPHABET || it == '=' }) { "invalid base64 character" }
+    val padding = takeLastWhile { it == '=' }.length
+    require(padding <= 2 && dropLast(padding).none { it == '=' }) { "invalid base64 padding" }
+    val encoded = dropLast(padding)
+    val out = ByteArray((length / 4) * 3 - padding)
     var bitBuffer = 0
     var bitCount = 0
     var outIndex = 0
-    for (c in clean) {
+    for (c in encoded) {
         val value = BASE64_ALPHABET.indexOf(c)
-        if (value < 0) continue
         bitBuffer = (bitBuffer shl 6) or value
         bitCount += 6
         if (bitCount >= 8) {
@@ -43,5 +46,7 @@ fun String.fromBase64(): ByteArray {
             out[outIndex++] = (bitBuffer ushr bitCount).toByte()
         }
     }
-    return out.copyOf(outIndex)
+    require(outIndex == out.size) { "invalid base64 encoding" }
+    require(out.toBase64() == this) { "non-canonical base64 encoding" }
+    return out
 }

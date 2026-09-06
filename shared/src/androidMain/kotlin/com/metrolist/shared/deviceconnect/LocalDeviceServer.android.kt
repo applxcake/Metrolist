@@ -13,6 +13,7 @@ import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
+import io.ktor.server.plugins.origin
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.DefaultWebSocketServerSession
 import io.ktor.server.websocket.WebSockets
@@ -22,7 +23,7 @@ import io.ktor.websocket.close
 import io.ktor.websocket.readText
 import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.flow.flow
-import java.net.ServerSocket
+import kotlinx.coroutines.runBlocking
 
 actual class LocalDeviceServer {
     private var engine: EmbeddedServer<*, *>? = null
@@ -31,35 +32,25 @@ actual class LocalDeviceServer {
         port: Int,
         onChannel: suspend (DeviceChannel) -> Unit,
     ): Int {
-        // Ktor does not expose the bound port through a public API on Android, so we
-        // reserve a free port via a probe socket and let Ktor bind it. A freshly closed
-        // listening socket has no TIME_WAIT, so the rebind is reliable. Retry with a new
-        // port if the bind is ever refused.
-        var lastError: Throwable? = null
-        repeat(20) {
-            val probe = ServerSocket(0)
-            val candidate = probe.localPort
-            probe.close()
-            try {
-                val server =
-                    embeddedServer(CIO, port = candidate) {
-                        install(WebSockets) {
-                            maxFrameSize = DEVICE_CONNECT_MAX_FRAME_BYTES
-                        }
-                        routing {
-                            webSocket("/connect") {
-                                onChannel(ServerDeviceChannel(this))
-                            }
-                        }
+        val server =
+            embeddedServer(CIO, port = port) {
+                install(WebSockets) {
+                    maxFrameSize = DEVICE_CONNECT_MAX_FRAME_BYTES
+                }
+                routing {
+                    webSocket("/connect") {
+                        onChannel(ServerDeviceChannel(this))
                     }
-                server.start(wait = false)
-                engine = server
-                return candidate
-            } catch (e: Throwable) {
-                lastError = e
+                }
             }
+        server.start(wait = false)
+        engine = server
+        return runBlocking {
+            server.engine
+                .resolvedConnectors()
+                .first()
+                .port
         }
-        throw lastError ?: IllegalStateException("Unable to start DeviceConnect server")
     }
 
     actual fun stop() {
@@ -71,7 +62,7 @@ actual class LocalDeviceServer {
         private val session: DefaultWebSocketServerSession,
     ) : DeviceChannel {
         override val remoteHost: String? =
-            runCatching { session.call.request.local.remoteHost }.getOrNull()
+            runCatching { session.call.request.origin.remoteHost }.getOrNull()
 
         override val incoming =
             flow {

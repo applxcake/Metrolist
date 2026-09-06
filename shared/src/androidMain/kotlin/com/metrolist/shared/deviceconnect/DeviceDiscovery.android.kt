@@ -44,7 +44,7 @@ actual class DeviceDiscoveryController actual constructor(
                 serviceType = DeviceConnectManager.SERVICE_TYPE
                 setPort(port)
                 setAttribute("deviceId", localDeviceId)
-                setAttribute("deviceName", Settings_shared.deviceConnectDeviceName.ifBlank { DEFAULT_DEVICE_NAME })
+                setAttribute("deviceName", Settings_shared.deviceConnectDeviceName.ifBlank(::getDeviceModelString))
             }
         val listener =
             object : NsdManager.RegistrationListener {
@@ -75,7 +75,10 @@ actual class DeviceDiscoveryController actual constructor(
     }
 
     actual fun unregisterService() {
-        registrationListener?.let { nsd.unregisterService(it) }
+        registrationListener?.let { listener ->
+            runCatching { nsd.unregisterService(listener) }
+                .onFailure { reportError("mDNS unregister failed: ${it.message}", it) }
+        }
         registrationListener = null
     }
 
@@ -168,6 +171,7 @@ actual class DeviceDiscoveryController actual constructor(
 
                 override fun onServiceLost() {
                     byName.remove(serviceName)?.let(onLost)
+                    unregisterServiceInfoCallback(serviceName)
                 }
 
                 override fun onServiceInfoCallbackUnregistered() {
@@ -176,13 +180,17 @@ actual class DeviceDiscoveryController actual constructor(
             }
         if (serviceInfoCallbacks.putIfAbsent(serviceName, callback) != null) return
         runCatching { nsd.registerServiceInfoCallback(service, ctx.mainExecutor, callback) }
-            .onFailure { serviceInfoCallbacks.remove(serviceName, callback) }
+            .onFailure {
+                serviceInfoCallbacks.remove(serviceName, callback)
+                reportError("mDNS service info callback failed: ${it.message}", it)
+            }
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun unregisterServiceInfoCallback(serviceName: String) {
         val callback = serviceInfoCallbacks.remove(serviceName) as? NsdManager.ServiceInfoCallback ?: return
         runCatching { nsd.unregisterServiceInfoCallback(callback) }
+            .onFailure { reportError("mDNS service info callback unregister failed: ${it.message}", it) }
     }
 
     private fun handleResolvedService(
@@ -192,7 +200,7 @@ actual class DeviceDiscoveryController actual constructor(
         val host = hostAddress(service) ?: return
         val deviceId = attr(service, "deviceId")
         val deviceName = attr(service, "deviceName")
-        if (deviceId.isBlank() || deviceId == localDeviceId) return
+        if (deviceId.isBlank() || deviceId == localDeviceId || service.port !in 1..65535) return
         val device = DiscoveredDevice(service.serviceName, deviceId, deviceName, host, service.port)
         byName[service.serviceName] = device
         onFound(device)
@@ -221,8 +229,17 @@ actual class DeviceDiscoveryController actual constructor(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             serviceInfoCallbacks.keys.toList().forEach(::unregisterServiceInfoCallback)
         }
-        discoveryListener?.let { nsd.stopServiceDiscovery(it) }
+        discoveryListener?.let { listener ->
+            runCatching { nsd.stopServiceDiscovery(listener) }
+                .onFailure { reportError("mDNS discovery stop failed: ${it.message}", it) }
+        }
         discoveryListener = null
+        byName.clear()
+    }
+
+    actual fun close() {
+        unregisterService()
+        stopDiscovery()
     }
 
     companion object {

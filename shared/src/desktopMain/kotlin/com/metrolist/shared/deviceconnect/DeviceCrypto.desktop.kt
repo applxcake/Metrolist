@@ -53,27 +53,18 @@ actual object DeviceCrypto {
         info: ByteArray,
     ): ByteArray {
         val prk = hmacSha256(salt ?: ByteArray(32), ikm)
-        val result = ByteArray(32)
-        var t = ByteArray(0)
-        var counter = 1
-        var pos = 0
-        while (pos < 32) {
-            t = hmacSha256(prk, t + byteArrayOf(counter.toByte()) + info)
-            val take = (32 - pos).coerceAtMost(t.size)
-            t.copyInto(result, pos, 0, take)
-            pos += take
-            counter++
-        }
-        return result
+        return hmacSha256(prk, info + byteArrayOf(1))
     }
 
     actual fun aesGcmEncrypt(
         key: ByteArray,
         plaintext: ByteArray,
+        associatedData: ByteArray,
     ): ByteArray {
         val iv = ByteArray(GCM_IV_LEN).also { secureRandom.nextBytes(it) }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(GCM_TAG_LEN, iv))
+        cipher.updateAAD(associatedData)
         val ct = cipher.doFinal(plaintext)
         return iv + ct
     }
@@ -81,12 +72,14 @@ actual object DeviceCrypto {
     actual fun aesGcmDecrypt(
         key: ByteArray,
         data: ByteArray,
+        associatedData: ByteArray,
     ): ByteArray {
         require(data.size > GCM_IV_LEN) { "ciphertext too short" }
         val iv = data.copyOfRange(0, GCM_IV_LEN)
         val ct = data.copyOfRange(GCM_IV_LEN, data.size)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(GCM_TAG_LEN, iv))
+        cipher.updateAAD(associatedData)
         return cipher.doFinal(ct)
     }
 

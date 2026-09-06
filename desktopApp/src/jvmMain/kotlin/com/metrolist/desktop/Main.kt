@@ -77,6 +77,7 @@ import coil3.compose.setSingletonImageLoaderFactory
 import com.materialkolor.ktx.isLight
 import com.materialkolor.utils.ColorUtils
 import com.metrolist.desktop.backup.DesktopBackupRestoreManager
+import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.di.composeStateModule
 import com.metrolist.desktop.input.DesktopShortcutLayer
 import com.metrolist.desktop.state.AppState
@@ -526,6 +527,7 @@ private fun configureLinuxWindowIdentity() {
 private fun shutdownApp(onComplete: () -> Unit) {
     if (!isShuttingDown.compareAndSet(false, true)) return
     shutdownScope.launch {
+        val deviceConnectRelease = launch { runCatching { DesktopDeviceConnect.manager.release() } }
         try {
             runCatching { PlayerState.release() }
             runCatching { ComposeTrayManager.cleanup() }
@@ -540,6 +542,7 @@ private fun shutdownApp(onComplete: () -> Unit) {
             runCatching { PlayerState.player.release() }
             runCatching { DesktopImageLoader.release() }
             runCatching { SentryManager.shutdown() }
+            deviceConnectRelease.join()
             runCatching { AppLogger.shutdown() }
             applicationScope.cancel()
         } finally {

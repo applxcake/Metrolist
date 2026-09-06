@@ -28,6 +28,9 @@ expect class DeviceDiscoveryController(
     )
 
     fun stopDiscovery()
+
+    /** Release platform discovery resources after discovery has stopped. */
+    fun close()
 }
 
 /**

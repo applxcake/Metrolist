@@ -40,6 +40,7 @@ import com.metrolist.shared.ui.settings.SharedIntegrationsScreen
 @Composable
 fun IntegrationsOverlay(colorScheme: ColorScheme) {
     var discordSession by remember { mutableStateOf<DiscordAuthSession?>(null) }
+    var showDeviceConnect by remember { mutableStateOf(false) }
     val playbackPosition by PlayerState.playbackPosition.collectAsState()
     val playbackDuration by PlayerState.playbackDuration.collectAsState()
 
@@ -59,31 +60,39 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
             colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
         ) {
-            SharedIntegrationsScreen(
-                host =
-                    SharedIntegrationsHost(
-                        platform = SettingsPlatform.DESKTOP,
-                        onClose = { UiState.showIntegrationsSettings = false },
-                        playback =
-                            PlayerState.currentTrack?.let { song ->
-                                IntegrationPlaybackState(
-                                    song = song,
-                                    artworkUrl = PlayerState.currentArtworkUrl,
-                                    artistArtworkUrl = song.artists.firstOrNull()?.thumbnail,
-                                    positionMs = playbackPosition,
-                                    durationMs = playbackDuration,
-                                    isPlaying = PlayerState.isPlaying,
-                                )
+            if (showDeviceConnect) {
+                DeviceConnectSettingsScreen(
+                    onNavigateBack = { showDeviceConnect = false },
+                    onCopyLogs = AppState::copyToClipboard,
+                )
+            } else {
+                SharedIntegrationsScreen(
+                    host =
+                        SharedIntegrationsHost(
+                            platform = SettingsPlatform.DESKTOP,
+                            onClose = { UiState.showIntegrationsSettings = false },
+                            playback =
+                                PlayerState.currentTrack?.let { song ->
+                                    IntegrationPlaybackState(
+                                        song = song,
+                                        artworkUrl = PlayerState.currentArtworkUrl,
+                                        artistArtworkUrl = song.artists.firstOrNull()?.thumbnail,
+                                        positionMs = playbackPosition,
+                                        durationMs = playbackDuration,
+                                        isPlaying = PlayerState.isPlaying,
+                                    )
+                                },
+                            onStartDiscordLogin = { discordSession = it },
+                            onDiscordSettingsChanged = {
+                                DiscordRpcState.discordRpcEnabled = Settings.shared.enableDiscordIntegration
+                                DiscordRpcState.updateDiscordRpc()
                             },
-                        onStartDiscordLogin = { discordSession = it },
-                        onDiscordSettingsChanged = {
-                            DiscordRpcState.discordRpcEnabled = Settings.shared.enableDiscordIntegration
-                            DiscordRpcState.updateDiscordRpc()
-                        },
-                        onOpenUrl = { openDiscordUrl(it, null) },
-                        onCopyText = { _, text -> AppState.copyToClipboard(text) },
-                    ),
-            )
+                            onOpenDeviceConnect = { showDeviceConnect = true },
+                            onOpenUrl = { openDiscordUrl(it, null) },
+                            onCopyText = { _, text -> AppState.copyToClipboard(text) },
+                        ),
+                )
+            }
         }
     }
 

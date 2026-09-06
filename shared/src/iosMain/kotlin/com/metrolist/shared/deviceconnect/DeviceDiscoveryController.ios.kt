@@ -17,4 +17,6 @@ actual class DeviceDiscoveryController actual constructor(
     ) {}
 
     actual fun stopDiscovery() {}
+
+    actual fun close() {}
 }
