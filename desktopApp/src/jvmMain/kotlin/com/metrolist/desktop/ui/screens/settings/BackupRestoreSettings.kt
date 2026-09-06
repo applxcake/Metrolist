@@ -143,6 +143,7 @@ import com.metrolist.shared.generated.resources.or
 import com.metrolist.shared.generated.resources.or_choose_existing_playlist
 import com.metrolist.shared.generated.resources.playlist_imports_title
 import com.metrolist.shared.generated.resources.playlist_name
+import com.metrolist.shared.generated.resources.playlist_type
 import com.metrolist.shared.generated.resources.restore
 import com.metrolist.shared.generated.resources.restore_backup
 import com.metrolist.shared.generated.resources.restore_backup_confirm
@@ -360,7 +361,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                     .substringAfterLast('/')
                     .substringBefore('?')
                     .take(30)
-                    .ifBlank { "Playlist" }
+                    .ifBlank { getString(Res.string.playlist_type) }
             PlaylistImportStatusManager.startImport(
                 playlistTitle = guessedTitle,
                 source = initialSource,

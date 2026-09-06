@@ -903,7 +903,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                     video_c!!.thread_type(0)
                 } else {
                     video_c!!.thread_count(0)
-                    video_c!!.thread_type(3) // AV_THREAD_FRAME | AV_THREAD_SLICE
+                    video_c!!.thread_type(AVCodecContext.FF_THREAD_FRAME or AVCodecContext.FF_THREAD_SLICE)
                 }
 
                 var openResult = avcodec_open2(video_c, codec, vOptions)

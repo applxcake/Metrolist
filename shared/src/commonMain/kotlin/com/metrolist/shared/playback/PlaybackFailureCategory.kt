@@ -21,9 +21,9 @@ enum class PlaybackFailureCategory {
     UNKNOWN,
 }
 
-class PlaybackNetworkChangedException : Exception("Playback network changed")
+class PlaybackNetworkChangedException : Exception()
 
-class PlaybackProgressTimeoutException : Exception("Playback position stopped advancing")
+class PlaybackProgressTimeoutException : Exception()
 
 interface PlaybackHttpStatusCarrier {
     val playbackHttpStatusCode: Int?

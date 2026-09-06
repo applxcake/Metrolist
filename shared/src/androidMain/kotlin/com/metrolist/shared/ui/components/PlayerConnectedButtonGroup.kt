@@ -27,7 +27,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.active
 import com.metrolist.shared.generated.resources.cast
+import com.metrolist.shared.generated.resources.fullscreen
+import com.metrolist.shared.generated.resources.lyrics
+import com.metrolist.shared.generated.resources.menu_repeat
+import com.metrolist.shared.generated.resources.menu_repeat_all
+import com.metrolist.shared.generated.resources.menu_repeat_one
+import com.metrolist.shared.generated.resources.queue
+import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.generated.resources.sleep_timer
+import com.metrolist.shared.generated.resources.subtitles
+import com.metrolist.shared.generated.resources.video_viewer
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MovieIcon
@@ -67,20 +78,19 @@ actual fun PlayerConnectedButtonGroup(
     val iconSize = if (compact) 20.dp else 24.dp
     val buttonHeight = touchTarget
     val buttonWidth = touchTarget + 2.dp
-    val castContentDescription = stringResource(Res.string.cast)
 
     val actions =
         listOfNotNull(
             PlayerControlAction(
                 icon = MetrolistIcons.AutoMirrored.Rounded.QueueMusic,
-                contentDescription = "Queue",
+                contentDescription = stringResource(Res.string.queue),
                 onClick = onQueueClick,
                 checked = isQueueActive,
             ),
             onSleepTimerClick?.let {
                 PlayerControlAction(
                     icon = MetrolistIcons.Default.Bedtime,
-                    contentDescription = sleepTimerContentDescription ?: "Sleep Timer",
+                    contentDescription = sleepTimerContentDescription ?: stringResource(Res.string.sleep_timer),
                     onClick = it,
                     checked = isSleepTimerActive,
                     progress = sleepTimerProgress,
@@ -89,28 +99,28 @@ actual fun PlayerConnectedButtonGroup(
             onShuffleClick?.let {
                 PlayerControlAction(
                     icon = MetrolistIcons.Default.Shuffle,
-                    contentDescription = "Shuffle",
+                    contentDescription = stringResource(Res.string.shuffle),
                     onClick = it,
                     checked = isShuffled,
                 )
             },
             PlayerControlAction(
                 icon = MetrolistIcons.Default.Lyrics,
-                contentDescription = "Lyrics",
+                contentDescription = stringResource(Res.string.lyrics),
                 onClick = onLyricsClick,
                 checked = isLyricsActive,
             ),
             onRepeatClick?.let {
                 PlayerControlAction(
                     icon = if (repeatMode == RepeatMode.ONE) MetrolistIcons.Default.RepeatOne else MetrolistIcons.Default.Repeat,
-                    contentDescription = "Repeat",
+                    contentDescription = stringResource(Res.string.menu_repeat),
                     onClick = it,
                     checked = repeatMode != RepeatMode.OFF,
                     trailingText =
                         if (repeatMode == RepeatMode.ONE) {
-                            "One"
+                            stringResource(Res.string.menu_repeat_one)
                         } else if (repeatMode == RepeatMode.ALL) {
-                            "All"
+                            stringResource(Res.string.menu_repeat_all)
                         } else {
                             null
                         },
@@ -119,7 +129,7 @@ actual fun PlayerConnectedButtonGroup(
             onCastClick?.let {
                 PlayerControlAction(
                     icon = MetrolistIcons.Outlined.Cast,
-                    contentDescription = castContentDescription,
+                    contentDescription = stringResource(Res.string.cast),
                     onClick = it,
                     checked = isCasting,
                 )
@@ -127,7 +137,7 @@ actual fun PlayerConnectedButtonGroup(
             onVideoClick?.let {
                 PlayerControlAction(
                     icon = MovieIcon,
-                    contentDescription = "Video Viewer",
+                    contentDescription = stringResource(Res.string.video_viewer),
                     onClick = it,
                     checked = isVideoActive,
                 )
@@ -135,7 +145,7 @@ actual fun PlayerConnectedButtonGroup(
             onSubtitleClick?.let {
                 PlayerControlAction(
                     icon = MetrolistIcons.Default.ClosedCaption,
-                    contentDescription = "Subtitles",
+                    contentDescription = stringResource(Res.string.subtitles),
                     onClick = it,
                     checked = isSubtitleActive,
                 )
@@ -143,7 +153,7 @@ actual fun PlayerConnectedButtonGroup(
             onFullscreenClick?.let {
                 PlayerControlAction(
                     icon = if (isFullscreen) MetrolistIcons.Default.FullscreenExit else MetrolistIcons.Default.Fullscreen,
-                    contentDescription = if (isFullscreen) "Fullscreen" else "Fullscreen",
+                    contentDescription = stringResource(Res.string.fullscreen),
                     onClick = it,
                     checked = isFullscreen,
                 )
@@ -251,7 +261,7 @@ actual fun PlayerConnectedButtonGroup(
                                         if (isChecked) {
                                             Icon(
                                                 MetrolistIcons.Default.Check,
-                                                contentDescription = "Active",
+                                                contentDescription = stringResource(Res.string.active),
                                                 tint = activeColor,
                                                 modifier = Modifier.size(18.dp),
                                             )

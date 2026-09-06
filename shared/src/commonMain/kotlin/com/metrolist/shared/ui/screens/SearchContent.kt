@@ -1897,6 +1897,11 @@ private fun searchSectionTitle(
     when {
         index == 0 -> text.topResults
         title.equals("Songs", ignoreCase = true) -> text.filterSongs
+        title.equals("Videos", ignoreCase = true) -> text.filterVideos
+        title.equals("Albums", ignoreCase = true) -> text.filterAlbums
+        title.equals("Artists", ignoreCase = true) -> text.filterArtists
+        title.equals("Playlists", ignoreCase = true) -> text.filterPlaylists
+        title.equals("Podcasts", ignoreCase = true) -> text.filterPodcasts
         else -> title
     }
 

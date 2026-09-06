@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.net.toUri
+import com.metrolist.android.R
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
@@ -357,7 +358,7 @@ class AudioCacheManager(
                 CachedAudioEntity(
                     songId = song.id,
                     title = song.title,
-                    artist = song.artists.joinToString(", ") { it.name }.ifBlank { "Unknown" },
+                    artist = song.artists.joinToString(", ") { it.name }.ifBlank { context.getString(R.string.unknown_artist) },
                     album = song.album?.name,
                     thumbnailUrl = song.thumbnail,
                     filePath = storedPath,

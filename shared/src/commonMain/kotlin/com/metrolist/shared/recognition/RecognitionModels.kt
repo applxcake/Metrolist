@@ -33,7 +33,7 @@ sealed interface RecognitionStatus {
     ) : RecognitionStatus
 
     data class NoMatch(
-        val message: String = "No matching song found",
+        val message: String = "",
     ) : RecognitionStatus
 
     data class Error(

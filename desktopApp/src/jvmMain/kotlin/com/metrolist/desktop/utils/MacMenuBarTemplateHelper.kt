@@ -6,6 +6,8 @@
 package com.metrolist.desktop.utils
 
 import com.metrolist.desktop.state.AuthState
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.user
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.OsUtil
 import com.sun.jna.Callback
@@ -19,6 +21,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
 import java.awt.RenderingHints
 import java.awt.geom.Ellipse2D
 import java.awt.image.BufferedImage
@@ -39,6 +43,9 @@ object MacMenuBarTemplateHelper {
     // Cache of avatar PNG bytes to avoid re-fetching
     private var cachedAvatarUrl: String? = null
     private var cachedAvatarBytes: ByteArray? = null
+
+    @Volatile
+    private var cachedUserLabel: String? = null
 
     interface DispatchCallback : Callback {
         fun callback(context: Pointer?)
@@ -416,7 +423,9 @@ object MacMenuBarTemplateHelper {
                 if (!rawTitle.isNullOrBlank()) {
                     val cleanedTitle = rawTitle.replace("…", "").replace("...", "").trim()
                     val currentAccount = Settings.shared.accountName
-                    val isUserAccountItem = (currentAccount.isNotBlank() && rawTitle == currentAccount) || rawTitle == "User"
+                    val isUserAccountItem =
+                        (currentAccount.isNotBlank() && rawTitle == currentAccount) ||
+                            rawTitle == (cachedUserLabel ?: runBlocking { getString(Res.string.user) }.also { cachedUserLabel = it })
 
                     if (isUserAccountItem && userAvatarNsImage != null) {
                         invokeMsgSendPointer(userAvatarNsImage, setTemplateSel, false)

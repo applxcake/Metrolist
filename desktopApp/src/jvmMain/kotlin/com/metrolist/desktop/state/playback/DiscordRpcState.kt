@@ -9,10 +9,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.discord.DiscordActivityBuilder
-import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.PresenceStatus
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.discord_unknown_album
+import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.settings.Settings
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
 import java.util.LinkedHashMap
 import java.util.Locale
 
@@ -142,7 +146,7 @@ object DiscordRpcState {
         val remainingMs = if (durationMs > 0) (durationMs - currentPosition).coerceAtLeast(0L) else null
         val endTime = if (isPlaying && remainingMs != null) now + remainingMs else null
 
-        val artistName = song.artists.joinToString { it.name }.ifEmpty { DiscordDefaults.UNKNOWN_ARTIST }
+        val artistName = song.artists.joinToString { it.name }.ifEmpty { runBlocking { getString(Res.string.unknown_artist) } }
         val songTitle = song.title
 
         val settings = Settings.shared
@@ -166,6 +170,7 @@ object DiscordRpcState {
                 btn2Enabled = settings.discordButton2Enabled,
                 btn2Label = settings.discordButton2Text,
                 btn2Url = settings.discordButton2Url,
+                unknownAlbum = runBlocking { getString(Res.string.discord_unknown_album) },
             )
 
         DiscordRpcManager.setActivity(

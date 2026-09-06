@@ -19,6 +19,9 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.loading
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.material3.ContainedLoadingIndicator as MaterialContainedLoadingIndicator
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -57,7 +60,7 @@ fun ContainedLoadingIndicator(
 @Composable
 fun LoadingScreen(
     modifier: Modifier = Modifier,
-    label: String = "Loading",
+    label: String = stringResource(Res.string.loading),
 ) {
     Box(
         modifier =

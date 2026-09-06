@@ -20,9 +20,6 @@ object DiscordDefaults {
     const val ACTIVITY_TYPE_WATCHING = "3"
     const val ACTIVITY_TYPE_COMPETING = "5"
 
-    const val UNKNOWN_ARTIST = "Unknown artist"
-    const val UNKNOWN_ALBUM = "Unknown album"
-
     const val DISCORD_OAUTH_AUTHORIZE = "https://discord.com/oauth2/authorize"
     const val DISCORD_OAUTH_TOKEN = "https://discord.com/api/v10/oauth2/token"
     const val DISCORD_REDIRECT_URI = "metrolist-auth://discord/callback"

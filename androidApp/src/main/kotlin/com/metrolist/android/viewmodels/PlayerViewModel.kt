@@ -853,10 +853,32 @@ class PlayerViewModel(
     fun getQueueSongAt(index: Int): SongItem? = playerConnection.queueSongs.value.getOrNull(index)
 
     fun loadLyrics(
+        song: SongUiModel,
+        providerOrder: String = Settings.shared.lyricsProviderOrder,
+        enabledProviders: String = Settings.shared.lyricsEnabledProviders,
+        skipCache: Boolean = false,
+        forceAiTranslation: Boolean = false,
+        prioritizeSubtitles: Boolean = false,
+    ) {
+        loadLyrics(
+            songId = song.id,
+            title = song.title,
+            artist = song.artists.joinToString { it.name },
+            duration = song.duration,
+            album = song.album,
+            providerOrder = providerOrder,
+            enabledProviders = enabledProviders,
+            skipCache = skipCache,
+            forceAiTranslation = forceAiTranslation,
+            prioritizeSubtitles = prioritizeSubtitles,
+        )
+    }
+
+    fun loadLyrics(
         songId: String,
         title: String,
-        artist: String,
-        duration: Long?,
+        artist: String = "",
+        duration: Long? = null,
         album: String? = null,
         providerOrder: String = Settings.shared.lyricsProviderOrder,
         enabledProviders: String = Settings.shared.lyricsEnabledProviders,
@@ -1093,8 +1115,8 @@ class PlayerViewModel(
     fun loadLyricsProviderResults(
         songId: String,
         title: String,
-        artist: String,
-        duration: Long?,
+        artist: String = "",
+        duration: Long? = null,
         album: String? = null,
         providerOrder: String = Settings.shared.lyricsProviderOrder,
         enabledProviders: String = Settings.shared.lyricsEnabledProviders,

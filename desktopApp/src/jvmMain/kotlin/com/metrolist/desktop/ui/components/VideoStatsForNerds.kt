@@ -36,8 +36,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.video_stats_av_sync
+import com.metrolist.shared.generated.resources.video_stats_close
+import com.metrolist.shared.generated.resources.video_stats_color_space
+import com.metrolist.shared.generated.resources.video_stats_container_format
+import com.metrolist.shared.generated.resources.video_stats_current_fps
+import com.metrolist.shared.generated.resources.video_stats_date
+import com.metrolist.shared.generated.resources.video_stats_dropped_frames
+import com.metrolist.shared.generated.resources.video_stats_media_stream
+import com.metrolist.shared.generated.resources.video_stats_mv_source
+import com.metrolist.shared.generated.resources.video_stats_na
+import com.metrolist.shared.generated.resources.video_stats_position_vol
+import com.metrolist.shared.generated.resources.video_stats_render_latency
+import com.metrolist.shared.generated.resources.video_stats_resolution
+import com.metrolist.shared.generated.resources.video_stats_stream_source
+import com.metrolist.shared.generated.resources.video_stats_video_codec
+import com.metrolist.shared.generated.resources.video_stats_video_id_cpn
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -97,11 +115,15 @@ fun VideoStatsForNerdsOverlay(
         Column(verticalArrangement = Arrangement.spacedBy(0.5.dp)) {
             // Row 1: Video ID / CPN + [x]
             StatRow(
-                label = "Video ID / CPN",
-                value = "${stats.videoId.ifBlank { "N/A" }} / ${stats.cpn.ifBlank { "N/A" }}",
+                label = stringResource(Res.string.video_stats_video_id_cpn),
+                value = "${stats.videoId.ifBlank {
+                    stringResource(
+                        Res.string.video_stats_na,
+                    )
+                }} / ${stats.cpn.ifBlank { stringResource(Res.string.video_stats_na) }}",
                 trailingContent = {
                     Text(
-                        text = "[x]",
+                        text = stringResource(Res.string.video_stats_close),
                         color = Color.White,
                         fontSize = 10.sp,
                         lineHeight = 12.sp,
@@ -117,7 +139,7 @@ fun VideoStatsForNerdsOverlay(
 
             // Row 2: MV Source
             if (stats.counterpartSource.isNotBlank()) {
-                StatRow("MV Source", stats.counterpartSource)
+                StatRow(stringResource(Res.string.video_stats_mv_source), stats.counterpartSource)
             }
 
             // Row 3: Video Codec
@@ -125,37 +147,42 @@ fun VideoStatsForNerdsOverlay(
                 if (stats.videoCodec.isNotBlank()) {
                     "${stats.videoCodec}${if (stats.videoBitrateKbps > 0) " (${stats.videoBitrateKbps} kbps)" else ""}"
                 } else {
-                    "N/A"
+                    stringResource(Res.string.video_stats_na)
                 }
-            StatRow("Video Codec", videoCodecInfo)
+            StatRow(stringResource(Res.string.video_stats_video_codec), videoCodecInfo)
 
             // Row 3: Container Format
-            StatRow("Container Format", stats.containerFormat.ifBlank { "N/A" })
+            StatRow(
+                stringResource(Res.string.video_stats_container_format),
+                stats.containerFormat.ifBlank {
+                    stringResource(Res.string.video_stats_na)
+                },
+            )
 
             // Row 4: Resolution
             val resText =
                 if (stats.videoResolution.isNotBlank()) {
                     "${stats.videoResolution}${if (stats.optimalResolution.isNotBlank() && stats.optimalResolution != stats.videoResolution) " (Optimal: ${stats.optimalResolution})" else ""}"
                 } else {
-                    "N/A"
+                    stringResource(Res.string.video_stats_na)
                 }
-            StatRow("Resolution", resText)
+            StatRow(stringResource(Res.string.video_stats_resolution), resText)
 
             // Row 5: Current FPS
             val fpsText = "%.2f / %.2f nominal".format(stats.fps, stats.targetFps)
-            StatRow("Current FPS", fpsText)
+            StatRow(stringResource(Res.string.video_stats_current_fps), fpsText)
 
             // Row 6: Dropped Frames
             val frameStatsText =
                 "${stats.droppedFrames} / $totalFramesCount dropped (%.2f%%)".format(dropPercent)
-            StatRow("Dropped Frames", frameStatsText)
+            StatRow(stringResource(Res.string.video_stats_dropped_frames), frameStatsText)
 
             // Row 7: A/V Sync (Drift)
             val syncText = "$sign$syncOffset ms (PTS: ${formatDuration(stats.videoPtsMs)} | Audio: ${formatDuration(stats.audioClockMs)})"
-            StatRow("A/V Sync (Drift)", syncText)
+            StatRow(stringResource(Res.string.video_stats_av_sync), syncText)
 
             // Row 8: Render Latency
-            StatRow("Render Latency", "%.2f ms".format(stats.renderDurationMs))
+            StatRow(stringResource(Res.string.video_stats_render_latency), "%.2f ms".format(stats.renderDurationMs))
 
             // Row 9: Color Space
             val colorSpaceText =
@@ -165,29 +192,32 @@ fun VideoStatsForNerdsOverlay(
                         if (stats.colorSpace.isNotBlank()) append(" (${stats.colorSpace})")
                     }
                 } else {
-                    "N/A"
+                    stringResource(Res.string.video_stats_na)
                 }
-            StatRow("Color Space", colorSpaceText)
+            StatRow(stringResource(Res.string.video_stats_color_space), colorSpaceText)
 
             // Row 10: Stream Source
-            StatRow("Stream Source", stats.streamSource.ifBlank { "N/A" })
+            StatRow(
+                stringResource(Res.string.video_stats_stream_source),
+                stats.streamSource.ifBlank { stringResource(Res.string.video_stats_na) },
+            )
 
             // Row 11: Media Stream
             if (stats.mediaSizeBytes > 0L) {
                 val readMb = stats.streamPositionBytes.toDouble() / (1024 * 1024)
                 val totalMb = stats.mediaSizeBytes.toDouble() / (1024 * 1024)
                 val pct = (stats.streamPositionBytes.toDouble() / stats.mediaSizeBytes) * 100.0
-                StatRow("Media Stream", "%.1f / %.1f MB (%.1f%%)".format(readMb, totalMb, pct))
+                StatRow(stringResource(Res.string.video_stats_media_stream), "%.1f / %.1f MB (%.1f%%)".format(readMb, totalMb, pct))
             }
 
             // Row 12: Position / Volume
             val currentPosMs = stats.audioClockMs
             val posStr = "${formatDuration(currentPosMs)} / ${formatDuration(totalDurationMs)}"
             val volumeStr = "${(stats.volume * 100).roundToInt()}%"
-            StatRow("Position / Vol", "$posStr | Vol: $volumeStr")
+            StatRow(stringResource(Res.string.video_stats_position_vol), "$posStr | Vol: $volumeStr")
 
             // Row 13: Date
-            StatRow("Date", currentDateTime)
+            StatRow(stringResource(Res.string.video_stats_date), currentDateTime)
         }
     }
 }

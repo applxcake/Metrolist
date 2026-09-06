@@ -2165,7 +2165,7 @@ class MusicService :
         val remainingMs = if (durationMs > 0) (durationMs - currentPosition).coerceAtLeast(0L) else null
         val endTime = if (isPlaying && remainingMs != null) now + remainingMs else null
 
-        val artistName = song.artists.joinToString { it.name }.ifEmpty { DiscordDefaults.UNKNOWN_ARTIST }
+        val artistName = song.artists.joinToString { it.name }.ifEmpty { getString(R.string.unknown_artist) }
         val songTitle = song.title
 
         val settings = Settings.shared
@@ -2189,6 +2189,7 @@ class MusicService :
                 btn2Enabled = settings.discordButton2Enabled,
                 btn2Label = settings.discordButton2Text,
                 btn2Url = settings.discordButton2Url,
+                unknownAlbum = getString(R.string.discord_unknown_album),
             )
 
         DiscordRpcManager.setActivity(

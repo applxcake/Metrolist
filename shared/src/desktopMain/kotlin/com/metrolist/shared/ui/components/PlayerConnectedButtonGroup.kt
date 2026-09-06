@@ -63,7 +63,22 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.active
 import com.metrolist.shared.generated.resources.cast
+import com.metrolist.shared.generated.resources.close_miniplayer
+import com.metrolist.shared.generated.resources.exit_fullscreen
+import com.metrolist.shared.generated.resources.fullscreen
+import com.metrolist.shared.generated.resources.lyrics
+import com.metrolist.shared.generated.resources.menu_repeat
+import com.metrolist.shared.generated.resources.menu_repeat_all
+import com.metrolist.shared.generated.resources.menu_repeat_one
+import com.metrolist.shared.generated.resources.open_miniplayer
+import com.metrolist.shared.generated.resources.queue
+import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.generated.resources.sleep_timer
+import com.metrolist.shared.generated.resources.subtitles
+import com.metrolist.shared.generated.resources.video_viewer
+import com.metrolist.shared.generated.resources.volume
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MovieIcon
@@ -106,7 +121,6 @@ actual fun PlayerConnectedButtonGroup(
 ) {
     val iconSize = if (compact) 20.dp else 24.dp
     val groupHeight = if (compact) 36.dp else 40.dp
-    val castContentDescription = stringResource(Res.string.cast)
 
     val volumeInteractionSource = remember { MutableInteractionSource() }
     val isHovered by volumeInteractionSource.collectIsHoveredAsState()
@@ -149,36 +163,48 @@ actual fun PlayerConnectedButtonGroup(
 
     val actions =
         listOfNotNull(
-            PlayerControlAction(MetrolistIcons.AutoMirrored.Filled.QueueMusic, "Queue", onQueueClick, isQueueActive),
-            PlayerControlAction(MetrolistIcons.Default.Lyrics, "Lyrics", onLyricsClick, isLyricsActive),
-            onCastClick?.let { PlayerControlAction(MetrolistIcons.Outlined.Cast, castContentDescription, it, isCasting) },
+            PlayerControlAction(
+                MetrolistIcons.AutoMirrored.Filled.QueueMusic,
+                stringResource(Res.string.queue),
+                onQueueClick,
+                isQueueActive,
+            ),
+            PlayerControlAction(MetrolistIcons.Default.Lyrics, stringResource(Res.string.lyrics), onLyricsClick, isLyricsActive),
+            onCastClick?.let { PlayerControlAction(MetrolistIcons.Outlined.Cast, stringResource(Res.string.cast), it, isCasting) },
             onVideoClick?.let {
-                PlayerControlAction(MovieIcon, "Video Viewer", it, isVideoActive)
+                PlayerControlAction(MovieIcon, stringResource(Res.string.video_viewer), it, isVideoActive)
             },
             onSubtitleClick?.let {
-                PlayerControlAction(MetrolistIcons.Default.ClosedCaption, "Subtitles", it, isSubtitleActive)
+                PlayerControlAction(MetrolistIcons.Default.ClosedCaption, stringResource(Res.string.subtitles), it, isSubtitleActive)
             },
             onSleepTimerClick?.let {
                 PlayerControlAction(
                     icon = MetrolistIcons.Outlined.Bedtime,
-                    contentDescription = sleepTimerContentDescription ?: "Sleep Timer",
+                    contentDescription = sleepTimerContentDescription ?: stringResource(Res.string.sleep_timer),
                     onClick = it,
                     checked = isSleepTimerActive,
                     progress = sleepTimerProgress,
                 )
             },
-            onShuffleClick?.let { PlayerControlAction(MetrolistIcons.Outlined.Shuffle, "Shuffle", it, isShuffled) },
+            onShuffleClick?.let {
+                PlayerControlAction(
+                    MetrolistIcons.Outlined.Shuffle,
+                    stringResource(Res.string.shuffle),
+                    it,
+                    isShuffled,
+                )
+            },
             onRepeatClick?.let {
                 PlayerControlAction(
                     icon = if (repeatMode == RepeatMode.ONE) MetrolistIcons.Outlined.RepeatOne else MetrolistIcons.Outlined.Repeat,
-                    contentDescription = "Repeat",
+                    contentDescription = stringResource(Res.string.menu_repeat),
                     onClick = it,
                     checked = repeatMode != RepeatMode.OFF,
                     trailingText =
                         if (repeatMode == RepeatMode.ONE) {
-                            "One"
+                            stringResource(Res.string.menu_repeat_one)
                         } else if (repeatMode == RepeatMode.ALL) {
-                            "All"
+                            stringResource(Res.string.menu_repeat_all)
                         } else {
                             null
                         },
@@ -187,7 +213,7 @@ actual fun PlayerConnectedButtonGroup(
             onMiniplayerClick?.let {
                 PlayerControlAction(
                     PictureInPictureIcon,
-                    if (showMiniplayer) "Close Miniplayer" else "Open Miniplayer",
+                    if (showMiniplayer) stringResource(Res.string.close_miniplayer) else stringResource(Res.string.open_miniplayer),
                     it,
                     showMiniplayer,
                 )
@@ -195,7 +221,7 @@ actual fun PlayerConnectedButtonGroup(
             onFullscreenClick?.let {
                 PlayerControlAction(
                     if (isFullscreen) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
-                    if (isFullscreen) "Exit Fullscreen" else "Fullscreen",
+                    if (isFullscreen) stringResource(Res.string.exit_fullscreen) else stringResource(Res.string.fullscreen),
                     it,
                     isFullscreen,
                 )
@@ -245,7 +271,7 @@ actual fun PlayerConnectedButtonGroup(
                     ) {
                         Icon(
                             volumeIcon,
-                            contentDescription = "Volume",
+                            contentDescription = stringResource(Res.string.volume),
                             modifier = Modifier.size(iconSize),
                         )
                     }
@@ -324,7 +350,7 @@ actual fun PlayerConnectedButtonGroup(
                     },
                     text = {
                         Text(
-                            "Volume",
+                            stringResource(Res.string.volume),
                             color = if (isVolumeOn) activeColor else defaultColor,
                             fontWeight =
                                 if (isVolumeOn) {
@@ -441,7 +467,7 @@ actual fun PlayerConnectedButtonGroup(
                                         if (isChecked) {
                                             Icon(
                                                 MetrolistIcons.Default.Check,
-                                                contentDescription = "Active",
+                                                contentDescription = stringResource(Res.string.active),
                                                 tint = activeColor,
                                                 modifier = Modifier.size(18.dp),
                                             )

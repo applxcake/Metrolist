@@ -7,10 +7,10 @@ import kotlinx.atomicfu.locks.synchronized
  * Estimates real-time network throughput (in bits per second) using an Exponential Moving Average (EMA).
  */
 object PlaybackBandwidthMeter : SynchronizedObject() {
-    private const val DEFAULT_BROADBAND_BPS = 20_000_000L // 20 Mbps default initial estimate on broadband
-    private const val DEFAULT_CELLULAR_BPS = 3_000_000L // 3 Mbps default initial estimate
+    private const val DEFAULT_BROADBAND_BPS = 20 * 1_000_000L // 20 Mbps default initial estimate on broadband
+    private const val DEFAULT_CELLULAR_BPS = 3 * 1_000_000L // 3 Mbps default initial estimate
     private const val MIN_SAMPLE_DURATION_MS = 20L
-    private const val MIN_SAMPLE_BYTES = 8_192L // 8 KB
+    private const val MIN_SAMPLE_BYTES = 8 * 1024L // 8 KB
 
     // EMA weight factor (0.25 = fast adaptation while smoothing momentary network spikes)
     private const val ALPHA = 0.25

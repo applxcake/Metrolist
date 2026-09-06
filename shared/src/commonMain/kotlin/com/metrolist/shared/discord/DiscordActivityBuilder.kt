@@ -22,6 +22,7 @@ object DiscordActivityBuilder {
         btn2Enabled: Boolean = true,
         btn2Label: String = DiscordDefaults.BUTTON2_LABEL,
         btn2Url: String = DiscordDefaults.BUTTON2_URL,
+        unknownAlbum: String = "",
     ): DiscordActivity {
         val state: String
         val details: String?
@@ -43,6 +44,7 @@ object DiscordActivityBuilder {
                     song.id,
                     artistId,
                     albumId,
+                    unknownAlbum,
                 )
             details =
                 DiscordTemplateRenderer.render(
@@ -53,6 +55,7 @@ object DiscordActivityBuilder {
                     song.id,
                     artistId,
                     albumId,
+                    unknownAlbum,
                 )
             renderedBtn1Label =
                 if (btn1Enabled) {
@@ -64,6 +67,7 @@ object DiscordActivityBuilder {
                         song.id,
                         artistId,
                         albumId,
+                        unknownAlbum,
                     )
                 } else {
                     null
@@ -78,6 +82,7 @@ object DiscordActivityBuilder {
                         song.id,
                         artistId,
                         albumId,
+                        unknownAlbum,
                     )
                 } else {
                     null
@@ -92,6 +97,7 @@ object DiscordActivityBuilder {
                         song.id,
                         artistId,
                         albumId,
+                        unknownAlbum,
                     )
                 } else {
                     null
@@ -106,6 +112,7 @@ object DiscordActivityBuilder {
                         song.id,
                         artistId,
                         albumId,
+                        unknownAlbum,
                     )
                 } else {
                     null
@@ -129,6 +136,7 @@ object DiscordActivityBuilder {
                     song.id,
                     artistId,
                     albumId,
+                    unknownAlbum,
                 )
             } else {
                 activityName?.takeIf { it.isNotEmpty() } ?: songTitle

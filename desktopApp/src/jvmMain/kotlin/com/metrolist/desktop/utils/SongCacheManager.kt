@@ -10,6 +10,7 @@ import com.metrolist.shared.generated.resources.cache_cached
 import com.metrolist.shared.generated.resources.cache_downloading
 import com.metrolist.shared.generated.resources.cache_fetching_stream
 import com.metrolist.shared.generated.resources.error_with_message
+import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
@@ -331,6 +332,7 @@ object SongCacheManager {
                                     null
                                 }
                             }
+                        val unknownArtistLabel = getString(Res.string.unknown_artist)
                         synchronized(indexLock) {
                             if (jobs[targetSong.id] !== coroutineContext[Job]) throw CancellationException("Cache entry removed")
                             mutateIndex { entries ->
@@ -339,7 +341,7 @@ object SongCacheManager {
                                     CachedSongEntry(
                                         targetSong.id,
                                         targetSong.title,
-                                        targetSong.artists.firstOrNull()?.name ?: "Unknown",
+                                        targetSong.artists.firstOrNull()?.name ?: unknownArtistLabel,
                                         audio.absolutePath,
                                         thumbnail?.absolutePath,
                                         audio.length(),

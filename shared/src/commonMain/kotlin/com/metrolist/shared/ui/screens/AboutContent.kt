@@ -110,23 +110,9 @@ private data class GitHubContributorEntry(
 
 private val githubJson = Json { ignoreUnknownKeys = true }
 
-/** Baseline contribution counts compiled from legacy Metrolist repository and local repository history.
- * Used immediately on screen load and as fallback when offline or for private repos. */
-val baselineContributionCounts: Map<String, Int> =
-    mapOf(
-        "mostafaalagamy" to 1069, // 1048 legacy + 21 KMP
-        "nyxiereal" to 545, // 193 legacy + 352 KMP
-        "kairosci" to 300, // 79 legacy + 221 KMP
-        "l6t9" to 292, // 292 KMP
-        "ibratabian17" to 217, // 217 KMP
-        "omaawr" to 127, // 127 KMP
-        "isotjs" to 122, // 122 KMP
-        "adrielggmotion" to 154, // 65 legacy + 89 KMP
-        "applxcake" to 58, // 58 KMP
-        "alexxbytes" to 30, // 30 KMP
-        "tryflle" to 10, // 10 KMP
-        "showtc" to 2, // 2 KMP
-    )
+/** Baseline contribution counts compiled from repository history.
+ * Populated dynamically from remote repositories via [fetchGitHubContributionCounts]. */
+val baselineContributionCounts: Map<String, Int> = emptyMap()
 
 /** Fetches the contribution counts for a single GitHub repository.
  * Returns a map of lowercase login to contribution count. */

@@ -9,6 +9,8 @@ import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.favorites
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
@@ -25,6 +27,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.getString
 import kotlin.time.Clock
 
 class PlaylistImportManager(
@@ -113,7 +116,12 @@ class PlaylistImportManager(
                 SongLikeState.addLikes(uniqueSongs)
                 return Result.success(
                     ImportResult(
-                        playlist = PlaylistEntity(id = "favorites", name = name.ifBlank { "Favorites" }, isLocal = true),
+                        playlist =
+                            PlaylistEntity(
+                                id = "favorites",
+                                name = name.ifBlank { getString(Res.string.favorites) },
+                                isLocal = true,
+                            ),
                         importedSongCount = importedSongCount,
                     ),
                 )

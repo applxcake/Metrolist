@@ -53,22 +53,22 @@ object PlayerColorExtractor {
                     val bestColor = Color(bestSwatch.rgb)
                     // Ensure the color is suitable for use
                     if (isColorVibrant(bestColor)) {
-                        enhanceColorVividness(bestColor, 1.3f)
+                        enhanceColorVividness(bestColor, Config.VIBRANT_SATURATION_FACTOR)
                     } else {
                         // If not vibrant, use dominant color with slight enhancement
-                        enhanceColorVividness(fallbackDominant, 1.1f)
+                        enhanceColorVividness(fallbackDominant, Config.FALLBACK_SATURATION_FACTOR)
                     }
                 } else {
-                    enhanceColorVividness(fallbackDominant, 1.1f)
+                    enhanceColorVividness(fallbackDominant, Config.FALLBACK_SATURATION_FACTOR)
                 }
 
             // Create sophisticated gradient with 3 color points
             listOf(
                 primaryColor, // Start: primary vibrant color
                 primaryColor.copy(
-                    red = (primaryColor.red * 0.6f).coerceAtLeast(0f),
-                    green = (primaryColor.green * 0.6f).coerceAtLeast(0f),
-                    blue = (primaryColor.blue * 0.6f).coerceAtLeast(0f),
+                    red = (primaryColor.red * Config.DARKER_VARIANT_FACTOR).coerceAtLeast(0f),
+                    green = (primaryColor.green * Config.DARKER_VARIANT_FACTOR).coerceAtLeast(0f),
+                    blue = (primaryColor.blue * Config.DARKER_VARIANT_FACTOR).coerceAtLeast(0f),
                 ), // Middle: darker version of primary color
                 Color.Black, // End: black
             )
@@ -89,7 +89,9 @@ object PlayerColorExtractor {
 
         // Color is vibrant if it has sufficient saturation and appropriate brightness
         // Avoid colors that are too dark or too bright
-        return saturation > 0.25f && brightness > 0.2f && brightness < 0.9f
+        return saturation > Config.VIBRANT_SATURATION_THRESHOLD &&
+            brightness > Config.VIBRANT_BRIGHTNESS_MIN &&
+            brightness < Config.VIBRANT_BRIGHTNESS_MAX
     }
 
     /**
@@ -101,7 +103,7 @@ object PlayerColorExtractor {
      */
     private fun enhanceColorVividness(
         color: Color,
-        saturationFactor: Float = 1.4f,
+        saturationFactor: Float = Config.DEFAULT_SATURATION_FACTOR,
     ): Color {
         val argb = color.toArgb()
         val hsv = FloatArray(3)
@@ -110,7 +112,7 @@ object PlayerColorExtractor {
         // Increase saturation for more vivid colors
         hsv[1] = (hsv[1] * saturationFactor).coerceAtMost(1.0f)
         // Adjust brightness for better visibility
-        hsv[2] = (hsv[2] * 0.9f).coerceIn(0.4f, 0.85f)
+        hsv[2] = (hsv[2] * Config.BRIGHTNESS_MULTIPLIER).coerceIn(Config.BRIGHTNESS_MIN, Config.BRIGHTNESS_MAX)
 
         return Color(android.graphics.Color.HSVToColor(hsv))
     }
@@ -132,8 +134,13 @@ object PlayerColorExtractor {
         val brightness = hsv[2]
 
         // Give higher priority to dominance (population) while considering vibrancy
-        val populationWeight = population * 2f // Double dominance weight
-        val vibrancyBonus = if (saturation > 0.3f && brightness > 0.3f) 1.5f else 1f
+        val populationWeight = population * Config.POPULATION_WEIGHT_MULTIPLIER
+        val vibrancyBonus =
+            if (saturation > Config.VIBRANCY_THRESHOLD_SATURATION && brightness > Config.VIBRANCY_THRESHOLD_BRIGHTNESS) {
+                Config.VIBRANCY_BONUS
+            } else {
+                1f
+            }
 
         return populationWeight * vibrancyBonus * (saturation + brightness) / 2f
     }

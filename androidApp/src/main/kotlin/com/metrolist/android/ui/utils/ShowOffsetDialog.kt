@@ -141,7 +141,7 @@ fun ShowOffsetDialog(
             Spacer(modifier = Modifier.width(8.dp))
 
             Text(
-                text = "ms",
+                text = stringResource(R.string.ms_unit),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.Medium,
@@ -222,12 +222,12 @@ fun ShowOffsetDialog(
                     .padding(horizontal = 48.dp),
         ) {
             Text(
-                text = "-3000ms",
+                text = stringResource(R.string.offset_ms, -3000),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = "+3000ms",
+                text = stringResource(R.string.offset_ms, 3000),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

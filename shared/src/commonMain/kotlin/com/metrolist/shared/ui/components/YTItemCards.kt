@@ -51,13 +51,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.album_type
 import com.metrolist.shared.generated.resources.artist
+import com.metrolist.shared.generated.resources.artist_type
 import com.metrolist.shared.generated.resources.browse
 import com.metrolist.shared.generated.resources.episode
 import com.metrolist.shared.generated.resources.monthly_audience_short
 import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.generated.resources.music_video_type
 import com.metrolist.shared.generated.resources.playlist
 import com.metrolist.shared.generated.resources.podcast
+import com.metrolist.shared.generated.resources.song_type
+import com.metrolist.shared.generated.resources.video_type
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
@@ -442,9 +447,9 @@ fun YTGridItem(
                             } else {
                                 val type =
                                     when {
-                                        item.isOfficialMusicVideo -> "Music Video"
-                                        item.isVideoSong -> "Video"
-                                        else -> "Song"
+                                        item.isOfficialMusicVideo -> stringResource(Res.string.music_video_type)
+                                        item.isVideoSong -> stringResource(Res.string.video_type)
+                                        else -> stringResource(Res.string.song_type)
                                     }
                                 Text(
                                     text = type,
@@ -486,7 +491,7 @@ fun YTGridItem(
                         }
                     } else if (item is AlbumItem) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            val type = item.type ?: "Album"
+                            val type = item.type ?: stringResource(Res.string.album_type)
                             Text(
                                 text = "$type • ",
                                 style = subtitleStyle,
@@ -646,7 +651,7 @@ fun YTListItem(
                         }
                     } else if (item is AlbumItem) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            val type = item.type ?: "Album"
+                            val type = item.type ?: stringResource(Res.string.album_type)
                             Text(
                                 text = "$type • ",
                                 style = subtitleStyle,
@@ -679,7 +684,7 @@ fun YTListItem(
                             is ArtistItem -> {
                                 monthlyAudienceText(item.monthlyListeners, stringResource(Res.string.monthly_audience_short))
                                     ?: item.subscribers
-                                    ?: "Artist"
+                                    ?: stringResource(Res.string.artist_type)
                             }
 
                             is PlaylistItem -> {

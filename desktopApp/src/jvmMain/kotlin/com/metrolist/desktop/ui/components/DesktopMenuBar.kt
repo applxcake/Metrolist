@@ -111,6 +111,7 @@ import com.metrolist.shared.generated.resources.menu_window
 import com.metrolist.shared.generated.resources.menu_zoom
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.settings
+import com.metrolist.shared.generated.resources.user
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.LyricsIcon
@@ -631,7 +632,7 @@ fun FrameWindowScope.DesktopMenuBar(
             if (AuthState.isSignedIn) {
                 val accountDisplayName =
                     Settings.shared.accountName.ifBlank {
-                        Settings.shared.accountEmail.ifBlank { "User" }
+                        Settings.shared.accountEmail.ifBlank { stringResource(Res.string.user) }
                     }
                 val accountSubtitle =
                     Settings.shared.accountChannelHandle.ifBlank {

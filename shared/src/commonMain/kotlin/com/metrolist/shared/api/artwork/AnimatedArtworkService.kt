@@ -994,7 +994,13 @@ class AnimatedArtworkService(
                         parameter("include[music-videos]", "artists")
                         parameter("include[playlists]", "curator")
                         parameter("include[songs]", "artists,composers,albums")
-                        parameter("l", "en-GB")
+                        val resolvedLang =
+                            Settings.shared.lastResolvedContentLanguage
+                                .lowercase()
+                                .takeIf(String::isNotBlank)
+                        if (resolvedLang != null) {
+                            parameter("l", resolvedLang)
+                        }
                         parameter("meta[albums:tracks]", "popularity")
                         parameter("platform", "web")
                         parameter(

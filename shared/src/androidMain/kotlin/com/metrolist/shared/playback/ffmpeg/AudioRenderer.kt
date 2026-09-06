@@ -33,7 +33,8 @@ actual class AudioRenderer actual constructor(
                 .build()
 
         val minBufferSize = AudioTrack.getMinBufferSize(sampleRate, channelConfig, AudioFormat.ENCODING_PCM_16BIT)
-        val bufferSize = maxOf(minBufferSize, (0.15 * sampleRate * channelCount * 2).toInt()) // 150ms buffer
+        val targetBufferSize = (0.15 * sampleRate * channelCount * Short.SIZE_BYTES).toInt() // 150ms buffer
+        val bufferSize = maxOf(minBufferSize, targetBufferSize)
 
         audioTrack =
             AudioTrack

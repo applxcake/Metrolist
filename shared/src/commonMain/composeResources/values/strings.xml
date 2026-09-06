@@ -2740,4 +2740,38 @@
     <string name="import_error_no_tracks_to_import">No tracks to import</string>
     <string name="import_error_no_library_matches">Could not match any tracks to the music library</string>
     <string name="import_error_generic">Import failed</string>
+
+    <!-- Player control button labels -->
+    <string name="video_viewer">Video Viewer</string>
+    <string name="subtitles">Subtitles</string>
+    <string name="open_miniplayer">Open miniplayer</string>
+    <string name="active">Active</string>
+
+    <!-- Video stats for nerds labels -->
+    <string name="video_stats_video_id_cpn">Video ID / CPN</string>
+    <string name="video_stats_na">N/A</string>
+    <string name="video_stats_close">[x]</string>
+    <string name="video_stats_mv_source">MV Source</string>
+    <string name="video_stats_video_codec">Video Codec</string>
+    <string name="video_stats_container_format">Container Format</string>
+    <string name="video_stats_resolution">Resolution</string>
+    <string name="video_stats_current_fps">Current FPS</string>
+    <string name="video_stats_dropped_frames">Dropped Frames</string>
+    <string name="video_stats_av_sync">A/V Sync (Drift)</string>
+    <string name="video_stats_render_latency">Render Latency</string>
+    <string name="video_stats_color_space">Color Space</string>
+    <string name="video_stats_stream_source">Stream Source</string>
+    <string name="video_stats_media_stream">Media Stream</string>
+    <string name="video_stats_position_vol">Position / Vol</string>
+    <string name="video_stats_date">Date</string>
+
+    <!-- Album / item type fallbacks -->
+    <string name="album_type">Album</string>
+    <string name="music_video_type">Music Video</string>
+    <string name="video_type">Video</string>
+    <string name="artist_type">Artist</string>
+    <string name="playlist_type">Playlist</string>
+    <string name="favorites">Favorites</string>
+    <string name="user">User</string>
+    <string name="ms_unit">ms</string>
 </resources>

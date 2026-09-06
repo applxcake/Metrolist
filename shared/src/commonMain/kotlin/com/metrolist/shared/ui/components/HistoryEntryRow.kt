@@ -29,6 +29,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.delete
+import com.metrolist.shared.generated.resources.edit
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -49,8 +51,8 @@ fun HistoryEntryRow(
     onEdit: (() -> Unit)? = null,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
-    editText: String = "Edit",
-    deleteText: String = "Delete",
+    editText: String = stringResource(Res.string.edit),
+    deleteText: String = stringResource(Res.string.delete),
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 

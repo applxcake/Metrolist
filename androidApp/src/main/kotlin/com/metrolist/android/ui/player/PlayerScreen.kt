@@ -516,11 +516,7 @@ fun PlayerScreen(
                 lastFetchedSongId = currentSong.id
                 lastWasSubtitleActive = uiState.isSubtitleActive
                 viewModel.loadLyrics(
-                    songId = currentSong.id,
-                    title = currentSong.title,
-                    artist = currentSong.artists.firstOrNull()?.name ?: "Unknown",
-                    duration = currentSong.duration,
-                    album = currentSong.album,
+                    song = currentSong,
                     providerOrder = providerOrder,
                     enabledProviders = enabledProviders,
                     prioritizeSubtitles = uiState.isSubtitleActive,
@@ -1771,13 +1767,7 @@ fun PlayerScreen(
                     onManualAiTranslationChange = { enabled ->
                         currentSong?.let { song ->
                             viewModel.loadLyrics(
-                                songId = song.id,
-                                title = song.title,
-                                artist = song.artists.firstOrNull()?.name ?: "Unknown",
-                                duration = song.duration,
-                                album = song.album,
-                                providerOrder = Settings.shared.lyricsProviderOrder,
-                                enabledProviders = Settings.shared.lyricsEnabledProviders,
+                                song = song,
                                 forceAiTranslation = enabled,
                             )
                         }
@@ -1787,11 +1777,9 @@ fun PlayerScreen(
                             viewModel.loadLyrics(
                                 songId = song.id,
                                 title = customTitle?.takeIf { it.isNotBlank() } ?: song.title,
-                                artist = customArtist?.takeIf { it.isNotBlank() } ?: (song.artists.firstOrNull()?.name ?: "Unknown"),
+                                artist = customArtist?.takeIf { it.isNotBlank() } ?: song.artists.joinToString { it.name },
                                 duration = song.duration,
                                 album = song.album,
-                                providerOrder = Settings.shared.lyricsProviderOrder,
-                                enabledProviders = Settings.shared.lyricsEnabledProviders,
                                 skipCache = true,
                                 forceAiTranslation = uiState.manualAiTranslationEnabled,
                             )
@@ -1802,11 +1790,9 @@ fun PlayerScreen(
                             viewModel.loadLyricsProviderResults(
                                 songId = song.id,
                                 title = customTitle?.takeIf { it.isNotBlank() } ?: song.title,
-                                artist = customArtist?.takeIf { it.isNotBlank() } ?: (song.artists.firstOrNull()?.name ?: "Unknown"),
+                                artist = customArtist?.takeIf { it.isNotBlank() } ?: song.artists.joinToString { it.name },
                                 duration = song.duration,
                                 album = song.album,
-                                providerOrder = Settings.shared.lyricsProviderOrder,
-                                enabledProviders = Settings.shared.lyricsEnabledProviders,
                             )
                         }
                     },
@@ -1836,13 +1822,7 @@ fun PlayerScreen(
                     onNewAiTranslation = {
                         currentSong?.let { song ->
                             viewModel.loadLyrics(
-                                songId = song.id,
-                                title = song.title,
-                                artist = song.artists.firstOrNull()?.name ?: "Unknown",
-                                duration = song.duration,
-                                album = song.album,
-                                providerOrder = Settings.shared.lyricsProviderOrder,
-                                enabledProviders = Settings.shared.lyricsEnabledProviders,
+                                song = song,
                                 skipCache = true,
                                 forceAiTranslation = true,
                             )

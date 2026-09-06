@@ -278,12 +278,20 @@ private fun buildIntegrationsRegistry(
             host.playback?.let { playback ->
                 custom("discordPreview", stringResource(Res.string.discord_rich_presence)) {
                     DiscordPresencePreview(
-                        activity = buildDiscordActivity(playback, settings),
+                        activity =
+                            buildDiscordActivity(
+                                playback,
+                                settings,
+                                unknownArtist = stringResource(Res.string.unknown_artist),
+                                unknownAlbum = stringResource(Res.string.discord_unknown_album),
+                            ),
                         playback = playback,
                         onOpenUrl = host.onOpenUrl,
                     )
                 }
             }
+            val unknownArtist = stringResource(Res.string.unknown_artist)
+            val unknownAlbum = stringResource(Res.string.discord_unknown_album)
             action(
                 id = "refreshPresence",
                 title = stringResource(Res.string.discord_refresh_rpc),
@@ -296,7 +304,12 @@ private fun buildIntegrationsRegistry(
                         DiscordRpcManager.RefreshResult.NotReady
                     } else {
                         DiscordRpcManager.refreshPresence(
-                            buildDiscordActivity(playback, settings),
+                            buildDiscordActivity(
+                                playback,
+                                settings,
+                                unknownArtist = unknownArtist,
+                                unknownAlbum = unknownAlbum,
+                            ),
                             playback.song.id,
                             playback.isPlaying,
                         )
@@ -570,9 +583,11 @@ private fun buildIntegrationsRegistry(
 private fun buildDiscordActivity(
     playback: IntegrationPlaybackState,
     settings: Settings,
+    unknownArtist: String = "",
+    unknownAlbum: String = "",
 ): DiscordActivity {
     val song = playback.song
-    val artist = song.artists.joinToString { it.name }.ifBlank { DiscordDefaults.UNKNOWN_ARTIST }
+    val artist = song.artists.joinToString { it.name }.ifBlank { unknownArtist }
     val duration = playback.durationMs.takeIf { it > 0 } ?: song.duration?.times(1000L).orEmptyDuration()
     val now = MetrolistClock.nowMs()
     return DiscordActivityBuilder.build(
