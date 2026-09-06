@@ -60,16 +60,13 @@ object LyricsState {
 
     private val defaultLyricsOrder = LyricsProvider.userConfigurable
 
-    var lyricsProviderOrder by mutableStateOf(
-        LyricsProvider.parseUserOrderFromStoredCsv(Settings.shared.lyricsProviderOrder).takeIf { it.isNotEmpty() }
-            ?: defaultLyricsOrder,
-    )
-        private set
+    val lyricsProviderOrder: List<LyricsProvider>
+        get() =
+            LyricsProvider.parseUserOrderFromStoredCsv(Settings.shared.lyricsProviderOrder).takeIf { it.isNotEmpty() }
+                ?: defaultLyricsOrder
 
-    var lyricsEnabledProviders by mutableStateOf(
-        LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders),
-    )
-        private set
+    val lyricsEnabledProviders: Set<LyricsProvider>
+        get() = LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders)
 
     private suspend fun resolveMusicVideoIdAndPositionMap(song: SongItem): Pair<String?, CounterpartPositionMap?> {
         val currentMvId = PlayerState.mvVideoId
@@ -449,7 +446,6 @@ object LyricsState {
     }
 
     fun updateLyricsProviderOrder(order: List<LyricsProvider>) {
-        lyricsProviderOrder = order
         Settings.shared.lyricsProviderOrder = order.joinToString(",") { it.name }
         if (UiState.showLyricsDrawer) PlayerState.currentTrack?.let(::fetchLyrics)
     }
@@ -459,15 +455,25 @@ object LyricsState {
         enabled: Boolean,
     ) {
         if (provider !in LyricsProvider.userConfigurable) return
-        lyricsEnabledProviders = if (enabled) lyricsEnabledProviders + provider else lyricsEnabledProviders - provider
-        Settings.shared.lyricsEnabledProviders = lyricsEnabledProviders.joinToString(",") { it.name }
+        val current = lyricsEnabledProviders
+        val updated = if (enabled) current + provider else current - provider
+        Settings.shared.lyricsEnabledProviders =
+            if (updated.isEmpty()) {
+                "NONE"
+            } else {
+                lyricsProviderOrder.filter { it in updated }.joinToString(",") { it.name }
+            }
         if (UiState.showLyricsDrawer) PlayerState.currentTrack?.let(::fetchLyrics)
     }
 
     fun updateLyricsEnabledProviders(providers: List<LyricsProvider>) {
-        lyricsEnabledProviders =
-            providers.filter { it in LyricsProvider.userConfigurable }.toSet()
-        Settings.shared.lyricsEnabledProviders = lyricsEnabledProviders.joinToString(",") { it.name }
+        val filtered = providers.filter { it in LyricsProvider.userConfigurable }.toSet()
+        Settings.shared.lyricsEnabledProviders =
+            if (filtered.isEmpty()) {
+                "NONE"
+            } else {
+                lyricsProviderOrder.filter { it in filtered }.joinToString(",") { it.name }
+            }
         if (UiState.showLyricsDrawer) PlayerState.currentTrack?.let(::fetchLyrics)
     }
 

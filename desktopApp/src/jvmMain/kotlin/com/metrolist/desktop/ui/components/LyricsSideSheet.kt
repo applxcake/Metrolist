@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -59,6 +60,7 @@ import com.metrolist.shared.generated.resources.lyrics_auto_scroll_btn
 import com.metrolist.shared.generated.resources.lyrics_menu
 import com.metrolist.shared.generated.resources.lyrics_provided_by
 import com.metrolist.shared.generated.resources.no_lyrics_for_this_track
+import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.repository.isLocalLyricsProvider
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
@@ -196,6 +198,26 @@ fun LyricsDrawer(
 
                     Box(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
                         val currentSongId = PlayerState.currentTrack?.id
+                        LaunchedEffect(
+                            currentSongId,
+                            drawerOpen,
+                            Settings.shared.lyricsProviderOrder,
+                            Settings.shared.lyricsEnabledProviders,
+                        ) {
+                            if (drawerOpen && currentSongId != null) {
+                                PlayerState.currentTrack?.let { track ->
+                                    val currentProvider =
+                                        LyricsState.currentLyricsProvider?.let {
+                                            LyricsProvider.parseTokenFromSettings(it)
+                                        }
+                                    val isCurrentProviderDisabled =
+                                        currentProvider != null && currentProvider !in LyricsState.lyricsEnabledProviders
+                                    if (LyricsState.currentLyrics == null || isCurrentProviderDisabled) {
+                                        LyricsState.fetchLyrics(track, skipCache = isCurrentProviderDisabled)
+                                    }
+                                }
+                            }
+                        }
                         val isMatchingTrack = currentSongId != null && currentSongId == LyricsState.currentLyricsSongId
                         val lyricsRaw = if (isMatchingTrack) LyricsState.currentLyrics ?: "" else ""
                         val playerPos by PlayerState.playbackPosition.collectAsState(0L)

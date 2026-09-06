@@ -21,7 +21,10 @@ interface YouTubeLyricsApi {
 
     suspend fun browse(browseId: String): JsonObject
 
-    suspend fun browse(client: YouTubeClient, browseId: String): JsonObject = browse(browseId)
+    suspend fun browse(
+        client: YouTubeClient,
+        browseId: String,
+    ): JsonObject = browse(browseId)
 
     suspend fun player(videoId: String): JsonObject
 

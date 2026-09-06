@@ -1956,8 +1956,6 @@ fun rememberMetrolistSettingsRegistry(
     }
 
     if (SettingsPageId.LYRICS_SOURCES in host.availablePages) {
-        val providerOrder = LyricsProvider.parseUserOrderFromStoredCsv(settings.lyricsProviderOrder)
-        val enabledProviders = LyricsProvider.parseEnabledFromStoredCsv(settings.lyricsEnabledProviders)
         builder.page(
             id = SettingsPageId.LYRICS_SOURCES,
             title = stringResource(Res.string.lyrics_source_preference),
@@ -1974,18 +1972,7 @@ fun rememberMetrolistSettingsRegistry(
                     id = "providerOrder",
                     title = stringResource(Res.string.lyrics_source_preference),
                 ) {
-                    LyricsProviderOrderSetting(
-                        providers = providerOrder,
-                        enabledProviders = enabledProviders,
-                        onMove = { from, to ->
-                            val updated = providerOrder.toMutableList().apply { add(to, removeAt(from)) }
-                            settings.lyricsProviderOrder = LyricsProviderRegistry.serializeProviderOrder(updated.map(LyricsProvider::name))
-                        },
-                        onEnabledChange = { provider, enabled ->
-                            val updated = if (enabled) enabledProviders + provider else enabledProviders - provider
-                            settings.lyricsEnabledProviders = providerOrder.filter { it in updated }.joinToString(",") { it.name }
-                        },
-                    )
+                    LyricsProviderOrderSetting()
                 }
             }
         }
@@ -3390,14 +3377,13 @@ private fun highlightSearchMatches(
 }
 
 @Composable
-private fun LyricsProviderOrderSetting(
-    providers: List<LyricsProvider>,
-    enabledProviders: Set<LyricsProvider>,
-    onMove: (Int, Int) -> Unit,
-    onEnabledChange: (LyricsProvider, Boolean) -> Unit,
-) {
+private fun LyricsProviderOrderSetting() {
+    val settings = Settings.shared
+    val providerOrder = LyricsProvider.parseUserOrderFromStoredCsv(settings.lyricsProviderOrder)
+    val enabledProviders = LyricsProvider.parseEnabledFromStoredCsv(settings.lyricsEnabledProviders)
+
     Column(modifier = Modifier.fillMaxWidth()) {
-        providers.forEachIndexed { index, provider ->
+        providerOrder.forEachIndexed { index, provider ->
             Row(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -3410,18 +3396,38 @@ private fun LyricsProviderOrderSetting(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = { onMove(index, index - 1) }, enabled = index > 0) {
+                IconButton(
+                    onClick = {
+                        val updated = providerOrder.toMutableList().apply { add(index - 1, removeAt(index)) }
+                        settings.lyricsProviderOrder = LyricsProviderRegistry.serializeProviderOrder(updated.map(LyricsProvider::name))
+                    },
+                    enabled = index > 0,
+                ) {
                     Icon(MetrolistIcons.Outlined.KeyboardArrowUp, stringResource(Res.string.move_up))
                 }
-                IconButton(onClick = { onMove(index, index + 1) }, enabled = index < providers.lastIndex) {
+                IconButton(
+                    onClick = {
+                        val updated = providerOrder.toMutableList().apply { add(index + 1, removeAt(index)) }
+                        settings.lyricsProviderOrder = LyricsProviderRegistry.serializeProviderOrder(updated.map(LyricsProvider::name))
+                    },
+                    enabled = index < providerOrder.lastIndex,
+                ) {
                     Icon(MetrolistIcons.Outlined.KeyboardArrowDown, stringResource(Res.string.move_down))
                 }
                 ExpressiveSwitch(
                     checked = provider in enabledProviders,
-                    onCheckedChange = { onEnabledChange(provider, it) },
+                    onCheckedChange = { enabled ->
+                        val updated = if (enabled) enabledProviders + provider else enabledProviders - provider
+                        settings.lyricsEnabledProviders =
+                            if (updated.isEmpty()) {
+                                "NONE"
+                            } else {
+                                providerOrder.filter { it in updated }.joinToString(",") { it.name }
+                            }
+                    },
                 )
             }
-            if (index < providers.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            if (index < providerOrder.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         }
     }
 }

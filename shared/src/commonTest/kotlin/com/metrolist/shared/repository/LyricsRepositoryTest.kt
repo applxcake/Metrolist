@@ -344,6 +344,34 @@ class LyricsRepositoryTest {
         assertEquals("a", line.romanizedWords?.get(0)?.text)
         assertEquals("i", line.romanizedWords?.get(1)?.text)
     }
+
+    @Test
+    fun parseEnabledFromStoredCsvHandlesNoneAndSubsets() {
+        assertEquals(LyricsProvider.userConfigurable.toSet(), LyricsProvider.parseEnabledFromStoredCsv(""))
+        assertEquals(LyricsProvider.userConfigurable.toSet(), LyricsProvider.parseEnabledFromStoredCsv("   "))
+        assertEquals(emptySet(), LyricsProvider.parseEnabledFromStoredCsv("NONE"))
+        assertEquals(emptySet(), LyricsProvider.parseEnabledFromStoredCsv("none"))
+
+        val partial = LyricsProvider.parseEnabledFromStoredCsv("LRCLIB,KUGOU")
+        assertEquals(setOf(LyricsProvider.LRCLIB, LyricsProvider.KUGOU), partial)
+
+        val preferred =
+            LyricsProvider.preferredProvidersForFetch(
+                userOrder = listOf(LyricsProvider.BETTERLYRICS, LyricsProvider.LRCLIB, LyricsProvider.KUGOU),
+                enabled = setOf(LyricsProvider.LRCLIB),
+            )
+        assertEquals(
+            listOf(LyricsProvider.LRCLIB) + LyricsProvider.afterUserLyricsFallbacks,
+            preferred,
+        )
+
+        val emptyPreferred =
+            LyricsProvider.preferredProvidersForFetch(
+                userOrder = LyricsProvider.userConfigurable,
+                enabled = emptySet(),
+            )
+        assertEquals(LyricsProvider.afterUserLyricsFallbacks, emptyPreferred)
+    }
 }
 
 private class FakeLyricsFetcher(

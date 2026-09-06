@@ -126,13 +126,17 @@ class YouTubeLyricsProvider(
                     if (found != null) return found
                 }
             }
+
             is JsonArray -> {
                 for (child in element) {
                     val found = findBrowseId(child)
                     if (found != null) return found
                 }
             }
-            else -> Unit
+
+            else -> {
+                Unit
+            }
         }
         return null
     }
@@ -153,8 +157,18 @@ class YouTubeLyricsProvider(
                     val obj = (element as? JsonObject) ?: continue
                     val text = obj["lyricLine"]?.jsonPrimitive?.contentOrNull ?: continue
                     val cueRange = obj["cueRange"]?.jsonObject
-                    val startMs = cueRange?.get("startTimeMilliseconds")?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L
-                    val endMs = cueRange?.get("endTimeMilliseconds")?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L
+                    val startMs =
+                        cueRange
+                            ?.get("startTimeMilliseconds")
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                            ?.toLongOrNull() ?: 0L
+                    val endMs =
+                        cueRange
+                            ?.get("endTimeMilliseconds")
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                            ?.toLongOrNull() ?: 0L
                     lines.add(TimedLyricLine(text = text, startMs = startMs, endMs = endMs))
                 }
                 if (lines.isNotEmpty()) return lines
@@ -174,18 +188,25 @@ class YouTubeLyricsProvider(
                         if (found != null) return found
                     }
                 }
+
                 is JsonArray -> {
                     for (child in element) {
                         val found = findTimedLyricsArray(child)
                         if (found != null) return found
                     }
                 }
-                else -> Unit
+
+                else -> {
+                    Unit
+                }
             }
             return null
         }
 
-        private fun collectTimedLyricLines(element: JsonElement, result: MutableList<TimedLyricLine>) {
+        private fun collectTimedLyricLines(
+            element: JsonElement,
+            result: MutableList<TimedLyricLine>,
+        ) {
             when (element) {
                 is JsonObject -> {
                     val text = element["lyricLine"]?.jsonPrimitive?.contentOrNull
@@ -199,12 +220,16 @@ class YouTubeLyricsProvider(
                         collectTimedLyricLines(child, result)
                     }
                 }
+
                 is JsonArray -> {
                     for (child in element) {
                         collectTimedLyricLines(child, result)
                     }
                 }
-                else -> Unit
+
+                else -> {
+                    Unit
+                }
             }
         }
 
@@ -234,7 +259,12 @@ class YouTubeLyricsProvider(
             when (element) {
                 is JsonObject -> {
                     val shelf = element["musicDescriptionShelfRenderer"]?.jsonObject
-                    val runs = shelf?.get("description")?.jsonObject?.get("runs")?.jsonArray
+                    val runs =
+                        shelf
+                            ?.get("description")
+                            ?.jsonObject
+                            ?.get("runs")
+                            ?.jsonArray
                     if (runs != null) {
                         val text = runs.joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull ?: "" }
                         if (text.isNotBlank()) return text
@@ -244,16 +274,21 @@ class YouTubeLyricsProvider(
                         if (found != null) return found
                     }
                 }
+
                 is JsonArray -> {
                     for (child in element) {
                         val found = findDescriptionRunsText(child)
                         if (found != null) return found
                     }
                 }
-                else -> Unit
+
+                else -> {
+                    Unit
+                }
             }
             return null
         }
+
         fun extractSongwriters(browseResponse: JsonObject): List<String> {
             val sections = findSections(browseResponse) ?: return emptyList()
             val writers = mutableListOf<String>()

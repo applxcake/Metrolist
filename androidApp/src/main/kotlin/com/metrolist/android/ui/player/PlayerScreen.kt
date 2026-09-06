@@ -184,6 +184,7 @@ import com.metrolist.shared.generated.resources.video
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.repository.isLocalLyricsProvider
@@ -494,9 +495,24 @@ fun PlayerScreen(
     var lastFetchedSongId by remember { mutableStateOf<String?>(null) }
     var lastWasSubtitleActive by remember { mutableStateOf(false) }
 
-    LaunchedEffect(currentSong?.id, uiState.isLyricsVisible, Settings.shared.showLyricsOnPlayer, uiState.isSubtitleActive) {
+    LaunchedEffect(
+        currentSong?.id,
+        uiState.isLyricsVisible,
+        Settings.shared.showLyricsOnPlayer,
+        uiState.isSubtitleActive,
+        Settings.shared.lyricsProviderOrder,
+        Settings.shared.lyricsEnabledProviders,
+    ) {
         if ((uiState.isLyricsVisible || Settings.shared.showLyricsOnPlayer || uiState.isSubtitleActive) && currentSong != null) {
-            if (lastFetchedSongId != currentSong.id || lastWasSubtitleActive != uiState.isSubtitleActive) {
+            val providerOrder = Settings.shared.lyricsProviderOrder
+            val enabledProviders = Settings.shared.lyricsEnabledProviders
+            val currentProvider = uiState.lyricsProvider?.let { LyricsProvider.parseTokenFromSettings(it) }
+            val enabledSet = LyricsProvider.parseEnabledFromStoredCsv(enabledProviders)
+            val isCurrentProviderDisabled = currentProvider != null && currentProvider !in enabledSet
+            if (lastFetchedSongId != currentSong.id ||
+                lastWasSubtitleActive != uiState.isSubtitleActive ||
+                isCurrentProviderDisabled
+            ) {
                 lastFetchedSongId = currentSong.id
                 lastWasSubtitleActive = uiState.isSubtitleActive
                 viewModel.loadLyrics(
@@ -505,9 +521,10 @@ fun PlayerScreen(
                     artist = currentSong.artists.firstOrNull()?.name ?: "Unknown",
                     duration = currentSong.duration,
                     album = currentSong.album,
-                    providerOrder = Settings.shared.lyricsProviderOrder,
-                    enabledProviders = Settings.shared.lyricsEnabledProviders,
+                    providerOrder = providerOrder,
+                    enabledProviders = enabledProviders,
                     prioritizeSubtitles = uiState.isSubtitleActive,
+                    skipCache = isCurrentProviderDisabled,
                 )
             }
         }

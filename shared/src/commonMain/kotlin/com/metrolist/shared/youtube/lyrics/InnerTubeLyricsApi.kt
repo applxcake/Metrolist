@@ -18,8 +18,10 @@ class InnerTubeLyricsApi(
     override suspend fun browse(browseId: String): JsonObject =
         innerTube.browse(YouTubeClient.WEB_REMIX, browseId = browseId).bodyAsJsonObjectLimited(MAX_JSON_RESPONSE_BYTES)
 
-    override suspend fun browse(client: YouTubeClient, browseId: String): JsonObject =
-        innerTube.browse(client, browseId = browseId).bodyAsJsonObjectLimited(MAX_JSON_RESPONSE_BYTES)
+    override suspend fun browse(
+        client: YouTubeClient,
+        browseId: String,
+    ): JsonObject = innerTube.browse(client, browseId = browseId).bodyAsJsonObjectLimited(MAX_JSON_RESPONSE_BYTES)
 
     override suspend fun player(videoId: String): JsonObject =
         innerTube.player(YouTubeClient.WEB, videoId).bodyAsJsonObjectLimited(MAX_JSON_RESPONSE_BYTES)

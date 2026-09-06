@@ -9,6 +9,7 @@ import com.metrolist.desktop.state.LibraryState
 import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.Settings
@@ -660,12 +661,18 @@ object DownloadManager {
                                     org.koin.core.context.GlobalContext
                                         .get()
                                         .getOrNull<LyricsRepository>()
+                                val preferred =
+                                    LyricsProvider.preferredProvidersForFetch(
+                                        LyricsProvider.parseUserOrderFromStoredCsv(Settings.shared.lyricsProviderOrder),
+                                        LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders),
+                                    )
                                 lyricsRepo?.getLyrics(
                                     videoId = targetSongId,
                                     title = targetSongTitle,
                                     artist = targetSongArtists.joinToString(", ") { it.name },
                                     duration = targetSongDuration,
                                     album = targetSongAlbum,
+                                    preferredProviders = preferred,
                                 )
                             }
                         }

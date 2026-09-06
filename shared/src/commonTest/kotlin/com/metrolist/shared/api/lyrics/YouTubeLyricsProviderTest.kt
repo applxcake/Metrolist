@@ -87,12 +87,14 @@ class YouTubeLyricsProviderTest {
 
             val api =
                 object : YouTubeLyricsApi {
-                    override suspend fun watchNext(videoId: String): JsonObject =
-                        Json.parseToJsonElement(watchNextJson).jsonObject
+                    override suspend fun watchNext(videoId: String): JsonObject = Json.parseToJsonElement(watchNextJson).jsonObject
 
                     override suspend fun browse(browseId: String): JsonObject = JsonObject(emptyMap())
 
-                    override suspend fun browse(client: YouTubeClient, browseId: String): JsonObject {
+                    override suspend fun browse(
+                        client: YouTubeClient,
+                        browseId: String,
+                    ): JsonObject {
                         assertEquals(YouTubeLyricsProvider.ANDROID_MUSIC_LYRICS_CLIENT.clientName, client.clientName)
                         assertEquals(YouTubeLyricsProvider.ANDROID_MUSIC_LYRICS_CLIENT.clientVersion, client.clientVersion)
                         assertEquals("MPLYt_test_123", browseId)
@@ -183,14 +185,14 @@ class YouTubeLyricsProviderTest {
 
             val api =
                 object : YouTubeLyricsApi {
-                    override suspend fun watchNext(videoId: String): JsonObject =
-                        Json.parseToJsonElement(watchNextJson).jsonObject
+                    override suspend fun watchNext(videoId: String): JsonObject = Json.parseToJsonElement(watchNextJson).jsonObject
 
-                    override suspend fun browse(browseId: String): JsonObject =
-                        Json.parseToJsonElement(webPlainJson).jsonObject
+                    override suspend fun browse(browseId: String): JsonObject = Json.parseToJsonElement(webPlainJson).jsonObject
 
-                    override suspend fun browse(client: YouTubeClient, browseId: String): JsonObject =
-                        JsonObject(emptyMap())
+                    override suspend fun browse(
+                        client: YouTubeClient,
+                        browseId: String,
+                    ): JsonObject = JsonObject(emptyMap())
 
                     override suspend fun player(videoId: String): JsonObject = JsonObject(emptyMap())
 
