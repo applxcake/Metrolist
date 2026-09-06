@@ -3,6 +3,7 @@ package meow.nyx.spotlib
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+/** Convenience serializers for turning an export into files. */
 object ExportFormat {
     private val prettyJson =
         Json {

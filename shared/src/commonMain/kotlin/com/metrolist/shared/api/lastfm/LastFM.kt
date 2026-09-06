@@ -510,6 +510,7 @@ object LastFM {
                 }
             val body = response.bodyAsText()
             val parsed = json.parseToJsonElement(body).jsonObject
+            // Check for API error
             if (parsed.containsKey("error")) {
                 return null
             }

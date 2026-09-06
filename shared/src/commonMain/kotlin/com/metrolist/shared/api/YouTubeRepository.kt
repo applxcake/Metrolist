@@ -98,6 +98,7 @@ private val repositoryJson =
 private suspend inline fun <reified T> HttpResponse.bodyLimited(maxBytes: Int): T =
     repositoryJson.decodeFromString(bodyAsTextLimited(maxBytes))
 
+// Fetch artist icon from iTunes
 suspend fun fetchArtistIconFromITunes(
     artistName: String,
     httpClient: io.ktor.client.HttpClient,
@@ -1059,6 +1060,10 @@ class YouTubeRepository(
             BrowsePageData(title = title)
         }
 
+    /**
+     * Processes one top-level browse section. List-style shelves (playlist/song lists) follow their own
+     * continuation so mixes whose first page holds no tracks still get populated.
+     */
     private suspend fun processBrowseSection(
         sectionElement: JsonObject,
         sections: MutableList<HomeSection>,
@@ -1134,6 +1139,10 @@ class YouTubeRepository(
         }
     }
 
+    /**
+     * Follows a list shelf's pagination so playlists served with empty first pages (tracks behind a
+     * continuation) are fully populated.
+     */
     suspend fun getHomeSectionsContinuation(
         token: String,
         isPersonal: Boolean = false,
@@ -3635,6 +3644,11 @@ class YouTubeRepository(
             SearchResultPage(emptyList(), null)
         }
 
+    /**
+     * Loads YouTube Music's RDPN auto-playlist (New Episodes).
+     * RDPN is not a normal playlist page: its episode shelves may be nested under
+     * tabs, secondaryContents, carousel shelves, or continuationContents.
+     */
     suspend fun getNewPodcastEpisodes(): List<SongItem> =
         try {
             val response =
@@ -4586,6 +4600,9 @@ class YouTubeRepository(
             null
         }
 
+    /** Fetches album metadata for a single videoId via the /next endpoint.
+     *  Songs from homepage carousels and artist pages often have album = null;
+     *  this call fills it in without requiring a full album page browse. */
     suspend fun getSongAlbum(videoId: String): AlbumTiny? {
         return try {
             val response =
@@ -4628,6 +4645,7 @@ class YouTubeRepository(
                     ?.get("playlistPanelVideoRenderer")
                     ?.jsonObject ?: return null
 
+            // Verify the response is actually for this song
             if (renderer["videoId"]?.jsonPrimitive?.contentOrNull != videoId) return null
 
             // longBylineText.runs contains artist(s) and album, each with a browseId

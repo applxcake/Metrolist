@@ -109,6 +109,7 @@ import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import org.jetbrains.compose.resources.stringResource
 
+/** Square list/card thumbnail size, or 16:9 for video songs. */
 fun Modifier.songThumbSize(
     song: SongItem?,
     squareSize: Dp,

@@ -68,6 +68,10 @@ import com.metrolist.shared.model.SortDirection
 import kotlinx.serialization.Serializable
 import com.russhwolf.settings.Settings as KmpSettings
 
+/**
+ * Central settings manager for Metrolist.
+ * Handles persistence and reactivity for all user preferences.
+ */
 class Settings(
     settings: KmpSettings,
 ) : BasePreferenceManager(settings) {
@@ -199,6 +203,7 @@ class Settings(
     var lyricsClickToSeek by preference(true)
     var showLyricsOnPlayer by preference(ShowLyricsOnPlayerKey.name, false)
 
+    /** LEFT, CENTER, or RIGHT */
     var lyricsTextPosition by preference("CENTER")
     var lyricsAutoScroll by preference(true)
     var lyricsProviderOrder by preference("BETTERLYRICS,UNISON,LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS,ZEMER")
@@ -225,8 +230,10 @@ class Settings(
     var highQualityJapaneseRomanization by preference(false)
     var japaneseDictionaryStatus by preference("MISSING") // MISSING, DOWNLOADING, READY, ERROR
 
+    /** When true, dual-vocal lyrics use alternating sides (e.g. v1 left, v2 right). When false, both follow [lyricsTextPosition]. */
     var respectAgentPositioning by preference(true)
 
+    /** When true, status bars are hidden while lyrics fullscreen is active in the player. */
     var lyricsHideStatusBarInFullscreen by preference(false)
 
     // --- Library & History ---

@@ -26,6 +26,12 @@ import java.io.ByteArrayOutputStream
 import java.net.URI
 import javax.imageio.ImageIO
 
+/**
+ * Enhances macOS Application Menu Bar items with native macOS SF Symbols,
+ * real user profile avatars, and template image rendering for dynamic theme support.
+ * Also hooks into NSMenuDelegate (menuWillOpen:) to dynamically re-apply icons
+ * whenever menus are opened, preventing Compose recomposition from clearing them.
+ */
 object MacMenuBarTemplateHelper {
     private val scope = CoroutineScope(Dispatchers.IO + Job())
     private var syncJob: Job? = null
@@ -216,6 +222,7 @@ object MacMenuBarTemplateHelper {
         syncJob?.cancel()
         syncJob =
             scope.launch {
+                // Fetch avatar image if user is signed in
                 val avatarUrl = AuthState.profilePicUrl ?: Settings.shared.accountThumbnail.takeIf { it.isNotBlank() }
                 if (!avatarUrl.isNullOrBlank()) {
                     if (cachedAvatarUrl != avatarUrl || cachedAvatarBytes == null) {

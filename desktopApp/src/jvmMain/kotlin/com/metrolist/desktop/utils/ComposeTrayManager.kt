@@ -37,6 +37,10 @@ import org.jetbrains.compose.resources.stringResource
 import java.awt.EventQueue
 import java.awt.Window
 
+/**
+ * Modern system tray manager using ComposeNativeTray
+ * Provides native Linux, Windows, and macOS system tray support
+ */
 object ComposeTrayManager {
     private var windowState: WindowState? = null
     private var mainWindow: Window? = null
@@ -237,6 +241,7 @@ object ComposeTrayManager {
                 // App controls
                 Item(label = strSettings) {
                     UiState.showSettings = true
+                    // Show window if hidden when opening settings
                     if (!isWindowVisible.value) {
                         showWindow()
                     }

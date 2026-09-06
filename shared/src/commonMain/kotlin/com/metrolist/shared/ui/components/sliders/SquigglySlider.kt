@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  *
  * Squiggly Slider - ported from mpvEx project
- * https:  // github.com/marlboro-advance/mpvEx
+ * https://github.com/marlboro-advance/mpvEx
  */
 
 package com.metrolist.shared.ui.components.sliders
@@ -244,6 +244,7 @@ fun SquigglySlider(
             val totalProgressPx = totalWidth * progress
             val centerY = size.height / 2f
 
+            // Calculate wave progress
             val waveProgressPx =
                 if (!transitionEnabled || progress > matchedWaveEndpoint) {
                     totalWidth * progress
@@ -265,6 +266,7 @@ fun SquigglySlider(
                     sign * heightFraction * lineAmplitude
                 }
 
+            // Build wavy path for played portion
             val path = Path()
             val waveStart = -phaseOffset - waveLength / 2f
             val waveEnd = if (transitionEnabled) totalWidth else waveProgressPx
@@ -295,6 +297,7 @@ fun SquigglySlider(
                 currentX = nextX
             }
 
+            // Draw path up to progress position using clipping
             val clipTop = lineAmplitude + strokeWidth
 
             val capRadius = strokeWidth / 2f
@@ -339,6 +342,7 @@ fun SquigglySlider(
                 val waveCycle = phase - kotlin.math.floor(phase)
                 val waveValue = kotlin.math.cos(waveCycle * 2f * kotlin.math.PI.toFloat())
 
+                // Calculate amplitude coefficient at this x position
                 val ampCoeff =
                     if (transitionEnabled) {
                         val length = transitionPeriods * waveLength
@@ -350,12 +354,14 @@ fun SquigglySlider(
                 return centerY + waveValue * lineAmplitude * heightFraction * ampCoeff
             }
 
+            // Draw round cap at start (synced with wave)
             drawCircle(
                 color = primaryColor,
                 radius = capRadius,
                 center = Offset(0f, getWaveY(0f)),
             )
 
+            // Draw round cap at end (only right half, synced with wave movement)
             val endWaveY = getWaveY(totalWidth)
             clipRect(
                 left = totalWidth,

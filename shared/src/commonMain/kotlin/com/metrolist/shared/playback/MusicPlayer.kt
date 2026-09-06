@@ -59,12 +59,22 @@ expect class MusicPlayer() {
 
     fun skipToQueueItem(index: Int)
 
+    /**
+     * Toggles shuffle mode, reordering the queue while keeping the current song.
+     * Returns the new shuffle-enabled state.
+     */
     fun toggleShuffle(): Boolean
 
+    /**
+     * Restores a previously persisted shuffle flag without reordering the queue.
+     */
     fun restoreShuffleMode(enabled: Boolean)
 
     val isShuffleEnabled: Boolean
 
+    /**
+     * Sets the preferred audio device for playback.
+     */
     fun setPreferredDevice(device: Any?)
 
     fun getAudioSessionId(): Int

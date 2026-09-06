@@ -5,6 +5,10 @@ import java.io.File
 internal const val LINUX_WEBKIT_SONAME = "libwebkit2gtk-4.1.so.0"
 internal const val LINUX_JAVASCRIPTCORE_SONAME = "libjavascriptcoregtk-4.1.so.0"
 
+/**
+ * Wry / composewebview links against WebKitGTK 4.1 at load time. Missing system libs produce an
+ * [UnsatisfiedLinkError] during WebView class init, so callers must probe before composing WebView.
+ */
 internal fun isLinuxWebKitAvailable(
     osName: String = System.getProperty("os.name"),
     librarySearchPaths: List<File> = linuxWebKitLibrarySearchPaths(),
@@ -81,8 +85,7 @@ internal fun linuxWebKitInstallHint(
         } else {
             ""
         }
-    return "Metrolist needs WebKitGTK 4.1 ($LINUX_WEBKIT_SONAME) " +
-        "for embedded sign-in windows.\n\nInstall it with:\n$packageHint$appImageNote"
+    return "Metrolist needs WebKitGTK 4.1 ($LINUX_WEBKIT_SONAME) for embedded sign-in windows.\n\nInstall it with:\n$packageHint$appImageNote"
 }
 
 internal fun osReleaseMatches(

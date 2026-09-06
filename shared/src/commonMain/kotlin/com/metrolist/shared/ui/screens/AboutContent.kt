@@ -128,6 +128,8 @@ val baselineContributionCounts: Map<String, Int> =
         "showtc" to 2, // 2 KMP
     )
 
+/** Fetches the contribution counts for a single GitHub repository.
+ * Returns a map of lowercase login to contribution count. */
 private suspend fun fetchRepoContributions(
     client: HttpClient,
     repo: String,

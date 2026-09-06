@@ -96,14 +96,14 @@
         <error line="1" column="1" source="standard:filename" />
     </file>
     <file name="src/commonMain/kotlin/com/metrolist/shared/ui/icons/MetrolistIconsBrand.kt">
-        <error line="30" column="17" source="standard:backing-property-naming" />
-        <error line="52" column="17" source="standard:backing-property-naming" />
-        <error line="74" column="17" source="standard:backing-property-naming" />
-        <error line="96" column="17" source="standard:backing-property-naming" />
-        <error line="118" column="17" source="standard:backing-property-naming" />
-        <error line="140" column="17" source="standard:backing-property-naming" />
-        <error line="162" column="17" source="standard:backing-property-naming" />
-        <error line="184" column="17" source="standard:backing-property-naming" />
+        <error line="35" column="17" source="standard:backing-property-naming" />
+        <error line="57" column="17" source="standard:backing-property-naming" />
+        <error line="79" column="17" source="standard:backing-property-naming" />
+        <error line="101" column="17" source="standard:backing-property-naming" />
+        <error line="123" column="17" source="standard:backing-property-naming" />
+        <error line="145" column="17" source="standard:backing-property-naming" />
+        <error line="167" column="17" source="standard:backing-property-naming" />
+        <error line="189" column="17" source="standard:backing-property-naming" />
     </file>
     <file name="src/commonMain/kotlin/com/metrolist/shared/ui/theme/Spacing.kt">
         <error line="1" column="1" source="standard:filename" />

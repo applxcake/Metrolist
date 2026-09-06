@@ -48,6 +48,7 @@ object LyricsState {
     var isProviderResultsLoading by mutableStateOf(false)
     var currentLyricsSongId by mutableStateOf<String?>(null)
 
+    /** True when the displayed lyrics have been retimed to the music-video timeline. */
     var mvLyricsRetimed by mutableStateOf(false)
 
     private var lyricsFetchJob: Job? = null
@@ -341,6 +342,7 @@ object LyricsState {
                                 if (requestId != providerResultsRequestId || PlayerState.currentTrack?.id != song.id) {
                                     return@collect
                                 }
+                                // Switch back to Main to write Compose state
                                 withContext(Dispatchers.Main) {
                                     providerResults = providerResults + result
                                 }

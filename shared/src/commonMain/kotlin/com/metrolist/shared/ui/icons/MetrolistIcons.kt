@@ -4,6 +4,7 @@ package com.metrolist.shared.ui.icons
 
 import androidx.compose.ui.graphics.vector.ImageVector
 
+/** Material Symbols used throughout the Android, shared, and desktop UI. */
 object MetrolistIcons {
     val Filled: MetrolistIconsFilled = MetrolistIconsFilled
     val Default: MetrolistIconsFilled = MetrolistIconsFilled

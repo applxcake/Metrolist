@@ -70,6 +70,10 @@ data class SearchScreenText(
     val microphoneContentDescription: String,
 )
 
+/**
+ * A unified Search Screen shared between Android and Desktop.
+ * It manages the search bar and the search content, including adaptive layout.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(

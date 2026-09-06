@@ -85,12 +85,22 @@ import com.metrolist.shared.generated.resources.searching_for
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 
+/**
+ * Metadata for a section shown in the overlay navigation rail.
+ *
+ * Keep composable content at the call site. Compose function getters in cross-file models can
+ * produce incompatible JVM arities during incremental compilation.
+ */
 data class OverlaySection(
     val title: String,
     val subtitle: String,
     val icon: ImageVector,
 )
 
+/**
+ * Lampcord-style overlay dialog shared by Settings and Integrations: a left navigation sidebar
+ * with search and section list, and a rounded content pane.
+ */
 @Composable
 fun OverlayScaffold(
     title: String,
@@ -164,6 +174,7 @@ fun OverlayScaffold(
     }
 }
 
+/** Desktop layout: sidebar with settings sections and search input, and a rounded content pane. */
 @Composable
 private fun DesktopOverlay(
     title: String,
@@ -351,6 +362,7 @@ private fun DesktopOverlay(
     }
 }
 
+/** Compact layout: section list on the left, with a full-width detail pane for the selected section. */
 @Composable
 private fun CompactOverlay(
     title: String,

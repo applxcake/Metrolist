@@ -131,6 +131,7 @@ class LyricsPlusProvider(
         val lyrics = response.lyrics?.takeIf { it.isNotEmpty() } ?: return null
         val isWordSync = response.type.equals("Word", ignoreCase = true)
 
+        // Build agent ID
         data class AgentEntry(
             val mlxId: String,
             val type: AgentType,

@@ -604,6 +604,7 @@ fun Window.CaptionButtonRow(
     onMinimizeButtonRectUpdate: (Rect) -> Unit = {},
     onCloseButtonRectUpdate: (Rect) -> Unit = {},
 ) {
+    // Draw the caption button
     Row(
         modifier =
             modifier
@@ -786,6 +787,7 @@ fun CaptionButton(
 @Composable
 private fun rememberFontIconFamily(): State<FontFamily?> {
     val fontIconFamily = remember { mutableStateOf<FontFamily?>(null) }
+    // Get windows system font icon, if get failed fall back to fluent svg icon.
     val fontFamilyResolver = LocalFontFamilyResolver.current
     LaunchedEffect(fontFamilyResolver) {
         fontIconFamily.value =

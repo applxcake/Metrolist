@@ -32,6 +32,7 @@ object DcMessageTypes {
     const val STATE_SYNC = "state_sync"
     const val BYE = "bye"
 
+    /** Message types whose payload is AES-GCM encrypted (everything except HELLO). */
     val ENCRYPTED_TYPES =
         setOf(
             AUTH_PROOF,
@@ -47,6 +48,9 @@ object DcMessageTypes {
         )
 }
 
+/** Wire envelope. [encrypted]=false only for HELLO. [seq] is a monotonic per-sender
+ *  counter (0 for cleartext HELLO); receivers drop encrypted frames whose seq is not
+ *  strictly greater than the last seen, mitigating replay of captured frames. */
 @Serializable
 data class DcWire(
     val type: String,
@@ -57,12 +61,15 @@ data class DcWire(
 
 @Serializable
 data class HelloPayload(
+    /** base64 of the uncompressed P-256 public key. */
     val publicKey: String,
 )
 
 @Serializable
 data class AuthProofPayload(
+    /** Public, non-secret account fingerprint (SHA-256 of the account secret material). */
     val fingerprint: String,
+    /** base64 of HMAC(sessionKey, accountSecret) — proves the peer knows the same secret. */
     val challenge: String,
     val deviceId: String,
     val deviceName: String,

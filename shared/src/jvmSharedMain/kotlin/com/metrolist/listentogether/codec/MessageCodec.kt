@@ -49,6 +49,9 @@ import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
+/**
+ * Codec for encoding and decoding messages using Protocol Buffers
+ */
 class MessageCodec(
     var compressionEnabled: Boolean = false,
 ) {
@@ -58,13 +61,22 @@ class MessageCodec(
         private const val MAX_PAYLOAD_BYTES = 2 * 1024 * 1024
     }
 
+    /**
+     * Encode a message using Protocol Buffers
+     */
     fun encode(
         msgType: String,
         payload: Any?,
     ): ByteArray = encodeProtobuf(msgType, payload)
 
+    /**
+     * Decode a protobuf message
+     */
     fun decode(data: ByteArray): Pair<String, ByteArray> = decodeProtobuf(data)
 
+    /**
+     * Encode message using Protocol Buffers
+     */
     private fun encodeProtobuf(
         msgType: String,
         payload: Any?,
@@ -79,6 +91,7 @@ class MessageCodec(
             payloadBytes = protoMsg.toByteArray()
             require(payloadBytes.size <= MAX_PAYLOAD_BYTES) { "Listen Together payload exceeds the size limit" }
 
+            // Compress if enabled and payload is large enough
             if (compressionEnabled && payloadBytes.size > COMPRESSION_THRESHOLD) {
                 val compressedBytes = compressData(payloadBytes)
                 if (compressedBytes.size < payloadBytes.size) {
@@ -103,6 +116,9 @@ class MessageCodec(
         }
     }
 
+    /**
+     * Decode protobuf message
+     */
     private fun decodeProtobuf(data: ByteArray): Pair<String, ByteArray> {
         require(data.size <= MAX_ENVELOPE_BYTES) { "Listen Together envelope exceeds the size limit" }
         val envelope = Listentogether.Envelope.parseFrom(data)
@@ -118,6 +134,9 @@ class MessageCodec(
         return Pair(envelope.type, payloadBytes)
     }
 
+    /**
+     * Compress data using GZIP
+     */
     private fun compressData(data: ByteArray): ByteArray {
         val outputStream = ByteArrayOutputStream()
         GZIPOutputStream(outputStream).use { gzip ->
@@ -126,6 +145,9 @@ class MessageCodec(
         return outputStream.toByteArray()
     }
 
+    /**
+     * Decompress GZIP data
+     */
     private fun decompressData(data: ByteArray): ByteArray {
         try {
             return GZIPInputStream(ByteArrayInputStream(data)).use { gzip ->
@@ -146,6 +168,9 @@ class MessageCodec(
         }
     }
 
+    /**
+     * Convert Kotlin objects to protobuf messages
+     */
     private fun toProtoMessage(payload: Any): com.google.protobuf.MessageLite =
         when (payload) {
             is CreateRoomPayload -> {
@@ -445,6 +470,9 @@ class MessageCodec(
             }
         }
 
+    /**
+     * Decode protobuf payload to Kotlin objects
+     */
     fun decodePayload(
         msgType: String,
         payloadBytes: ByteArray,
@@ -461,6 +489,9 @@ class MessageCodec(
         return decodeProtobufPayload(msgType, payloadBytes)
     }
 
+    /**
+     * Decode protobuf payload
+     */
     private fun decodeProtobufPayload(
         msgType: String,
         payloadBytes: ByteArray,

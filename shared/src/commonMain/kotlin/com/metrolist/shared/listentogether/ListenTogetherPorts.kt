@@ -11,6 +11,7 @@ enum class PlaybackReadiness {
     FAILED,
 }
 
+/** Platform playback boundary. Every mutation bypasses guest-facing local playback locks. */
 interface ListenTogetherPlayback {
     val connected: StateFlow<Boolean>
     val currentSong: StateFlow<SongItem?>

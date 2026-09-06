@@ -113,6 +113,10 @@ private val nv12Effect by lazy {
 private val filterClamp = FilterTileMode.CLAMP
 private val linearSampling = SamplingMode.LINEAR
 
+/**
+ * Renders video frames directly to native Skia Canvas in the GPU draw phase via [drawBehind],
+ * using GPU SkSL fragment shaders for zero-copy planar YUV/NV12 color conversion and scaling.
+ */
 @Composable
 fun VideoRenderer(
     modifier: Modifier = Modifier,

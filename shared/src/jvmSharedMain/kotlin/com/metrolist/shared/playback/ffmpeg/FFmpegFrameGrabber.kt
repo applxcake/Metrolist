@@ -1172,6 +1172,11 @@ class FFmpegFrameGrabber : FrameGrabber {
         }
     }
 
+    /**
+     * Converts/scales the current decoded frame directly into a native memory destination pointer [dstAddress]
+     * with the specified [dstStride] (e.g. directly into a Skia Bitmap's raster buffer address),
+     * completely eliminating intermediate buffer allocation and copying.
+     */
     fun processImageToAddress(
         dstAddress: Long,
         dstStride: Int,
@@ -1281,6 +1286,10 @@ class FFmpegFrameGrabber : FrameGrabber {
     private var planar_dst_data: PointerPointer<BytePointer>? = null
     private var planar_dst_linesize: IntPointer? = null
 
+    /**
+     * Extracts the raw planar channels (Y, U, V) directly into pre-allocated native memory
+     * addresses with zero CPU color-conversion and fast SIMD memory operations.
+     */
     fun processPlanarImageToAddresses(
         yAddress: Long,
         yStride: Int,

@@ -42,6 +42,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** State bridge from MainActivity.onNewIntent to the active Discord OAuth flow. */
 object DiscordLoginFlow {
     @Volatile
     var isActive: Boolean = false

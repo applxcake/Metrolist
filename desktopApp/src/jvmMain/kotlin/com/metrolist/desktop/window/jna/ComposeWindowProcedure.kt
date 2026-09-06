@@ -83,7 +83,7 @@ internal class ComposeWindowProcedure(
             bottomBorderHeight = -1,
         )
 
-    // The default window procedure to call its methods when the default method behaviour is desired/sufficient
+    //     The default window procedure to call its methods when the default method behaviour is desired/sufficient
     private var defaultWindowProcedure = User32Extend.instance?.setWindowLong(windowHandle, WinUser.GWL_WNDPROC, this) ?: LONG_PTR(-1)
 
     private var dpi = UINT(0)
@@ -115,6 +115,7 @@ internal class ComposeWindowProcedure(
                     // Hit test for resizer border
                     hitResult =
                         when {
+                            // skip resizer border hit test if window is maximized
                             isMaximized -> hitTest(x, y)
 
                             x <= horizontalPadding && y > verticalPadding && y < height - verticalPadding -> HTLEFT
@@ -355,12 +356,20 @@ internal class ComposeWindowProcedure(
             "ColorPrevalence",
         ) != 0
 
+    /**
+     * For this to take effect, also set `resizable` argument of Compose Window to `true`.
+     */
     private fun enableResizability() {
+        // Enable window resizing and remove standard caption bar
         User32Extend.instance?.updateWindowStyle(windowHandle) { oldStyle ->
             (oldStyle or WS_CAPTION) and WS_SYSMENU.inv()
         }
     }
 
+    /**
+     * To disable window border and shadow, pass (0, 0, 0, 0) as window margins
+     * (or, simply, don't call this function).
+     */
     private fun enableBorderAndShadow() {
         val dwmApi =
             "dwmapi"

@@ -105,10 +105,11 @@ object AppLogger {
             }
         }
 
+        // Start periodic flush
         flushJob =
             scope?.launch(Dispatchers.IO) {
                 while (true) {
-                    delay(5000.milliseconds)
+                    delay(5000.milliseconds) // Flush every 5 seconds
                     flush()
                 }
             }
@@ -205,6 +206,7 @@ object AppLogger {
                 throwable = throwable,
             )
 
+        // Add to buffer
         logBuffer.offer(entry)
 
         // Trim buffer if too large
@@ -331,6 +333,7 @@ object AppLogger {
                 }
             }
 
+            // Check file size and rotate if needed
             if (logFile.length() > MAX_LOG_SIZE) {
                 rotateLogs()
             }
@@ -356,6 +359,7 @@ object AppLogger {
                 }
             }
 
+            // Move current log to .1
             if (logFile.exists()) {
                 val rotated = File(logDir, "app.log.1")
                 logFile.renameTo(rotated)

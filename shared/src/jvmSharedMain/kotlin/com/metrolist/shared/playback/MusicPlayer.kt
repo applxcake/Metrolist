@@ -317,6 +317,7 @@ actual class MusicPlayer actual constructor() {
         return prepared && isCurrentPlayback(playbackPlayer, playbackInstanceId)
     }
 
+    /** Loads a track without starting decoder or renderer worker threads. */
     fun playPaused(
         song: SongItem,
         resource: PlaybackResource,

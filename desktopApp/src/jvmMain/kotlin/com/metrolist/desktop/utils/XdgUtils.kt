@@ -8,6 +8,10 @@ package com.metrolist.desktop.utils
 import java.io.File
 import com.metrolist.shared.utils.XdgUtils as SharedXdgUtils
 
+/**
+ * Delegates to [SharedXdgUtils].
+ * Prefer using the shared version directly.
+ */
 object XdgUtils {
     fun getXdgDataHome(): File =
         SharedXdgUtils

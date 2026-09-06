@@ -91,6 +91,10 @@ fun Material3SettingsGroup(
     }
 }
 
+/**
+ * Individual settings tile with connected rounding: 20dp corners on the first/last
+ * ends of the group, 5dp on shared edges, animated to `surfaceContainerHigh` while pressed.
+ */
 @Composable
 private fun Material3SettingsItemRow(
     item: Material3SettingsItem,

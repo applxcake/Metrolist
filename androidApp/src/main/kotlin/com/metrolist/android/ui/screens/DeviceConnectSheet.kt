@@ -64,6 +64,7 @@ import com.metrolist.shared.deviceconnect.LogLevel
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.launch
 
+/** Log view filters for the Device Connect debug sheet. */
 private enum class LogFilter { EVENTS, FRAMES, ALL }
 
 @OptIn(ExperimentalMaterial3Api::class)

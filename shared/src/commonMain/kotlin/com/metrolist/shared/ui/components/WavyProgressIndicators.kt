@@ -51,6 +51,9 @@ fun ContainedLoadingIndicator(
     )
 }
 
+/**
+ * Full-screen loading state with a loading indicator centered.
+ */
 @Composable
 fun LoadingScreen(
     modifier: Modifier = Modifier,
@@ -70,6 +73,10 @@ fun LoadingScreen(
     }
 }
 
+/**
+ * Wavy circular progress indicator used for song interval display.
+ * Shows a pulsing/wavy animated ring around the interval indicator.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WavyCircularProgressIndicator(

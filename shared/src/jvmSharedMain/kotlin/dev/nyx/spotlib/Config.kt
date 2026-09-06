@@ -5,14 +5,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
+/** How much request/response detail the client logs. */
 enum class LogLevel {
     NONE,
 
+    /** Log method, URL, status and request/response bodies (pretty-printed JSON). */
     BODIES,
 
+    /** Log method, host/path, status, and high-level client progress. */
     SUMMARY,
 }
 
+/** Hook for routing client logs into the host application's logging framework. */
 fun interface SpotifyLogger {
     fun log(
         level: LogLevel,
@@ -41,6 +45,7 @@ internal object Log {
     }
 }
 
+/** Static client configuration. */
 data class SpotifyConfig(
     val userAgent: String = "Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0",
     val appVersion: String = "1.2.96.390.gd46a85db",

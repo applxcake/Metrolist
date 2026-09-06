@@ -130,6 +130,9 @@ fun Material3SettingsGroup(
     }
 }
 
+/**
+ * Individual settings item row with grouped card rounding
+ */
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 private fun Material3SettingsItemRow(
@@ -347,6 +350,9 @@ private fun IconWithBadge(item: Material3SettingsItem) {
     }
 }
 
+/**
+ * Data class for Material 3 settings item
+ */
 data class Material3SettingsItem(
     val icon: ImageVector? = null,
     val leadingContent: (@Composable () -> Unit)? = null,

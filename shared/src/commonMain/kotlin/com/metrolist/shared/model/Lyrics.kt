@@ -2,18 +2,24 @@ package com.metrolist.shared.model
 
 import kotlinx.serialization.Serializable
 
-// Word-level timing
+//  Word-level timing
 
 @Serializable
 data class WordTimestamp(
     val text: String,
     val startTime: Double,
     val endTime: Double,
+    /** Whether a space follows this syllable/word when rendering. */
     val hasTrailingSpace: Boolean = true,
+    /**
+     * True when this syllable belongs to the background/harmony vocal
+     * on the same line. Background words are part of the same [LyricsEntry]
+     * as the main words; renderers can style them differently (smaller, italic).
+     */
     val isBackground: Boolean = false,
 )
 
-// Line entry ─
+//  Line entry ─
 
 @Serializable
 data class LyricsEntry(
@@ -22,6 +28,7 @@ data class LyricsEntry(
     val words: List<WordTimestamp>? = null,
     val agent: String? = null,
     val endTime: Long? = null,
+    /** Whether this line is a background/harmony vocal that should be rendered smaller. */
     val isBackground: Boolean = false,
     val translatedText: String? = null,
     val romanizedText: String? = null,
@@ -35,8 +42,9 @@ data class LyricsEntry(
     }
 }
 
-// MLX document models
+//  MLX document models
 
+/** The vocal role of an agent in a lyrics document. */
 enum class AgentType {
     PERSON,
     GROUP,
@@ -53,6 +61,7 @@ enum class AgentType {
     }
 }
 
+/** An agent definition from the `[agents]` section of an MLX file. */
 @Serializable
 data class AgentInfo(
     val id: String,
@@ -60,6 +69,7 @@ data class AgentInfo(
     val name: String? = null,
 )
 
+/** Metadata from the `[meta]` section. */
 @Serializable
 data class MlxMeta(
     val version: String = "1.0",
@@ -67,6 +77,7 @@ data class MlxMeta(
     val lastFetched: String? = null,
 )
 
+/** Song info from the `[song]` section. */
 @Serializable
 data class MlxSong(
     val title: String? = null,
@@ -75,6 +86,7 @@ data class MlxSong(
     val songwriters: List<String> = emptyList(),
 )
 
+/** A song section/part (e.g. Chorus, Verse, Bridge, Outro). */
 @Serializable
 data class MlxSongPart(
     val name: String,
@@ -82,15 +94,17 @@ data class MlxSongPart(
     val endMs: Long? = null,
 )
 
+/** A fully parsed MLX lyrics document. */
 data class MlxDocument(
     val meta: MlxMeta = MlxMeta(),
     val song: MlxSong = MlxSong(),
     val agents: Map<String, AgentInfo> = emptyMap(),
+    /** All lyric lines, sorted by time. Background lines have [LyricsEntry.isBackground] = true. */
     val lines: List<LyricsEntry> = emptyList(),
     val songParts: List<MlxSongPart> = emptyList(),
 )
 
-// Legacy provider wrappers (kept for compatibility)
+//  Legacy provider wrappers (kept for compatibility)
 
 data class LyricsWithProvider(
     val lyrics: String,

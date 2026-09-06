@@ -40,10 +40,12 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration.Companion.milliseconds
 
+/** Log severity for [LogEntry]; DEBUG is wire-level frame/ping tracing. */
 internal const val DEVICE_CONNECT_MAX_FRAME_BYTES = 256L * 1024
 
 enum class LogLevel { DEBUG, INFO, WARN, ERROR }
 
+/** Timestamped, leveled log entry surfaced in the Device Connect debug sheet. */
 data class LogEntry(
     val level: LogLevel,
     val timestamp: String,
@@ -161,6 +163,7 @@ class DeviceConnectManager {
         logInfo("DeviceConnect disabled.")
     }
 
+    /** Synchronous teardown; safe to call from [release] via runBlocking. */
     private suspend fun dispose() {
         connections.values.forEach { it.close() }
         connections.clear()
@@ -184,12 +187,14 @@ class DeviceConnectManager {
         }
     }
 
+    /** Connect to a discovered peer by device id. */
     fun connectToDiscovered(deviceId: String) {
         val peer = peerById[deviceId] ?: return
         if (peer.state == PeerState.CONNECTED || peer.state == PeerState.CONNECTING) return
         scope.launch { connectTo(peer.host, peer.port, deviceId, peer.name) }
     }
 
+    /** Loopback self-test: connect to our own local server over localhost. */
     fun loopbackTest() {
         if (!_state.value.serverRunning) {
             logWarn("Start DeviceConnect before running the loopback test.")
@@ -216,6 +221,7 @@ class DeviceConnectManager {
         }
     }
 
+    /** Re-run discovery/registration to pick up peers that may have appeared or changed. */
     fun rescan() {
         val running = _state.value.serverRunning
         val port = _state.value.serverPort
@@ -437,6 +443,8 @@ class DeviceConnectManager {
         private val logTag: String
             get() = "[$connectionId]"
 
+        /** Suspends until this link is fully closed. Used by the server webSocket block
+         *  to keep the session alive for the whole connection lifetime. */
         suspend fun awaitClosed() = done.await()
 
         fun start() {
@@ -453,6 +461,7 @@ class DeviceConnectManager {
                         onClosed()
                     }
                 }
+            // Send our ephemeral public key first.
             scope.launch { sendHello() }
             // Handshake timeout: if not connected in time, give up.
             handshakeTimeoutJob =
@@ -632,6 +641,7 @@ class DeviceConnectManager {
             }
         }
 
+        /** Re-announce our device info (name/model) to the peer, e.g. after a rename. */
         suspend fun sendDeviceInfo() {
             val info = localInfo ?: return
             sendEncrypted(DcMessageTypes.DEVICE_INFO, info)
@@ -677,6 +687,7 @@ class DeviceConnectManager {
             connections.remove(connectionId)
             connectionSlots.release()
             stateMutex.withLock {
+                // Remove the peer entirely rather than leaving a stale DISCONNECTED row;
                 // discovery will re-advertise it if the device is still present.
                 peerById.remove(id)
                 if (host.isNotBlank() && port != 0) {
@@ -709,6 +720,7 @@ class DeviceConnectManager {
             val port = prev?.port?.takeIf { it != 0 } ?: device.port
             device = device.copy(id = id, name = safeName, state = state, model = model, host = host, port = port)
             stateMutex.withLock {
+                // Merge any other entry that is the same physical device (same host:port) but
                 // was keyed differently (e.g. a discovered mDNS id vs the handshake device id).
                 // Without this, one device shows up twice in the list.
                 val dup =
@@ -807,6 +819,10 @@ class DeviceConnectManager {
 
     private val loggerTag = "DeviceConnect"
 
+    /**
+     * Change the local device name: persists it, re-advertises mDNS so peers see the
+     * new instance name while running, and re-announces DEVICE_INFO to connected peers.
+     */
     fun updateDeviceName(name: String) {
         Settings_shared.deviceConnectDeviceName = sanitizeDeviceName(name)
         localInfo = buildLocalDeviceInfo(isActive = true)
@@ -877,6 +893,7 @@ internal fun deviceConnectWebSocketUrl(
     return "ws://$authorityHost:$port/connect"
 }
 
+/** Adapter from a Ktor client WebSocket session to [DeviceChannel]. */
 private class ClientDeviceChannel(
     private val session: ClientWebSocketSession,
     override val remoteHost: String?,

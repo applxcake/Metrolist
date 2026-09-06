@@ -51,6 +51,10 @@ data class VintagePlayerControlsText(
     val repeatAll: String,
 )
 
+/**
+ * Vintage player controls inspired by Navidrome/Navic player UI.
+ * Features a row of 5 icon buttons: Shuffle, Previous, Play/Pause (large), Next, Repeat
+ */
 @Composable
 fun VintagePlayerControls(
     text: VintagePlayerControlsText,
@@ -136,6 +140,7 @@ fun VintagePlayerControls(
                 )
             }
 
+            // Previous button
             IconButton(
                 onClick = { onSkipPrevious() },
                 enabled = enabled,
@@ -170,6 +175,7 @@ fun VintagePlayerControls(
                 )
             }
 
+            // Next button
             IconButton(
                 onClick = { onSkipNext() },
                 enabled = enabled,
@@ -183,6 +189,7 @@ fun VintagePlayerControls(
                 )
             }
 
+            // Repeat button
             IconButton(
                 onClick = onRepeatClick,
                 enabled = enabled,

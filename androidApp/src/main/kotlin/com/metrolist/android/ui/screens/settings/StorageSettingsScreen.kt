@@ -872,6 +872,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                         isLast = false,
                     )
 
+                    // Clear button
                     SettingsSubScreenItemRow(
                         item =
                             SettingsSubScreenItem(
@@ -931,6 +932,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                         isLast = false,
                     )
 
+                    // Clear button
                     SettingsSubScreenItemRow(
                         item =
                             SettingsSubScreenItem(

@@ -291,6 +291,7 @@ fun QueueContent(colorScheme: ColorScheme) {
         if (pendingRemoval == removal) pendingRemoval = null
     }
 
+    // Fetch related songs when drawer opens
     val videoId = PlayerState.currentTrack?.id
     LaunchedEffect(videoId) {
         if (videoId != null) PlayerState.fetchRelated(videoId)
@@ -922,6 +923,7 @@ fun StandardBottomPlayer(
                 )
             }
 
+            // Build artists list
             val artists = PlayerState.currentTrack?.artists ?: emptyList()
             val isLiked = PlayerState.currentTrack?.let { PlayerState.isLiked(it.id) } == true
 
@@ -1607,3 +1609,7 @@ private fun DetailRow(
         )
     }
 }
+
+/**
+ * Format milliseconds to mm:ss format
+ */

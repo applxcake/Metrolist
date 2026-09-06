@@ -10,7 +10,7 @@ class PlaylistImportManagerTest {
             PlaylistImportManager.parseCsv(
                 """
                 Track name,Artist name,URL
-"Song, One",Artist,https:  // music.youtube.com/watch?v=abcdefghijk
+"Song, One",Artist,https://music.youtube.com/watch?v=abcdefghijk
 Song Two,"Artist Two",
                 """.trimIndent(),
             )

@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import java.security.MessageDigest
 
+/** Reports only whether the default network has validated internet access. */
 class GlobalPlaybackNetworkMonitor(
     context: Context,
     private val onNetworkChanged: () -> Unit = {},

@@ -5,6 +5,7 @@ import com.sun.jna.Structure
 import com.sun.jna.platform.win32.Kernel32
 
 object WinUserConst {
+    // calculate non client area size message
     val WM_NCCALCSIZE = 0x0083
 
     // non client area hit test message
@@ -31,6 +32,9 @@ object WinUserConst {
     // non client area right mouse up message
     val WM_NCRBUTTONUP: Int = 0x00A5
 
+    /**
+     * [WM_NCHITTEST] Mouse Position Codes
+     */
     internal val HTTRANSPANRENT = -1
 
     // no hit test
@@ -42,10 +46,13 @@ object WinUserConst {
     // title bar
     internal val HTCAPTION = 2
 
+    // min button
     internal val HTMINBUTTON = 8
 
+    // max button
     internal val HTMAXBUTTON = 9
 
+    // close button
     internal val HTCLOSE = 20
 
     // window edges

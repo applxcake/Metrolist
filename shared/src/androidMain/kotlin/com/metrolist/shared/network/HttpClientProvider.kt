@@ -69,6 +69,13 @@ actual fun createHttpClient(): HttpClient =
         expectSuccess = false
     }
 
+/**
+ * OkHttp EventListener that logs network-level diagnostics for debugging
+ * connectivity issues (e.g. ISP blocking, DNS failures, TLS errors).
+ *
+ * Does NOT log sensitive information like IP addresses or auth headers.
+ * Query parameters are stripped from URLs before logging.
+ */
 private class NetworkDiagnosticsListener : EventListener() {
     private var connectStartTime = 0L
     private var dnsStartTime = 0L

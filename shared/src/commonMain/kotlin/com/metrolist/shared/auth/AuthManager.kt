@@ -104,6 +104,7 @@ class AuthManager {
                 Settings.shared.accountThumbnail = info.thumbnailUrl ?: ""
             }
         } catch (e: Exception) {
+            // Log error
         }
     }
 

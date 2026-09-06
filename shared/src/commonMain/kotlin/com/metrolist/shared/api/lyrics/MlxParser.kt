@@ -9,13 +9,47 @@ import com.metrolist.shared.model.MlxSong
 import com.metrolist.shared.model.MlxSongPart
 import com.metrolist.shared.model.WordTimestamp
 
+/**
+ * Mlx Lyrics Format are like this
+ * ```
+ * [meta]
+ * mlx_version=1.0
+ * lyric_source=Provider
+ *
+ * [song]
+ * title=Song Title
+ * artist=Artist
+ * youtube_id=dQw4w9WgXcQ
+ * songwriters=Writer 1, Writer 2
+ *
+ * [agents]
+ * v1=person,Billie Eilish
+ * v1000=group
+ *
+ * [lyrics]
+ * [part:00:25.188~00:43.788]Chorus
+ * // comment
+ * Unsynced line
+ * [MM:SS.mmm]Simple synced line
+ * [MM:SS.mmm~MM:SS.mmm]Rich synced line
+ * [MM:SS.mmm~MM:SS.mmm|agentId]<MM:SS.mmm>word <MM:SS.mmm>word [bg:<MM:SS.mmm>word<MM:SS.mmm>]
+ *
+ * [romanLyrics]
+ * [part:00:25.188~00:43.788]Chorus
+ * // comment
+ * Unsynced line
+ * [MM:SS.mmm]Simple synced line
+ * [MM:SS.mmm~MM:SS.mmm]Rich synced line
+ * [MM:SS.mmm~MM:SS.mmm|agentId]<MM:SS.mmm>word <MM:SS.mmm>word [bg:<MM:SS.mmm>word<MM:SS.mmm>]
+ * ```
+ */
 object MlxParser {
     private const val MAX_DOCUMENT_CHARS = 512 * 1024
     private const val MAX_LINES = 5_000
     private const val MAX_LINE_CHARS = 16 * 1024
     private const val MAX_WORD_MARKERS = 20_000
 
-    // Regexes
+    //  Regexes
 
     private val SECTION_HEADER = """^\[([a-zA-Z_]+)\]$""".toRegex()
     private val LINE_HEADER =
@@ -289,6 +323,14 @@ object MlxParser {
         return completed
     }
 
+    /**
+     * Parse the text/word content of a lyric line.
+     *
+     * Returns a pair of (plainText, wordTimestamps?).
+     * Syllable text is stored exactly as-is between `<ts>` markers, there is no trimming or splitting
+     * so syllable-level sync is preserved. Only the trailing space is stripped from
+     * [WordTimestamp.text] and encoded in [WordTimestamp.hasTrailingSpace].
+     */
     private fun parseContent(
         content: String,
         lineStartMs: Long,
@@ -349,7 +391,7 @@ object MlxParser {
         return plainText to words.takeIf { it.isNotEmpty() }
     }
 
-    // Timestamp helpers
+    //  Timestamp helpers
 
     fun tsToMs(ts: String): Long {
         val normalized = ts.trim()
@@ -382,7 +424,7 @@ object MlxParser {
         return m * 60_000L + s * 1_000L + msNorm
     }
 
-    // Utility
+    //  Utility
 
     private fun isWithinBudget(text: String): Boolean {
         if (text.length > MAX_DOCUMENT_CHARS) return false

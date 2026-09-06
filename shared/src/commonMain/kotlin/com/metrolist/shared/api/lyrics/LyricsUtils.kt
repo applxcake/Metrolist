@@ -6,6 +6,11 @@ import com.metrolist.shared.model.AgentType
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.MlxDocument
 
+/**
+ * Utility object for parsing and querying MLX-format lyrics.
+ * All providers output the MLX format; this object is the single
+ * entry point for the UI layer.
+ */
 object LyricsUtils {
     fun parseLyrics(lyrics: String): List<LyricsEntry> {
         if (lyrics.isBlank()) return emptyList()

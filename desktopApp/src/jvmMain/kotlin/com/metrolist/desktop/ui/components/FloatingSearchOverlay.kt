@@ -124,6 +124,7 @@ fun FloatingSearchOverlay(
         SearchState.refreshSearchHistory()
     }
 
+    // Handle dismissal and focus with animation
     LaunchedEffect(isVisible) {
         if (isVisible) {
             delay(100.milliseconds) // Small delay to ensure TextField is ready for focus

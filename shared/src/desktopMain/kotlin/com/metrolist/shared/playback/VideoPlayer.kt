@@ -78,6 +78,10 @@ actual class VideoFrame(
     }
 }
 
+/**
+ * Decodes a YouTube video stream with FFmpegFrameGrabber on the desktop.
+ * Frames are synchronized to the app audio player's [positionProvider] master clock.
+ */
 actual class VideoPlayer actual constructor(
     private val onFrame: (VideoFrame) -> Unit,
     private val onEnded: () -> Unit,
@@ -92,6 +96,7 @@ actual class VideoPlayer actual constructor(
     var currentUrl: String? = null
         private set
 
+    /** Notifies when the underlying HTTP stream reports an expired/token-403 status, with the HTTP status code. */
     var onStreamExpired: ((Int?) -> Unit)? = null
 
     fun getBufferedPositionMs(overrideDurationMs: Long = 0L): Long {
@@ -658,6 +663,7 @@ actual class VideoPlayer actual constructor(
                                 if (!initialVideoFrameRendered) {
                                     val clock = audioClock()
                                     if (clock > 300L && framePtsMs < (clock - 80L)) {
+                                        // Skip pre-roll catchup frames without recording as playback drops
                                         continue
                                     }
                                 }
@@ -931,6 +937,7 @@ actual class VideoPlayer actual constructor(
                 }
             }
         } else {
+            // Allocate the larger BGRA scratch buffer only when planar conversion is unavailable.
             holder.ensureBgra(currentTargetW, currentTargetH)
             val success =
                 g.processImageToAddress(

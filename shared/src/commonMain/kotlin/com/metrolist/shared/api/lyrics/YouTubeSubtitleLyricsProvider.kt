@@ -7,11 +7,17 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
+/**
+ * Provider for fetching lyrics from YouTube subtitles/captions.
+ */
 class YouTubeSubtitleLyricsProvider(
     private val youtubeLyricsApi: YouTubeLyricsApi,
 ) {
     val name: String = "YouTube Subtitle"
 
+    /**
+     * Get lyrics from YouTube subtitle/transcript for a given video ID.
+     */
     suspend fun getLyrics(videoId: String): Result<String> =
         runCatchingNonCancellation {
             getCaptionTrackLyrics(videoId)
@@ -19,6 +25,12 @@ class YouTubeSubtitleLyricsProvider(
                 ?: error("No transcript lyrics returned")
         }
 
+    /**
+     * Fetches all available subtitle/transcript cue tracks for [videoId] across all languages
+     * (both human-written and ASR auto-generated).
+     *
+     * Used by the MV lyrics retimer to try all language tracks and pick the one matching the lyrics.
+     */
     suspend fun getAllTranscriptCueTracks(videoId: String): List<List<YouTubeTranscriptCue>> {
         val tracks = mutableListOf<List<YouTubeTranscriptCue>>()
 
@@ -250,6 +262,9 @@ class YouTubeSubtitleLyricsProvider(
         return builder.build().takeIf { hasLyrics }
     }
 
+    /**
+     * Search for lyrics by title and artist using YouTube search.
+     */
     suspend fun searchAndFetch(
         videoId: String,
         title: String,

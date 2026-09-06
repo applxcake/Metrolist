@@ -38,6 +38,11 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 
+/**
+ * Compact picture-in-picture style player pinned to the bottom-right corner.
+ * Shows only the video itself (like YouTube Music); clicking it opens the
+ * video in a full-window overlay. A close button appears on hover.
+ */
 @Composable
 fun VideoMiniViewer(
     colorScheme: androidx.compose.material3.ColorScheme,

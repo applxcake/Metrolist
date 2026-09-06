@@ -346,6 +346,11 @@ object PlayerState {
     var mvPositionMap by mutableStateOf<CounterpartPositionMap?>(null)
     var mvVideoId by mutableStateOf<String?>(null)
 
+    /**
+     * Set to the song id once counterpart-music-video resolution has run and found nothing usable,
+     * so [LyricsState] does not re-resolve (and re-fetch the failing probe stream) on every
+     * retime attempt. Reset on track change.
+     */
     var mvResolutionFailedForSong by mutableStateOf<String?>(null)
     private var videoCrashRecoveryAttempts = 0
     private var audioPausedForVideo = false
@@ -788,6 +793,7 @@ object PlayerState {
             }
     }
 
+    /** Marks the current video unavailable. */
     private fun markVideoUnavailable() {
         videoCrashRecoveryAttempts = 0
         isVideoAvailable = false
@@ -1283,6 +1289,7 @@ object PlayerState {
             player.currentSong.collectLatest { song ->
                 val previousSongId = currentPlaybackSongId
                 val previousTrack = currentTrack
+                // Calculate play time for previous song before resetting
                 val previousSongPlayTime =
                     if (previousSongId != null) {
                         var totalPlayTime = accumulatedPlayTimeMs
@@ -1358,6 +1365,7 @@ object PlayerState {
                     if (previousSongId != null && previousSongId != song.id && previousSongPlayTime != null) {
                         recordPreviousSong(previousTrack, previousSongPlayTime)
                     }
+                    // Reset cached icon then try to resolve it only when Discord can display it.
                     DiscordRpcState.cachedArtistIcon = null
                     val firstArtist = song.artists.firstOrNull()
                     if (DiscordRpcState.discordRpcEnabled && DiscordRpcState.discordRpcShowArtistIcon && firstArtist != null) {
@@ -1433,6 +1441,7 @@ object PlayerState {
                         }
                     }
                     // If the song has no album (common for homepage/artist page carousels),
+                    // fetch it in the background via /next and patch currentTrack.
                     if (song.album == null) {
                         scope.launch {
                             val album = GlobalYouTubeRepository.instance.getSongAlbum(song.id)
@@ -2272,6 +2281,10 @@ object PlayerState {
             }
         }
 
+    /**
+     * Internal method to play a track without guest checks.
+     * Used by ListenTogetherManager for sync operations.
+     */
     internal fun playTrackInternal(
         track: SongItem,
         list: List<SongItem>? = null,
@@ -2281,6 +2294,7 @@ object PlayerState {
         playbackTransitionJob =
             scope.launch {
                 val playableTrack: SongItem
+                // Set up queue if list is provided (like Android app)
                 if (!list.isNullOrEmpty()) {
                     val startIndex = list.indexOfQueueOccurrence(track).takeIf { it >= 0 } ?: 0
                     replaceQueue(list, startIndex)
@@ -2369,6 +2383,11 @@ object PlayerState {
         return indexOfFirst { it.id == song.id }
     }
 
+    /**
+     * Suspend version of playTrackInternal for sync operations.
+     * Fetches URL on IO dispatcher, then plays on Main.
+     * Blocks until the player has actually started playing.
+     */
     internal suspend fun playTrackInternalSuspend(
         track: SongItem,
         list: List<SongItem>? = null,
@@ -2378,6 +2397,7 @@ object PlayerState {
             val playableTrack =
                 withContext(Dispatchers.Main) {
                     if (!isCurrentPlaybackTransition(generation)) return@withContext null
+                    // Set up queue if list is provided (like Android app)
                     if (!list.isNullOrEmpty()) {
                         val startIndex = list.indexOfFirst { it.id == track.id }.takeIf { it >= 0 } ?: 0
                         replaceQueue(list, startIndex)
@@ -2859,7 +2879,7 @@ object PlayerState {
         scope.launch {
             try {
                 val songs = BlockedContent.filterSongs(GlobalYouTubeRepository.instance.startRadio(videoId))
-                relatedSongs = songs.drop(1).take(25)
+                relatedSongs = songs.drop(1).take(25) // skip current song itself
             } catch (_: Exception) {
                 relatedSongs = emptyList()
             } finally {
@@ -3170,12 +3190,17 @@ object PlayerState {
         val dur = player.duration.value
         if (dur > 0) {
             val positionMs = (fraction * dur).toLong()
+            // Send seek to guests if we're the host
             ListenTogetherState.listenTogetherManager.sendSeek(positionMs)
         }
         seekToInternal(fraction)
         persistPlaybackState()
     }
 
+    /**
+     * Internal method to seek without guest checks.
+     * Used by ListenTogetherManager for sync operations.
+     */
     internal fun seekToInternal(fraction: Float) {
         val dur = playbackDuration.value
         if (dur > 0) {

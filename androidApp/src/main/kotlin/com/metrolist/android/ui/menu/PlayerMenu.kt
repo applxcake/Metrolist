@@ -488,6 +488,7 @@ fun PlayerMenu(
                                         icon = MetrolistIcons.Outlined.LibraryAdd,
                                         title = stringResource(R.string.remove_from_library),
                                         onClick = {
+                                            // Handle remove from library logic if available
                                             onDismiss()
                                         },
                                     ),

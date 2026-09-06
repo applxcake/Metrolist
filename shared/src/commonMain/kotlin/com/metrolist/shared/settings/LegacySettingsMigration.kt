@@ -245,6 +245,7 @@ private val floatKeys =
         "swipeSensitivity",
     )
 
+/** Migrates values in-place before [Settings] delegates read them. */
 internal fun migrateLegacySettings(settings: KmpSettings) {
     if ((settings.readIntOrNull(LEGACY_MIGRATION_VERSION_KEY) ?: 0) >= LEGACY_MIGRATION_VERSION) return
 

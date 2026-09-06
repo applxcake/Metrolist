@@ -10,6 +10,7 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
+/** Playback surface used by the Android media session. */
 interface AndroidPlaybackPlayer {
     val currentSong: StateFlow<SongItem?>
     val isPlaying: StateFlow<Boolean>

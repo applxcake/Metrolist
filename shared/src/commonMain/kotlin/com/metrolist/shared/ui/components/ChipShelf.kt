@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
+/** M3 XSmall chips with 8.dp breathing room above and below the visible pill. */
 private val ChipShelfHeight = 56.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

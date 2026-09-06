@@ -560,6 +560,7 @@ class PlayerViewModel(
                 val result = imageLoader.execute(request)
                 if (result is SuccessResult) {
                     val bitmap = result.image.toBitmap()
+                    // Copy to ensure it's not a Hardware bitmap which Palette can't read
                     val swBitmap = bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
 
                     if (swBitmap != null) {
@@ -664,6 +665,7 @@ class PlayerViewModel(
 
         SongLikeState.toggleLike(currentSong)
 
+        // Update UI immediately
         _uiState.value =
             _uiState.value.copy(
                 isLiked = newIsLiked,
@@ -1304,6 +1306,7 @@ class PlayerViewModel(
         val lyrics: List<LyricsEntry> = emptyList(),
         val lyricsAgents: Map<String, AgentInfo> = emptyMap(),
         val lyricsSongwriters: List<String> = emptyList(),
+        /** Raw lyrics string exactly as stored in the database (LRC/MLX/plain). Used for the edit dialog. */
         val rawLyrics: String? = null,
         val isLyricsLoading: Boolean = false,
         val lyricsProvider: String? = null,
@@ -1339,9 +1342,13 @@ class PlayerViewModel(
         val isQueueVisible: Boolean = false,
         val isVideoAvailable: Boolean = false,
         val isSubtitleActive: Boolean = false,
+        /** The YouTube video ID of the resolved MV counterpart (null for native video songs). */
         val mvVideoId: String? = null,
+        /** The authoritative audio→video position map from the YouTube counterpart API. */
         val mvPositionMap: CounterpartPositionMap? = null,
+        /** The YouTube video ID of the resolved audio counterpart (for native video songs). */
         val counterpartTrackId: String? = null,
+        /** True when the currently displayed lyrics have been retimed to the music-video timeline. */
         val mvLyricsRetimed: Boolean = false,
     )
 
