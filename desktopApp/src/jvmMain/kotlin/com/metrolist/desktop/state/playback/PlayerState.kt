@@ -196,6 +196,27 @@ internal fun retainedArtworkUrls(
     )
 }
 
+internal fun resolvedCurrentArtworkUrl(
+    currentTrack: SongItem?,
+    appleMusicArtworkUrl: String?,
+    appleMusicArtworkSongId: String?,
+): String? =
+    appleMusicArtworkUrl.takeIf { currentTrack?.id != null && currentTrack.id == appleMusicArtworkSongId }
+        ?: currentTrack?.previewThumbnailUrl
+
+internal fun resolvedAnimatedCoverUrl(
+    currentTrack: SongItem?,
+    animatedCoverUrl: String?,
+    animatedCoverSongId: String?,
+    animatedCoverAlbumId: String?,
+): String? {
+    val track = currentTrack ?: return null
+    return animatedCoverUrl.takeIf {
+        track.id == animatedCoverSongId ||
+            (track.album?.id != null && track.album?.id == animatedCoverAlbumId)
+    }
+}
+
 object PlayerState {
     private val database by lazy { GlobalContext.get().get<MusicDatabase>() }
     private val musicVideoResolver by lazy { GlobalContext.get().get<MusicVideoResolver>() }
@@ -269,12 +290,23 @@ object PlayerState {
     val queue = MusicQueue()
     internal val playbackConnected = MutableStateFlow(true)
     var currentTrack: SongItem? by mutableStateOf(null)
-    var appleMusicArtworkUrl: String? by mutableStateOf(null)
         private set
-    var animatedCoverUrl: String? by mutableStateOf(null)
+    private var _appleMusicArtworkUrl: String? by mutableStateOf(null)
+    var appleMusicArtworkSongId: String? by mutableStateOf(null)
         private set
+    val appleMusicArtworkUrl: String?
+        get() = _appleMusicArtworkUrl.takeIf { currentTrack?.id != null && currentTrack?.id == appleMusicArtworkSongId }
+
+    private var _animatedCoverUrl: String? by mutableStateOf(null)
+    var animatedCoverSongId: String? by mutableStateOf(null)
+        private set
+    var animatedCoverAlbumId: String? by mutableStateOf(null)
+        private set
+    val animatedCoverUrl: String?
+        get() = resolvedAnimatedCoverUrl(currentTrack, _animatedCoverUrl, animatedCoverSongId, animatedCoverAlbumId)
+
     val currentArtworkUrl: String?
-        get() = appleMusicArtworkUrl ?: currentTrack?.previewThumbnailUrl
+        get() = resolvedCurrentArtworkUrl(currentTrack, _appleMusicArtworkUrl, appleMusicArtworkSongId)
     private var artworkFetchJob: Job? = null
     private var animatedCoverFetchJob: Job? = null
     var isPlaying by mutableStateOf(false)
@@ -850,6 +882,64 @@ object PlayerState {
 
     internal val scrobbleManager = ScrobbleManager(scope)
 
+    internal fun updateCurrentTrack(
+        newTrack: SongItem?,
+        startArtworkFetch: Boolean = true,
+    ) {
+        val previousTrack = currentTrack
+        if (previousTrack?.id == newTrack?.id) {
+            currentTrack = newTrack
+            if (newTrack != null) {
+                val newAlbumId = newTrack.album?.id
+                if (animatedCoverAlbumId == null && newAlbumId != null) {
+                    animatedCoverAlbumId = newAlbumId
+                }
+                if (startArtworkFetch) {
+                    if (appleMusicArtworkUrl == null && Settings.shared.enableAppleMusicArtwork && artworkFetchJob?.isActive != true) {
+                        fetchAppleMusicArtwork(newTrack)
+                    }
+                    if (animatedCoverUrl == null && Settings.shared.enableAnimatedCovers && animatedCoverFetchJob?.isActive != true) {
+                        fetchAnimatedCover(newTrack)
+                    }
+                }
+            }
+            return
+        }
+
+        val retained =
+            retainedArtworkUrls(
+                previousSongId = previousTrack?.id,
+                nextSongId = newTrack?.id,
+                previousAlbumId = previousTrack?.album?.id,
+                nextAlbumId = newTrack?.album?.id,
+                appleMusicArtworkUrl = _appleMusicArtworkUrl,
+                animatedCoverUrl = _animatedCoverUrl,
+                appleMusicArtworkEnabled = Settings.shared.enableAppleMusicArtwork,
+                animatedCoversEnabled = Settings.shared.enableAnimatedCovers,
+            )
+
+        artworkFetchJob?.cancel()
+        if (retained.animatedCoverUrl == null) {
+            animatedCoverFetchJob?.cancel()
+        }
+
+        currentTrack = newTrack
+        _appleMusicArtworkUrl = retained.appleMusicArtworkUrl
+        appleMusicArtworkSongId = if (retained.appleMusicArtworkUrl != null) newTrack?.id else null
+        _animatedCoverUrl = retained.animatedCoverUrl
+        animatedCoverSongId = if (retained.animatedCoverUrl != null) newTrack?.id else null
+        animatedCoverAlbumId = if (retained.animatedCoverUrl != null) newTrack?.album?.id else null
+
+        if (newTrack != null && startArtworkFetch) {
+            if (retained.appleMusicArtworkUrl == null) {
+                fetchAppleMusicArtwork(newTrack)
+            }
+            if (retained.animatedCoverUrl == null) {
+                fetchAnimatedCover(newTrack)
+            }
+        }
+    }
+
     private fun fetchAppleMusicArtwork(song: SongItem) {
         if (!Settings.shared.enableAppleMusicArtwork) return
         val artist = song.artists.joinToString(", ") { it.name }
@@ -870,7 +960,8 @@ object PlayerState {
                 if (artworkUrl != null && Settings.shared.enableAppleMusicArtwork && currentTrack?.id == songId) {
                     preloadAppleMusicArtwork(artworkUrl)
                     if (Settings.shared.enableAppleMusicArtwork && currentTrack?.id == songId) {
-                        appleMusicArtworkUrl = artworkUrl
+                        _appleMusicArtworkUrl = artworkUrl
+                        appleMusicArtworkSongId = songId
                     }
                 }
             }
@@ -913,7 +1004,9 @@ object PlayerState {
                         )
                     }
                 if (Settings.shared.enableAnimatedCovers && currentTrack?.id == songId) {
-                    animatedCoverUrl = result?.url
+                    _animatedCoverUrl = result?.url
+                    animatedCoverSongId = songId
+                    animatedCoverAlbumId = song.album?.id
                 }
             }
     }
@@ -940,7 +1033,8 @@ object PlayerState {
                         currentTrack?.let(::fetchAppleMusicArtwork)
                     } else {
                         artworkFetchJob?.cancel()
-                        appleMusicArtworkUrl = null
+                        _appleMusicArtworkUrl = null
+                        appleMusicArtworkSongId = null
                     }
                 }
         }
@@ -953,7 +1047,9 @@ object PlayerState {
                         currentTrack?.let(::fetchAnimatedCover)
                     } else {
                         animatedCoverFetchJob?.cancel()
-                        animatedCoverUrl = null
+                        _animatedCoverUrl = null
+                        animatedCoverSongId = null
+                        animatedCoverAlbumId = null
                     }
                 }
         }
@@ -967,7 +1063,9 @@ object PlayerState {
                     previousResolution = resolution
                     if (previous != null && previous != resolution) {
                         animatedCoverFetchJob?.cancel()
-                        animatedCoverUrl = null
+                        _animatedCoverUrl = null
+                        animatedCoverSongId = null
+                        animatedCoverAlbumId = null
                         animatedArtworkService.clearCache()
                         currentTrack?.let(::fetchAnimatedCover)
                     }
@@ -1288,6 +1386,7 @@ object PlayerState {
         scope.launch {
             player.currentSong.collectLatest { song ->
                 val previousSongId = currentPlaybackSongId
+                val previousSong = currentPlaybackSong ?: currentTrack
                 val previousTrack = currentTrack
                 // Calculate play time for previous song before resetting
                 val previousSongPlayTime =
@@ -1302,27 +1401,9 @@ object PlayerState {
                         null
                     }
 
-                val retainedArtwork =
-                    retainedArtworkUrls(
-                        previousSongId = previousTrack?.id,
-                        nextSongId = song?.id,
-                        previousAlbumId = previousTrack?.album?.id,
-                        nextAlbumId = song?.album?.id,
-                        appleMusicArtworkUrl = appleMusicArtworkUrl,
-                        animatedCoverUrl = animatedCoverUrl,
-                        appleMusicArtworkEnabled = Settings.shared.enableAppleMusicArtwork,
-                        animatedCoversEnabled = Settings.shared.enableAnimatedCovers,
-                    )
-
-                artworkFetchJob?.cancel()
-                animatedCoverFetchJob?.cancel()
-                appleMusicArtworkUrl = retainedArtwork.appleMusicArtworkUrl
-                animatedCoverUrl = retainedArtwork.animatedCoverUrl
-                currentTrack = song
+                updateCurrentTrack(song, startArtworkFetch = true)
                 markVideoUnavailable()
                 song?.let {
-                    if (retainedArtwork.appleMusicArtworkUrl == null) fetchAppleMusicArtwork(it)
-                    if (retainedArtwork.animatedCoverUrl == null) fetchAnimatedCover(it)
                     isVideoAvailable = it.isVideoSong || player.currentPlaybackResource.value?.hasVideo == true
                     if (isVideoAvailable && (UiState.showVideoViewer || UiState.showVideoFullscreen)) startVideo()
 
@@ -1332,11 +1413,13 @@ object PlayerState {
                             val resolved = musicVideoResolver.resolveMusicTrack(it)
                             if (resolved is MusicTrackResult.Found && currentTrack?.id == it.id) {
                                 val s = resolved.song
-                                currentTrack =
+                                updateCurrentTrack(
                                     currentTrack?.copy(
                                         thumbnail = s.thumbnail ?: it.thumbnail,
                                         album = s.album ?: it.album,
-                                    )
+                                    ),
+                                    startArtworkFetch = true,
+                                )
                                 DiscordRpcState.updateDiscordRpc()
                             }
                         }
@@ -1363,7 +1446,7 @@ object PlayerState {
                     maybePrefetchRecommendationsForCurrentQueue(song)
                     // Sync previous song to YouTube if it was played long enough
                     if (previousSongId != null && previousSongId != song.id && previousSongPlayTime != null) {
-                        recordPreviousSong(previousTrack, previousSongPlayTime)
+                        recordPreviousSong(previousSong, previousSongPlayTime)
                     }
                     // Reset cached icon then try to resolve it only when Discord can display it.
                     DiscordRpcState.cachedArtistIcon = null
@@ -1446,18 +1529,23 @@ object PlayerState {
                         scope.launch {
                             val album = GlobalYouTubeRepository.instance.getSongAlbum(song.id)
                             if (album != null && currentTrack?.id == song.id) {
-                                currentTrack = currentTrack?.copy(album = album)
+                                updateCurrentTrack(currentTrack?.copy(album = album), startArtworkFetch = true)
                                 DiscordRpcState.updateDiscordRpc()
                             }
                         }
                     }
                     refreshHistory()
-                    resetPlaybackTimeTracking(song.id)
+                    resetPlaybackTimeTracking(song)
                 } else {
                     // Sync previous song when playback stops
                     if (previousSongId != null && previousSongPlayTime != null) {
-                        recordPreviousSong(previousTrack, previousSongPlayTime)
+                        recordPreviousSong(previousSong, previousSongPlayTime)
                     }
+                    currentPlaybackSong = null
+                    currentPlaybackSongId = null
+                    playbackStartTimeMs = 0L
+                    accumulatedPlayTimeMs = 0L
+                    isCurrentlyPlaying = false
                     LyricsState.currentLyrics = null
                     LyricsState.currentLyricsEntries = emptyList()
                     LyricsState.currentLyricsProvider = null
@@ -1589,7 +1677,7 @@ object PlayerState {
                     gaplessPreloadJob = null
                     player.setNextVolume((volume * 100).toInt())
                     if (player.swapToNext(gaplessToken, gaplessResource)) {
-                        currentTrack = gaplessSong
+                        updateCurrentTrack(gaplessSong, startArtworkFetch = true)
                         player.setCurrentSong(gaplessSong, gaplessResource)
                         queue.getNext()
                         return@collect
@@ -1684,7 +1772,7 @@ object PlayerState {
         shuffleEnabled = restoreQueue.isShuffled
         repeatMode = state.repeatMode
         rebuildQueuedSongIds()
-        currentTrack = queue.currentItem()
+        updateCurrentTrack(queue.currentItem(), startArtworkFetch = true)
 
         scope.launch {
             try {
@@ -1822,6 +1910,7 @@ object PlayerState {
 
     // Playback time tracking for YouTube sync
     internal var currentPlaybackSongId: String? = null
+    internal var currentPlaybackSong: SongItem? = null
     internal var playbackStartTimeMs: Long = 0L
     internal var accumulatedPlayTimeMs: Long = 0L
     internal var isCurrentlyPlaying: Boolean = false
@@ -2036,7 +2125,7 @@ object PlayerState {
                     consumePendingEOF()
                     return@launch
                 }
-                currentTrack = next
+                updateCurrentTrack(next, startArtworkFetch = true)
                 if (!resource.hasVideo) {
                     attachBackgroundVideoResource(next, playbackTransitionGeneration)
                 }
@@ -2334,7 +2423,7 @@ object PlayerState {
                         LyricsState.fetchLyrics(playableTrack)
                     }
                 }
-                currentTrack = playableTrack
+                updateCurrentTrack(playableTrack, startArtworkFetch = true)
                 markVideoUnavailable()
                 isVideoResolving = true
                 if (localPath != null) {
@@ -2438,7 +2527,7 @@ object PlayerState {
                             LyricsState.fetchLyrics(playableTrack)
                         }
                     }
-                    currentTrack = playableTrack
+                    updateCurrentTrack(playableTrack, startArtworkFetch = true)
                     markVideoUnavailable()
                     isVideoResolving = true
                     pendingTransitionId
@@ -3211,6 +3300,15 @@ object PlayerState {
 
     fun resetPlaybackTimeTracking(songId: String) {
         currentPlaybackSongId = songId
+        currentPlaybackSong = currentTrack?.takeIf { it.id == songId }
+        playbackStartTimeMs = 0L
+        accumulatedPlayTimeMs = 0L
+        isCurrentlyPlaying = false
+    }
+
+    internal fun resetPlaybackTimeTracking(song: SongItem?) {
+        currentPlaybackSongId = song?.id
+        currentPlaybackSong = song
         playbackStartTimeMs = 0L
         accumulatedPlayTimeMs = 0L
         isCurrentlyPlaying = false
