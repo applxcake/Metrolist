@@ -17,14 +17,17 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.playlist.deleteStoredPlaylist
+import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
 import com.metrolist.shared.playlist.renameStoredPlaylist
 import com.metrolist.shared.playlist.updateStoredPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
@@ -88,9 +91,45 @@ object PlaylistAlbumState {
         playlistLoadJob =
             AppState.scope.launch {
                 try {
+                    val localPlaylist =
+                        withContext(Dispatchers.IO) {
+                            database.dao().playlist(id).first()
+                                ?: database.dao().playlistByBrowseId(id.removePrefix("VL")).first()
+                                ?: database.dao().playlistByBrowseId(id).first()
+                        }
+                    if (localPlaylist != null && (localPlaylist.playlist.isLocal || localPlaylist.playlist.browseId == null)) {
+                        val localSongs =
+                            withContext(Dispatchers.IO) {
+                                database.dao().playlistSongs(localPlaylist.id).first()
+                            }
+                        val headerItem =
+                            PlaylistItem(
+                                id = localPlaylist.playlist.browseId ?: localPlaylist.id,
+                                title = localPlaylist.title,
+                                thumbnail = thumbnailHint ?: localPlaylist.thumbnailUrl,
+                                author = null,
+                                songCount = localSongs.size.toString(),
+                                isEditable = localPlaylist.playlist.isEditable,
+                                description = localPlaylist.playlist.description,
+                                isLocal = true,
+                            )
+                        val songItems =
+                            localSongs.map {
+                                it.song.toSongItem().copy(playlistSetVideoId = it.map.setVideoId)
+                            }
+                        if (selectedPlaylistId == id) {
+                            playlistTrackCount = songItems.size
+                            isPlaylistBookmarked = localPlaylist.playlist.bookmarkedAt != null
+                            unfilteredPlaylistData = mapOf("header" to listOf(headerItem), "songs" to songItems)
+                            playlistData = unfilteredPlaylistData.withoutBlockedContent()
+                        }
+                        return@launch
+                    }
+
+                    val targetFetchId = localPlaylist?.playlist?.browseId ?: id
                     val unfilteredResult =
                         withContext(Dispatchers.IO) {
-                            GlobalYouTubeRepository.instance.getPlaylist(id)
+                            GlobalYouTubeRepository.instance.getPlaylist(targetFetchId)
                         }
                     val playlist = unfilteredResult["header"]?.firstOrNull() as? PlaylistItem
                     val isBookmarked =
@@ -99,7 +138,10 @@ object PlaylistAlbumState {
                         } else {
                             runCatching {
                                 withContext(Dispatchers.IO) {
-                                    val entity = database.dao().findPlaylistEntity(id)
+                                    val entity =
+                                        localPlaylist?.playlist
+                                            ?: database.dao().findPlaylistEntity(id)
+                                            ?: database.dao().findPlaylistEntity(id.removePrefix("VL"))
                                     entity?.let {
                                         database.dao().update(
                                             it.copy(
@@ -291,19 +333,41 @@ object PlaylistAlbumState {
 
     fun removeSongs(songs: List<SongItem>) {
         val playlistId = selectedPlaylistId ?: return
-        val removals = songs.mapNotNull { song -> song.playlistSetVideoId?.let { it to song.id } }
-        if (removals.size != songs.size) return
+        if (songs.isEmpty()) return
         AppState.scope.launch {
             val result =
                 withContext(Dispatchers.IO) {
-                    GlobalYouTubeRepository.instance.removePlaylistSongs(playlistId, removals)
+                    removeSongsFromStoredPlaylist(
+                        database = database,
+                        repository = GlobalYouTubeRepository.instance,
+                        playlistId = playlistId,
+                        songs = songs,
+                    )
                 }
-            if (result.isSuccess) {
-                playlistTrackCount = (playlistTrackCount - removals.size).coerceAtLeast(0)
-                val removedSetVideoIds = removals.mapTo(mutableSetOf()) { it.first }
+            if (result.isSuccess && selectedPlaylistId == playlistId) {
+                val remainingToRemove = songs.toMutableList()
+                playlistTrackCount = (playlistTrackCount - songs.size).coerceAtLeast(0)
                 unfilteredPlaylistData =
                     unfilteredPlaylistData.mapValues { (_, items) ->
-                        items.filterNot { it is SongItem && it.playlistSetVideoId in removedSetVideoIds }
+                        val resultList = mutableListOf<YTItem>()
+                        for (item in items) {
+                            if (item is SongItem) {
+                                val matchIndex =
+                                    remainingToRemove.indexOfFirst { toRemove ->
+                                        if (item.playlistSetVideoId != null && toRemove.playlistSetVideoId != null) {
+                                            item.playlistSetVideoId == toRemove.playlistSetVideoId
+                                        } else {
+                                            item.id == toRemove.id
+                                        }
+                                    }
+                                if (matchIndex >= 0) {
+                                    remainingToRemove.removeAt(matchIndex)
+                                    continue
+                                }
+                            }
+                            resultList.add(item)
+                        }
+                        resultList
                     }
                 playlistData = unfilteredPlaylistData.withoutBlockedContent()
             }

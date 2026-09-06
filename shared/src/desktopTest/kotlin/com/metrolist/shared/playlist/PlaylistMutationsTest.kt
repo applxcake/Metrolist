@@ -5,7 +5,10 @@ import com.metrolist.shared.api.PlaylistRemovalFailedException
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
+import com.metrolist.shared.db.entities.PlaylistSongMap
+import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.getDesktopDatabaseBuilder
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.viewmodels.LibraryDeletionTracker
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -17,6 +20,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -314,6 +318,154 @@ class PlaylistMutationsTest {
             assertTrue(engine.requestHistory.isEmpty())
             assertNull(database.dao().findPlaylistEntity(playlist.id))
         }
+
+    @Test
+    fun removeSongsFromStoredPlaylistRemovesFromRemoteAndLocalDatabase() =
+        withDatabase { database ->
+            val engine =
+                MockEngine { request ->
+                    when {
+                        request.url.encodedPath.endsWith("/browse/edit_playlist") -> respondJson("{}")
+                        else -> error("Unexpected request: ${request.url}")
+                    }
+                }
+            val playlist =
+                PlaylistEntity(id = "remote-1", name = "My Remote", browseId = "VLPLremote1", isEditable = true, remoteSongCount = 2)
+            database.dao().insert(SongEntity(id = "song1", title = "Song 1"))
+            database.dao().insert(SongEntity(id = "song2", title = "Song 2"))
+            database.dao().insert(playlist)
+            database.dao().insert(PlaylistSongMap(playlistId = "remote-1", songId = "song1", position = 0, setVideoId = "set1"))
+            database.dao().insert(PlaylistSongMap(playlistId = "remote-1", songId = "song2", position = 1, setVideoId = "set2"))
+
+            val result =
+                removeSongsFromStoredPlaylist(
+                    database,
+                    authenticatedRepository(engine),
+                    "remote-1",
+                    listOf(createSongItem("song1", "Song 1", "set1")),
+                )
+
+            assertTrue(result.isSuccess)
+            assertEquals(listOf("/youtubei/v1/browse/edit_playlist"), engine.requestHistory.map { it.url.encodedPath })
+            val remaining = database.dao().playlistSongs("remote-1").first()
+            assertEquals(1, remaining.size)
+            assertEquals("song2", remaining[0].song.id)
+            assertEquals(0, remaining[0].map.position)
+            assertEquals(1, database.dao().findPlaylistEntity("remote-1")?.remoteSongCount)
+        }
+
+    @Test
+    fun removeSongsFromStoredPlaylistResolvesMissingSetVideoIdFromDatabase() =
+        withDatabase { database ->
+            val engine =
+                MockEngine { request ->
+                    when {
+                        request.url.encodedPath.endsWith("/browse/edit_playlist") -> respondJson("{}")
+                        else -> error("Unexpected request: ${request.url}")
+                    }
+                }
+            val playlist =
+                PlaylistEntity(id = "remote-2", name = "My Remote 2", browseId = "PLremote2", isEditable = true, remoteSongCount = 2)
+            database.dao().insert(SongEntity(id = "song1", title = "Song 1"))
+            database.dao().insert(SongEntity(id = "song2", title = "Song 2"))
+            database.dao().insert(playlist)
+            database.dao().insert(PlaylistSongMap(playlistId = "remote-2", songId = "song1", position = 0, setVideoId = "set1"))
+            database.dao().insert(PlaylistSongMap(playlistId = "remote-2", songId = "song2", position = 1, setVideoId = "set2"))
+
+            val result =
+                removeSongsFromStoredPlaylist(
+                    database,
+                    authenticatedRepository(engine),
+                    "VLPLremote2",
+                    listOf(createSongItem("song1", "Song 1", playlistSetVideoId = null)),
+                )
+
+            assertTrue(result.isSuccess)
+            assertEquals(listOf("/youtubei/v1/browse/edit_playlist"), engine.requestHistory.map { it.url.encodedPath })
+            val remaining = database.dao().playlistSongs("remote-2").first()
+            assertEquals(1, remaining.size)
+            assertEquals("song2", remaining[0].song.id)
+        }
+
+    @Test
+    fun removeSongsFromStoredPlaylistOnLocalPlaylistNeverCallsNetwork() =
+        withDatabase { database ->
+            val engine = MockEngine { error("Local playlist removal must not issue network request") }
+            val playlist = PlaylistEntity(id = "LP1", name = "Local", isLocal = true, browseId = null)
+            database.dao().insert(SongEntity(id = "song1", title = "Song 1"))
+            database.dao().insert(playlist)
+            database.dao().insert(PlaylistSongMap(playlistId = "LP1", songId = "song1", position = 0, setVideoId = null))
+
+            val result =
+                removeSongsFromStoredPlaylist(
+                    database,
+                    authenticatedRepository(engine),
+                    "LP1",
+                    listOf(createSongItem("song1", "Song 1", null)),
+                )
+
+            assertTrue(result.isSuccess)
+            assertTrue(engine.requestHistory.isEmpty())
+            assertTrue(
+                database
+                    .dao()
+                    .playlistSongs("LP1")
+                    .first()
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun removeSongsFromStoredPlaylistAbortsLocalDeletionWhenRemoteFails() =
+        withDatabase { database ->
+            val engine =
+                MockEngine { request ->
+                    when {
+                        request.url.encodedPath.endsWith("/browse/edit_playlist") -> {
+                            respondJson("{}", HttpStatusCode.InternalServerError)
+                        }
+
+                        else -> {
+                            error("Unexpected request: ${request.url}")
+                        }
+                    }
+                }
+            val playlist =
+                PlaylistEntity(id = "remote-fail", name = "Remote Fail", browseId = "VLPLfail", isEditable = true, remoteSongCount = 2)
+            database.dao().insert(SongEntity(id = "song1", title = "Song 1"))
+            database.dao().insert(SongEntity(id = "song2", title = "Song 2"))
+            database.dao().insert(playlist)
+            database.dao().insert(PlaylistSongMap(playlistId = "remote-fail", songId = "song1", position = 0, setVideoId = "set1"))
+            database.dao().insert(PlaylistSongMap(playlistId = "remote-fail", songId = "song2", position = 1, setVideoId = "set2"))
+
+            val result =
+                removeSongsFromStoredPlaylist(
+                    database,
+                    authenticatedRepository(engine),
+                    "remote-fail",
+                    listOf(createSongItem("song1", "Song 1", "set1")),
+                )
+
+            assertTrue(result.isFailure)
+            assertEquals(listOf("/youtubei/v1/browse/edit_playlist"), engine.requestHistory.map { it.url.encodedPath })
+            val remaining = database.dao().playlistSongs("remote-fail").first()
+            assertEquals(2, remaining.size)
+            assertEquals(2, database.dao().findPlaylistEntity("remote-fail")?.remoteSongCount)
+        }
+
+    private fun createSongItem(
+        id: String,
+        title: String,
+        playlistSetVideoId: String?,
+    ): SongItem =
+        SongItem(
+            id = id,
+            title = title,
+            thumbnail = null,
+            artists = emptyList(),
+            album = null,
+            playlistSetVideoId = playlistSetVideoId,
+        )
 
     private fun authenticatedRepository(engine: MockEngine): YouTubeRepository = YouTubeRepository(authenticatedInnerTube(engine))
 

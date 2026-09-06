@@ -155,7 +155,7 @@ object LibraryContentState {
                         if (playlists.none { it.id.removePrefix("VL") == id.removePrefix("VL") }) {
                             playlists +=
                                 UserPlaylist(
-                                    id = playlist.id,
+                                    id = playlist.browseId?.let { if (it.startsWith("VL")) it else "VL$it" } ?: playlist.id,
                                     name = playlist.name,
                                     thumbnailUrl = playlist.thumbnailUrl,
                                     songCount = playlist.remoteSongCount,

@@ -21,6 +21,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.playlist.deleteStoredPlaylist
+import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
 import com.metrolist.shared.playlist.renameStoredPlaylist
 import com.metrolist.shared.playlist.updateStoredPlaylist
 import com.metrolist.shared.settings.BlockedContent
@@ -229,48 +230,24 @@ class PlaylistViewModel(
                             _songs.value = BlockedContent.filterSongs(SongLikeState.likedSongs)
                         }
                     } else {
-                        val localPlaylist = localPlaylistFor(playlistId)
-                        val playlistSongs = localPlaylist?.let { database.dao().playlistSongs(it.id).first() }.orEmpty()
-                        val available = playlistSongs.toMutableList()
-                        val sourceSongs = _songs.value
-                        val matched =
-                            songs.mapNotNull { song ->
-                                val occurrence =
-                                    song.playlistSetVideoId?.let { setVideoId ->
-                                        available.firstOrNull { it.map.setVideoId == setVideoId }
-                                    } ?: sourceSongs
-                                        .indexOfFirst { it === song }
-                                        .takeIf { it >= 0 }
-                                        ?.let(playlistSongs::getOrNull)
-                                        ?.takeIf { it in available && it.map.songId == song.id }
-                                        ?: available.firstOrNull { it.map.songId == song.id }
-                                occurrence?.also { available.remove(it) }
-                            }
-                        val remoteId = localPlaylist?.playlist?.browseId ?: playlistId.takeUnless { it.startsWith("LP") }
-                        if (remoteId != null) {
-                            val remoteSongs =
-                                songs.map { song ->
-                                    val setVideoId =
-                                        matched
-                                            .firstOrNull { it.map.songId == song.id && it.map.setVideoId == song.playlistSetVideoId }
-                                            ?.map
-                                            ?.setVideoId ?: song.playlistSetVideoId
-                                    checkNotNull(setVideoId) {
-                                        resources.getString(R.string.song_missing_youtube_playlist_identifier)
-                                    } to song.id
-                                }
-                            GlobalYouTubeRepository.instance.removePlaylistSongs(remoteId, remoteSongs).getOrThrow()
-                        }
+                        removeSongsFromStoredPlaylist(
+                            database = database,
+                            repository = GlobalYouTubeRepository.instance,
+                            playlistId = playlistId,
+                            songs = songs,
+                        ).getOrThrow()
 
-                        if (localPlaylist != null && matched.isNotEmpty()) {
-                            matched.sortedByDescending { it.map.position }.forEach { entry ->
-                                database.dao().delete(entry.map)
-                                database.dao().decrementPositionsAfter(localPlaylist.id, entry.map.position)
-                            }
+                        val localPlaylist = localPlaylistFor(playlistId)
+                        if (localPlaylist != null) {
                             if (_playlistId.value == playlistId) loadLocalPlaylist(playlistId, preferBrowseId = true)
                         } else if (_playlistId.value == playlistId) {
+                            val removedSongIds = songs.mapTo(mutableSetOf()) { it.id }
                             val setVideoIds = songs.mapNotNullTo(mutableSetOf()) { it.playlistSetVideoId }
-                            _songs.value = _songs.value.filterNot { it.playlistSetVideoId in setVideoIds }
+                            _songs.value =
+                                _songs.value.filterNot {
+                                    (it.playlistSetVideoId != null && it.playlistSetVideoId in setVideoIds) ||
+                                        it.id in removedSongIds
+                                }
                         }
                     }
                     _operationState.value =
