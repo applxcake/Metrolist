@@ -1,5 +1,6 @@
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.innertubex.models.YouTubeClient
 import kotlinx.serialization.json.JsonObject
 
 data class YouTubeTranscriptWord(
@@ -19,6 +20,8 @@ interface YouTubeLyricsApi {
     suspend fun watchNext(videoId: String): JsonObject
 
     suspend fun browse(browseId: String): JsonObject
+
+    suspend fun browse(client: YouTubeClient, browseId: String): JsonObject = browse(browseId)
 
     suspend fun player(videoId: String): JsonObject
 
