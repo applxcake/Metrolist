@@ -7,9 +7,6 @@ package com.metrolist.desktop.ui.layouts
 
 import androidx.compose.ui.unit.dp
 
-/**
- * Constants for layout-related functionality to replace magic strings
- */
 object LayoutConstants {
     val MinimumPrimaryPaneWidth = 560.dp
     val MinimumSupportingPaneWidth = 240.dp

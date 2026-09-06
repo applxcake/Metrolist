@@ -11,14 +11,6 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.logging.YtLogger
 import java.io.File
 
-/**
- * Manages a [SimpleCache] for animated cover video playback.
- *
- * The cache size is controlled by [Settings.shared.animatedCoverCacheSize] (in MB).
- * A value of 0 disables disk caching entirely.
- *
- * Uses a separate cache directory and database from the song audio cache.
- */
 object AnimatedCoverCache {
     private const val TAG = "AnimatedCoverCache"
     private var simpleCache: SimpleCache? = null
@@ -53,10 +45,6 @@ object AnimatedCoverCache {
         return simpleCache
     }
 
-    /**
-     * Creates a [CacheDataSource.Factory] that caches video data to disk.
-     * Returns null if caching is disabled (cache size = 0).
-     */
     fun createDataSourceFactory(context: Context): DataSource.Factory? {
         val cache = getCache(context) ?: return null
 

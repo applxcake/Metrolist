@@ -2,11 +2,9 @@ package meow.nyx.spotlib
 
 import kotlinx.serialization.Serializable
 
-/** Origin of a playlist entry in the library. */
 @Serializable
 enum class PlaylistSource { PLAYLIST, LIKED_SONGS }
 
-/** Metadata for a playlist discovered while walking the library. */
 @Serializable
 data class PlaylistMeta(
     val uri: String,
@@ -19,7 +17,6 @@ data class PlaylistMeta(
     val trackCount: Int = 0,
 )
 
-/** A single track (or episode) inside a playlist. */
 @Serializable
 data class TrackItem(
     val uri: String,
@@ -41,7 +38,6 @@ data class TrackItem(
     val position: Int = 0,
 )
 
-/** The logged-in account's public profile. */
 @Serializable
 data class AccountProfile(
     val name: String? = null,
@@ -50,7 +46,6 @@ data class AccountProfile(
     val avatar: String? = null,
 )
 
-/** A playlist with all of its tracks fully expanded. */
 @Serializable
 data class ExportedPlaylist(
     val uri: String,
@@ -63,7 +58,6 @@ data class ExportedPlaylist(
     val tracks: List<TrackItem> = emptyList(),
 )
 
-/** Complete export of the logged-in user's library. */
 @Serializable
 data class LibraryExport(
     val generatedAt: String,
@@ -73,7 +67,6 @@ data class LibraryExport(
     val playlists: List<ExportedPlaylist> = emptyList(),
 )
 
-/** Spotify cookies and their derived access/client tokens. */
 @Serializable
 data class SpotifySession(
     val cookies: Map<String, String> = emptyMap(),

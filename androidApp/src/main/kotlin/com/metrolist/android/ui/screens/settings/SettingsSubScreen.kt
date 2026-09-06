@@ -228,9 +228,6 @@ fun SettingsSubScreenGroup(
     }
 }
 
-/**
- * Individual settings item row without icons
- */
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 internal fun SettingsSubScreenItemRow(
@@ -378,9 +375,6 @@ internal fun SettingsSubScreenItemRow(
 
 internal val LocalSettingsRowIsTv = staticCompositionLocalOf { false }
 
-/**
- * Data class for settings sub-screen items (no icons)
- */
 data class SettingsSubScreenItem(
     val title: String,
     val description: String? = null,

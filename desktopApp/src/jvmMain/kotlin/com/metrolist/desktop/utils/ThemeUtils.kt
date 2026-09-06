@@ -9,10 +9,8 @@ object ThemeUtils {
     private val detector = OsThemeDetector.getDetector()
 
     init {
-        // Initialize system theme detection
         updateSystemTheme()
 
-        // Register listener for theme changes
         detector.registerListener { isDark ->
             Settings.shared.systemInDarkTheme = isDark
         }
@@ -44,7 +42,6 @@ object ThemeUtils {
             ThemeMode.AUTO -> {
                 try {
                     val isDark = detector.isDark
-                    // Update setting to keep it in sync
                     Settings.shared.systemInDarkTheme = isDark
                     isDark
                 } catch (_: Exception) {

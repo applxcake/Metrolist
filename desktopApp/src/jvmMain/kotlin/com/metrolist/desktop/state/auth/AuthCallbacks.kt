@@ -6,9 +6,6 @@
 
 package com.metrolist.desktop.state
 
-/**
- * Callbacks for AuthState to decouple from UI and Home state
- */
 interface AuthCallbacks {
     fun onSignInRequested(show: Boolean)
 

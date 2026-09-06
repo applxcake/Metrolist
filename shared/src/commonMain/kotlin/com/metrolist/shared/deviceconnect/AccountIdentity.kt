@@ -19,7 +19,6 @@ package com.metrolist.shared.deviceconnect
 import com.metrolist.shared.settings.Settings
 
 object AccountIdentity {
-    /** Shared secret for open mode (user not signed in). All anonymous devices use it. */
     private const val ANONYMOUS_SECRET = "metrolist-deviceconnect-anonymous-v1"
 
     /**
@@ -40,13 +39,10 @@ object AccountIdentity {
         return material.ifBlank { ANONYMOUS_SECRET }
     }
 
-    /** True when the active secret is the shared anonymous one (user not signed in). */
     fun isAnonymous(secret: String = accountSecret()): Boolean = secret == ANONYMOUS_SECRET
 
-    /** Public, non-secret fingerprint of the account secret. */
     fun accountFingerprint(secret: String): String = DeviceCrypto.sha256(secret.encodeToByteArray()).toBase64()
 
-    /** Authenticated proof that the peer shares the account secret for this session key. */
     fun accountProof(
         sessionKey: ByteArray,
         secret: String,

@@ -376,7 +376,7 @@ internal fun InlineLyricsLine(
             }
 
             val bgContent: @Composable () -> Unit = {
-                //  Background/harmony vocal
+                // Background/harmony vocal
                 if (hasBg && bgText.isNotBlank()) {
                     val targetBgAlpha = (0.8f * visibilityFactor).coerceAtLeast(0.65f)
                     val animDuration = 360

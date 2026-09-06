@@ -32,11 +32,6 @@ import kotlin.math.roundToInt
 
 actual typealias VideoFrame = Any
 
-/**
- * A native Android video player implementation using Media3 ExoPlayer.
- * This provides hardware acceleration and full quality support (1080p, 4K).
- * It synchronizes to the provided master clock (usually the primary audio clock).
- */
 @UnstableApi
 @Suppress("UNUSED_PARAMETER")
 actual class VideoPlayer actual constructor(

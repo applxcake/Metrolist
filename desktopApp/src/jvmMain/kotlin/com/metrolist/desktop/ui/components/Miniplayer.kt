@@ -193,7 +193,6 @@ private fun StandardMiniplayer(
             )
 
             // Tint/Opacity layer - Increased alpha for lower transparency
-            // Remove overlay in expanded mode (focus mode) so album art is not hidden
             if (!PlayerState.miniplayerFocusMode) {
                 Box(
                     modifier =

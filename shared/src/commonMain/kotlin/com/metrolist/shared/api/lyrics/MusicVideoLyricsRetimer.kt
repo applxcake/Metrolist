@@ -7,10 +7,6 @@ import com.metrolist.shared.model.WordTimestamp
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
-/**
- * Retimes a rich audio-synced [MlxDocument] (LRCLib, BetterLyrics, etc.) to the video
- * timeline of a music video using YouTube subtitle/transcript cues.
- */
 object MusicVideoLyricsRetimer {
     private const val MAX_ALIGNMENT_TOKENS = 10_000
     private const val MAX_ALIGNMENT_CELLS = 4_000_000L

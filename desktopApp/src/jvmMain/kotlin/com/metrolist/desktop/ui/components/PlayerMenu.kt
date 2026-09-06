@@ -201,7 +201,7 @@ fun LyricsActionsMenuCard(
                     try {
                         java.awt.Desktop.getDesktop().browse(
                             java.net.URI(
-                                "https://www.google.com/search?q=${java.net.URLEncoder.encode(
+                                "https:  // www.google.com/search?q=${java.net.URLEncoder.encode(
                                     "$searchArtist $searchTitle lyrics",
                                     "UTF-8",
                                 )}",

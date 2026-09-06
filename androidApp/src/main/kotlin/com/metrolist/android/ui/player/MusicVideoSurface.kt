@@ -53,10 +53,6 @@ import timber.log.Timber
 
 private const val MUSIC_VIDEO_TAG = "MusicVideo"
 
-/**
- * Renders the video track of the shared playback [ExoPlayer] into a player artwork surface.
- * Fades in once the first frame is rendered and resets on media item transitions.
- */
 @Composable
 fun MusicVideoSurface(
     player: Player?,

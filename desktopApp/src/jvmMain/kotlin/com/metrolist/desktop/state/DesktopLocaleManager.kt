@@ -61,14 +61,6 @@ object DesktopLocaleManager {
         return bundledTags.firstOrNull { it.equals(language, ignoreCase = true) }
     }
 
-    /**
-     * Lists the language tags shipped with the app by scanning the
-     * `composeResources/` classpath entry. Works both when resources are
-     * extracted on disk (`file:` protocol) and when packaged inside a JAR
-     * (`jar:` protocol). Compose Multiplatform converts `strings.xml` into a
-     * binary `.cvr` at build time, so we look at the `values*` directory names
-     * instead of probing for any particular file inside them.
-     */
     private fun discoverBundledLanguages(): List<String> {
         val langs = mutableSetOf<String>()
 
@@ -95,12 +87,6 @@ object DesktopLocaleManager {
         return langs.sorted()
     }
 
-    /**
-     * Recursively scan `basePath` looking for directories named `values` or
-     * `values-<tag>`. Compose Multiplatform renames the root directory to
-     * `<package>.generated.resources`, so we walk into every subdirectory and
-     * collect matches at any depth.
-     */
     private fun collectFromDirectory(
         basePath: File,
         langs: MutableSet<String>,
@@ -151,11 +137,6 @@ object DesktopLocaleManager {
         }
     }
 
-    /**
-     * Returns the trailing `values*` segment of a JAR/classpath entry, e.g.
-     * `values-it` for `composeResources/values-it/strings.xml`, or null when
-     * the entry does not live under a `values*` directory.
-     */
     private fun valuesDirectory(entryPath: String): String? {
         val segments = entryPath.split('/')
         return segments.firstOrNull { it == "values" || it.startsWith("values-") }

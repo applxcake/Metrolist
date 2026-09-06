@@ -446,7 +446,6 @@ private fun FullscreenControlsOverlay(
                                                         .build(),
                                                 )
                                             } catch (e: Exception) {
-                                                // Handle PiP failure
                                             }
                                         }
                                     },

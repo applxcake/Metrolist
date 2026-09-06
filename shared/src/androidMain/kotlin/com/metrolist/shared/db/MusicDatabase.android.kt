@@ -73,13 +73,12 @@ val MIGRATION_38_39 =
             db.execSQL("PRAGMA foreign_keys = OFF")
             try {
                 // 1. Handle speed_dial table: standalone uses `speed_dial_item` without `index`.
-                //    KMP already renamed it to `speed_dial` and added `index` in 36→37.
+                // KMP already renamed it to `speed_dial` and added `index` in 36→37.
                 val hasOldTable =
                     db
                         .query("SELECT name FROM sqlite_master WHERE type='table' AND name='speed_dial_item'")
                         .use { it.moveToFirst() }
                 if (hasOldTable) {
-                    // Rename standalone table to KMP name and add missing `index` column
                     db.execSQL("ALTER TABLE speed_dial_item RENAME TO speed_dial")
                     var hasIndex = false
                     db.query("PRAGMA table_info(speed_dial)").use { c ->
@@ -133,7 +132,7 @@ val MIGRATION_38_39 =
                         }
 
                 // 2. Fix `song` table: standalone used `DEFAULT 0` for some booleans.
-                //    KMP's 36→37 migration already recreated them with `DEFAULT false`.
+                // KMP's 36→37 migration already recreated them with `DEFAULT false`.
                 if (!columnDefaultIs("song", "explicit", "false")) {
                     db.execSQL(
                         """

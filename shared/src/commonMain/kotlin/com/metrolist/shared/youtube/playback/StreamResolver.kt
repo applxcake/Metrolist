@@ -28,7 +28,6 @@ interface StreamResolver {
 
     suspend fun invalidateAttestation() {}
 
-    /** Notify the cipher/config workflow that a deciphered stream was rejected by the CDN. */
     suspend fun refreshPlayerConfigAfterStreamRejection(): Boolean = false
 
     suspend fun close() {}

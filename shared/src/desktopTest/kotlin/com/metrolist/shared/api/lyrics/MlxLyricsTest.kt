@@ -48,7 +48,6 @@ class MlxLyricsTest {
         assertTrue(mlx.contains("songwriters=Anangga Surya Dewangga, Indah Kusuma, Yosua Albert Simanjuntak"))
         assertTrue(mlx.contains("[part:00:25.188~00:43.788]Chorus"))
         assertTrue(mlx.contains("[part:01:02.344~01:20.374]Verse"))
-        // Check single timestamp between adjacent syllables
         assertTrue(mlx.contains("<00:25.188>Pan<00:25.388>dang<00:25.569>ku <00:25.747>ha<00:26.035>nya<00:26.378>"))
 
         val doc = MlxParser.parse(mlx)

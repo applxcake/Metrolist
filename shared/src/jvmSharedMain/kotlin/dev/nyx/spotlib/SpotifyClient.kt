@@ -24,7 +24,6 @@ import java.time.Instant
 private const val PAGE_SIZE = 50
 private val OPEN_HOST = Url("https://open.spotify.com/")
 
-/** Client for Spotify's Web Player internal API. */
 class SpotifyClient internal constructor(
     private val config: SpotifyConfig,
     private val http: HttpClient,

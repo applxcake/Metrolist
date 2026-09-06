@@ -72,7 +72,6 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Platform seams for the integrations settings UI. */
 data class SharedIntegrationsHost(
     val platform: SettingsPlatform,
     val onClose: () -> Unit,

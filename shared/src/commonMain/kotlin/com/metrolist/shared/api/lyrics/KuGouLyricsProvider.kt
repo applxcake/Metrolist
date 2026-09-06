@@ -151,7 +151,6 @@ data class Keyword(
     val album: String? = null,
 )
 
-/** Convert a plain LRC string (simple `[MM:SS.mm]text` format) to MLX. */
 internal fun lrcToMlx(
     lrc: String,
     title: String?,

@@ -3,7 +3,6 @@ package meow.nyx.spotlib
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-/** Generates the TOTP required by Spotify's web-player token endpoint. */
 internal object Totp {
     private const val SECRET = ",7/*F(\"rLJ2oxaKL^f+E1xvP@N"
     private const val VERSION = 61

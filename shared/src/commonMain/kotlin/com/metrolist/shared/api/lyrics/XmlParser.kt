@@ -1,9 +1,5 @@
 package com.metrolist.shared.api.lyrics
 
-/**
- * Minimal multiplatform XML parser for TTML lyrics.
- * Handles well-formed XML without DTD, entities, or processing instructions.
- */
 internal sealed class XmlNode {
     var nextSibling: XmlNode? = null
     var previousSibling: XmlNode? = null
@@ -93,7 +89,7 @@ private class SimpleXmlParser(
     }
 
     private fun parseElement(): XmlElement {
-        pos++ // skip '<'
+        pos++
         val name = readName()
         val attrs = mutableMapOf<String, String>()
         val nsAttrs = mutableMapOf<Pair<String, String>, String>()
@@ -163,7 +159,7 @@ private class SimpleXmlParser(
                 pos += 2
                 readName()
                 while (pos < input.length && input[pos] != '>') pos++
-                if (pos < input.length) pos++ // skip '>'
+                if (pos < input.length) pos++
                 return
             }
             if (pos + 1 < input.length && input[pos + 1] == '!') {
@@ -215,7 +211,7 @@ private class SimpleXmlParser(
             pos++
         }
         val raw = input.substring(start, pos)
-        if (pos < input.length) pos++ // skip closing quote
+        if (pos < input.length) pos++
         return decodeXmlEntities(raw)
     }
 

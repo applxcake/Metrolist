@@ -1,6 +1,4 @@
-/**
- * Centered artist banner with max width and edge fades for wide screens.
- */
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.core.animateDpAsState

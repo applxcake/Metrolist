@@ -212,7 +212,6 @@ fun WindowScope.CustomTitleBar(
                     .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Start Content
             Row(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
@@ -254,7 +253,6 @@ fun WindowScope.CustomTitleBar(
                 }
             }
 
-            // End Content
             Row(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,

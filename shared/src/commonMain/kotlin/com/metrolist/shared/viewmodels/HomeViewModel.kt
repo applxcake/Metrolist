@@ -234,7 +234,6 @@ class HomeViewModel(
                     isLoadingMore = false,
                     error = null,
                     speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned,
-                    // Clear stale last.fm data — fresh data loads in finally block
                     lastFmArtistMatches = emptyList(),
                     lastFmObsession = null,
                 )
@@ -447,7 +446,6 @@ class HomeViewModel(
 
                 try {
                     val isFiltered = isFilteredHome(params, browseId)
-                    // Fetch home page data and playlists in parallel
                     val homePageDataDeferred =
                         async { GlobalYouTubeRepository.instance.getHomePageData(params, browseId) }
                     val authenticatedSpeedDialSectionsDeferred =
@@ -464,7 +462,6 @@ class HomeViewModel(
                         }
                     val userPlaylistsDeferred = async { fetchUserPlaylists() }
 
-                    // Fetch local data for personalized sections
                     val quickPicksDeferred = async { database.dao().quickPicks().first() }
                     val forgottenFavoritesDeferred = async { database.dao().forgottenFavorites().first() }
                     val keepListeningDeferred =

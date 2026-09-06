@@ -37,17 +37,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
-/**
- * Fetches animated Apple Music artwork (motion covers).
- *
- * Pipeline:
- *   1. Extract a dev JWT from Apple Music's main JS bundle
- *   2. Resolve the iTunes collectionId via search/lookup
- *   3. Call the AMP API with `?extend=editorialVideo` to get motion master URLs
- *   4. Parse the HLS master playlist to pick the best MP4 variant
- *
- * Resolution selection respects [Settings.shared.animatedCoverResolution].
- */
 class AnimatedArtworkService(
     private val httpClient: HttpClient,
 ) {
@@ -390,10 +379,6 @@ class AnimatedArtworkService(
             }
     }
 
-    /**
-     * Clears all cached animated cover URLs (in-memory and on disk).
-     * Does NOT clear the ExoPlayer disk cache — that is managed separately.
-     */
     suspend fun clearCache() {
         cacheMutex.withLock {
             cache.clear()
@@ -508,7 +493,6 @@ class AnimatedArtworkService(
             return null
         }
 
-        // Filter to matching artist only
         val artistMatches = allResults.filter { (r, _) -> matchesArtist(r, cleanArtist) }
         YtLogger.d(TAG, "Total results: ${allResults.size}, artist matches: ${artistMatches.size}")
 

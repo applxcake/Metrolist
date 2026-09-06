@@ -33,7 +33,7 @@ class UniversalPlaylistParserTest {
             """
             #EXTM3U
             #EXTINF:354,Queen - Bohemian Rhapsody
-            https://music.youtube.com/watch?v=fJ9rUzIMcZQ
+            https:  // music.youtube.com/watch?v=fJ9rUzIMcZQ
             #EXTINF:390,Eagles - Hotel California
             /storage/emulated/0/Music/hotel_california.mp3
             """.trimIndent()
@@ -54,7 +54,7 @@ class UniversalPlaylistParserTest {
             1. Queen - Bohemian Rhapsody
             2. "Hotel California" by Eagles
             3. Pink Floyd - Comfortably Numb
-            4. https://music.youtube.com/watch?v=dQw4w9WgXcQ
+            4. https:  // music.youtube.com/watch?v=dQw4w9WgXcQ
             """.trimIndent()
 
         val tracks = UniversalPlaylistParser.parse(textInput)

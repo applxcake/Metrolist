@@ -203,7 +203,6 @@ object MusicVideoMatcher {
                 }
             }
 
-            // Check Levenshtein similarity on core title
             val sim = levenshteinSimilarity(coreTrack, coreVideo)
             if (sim >= LEVENSHTEIN_TITLE_THRESHOLD) {
                 return true

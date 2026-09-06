@@ -404,13 +404,6 @@ class DesktopTokenProvider internal constructor(
         return false
     }
 
-    /**
-     * Resolves a binary shipped under `compose.application.resources.dir` (packaged
-     * builds) or under one of the source-tree resource folders (dev runs).
-     * A bundled binary must look like an actual native executable (ELF/Mach-O/PE
-     * magic); the placeholder text file that lives in source control is rejected so
-     * the download fallback always runs unless a real binary has been dropped in.
-     */
     private fun bundledSidecarPath(spec: BinarySpec): String? {
         val resourcesDir = System.getProperty("compose.application.resources.dir")
         val candidates =

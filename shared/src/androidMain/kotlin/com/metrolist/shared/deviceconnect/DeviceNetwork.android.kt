@@ -12,7 +12,6 @@ actual fun getLocalIpV4Address(): String? =
         NetworkInterface
             .getNetworkInterfaces()
             ?.toList()
-            // Skip virtual/private/tunnel interfaces (VPNs, cellular tethering, adb) so we
             // don't advertise an address peers can't actually reach.
             ?.filter { !it.isLoopback && it.isUp && !it.name.startsWith("tun") && !it.name.startsWith("ppp") && !it.name.startsWith("vpn") }
             ?.flatMap { it.inetAddresses.toList() }

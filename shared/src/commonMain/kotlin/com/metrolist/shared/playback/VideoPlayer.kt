@@ -37,23 +37,16 @@ data class VideoPlayerStats(
 
 expect class VideoFrame
 
-/**
- * A native video player that handles high-quality video decoding and rendering.
- * Synchronizes frames to a master clock provided by [positionProvider].
- */
 expect class VideoPlayer(
     onFrame: (VideoFrame) -> Unit,
     onEnded: () -> Unit = {},
     onSeekLanded: ((Long) -> Unit)? = null,
     onVideoSizeChanged: (width: Int, height: Int) -> Unit = { _, _ -> },
     onRenderedFirstFrame: () -> Unit = {},
-    /** Restarts the loaded media from the beginning when it reaches the end. */
     looping: Boolean = false,
 ) {
-    /** True if the loaded resource contains its own audio track. */
     val hasOwnAudio: Boolean
 
-    /** Returns comprehensive real-time playback and decoding statistics. */
     fun getStats(): VideoPlayerStats
 
     /**
@@ -80,21 +73,15 @@ expect class VideoPlayer(
      */
     fun play(startPaused: Boolean = false)
 
-    /** Pauses decoding and rendering. */
     fun pause()
 
-    /** Resumes decoding and rendering. */
     fun resume()
 
-    /** Seeks to a specific position in milliseconds. */
     fun seekTo(positionMs: Long)
 
-    /** Sets the audio volume if [hasOwnAudio] is true. */
     fun setVolume(volume: Float)
 
-    /** Sets a native surface for rendering (e.g., android.view.Surface on Android). */
     fun setSurface(surface: Any?)
 
-    /** Releases all resources. */
     fun close()
 }

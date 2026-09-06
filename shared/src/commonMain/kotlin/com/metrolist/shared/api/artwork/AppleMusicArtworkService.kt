@@ -29,21 +29,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlin.time.Duration.Companion.milliseconds
 
-/**
- * Fetches high-quality album artwork from Apple's iTunes Search API.
- *
- * Strict matching: artist and title must match exactly after cleaning.
- * When multiple iTunes results share the same title+artist, the [album]
- * parameter is used to disambiguate (e.g. deluxe vs single vs EP,
- * original album vs remix single).
- *
- * Strategy:
- *   1. Search iTunes for "$artist $title", filter kind=song, deduplicate.
- *   2. If no results match the artist, or there are ambiguous exact matches,
- *      fall back to artist lookup (resolve artist ID → lookup full song catalog).
- *   3. Collect ALL exact title+artist matches.
- *   4. Use album metadata to pick the best match; return null if still ambiguous.
- */
 class AppleMusicArtworkService(
     private val httpClient: HttpClient,
 ) {
@@ -441,11 +426,6 @@ class AppleMusicArtworkService(
             .replace(" x ", ", ")
             .replace(" X ", ", ")
 
-    /**
-     * Normalize title for matching: strip metadata tags, then convert
-     * [brackets] to (parens), sort parenthetical groups so YouTube's
-     * "(Remix) (feat. X)" matches iTunes' "(feat. X) [Remix]".
-     */
     private fun normalizeTitleForMatch(title: String): String {
         val stripped = cleanTitle(title).lowercase()
         val normalized = stripped.replace('[', '(').replace(']', ')')
@@ -548,7 +528,6 @@ class AppleMusicArtworkService(
             val overlap = collectionWords.intersect(targetWords)
             score += overlap.size * 50
         }
-        // Release type alignment
         val commonIndicators = collectionIndicators.intersect(targetIndicators)
         score += commonIndicators.size * 200
         // Penalize mismatched types

@@ -9,10 +9,6 @@
 package com.metrolist.shared.deviceconnect
 
 expect class LocalDeviceServer() {
-    /**
-     * Start listening. [port] of 0 picks a random free port. Returns the actual port.
-     * [onChannel] is invoked for every incoming peer connection.
-     */
     fun start(
         port: Int,
         onChannel: suspend (DeviceChannel) -> Unit,

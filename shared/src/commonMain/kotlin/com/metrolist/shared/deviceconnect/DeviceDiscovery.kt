@@ -14,7 +14,6 @@ expect class DeviceDiscoveryController(
     context: Any,
     onError: (message: String, throwable: Throwable?) -> Unit,
 ) {
-    /** Advertise this device's local server on the LAN. */
     fun registerService(
         instanceName: String,
         port: Int,

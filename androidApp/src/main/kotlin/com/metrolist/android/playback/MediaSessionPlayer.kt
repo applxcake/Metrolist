@@ -32,10 +32,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
-/**
- * A Media3 Player implementation that exposes the active Android audio/video backend.
- * Replicates the behavior expected by MediaLibrarySession for persistent notifications.
- */
 @UnstableApi
 @Suppress("OVERRIDE_DEPRECATION")
 class MediaSessionPlayer(

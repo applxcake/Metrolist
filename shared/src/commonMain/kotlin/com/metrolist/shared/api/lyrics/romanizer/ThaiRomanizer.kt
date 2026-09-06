@@ -452,7 +452,6 @@ internal fun romanizeThai(text: String): String {
 
                     nxt == O_ANG && !hasVowel -> {
                         // อ acts as the vowel nucleus ("o") when it does NOT itself
-                        // start a brand-new syllable, i.e. when followed by: end of
                         // text, a coda consonant, a tone mark, or a non-Thai boundary.
                         val peek = i + 1
                         val isVowelNucleus =
@@ -506,7 +505,6 @@ internal fun romanizeThai(text: String): String {
                 // transcribed as pronounced"), but a closed syllable with no written
                 // vowel is short "o" in the overwhelming majority of common Thai
                 // words (khon, phom, rot, ...), so that's used as the default; an
-                // open syllable defaults to short "a".
                 vowel.append(if (coda.isNotEmpty()) "o" else "a")
             }
         }

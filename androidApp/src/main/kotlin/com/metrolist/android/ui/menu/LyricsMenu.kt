@@ -124,7 +124,6 @@ fun LyricsMenu(
     var pendingOffsetValid by rememberSaveable { mutableStateOf(true) }
     var showProviderDialog by rememberSaveable { mutableStateOf(false) }
 
-    // Toggle states
     var romanizationEnabled by remember { mutableStateOf(Settings.shared.lyricsRomanizationEnabled) }
     var manualAiTranslationChecked by remember(manualAiTranslationEnabled) { mutableStateOf(manualAiTranslationEnabled) }
 

@@ -14,10 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
-/**
- * Material 3 Expressive Switch with custom thumb content and Android 16-style colors.
- * Shows a checkmark when enabled and a close icon when disabled.
- */
 @Composable
 fun ExpressiveSwitch(
     checked: Boolean,

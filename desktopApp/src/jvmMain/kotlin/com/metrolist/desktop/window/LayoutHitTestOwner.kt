@@ -20,7 +20,6 @@ import androidx.compose.ui.util.packFloats
 @OptIn(InternalComposeUiApi::class)
 @Composable
 fun rememberLayoutHitTestOwner(): LayoutHitTestOwner {
-    // Remove LocalComposeScene later.
     val scene = LocalComposeScene.current ?: error("no compose scene")
     return remember(scene) {
         when (scene::class.qualifiedName) {

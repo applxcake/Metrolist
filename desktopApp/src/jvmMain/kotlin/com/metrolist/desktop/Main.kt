@@ -717,7 +717,6 @@ fun main() {
     }
     val useSystemWindowFrame = Settings.shared.enableSystemWindowFrame
 
-    // Initialize system theme detection for auto dark/light mode
     @Suppress("UNUSED_EXPRESSION")
     if (OsUtil.isWindows && isWindows10OrLater()) {
         WindowsThemeUtils

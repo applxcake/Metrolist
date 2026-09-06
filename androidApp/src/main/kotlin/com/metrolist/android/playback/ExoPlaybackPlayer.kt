@@ -109,7 +109,6 @@ internal fun shouldEnableVideoTrackForPreparation(
     hasSurface: Boolean,
 ): Boolean = hasVideo && (preparingReplacement || hasSurface)
 
-/** Media3 audio backend for Android. */
 @OptIn(ExperimentalSabrApi::class)
 class ExoPlaybackPlayer(
     context: Context,

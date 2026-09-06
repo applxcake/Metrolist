@@ -46,7 +46,6 @@ import org.jetbrains.skia.Image as SkiaImage
 
 private const val THEME_SAMPLE_WIDTH = 256
 
-/** Scale a SkiaImage down to fit within [maxWidth], preserving aspect ratio. */
 private fun org.jetbrains.skia.Image.scaledTo(maxWidth: Int): org.jetbrains.skia.Image {
     if (width <= maxWidth) return this
     val scale = maxWidth.toFloat() / width

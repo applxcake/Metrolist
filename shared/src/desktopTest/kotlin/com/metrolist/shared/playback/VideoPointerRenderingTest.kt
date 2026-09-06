@@ -55,7 +55,6 @@ class VideoPointerRenderingTest {
         assertNotNull(pixmap)
         val dstAddr = pixmap.addr
 
-        // Allocate a source AVFrame in YUV420P
         val srcFrame = av_frame_alloc()
         srcFrame.width(width)
         srcFrame.height(height)
@@ -106,11 +105,9 @@ class VideoPointerRenderingTest {
 
         bitmap.notifyPixelsChanged()
 
-        // Verify color: YUV (255, 128, 128) converted to RGBA is White (0xFFFFFFFF)
         val color = bitmap.getColor(0, 0)
         assertEquals(0xFFFFFFFF.toInt(), color)
 
-        // Verify Skia Image can wrap the rendered Bitmap directly
         val skiaImage = Image.makeFromBitmap(bitmap)
         assertNotNull(skiaImage)
         assertEquals(width, skiaImage.width)

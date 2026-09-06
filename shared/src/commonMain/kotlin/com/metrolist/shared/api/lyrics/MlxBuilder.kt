@@ -108,7 +108,6 @@ class MlxBuilder {
 
     // Synced Lines (no word-level data)
 
-    /** Simple line-synced entry: `[MM:SS.mmm]text` */
     fun line(
         startMs: Long,
         text: String,
@@ -118,7 +117,6 @@ class MlxBuilder {
         return this
     }
 
-    /** Rich line-synced entry with end time and optional agent: `[start~end|agent]text` */
     fun line(
         startMs: Long,
         endMs: Long,
@@ -135,13 +133,6 @@ class MlxBuilder {
 
     // Word-synced Lines
 
-    /**
-     * Word/syllable-synced entry.
-     *
-     * [words] is a list of [MlxWord] for the main vocal.
-     * [backgroundWords] is an optional list for inline background `[bg:...]`.
-     * The last word's [MlxWord.endMs] is used as the trailing timestamp marker.
-     */
     fun line(
         startMs: Long,
         endMs: Long,
@@ -315,7 +306,6 @@ class MlxBuilder {
         }
 
     companion object {
-        /** Convenience: format milliseconds as a standalone MLX timestamp string (no brackets). */
         fun formatMs(ms: Long): String {
             val m = ms / 60_000L
             val s = (ms % 60_000L) / 1_000L
@@ -325,7 +315,6 @@ class MlxBuilder {
     }
 }
 
-/** A single word or syllable for use with [MlxBuilder.line]. */
 data class MlxWord(
     val text: String,
     val startMs: Long,

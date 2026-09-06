@@ -82,9 +82,6 @@ fun SwitchSettingsItem(
             },
     )
 
-/**
- * Material 3 Expressive Switch with checkmark when enabled and close when disabled.
- */
 @Composable
 internal fun ExpressiveSwitch(
     checked: Boolean,
@@ -164,9 +161,6 @@ fun IntegerChooserSettingsItem(
     )
 }
 
-/**
- * Dialog for choosing an integer value with a slider.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun IntegerChooserDialog(
@@ -316,9 +310,6 @@ fun <T> ListChooserSettingsItem(
     )
 }
 
-/**
- * Dialog for choosing from a list of options with radio buttons.
- */
 @Composable
 fun <T> ListChooserDialog(
     title: String,

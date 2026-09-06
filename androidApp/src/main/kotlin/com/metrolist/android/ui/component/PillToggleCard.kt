@@ -25,10 +25,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-/**
- * A pill-shaped card with a label and a toggle switch.
- * Tapping anywhere on the card toggles the switch.
- */
 @Composable
 fun PillToggleCard(
     label: String,

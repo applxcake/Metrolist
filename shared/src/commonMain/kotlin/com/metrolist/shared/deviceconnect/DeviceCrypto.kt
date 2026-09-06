@@ -23,43 +23,35 @@ class EcKeyPair(
 )
 
 expect object DeviceCrypto {
-    /** Generate a fresh P-256 key pair. */
     fun generateEcKeyPair(): EcKeyPair
 
-    /** ECDH: derive the raw shared secret from our private key and the peer's public key. */
     fun deriveSharedSecret(
         privateKeyPkcs8: ByteArray,
         peerPublicUncompressed: ByteArray,
     ): ByteArray
 
-    /** HKDF-SHA256 expand to 32 bytes (extract is folded into a HMAC with the salt). */
     fun hkdfSha256(
         ikm: ByteArray,
         salt: ByteArray?,
         info: ByteArray,
     ): ByteArray
 
-    /** AES/GCM/NoPadding encryption. Output = 12-byte IV || ciphertext (with GCM tag). */
     fun aesGcmEncrypt(
         key: ByteArray,
         plaintext: ByteArray,
     ): ByteArray
 
-    /** AES/GCM/NoPadding decryption of [data] produced by [aesGcmEncrypt]. */
     fun aesGcmDecrypt(
         key: ByteArray,
         data: ByteArray,
     ): ByteArray
 
-    /** HMAC-SHA256 over [data] with [key]. */
     fun hmacSha256(
         key: ByteArray,
         data: ByteArray,
     ): ByteArray
 
-    /** SHA-256 digest. */
     fun sha256(data: ByteArray): ByteArray
 
-    /** Cryptographically secure random bytes. */
     fun secureRandomBytes(n: Int): ByteArray
 }

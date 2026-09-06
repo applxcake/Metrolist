@@ -11,12 +11,6 @@ import androidx.palette.graphics.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * Player color extraction system for generating gradients from album artwork
- *
- * This system analyzes album artwork and extracts vibrant, dominant colors
- * to create visually appealing gradients for the music player interface.
- */
 object PlayerColorExtractor {
     /**
      * Extracts colors from a palette and creates a gradient
@@ -51,7 +45,6 @@ object PlayerColorExtractor {
             val primaryColor =
                 if (bestSwatch != null) {
                     val bestColor = Color(bestSwatch.rgb)
-                    // Ensure the color is suitable for use
                     if (isColorVibrant(bestColor)) {
                         enhanceColorVividness(bestColor, 1.3f)
                     } else {
@@ -62,15 +55,14 @@ object PlayerColorExtractor {
                     enhanceColorVividness(fallbackDominant, 1.1f)
                 }
 
-            // Create sophisticated gradient with 3 color points
             listOf(
-                primaryColor, // Start: primary vibrant color
+                primaryColor,
                 primaryColor.copy(
                     red = (primaryColor.red * 0.6f).coerceAtLeast(0f),
                     green = (primaryColor.green * 0.6f).coerceAtLeast(0f),
                     blue = (primaryColor.blue * 0.6f).coerceAtLeast(0f),
                 ), // Middle: darker version of primary color
-                Color.Black, // End: black
+                Color.Black,
             )
         }
 
@@ -138,9 +130,6 @@ object PlayerColorExtractor {
         return populationWeight * vibrancyBonus * (saturation + brightness) / 2f
     }
 
-    /**
-     * Configuration constants for color extraction
-     */
     object Config {
         const val MAX_COLOR_COUNT = 32
         const val BITMAP_AREA = 8000

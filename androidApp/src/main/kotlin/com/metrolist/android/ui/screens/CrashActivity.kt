@@ -123,14 +123,12 @@ class CrashActivity : ComponentActivity() {
 
     private fun shareCrashLog(crashLog: String) {
         try {
-            // Create crash log file
             val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
             val fileName = "metrolist_crash_$timestamp.txt"
             val crashDir = File(cacheDir, "crashes").apply { mkdirs() }
             val crashFile = File(crashDir, fileName)
             crashFile.writeText(crashLog)
 
-            // Get URI using FileProvider
             val uri =
                 FileProvider.getUriForFile(
                     this,
@@ -138,7 +136,6 @@ class CrashActivity : ComponentActivity() {
                     crashFile,
                 )
 
-            // Create share intent
             val shareIntent =
                 Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"

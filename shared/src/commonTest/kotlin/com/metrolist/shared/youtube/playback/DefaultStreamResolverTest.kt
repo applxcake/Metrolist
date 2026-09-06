@@ -352,7 +352,6 @@ class DefaultStreamResolverTest {
             resolver.resolve("video")
             assertEquals(1, extractor.calls)
 
-            // Change network via flow
             networkFlow.value = PlaybackNetworkState(scope = "network-b")
             delay(50L)
 

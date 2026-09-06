@@ -256,7 +256,6 @@ object DiscordRpcManager {
             return
         }
 
-        // Send text-only first
         sendPresence(activity, status, activityUrl, null, null, buttons)
 
         // Resolve images in background

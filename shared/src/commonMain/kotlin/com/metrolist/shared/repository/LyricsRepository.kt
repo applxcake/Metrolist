@@ -46,9 +46,6 @@ const val LOCAL_LYRICS_PROVIDER = "METROLIST_LOCAL"
 
 fun isLocalLyricsProvider(provider: String?): Boolean = provider == LOCAL_LYRICS_PROVIDER || provider == "Local"
 
-/**
- * Centralized repository for fetching and caching lyrics.
- */
 class LyricsRepository(
     private val lyricsClient: LyricsFetcher,
     private val lyricsTranslationClient: LyricsTranslationClient,

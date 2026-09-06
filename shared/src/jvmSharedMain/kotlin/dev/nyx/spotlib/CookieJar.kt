@@ -13,7 +13,6 @@ import java.net.CookieStore
 import java.net.HttpCookie
 import java.net.URI
 
-/** In-memory, host-scoped cookie storage for one Spotify client. */
 class SpotifyCookieJar {
     private val store: CookieStore = CookieManager().cookieStore
     private val cookieExemptHosts = setOf("api-partner.spotify.com", "clienttoken.spotify.com")
@@ -66,7 +65,6 @@ class SpotifyCookieJar {
     private fun uri(url: Url): URI = URI("${url.protocol.name}://${url.host}")
 }
 
-/** Adds cookie handling and safe request summaries around Ktor calls. */
 internal class ApiHttp(
     private val client: HttpClient,
     private val jar: SpotifyCookieJar,

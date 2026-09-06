@@ -2,15 +2,6 @@ package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.model.LyricsProvider
 
-/**
- * Registry for managing lyrics providers.
- * Maps provider names to their implementations and provides
- * utilities for serialization/deserialization of provider order.
- *
- * Persisted [lyricsProviderOrder] stores **user-configurable** providers only (canonical enum [LyricsProvider.name]).
- * [LyricsProvider.alwaysLastFallbacks] are stripped from stored order and not shown in settings.
- * Fixed fallbacks are tried after enabled user sources (see [LyricsProvider.preferredProvidersForFetch]).
- */
 object LyricsProviderRegistry {
     fun getProviderNames(): List<String> = LyricsProvider.entries.filter { it != LyricsProvider.AUTO }.map { it.name }
 
@@ -31,9 +22,6 @@ object LyricsProviderRegistry {
 
     fun getDefaultProviderOrder(): List<String> = LyricsProvider.userConfigurable.map { it.name }
 
-    /**
-     * Order shown in lyrics settings: user CSV normalized, then any missing user-configurable names appended.
-     */
     fun normalizedProviderOrder(orderCsv: String): List<String> {
         val parsed = LyricsProvider.parseUserOrderFromStoredCsv(orderCsv).map { it.name }
         val names = userConfigurableProviderNames().toSet()

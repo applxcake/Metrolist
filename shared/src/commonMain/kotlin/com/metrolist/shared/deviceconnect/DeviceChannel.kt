@@ -12,10 +12,8 @@ package com.metrolist.shared.deviceconnect
 import kotlinx.coroutines.flow.Flow
 
 interface DeviceChannel {
-    /** Remote peer address (host), when known. Used for logging/debug UI. */
     val remoteHost: String?
 
-    /** Decoded text frames received on this link. */
     val incoming: Flow<String>
 
     suspend fun send(text: String)

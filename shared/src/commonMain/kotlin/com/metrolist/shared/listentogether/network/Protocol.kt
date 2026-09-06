@@ -8,9 +8,6 @@ package com.metrolist.shared.listentogether.network
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/**
- * Message types for Listen Together protocol
- */
 object MessageTypes {
     // Client -> Server
     const val CREATE_ROOM = "create_room"
@@ -59,9 +56,6 @@ object RejectionReasons {
     const val USER_IS_BLOCKED = "user_is_blocked"
 }
 
-/**
- * Playback action types
- */
 object PlaybackActions {
     const val PLAY = "play"
     const val PAUSE = "pause"
@@ -76,9 +70,6 @@ object PlaybackActions {
     const val SET_VOLUME = "set_volume"
 }
 
-/**
- * Track information
- */
 @Serializable
 data class TrackInfo(
     val id: String,
@@ -90,9 +81,6 @@ data class TrackInfo(
     @SerialName("suggested_by") val suggestedBy: String? = null,
 )
 
-/**
- * User information
- */
 @Serializable
 data class UserInfo(
     @SerialName("user_id") val userId: String,
@@ -101,9 +89,6 @@ data class UserInfo(
     @SerialName("is_connected") val isConnected: Boolean = true,
 )
 
-/**
- * Room state
- */
 @Serializable
 data class RoomState(
     @SerialName("room_code") val roomCode: String,
@@ -293,9 +278,6 @@ data class KickedPayload(
     val reason: String,
 )
 
-/**
- * Sync state payload - sent to guest when they request current state
- */
 @Serializable
 data class SyncStatePayload(
     @SerialName("current_track") val currentTrack: TrackInfo?,

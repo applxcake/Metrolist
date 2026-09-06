@@ -169,10 +169,8 @@ data class PodcastPage(
     val continuation: String? = null,
 )
 
-/** Result of loading an artist page, including per-section "view all" browse IDs. */
 data class ArtistPageResult(
     val sections: Map<String, List<YTItem>>,
-    /** Maps section title -> (browseId, params?) for "See all" navigation. */
     val sectionBrowseIds: Map<String, Pair<String?, String?>> = emptyMap(),
 )
 
@@ -247,14 +245,12 @@ val SongItem.isVideoSong: Boolean
 val SongItem.isOfficialMusicVideo: Boolean
     get() = isOfficialVideoType(musicVideoType)
 
-/** Video items that are not official music videos (e.g. UGC clips, regular videos). */
 val SongItem.isNonMusicalVideo: Boolean
     get() =
         isVideoSong &&
             musicVideoType != MUSIC_VIDEO_TYPE_UNSPECIFIED_VIDEO &&
             !isOfficialMusicVideo
 
-/** Stable identity shared by an audio track and its music video (same title and artists). */
 fun SongItem.trackDedupKey(): String = "track:${title.trim().lowercase()}:${artists.mapNotNull { it.id }.sorted().joinToString(",")}"
 
 val SongItem.canSwitchToMusicVideo: Boolean
@@ -276,7 +272,6 @@ val SongItem.canSwitchToAudioTrack: Boolean
 val SongItem.canToggleMusicVideo: Boolean
     get() = !isLocal && !id.startsWith("local_") && !isPodcast
 
-/** 16:9 video preview thumbnail for video songs, else the standard square artwork. */
 val SongItem.previewThumbnailUrl: String?
     get() =
         if (isVideoSong && id.isNotBlank() && (thumbnail == null || thumbnail.contains("i.ytimg.com/vi/"))) {
@@ -384,19 +379,13 @@ enum class LyricsProvider {
     ;
 
     companion object {
-        /** Strips these from persisted user order; they are not shown in lyrics source settings. */
         val alwaysLastFallbacks: List<LyricsProvider> = listOf(YOUTUBESUBTITLE, YOUTUBE)
 
-        /** Shown in lyrics source settings (reorder / enable). */
         val userConfigurable: List<LyricsProvider> =
             listOf(BETTERLYRICS, UNISON, LRCLIB, KUGOU, PAXSENIX, LYRICSPLUS, ZEMER)
 
         private val legacyDefaultUserOrder = listOf(LYRICSPLUS, BETTERLYRICS, LRCLIB, KUGOU)
 
-        /**
-         * After all user-enabled sources are tried: YouTube subtitles, then YouTube Music lyrics.
-         * These are not user-toggleable.
-         */
         val afterUserLyricsFallbacks: List<LyricsProvider> = listOf(YOUTUBESUBTITLE, YOUTUBE)
 
         /**
@@ -421,10 +410,6 @@ enum class LyricsProvider {
             }
         }
 
-        /**
-         * User-configurable order from stored CSV, stripping fixed fallbacks and deduplicating
-         * while preserving order. Appends any missing user-configurable entries in default order.
-         */
         fun parseUserOrderFromStoredCsv(csv: String): List<LyricsProvider> {
             val parsed =
                 csv.split(",").mapNotNull { parseTokenFromSettings(it) }.filter { it != AUTO }

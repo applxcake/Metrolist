@@ -22,6 +22,7 @@ Desktop resources go in `desktopApp/src/desktopMain/resources/` (not `jvmMain`).
 
 ## Code quality constraints
 
+- **No unnecessary comments.** Never add comments that describe *what* the code does or *how* it works (those should be obvious from the code itself). Only add comments that explain *why* something is done; non-obvious reasoning, workarounds, constraints, or known issues. Remove any existing what/how comments with refactoring.
 - **No hardcoded strings.** Never hardcode user-facing strings or UI text in Kotlin code. Always extract strings into `shared/src/commonMain/composeResources/values/strings.xml` and access them via `stringResource(Res.string.<key>)` or `pluralStringResource(Res.plurals.<key>, ...)`. All user-facing strings must be localized across supported languages.
 - **No hardcoded fallback values.** Never use hardcoded language codes (e.g. `"en"`, `"de"`, `"it"`, `"es"`) as fallbacks or defaults. Derive locale-specific values from resource directories, system locale, or user settings at runtime.
 - **No placeholders or workarounds.** Do not introduce placeholder values, hardcoded fallback strings, or workaround hacks. If a value depends on configuration, resolve it properly from settings or resources.

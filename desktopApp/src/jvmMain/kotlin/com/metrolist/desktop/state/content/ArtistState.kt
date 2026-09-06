@@ -351,7 +351,6 @@ object ArtistState {
     fun updateArtistBannerSource(source: ArtistSource) {
         artistBannerSource = source
         Settings.shared.artistBannerSource = source.name
-        // Update banner cache for current artist
         selectedArtistId?.let { artistId ->
             val bannerUrl =
                 when (source) {
@@ -366,7 +365,6 @@ object ArtistState {
             }
         }
 
-        // Show checkmark briefly for manual selection (not during auto-cycle)
         if (!lastFmPhotoAutoCycle) {
             val selectedPhotoUrl =
                 when (source) {
@@ -379,7 +377,7 @@ object ArtistState {
                 checkmarkHideJob?.cancel()
                 checkmarkHideJob =
                     AppState.scope.launch {
-                        delay(2000.milliseconds) // Show checkmark for 2 seconds
+                        delay(2000.milliseconds)
                         recentlySelectedPhotoUrl = null
                     }
             }
@@ -410,13 +408,12 @@ object ArtistState {
                 artistBannerCache[artistId] = url
             }
         }
-        // Show checkmark briefly for manual selection
         if (!lastFmPhotoAutoCycle) {
             recentlySelectedPhotoUrl = url
             checkmarkHideJob?.cancel()
             checkmarkHideJob =
                 AppState.scope.launch {
-                    delay(2000.milliseconds) // Show checkmark for 2 seconds
+                    delay(2000.milliseconds)
                     recentlySelectedPhotoUrl = null
                 }
         }
@@ -430,7 +427,6 @@ object ArtistState {
         lastFmPhotoAutoCycle = !lastFmPhotoAutoCycle
         Settings.shared.lastFmPhotoAutoCycle = lastFmPhotoAutoCycle
         if (lastFmPhotoAutoCycle) {
-            // Clear checkmarks when entering auto-cycle mode
             recentlySelectedPhotoUrl = null
             checkmarkHideJob?.cancel()
 
@@ -478,7 +474,6 @@ object ArtistState {
                         if (artistBannerSource != ArtistSource.LASTFM) {
                             artistBannerSource = ArtistSource.LASTFM
                         }
-                        // Update banner cache with new auto-cycled photo
                         selectedArtistId?.let { artistId ->
                             artistBannerCache[artistId] = photos[nextIdx].url
                         }

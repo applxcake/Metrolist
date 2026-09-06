@@ -3,9 +3,6 @@ package com.metrolist.shared.youtube.playback
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 
-/**
- * Estimates real-time network throughput (in bits per second) using an Exponential Moving Average (EMA).
- */
 object PlaybackBandwidthMeter : SynchronizedObject() {
     private const val DEFAULT_BROADBAND_BPS = 20_000_000L // 20 Mbps default initial estimate on broadband
     private const val DEFAULT_CELLULAR_BPS = 3_000_000L // 3 Mbps default initial estimate
@@ -33,9 +30,6 @@ object PlaybackBandwidthMeter : SynchronizedObject() {
                 }
             }
 
-    /**
-     * Records a transferred byte payload and its duration in milliseconds.
-     */
     fun recordSample(
         bytes: Long,
         durationMs: Long,
@@ -54,9 +48,6 @@ object PlaybackBandwidthMeter : SynchronizedObject() {
         }
     }
 
-    /**
-     * Overrides or resets the current bandwidth estimate (useful for tests and network resets).
-     */
     fun reset(initialEstimateBps: Long? = null) {
         synchronized(this) {
             sampleCount = if (initialEstimateBps != null) 1 else 0
