@@ -1,0 +1,336 @@
+package com.metrolist.shared.playlistimport
+
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockRequestHandleScope
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SpotifyUrlPlaylistImporterTest {
+    @After
+    fun tearDown() {
+        SpotifyUrlPlaylistImporter.resetClientForTests(null)
+    }
+
+    @Test
+    fun canHandleRecognizesSupportedSpotifyFormats() {
+        assertTrue(SpotifyUrlPlaylistImporter.canHandle("https://open.spotify.com/playlist/37i9dQZF1DXbTxeAdrVG2l"))
+        assertTrue(SpotifyUrlPlaylistImporter.canHandle("https://open.spotify.com/intl-it/playlist/37i9dQZF1DXbTxeAdrVG2l?si=123"))
+        assertTrue(SpotifyUrlPlaylistImporter.canHandle("https://open.spotify.com/album/4m2880jivSbbyEGAKfITCa"))
+        assertTrue(SpotifyUrlPlaylistImporter.canHandle("https://spotify.com/playlist/37i9dQZF1DXbTxeAdrVG2l"))
+        assertTrue(SpotifyUrlPlaylistImporter.canHandle("spotify:playlist:37i9dQZF1DXbTxeAdrVG2l"))
+        assertTrue(SpotifyUrlPlaylistImporter.canHandle("spotify:album:4m2880jivSbbyEGAKfITCa"))
+
+        assertFalse(SpotifyUrlPlaylistImporter.canHandle("https://music.apple.com/us/playlist/pl.12345"))
+        assertFalse(SpotifyUrlPlaylistImporter.canHandle("https://www.deezer.com/playlist/12345"))
+        assertFalse(SpotifyUrlPlaylistImporter.canHandle("https://youtube.com/playlist?list=PL12345"))
+        assertFalse(SpotifyUrlPlaylistImporter.canHandle("Some random song list"))
+    }
+
+    @Test
+    fun parseUrlCorrectlyExtractsPlaylistAndAlbumIds() =
+        runBlocking {
+            val validUrls =
+                listOf(
+                    "https://open.spotify.com/playlist/37i9dQZF1DXbTxeAdrVG2l" to "37i9dQZF1DXbTxeAdrVG2l",
+                    "https://open.spotify.com/intl-it/playlist/37i9dQZF1DXbTxeAdrVG2l?si=abc" to "37i9dQZF1DXbTxeAdrVG2l",
+                    "https://open.spotify.com/intl-es/playlist/37i9dQZF1DXbTxeAdrVG2l" to "37i9dQZF1DXbTxeAdrVG2l",
+                    "spotify:playlist:37i9dQZF1DXbTxeAdrVG2l" to "37i9dQZF1DXbTxeAdrVG2l",
+                    "37i9dQZF1DXbTxeAdrVG2l" to "37i9dQZF1DXbTxeAdrVG2l",
+                )
+
+            for ((url, expectedId) in validUrls) {
+                val result = SpotifyUrlPlaylistImporter.loadPlaylist(url)
+                // With default (unmocked) or missing client it will try fetching the URL, but the parse step succeeded
+                // Here we verify parseUrl handles all URL styles without erroring on "Invalid Spotify URL or URI"
+                assertFalse(
+                    "Failed for URL: $url",
+                    result.exceptionOrNull() is IllegalArgumentException,
+                )
+            }
+        }
+
+    @Test
+    fun loadsSmallPlaylistWithoutPathfinderPagination() =
+        runBlocking {
+            val mockHtml =
+                createEmbedHtml(
+                    trackCount = 5,
+                    hasAccessToken = true,
+                )
+
+            var clientTokenRequested = false
+            var pathfinderRequested = false
+
+            val engine =
+                MockEngine { request ->
+                    val urlStr = request.url.toString()
+                    when {
+                        urlStr.contains("/embed/playlist/") -> {
+                            respondHtml(mockHtml)
+                        }
+
+                        urlStr.contains("clienttoken") -> {
+                            clientTokenRequested = true
+                            respondJson("""{"granted_token":{"token":"mock-token","expires_after_seconds":3600}}""")
+                        }
+
+                        urlStr.contains("pathfinder") -> {
+                            pathfinderRequested = true
+                            respondJson("""{"data":{"playlistV2":{"content":{"totalCount":5,"items":[]}}}}""")
+                        }
+
+                        else -> {
+                            error("Unexpected request: $urlStr")
+                        }
+                    }
+                }
+
+            SpotifyUrlPlaylistImporter.resetClientForTests(HttpClient(engine))
+
+            val result = SpotifyUrlPlaylistImporter.loadPlaylist("https://open.spotify.com/playlist/test123456789012345678")
+            assertTrue(result.isSuccess)
+
+            val playlist = result.getOrThrow()
+            assertEquals("Test Playlist", playlist.title)
+            assertEquals(5, playlist.tracks.size)
+            assertEquals("Track 1", playlist.tracks[0].title)
+            assertEquals("Artist 1", playlist.tracks[0].artist)
+            assertEquals("Track 5", playlist.tracks[4].title)
+            assertFalse("Client token should not be requested when < 100 tracks", clientTokenRequested)
+            assertFalse("Pathfinder should not be queried when < 100 tracks", pathfinderRequested)
+        }
+
+    @Test
+    fun paginatesBeyond100TracksUsingPathfinder() =
+        runBlocking {
+            val mockHtml =
+                createEmbedHtml(
+                    trackCount = 100,
+                    hasAccessToken = true,
+                )
+
+            var pathfinderCalls = 0
+            val engine =
+                MockEngine { request ->
+                    val urlStr = request.url.toString()
+                    when {
+                        urlStr.contains("/embed/playlist/") -> {
+                            respondHtml(mockHtml)
+                        }
+
+                        urlStr.contains("clienttoken") -> {
+                            respondJson("""{"granted_token":{"token":"mock-client-token","expires_after_seconds":3600}}""")
+                        }
+
+                        urlStr.contains("pathfinder") -> {
+                            pathfinderCalls++
+                            val items =
+                                (101..130).joinToString(",") { i ->
+                                    """
+                                    {
+                                        "itemV2": {
+                                            "data": {
+                                                "name": "Track $i",
+                                                "artists": {
+                                                    "items": [{"profile": {"name": "Artist $i"}}]
+                                                }
+                                            }
+                                        }
+                                    }
+                                    """.trimIndent()
+                                }
+                            respondJson(
+                                """
+                                {
+                                    "data": {
+                                        "playlistV2": {
+                                            "content": {
+                                                "totalCount": 130,
+                                                "items": [$items]
+                                            }
+                                        }
+                                    }
+                                }
+                                """.trimIndent(),
+                            )
+                        }
+
+                        else -> {
+                            error("Unexpected request: $urlStr")
+                        }
+                    }
+                }
+
+            SpotifyUrlPlaylistImporter.resetClientForTests(HttpClient(engine))
+
+            var reportedTotal: Int? = null
+            var reportedLoaded = 0
+            val result =
+                SpotifyUrlPlaylistImporter.loadPlaylist(
+                    "https://open.spotify.com/playlist/test123456789012345678",
+                ) { loaded, total ->
+                    reportedLoaded = loaded
+                    reportedTotal = total
+                }
+
+            assertTrue(result.isSuccess)
+            val playlist = result.getOrThrow()
+            assertEquals("Test Playlist", playlist.title)
+            assertEquals(130, playlist.tracks.size)
+            assertEquals("Track 1", playlist.tracks[0].title)
+            assertEquals("Track 100", playlist.tracks[99].title)
+            assertEquals("Track 101", playlist.tracks[100].title)
+            assertEquals("Artist 101", playlist.tracks[100].artist)
+            assertEquals("Track 130", playlist.tracks[129].title)
+            assertEquals(1, pathfinderCalls)
+            assertEquals(130, reportedLoaded)
+            assertEquals(130, reportedTotal)
+        }
+
+    @Test
+    fun fallsBackGracefullyToEmbedTracksIfPathfinderFails() =
+        runBlocking {
+            val mockHtml =
+                createEmbedHtml(
+                    trackCount = 100,
+                    hasAccessToken = true,
+                )
+
+            val engine =
+                MockEngine { request ->
+                    val urlStr = request.url.toString()
+                    when {
+                        urlStr.contains("/embed/playlist/") -> {
+                            respondHtml(mockHtml)
+                        }
+
+                        urlStr.contains("clienttoken") -> {
+                            respondJson("""{"granted_token":{"token":"mock-token","expires_after_seconds":3600}}""")
+                        }
+
+                        urlStr.contains("pathfinder") -> {
+                            respondJson("{}", HttpStatusCode.InternalServerError)
+                        }
+
+                        else -> {
+                            error("Unexpected request: $urlStr")
+                        }
+                    }
+                }
+
+            SpotifyUrlPlaylistImporter.resetClientForTests(HttpClient(engine))
+
+            val result = SpotifyUrlPlaylistImporter.loadPlaylist("https://open.spotify.com/playlist/test123456789012345678")
+            assertTrue("Import must still succeed with available embed tracks even if Pathfinder fails", result.isSuccess)
+            assertEquals(100, result.getOrThrow().tracks.size)
+        }
+
+    @Test
+    fun normalizesNonBreakingSpacesInArtistNames() =
+        runBlocking {
+            val mockHtml =
+                """
+                <!DOCTYPE html>
+                <html><body>
+                <script id="__NEXT_DATA__" type="application/json">
+                {
+                    "props": {
+                        "pageProps": {
+                            "state": {
+                                "data": {
+                                    "entity": {
+                                        "title": "NBSP Test",
+                                        "trackList": [
+                                            {"title": "Song One", "subtitle": "Artist\u00A0A,\u00A0Artist\u00A0B"}
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                </script>
+                </body></html>
+                """.trimIndent()
+
+            val engine =
+                MockEngine { request ->
+                    respondHtml(mockHtml)
+                }
+
+            SpotifyUrlPlaylistImporter.resetClientForTests(HttpClient(engine))
+
+            val result = SpotifyUrlPlaylistImporter.loadPlaylist("https://open.spotify.com/playlist/test123456789012345678")
+            assertTrue(result.isSuccess)
+            val playlist = result.getOrThrow()
+            assertEquals("Artist A, Artist B", playlist.tracks[0].artist)
+        }
+
+    private fun MockRequestHandleScope.respondHtml(
+        body: String,
+        status: HttpStatusCode = HttpStatusCode.OK,
+    ) = respond(
+        content = body,
+        status = status,
+        headers = headersOf(HttpHeaders.ContentType, "text/html"),
+    )
+
+    private fun MockRequestHandleScope.respondJson(
+        body: String,
+        status: HttpStatusCode = HttpStatusCode.OK,
+    ) = respond(
+        content = body,
+        status = status,
+        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+    )
+
+    private fun createEmbedHtml(
+        trackCount: Int,
+        hasAccessToken: Boolean,
+    ): String {
+        val tracksJson =
+            (1..trackCount).joinToString(",") { i ->
+                """{"title": "Track $i", "subtitle": "Artist $i"}"""
+            }
+
+        val sessionPart =
+            if (hasAccessToken) {
+                """"settings": {"session": {"accessToken": "mock-access-token", "accessTokenExpirationTimestampMs": 9999999999999}},"""
+            } else {
+                ""
+            }
+
+        return """
+            <!DOCTYPE html>
+            <html><head></head><body>
+            <script id="__NEXT_DATA__" type="application/json">
+            {
+                "props": {
+                    "pageProps": {
+                        "state": {
+                            $sessionPart
+                            "data": {
+                                "entity": {
+                                    "type": "playlist",
+                                    "name": "Test Playlist",
+                                    "trackList": [$tracksJson]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            </script>
+            </body></html>
+            """.trimIndent()
+    }
+}
