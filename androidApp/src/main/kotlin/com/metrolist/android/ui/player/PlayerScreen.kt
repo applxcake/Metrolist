@@ -1011,7 +1011,7 @@ fun PlayerScreen(
                                             val videoText =
                                                 org.jetbrains.compose.resources
                                                     .stringResource(Res.string.video)
-                                            val isVideoActive = isVideoModeActive && showVideoButton
+                                            val isVideoActive = isVideoModeActive
 
                                             ButtonGroup(
                                                 overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
@@ -2549,7 +2549,7 @@ private fun LandscapePlayerContent(
                                 val videoText =
                                     org.jetbrains.compose.resources
                                         .stringResource(Res.string.video)
-                                val isVideoActive = isVideoModeActive && showVideoButton
+                                val isVideoActive = isVideoModeActive
 
                                 ButtonGroup(
                                     overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },

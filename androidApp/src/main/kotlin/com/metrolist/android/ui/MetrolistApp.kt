@@ -173,6 +173,7 @@ import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
+import com.metrolist.shared.ui.navigation.AdaptiveHeightBreakpoint
 import com.metrolist.shared.ui.navigation.AlbumSeed
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Navigator
@@ -598,7 +599,7 @@ fun MetrolistApp(
                     Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                        .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)),
                 ) {
                     val maxHeight = this.maxHeight
 
@@ -971,7 +972,12 @@ fun MetrolistApp(
                                                         actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                                         navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     ),
-                                                windowInsets = TopAppBarDefaults.windowInsets,
+                                                windowInsets =
+                                                    if (adaptiveLayout.heightBreakpoint == AdaptiveHeightBreakpoint.COMPACT) {
+                                                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+                                                    } else {
+                                                        TopAppBarDefaults.windowInsets
+                                                    },
                                             )
                                         }
                                     },

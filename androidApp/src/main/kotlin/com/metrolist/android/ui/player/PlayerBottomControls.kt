@@ -284,8 +284,7 @@ internal fun shouldShowVideoButton(
     if (songId.startsWith("local_")) return false
     val alreadyVideo = isVideoType(musicVideoType)
     if (alreadyVideo) return true
-    if (!isVideoAvailable) return false
-    return musicVideosEnabled
+    return isVideoAvailable || musicVideosEnabled
 }
 
 @Composable
