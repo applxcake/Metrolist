@@ -2040,13 +2040,13 @@ object PlayerState {
 
     private fun startCrossfade(next: SongItem) {
         crossfadeJob?.cancel()
+        crossfadeOriginalSong = player.currentSong.value
+        crossfadeOriginalResource = player.currentPlaybackResource.value
+        crossfadeOriginalPlaybackInstanceId = player.currentPlaybackInstanceId
+        isCrossfading = true
+        player.isCrossfading = true
         crossfadeJob =
             scope.launch {
-                crossfadeOriginalSong = player.currentSong.value
-                crossfadeOriginalResource = player.currentPlaybackResource.value
-                crossfadeOriginalPlaybackInstanceId = player.currentPlaybackInstanceId
-                isCrossfading = true
-                player.isCrossfading = true
                 stopVideo()
 
                 val resource =
@@ -2055,8 +2055,6 @@ object PlayerState {
                         consumePendingEOF()
                         return@launch
                     }
-
-                player.setCurrentSong(next, resource)
 
                 val targetVol = (volume * 100).toInt()
                 val preloadToken =
@@ -2125,6 +2123,7 @@ object PlayerState {
                     consumePendingEOF()
                     return@launch
                 }
+                player.setCurrentSong(next, resource)
                 updateCurrentTrack(next, startArtworkFetch = true)
                 if (!resource.hasVideo) {
                     attachBackgroundVideoResource(next, playbackTransitionGeneration)
