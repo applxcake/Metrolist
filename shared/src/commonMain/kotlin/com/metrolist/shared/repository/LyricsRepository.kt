@@ -99,8 +99,10 @@ class LyricsRepository(
                 databaseDao
                     ?.lyrics(videoId)
                     ?.firstOrNull()
-                    ?.takeIf { it.lyrics.isNotBlank() }
-                    ?.let { entity -> LyricsWithProviderModel(entity.lyrics, entity.provider) }
+                    ?.takeIf { entity ->
+                        entity.lyrics.isNotBlank() &&
+                            LyricsUtils.parseLyrics(entity.lyrics).any { it.text.isNotBlank() }
+                    }?.let { entity -> LyricsWithProviderModel(entity.lyrics, entity.provider) }
             }
         if (cachedResult != null) return cachedResult
 
@@ -114,7 +116,10 @@ class LyricsRepository(
         val finalResult =
             upstream.firstNotNullOfOrNull { provider ->
                 fetchProviderLyrics(videoId, title, artist, duration, album, provider)
-                    ?.takeIf { result -> result.lyrics.isNotBlank() }
+                    ?.takeIf { result ->
+                        result.lyrics.isNotBlank() &&
+                            LyricsUtils.parseLyrics(result.lyrics).any { it.text.isNotBlank() }
+                    }
             }
 
         // 3. Save to database if found

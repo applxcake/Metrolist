@@ -346,6 +346,48 @@ class LyricsRepositoryTest {
     }
 
     @Test
+    fun getLyricsSkipsProviderReturningNonBlankButUnparseableLyrics() =
+        runBlocking {
+            val calls = mutableListOf<LyricsProvider>()
+            val unparseableLyrics = "[meta]\nmlx_version=1.0\n\n[lyrics]\n"
+            val validLyrics = MlxBuilder().meta("Provider").line(1_000, "Line").build()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider? {
+                        calls += provider
+                        return when (provider) {
+                            LyricsProvider.BETTERLYRICS -> LyricsWithProvider(unparseableLyrics, "BetterLyrics")
+                            LyricsProvider.LRCLIB -> LyricsWithProvider(validLyrics, "LrcLib")
+                            else -> null
+                        }
+                    }
+                }
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+
+            client.use {
+                val result =
+                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getLyrics(
+                        videoId = "video",
+                        title = "Title",
+                        artist = "Artist",
+                        duration = 180_000,
+                        preferredProviders = listOf(LyricsProvider.BETTERLYRICS, LyricsProvider.LRCLIB),
+                    )
+
+                assertNotNull(result)
+                assertEquals("LrcLib", result.provider)
+                assertEquals(listOf(LyricsProvider.BETTERLYRICS, LyricsProvider.LRCLIB), calls)
+            }
+        }
+
+    @Test
     fun parseEnabledFromStoredCsvHandlesNoneAndSubsets() {
         assertEquals(LyricsProvider.userConfigurable.toSet(), LyricsProvider.parseEnabledFromStoredCsv(""))
         assertEquals(LyricsProvider.userConfigurable.toSet(), LyricsProvider.parseEnabledFromStoredCsv("   "))

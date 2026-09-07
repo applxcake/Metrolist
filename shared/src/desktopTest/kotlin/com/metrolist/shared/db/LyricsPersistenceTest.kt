@@ -2,6 +2,7 @@ package com.metrolist.shared.db
 
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
+import com.metrolist.shared.api.lyrics.MlxBuilder
 import com.metrolist.shared.db.entities.LyricsEntity
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.LyricsProvider
@@ -137,8 +138,9 @@ class LyricsPersistenceTest {
             val database = getDesktopDatabaseBuilder(path.toFile()).build()
             val client = HttpClient(MockEngine { error("Translation client must not be called") })
             val fetcher = CountingLyricsFetcher()
+            val cachedLyrics = MlxBuilder().meta("Cached").unsyncedLine("Cached plain lyrics").build()
             try {
-                database.dao().upsert(LyricsEntity("video", "Cached plain lyrics", "Cached"))
+                database.dao().upsert(LyricsEntity("video", cachedLyrics, "Cached"))
                 val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
 
                 val result =
@@ -150,7 +152,7 @@ class LyricsPersistenceTest {
                         preferredProviders = listOf(LyricsProvider.YOUTUBE),
                     )
 
-                assertEquals("Cached plain lyrics", result?.lyrics)
+                assertEquals(cachedLyrics, result?.lyrics)
                 assertEquals(0, fetcher.calls)
             } finally {
                 client.close()
@@ -167,8 +169,9 @@ class LyricsPersistenceTest {
             val database = getDesktopDatabaseBuilder(path.toFile()).build()
             val client = HttpClient(MockEngine { error("Translation client must not be called") })
             val fetcher = CountingLyricsFetcher()
+            val cachedLyrics = MlxBuilder().meta("Cached").unsyncedLine("Cached plain lyrics").build()
             try {
-                database.dao().upsert(LyricsEntity("video", "Cached plain lyrics", "Cached"))
+                database.dao().upsert(LyricsEntity("video", cachedLyrics, "Cached"))
                 val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
 
                 val result =
@@ -181,7 +184,8 @@ class LyricsPersistenceTest {
                         skipCache = true,
                     )
 
-                assertEquals("[00:01.00]Fresh synced lyrics", result?.lyrics)
+                val expectedLyrics = MlxBuilder().meta("YouTube Music").line(1_000, "Fresh synced lyrics").build()
+                assertEquals(expectedLyrics, result?.lyrics)
                 assertEquals(1, fetcher.calls)
             } finally {
                 client.close()
@@ -211,7 +215,8 @@ class LyricsPersistenceTest {
                         duration = null,
                         preferredProviders = listOf(LyricsProvider.YOUTUBE),
                     )
-                assertEquals("[00:00.00]Lyrics", lyrics?.lyrics)
+                val expectedLyrics = MlxBuilder().meta("YouTube Music").line(0, "Lyrics").build()
+                assertEquals(expectedLyrics, lyrics?.lyrics)
                 assertEquals(-250, repository.getLyricsOffset("mv_video_1"))
             } finally {
                 client.close()
@@ -261,7 +266,7 @@ private object StaticLyricsFetcher : LyricsFetcher {
         album: String?,
         videoId: String?,
         provider: LyricsProvider,
-    ): LyricsWithProvider = LyricsWithProvider("[00:00.00]Lyrics", "YouTube Music")
+    ): LyricsWithProvider = LyricsWithProvider(MlxBuilder().meta("YouTube Music").line(0, "Lyrics").build(), "YouTube Music")
 }
 
 private class CountingLyricsFetcher : LyricsFetcher {
@@ -276,6 +281,6 @@ private class CountingLyricsFetcher : LyricsFetcher {
         provider: LyricsProvider,
     ): LyricsWithProvider {
         calls++
-        return LyricsWithProvider("[00:01.00]Fresh synced lyrics", "YouTube Music")
+        return LyricsWithProvider(MlxBuilder().meta("YouTube Music").line(1_000, "Fresh synced lyrics").build(), "YouTube Music")
     }
 }
