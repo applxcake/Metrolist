@@ -2,8 +2,8 @@
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  *
- * LAN discovery via Android NsdManager. The local service advertises the device id
- * and name in TXT records so peers can match without exchanging secrets.
+ * LAN discovery via Android NsdManager. The local service advertises only its opaque
+ * device id; friendly metadata is exchanged after pairing.
  */
 
 package com.metrolist.shared.deviceconnect
@@ -16,7 +16,7 @@ import androidx.annotation.RequiresApi
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
 import java.net.Inet4Address
-import java.util.concurrent.ConcurrentHashMap
+import java.util.UUID
 
 actual class DeviceDiscoveryController actual constructor(
     context: Any,
@@ -25,26 +25,29 @@ actual class DeviceDiscoveryController actual constructor(
     private val ctx = context as Context
     private val nsd = ctx.getSystemService(Context.NSD_SERVICE) as NsdManager
     private val localDeviceId = Settings_shared.deviceConnectDeviceId
+    private val serviceInstanceId = UUID.randomUUID().toString().take(8)
+    private val discoveryLock = Any()
     private val byName = mutableMapOf<String, DiscoveredDevice>()
+    private val foundServiceNames = mutableSetOf<String>()
 
-    // NsdManager callbacks arrive on the main thread; the manager's log is thread-safe.
+    // Discovery and service-info callbacks can use different executors.
     private val reportError = onError
 
     private var registrationListener: NsdManager.RegistrationListener? = null
     private var discoveryListener: NsdManager.DiscoveryListener? = null
-    private val serviceInfoCallbacks = ConcurrentHashMap<String, Any>()
+    private val serviceInfoCallbacks = mutableMapOf<String, Any>()
+    private var discovering = false
 
     actual fun registerService(
-        instanceName: String,
+        deviceId: String,
         port: Int,
     ) {
         val info =
             NsdServiceInfo().apply {
-                serviceName = "metrolist-$instanceName"
+                serviceName = "metrolist-$deviceId-$serviceInstanceId"
                 serviceType = DeviceConnectManager.SERVICE_TYPE
                 setPort(port)
                 setAttribute("deviceId", localDeviceId)
-                setAttribute("deviceName", Settings_shared.deviceConnectDeviceName.ifBlank(::getDeviceModelString))
             }
         val listener =
             object : NsdManager.RegistrationListener {
@@ -92,6 +95,20 @@ actual class DeviceDiscoveryController actual constructor(
                     serviceType: String?,
                     errorCode: Int,
                 ) {
+                    val callbacks =
+                        synchronized(discoveryLock) {
+                            if (discoveryListener !== this) return
+                            discovering = false
+                            discoveryListener = null
+                            foundServiceNames.clear()
+                            byName.clear()
+                            serviceInfoCallbacks.values.toList().also { serviceInfoCallbacks.clear() }
+                        }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        callbacks
+                            .filterIsInstance<NsdManager.ServiceInfoCallback>()
+                            .forEach(::unregisterServiceInfoCallbackInstance)
+                    }
                     reportError("mDNS discovery start failed: ${nsdErrorName(errorCode)}", null)
                 }
 
@@ -111,6 +128,16 @@ actual class DeviceDiscoveryController actual constructor(
                 }
 
                 override fun onServiceFound(service: NsdServiceInfo) {
+                    val active =
+                        synchronized(discoveryLock) {
+                            if (!discovering) {
+                                false
+                            } else {
+                                foundServiceNames += service.serviceName
+                                true
+                            }
+                        }
+                    if (!active) return
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                         registerServiceInfoCallback(service, onFound, onLost)
                     } else {
@@ -119,14 +146,23 @@ actual class DeviceDiscoveryController actual constructor(
                 }
 
                 override fun onServiceLost(service: NsdServiceInfo) {
+                    val (device, callback) =
+                        synchronized(discoveryLock) {
+                            if (!discovering) return
+                            foundServiceNames.remove(service.serviceName)
+                            byName.remove(service.serviceName) to serviceInfoCallbacks.remove(service.serviceName)
+                        }
+                    device?.let(onLost)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        unregisterServiceInfoCallback(service.serviceName)
+                        (callback as? NsdManager.ServiceInfoCallback)?.let(::unregisterServiceInfoCallbackInstance)
                     }
-                    byName.remove(service.serviceName)?.let(onLost)
                 }
             }
-        discoveryListener = listener
-        nsd.discoverServices(DeviceConnectManager.SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
+        synchronized(discoveryLock) {
+            discovering = true
+            discoveryListener = listener
+            nsd.discoverServices(DeviceConnectManager.SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -161,34 +197,49 @@ actual class DeviceDiscoveryController actual constructor(
         val callback =
             object : NsdManager.ServiceInfoCallback {
                 override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) {
-                    reportError("mDNS service info callback registration failed: ${nsdErrorName(errorCode)}", null)
-                    serviceInfoCallbacks.remove(serviceName, this)
+                    val active =
+                        synchronized(discoveryLock) {
+                            serviceInfoCallbacks.remove(serviceName, this)
+                            discovering
+                        }
+                    if (active) {
+                        reportError("mDNS service info callback registration failed: ${nsdErrorName(errorCode)}", null)
+                    }
                 }
 
                 override fun onServiceUpdated(serviceInfo: NsdServiceInfo) {
-                    handleResolvedService(serviceInfo, onFound)
+                    handleResolvedService(serviceInfo, onFound, serviceName, this)
                 }
 
                 override fun onServiceLost() {
-                    byName.remove(serviceName)?.let(onLost)
-                    unregisterServiceInfoCallback(serviceName)
+                    val device =
+                        synchronized(discoveryLock) {
+                            if (!discovering || serviceInfoCallbacks[serviceName] !== this) return
+                            byName.remove(serviceName)
+                        }
+                    device?.let(onLost)
                 }
 
                 override fun onServiceInfoCallbackUnregistered() {
-                    serviceInfoCallbacks.remove(serviceName, this)
+                    synchronized(discoveryLock) {
+                        serviceInfoCallbacks.remove(serviceName, this)
+                    }
                 }
             }
-        if (serviceInfoCallbacks.putIfAbsent(serviceName, callback) != null) return
-        runCatching { nsd.registerServiceInfoCallback(service, ctx.mainExecutor, callback) }
-            .onFailure {
-                serviceInfoCallbacks.remove(serviceName, callback)
-                reportError("mDNS service info callback failed: ${it.message}", it)
-            }
+        var failure: Throwable? = null
+        synchronized(discoveryLock) {
+            if (!discovering || serviceName !in foundServiceNames || serviceInfoCallbacks.containsKey(serviceName)) return
+            serviceInfoCallbacks[serviceName] = callback
+            failure =
+                runCatching { nsd.registerServiceInfoCallback(service, ctx.mainExecutor, callback) }
+                    .exceptionOrNull()
+            if (failure != null) serviceInfoCallbacks.remove(serviceName, callback)
+        }
+        failure?.let { reportError("mDNS service info callback failed: ${it.message}", it) }
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    private fun unregisterServiceInfoCallback(serviceName: String) {
-        val callback = serviceInfoCallbacks.remove(serviceName) as? NsdManager.ServiceInfoCallback ?: return
+    private fun unregisterServiceInfoCallbackInstance(callback: NsdManager.ServiceInfoCallback) {
         runCatching { nsd.unregisterServiceInfoCallback(callback) }
             .onFailure { reportError("mDNS service info callback unregister failed: ${it.message}", it) }
     }
@@ -196,14 +247,31 @@ actual class DeviceDiscoveryController actual constructor(
     private fun handleResolvedService(
         service: NsdServiceInfo,
         onFound: (DiscoveredDevice) -> Unit,
+        expectedServiceName: String = service.serviceName,
+        expectedCallback: Any? = null,
     ) {
         val host = hostAddress(service) ?: return
         val deviceId = attr(service, "deviceId")
-        val deviceName = attr(service, "deviceName")
-        if (deviceId.isBlank() || deviceId == localDeviceId || service.port !in 1..65535) return
-        val device = DiscoveredDevice(service.serviceName, deviceId, deviceName, host, service.port)
-        byName[service.serviceName] = device
-        onFound(device)
+        if (
+            service.serviceName != expectedServiceName ||
+            deviceId.isBlank() ||
+            deviceId == localDeviceId ||
+            service.port !in 1..65535
+        ) {
+            return
+        }
+        val device = DiscoveredDevice(service.serviceName, deviceId, "", host, service.port)
+        synchronized(discoveryLock) {
+            if (
+                !discovering ||
+                expectedServiceName !in foundServiceNames ||
+                (expectedCallback != null && serviceInfoCallbacks[expectedServiceName] !== expectedCallback)
+            ) {
+                return
+            }
+            byName[expectedServiceName] = device
+            onFound(device)
+        }
     }
 
     private fun hostAddress(service: NsdServiceInfo): String? =
@@ -226,15 +294,24 @@ actual class DeviceDiscoveryController actual constructor(
     }
 
     actual fun stopDiscovery() {
+        val (listener, callbacks) =
+            synchronized(discoveryLock) {
+                discovering = false
+                foundServiceNames.clear()
+                byName.clear()
+                val currentListener = discoveryListener
+                discoveryListener = null
+                currentListener to serviceInfoCallbacks.values.toList().also { serviceInfoCallbacks.clear() }
+            }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            serviceInfoCallbacks.keys.toList().forEach(::unregisterServiceInfoCallback)
+            callbacks
+                .filterIsInstance<NsdManager.ServiceInfoCallback>()
+                .forEach(::unregisterServiceInfoCallbackInstance)
         }
-        discoveryListener?.let { listener ->
+        listener?.let {
             runCatching { nsd.stopServiceDiscovery(listener) }
                 .onFailure { reportError("mDNS discovery stop failed: ${it.message}", it) }
         }
-        discoveryListener = null
-        byName.clear()
     }
 
     actual fun close() {
@@ -245,13 +322,13 @@ actual class DeviceDiscoveryController actual constructor(
     companion object {
         private const val TAG = "DeviceConnect"
 
-        // NsdManager failure codes (FAILURE_ALREADY_REGISTERED/INTERNAL_ERROR/MAX_LIMIT);
-        // one of them is @hide in the SDK, so match the stable values directly.
         private fun nsdErrorName(errorCode: Int): String =
             when (errorCode) {
-                0 -> "ALREADY_REGISTERED"
-                1 -> "INTERNAL_ERROR"
-                2 -> "MAX_LIMIT"
+                NsdManager.FAILURE_INTERNAL_ERROR -> "INTERNAL_ERROR"
+                NsdManager.FAILURE_ALREADY_ACTIVE -> "ALREADY_ACTIVE"
+                NsdManager.FAILURE_MAX_LIMIT -> "MAX_LIMIT"
+                NsdManager.FAILURE_OPERATION_NOT_RUNNING -> "OPERATION_NOT_RUNNING"
+                NsdManager.FAILURE_BAD_PARAMETERS -> "BAD_PARAMETERS"
                 else -> "UNKNOWN($errorCode)"
             }
     }

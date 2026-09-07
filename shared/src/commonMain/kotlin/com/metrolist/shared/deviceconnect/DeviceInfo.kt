@@ -14,7 +14,7 @@ expect fun getDeviceModelString(): String
  * Build the local device's [DeviceInfoPayload], generating + persisting a stable
  * per-install device id if needed.
  */
-fun buildLocalDeviceInfo(isActive: Boolean): DeviceInfoPayload {
+fun buildLocalDeviceInfo(): DeviceInfoPayload {
     val id =
         Settings.shared.deviceConnectDeviceId.ifBlank {
             val generated =
@@ -31,6 +31,5 @@ fun buildLocalDeviceInfo(isActive: Boolean): DeviceInfoPayload {
         deviceId = id,
         deviceName = name,
         model = getDeviceModelString(),
-        isActive = isActive,
     )
 }

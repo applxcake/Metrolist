@@ -5,7 +5,7 @@ actual class DeviceDiscoveryController actual constructor(
     onError: (message: String, throwable: Throwable?) -> Unit,
 ) {
     actual fun registerService(
-        instanceName: String,
+        deviceId: String,
         port: Int,
     ) {}
 

@@ -6,6 +6,9 @@
 package com.metrolist.shared.deviceconnect
 
 import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -15,6 +18,16 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class DeviceConnectCryptoTest {
+    @BeforeTest
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Settings.replaceSharedForTest(null)
+    }
+
     @Test
     fun ecdhSharedSecretMatches() {
         if (!deviceConnectCryptoAvailable) return
@@ -110,11 +123,55 @@ class DeviceConnectCryptoTest {
     }
 
     @Test
-    fun handshakeRequiresMutualAuthentication() {
-        assertFalse(isHandshakeComplete(peerAuthenticated = false, ourProofAccepted = false))
-        assertFalse(isHandshakeComplete(peerAuthenticated = true, ourProofAccepted = false))
-        assertFalse(isHandshakeComplete(peerAuthenticated = false, ourProofAccepted = true))
-        assertTrue(isHandshakeComplete(peerAuthenticated = true, ourProofAccepted = true))
+    fun transcriptIsCanonicalAndBindsBothHelloRoles() {
+        val initiator =
+            DeviceConnectHelloMaterial(
+                role = DeviceConnectRole.INITIATOR,
+                deviceId = "initiator",
+                nonce = ByteArray(DEVICE_CONNECT_HELLO_NONCE_BYTES) { 1 },
+                publicKey = ByteArray(33) { 2 },
+            )
+        val responder =
+            DeviceConnectHelloMaterial(
+                role = DeviceConnectRole.RESPONDER,
+                deviceId = "responder",
+                nonce = ByteArray(DEVICE_CONNECT_HELLO_NONCE_BYTES) { 3 },
+                publicKey = ByteArray(33) { 4 },
+            )
+
+        val first = deviceConnectTranscriptHash(initiator, responder)
+        val reversedInputs = deviceConnectTranscriptHash(responder, initiator)
+        val changedNonce = deviceConnectTranscriptHash(initiator, responder.copy(nonce = ByteArray(16) { 5 }))
+
+        assertContentEquals(first, reversedInputs)
+        assertFalse(first.contentEquals(changedNonce))
+    }
+
+    @Test
+    fun helloCommitmentBindsRoleIdentityNonceAndKey() {
+        val material =
+            DeviceConnectHelloMaterial(
+                role = DeviceConnectRole.INITIATOR,
+                deviceId = "initiator",
+                nonce = ByteArray(DEVICE_CONNECT_HELLO_NONCE_BYTES) { 1 },
+                publicKey = ByteArray(33) { 2 },
+            )
+        val commitment = deviceConnectHelloCommitment(material)
+        val encoded = commitment.toBase64()
+
+        assertEquals(DEVICE_CONNECT_HELLO_COMMITMENT_BYTES, commitment.size)
+        assertTrue(deviceConnectHelloCommitmentMatches(material, encoded))
+        assertFalse(deviceConnectHelloCommitmentMatches(material.copy(role = DeviceConnectRole.RESPONDER), encoded))
+        assertFalse(deviceConnectHelloCommitmentMatches(material.copy(deviceId = "other"), encoded))
+        assertFalse(
+            deviceConnectHelloCommitmentMatches(
+                material.copy(nonce = ByteArray(DEVICE_CONNECT_HELLO_NONCE_BYTES) { 3 }),
+                encoded,
+            ),
+        )
+        assertFalse(deviceConnectHelloCommitmentMatches(material.copy(publicKey = ByteArray(33) { 4 }), encoded))
+        assertFalse(deviceConnectHelloCommitmentMatches(material, byteArrayOf(1).toBase64()))
+        assertFalse(deviceConnectHelloCommitmentMatches(material, encoded.removeSuffix("=")))
     }
 
     @Test
@@ -126,12 +183,253 @@ class DeviceConnectCryptoTest {
     }
 
     @Test
-    fun accountProofVerifiesForSameSecret() {
-        val secret = "account-material"
-        val sessionKey = DeviceCrypto.hkdfSha256("sk".encodeToByteArray(), null, "i".encodeToByteArray())
-        val proof = AccountIdentity.accountProof(sessionKey, secret)
-        assertTrue(AccountIdentity.verifyAccountProof(sessionKey, secret, proof))
-        assertFalse(AccountIdentity.verifyAccountProof(sessionKey, "other", proof))
+    fun helloCommitAndRevealValidationRejectV1SelfAndReflection() {
+        val material =
+            DeviceConnectHelloMaterial(
+                role = DeviceConnectRole.RESPONDER,
+                deviceId = "remote",
+                nonce = ByteArray(DEVICE_CONNECT_HELLO_NONCE_BYTES),
+                publicKey = byteArrayOf(1),
+            )
+        val commit =
+            HelloCommitPayload(
+                version = DEVICE_CONNECT_PROTOCOL_VERSION,
+                role = material.role.wireName,
+                deviceId = material.deviceId,
+                commitment = deviceConnectHelloCommitment(material).toBase64(),
+            )
+        val valid =
+            HelloPayload(
+                version = DEVICE_CONNECT_PROTOCOL_VERSION,
+                role = material.role.wireName,
+                deviceId = material.deviceId,
+                nonce = material.nonce.toBase64(),
+                publicKey = material.publicKey.toBase64(),
+            )
+
+        assertTrue(
+            isValidRemoteHelloCommit(
+                commit = commit,
+                expectedRole = DeviceConnectRole.RESPONDER,
+                localDeviceId = "local",
+                expectedDiscoveredDeviceId = "remote",
+            ),
+        )
+        assertFalse(
+            isValidRemoteHelloCommit(
+                commit = commit.copy(version = 1),
+                expectedRole = DeviceConnectRole.RESPONDER,
+                localDeviceId = "local",
+            ),
+        )
+        assertFalse(
+            isValidRemoteHelloCommit(
+                commit = commit.copy(deviceId = "local"),
+                expectedRole = DeviceConnectRole.RESPONDER,
+                localDeviceId = "local",
+            ),
+        )
+        assertFalse(
+            isValidRemoteHelloCommit(
+                commit = commit.copy(role = DeviceConnectRole.INITIATOR.wireName),
+                expectedRole = DeviceConnectRole.RESPONDER,
+                localDeviceId = "local",
+            ),
+        )
+        assertTrue(
+            isValidRemoteHello(
+                hello = valid,
+                expectedRole = DeviceConnectRole.RESPONDER,
+                localDeviceId = "local",
+                expectedDiscoveredDeviceId = "remote",
+            ),
+        )
+        assertFalse(
+            isValidRemoteHello(
+                hello = valid.copy(version = 1),
+                expectedRole = DeviceConnectRole.RESPONDER,
+                localDeviceId = "local",
+            ),
+        )
+        assertFalse(
+            isValidRemoteHello(
+                hello = valid.copy(deviceId = "local"),
+                expectedRole = DeviceConnectRole.RESPONDER,
+                localDeviceId = "local",
+            ),
+        )
+        assertFalse(
+            isValidRemoteHello(
+                hello = valid.copy(role = DeviceConnectRole.INITIATOR.wireName),
+                expectedRole = DeviceConnectRole.RESPONDER,
+                localDeviceId = "local",
+            ),
+        )
+        assertTrue(isNewDeviceConnectSequence(1, -1))
+        assertFalse(isNewDeviceConnectSequence(1, 1))
+        assertFalse(isNewDeviceConnectSequence(0, -1))
+        assertTrue(isDeviceConnectPairingMessage(DcMessageTypes.PAIR_REQUEST))
+        assertTrue(isDeviceConnectPairingMessage(DcMessageTypes.PAIR_APPROVE))
+        assertFalse(isDeviceConnectPairingMessage(DcMessageTypes.IDENTITY))
+        assertFalse(isDeviceConnectPairingMessage(DcMessageTypes.AUTH_RESULT))
+        assertFalse(isDeviceConnectMessageAllowedBeforeIdentity(DcMessageTypes.PAIR_REQUEST, peerIdentityVerified = false))
+        assertTrue(isDeviceConnectMessageAllowedBeforeIdentity(DcMessageTypes.PAIR_REQUEST, peerIdentityVerified = true))
+        assertTrue(isDeviceConnectMessageAllowedBeforeIdentity(DcMessageTypes.IDENTITY, peerIdentityVerified = false))
+    }
+
+    @Test
+    fun directionalKeysAndProofsRejectReflection() {
+        val transcript = ByteArray(32) { 7 }
+        val shared = ByteArray(32) { 9 }
+        val initiatorKey = deviceConnectTrafficKey(shared, transcript, DeviceConnectRole.INITIATOR)
+        val responderKey = deviceConnectTrafficKey(shared, transcript, DeviceConnectRole.RESPONDER)
+        val proof =
+            deviceConnectProof(
+                secret = ByteArray(DEVICE_CONNECT_PAIR_SECRET_BYTES) { 6 },
+                phase = "pair-approve",
+                senderRole = DeviceConnectRole.INITIATOR,
+                senderDeviceId = "initiator",
+                receiverDeviceId = "responder",
+                transcriptHash = transcript,
+            )
+
+        assertFalse(initiatorKey.contentEquals(responderKey))
+        assertTrue(
+            deviceConnectProofMatches(
+                secret = ByteArray(DEVICE_CONNECT_PAIR_SECRET_BYTES) { 6 },
+                proof = proof,
+                phase = "pair-approve",
+                senderRole = DeviceConnectRole.INITIATOR,
+                senderDeviceId = "initiator",
+                receiverDeviceId = "responder",
+                transcriptHash = transcript,
+            ),
+        )
+        assertFalse(
+            deviceConnectProofMatches(
+                secret = ByteArray(DEVICE_CONNECT_PAIR_SECRET_BYTES) { 6 },
+                proof = proof,
+                phase = "pair-approve",
+                senderRole = DeviceConnectRole.RESPONDER,
+                senderDeviceId = "initiator",
+                receiverDeviceId = "responder",
+                transcriptHash = transcript,
+            ),
+        )
+        assertFalse(
+            deviceConnectProofMatches(
+                secret = ByteArray(DEVICE_CONNECT_PAIR_SECRET_BYTES) { 6 },
+                proof = proof,
+                phase = "pair-approve",
+                senderRole = DeviceConnectRole.INITIATOR,
+                senderDeviceId = "initiator",
+                receiverDeviceId = "other",
+                transcriptHash = transcript,
+            ),
+        )
+        assertFalse(
+            deviceConnectProofMatches(
+                secret = "other-account".encodeToByteArray(),
+                proof = proof,
+                phase = "pair-approve",
+                senderRole = DeviceConnectRole.INITIATOR,
+                senderDeviceId = "initiator",
+                receiverDeviceId = "responder",
+                transcriptHash = transcript,
+            ),
+        )
+    }
+
+    @Test
+    fun sasIsStableSixDigitsAndChangesWithTheDerivedSecret() {
+        val first = deviceConnectSas(ByteArray(DEVICE_CONNECT_PAIR_SECRET_BYTES) { 1 })
+        val second = deviceConnectSas(ByteArray(DEVICE_CONNECT_PAIR_SECRET_BYTES) { 1 })
+        val different = deviceConnectSas(ByteArray(DEVICE_CONNECT_PAIR_SECRET_BYTES) { 2 })
+
+        assertEquals(first, second)
+        assertEquals(6, first.length)
+        assertTrue(first.all(Char::isDigit))
+        assertNotEquals(first, different)
+    }
+
+    @Test
+    fun accountAndReconnectProofsRequireTheSameSecret() {
+        val transcript = ByteArray(32) { 5 }
+        val accountProof =
+            deviceConnectProof(
+                secret = "account-secret".encodeToByteArray(),
+                phase = "identity|fingerprint|false|true|false",
+                senderRole = DeviceConnectRole.INITIATOR,
+                senderDeviceId = "initiator",
+                receiverDeviceId = "responder",
+                transcriptHash = transcript,
+            )
+        val reconnectProof =
+            deviceConnectProof(
+                secret = ByteArray(DEVICE_CONNECT_PAIR_SECRET_BYTES) { 4 },
+                phase = "reconnect",
+                senderRole = DeviceConnectRole.RESPONDER,
+                senderDeviceId = "responder",
+                receiverDeviceId = "initiator",
+                transcriptHash = transcript,
+            )
+
+        assertTrue(
+            deviceConnectProofMatches(
+                "account-secret".encodeToByteArray(),
+                accountProof,
+                "identity|fingerprint|false|true|false",
+                DeviceConnectRole.INITIATOR,
+                "initiator",
+                "responder",
+                transcript,
+            ),
+        )
+        assertFalse(
+            deviceConnectProofMatches(
+                "other-account".encodeToByteArray(),
+                accountProof,
+                "identity|fingerprint|false|true|false",
+                DeviceConnectRole.INITIATOR,
+                "initiator",
+                "responder",
+                transcript,
+            ),
+        )
+        assertTrue(
+            deviceConnectProofMatches(
+                ByteArray(DEVICE_CONNECT_PAIR_SECRET_BYTES) { 4 },
+                reconnectProof,
+                "reconnect",
+                DeviceConnectRole.RESPONDER,
+                "responder",
+                "initiator",
+                transcript,
+            ),
+        )
+    }
+
+    @Test
+    fun pairingPathRequiresBothStoredGrantsAndExpiresAtFiveMinutes() {
+        assertEquals(DeviceConnectPairingPath.RECONNECT, deviceConnectPairingPath(true, true))
+        assertEquals(DeviceConnectPairingPath.NEW_PAIR, deviceConnectPairingPath(true, false))
+        assertEquals(DeviceConnectPairingPath.NEW_PAIR, deviceConnectPairingPath(false, true))
+        assertEquals(DeviceConnectPairingPath.NEW_PAIR, deviceConnectPairingPath(false, false))
+
+        assertEquals(5 * 60 * 1_000L, DEVICE_CONNECT_PAIRING_TIMEOUT_MILLIS)
+        assertFalse(isDeviceConnectPairingDeadlineReached(100, 99))
+        assertTrue(isDeviceConnectPairingDeadlineReached(100, 100))
+    }
+
+    @Test
+    fun sessionIdentityGuardRejectsRealmChanges() {
+        val signedIn = AccountIdentitySnapshot("secret-a", "fingerprint-a", anonymous = false, resolved = true)
+        val otherAccount = AccountIdentitySnapshot("secret-b", "fingerprint-b", anonymous = false, resolved = true)
+        val anonymous = AccountIdentitySnapshot("", "", anonymous = true, resolved = true)
+
+        assertTrue(isCurrentDeviceConnectIdentity(signedIn, signedIn.copy()))
+        assertFalse(isCurrentDeviceConnectIdentity(signedIn, otherAccount))
+        assertFalse(isCurrentDeviceConnectIdentity(signedIn, anonymous))
     }
 
     @Test
@@ -163,6 +461,10 @@ class DeviceConnectCryptoTest {
             assertTrue(anonymous.anonymous)
             assertFalse(signedIn.anonymous)
             assertNotEquals(anonymous.fingerprint, signedIn.fingerprint)
+
+            Settings.shared.innerTubeCookie = ""
+            Settings.shared.dataSyncId = "stale-sync"
+            assertTrue(AccountIdentity.snapshot().anonymous)
         } finally {
             Settings.shared.innerTubeCookie = oldCookie
             Settings.shared.dataSyncId = oldDataSyncId
@@ -172,7 +474,7 @@ class DeviceConnectCryptoTest {
     }
 
     @Test
-    fun accountSnapshotIgnoresDeviceSpecificCookies() {
+    fun accountSnapshotRequiresTheSameCredentialAndAccountScope() {
         val oldCookie = Settings.shared.innerTubeCookie
         val oldDataSyncId = Settings.shared.dataSyncId
         val oldEmail = Settings.shared.accountEmail
@@ -188,6 +490,14 @@ class DeviceConnectCryptoTest {
             val second = AccountIdentity.snapshot()
 
             assertEquals(first.fingerprint, second.fingerprint)
+            assertNotEquals(first.secret, second.secret)
+
+            Settings.shared.innerTubeCookie = "SAPISID=device-a"
+            Settings.shared.dataSyncId = "other-account"
+            val otherAccount = AccountIdentity.snapshot()
+
+            assertNotEquals(first.fingerprint, otherAccount.fingerprint)
+            assertNotEquals(first.secret, otherAccount.secret)
         } finally {
             Settings.shared.innerTubeCookie = oldCookie
             Settings.shared.dataSyncId = oldDataSyncId
@@ -208,7 +518,10 @@ class DeviceConnectCryptoTest {
             Settings.shared.accountChannelHandle = ""
             Settings.shared.innerTubeCookie = "SAPISID=signed-in-but-unresolved"
 
-            assertFalse(AccountIdentity.snapshot().anonymous)
+            val unresolved = AccountIdentity.snapshot()
+            assertFalse(unresolved.anonymous)
+            assertFalse(unresolved.resolved)
+            assertEquals("", unresolved.fingerprint)
         } finally {
             Settings.shared.innerTubeCookie = oldCookie
             Settings.shared.dataSyncId = oldDataSyncId
@@ -237,22 +550,135 @@ class DeviceConnectCryptoTest {
 
     @Test
     fun protocolSerializationRoundTrip() {
-        val hello = DcWire(DcMessageTypes.HELLO, "cHVi", encrypted = false)
+        val commit =
+            HelloCommitPayload(
+                version = DEVICE_CONNECT_PROTOCOL_VERSION,
+                role = DeviceConnectRole.INITIATOR.wireName,
+                deviceId = "dev1",
+                commitment = ByteArray(DEVICE_CONNECT_HELLO_COMMITMENT_BYTES).toBase64(),
+            )
+        assertEquals(
+            commit,
+            decodePayload(DcMessageTypes.HELLO_COMMIT, DcJson.encodeToString(commit)) as HelloCommitPayload,
+        )
+
+        val hello = DcWire(DcMessageTypes.HELLO, "cHVi", version = DEVICE_CONNECT_PROTOCOL_VERSION, encrypted = false)
         val json = DcJson.encodeToString(hello)
         val back = DcJson.decodeFromString<DcWire>(json)
         assertEquals(hello.type, back.type)
         assertEquals(hello.payload, back.payload)
 
-        val proof =
-            AuthProofPayload(
-                fingerprint = "fp",
-                challenge = "ch",
-                deviceId = "dev1",
-                deviceName = "Phone",
-            )
+        assertEquals(0, DcWire(DcMessageTypes.HELLO, "cHVi").version)
+
+        val proof = PairProofPayload(deviceId = "dev1", proof = "cHJvb2Y=")
         val inner = DcJson.encodeToString(proof)
-        val decoded = decodePayload(DcMessageTypes.AUTH_PROOF, inner) as AuthProofPayload
+        val decoded = decodePayload(DcMessageTypes.PAIR_PROOF, inner) as PairProofPayload
         assertEquals("dev1", decoded.deviceId)
+    }
+
+    @Test
+    fun helloCarriesOnlyTranscriptMaterial() {
+        val hello =
+            HelloPayload(
+                version = DEVICE_CONNECT_PROTOCOL_VERSION,
+                role = DeviceConnectRole.INITIATOR.wireName,
+                deviceId = "device",
+                nonce = ByteArray(DEVICE_CONNECT_HELLO_NONCE_BYTES).toBase64(),
+                publicKey = byteArrayOf(1).toBase64(),
+            )
+
+        val json = DcJson.encodeToString(hello)
+        assertFalse(json.contains("deviceName"))
+        assertFalse(json.contains("model"))
+        assertEquals(hello, DcJson.decodeFromString<HelloPayload>(json))
+
+        val commit =
+            HelloCommitPayload(
+                version = hello.version,
+                role = hello.role,
+                deviceId = hello.deviceId,
+                commitment =
+                    deviceConnectHelloCommitment(
+                        DeviceConnectHelloMaterial(
+                            DeviceConnectRole.INITIATOR,
+                            hello.deviceId,
+                            hello.nonce.fromBase64(),
+                            hello.publicKey.fromBase64(),
+                        ),
+                    ).toBase64(),
+            )
+        val commitJson = DcJson.encodeToString(commit)
+        assertFalse(commitJson.contains("nonce"))
+        assertFalse(commitJson.contains("publicKey"))
+    }
+
+    @Test
+    fun pairStoreRejectsUnknownSchemaAndInvalidSecrets() {
+        val settings = Settings(MapSettings())
+        val store = DevicePairStore(settings)
+        val identity = AccountIdentitySnapshot("account", "fingerprint", anonymous = false, resolved = true)
+        val secret = ByteArray(DEVICE_CONNECT_PAIR_SECRET_BYTES) { 4 }
+
+        store.save("peer", "Peer", "Model", identity, secret)
+        assertContentEquals(secret, store.find("peer", identity)?.secret)
+
+        val validSecret = ByteArray(DEVICE_CONNECT_PAIR_SECRET_BYTES) { 3 }.toBase64()
+        val unknownStore =
+            """{"version":2,"pairs":[{"peerDeviceId":"peer","peerDeviceName":"Peer","peerModel":"Model","accountFingerprint":"fingerprint","anonymous":false,"secret":"$validSecret"}]}"""
+        settings.deviceConnectPairedDevices = unknownStore
+        assertEquals(null, store.find("peer", identity))
+        assertFailsWith<IllegalStateException> {
+            store.save("peer", "Peer", "Model", identity, secret)
+        }
+        assertEquals(unknownStore, settings.deviceConnectPairedDevices)
+
+        val corruptStore =
+            """{"version":1,"pairs":[{"peerDeviceId":"peer","peerDeviceName":"Peer","peerModel":"Model","accountFingerprint":"fingerprint","anonymous":false,"secret":"AQ=="}]}"""
+        settings.deviceConnectPairedDevices = corruptStore
+        assertEquals(null, store.find("peer", identity))
+        assertFailsWith<IllegalStateException> { store.forget("peer", identity) }
+        assertEquals(corruptStore, settings.deviceConnectPairedDevices)
+        assertFailsWith<IllegalArgumentException> {
+            store.save("peer", "Peer", "Model", identity, byteArrayOf(1))
+        }
+    }
+
+    @Test
+    fun pairStoreScopesGrantsByResolvedAccountAndAnonymousRealm() {
+        val settings = Settings(MapSettings())
+        val store = DevicePairStore(settings)
+        val accountA = AccountIdentitySnapshot("a", "account-a", anonymous = false, resolved = true)
+        val accountB = AccountIdentitySnapshot("b", "account-b", anonymous = false, resolved = true)
+        val anonymous = AccountIdentitySnapshot("", "", anonymous = true, resolved = true)
+        val unresolved = AccountIdentitySnapshot("unresolved", "", anonymous = false, resolved = false)
+        val secret = ByteArray(DEVICE_CONNECT_PAIR_SECRET_BYTES) { 8 }
+
+        store.save("peer", "Peer", "", accountA, secret)
+        store.save("peer", "Peer B", "", accountB, secret)
+        assertContentEquals(secret, store.find("peer", accountA)?.secret)
+        assertContentEquals(secret, store.find("peer", accountB)?.secret)
+        assertEquals(null, store.find("peer", anonymous))
+        assertEquals(null, store.find("peer", unresolved))
+
+        store.save("anonymous-peer", "Anonymous", "", anonymous, secret)
+        assertContentEquals(secret, store.find("anonymous-peer", anonymous)?.secret)
+        assertEquals(null, store.find("anonymous-peer", accountA))
+
+        assertTrue(store.updateMetadata("peer", "Verified Peer", "Verified Model", accountA))
+        assertEquals("Verified Peer", store.find("peer", accountA)?.peerDeviceName)
+        assertEquals("Verified Model", store.find("peer", accountA)?.peerModel)
+
+        val replacementSecret = ByteArray(DEVICE_CONNECT_PAIR_SECRET_BYTES) { 9 }
+        store.save("peer", "Replacement", "", accountA, replacementSecret)
+        assertFalse(store.forgetIfSecret("peer", accountA, secret))
+        assertContentEquals(replacementSecret, store.find("peer", accountA)?.secret)
+        assertTrue(store.forgetIfSecret("peer", accountA, replacementSecret))
+        assertEquals(null, store.find("peer", accountA))
+
+        store.save("peer", "Peer", "", accountA, secret)
+        store.forget("peer", accountA)
+        assertEquals(null, store.find("peer", accountA))
+        assertContentEquals(secret, store.find("peer", accountB)?.secret)
     }
 }
 

@@ -57,6 +57,7 @@ private val secretKeys =
         "discordAccessToken",
         "discordRefreshToken",
         "listenTogetherDesktopSession",
+        "deviceConnectPairedDevices",
         // Retain routing until Settings deletes these removed feature values.
         "listenTogetherPairedRoomCode",
         "listenTogetherAutoJoinPairedRoom",
@@ -200,22 +201,17 @@ private class DesktopFileSettings(
         value: String,
     ) {
         val target = targetProperties(key)
-        if (key in secretKeys) {
-            val previous = target[key]
-            target[key] = value
-            try {
-                flush(key)
-            } catch (e: Throwable) {
-                if (previous != null) {
-                    target[key] = previous
-                } else {
-                    target.remove(key)
-                }
-                throw e
-            }
-        } else {
-            target[key] = value
+        val previous = target[key]
+        target[key] = value
+        try {
             flush(key)
+        } catch (e: Throwable) {
+            if (previous != null) {
+                target[key] = previous
+            } else {
+                target.remove(key)
+            }
+            throw e
         }
     }
 

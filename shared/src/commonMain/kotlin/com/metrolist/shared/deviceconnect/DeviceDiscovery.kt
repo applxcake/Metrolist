@@ -16,7 +16,7 @@ expect class DeviceDiscoveryController(
 ) {
     /** Advertise this device's local server on the LAN. */
     fun registerService(
-        instanceName: String,
+        deviceId: String,
         port: Int,
     )
 
@@ -38,7 +38,7 @@ expect class DeviceDiscoveryController(
  *
  * @param serviceName the mDNS service instance name (unique per device).
  * @param deviceId stable per-install device id (from TXT record).
- * @param deviceName human readable name (from TXT record).
+ * @param deviceName human-readable name when already authorized locally; new peers leave it blank.
  * @param host resolved IPv4 address.
  * @param port resolved port.
  */

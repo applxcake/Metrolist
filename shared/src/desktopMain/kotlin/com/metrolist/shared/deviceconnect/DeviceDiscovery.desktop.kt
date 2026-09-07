@@ -10,6 +10,7 @@ package com.metrolist.shared.deviceconnect
 import com.metrolist.shared.settings.Settings
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.jmdns.JmDNS
@@ -22,10 +23,14 @@ actual class DeviceDiscoveryController actual constructor(
     onError: (message: String, throwable: Throwable?) -> Unit,
 ) {
     private val reportError = onError
+    private val serviceInstanceId = UUID.randomUUID().toString().take(8)
     private val instances = CopyOnWriteArrayList<JmDNS>()
     private val listeners = ConcurrentHashMap<JmDNS, ServiceListener>()
+    private val activeServiceKeys = mutableSetOf<String>()
     private val devicesByService = ConcurrentHashMap<String, DiscoveredDevice>()
     private val devicesById = ConcurrentHashMap<String, DiscoveredDevice>()
+    private val discoveryLock = Any()
+    private var discovering = false
 
     init {
         localAddresses().forEach { address ->
@@ -37,18 +42,17 @@ actual class DeviceDiscoveryController actual constructor(
     }
 
     actual fun registerService(
-        instanceName: String,
+        deviceId: String,
         port: Int,
     ) {
         val properties =
             mapOf(
                 "deviceId" to Settings.shared.deviceConnectDeviceId,
-                "deviceName" to Settings.shared.deviceConnectDeviceName.ifBlank(::getDeviceModelString),
             )
         instances.forEach { jmDns ->
             runCatching {
                 jmDns.registerService(
-                    ServiceInfo.create(serviceType(), "metrolist-$instanceName", port, 0, 0, properties),
+                    ServiceInfo.create(serviceType(), "metrolist-$deviceId-$serviceInstanceId", port, 0, 0, properties),
                 )
             }.onFailure { reportError("mDNS register failed: ${it.message}", it) }
         }
@@ -65,21 +69,36 @@ actual class DeviceDiscoveryController actual constructor(
         onFound: (DiscoveredDevice) -> Unit,
         onLost: (DiscoveredDevice) -> Unit,
     ) {
+        synchronized(discoveryLock) { discovering = true }
         instances.forEach { jmDns ->
             val listener =
                 object : ServiceListener {
                     override fun serviceAdded(event: ServiceEvent) {
+                        synchronized(discoveryLock) {
+                            if (!discovering || listeners[jmDns] !== this) return
+                            activeServiceKeys += serviceKey(jmDns, event.name)
+                        }
                         event.dns.requestServiceInfo(event.type, event.name)
                     }
 
                     override fun serviceRemoved(event: ServiceEvent) {
-                        val device = devicesByService.remove(serviceKey(jmDns, event.name)) ?: return
-                        val replacement = devicesByService.values.firstOrNull { it.deviceId == device.deviceId }
-                        if (replacement != null) {
-                            devicesById[device.deviceId] = replacement
-                        } else if (devicesById.remove(device.deviceId, device)) {
-                            onLost(device)
-                        }
+                        val (replacement, lost) =
+                            synchronized(discoveryLock) {
+                                if (!discovering || listeners[jmDns] !== this) return
+                                val key = serviceKey(jmDns, event.name)
+                                activeServiceKeys.remove(key)
+                                val device = devicesByService.remove(key) ?: return
+                                if (!devicesById.remove(device.deviceId, device)) return
+                                val replacement = desktopDiscoveryReplacement(device, devicesByService.values)
+                                if (replacement == null) {
+                                    null to device
+                                } else {
+                                    devicesById[device.deviceId] = replacement
+                                    replacement to null
+                                }
+                            }
+                        replacement?.let(onFound)
+                        lost?.let(onLost)
                     }
 
                     override fun serviceResolved(event: ServiceEvent) {
@@ -100,29 +119,48 @@ actual class DeviceDiscoveryController actual constructor(
                             DiscoveredDevice(
                                 serviceName = event.name,
                                 deviceId = deviceId,
-                                deviceName = info.getPropertyString("deviceName").orEmpty(),
+                                deviceName = "",
                                 host = host.hostAddress,
                                 port = info.port,
                             )
-                        devicesByService[serviceKey(jmDns, event.name)] = device
-                        val previous = devicesById.put(deviceId, device)
-                        if (previous != device) onFound(device)
+                        val changed =
+                            synchronized(discoveryLock) {
+                                if (!discovering || listeners[jmDns] !== this) return
+                                val key = serviceKey(jmDns, event.name)
+                                if (key !in activeServiceKeys) return
+                                devicesByService[key] = device
+                                devicesById.put(deviceId, device) != device
+                            }
+                        if (changed) onFound(device)
                     }
                 }
-            listeners[jmDns] = listener
+            synchronized(discoveryLock) {
+                if (!discovering) return@forEach
+                listeners[jmDns] = listener
+            }
             runCatching { jmDns.addServiceListener(serviceType(), listener) }
-                .onFailure { reportError("mDNS discovery failed: ${it.message}", it) }
+                .onFailure {
+                    synchronized(discoveryLock) { listeners.remove(jmDns, listener) }
+                    reportError("mDNS discovery failed: ${it.message}", it)
+                }
         }
     }
 
     actual fun stopDiscovery() {
-        listeners.entries.forEach { (jmDns, listener) ->
+        val activeListeners =
+            synchronized(discoveryLock) {
+                discovering = false
+                listeners.entries.toList().also {
+                    listeners.clear()
+                    activeServiceKeys.clear()
+                    devicesByService.clear()
+                    devicesById.clear()
+                }
+            }
+        activeListeners.forEach { (jmDns, listener) ->
             runCatching { jmDns.removeServiceListener(serviceType(), listener) }
                 .onFailure { reportError("mDNS listener removal failed: ${it.message}", it) }
         }
-        listeners.clear()
-        devicesByService.clear()
-        devicesById.clear()
     }
 
     actual fun close() {
@@ -155,3 +193,8 @@ actual class DeviceDiscoveryController actual constructor(
         serviceName: String,
     ) = "${System.identityHashCode(jmDns)}:$serviceName"
 }
+
+internal fun desktopDiscoveryReplacement(
+    removed: DiscoveredDevice,
+    remaining: Collection<DiscoveredDevice>,
+): DiscoveredDevice? = remaining.firstOrNull { it.deviceId == removed.deviceId }

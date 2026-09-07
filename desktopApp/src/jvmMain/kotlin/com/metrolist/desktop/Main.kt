@@ -719,6 +719,10 @@ fun main() {
 
     AuthState.loadSession()
 
+    applicationScope.launch(Dispatchers.Default) {
+        DesktopDeviceConnect.manager.restoreIfEnabled(Unit)
+    }
+
     if (WaylandScale.isWayland() && !Settings.shared.waylandDefaultFrameApplied) {
         Settings.shared.enableSystemWindowFrame = true
         Settings.shared.waylandDefaultFrameApplied = true

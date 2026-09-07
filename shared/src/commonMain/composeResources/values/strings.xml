@@ -1632,14 +1632,15 @@
     <!-- Device Connect (LAN P2P, Spotify Connect-like) -->
     <!-- Translators: Heading for device connect in the Device Connect. -->
     <string name="device_connect_title">Device Connect</string>
-    <!-- Translators: Imperative action label for summary in the Device Connect. -->
-    <string name="device_connect_summary">Connect devices on your network signed in to the same account. Encrypted (ECDH + AES-GCM).</string>
+    <string name="device_connect_summary">Pair trusted devices on your local network. Connections are encrypted.</string>
     <!-- Translators: Label for beta in the Device Connect. -->
     <string name="device_connect_beta">Beta</string>
     <!-- Translators: Imperative action label for device connect enable in the Device Connect. -->
     <string name="device_connect_enable">Enable</string>
-    <!-- Translators: Imperative action label for open mode in the Device Connect. -->
+    <!-- Retained for translation catalog compatibility; no longer referenced by Device Connect. -->
     <string name="device_connect_open_mode">Open mode: you\u0027re not signed in, so any nearby device can pair with this one.</string>
+    <!-- Translators: Message explaining signed-out pairing in Device Connect. -->
+    <string name="device_connect_signed_out_pairing">Signed out: compare the pairing code on both devices before approving.</string>
     <!-- Translators: Imperative action label for copy logs in the Listen Together. -->
     <string name="copy_logs">Copy logs</string>
     <!-- Translators: Confirmation message about logs copied in the Device Connect. -->
@@ -1658,14 +1659,12 @@
     <string name="device_connect_no_devices">No devices found on the network yet.</string>
     <!-- Translators: Label for disconnect in the Device Connect. -->
     <string name="device_connect_disconnect">Disconnect</string>
-    <!-- Translators: Label for loopback in the Device Connect. -->
-    <string name="device_connect_loopback">Run loopback self-test</string>
     <!-- Translators: Label for rescan in the Device Connect. -->
     <string name="device_connect_rescan">Rescan</string>
     <!-- Translators: Label for account mismatch in the Device Connect. -->
     <string name="device_connect_account_mismatch">Different account</string>
     <!-- Translators: Message explaining permission needed in the Device Connect. -->
-    <string name="device_connect_permission_needed">Nearby devices permission is required for LAN discovery.</string>
+    <string name="device_connect_permission_needed">Local network permission is required to find and connect to devices.</string>
     <!-- Translators: Label for grant permission in the Device Connect. -->
     <string name="device_connect_grant_permission">Grant permission</string>
     <!-- Translators: Label for log in the Device Connect. -->
@@ -1676,6 +1675,19 @@
     <string name="device_connect_log_frames">Frames</string>
     <!-- Translators: Label for log all in the Device Connect. -->
     <string name="device_connect_log_all">All</string>
+    <string name="device_connect_pair">Pair</string>
+    <string name="device_connect_paired">Paired</string>
+    <string name="device_connect_pairing">Pairing…</string>
+    <string name="device_connect_waiting_approval">Waiting for approval…</string>
+    <string name="device_connect_pair_title">Pair with %1$s?</string>
+    <string name="device_connect_pair_same_account_message">%1$s uses the same account. Approve this device?</string>
+    <string name="device_connect_pair_code_message">Confirm this code matches on %1$s, then approve on both devices.</string>
+    <string name="device_connect_pair_code_accessibility">Pairing code: %1$s</string>
+    <string name="device_connect_waiting_peer">Waiting for the other device…</string>
+    <string name="device_connect_forget">Forget</string>
+    <string name="device_connect_forget_title">Forget %1$s?</string>
+    <string name="device_connect_forget_message">This device must be paired again before it can reconnect.</string>
+    <string name="device_connect_offline">Offline</string>
 
     <!-- Crash report -->
     <!-- Translators: Message explaining upload disclosure in the crash reporting. -->

@@ -2,19 +2,14 @@
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  *
- * Debug bottom sheet for DeviceConnect (Phase 1). Lets you enable the local server,
- * discover same-account devices on the LAN, run a loopback self-test, and watch the
- * encrypted handshake / connection states + a live log.
+ * Device Connect controls, paired devices, and connection diagnostics.
  */
 
 package com.metrolist.android.ui.screens
 
-import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,6 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -39,6 +35,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -54,9 +51,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import com.metrolist.android.R
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
@@ -76,8 +74,20 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
     val manager = AndroidDeviceConnect.manager
     val state by manager.state.collectAsState()
     val scope = rememberCoroutineScope()
+    val requiredPermission = AndroidDeviceConnect.requiredLocalNetworkPermission()
+    val configuredEnabled = Settings.shared.deviceConnectEnabled
 
     var logFilter by remember { mutableStateOf(LogFilter.ALL) }
+    var forgetTarget by remember { mutableStateOf<DeviceConnectManager.PairedDevice?>(null) }
+
+    val approvalRequest = state.pairingRequests.firstOrNull { it.requiresApproval }
+    val pairedIds = state.pairedDevices.mapTo(mutableSetOf()) { it.deviceId }
+    val visiblePeerIds = state.peers.mapTo(mutableSetOf()) { it.id }
+    val offlinePairedDevices = state.pairedDevices.filterNot { it.deviceId in visiblePeerIds }
+
+    LaunchedEffect(Unit) {
+        manager.refreshPairingState()
+    }
 
     val visibleLog =
         when (logFilter) {
@@ -96,24 +106,12 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
         }
     }
 
-    var permissionGranted by remember { mutableStateOf(true) }
+    var permissionGranted by remember { mutableStateOf(AndroidDeviceConnect.canUseLocalNetwork(context)) }
     val launcher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             permissionGranted = granted
             if (granted && !state.enabled) scope.launch { manager.enable(context.applicationContext) }
         }
-
-    LaunchedEffect(Unit) {
-        permissionGranted =
-            if (Build.VERSION.SDK_INT >= 33) {
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.NEARBY_WIFI_DEVICES,
-                ) == PackageManager.PERMISSION_GRANTED
-            } else {
-                true
-            }
-    }
 
     AdaptiveModalBottomSheet(
         onDismissRequest = {
@@ -149,13 +147,13 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                 )
                 Spacer(Modifier.weight(1f))
                 Switch(
-                    checked = state.enabled,
+                    checked = configuredEnabled,
                     onCheckedChange = { enabled ->
                         if (enabled) {
-                            if (permissionGranted || Build.VERSION.SDK_INT < 33) {
+                            if (permissionGranted) {
                                 scope.launch { manager.enable(context.applicationContext) }
                             } else {
-                                launcher.launch(Manifest.permission.NEARBY_WIFI_DEVICES)
+                                requiredPermission?.let { launcher.launch(it) }
                             }
                         } else {
                             manager.disable()
@@ -187,11 +185,13 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
 
             if (state.anonymous) {
                 Text(
-                    stringResource(R.string.device_connect_open_mode),
-                    color = MaterialTheme.colorScheme.error,
+                    stringResource(R.string.device_connect_signed_out_pairing),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
-            } else if (state.enabled) {
+            }
+
+            if (state.serverRunning) {
                 Text(
                     stringResource(
                         R.string.device_connect_running,
@@ -211,7 +211,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                 )
             }
 
-            if (!permissionGranted && Build.VERSION.SDK_INT >= 33) {
+            if (!permissionGranted && requiredPermission != null) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     stringResource(R.string.device_connect_permission_needed),
@@ -219,7 +219,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Spacer(Modifier.height(4.dp))
-                Button(onClick = { launcher.launch(Manifest.permission.NEARBY_WIFI_DEVICES) }) {
+                Button(onClick = { launcher.launch(requiredPermission) }) {
                     Text(stringResource(R.string.device_connect_grant_permission))
                 }
             }
@@ -229,7 +229,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.device_connect_devices), style = MaterialTheme.typography.titleMedium)
 
-            if (state.peers.isEmpty()) {
+            if (state.peers.isEmpty() && offlinePairedDevices.isEmpty()) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     stringResource(R.string.device_connect_no_devices),
@@ -238,10 +238,22 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                 )
             } else {
                 state.peers.forEach { peer ->
+                    val pairingRequest = state.pairingRequests.firstOrNull { it.deviceId == peer.id }
                     DeviceConnectPeerRow(
                         peer = peer,
+                        isPaired = peer.id in pairedIds,
+                        pairingRequest = pairingRequest,
                         onConnect = { manager.connectToDiscovered(peer.id) },
                         onDisconnect = { manager.disconnect(peer.id) },
+                        onForget = {
+                            forgetTarget = state.pairedDevices.firstOrNull { it.deviceId == peer.id }
+                        },
+                    )
+                }
+                offlinePairedDevices.forEach { pairedDevice ->
+                    DeviceConnectOfflinePairedRow(
+                        pairedDevice = pairedDevice,
+                        onForget = { forgetTarget = pairedDevice },
                     )
                 }
             }
@@ -251,10 +263,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Button(onClick = { manager.loopbackTest() }, enabled = state.enabled) {
-                    Text(stringResource(R.string.device_connect_loopback))
-                }
-                OutlinedButton(onClick = { manager.rescan() }, enabled = state.enabled) {
+                OutlinedButton(onClick = { manager.rescan() }, enabled = state.serverRunning) {
                     Text(stringResource(R.string.device_connect_rescan))
                 }
                 OutlinedButton(
@@ -307,59 +316,229 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
             }
         }
     }
+
+    if (approvalRequest != null) {
+        DeviceConnectPairingDialog(
+            request = approvalRequest,
+            onApprove = { manager.approvePairing(approvalRequest.requestId) },
+            onReject = { manager.rejectPairing(approvalRequest.requestId) },
+        )
+    } else {
+        forgetTarget?.let { target ->
+            AlertDialog(
+                onDismissRequest = { forgetTarget = null },
+                title = {
+                    Text(
+                        stringResource(
+                            R.string.device_connect_forget_title,
+                            target.deviceName.ifBlank { target.deviceId },
+                        ),
+                    )
+                },
+                text = { Text(stringResource(R.string.device_connect_forget_message)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            scope.launch { manager.forget(target.deviceId) }
+                            forgetTarget = null
+                        },
+                    ) {
+                        Text(stringResource(R.string.device_connect_forget))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { forgetTarget = null }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                },
+            )
+        }
+    }
 }
 
 @Composable
 private fun DeviceConnectPeerRow(
     peer: DeviceConnectManager.PeerDevice,
+    isPaired: Boolean,
+    pairingRequest: DeviceConnectManager.PairingRequest?,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
+    onForget: () -> Unit,
 ) {
     val stateText =
-        when (peer.state) {
-            DeviceConnectManager.PeerState.CONNECTED -> stringResource(R.string.listen_together_connected)
-            DeviceConnectManager.PeerState.CONNECTING -> stringResource(R.string.scrobble_connecting)
-            DeviceConnectManager.PeerState.HANDSHAKING -> stringResource(R.string.device_connect_handshaking)
-            DeviceConnectManager.PeerState.ACCOUNT_MISMATCH -> stringResource(R.string.device_connect_account_mismatch)
-            DeviceConnectManager.PeerState.ERROR -> stringResource(R.string.error_title)
-            DeviceConnectManager.PeerState.DISCONNECTED -> stringResource(R.string.listen_together_disconnected)
-            else -> stringResource(R.string.device_connect_discovered)
+        when {
+            pairingRequest?.requiresApproval == true -> {
+                stringResource(R.string.device_connect_waiting_approval)
+            }
+
+            pairingRequest != null -> {
+                stringResource(R.string.device_connect_waiting_peer)
+            }
+
+            peer.state == DeviceConnectManager.PeerState.CONNECTED -> {
+                stringResource(R.string.listen_together_connected)
+            }
+
+            peer.state == DeviceConnectManager.PeerState.CONNECTING -> {
+                stringResource(R.string.scrobble_connecting)
+            }
+
+            peer.state == DeviceConnectManager.PeerState.HANDSHAKING -> {
+                stringResource(R.string.device_connect_pairing)
+            }
+
+            peer.state == DeviceConnectManager.PeerState.ACCOUNT_MISMATCH -> {
+                stringResource(R.string.device_connect_account_mismatch)
+            }
+
+            peer.state == DeviceConnectManager.PeerState.ERROR -> {
+                stringResource(R.string.error_title)
+            }
+
+            peer.state == DeviceConnectManager.PeerState.DISCONNECTED -> {
+                stringResource(R.string.listen_together_disconnected)
+            }
+
+            isPaired -> {
+                stringResource(R.string.device_connect_paired)
+            }
+
+            else -> {
+                stringResource(R.string.device_connect_discovered)
+            }
         }
-    Row(
+    Column(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(peer.name.ifBlank { peer.id }, style = MaterialTheme.typography.bodyMedium)
+        Text(peer.name.ifBlank { peer.id }, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            stringResource(R.string.device_connect_peer_status, peer.host, peer.port, stateText),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (peer.model.isNotBlank()) {
             Text(
-                stringResource(R.string.device_connect_peer_status, peer.host, peer.port, stateText),
-                style = MaterialTheme.typography.bodySmall,
+                peer.model,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (peer.model.isNotBlank()) {
-                Text(
-                    peer.model,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            when {
+                peer.state == DeviceConnectManager.PeerState.CONNECTED -> {
+                    OutlinedButton(onClick = onDisconnect) {
+                        Text(stringResource(R.string.device_connect_disconnect))
+                    }
+                }
+
+                pairingRequest != null -> {
+                    OutlinedButton(onClick = onDisconnect) {
+                        Text(stringResource(R.string.device_connect_disconnect))
+                    }
+                }
+
+                peer.state != DeviceConnectManager.PeerState.CONNECTING &&
+                    peer.state != DeviceConnectManager.PeerState.HANDSHAKING -> {
+                    Button(onClick = onConnect) {
+                        Text(
+                            stringResource(
+                                if (isPaired) R.string.connect else R.string.device_connect_pair,
+                            ),
+                        )
+                    }
+                }
+            }
+            if (isPaired) {
+                TextButton(onClick = onForget) {
+                    Text(stringResource(R.string.device_connect_forget))
+                }
             }
         }
-        if (peer.state == DeviceConnectManager.PeerState.CONNECTED) {
-            Button(onClick = onDisconnect) { Text(stringResource(R.string.device_connect_disconnect)) }
-        } else if (peer.state == DeviceConnectManager.PeerState.ACCOUNT_MISMATCH) {
+    }
+}
+
+@Composable
+private fun DeviceConnectOfflinePairedRow(
+    pairedDevice: DeviceConnectManager.PairedDevice,
+    onForget: () -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp),
+    ) {
+        Text(pairedDevice.deviceName.ifBlank { pairedDevice.deviceId }, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            stringResource(R.string.device_connect_offline),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (pairedDevice.model.isNotBlank()) {
             Text(
-                stringResource(R.string.device_connect_account_mismatch),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
+                pairedDevice.model,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        } else if (peer.state != DeviceConnectManager.PeerState.CONNECTING &&
-            peer.state != DeviceConnectManager.PeerState.HANDSHAKING
+        }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Button(onClick = onConnect) { Text(stringResource(R.string.connect)) }
+            Button(onClick = {}, enabled = false) {
+                Text(stringResource(R.string.connect))
+            }
+            TextButton(onClick = onForget) {
+                Text(stringResource(R.string.device_connect_forget))
+            }
         }
     }
+}
+
+@Composable
+private fun DeviceConnectPairingDialog(
+    request: DeviceConnectManager.PairingRequest,
+    onApprove: () -> Unit,
+    onReject: () -> Unit,
+) {
+    val deviceName = request.deviceName.ifBlank { request.deviceId }
+    AlertDialog(
+        onDismissRequest = onReject,
+        title = { Text(stringResource(R.string.device_connect_pair_title, deviceName)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (request.sas.isBlank()) {
+                    Text(stringResource(R.string.device_connect_pair_same_account_message, deviceName))
+                } else {
+                    Text(stringResource(R.string.device_connect_pair_code_message, deviceName))
+                    val spokenCode = request.sas.toCharArray().joinToString(" ")
+                    val codeDescription =
+                        stringResource(R.string.device_connect_pair_code_accessibility, spokenCode)
+                    Text(
+                        request.sas,
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = codeDescription },
+                        style = MaterialTheme.typography.displaySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onApprove) {
+                Text(stringResource(R.string.approve))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onReject) {
+                Text(stringResource(R.string.reject))
+            }
+        },
+    )
 }

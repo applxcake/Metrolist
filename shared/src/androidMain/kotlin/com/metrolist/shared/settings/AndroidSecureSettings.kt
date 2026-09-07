@@ -69,13 +69,13 @@ internal class AndroidSecureSettings(
 
     private fun migratePlaintextSecrets() {
         for (secretKey in secureSettingsKeys) {
-            try {
-                if (!preferences.contains(secretKey)) {
-                    delegate.getStringOrNull(secretKey)?.let { putSecret(secretKey, it) }
-                }
-            } finally {
+            if (preferences.contains(secretKey)) {
                 delegate.remove(secretKey)
+                continue
             }
+            val plaintext = delegate.getStringOrNull(secretKey) ?: continue
+            runCatching { putSecret(secretKey, plaintext) }
+                .onSuccess { delegate.remove(secretKey) }
         }
     }
 
@@ -83,11 +83,14 @@ internal class AndroidSecureSettings(
         name: String,
         value: String,
     ) {
-        val encrypted = key?.let { runCatching { encrypt(name, value, it) }.getOrNull() }
-        if (encrypted == null) {
-            preferences.edit().remove(name).commit()
-        } else {
-            check(preferences.edit().putString(name, encrypted).commit()) { "Could not persist encrypted setting" }
+        val secretKey = checkNotNull(key) { "Android secure settings key is unavailable" }
+        val encrypted = encrypt(name, value, secretKey)
+        val previous = preferences.getString(name, null)
+        if (!preferences.edit().putString(name, encrypted).commit()) {
+            val rollback = preferences.edit()
+            if (previous == null) rollback.remove(name) else rollback.putString(name, previous)
+            rollback.commit()
+            error("Could not persist encrypted setting")
         }
     }
 
@@ -106,9 +109,9 @@ internal class AndroidSecureSettings(
     private fun decrypt(
         name: String,
         value: String,
-    ): String? =
-        runCatching {
-            val secretKey = checkNotNull(key)
+    ): String? {
+        val secretKey = key ?: return null
+        return runCatching {
             val payload = Base64.decode(value, Base64.NO_WRAP)
             require(payload.size > GCM_NONCE_BYTES)
             val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -119,6 +122,7 @@ internal class AndroidSecureSettings(
             preferences.edit().remove(name).commit()
             null
         }
+    }
 
     private fun loadOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }

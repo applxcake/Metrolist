@@ -16,16 +16,18 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 private val supportedAuthCookieNames =
-    setOf(
+    listOf(
         "SAPISID",
         "__Secure-3PAPISID",
         "__Secure-1PAPISID",
     )
 
-internal fun supportedYouTubeAuthCookies(cookie: String): Map<String, String> =
-    parseCookieString(cookie).filter { (name, value) -> name in supportedAuthCookieNames && value.isNotEmpty() }
+internal fun supportedYouTubeAuthCredential(cookie: String): String? {
+    val parsed = parseCookieString(cookie)
+    return supportedAuthCookieNames.firstNotNullOfOrNull { name -> parsed[name]?.takeIf(String::isNotEmpty) }
+}
 
-fun hasSupportedYouTubeAuthCookie(cookie: String): Boolean = supportedYouTubeAuthCookies(cookie).isNotEmpty()
+fun hasSupportedYouTubeAuthCookie(cookie: String): Boolean = supportedYouTubeAuthCredential(cookie) != null
 
 class AuthManager {
     val cookieMap: Map<String, String>

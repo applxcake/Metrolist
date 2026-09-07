@@ -79,6 +79,7 @@ class Settings(
     init {
         settings.remove("listenTogetherPairedRoomCode")
         settings.remove("listenTogetherAutoJoinPairedRoom")
+        settings.remove("deviceConnectRequireApproval")
     }
 
     fun migrateLegacyV13AccountSettings() {
@@ -368,7 +369,6 @@ class Settings(
     var deviceConnectDeviceId by preference("")
     var deviceConnectDeviceName by preference("")
     var deviceConnectPairedDevices by preference("")
-    var deviceConnectRequireApproval by preference(true)
 
     // --- Feature Specific ---
     var swipeThumbnail by preference(false)
@@ -636,7 +636,7 @@ class Settings(
     fun isPureBlackTheme(): Boolean = getCurrentThemeIsDark() && (pureBlack || themeMode == ThemeMode.PURE_BLACK)
 
     companion object {
-        private val backupCredentialKeys = secureSettingsKeys - "listenTogetherPairedRoomCode"
+        private val backupCredentialKeys = secureSettingsKeys - setOf("listenTogetherPairedRoomCode", "deviceConnectPairedDevices")
         private val nonPortableKeys =
             secureSettingsKeys +
                 setOf(
@@ -647,6 +647,8 @@ class Settings(
                     "desktopOnboardingComplete",
                     "desktopOnboardingInitialized",
                     "desktopPendingOnboardingSentryConsent",
+                    "deviceConnectEnabled",
+                    "deviceConnectDeviceId",
                     // Keep removed pairing keys out of backups that may still contain legacy values.
                     "listenTogetherAutoJoinPairedRoom",
                     "cachedAvailableUpdateJson",

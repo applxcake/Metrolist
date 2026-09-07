@@ -115,8 +115,8 @@ abstract class BasePreferenceManager(
             value: T,
         ) {
             if (this.value == value) return
-            this.value = value
             setter(key, value)
+            this.value = value
         }
     }
 

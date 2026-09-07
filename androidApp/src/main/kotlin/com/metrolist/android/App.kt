@@ -20,6 +20,7 @@ import com.chuckerteam.chucker.api.ChuckerCollector
 import com.chuckerteam.chucker.api.ChuckerInterceptor
 import com.chuckerteam.chucker.api.RetentionManager
 import com.google.android.play.core.splitcompat.SplitCompat
+import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.di.appModule
 import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.onboarding.LegacyInstallMigration
@@ -247,6 +248,13 @@ class App :
                 state,
                 PackageManager.DONT_KILL_APP,
             )
+        }
+    }
+
+    internal fun restoreDeviceConnectIfEnabled() {
+        val canUseLocalNetwork = AndroidDeviceConnect.canUseLocalNetwork(this)
+        get<CoroutineScope>().launch {
+            AndroidDeviceConnect.manager.restoreIfEnabled(applicationContext, canUseLocalNetwork)
         }
     }
 

@@ -17,5 +17,6 @@ internal val secureSettingsKeys =
         "discordAccessToken",
         "discordRefreshToken",
         "listenTogetherDesktopSession",
+        "deviceConnectPairedDevices",
         "listenTogetherPairedRoomCode",
     )

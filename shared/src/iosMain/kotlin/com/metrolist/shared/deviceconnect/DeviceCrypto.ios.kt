@@ -34,13 +34,13 @@ actual object DeviceCrypto {
         key: ByteArray,
         plaintext: ByteArray,
         associatedData: ByteArray,
-    ): ByteArray = error("Device Connect cryptography is not implemented on iOS")
+    ): ByteArray = deviceConnectUnavailable()
 
     actual fun aesGcmDecrypt(
         key: ByteArray,
         data: ByteArray,
         associatedData: ByteArray,
-    ): ByteArray = error("Device Connect cryptography is not implemented on iOS")
+    ): ByteArray = deviceConnectUnavailable()
 
     actual fun hmacSha256(
         key: ByteArray,

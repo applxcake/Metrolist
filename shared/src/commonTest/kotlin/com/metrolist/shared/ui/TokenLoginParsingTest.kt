@@ -1,11 +1,22 @@
 package com.metrolist.shared.ui
 
+import com.metrolist.shared.auth.supportedYouTubeAuthCredential
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class TokenLoginParsingTest {
+    @Test
+    fun selectsOneSupportedCredentialDeterministically() {
+        assertEquals(
+            "primary",
+            supportedYouTubeAuthCredential("__Secure-3PAPISID=three; SAPISID=primary"),
+        )
+        assertEquals("three", supportedYouTubeAuthCredential("__Secure-3PAPISID=three"))
+        assertEquals(null, supportedYouTubeAuthCredential("SID=sid; SAPISID="))
+    }
+
     @Test
     fun parsesCookieHeaderWithoutTreatingOtherHeadersAsCookieData() {
         val parsed =

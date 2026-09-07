@@ -6,8 +6,8 @@
  *
  * Transport: WebSocket text frames carrying a JSON [DcWire] envelope. The payload
  * is either:
- *  - cleartext JSON (only for [DcMessageTypes.HELLO], which carries the ephemeral
- *    ECDH public key), or
+ *  - cleartext JSON for [DcMessageTypes.HELLO_COMMIT] followed by
+ *    [DcMessageTypes.HELLO], which reveals the committed ephemeral ECDH material, or
  *  - base64( IV(12) || AES-GCM ciphertext ) of a JSON payload (every other message).
  *
  * This is an independent protocol from ListenTogether (whose proto is read-only);
@@ -20,59 +20,103 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 object DcMessageTypes {
+    const val HELLO_COMMIT = "hello_commit"
     const val HELLO = "hello"
-    const val AUTH_PROOF = "auth_proof"
+    const val IDENTITY = "identity"
+    const val PAIR_PROOF = "pair_proof"
+    const val PAIR_REQUEST = "pair_request"
+    const val PAIR_APPROVE = "pair_approve"
+    const val PAIR_COMMIT = "pair_commit"
     const val AUTH_RESULT = "auth_result"
     const val DEVICE_INFO = "device_info"
     const val PING = "ping"
     const val PONG = "pong"
-    const val COMMAND = "command"
-    const val TRANSFER_REQUEST = "transfer_request"
-    const val TRANSFER_ACCEPT = "transfer_accept"
-    const val STATE_SYNC = "state_sync"
     const val BYE = "bye"
 
-    /** Message types whose payload is AES-GCM encrypted (everything except HELLO). */
+    /** Message types whose payload is AES-GCM encrypted after commit/reveal completes. */
     val ENCRYPTED_TYPES =
         setOf(
-            AUTH_PROOF,
+            IDENTITY,
+            PAIR_PROOF,
+            PAIR_REQUEST,
+            PAIR_APPROVE,
+            PAIR_COMMIT,
             AUTH_RESULT,
             DEVICE_INFO,
             PING,
             PONG,
-            COMMAND,
-            TRANSFER_REQUEST,
-            TRANSFER_ACCEPT,
-            STATE_SYNC,
             BYE,
         )
 }
 
-/** Wire envelope. [encrypted]=false only for HELLO. [seq] is a monotonic per-sender
- *  counter (0 for cleartext HELLO); receivers drop encrypted frames whose seq is not
+/** Wire envelope. [encrypted]=false only for HELLO_COMMIT and HELLO. [seq] is a monotonic per-sender
+ *  counter (0 for cleartext handshake frames); receivers drop encrypted frames whose seq is not
  *  strictly greater than the last seen, mitigating replay of captured frames. */
 @Serializable
 data class DcWire(
     val type: String,
     val payload: String,
+    /** Missing on v1 frames; v2 must be explicit so old peers fail closed. */
+    val version: Int = 0,
     val encrypted: Boolean = false,
     val seq: Long = 0,
 )
 
 @Serializable
+data class HelloCommitPayload(
+    val version: Int,
+    val role: String,
+    val deviceId: String,
+    /** Canonical base64 SHA-256 commitment to the complete [HelloPayload]. */
+    val commitment: String,
+)
+
+@Serializable
 data class HelloPayload(
-    /** base64 of the X.509-encoded P-256 public key. */
+    val version: Int,
+    val role: String,
+    val deviceId: String,
+    /** Canonical base64 of fresh [DEVICE_CONNECT_HELLO_NONCE_BYTES] random bytes. */
+    val nonce: String,
+    /** Canonical base64 of the X.509-encoded P-256 public key. */
     val publicKey: String,
 )
 
 @Serializable
-data class AuthProofPayload(
-    /** Public, non-secret account fingerprint (SHA-256 of the account secret material). */
+data class IdentityPayload(
+    /** Empty in anonymous mode; otherwise a SHA-256 fingerprint of the account scope. */
     val fingerprint: String,
-    /** base64 of HMAC(sessionKey, accountSecret) — proves the peer knows the same secret. */
-    val challenge: String,
+    /** Empty for anonymous pairing; anonymous authorization is the SAS confirmation. */
+    val accountProof: String = "",
+    val anonymous: Boolean,
+    /** False while a signed-in peer lacks a stable cross-device account identity. */
+    val resolved: Boolean,
+    /** Whether this peer has a grant in the currently advertised account scope. */
+    val hasPair: Boolean,
+)
+
+@Serializable
+data class PairProofPayload(
     val deviceId: String,
-    val deviceName: String,
+    val proof: String,
+)
+
+@Serializable
+data class PairRequestPayload(
+    val deviceId: String,
+    val proof: String,
+)
+
+@Serializable
+data class PairApprovalPayload(
+    val deviceId: String,
+    val proof: String,
+)
+
+@Serializable
+data class PairCommitPayload(
+    val deviceId: String,
+    val proof: String,
 )
 
 @Serializable
@@ -86,7 +130,6 @@ data class DeviceInfoPayload(
     val deviceId: String,
     val deviceName: String,
     val model: String,
-    val isActive: Boolean,
 )
 
 @Serializable
@@ -97,34 +140,6 @@ data class PingPayload(
 @Serializable
 data class PongPayload(
     val t: Long,
-)
-
-@Serializable
-data class CommandPayload(
-    val action: String,
-    val position: Long = 0,
-    val volume: Float = -1f,
-    val trackId: String = "",
-)
-
-@Serializable
-data class TransferRequestPayload(
-    val deviceId: String,
-)
-
-@Serializable
-data class TransferAcceptPayload(
-    val deviceId: String,
-)
-
-@Serializable
-data class StateSyncPayload(
-    val trackId: String,
-    val title: String,
-    val artist: String,
-    val position: Long,
-    val isPlaying: Boolean,
-    val volume: Float,
 )
 
 @Serializable
@@ -144,16 +159,17 @@ fun decodePayload(
     json: String,
 ): Any? =
     when (type) {
+        DcMessageTypes.HELLO_COMMIT -> DcJson.decodeFromString<HelloCommitPayload>(json)
         DcMessageTypes.HELLO -> DcJson.decodeFromString<HelloPayload>(json)
-        DcMessageTypes.AUTH_PROOF -> DcJson.decodeFromString<AuthProofPayload>(json)
+        DcMessageTypes.IDENTITY -> DcJson.decodeFromString<IdentityPayload>(json)
+        DcMessageTypes.PAIR_PROOF -> DcJson.decodeFromString<PairProofPayload>(json)
+        DcMessageTypes.PAIR_REQUEST -> DcJson.decodeFromString<PairRequestPayload>(json)
+        DcMessageTypes.PAIR_APPROVE -> DcJson.decodeFromString<PairApprovalPayload>(json)
+        DcMessageTypes.PAIR_COMMIT -> DcJson.decodeFromString<PairCommitPayload>(json)
         DcMessageTypes.AUTH_RESULT -> DcJson.decodeFromString<AuthResultPayload>(json)
         DcMessageTypes.DEVICE_INFO -> DcJson.decodeFromString<DeviceInfoPayload>(json)
         DcMessageTypes.PING -> DcJson.decodeFromString<PingPayload>(json)
         DcMessageTypes.PONG -> DcJson.decodeFromString<PongPayload>(json)
-        DcMessageTypes.COMMAND -> DcJson.decodeFromString<CommandPayload>(json)
-        DcMessageTypes.TRANSFER_REQUEST -> DcJson.decodeFromString<TransferRequestPayload>(json)
-        DcMessageTypes.TRANSFER_ACCEPT -> DcJson.decodeFromString<TransferAcceptPayload>(json)
-        DcMessageTypes.STATE_SYNC -> DcJson.decodeFromString<StateSyncPayload>(json)
         DcMessageTypes.BYE -> DcJson.decodeFromString<ByePayload>(json)
         else -> null
     }

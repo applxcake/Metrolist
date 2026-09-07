@@ -3,6 +3,7 @@ package com.metrolist.shared.settings
 import com.russhwolf.settings.MapSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import com.russhwolf.settings.Settings as KmpSettings
 
 class BasePreferenceManagerTest {
@@ -18,6 +19,15 @@ class BasePreferenceManagerTest {
         assertEquals(1, backing.booleanWrites)
     }
 
+    @Test
+    fun failedWritesDoNotUpdateTheCachedValue() {
+        val backing = CountingSettings(failWrites = true)
+        val preferences = TestPreferences(backing)
+
+        assertFailsWith<IllegalStateException> { preferences.enabled = false }
+        assertEquals(true, preferences.enabled)
+    }
+
     private class TestPreferences(
         settings: KmpSettings,
     ) : BasePreferenceManager(settings) {
@@ -26,6 +36,7 @@ class BasePreferenceManagerTest {
 
     private class CountingSettings(
         private val delegate: KmpSettings = MapSettings(),
+        private val failWrites: Boolean = false,
     ) : KmpSettings by delegate {
         var booleanWrites = 0
 
@@ -34,6 +45,7 @@ class BasePreferenceManagerTest {
             value: Boolean,
         ) {
             booleanWrites++
+            check(!failWrites) { "write failed" }
             delegate.putBoolean(key, value)
         }
     }

@@ -13,17 +13,19 @@ class PortableSettingsTest {
     }
 
     @Test
-    fun removedListenTogetherPairingSettingsAreDeleted() {
+    fun removedPairingSettingsAreDeleted() {
         val backing =
             FakeSettings().apply {
                 putString("listenTogetherPairedRoomCode", "ROOM")
                 putBoolean("listenTogetherAutoJoinPairedRoom", true)
+                putBoolean("deviceConnectRequireApproval", false)
             }
 
         Settings(backing)
 
         assertFalse(backing.hasKey("listenTogetherPairedRoomCode"))
         assertFalse(backing.hasKey("listenTogetherAutoJoinPairedRoom"))
+        assertFalse(backing.hasKey("deviceConnectRequireApproval"))
     }
 
     @Test
@@ -50,6 +52,9 @@ class PortableSettingsTest {
         settings.listenTogetherDesktopSession = "room-secret"
         settings.listenTogetherUsername = "room-user"
         settings.listenTogetherBlockedUsers = "blocked-user"
+        settings.deviceConnectEnabled = true
+        settings.deviceConnectDeviceId = "local-device"
+        settings.deviceConnectPairedDevices = "paired-device-secret"
 
         val backup = settings.exportPortableSettings()
 
@@ -62,6 +67,9 @@ class PortableSettingsTest {
         assertFalse(backup.entries.any { it.key == "lyricsAiApiKey" })
         assertTrue(backup.entries.any { it.key == "discordUsername" && it.value == "private-discord-name" })
         assertFalse(backup.entries.any { it.key == "listenTogetherDesktopSession" })
+        assertFalse(backup.entries.any { it.key == "deviceConnectEnabled" })
+        assertFalse(backup.entries.any { it.key == "deviceConnectDeviceId" })
+        assertFalse(backup.entries.any { it.key == "deviceConnectPairedDevices" })
     }
 
     @Test
@@ -157,6 +165,9 @@ class PortableSettingsTest {
                         PortableSetting("contentCountry", SettingType.STRING, "DE"),
                         PortableSetting("innerTubeCookie", SettingType.STRING, "stolen-cookie"),
                         PortableSetting("listenBrainzToken", SettingType.STRING, "stolen-token"),
+                        PortableSetting("deviceConnectEnabled", SettingType.BOOLEAN, "true"),
+                        PortableSetting("deviceConnectDeviceId", SettingType.STRING, "cloned-device"),
+                        PortableSetting("deviceConnectPairedDevices", SettingType.STRING, "stolen-pair"),
                     ),
             ),
         )
@@ -165,6 +176,9 @@ class PortableSettingsTest {
         assertEquals("DE", restored.contentCountry)
         assertEquals("", restored.innerTubeCookie)
         assertEquals("", restored.listenBrainzToken)
+        assertFalse(restored.deviceConnectEnabled)
+        assertEquals("", restored.deviceConnectDeviceId)
+        assertEquals("", restored.deviceConnectPairedDevices)
     }
 
     @Test
