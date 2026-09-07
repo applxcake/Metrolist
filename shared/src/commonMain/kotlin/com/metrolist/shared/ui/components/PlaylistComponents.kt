@@ -1,6 +1,8 @@
 package com.metrolist.shared.ui.components
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,11 +26,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -172,12 +180,10 @@ fun PlaylistHeaderMedium(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(
-                text = playlist?.title ?: "",
+            ExpandablePlaylistTitle(
+                title = playlist?.title ?: "",
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                playlistId = playlist?.id,
             )
 
             playlist?.author?.let { author ->
@@ -267,12 +273,10 @@ private fun PlaylistHeaderCompact(
             Spacer(Modifier.height(16.dp))
         }
 
-        Text(
-            text = playlist?.title ?: "",
+        ExpandablePlaylistTitle(
+            title = playlist?.title ?: "",
             style = MaterialTheme.typography.headlineMedium.copy(lineHeight = 32.sp),
-            fontWeight = FontWeight.Bold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            playlistId = playlist?.id,
         )
 
         Spacer(Modifier.height(16.dp))
@@ -341,12 +345,10 @@ private fun PlaylistHeaderWide(
 
         Spacer(Modifier.height(20.dp))
 
-        Text(
-            text = playlist?.title ?: "",
+        ExpandablePlaylistTitle(
+            title = playlist?.title ?: "",
             style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.Bold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            playlistId = playlist?.id,
         )
 
         playlist?.author?.let { author ->
@@ -386,4 +388,43 @@ private fun PlaylistHeaderWide(
             onMoreOptions = onMoreOptions,
         )
     }
+}
+
+@Composable
+private fun ExpandablePlaylistTitle(
+    title: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    playlistId: String? = null,
+    collapsedMaxLines: Int = 2,
+) {
+    var isExpanded by remember(playlistId, title) { mutableStateOf(false) }
+    var canExpand by remember(playlistId, title) { mutableStateOf(false) }
+
+    Text(
+        text = title,
+        style = style,
+        fontWeight = FontWeight.Bold,
+        maxLines = if (isExpanded) Int.MAX_VALUE else collapsedMaxLines,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { layoutResult ->
+            canExpand = layoutResult.hasVisualOverflow || layoutResult.lineCount > collapsedMaxLines
+        },
+        modifier =
+            modifier
+                .animateContentSize()
+                .then(
+                    if (canExpand || isExpanded) {
+                        Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                        ) {
+                            isExpanded = !isExpanded
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
+    )
 }
