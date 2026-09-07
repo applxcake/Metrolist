@@ -3143,7 +3143,11 @@ object PlayerState {
         onResult: (Result<Unit>) -> Unit,
     ) {
         scope.launch {
-            onResult(GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id))
+            val result = GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id)
+            if (result.isSuccess && PlaylistAlbumState.selectedPlaylistId == playlistId) {
+                PlaylistAlbumState.fetchPlaylistData(playlistId, addToHistory = false)
+            }
+            onResult(result)
         }
     }
 
