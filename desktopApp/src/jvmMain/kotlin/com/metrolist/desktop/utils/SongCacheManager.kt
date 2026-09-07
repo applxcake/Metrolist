@@ -75,6 +75,21 @@ data class CachedSongEntry(
 
 enum class CacheStatus { IDLE, FETCHING_URL, DOWNLOADING, DONE, ERROR }
 
+internal fun cacheEvictionCount(
+    oldestEntrySizes: List<Long>,
+    currentBytes: Long,
+    maximumBytes: Long,
+    reservedBytes: Long,
+): Int {
+    if (maximumBytes < 0L) return 0
+    var remainingBytes = currentBytes
+    oldestEntrySizes.forEachIndexed { index, size ->
+        if (remainingBytes + reservedBytes <= maximumBytes) return index
+        remainingBytes -= size
+    }
+    return oldestEntrySizes.size
+}
+
 object SongCacheManager {
     private const val DEFAULT_MAX_CACHE_SIZE_MB = 1024L
     private const val CACHE_INDEX_FILE_NAME = "cache_index_v1.json"
@@ -265,7 +280,13 @@ object SongCacheManager {
                     output.flush()
                 }
             }
-            if (!DownloadManager.promoteTempFile(temp, destination, if (image) 256 else 1024)) return null
+            val minimumBytes = if (image) 256L else 1024L
+            if (total < minimumBytes || (expected != null && total != expected)) return null
+            if (!DownloadManager.promoteTempFile(temp, destination, minimumBytes)) return null
+            if (!image && reserveCacheBytes(total) < total) {
+                destination.delete()
+                return null
+            }
             return destination
         } catch (e: CancellationException) {
             throw e
@@ -311,11 +332,11 @@ object SongCacheManager {
                                 ?: throw IOException("Failed to get stream URL")
                         _cacheStatus.value = CacheStatus.DOWNLOADING
                         _cacheStatusMessage.value = getString(Res.string.cache_downloading, targetSong.title)
-                        val cacheBudget = reserveCacheBytes(MAX_AUDIO_BYTES)
+                        val maximumCacheBytes = getMaxCacheSizeMB() * 1024 * 1024
+                        val cacheBudget = if (maximumCacheBytes < 0L) MAX_AUDIO_BYTES else minOf(MAX_AUDIO_BYTES, maximumCacheBytes)
                         audio =
                             fetch(cacheResource.url, targetSong.id, false, cacheResource.headers, cacheBudget)
                                 ?: throw IOException("Audio download failed")
-                        val maximumCacheBytes = getMaxCacheSizeMB() * 1024 * 1024
                         val thumbnailBudget =
                             if (maximumCacheBytes < 0L) {
                                 MAX_THUMBNAIL_BYTES
@@ -402,28 +423,33 @@ object SongCacheManager {
         synchronized(indexLock) {
             val maximum = getMaxCacheSizeMB() * 1024 * 1024
             if (maximum < 0L) return@synchronized requestedBytes
-            if (maximum == 0L) return@synchronized 0L
-            val reservation = minOf(requestedBytes, maximum)
-            val entries = _cachedSongs.value.sortedBy { it.cachedAt }.toMutableList()
-            while (_cacheSizeBytes.value + reservation > maximum && entries.isNotEmpty()) {
-                val oldest = entries.removeFirst()
-                safeFile(oldest.filePath)?.delete()
-                oldest.thumbnailPath?.let(::safeFile)?.delete()
-                saveAndPublish(entries)
+            if (requestedBytes > maximum) return@synchronized 0L
+            if (_cacheSizeBytes.value + requestedBytes <= maximum) {
+                return@synchronized maximum - _cacheSizeBytes.value
+            }
+            val entries = _cachedSongs.value.sortedBy { it.cachedAt }
+            val evictionCount =
+                cacheEvictionCount(
+                    entries.map { entry ->
+                        (safeFile(entry.filePath)?.length() ?: 0L) +
+                            (entry.thumbnailPath?.let(::safeFile)?.length() ?: 0L)
+                    },
+                    _cacheSizeBytes.value,
+                    maximum,
+                    requestedBytes,
+                )
+            if (evictionCount > 0) {
+                entries.take(evictionCount).forEach { entry ->
+                    safeFile(entry.filePath)?.delete()
+                    entry.thumbnailPath?.let(::safeFile)?.delete()
+                }
+                saveAndPublish(entries.drop(evictionCount))
             }
             (maximum - _cacheSizeBytes.value).coerceAtLeast(0L)
         }
 
     private fun evictIfNeeded() {
-        val maximum = getMaxCacheSizeMB() * 1024 * 1024
-        if (maximum < 0) return
-        val entries = _cachedSongs.value.sortedBy { it.cachedAt }.toMutableList()
-        while (_cacheSizeBytes.value > maximum && entries.isNotEmpty()) {
-            val oldest = entries.removeFirst()
-            safeFile(oldest.filePath)?.delete()
-            oldest.thumbnailPath?.let(::safeFile)?.delete()
-            saveAndPublish(entries)
-        }
+        reserveCacheBytes(0L)
     }
 
     fun release() {

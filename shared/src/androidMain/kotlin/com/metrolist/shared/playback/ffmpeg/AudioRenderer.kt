@@ -19,6 +19,8 @@ actual class AudioRenderer actual constructor(
     @Volatile
     private var isPlaying = false
 
+    private var writtenFrames = 0L
+
     @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
     private val safeLock = Object()
 
@@ -66,7 +68,8 @@ actual class AudioRenderer actual constructor(
 
         synchronized(safeLock) {
             if (audioTrack.state == AudioTrack.STATE_INITIALIZED && isPlaying) {
-                audioTrack.write(data, 0, data.size)
+                val written = audioTrack.write(data, 0, data.size)
+                if (written > 0) writtenFrames += written / (channelCount * Short.SIZE_BYTES)
             }
         }
     }
@@ -115,9 +118,19 @@ actual class AudioRenderer actual constructor(
         synchronized(safeLock) {
             if (audioTrack.state == AudioTrack.STATE_INITIALIZED) {
                 audioTrack.flush()
+                writtenFrames = getTrackFramePosition()
             }
         }
     }
+
+    actual fun setPlaybackSpeed(speed: Float) {
+        require(speed.isFinite() && speed in 0.5f..2f)
+        synchronized(safeLock) {
+            audioTrack.playbackParams = audioTrack.playbackParams.setSpeed(speed)
+        }
+    }
+
+    actual fun drain(shouldContinue: () -> Boolean): Boolean = awaitAudioDrain(shouldContinue) { getTrackFramePosition() < writtenFrames }
 
     actual fun setVolume(volume: Float) {
         this.volume = volume.coerceIn(0.0f, 1.0f)

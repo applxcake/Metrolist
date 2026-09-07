@@ -33,6 +33,8 @@ class AudioPlayer(
     @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
     private val seekLock = java.lang.Object()
     private var pendingSeek: Pair<Long, Long>? = null
+
+    @Volatile
     private var seekRequestVersion = 0L
     private var completedSeekVersion = 0L
     private var seekFailure: Throwable? = null
@@ -56,10 +58,15 @@ class AudioPlayer(
     private var acceptingSeeks = false
 
     @Volatile
-    private var frameQueue = LinkedBlockingQueue<ByteArray>(15) // ~300ms frame buffer
-    private val eofSentinel = ByteArray(0)
+    private var frameQueue = LinkedBlockingQueue<QueuedAudioFrame>(15) // ~300ms frame buffer
+
+    private data class QueuedAudioFrame(
+        val data: ByteArray?,
+        val seekVersion: Long,
+    )
 
     private var currentVolume = 1.0f
+    private var currentPlaybackSpeed = 1f
     private val playbackFailed = AtomicBoolean(false)
     private val closeStarted = AtomicBoolean(false)
 
@@ -172,6 +179,7 @@ class AudioPlayer(
     private fun createRenderer(decoder: AudioDecoder): AudioRenderer =
         AudioRenderer(decoder.sampleRate, decoder.audioChannels).also {
             it.setVolume(currentVolume)
+            it.setPlaybackSpeed(currentPlaybackSpeed)
         }
 
     private fun ensureRenderer(decoder: AudioDecoder): AudioRenderer? {
@@ -200,34 +208,42 @@ class AudioPlayer(
         decodeThread =
             Thread {
                 try {
-                    val reachedEnd =
-                        playDecodedFrames(
-                            isRunning = { isRunning && decoder === d },
-                            readFrame = {
-                                while (isRunning && decoder === d && (isSeeking || isPaused)) {
-                                    Thread.sleep(10)
-                                }
-                                if (isRunning && decoder === d) {
-                                    d.readPCMFrame(videoFrameListener)
-                                } else {
-                                    null
-                                }
-                            },
-                            writeFrame = { frame ->
-                                var pushed = false
-                                while (isRunning && decoder === d && !isSeeking && !isPaused && !pushed) {
-                                    pushed = playbackQueue.offer(frame, 50, TimeUnit.MILLISECONDS)
-                                }
-                            },
-                        )
-                    if (reachedEnd) {
-                        if (decoder !== d) return@Thread
-                        d.streamFailure?.let { error ->
-                            reportPlaybackFailure(error, AudioPlayerFailureSource.STREAM)
-                            return@Thread
-                        }
-                        while (isRunning && decoder === d && !playbackQueue.offer(eofSentinel, 50, TimeUnit.MILLISECONDS)) {
-                            // Wait until the renderer has room for the completion marker.
+                    while (isRunning && decoder === d) {
+                        val decodeSeekVersion = seekRequestVersion
+                        val reachedEnd =
+                            playDecodedFrames(
+                                isRunning = { isRunning && decoder === d && seekRequestVersion == decodeSeekVersion },
+                                readFrame = {
+                                    while (isRunning && decoder === d && (isSeeking || isPaused)) {
+                                        Thread.sleep(10)
+                                    }
+                                    if (isRunning && decoder === d && seekRequestVersion == decodeSeekVersion) {
+                                        d.readPCMFrame(videoFrameListener)
+                                    } else {
+                                        null
+                                    }
+                                },
+                                writeFrame = { frame ->
+                                    var pushed = false
+                                    while (isRunning && decoder === d && seekRequestVersion == decodeSeekVersion &&
+                                        !isSeeking && !isPaused && !pushed
+                                    ) {
+                                        pushed = playbackQueue.offer(QueuedAudioFrame(frame, decodeSeekVersion), 50, TimeUnit.MILLISECONDS)
+                                    }
+                                },
+                            )
+                        if (reachedEnd) {
+                            if (decoder !== d) return@Thread
+                            d.streamFailure?.let { error ->
+                                reportPlaybackFailure(error, AudioPlayerFailureSource.STREAM)
+                                return@Thread
+                            }
+                            while (isRunning && decoder === d && seekRequestVersion == decodeSeekVersion &&
+                                !playbackQueue.offer(QueuedAudioFrame(null, decodeSeekVersion), 50, TimeUnit.MILLISECONDS)
+                            ) {
+                                // Wait until the renderer has room for the completion marker.
+                            }
+                            while (isRunning && decoder === d && seekRequestVersion == decodeSeekVersion) Thread.sleep(10)
                         }
                     }
                 } catch (_: InterruptedException) {
@@ -250,7 +266,7 @@ class AudioPlayer(
         // 2. Renderer Thread (Consumer): pulls from buffer and plays audio
         renderThread =
             Thread {
-                var reachedEnd = false
+                var completionClaimed = false
                 try {
                     while (isRunning && renderer === r) {
                         if (isPaused || isSeeking) {
@@ -260,14 +276,24 @@ class AudioPlayer(
 
                         val frame = playbackQueue.poll(50, TimeUnit.MILLISECONDS)
                         if (frame == null) continue
+                        if (frame.seekVersion != seekRequestVersion) continue
 
-                        if (frame === eofSentinel) {
-                            reachedEnd = true
-                            break
+                        if (frame.data == null) {
+                            val completionSeekVersion = frame.seekVersion
+                            val drained =
+                                r.drain {
+                                    isRunning && renderer === r && !isSeeking && seekRequestVersion == completionSeekVersion
+                                }
+                            if (drained && claimCompletion(completionSeekVersion, r)) {
+                                completionClaimed = true
+                                break
+                            }
+                            if (!isRunning || renderer !== r) break
+                            continue
                         }
 
-                        if (frame.isNotEmpty()) {
-                            r.writePcmData(frame)
+                        if (frame.data.isNotEmpty()) {
+                            r.writePcmData(frame.data)
                         }
                     }
                 } catch (_: InterruptedException) {
@@ -277,7 +303,7 @@ class AudioPlayer(
                 } finally {
                     if (renderer === r) {
                         isRunning = false
-                        if (reachedEnd) {
+                        if (completionClaimed && !closeStarted.get()) {
                             onPlaybackCompleted(this)
                         }
                     }
@@ -288,6 +314,26 @@ class AudioPlayer(
                 start()
             }
     }
+
+    private fun claimCompletion(
+        expectedSeekVersion: Long,
+        expectedRenderer: AudioRenderer,
+    ): Boolean =
+        synchronized(seekLock) {
+            if (
+                !isRunning ||
+                renderer !== expectedRenderer ||
+                isSeeking ||
+                seekRequestVersion != expectedSeekVersion ||
+                closeStarted.get()
+            ) {
+                false
+            } else {
+                acceptingSeeks = false
+                isRunning = false
+                true
+            }
+        }
 
     fun pause() {
         isPaused = true
@@ -418,6 +464,12 @@ class AudioPlayer(
         renderer?.setVolume(volume)
     }
 
+    fun setPlaybackSpeed(speed: Float) {
+        require(speed.isFinite() && speed in 0.5f..2f)
+        currentPlaybackSpeed = speed
+        renderer?.setPlaybackSpeed(speed)
+    }
+
     fun getVolume(): Float = renderer?.getVolume() ?: currentVolume
 
     fun setPreferredDevice(device: Any?) {
@@ -435,7 +487,7 @@ class AudioPlayer(
         val bytesPerSecond = currentDecoder.sampleRate.toLong() * currentDecoder.audioChannels * PCM_BYTES_PER_SAMPLE
         val bufferedMs =
             if (bytesPerSecond > 0L) {
-                frameQueue.sumOf(ByteArray::size) * 1_000L / bytesPerSecond
+                frameQueue.sumOf { it.data?.size ?: 0 } * 1_000L / bytesPerSecond
             } else {
                 0L
             }
@@ -465,7 +517,7 @@ class AudioPlayer(
         return try {
             repeat(frameCount) {
                 val frame = currentDecoder.readPCMFrame(null) ?: return frameQueue.isNotEmpty()
-                frameQueue.put(frame)
+                frameQueue.put(QueuedAudioFrame(frame, seekRequestVersion))
             }
             true
         } catch (error: Exception) {
@@ -592,6 +644,17 @@ class AudioPlayer(
 
 private const val DEFAULT_PREBUFFER_FRAMES = 3
 private const val PCM_BYTES_PER_SAMPLE = 2
+
+internal fun awaitAudioDrain(
+    shouldContinue: () -> Boolean,
+    hasPendingAudio: () -> Boolean,
+): Boolean {
+    while (shouldContinue()) {
+        if (!hasPendingAudio()) return shouldContinue()
+        Thread.sleep(5)
+    }
+    return false
+}
 
 internal inline fun playDecodedFrames(
     isRunning: () -> Boolean,

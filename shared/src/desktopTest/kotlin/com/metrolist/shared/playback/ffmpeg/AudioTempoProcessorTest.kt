@@ -1,0 +1,97 @@
+package com.metrolist.shared.playback.ffmpeg
+
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
+import kotlin.test.Test
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class AudioTempoProcessorTest {
+    @Test
+    fun tempoChangesDurationWithoutChangingPitchAndFlushesTail() {
+        for (speed in listOf(0.5f, 1f, 2f)) {
+            val output = ByteArrayOutputStream()
+            AudioTempoProcessor(SAMPLE_RATE, 1, speed).use { processor ->
+                tone().asList().chunked(2048).forEach { processor.process(it.toByteArray(), output::write) }
+                val beforeFlush = output.size()
+                processor.process(null, output::write)
+                assertTrue(output.size() > beforeFlush, "Filter tail was not flushed at $speed")
+            }
+            val samples = ByteBuffer.wrap(output.toByteArray()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+            val expectedSamples = (SAMPLE_RATE * 2 / speed).toInt()
+            assertTrue(abs(samples.remaining() - expectedSamples) < SAMPLE_RATE / 10, "Wrong duration at $speed")
+            var crossings = 0
+            var previous = samples.get().toInt()
+            val count = samples.remaining() + 1
+            while (samples.hasRemaining()) {
+                val current = samples.get().toInt()
+                if (previous <= 0 && current > 0) crossings++
+                previous = current
+            }
+            val frequency = crossings * SAMPLE_RATE.toDouble() / count
+            assertTrue(abs(frequency - 440) < 5, "Pitch changed to $frequency Hz at $speed")
+        }
+    }
+
+    @Test
+    fun speedCanChangeWithinAnExistingStream() {
+        val output = ByteArrayOutputStream()
+        val data = tone()
+        AudioTempoProcessor(SAMPLE_RATE, 1, 1f).use { processor ->
+            processor.process(data, output::write)
+            processor.setSpeed(2f)
+            processor.process(data, output::write)
+            processor.process(null, output::write)
+        }
+        val seconds = output.size().toDouble() / (SAMPLE_RATE * Short.SIZE_BYTES)
+        assertTrue(seconds in 2.8..3.2, "Expected about three seconds after speed change, got $seconds")
+    }
+
+    @Test
+    fun drainWaitsForAudioButCancelsPromptlyForStopOrSeek() {
+        for (cancel in listOf(false, true)) {
+            val pending = AtomicBoolean(true)
+            val active = AtomicBoolean(true)
+            val checked = CountDownLatch(1)
+            val completed = CountDownLatch(1)
+            var drained = false
+            val worker =
+                thread {
+                    drained =
+                        awaitAudioDrain(active::get) {
+                            checked.countDown()
+                            pending.get()
+                        }
+                    completed.countDown()
+                }
+            assertTrue(checked.await(1, TimeUnit.SECONDS))
+            assertFalse(completed.await(20, TimeUnit.MILLISECONDS), "Completion skipped buffered audio")
+            if (cancel) active.set(false) else pending.set(false)
+            assertTrue(completed.await(1, TimeUnit.SECONDS), "Drain did not respond to cancellation or completion")
+            worker.join()
+            assertTrue(drained != cancel)
+        }
+    }
+
+    private fun tone(): ByteArray =
+        ByteBuffer
+            .allocate(SAMPLE_RATE * 2 * Short.SIZE_BYTES)
+            .order(ByteOrder.LITTLE_ENDIAN)
+            .apply {
+                repeat(SAMPLE_RATE * 2) { index ->
+                    putShort((sin(2 * PI * 440 * index / SAMPLE_RATE) * 16_000).toInt().toShort())
+                }
+            }.array()
+
+    companion object {
+        private const val SAMPLE_RATE = 48_000
+    }
+}

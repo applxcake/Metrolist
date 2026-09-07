@@ -93,7 +93,7 @@ class SongDownloadManager(
     suspend fun download(song: SongItem): Boolean =
         withContext(Dispatchers.IO) {
             if (song.id.isBlank()) return@withContext false
-            enqueue(song)
+            enqueue(listOf(song))
             DownloadService.start(context)
             true
         }
@@ -101,7 +101,7 @@ class SongDownloadManager(
     suspend fun downloadAll(songs: List<SongItem>): Int =
         withContext(Dispatchers.IO) {
             val validSongs = songs.filter { it.id.isNotBlank() }.distinctBy { it.id }
-            validSongs.forEach(::enqueue)
+            enqueue(validSongs)
             if (validSongs.isNotEmpty()) DownloadService.start(context)
             validSongs.size
         }
@@ -256,24 +256,13 @@ class SongDownloadManager(
         activeDownloads.values.forEach { it.control.cancel() }
     }
 
-    private fun enqueue(song: SongItem) {
+    private fun enqueue(songs: List<SongItem>) {
+        if (songs.isEmpty()) return
         val startsNewBatch =
             synchronized(queueLock) {
                 val queue = readQueue()
                 val starts = queue.map { it.state }.isTerminalBatch()
-                val requests =
-                    queue
-                        .takeUnless { starts }
-                        .orEmpty()
-                        .toMutableList()
-                val existingIndex = requests.indexOfFirst { it.song.id == song.id }
-                val request = DownloadRequest(song = song, enqueuedAt = System.currentTimeMillis())
-                if (existingIndex >= 0) {
-                    if (requests[existingIndex].state != DownloadQueueState.RUNNING) requests[existingIndex] = request
-                } else {
-                    requests += request
-                }
-                writeQueue(requests)
+                writeQueue(mergeDownloadQueue(queue.takeUnless { starts }.orEmpty(), songs, System.currentTimeMillis()))
                 starts
             }
         if (startsNewBatch) NotificationManagerCompat.from(context).cancel(COMPLETION_NOTIFICATION_ID)
@@ -480,6 +469,27 @@ internal fun pendingPlaylistDownloads(
     songs: List<SongItem>,
     downloadedIds: Set<String>,
 ): List<SongItem> = songs.filter { it.id.isNotBlank() && it.id !in downloadedIds }.distinctBy(SongItem::id)
+
+internal fun mergeDownloadQueue(
+    queue: List<DownloadRequest>,
+    songs: List<SongItem>,
+    enqueuedAt: Long,
+): List<DownloadRequest> {
+    val requests = queue.toMutableList()
+    val indexes = mutableMapOf<String, Int>()
+    requests.forEachIndexed { index, request -> indexes.putIfAbsent(request.song.id, index) }
+    songs.forEach { song ->
+        val index = indexes[song.id]
+        val request = DownloadRequest(song = song, enqueuedAt = enqueuedAt)
+        if (index == null) {
+            indexes[song.id] = requests.size
+            requests += request
+        } else if (requests[index].state != DownloadQueueState.RUNNING) {
+            requests[index] = request
+        }
+    }
+    return requests
+}
 
 @Serializable
 internal data class DownloadRequest(

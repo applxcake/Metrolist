@@ -12,6 +12,10 @@ expect class AudioRenderer(
 
     fun flush()
 
+    fun drain(shouldContinue: () -> Boolean): Boolean
+
+    fun setPlaybackSpeed(speed: Float)
+
     fun setVolume(volume: Float)
 
     fun getVolume(): Float

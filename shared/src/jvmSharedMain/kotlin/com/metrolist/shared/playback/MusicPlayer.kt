@@ -600,7 +600,12 @@ actual class MusicPlayer actual constructor() {
     actual fun playbackSpeed(): Float = _playbackSpeed.value
 
     actual fun setPlaybackSpeed(speed: Float) {
-        _playbackSpeed.value = speed
+        require(speed.isFinite() && speed in 0.5f..2f)
+        synchronized(playerLock) {
+            audioPlayer.setPlaybackSpeed(speed)
+            nextPlayer?.setPlaybackSpeed(speed)
+            _playbackSpeed.value = speed
+        }
     }
 
     actual fun setQueue(
@@ -1130,7 +1135,7 @@ actual class MusicPlayer actual constructor() {
                     }
                 }
             },
-        )
+        ).also { it.setPlaybackSpeed(_playbackSpeed.value) }
 
     private fun replacePrimaryPlayer(
         videoId: String,

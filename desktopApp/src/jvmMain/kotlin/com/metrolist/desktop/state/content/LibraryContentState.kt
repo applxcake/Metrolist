@@ -19,10 +19,33 @@ import com.metrolist.shared.viewmodels.UserPlaylist
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
+
+internal class UserPlaylistSourceCache {
+    private var localPlaylists: List<PlaylistEntity> = emptyList()
+    private var remotePlaylists: List<PlaylistItem> = emptyList()
+    private var remoteAccount = ""
+
+    @Synchronized
+    fun updateLocal(playlists: List<PlaylistEntity>) {
+        localPlaylists = playlists
+    }
+
+    @Synchronized
+    fun updateRemote(
+        playlists: List<PlaylistItem>,
+        account: String,
+    ) {
+        remotePlaylists = playlists
+        remoteAccount = account
+    }
+
+    @Synchronized
+    fun snapshot(account: String): Pair<List<PlaylistEntity>, List<PlaylistItem>> =
+        localPlaylists to remotePlaylists.takeIf { remoteAccount == account }.orEmpty()
+}
 
 object LibraryContentState {
     private val database: MusicDatabase by lazy { GlobalContext.get().get() }
@@ -34,6 +57,7 @@ object LibraryContentState {
     var isLibraryLoading by mutableStateOf(true)
         private set
     private var unfilteredLibraryItems: List<YTItem> = emptyList()
+    private val playlistSources = UserPlaylistSourceCache()
     private var playlistRefreshJob: Job? = null
     private var playlistRefreshGeneration = 0L
 
@@ -50,8 +74,9 @@ object LibraryContentState {
             BlockedContent.version.drop(1).collect { applyBlockedContentFilter() }
         }
         AppState.scope.launch {
-            database.dao().allPlaylists().collect {
-                refreshUserPlaylists()
+            database.dao().allPlaylists().collect { playlists ->
+                playlistSources.updateLocal(playlists)
+                publishUserPlaylists()
             }
         }
     }
@@ -133,40 +158,43 @@ object LibraryContentState {
                     if (canManageRemote) {
                         runCatching { GlobalYouTubeRepository.instance.getUserPlaylists() }
                             .getOrDefault(emptyList())
-                            .filterNot { LibraryDeletionTracker.isDeleted("playlist:${it.id.removePrefix("VL")}") }
                     } else {
                         emptyList()
                     }
-                val playlists = mutableListOf<UserPlaylist>()
-                val likedPlaylist = remotePlaylists.firstOrNull { it.isLikedMusicPlaylist() }
-                likedPlaylist?.let { playlists += it.toUserPlaylist(isAutoPlaylist = true) }
-                remotePlaylists.filterNot { it.isLikedMusicPlaylist() }.forEach { playlist ->
-                    if (playlists.none { it.id.removePrefix("VL") == playlist.id.removePrefix("VL") }) {
-                        playlists += playlist.toUserPlaylist(isAutoPlaylist = false)
-                    }
-                }
-                database
-                    .dao()
-                    .allPlaylists()
-                    .first()
-                    .filter { it.id != "LM" && it.browseId != "LM" }
-                    .forEach { playlist ->
-                        val id = playlist.browseId ?: playlist.id
-                        if (playlists.none { it.id.removePrefix("VL") == id.removePrefix("VL") }) {
-                            playlists +=
-                                UserPlaylist(
-                                    id = playlist.browseId?.let { if (it.startsWith("VL")) it else "VL$it" } ?: playlist.id,
-                                    name = playlist.name,
-                                    thumbnailUrl = playlist.thumbnailUrl,
-                                    songCount = playlist.remoteSongCount,
-                                    isAutoPlaylist = playlist.remoteSongCount == null,
-                                )
-                        }
-                    }
-                if (generation == playlistRefreshGeneration && accountKey == currentPlaylistAccountKey()) {
-                    userPlaylists = playlists
+                if (generation != playlistRefreshGeneration || accountKey != currentPlaylistAccountKey()) return@launch
+                playlistSources.updateRemote(remotePlaylists, accountKey)
+                publishUserPlaylists()
+            }
+    }
+
+    private fun publishUserPlaylists() {
+        val (localPlaylists, cachedRemotePlaylists) = playlistSources.snapshot(currentPlaylistAccountKey())
+        val remotePlaylists =
+            cachedRemotePlaylists.filterNot { LibraryDeletionTracker.isDeleted("playlist:${it.id.removePrefix("VL")}") }
+        val playlists = mutableListOf<UserPlaylist>()
+        val likedPlaylist = remotePlaylists.firstOrNull { it.isLikedMusicPlaylist() }
+        likedPlaylist?.let { playlists += it.toUserPlaylist(isAutoPlaylist = true) }
+        remotePlaylists.filterNot { it.isLikedMusicPlaylist() }.forEach { playlist ->
+            if (playlists.none { it.id.removePrefix("VL") == playlist.id.removePrefix("VL") }) {
+                playlists += playlist.toUserPlaylist(isAutoPlaylist = false)
+            }
+        }
+        localPlaylists
+            .filter { it.id != "LM" && it.browseId != "LM" }
+            .forEach { playlist ->
+                val id = playlist.browseId ?: playlist.id
+                if (playlists.none { it.id.removePrefix("VL") == id.removePrefix("VL") }) {
+                    playlists +=
+                        UserPlaylist(
+                            id = playlist.browseId?.let { if (it.startsWith("VL")) it else "VL$it" } ?: playlist.id,
+                            name = playlist.name,
+                            thumbnailUrl = playlist.thumbnailUrl,
+                            songCount = playlist.remoteSongCount,
+                            isAutoPlaylist = playlist.remoteSongCount == null,
+                        )
                 }
             }
+        userPlaylists = playlists
     }
 
     private fun currentPlaylistAccountKey(): String =

@@ -21,6 +21,9 @@ actual class AudioRenderer actual constructor(
     @Volatile
     private var isPlaying = false
 
+    private var playbackSpeed = 1f
+    private var tempoProcessor: AudioTempoProcessor? = null
+
     @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
     private val safeLock = Object()
 
@@ -47,6 +50,18 @@ actual class AudioRenderer actual constructor(
         if (data == null || data.isEmpty()) return
         if (!line.isOpen || !isPlaying) return
 
+        val frames: List<ByteArray>? =
+            synchronized(safeLock) {
+                if (playbackSpeed != 1f && tempoProcessor == null) {
+                    tempoProcessor = AudioTempoProcessor(sampleRate, channelCount, playbackSpeed)
+                }
+                val processor = tempoProcessor
+                if (processor == null) null else buildList { processor.process(data, ::add) }
+            }
+        if (frames == null) writeOutput(data) else frames.forEach(::writeOutput)
+    }
+
+    private fun writeOutput(data: ByteArray) {
         val currentVol = volume
         val processedData =
             if (masterGainControl == null && currentVol != 1.0f) {
@@ -137,10 +152,34 @@ actual class AudioRenderer actual constructor(
 
     actual fun flush() {
         synchronized(safeLock) {
+            tempoProcessor?.close()
+            tempoProcessor = null
             if (line.isOpen) {
                 line.flush()
             }
         }
+    }
+
+    actual fun setPlaybackSpeed(speed: Float) {
+        require(speed.isFinite() && speed in 0.5f..2f)
+        synchronized(safeLock) {
+            tempoProcessor?.setSpeed(speed)
+            playbackSpeed = speed
+        }
+    }
+
+    actual fun drain(shouldContinue: () -> Boolean): Boolean {
+        val frames =
+            synchronized(safeLock) {
+                if (!shouldContinue()) return false
+                buildList { tempoProcessor?.process(null, ::add) }
+            }
+        frames.forEach {
+            if (!shouldContinue()) return false
+            writeOutput(it)
+        }
+        // SourceDataLine.drain() cannot be interrupted reliably on every mixer.
+        return awaitAudioDrain(shouldContinue) { line.isOpen && line.available() < line.bufferSize }
     }
 
     actual fun setVolume(volume: Float) {
@@ -173,6 +212,8 @@ actual class AudioRenderer actual constructor(
     actual fun close() {
         synchronized(safeLock) {
             isPlaying = false
+            tempoProcessor?.close()
+            tempoProcessor = null
             if (line.isOpen) {
                 line.flush()
                 line.stop()

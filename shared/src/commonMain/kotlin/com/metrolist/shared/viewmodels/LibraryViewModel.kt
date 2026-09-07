@@ -283,23 +283,19 @@ class LibraryViewModel(
                     )
                 }
         val episodes =
-            dao.songsByCreateDateAsc().first().mapNotNull { song ->
-                if (song.song.isEpisode) {
-                    EpisodeItem(
-                        id = song.song.id,
-                        title = song.song.title,
-                        thumbnail = song.song.thumbnailUrl,
-                        author = song.orderedArtists.firstOrNull()?.let { ArtistTiny(it.id, it.name, it.thumbnailUrl) },
-                        duration =
-                            song.song.duration
-                                .takeIf { it > 0 }
-                                ?.toLong(),
-                        podcastId = song.song.albumId,
-                        saved = true,
-                    )
-                } else {
-                    null
-                }
+            dao.savedPodcastEpisodesByCreateDateAsc().first().asReversed().map { song ->
+                EpisodeItem(
+                    id = song.song.id,
+                    title = song.song.title,
+                    thumbnail = song.song.thumbnailUrl,
+                    author = song.orderedArtists.firstOrNull()?.let { ArtistTiny(it.id, it.name, it.thumbnailUrl) },
+                    duration =
+                        song.song.duration
+                            .takeIf { it > 0 }
+                            ?.toLong(),
+                    podcastId = song.song.albumId,
+                    saved = true,
+                )
             }
         val artists =
             dao.artistsBookmarkedByCreateDateAsc().first().map {

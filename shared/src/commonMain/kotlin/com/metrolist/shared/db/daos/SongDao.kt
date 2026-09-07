@@ -29,13 +29,8 @@ import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.entities.SongWithStats
 import com.metrolist.shared.extensions.reversed
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.number
-import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
 @Dao
@@ -518,13 +513,6 @@ interface SongDao {
     fun getPlayCountByYear(
         songId: String?,
         year: Int,
-    ): Flow<Int>
-
-    @Query("SELECT count from playCount WHERE song = :songId AND year = :year AND month = :month")
-    fun getPlayCountByMonth(
-        songId: String?,
-        year: Int,
-        month: Int,
     ): Flow<Int>
 
     @Transaction
@@ -1141,33 +1129,6 @@ interface SongDao {
         songId: String,
         playTime: Long,
     )
-
-    @Query("UPDATE playCount SET count = count + 1 WHERE song = :songId AND year = :year AND month = :month")
-    suspend fun incrementPlayCount(
-        songId: String,
-        year: Int,
-        month: Int,
-    )
-
-    fun incrementPlayCount(songId: String) {
-        val time = Clock.System.now().toLocalDateTime(TimeZone.UTC)
-        var oldCount: Int
-        runBlocking {
-            oldCount = getPlayCountByMonth(songId, time.year, time.month.number).first()
-        }
-
-        if (oldCount <= 0) {
-            runBlocking {
-                insert(PlayCountEntity(songId, time.year, time.month.number, 0))
-            }
-        }
-        runBlocking {
-            incrementPlayCount(songId, time.year, time.month.number)
-        }
-    }
-
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insert(playCountEntity: PlayCountEntity): Long
 
     // ==================== LIBRARY MANAGEMENT ====================
 

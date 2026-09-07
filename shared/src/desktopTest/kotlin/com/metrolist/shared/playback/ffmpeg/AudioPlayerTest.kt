@@ -17,6 +17,48 @@ import kotlin.test.assertTrue
 
 class AudioPlayerTest {
     @Test
+    fun seekNearEndDoesNotCompleteTheOldPlaybackGeneration() {
+        assumeAudioOutputAvailable()
+        val file = Files.createTempFile("metrolist-audio-player-seek-completion", ".wav")
+        val completed = CountDownLatch(1)
+        val player = AudioPlayer(onPlaybackCompleted = { completed.countDown() })
+        try {
+            Files.write(file, silentWav(sampleRate = 8_000, samples = 16_000))
+            assertTrue(player.prepareFile(file.toString(), startPaused = true))
+            player.play()
+            Thread.sleep(1_500)
+
+            assertTrue(player.seekToAwait(0L, 5_000L), "Seek did not complete")
+            assertFalse(completed.await(750, TimeUnit.MILLISECONDS), "Stale EOF completed after seek")
+            assertTrue(completed.await(5, TimeUnit.SECONDS), "Seeked playback did not complete")
+        } finally {
+            player.close()
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
+    fun completionWaitsForSlowedAudioToFinishPlaying() {
+        assumeAudioOutputAvailable()
+        val file = Files.createTempFile("metrolist-audio-player-speed", ".wav")
+        val completed = CountDownLatch(1)
+        val player = AudioPlayer(onPlaybackCompleted = { completed.countDown() })
+        try {
+            Files.write(file, silentWav(sampleRate = 8_000, samples = 8_000))
+            player.setPlaybackSpeed(0.5f)
+            assertTrue(player.prepareFile(file.toString(), startPaused = true))
+            val started = System.nanoTime()
+            player.play()
+            assertTrue(completed.await(10, TimeUnit.SECONDS), "Playback did not complete")
+            val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
+            assertTrue(elapsedMs >= 1_700, "Completion preceded slowed audio output: ${elapsedMs}ms")
+        } finally {
+            player.close()
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
     fun pausedPreparationInitializesMediaWithoutStartingWorkers() {
         val file = Files.createTempFile("metrolist-audio-player", ".wav")
         try {

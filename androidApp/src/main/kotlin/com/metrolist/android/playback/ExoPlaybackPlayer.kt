@@ -61,7 +61,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -550,12 +549,15 @@ class ExoPlaybackPlayer(
         activeVideoSource = null
         exo.release()
         if (stoppedInstance > 0L) playbackReporter.onPlaybackStopped(stoppedInstance, stoppedPosition)
-        runBlocking {
-            withTimeoutOrNull(RELEASE_STATS_TIMEOUT_MS) {
-                playbackReporter.awaitPendingPings()
+        scope.launch(Dispatchers.IO) {
+            try {
+                withTimeoutOrNull(RELEASE_STATS_TIMEOUT_MS) {
+                    playbackReporter.awaitPendingPings()
+                }
+            } finally {
+                scope.cancel()
             }
         }
-        scope.cancel()
     }
 
     private var activeVideoSurface: Any? = null

@@ -21,7 +21,10 @@ import timber.log.Timber
 class DownloadService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val manager: SongDownloadManager by lazy { GlobalContext.get().get() }
+    private val drainLock = Any()
     private var drainJob: Job? = null
+    private var drainRequested = false
+    private var latestStartId = 0
     private var foregroundStarted = false
 
     override fun onCreate() {
@@ -42,7 +45,6 @@ class DownloadService : Service() {
             }
         if (!foregroundStarted) return
         manager.resetInterruptedDownloads()
-        drainQueue()
     }
 
     override fun onStartCommand(
@@ -50,7 +52,7 @@ class DownloadService : Service() {
         flags: Int,
         startId: Int,
     ): Int {
-        if (foregroundStarted) drainQueue()
+        if (foregroundStarted) drainQueue(startId)
         return START_NOT_STICKY
     }
 
@@ -69,18 +71,40 @@ class DownloadService : Service() {
         super.onDestroy()
     }
 
-    private fun drainQueue() {
-        if (drainJob?.isActive == true) return
-        drainJob =
-            serviceScope.launch {
-                while (isActive && manager.processNext()) {
-                    // SongDownloadManager updates the existing foreground notification.
-                }
-                if (!manager.hasRunnableDownloads()) {
-                    ServiceCompat.stopForeground(this@DownloadService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-                    stopSelf()
-                }
+    private fun drainQueue(startId: Int) {
+        synchronized(drainLock) {
+            latestStartId = startId
+            if (drainJob?.isActive == true) {
+                drainRequested = true
+                return
             }
+            drainRequested = false
+            drainJob =
+                serviceScope.launch {
+                    var completedStartId = 0
+                    do {
+                        while (isActive && manager.processNext()) {
+                            // SongDownloadManager updates the existing foreground notification.
+                        }
+                    } while (
+                        synchronized(drainLock) {
+                            if (drainRequested) {
+                                drainRequested = false
+                                true
+                            } else {
+                                drainJob = null
+                                completedStartId = latestStartId
+                                false
+                            }
+                        }
+                    )
+                    if (!manager.hasRunnableDownloads()) {
+                        if (stopSelfResult(completedStartId)) {
+                            ServiceCompat.stopForeground(this@DownloadService, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                        }
+                    }
+                }
+        }
     }
 
     companion object {

@@ -42,6 +42,20 @@ class DownloadQueueStateTest {
         assertFalse(listOf(DownloadQueueState.COMPLETED, DownloadQueueState.PAUSED).isTerminalBatch())
     }
 
+    @Test
+    fun batchQueueMergePreservesRunningRequestsAndRefreshesPendingRequests() {
+        val running = DownloadRequest(song("running"), DownloadQueueState.RUNNING, enqueuedAt = 1L)
+        val paused = DownloadRequest(song("paused"), DownloadQueueState.PAUSED, enqueuedAt = 2L)
+
+        val merged = mergeDownloadQueue(listOf(running, paused), listOf(song("paused"), song("new")), enqueuedAt = 3L)
+
+        assertEquals(listOf("running", "paused", "new"), merged.map { it.song.id })
+        assertEquals(running, merged[0])
+        assertEquals(DownloadQueueState.QUEUED, merged[1].state)
+        assertEquals(3L, merged[1].enqueuedAt)
+        assertEquals(DownloadQueueState.QUEUED, merged[2].state)
+    }
+
     private fun song(id: String) =
         SongItem(
             id = id,
