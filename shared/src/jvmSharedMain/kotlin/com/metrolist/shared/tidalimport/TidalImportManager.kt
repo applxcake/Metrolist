@@ -45,7 +45,7 @@ class TidalImportManager : AutoCloseable {
         this.userId = userId
     }
 
-    suspend fun loadPlaylists(): List<LoadedPlaylist> {
+    suspend fun loadPlaylists(likedSongsName: String = "Liked Songs"): List<LoadedPlaylist> {
         val sid = sessionId ?: error("Sign in to Tidal first")
         val uid = userId ?: error("Sign in to Tidal first")
         val playlists = mutableListOf<LoadedPlaylist>()
@@ -91,7 +91,7 @@ class TidalImportManager : AutoCloseable {
             0,
             LoadedPlaylist(
                 id = FAVORITES_ID,
-                name = "Liked Songs",
+                name = likedSongsName,
                 image = null,
                 trackCount = 0,
                 type = PlaylistType.FAVORITES,
@@ -103,12 +103,13 @@ class TidalImportManager : AutoCloseable {
 
     suspend fun loadPlaylist(
         playlist: LoadedPlaylist,
+        likedSongsName: String = "Liked Songs",
         onProgress: (loaded: Int, total: Int?) -> Unit = { _, _ -> },
     ): ImportedPlaylistData {
         val sid = sessionId ?: error("Sign in to Tidal first")
         val uid = userId ?: error("Sign in to Tidal first")
         return when (playlist.type) {
-            PlaylistType.FAVORITES -> loadFavorites(sid, uid, onProgress)
+            PlaylistType.FAVORITES -> loadFavorites(sid, uid, onProgress, likedSongsName)
             PlaylistType.PLAYLIST -> loadPlaylistTracks(playlist.id, playlist.name, sid, onProgress)
         }
     }
@@ -117,6 +118,7 @@ class TidalImportManager : AutoCloseable {
         sid: String,
         uid: String,
         onProgress: (loaded: Int, total: Int?) -> Unit,
+        likedSongsName: String,
     ): ImportedPlaylistData {
         val tracks = mutableListOf<PlaylistImportManager.CsvTrack>()
         var offset = 0
@@ -154,7 +156,7 @@ class TidalImportManager : AutoCloseable {
         }
 
         check(tracks.isNotEmpty()) { "No liked tracks found in Tidal" }
-        return ImportedPlaylistData(title = "Liked Songs", tracks = tracks, source = "Tidal")
+        return ImportedPlaylistData(title = likedSongsName, tracks = tracks, source = "Tidal")
     }
 
     private suspend fun loadPlaylistTracks(

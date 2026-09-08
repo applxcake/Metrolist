@@ -40,7 +40,7 @@ class DeezerImportManager : AutoCloseable {
         accessToken = arl
     }
 
-    suspend fun loadPlaylists(): List<LoadedPlaylist> {
+    suspend fun loadPlaylists(likedSongsName: String = "Liked Songs"): List<LoadedPlaylist> {
         val token = accessToken ?: error("Sign in to Deezer first")
         val playlists = mutableListOf<LoadedPlaylist>()
 
@@ -84,7 +84,7 @@ class DeezerImportManager : AutoCloseable {
             0,
             LoadedPlaylist(
                 id = LIKED_SONGS_ID,
-                name = "Liked Songs",
+                name = likedSongsName,
                 image = null,
                 trackCount = 0,
             ),
@@ -95,11 +95,12 @@ class DeezerImportManager : AutoCloseable {
 
     suspend fun loadPlaylist(
         playlist: LoadedPlaylist,
+        likedSongsName: String = "Liked Songs",
         onProgress: (loaded: Int, total: Int?) -> Unit = { _, _ -> },
     ): ImportedPlaylistData {
         val token = accessToken ?: error("Sign in to Deezer first")
         return if (playlist.id == LIKED_SONGS_ID) {
-            loadLikedSongs(token, onProgress)
+            loadLikedSongs(token, onProgress, likedSongsName)
         } else {
             loadPlaylistTracks(playlist.id, playlist.name, token, onProgress)
         }
@@ -108,6 +109,7 @@ class DeezerImportManager : AutoCloseable {
     private suspend fun loadLikedSongs(
         token: String,
         onProgress: (loaded: Int, total: Int?) -> Unit,
+        likedSongsName: String,
     ): ImportedPlaylistData {
         val tracks = mutableListOf<PlaylistImportManager.CsvTrack>()
         var nextUrl: String? = "https://api.deezer.com/user/me/tracks"
@@ -145,7 +147,7 @@ class DeezerImportManager : AutoCloseable {
         }
 
         check(tracks.isNotEmpty()) { "No liked songs found in Deezer" }
-        return ImportedPlaylistData(title = "Liked Songs", tracks = tracks, source = "Deezer")
+        return ImportedPlaylistData(title = likedSongsName, tracks = tracks, source = "Deezer")
     }
 
     private suspend fun loadPlaylistTracks(

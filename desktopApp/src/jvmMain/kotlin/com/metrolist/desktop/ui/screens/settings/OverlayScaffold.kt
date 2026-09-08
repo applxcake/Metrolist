@@ -81,6 +81,7 @@ import com.metrolist.shared.generated.resources.back_to_categories_cd
 import com.metrolist.shared.generated.resources.clear_search_cd
 import com.metrolist.shared.generated.resources.close_cd
 import com.metrolist.shared.generated.resources.search
+import com.metrolist.shared.generated.resources.search_ellipsis
 import com.metrolist.shared.generated.resources.searching_for
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
@@ -250,7 +251,7 @@ private fun DesktopOverlay(
                             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                                 if (searchQuery.isEmpty()) {
                                     Text(
-                                        text = "$searchLabel...",
+                                        text = stringResource(Res.string.search_ellipsis),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = colorScheme.onSurfaceVariant,
                                     )
@@ -425,7 +426,7 @@ private fun CompactOverlay(
                                 expanded = false,
                                 onExpandedChange = {},
                                 modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text("$searchLabel...") },
+                                placeholder = { Text(stringResource(Res.string.search_ellipsis)) },
                                 leadingIcon = {
                                     Icon(
                                         MetrolistIcons.Outlined.Search,

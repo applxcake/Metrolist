@@ -131,6 +131,7 @@ import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_login
 import com.metrolist.shared.generated.resources.action_not_now
+import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.playback_error
 import com.metrolist.shared.generated.resources.youtube_session_expired_message
@@ -161,6 +162,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
@@ -874,6 +876,7 @@ fun main() {
             }
 
             LaunchedEffect(Unit) {
+                HomeState.setLikedSongsName(getString(Res.string.liked_songs))
                 try {
                     window.minimumSize = java.awt.Dimension(800, 500)
                 } catch (_: Exception) {

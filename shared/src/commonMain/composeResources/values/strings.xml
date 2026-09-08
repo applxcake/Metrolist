@@ -2078,7 +2078,7 @@
     <!-- Desktop: player / sleep timer -->
     <string name="sleep_timer_end_of_song">End of current song</string>
     <string name="fade_out_audio">Fade out audio</string>
-    <string name="loading_details">Loading details...</string>
+    <string name="loading_details">Loading details…</string>
     <string name="sign_in_to_add_playlists">Sign in to add to playlists</string>
     <string name="sign_in">Sign in</string>
     <string name="stats_for_nerds">Stats for nerds</string>
@@ -2086,7 +2086,7 @@
     <string name="copy_url_at_current_time">Copy URL at current time</string>
     <string name="offset_ms">%1$d ms</string>
     <string name="positive_values_delay_lyrics">Positive values delay lyrics</string>
-    <string name="loading_provider_results">Loading provider results...</string>
+    <string name="loading_provider_results">Loading provider results…</string>
     <string name="retry_cleanup">Retry cleanup</string>
     <string name="windows_login_helper">Windows Login Helper</string>
     <string name="start_login_process">Start Login Process</string>
@@ -2259,13 +2259,13 @@
     <string name="move_x_down">Move %1$s down</string>
     <string name="drag_to_reorder_x">Drag to reorder %1$s</string>
     <string name="refresh_home">Refresh Home</string>
-    <string name="search_ellipsis">Search...</string>
+    <string name="search_ellipsis">Search…</string>
     <string name="close_fullscreen_player">Close fullscreen player</string>
     <string name="exit_expanded_mode">Exit expanded mode</string>
     <string name="close_queue">Close queue</string>
     <string name="no_recommendations">No recommendations</string>
     <string name="close_search">Close search</string>
-    <string name="search_for_music">Search for music...</string>
+    <string name="search_for_music">Search for music…</string>
     <string name="close_video_fullscreen">Close video fullscreen</string>
     <string name="thumbnail">Thumbnail</string>
     <string name="miniplayer">Miniplayer</string>
@@ -2277,7 +2277,7 @@
     <string name="keyboard_shortcuts_sheet">Keyboard Shortcuts Sheet</string>
     <string name="keyboard_shortcuts">Keyboard Shortcuts</string>
     <string name="press_x_or_esc_to_dismiss">Press %1$s ` or Esc to dismiss</string>
-    <string name="search_shortcuts">Search shortcuts...</string>
+    <string name="search_shortcuts">Search shortcuts…</string>
     <string name="no_shortcuts_matching">No shortcuts matching "%1$s"</string>
     <string name="or">or</string>
     <string name="no_lyrics_for_this_track">No lyrics for this track</string>
@@ -2319,7 +2319,7 @@
     <string name="download_all">Download all</string>
     <string name="download_episodes">Download episodes</string>
     <string name="download_playlist">Download playlist</string>
-    <string name="downloading_percent">Downloading... %1$d%%</string>
+    <string name="downloading_percent">Downloading… %1$d%%</string>
     <string name="follow_agent_positioning_hints">Follow agent positioning hints</string>
     <string name="hide_lyrics">Hide lyrics</string>
     <string name="hide_queue">Hide queue</string>
@@ -2406,7 +2406,7 @@
     <!-- Desktop: integrations overlay -->
     <string name="discord_rich_presence_title">Discord Rich Presence</string>
     <string name="discord_connected">Connected</string>
-    <string name="discord_authorizing">Authorizing...</string>
+    <string name="discord_authorizing">Authorizing…</string>
     <string name="discord_disconnected">Disconnected</string>
     <string name="discord_not_logged_in">Not logged in</string>
     <string name="discord_logged_in">Logged in</string>
@@ -2626,8 +2626,8 @@
     <string name="liked_song_title">Liked Song</string>
     <string name="could_not_download_update_manager">Could not download the update manager</string>
     <string name="update_not_published_stable">The selected update is not a published stable release</string>
-    <string name="cache_fetching_stream">Fetching stream URL for %1$s...</string>
-    <string name="cache_downloading">Downloading %1$s...</string>
+    <string name="cache_fetching_stream">Fetching stream URL for %1$s…</string>
+    <string name="cache_downloading">Downloading %1$s…</string>
     <string name="cache_cached">Cached: %1$s (%2$s)</string>
     <string name="error_with_message">Error: %1$s</string>
     <string name="failed_to_load_logs">Failed to load logs: %1$s</string>
@@ -2741,6 +2741,9 @@
     <string name="import_error_no_tracks_to_import">No tracks to import</string>
     <string name="import_error_no_library_matches">Could not match any tracks to the music library</string>
     <string name="import_error_generic">Import failed</string>
+    <string name="import_source_youtube_music">YouTube Music</string>
+    <string name="startup_error_title">Metrolist startup error</string>
+    <string name="startup_error_message">Metrolist cannot initialize its native runtime or temporary storage.\n\nLocation: %1$s\nError: %2$s\n\nFree disk space or adjust the temporary directory, then restart Metrolist.</string>
 
     <!-- Player control button labels -->
     <string name="video_viewer">Video Viewer</string>

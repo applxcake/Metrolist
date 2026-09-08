@@ -387,7 +387,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                                 ImportedPlaylistData(
                                     title = title,
                                     tracks = tracks,
-                                    source = "YouTube Music",
+                                    source = getString(Res.string.youtube_music),
                                 )
                             showDestinationPicker = true
                         }.onFailure { err ->
