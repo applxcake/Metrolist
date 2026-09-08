@@ -925,6 +925,29 @@ interface SongDao {
         previewSize: Int = Int.MAX_VALUE,
     ): Flow<List<Album>>
 
+    // ==================== LIBRARY CONTENT SEARCH ====================
+
+    @Transaction
+    @Query(
+        """
+        SELECT DISTINCT song.id
+        FROM song
+        LEFT JOIN song_artist_map sam ON sam.songId = song.id
+        LEFT JOIN artist a ON a.id = sam.artistId
+        WHERE song.inLibrary IS NOT NULL
+          AND (
+              song.title LIKE '%' || :query || '%'
+              OR song.albumName LIKE '%' || :query || '%'
+              OR a.name LIKE '%' || :query || '%'
+          )
+        LIMIT :limit
+        """,
+    )
+    suspend fun contentMatchedSongIds(
+        query: String,
+        limit: Int,
+    ): List<String>
+
     // ==================== DOWNLOADED/UPLOADED SONGS ====================
 
     fun downloadedSongs(

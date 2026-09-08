@@ -7,6 +7,7 @@ import com.metrolist.desktop.state.AppState
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.playlist.deleteStoredPlaylist
 import com.metrolist.shared.playlist.renameStoredPlaylist
@@ -56,6 +57,8 @@ object LibraryContentState {
         private set
     var isLibraryLoading by mutableStateOf(true)
         private set
+    var contentMatchedSongs by mutableStateOf<List<SongItem>>(emptyList())
+        private set
     private var unfilteredLibraryItems: List<YTItem> = emptyList()
     private val playlistSources = UserPlaylistSourceCache()
     private var playlistRefreshJob: Job? = null
@@ -79,6 +82,13 @@ object LibraryContentState {
                 publishUserPlaylists()
             }
         }
+        AppState.scope.launch {
+            libraryViewModel.contentMatchedSongs.collect { contentMatchedSongs = it }
+        }
+    }
+
+    fun updateLibrarySearchQuery(query: String) {
+        libraryViewModel.setSearchQuery(query)
     }
 
     fun fetchLibraryData(force: Boolean = false) {

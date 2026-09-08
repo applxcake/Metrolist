@@ -17,16 +17,22 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.librarySearchKey
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.builtins.ListSerializer
@@ -35,6 +41,8 @@ import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 
 const val LIBRARY_REFRESH_TTL_MILLIS = 5 * 60 * 1000L
+const val LIBRARY_SEARCH_DEBOUNCE_MILLIS = 300L
+const val LIBRARY_CONTENT_SEARCH_LIMIT = 500
 
 fun shouldRefreshLibrary(
     nowEpochMillis: Long,
@@ -112,11 +120,18 @@ class LibraryViewModel(
 ) {
     private val _uiState = MutableStateFlow(LibraryUiState(isLoading = database != null))
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
+    private val searchQuery = MutableStateFlow("")
+    private val _contentMatchedSongs = MutableStateFlow<List<SongItem>>(emptyList())
+    val contentMatchedSongs: StateFlow<List<SongItem>> = _contentMatchedSongs.asStateFlow()
     private var hasRefreshedAfterHomeLoaded = false
     private var refreshInProgress = false
     private var pendingRefresh = false
     private var refreshGeneration = 0L
     private var cachedRemoteItems: List<YTItem> = emptyList()
+
+    fun setSearchQuery(query: String) {
+        searchQuery.value = query
+    }
 
     fun onItemDeleted(item: YTItem) {
         LibraryDeletionTracker.trackDeletedItem(item)
@@ -154,6 +169,15 @@ class LibraryViewModel(
             database?.dao()?.allPlaylists()?.collect {
                 loadLocal()
             }
+        }
+        scope.launch {
+            searchQuery
+                .debounce(LIBRARY_SEARCH_DEBOUNCE_MILLIS)
+                .distinctUntilChanged()
+                .collectLatest { query ->
+                    _contentMatchedSongs.value =
+                        database?.let { contentMatchedSongs(it, query) }.orEmpty()
+                }
         }
     }
 
@@ -515,13 +539,18 @@ private fun filterReconciledLocalItems(
     }
 }
 
-private fun libraryItemKey(item: YTItem): String =
-    when (item) {
-        is AlbumItem -> "album:${item.id}"
-        is ArtistItem -> "artist:${item.id}"
-        is BrowseItem -> "browse:${item.id}"
-        is EpisodeItem -> "episode:${item.id}"
-        is PlaylistItem -> "playlist:${item.id.removePrefix("VL")}"
-        is PodcastItem -> "podcast:${item.id}"
-        is SongItem -> "song:${item.id}"
+private fun libraryItemKey(item: YTItem): String = item.librarySearchKey()
+
+// Songs whose title, album, or artist matches the query, surfaced directly in library search.
+internal suspend fun contentMatchedSongs(
+    database: MusicDatabase,
+    query: String,
+): List<SongItem> =
+    withContext(Dispatchers.Default) {
+        val term = query.trim()
+        if (term.length < 2) return@withContext emptyList()
+        val dao = database.dao()
+        val ids = dao.contentMatchedSongIds(term, LIBRARY_CONTENT_SEARCH_LIMIT)
+        if (ids.isEmpty()) return@withContext emptyList()
+        dao.getSongsByIds(ids).map { it.toSongItem() }.sortedBy { it.title.lowercase() }
     }

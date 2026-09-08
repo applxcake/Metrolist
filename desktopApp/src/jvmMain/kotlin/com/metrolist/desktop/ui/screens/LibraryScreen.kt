@@ -165,6 +165,8 @@ fun LibraryScreen(
             )
         }
     var manualOrder by remember { mutableStateOf(Settings.shared.libraryManualOrder) }
+    var searchQuery by remember { mutableStateOf("") }
+    var isSearchOpen by remember { mutableStateOf(false) }
     var hiddenItemVersion by remember { mutableStateOf(0) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var createName by remember { mutableStateOf("") }
@@ -224,6 +226,14 @@ fun LibraryScreen(
                 },
                 onItemClick = ::openLibraryItem,
                 onAutoPlaylistClick = LibraryState::navigateToAutoPlaylist,
+                searchQuery = searchQuery,
+                isSearchOpen = isSearchOpen,
+                onSearchQueryChange = {
+                    searchQuery = it
+                    LibraryContentState.updateLibrarySearchQuery(it)
+                },
+                onSearchToggle = { isSearchOpen = !isSearchOpen },
+                contentMatchedSongs = LibraryContentState.contentMatchedSongs,
                 scrollState = libraryGridState,
                 itemContainer = { hiddenItem, item, onClick, itemContent ->
                     val playlist = item as? PlaylistItem

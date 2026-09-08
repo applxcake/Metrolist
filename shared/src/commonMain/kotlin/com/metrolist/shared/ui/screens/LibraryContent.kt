@@ -72,6 +72,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.filterForLibrarySearch
 import com.metrolist.shared.settings.HiddenLibraryItem
 import com.metrolist.shared.settings.HiddenLibraryItemKey
 import com.metrolist.shared.settings.HiddenLibraryItemType
@@ -80,6 +81,7 @@ import com.metrolist.shared.settings.swapLibraryItems
 import com.metrolist.shared.ui.components.Artwork
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GridCard
 import com.metrolist.shared.ui.components.ListCard
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -111,6 +113,9 @@ data class LibraryContentText(
     val loading: String,
     val moveUp: String,
     val moveDown: String,
+    val search: String,
+    val searchPlaceholder: String,
+    val searchNoResults: String,
 )
 
 data class LibraryAutoPlaylist(
@@ -147,6 +152,11 @@ fun LibraryContent(
     extraBottomPadding: Dp = 96.dp,
     scrollState: LazyGridState,
     modifier: Modifier = Modifier,
+    searchQuery: String = "",
+    isSearchOpen: Boolean = false,
+    onSearchQueryChange: ((String) -> Unit)? = null,
+    onSearchToggle: () -> Unit = {},
+    contentMatchedSongs: List<SongItem> = emptyList(),
 ) {
     val orderableItems =
         remember(items) {
@@ -170,6 +180,24 @@ fun LibraryContent(
         remember(autoPlaylists, hiddenItemKeys) {
             autoPlaylists.filterNot { HiddenLibraryItemKey(HiddenLibraryItemType.AUTO, it.type) in hiddenItemKeys }
         }
+    val searchedItems =
+        remember(visibleItems, searchQuery, contentMatchedSongs) {
+            if (searchQuery.isBlank()) {
+                visibleItems
+            } else {
+                val nameMatched = visibleItems.filterForLibrarySearch(searchQuery)
+                (nameMatched + contentMatchedSongs).distinctBy { it.id }
+            }
+        }
+    val searchedAutoPlaylists =
+        remember(visibleAutoPlaylists, searchQuery) {
+            if (searchQuery.isBlank()) {
+                visibleAutoPlaylists
+            } else {
+                val term = searchQuery.trim()
+                visibleAutoPlaylists.filter { it.title.contains(term, ignoreCase = true) }
+            }
+        }
 
     Box(modifier.fillMaxSize()) {
         LazyVerticalGrid(
@@ -192,17 +220,31 @@ fun LibraryContent(
                     selectedFilter = selectedFilter,
                     isGridView = isGridView,
                     sortType = sortType,
+                    isSearchOpen = isSearchOpen,
+                    onSearchToggle = onSearchToggle,
                     onFilterChange = onFilterChange,
                     onGridViewChange = onGridViewChange,
                     onSortTypeChange = onSortTypeChange,
                 )
             }
+            if (onSearchQueryChange != null) {
+                item(key = "library_search", span = { GridItemSpan(maxLineSpan) }) {
+                    ExpandableSearchBar(
+                        visible = isSearchOpen,
+                        query = searchQuery,
+                        onQueryChange = onSearchQueryChange,
+                        onClose = onSearchToggle,
+                        placeholder = text.searchPlaceholder,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
             items(
-                count = visibleAutoPlaylists.size,
-                key = { "auto_${visibleAutoPlaylists[it].type}" },
+                count = searchedAutoPlaylists.size,
+                key = { "auto_${searchedAutoPlaylists[it].type}" },
                 span = { GridItemSpan(if (isGridView) 1 else maxLineSpan) },
             ) { index ->
-                val playlist = visibleAutoPlaylists[index]
+                val playlist = searchedAutoPlaylists[index]
                 itemContainer(
                     HiddenLibraryItem(HiddenLibraryItemType.AUTO, playlist.type, playlist.title, subtitle = playlist.subtitle),
                     null,
@@ -211,7 +253,7 @@ fun LibraryContent(
                     AutoPlaylistItem(playlist, isGridView, sharedTransitionScope)
                 }
             }
-            if (visibleItems.isEmpty()) {
+            if (searchedItems.isEmpty() && searchedAutoPlaylists.isEmpty()) {
                 item(key = "library_empty", span = { GridItemSpan(maxLineSpan) }) {
                     Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
                         if (isLoading) {
@@ -225,7 +267,7 @@ fun LibraryContent(
                             }
                         } else {
                             Text(
-                                text.empty,
+                                if (searchQuery.isNotBlank()) text.searchNoResults else text.empty,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                             )
@@ -234,11 +276,11 @@ fun LibraryContent(
                 }
             } else {
                 items(
-                    count = visibleItems.size,
-                    key = { index -> "${visibleItems[index]::class.simpleName}_${visibleItems[index].id}_$index" },
+                    count = searchedItems.size,
+                    key = { index -> "${searchedItems[index]::class.simpleName}_${searchedItems[index].id}_$index" },
                     span = { GridItemSpan(if (isGridView) 1 else maxLineSpan) },
                 ) { index ->
-                    val item = visibleItems[index]
+                    val item = searchedItems[index]
                     itemContainer(
                         HiddenLibraryItem.from(item),
                         item,
@@ -250,14 +292,14 @@ fun LibraryContent(
                             isGridView = isGridView,
                             sharedTransitionScope = sharedTransitionScope,
                             onMoveUp =
-                                if (sortType == LibrarySortType.MANUAL && index > 0) {
+                                if (sortType == LibrarySortType.MANUAL && searchQuery.isBlank() && index > 0) {
                                     {
                                         onManualOrderChange(
                                             swapLibraryItems(
                                                 orderableItems,
                                                 manualOrder,
                                                 HiddenLibraryItem.from(item).key,
-                                                HiddenLibraryItem.from(visibleItems[index - 1]).key,
+                                                HiddenLibraryItem.from(searchedItems[index - 1]).key,
                                             ),
                                         )
                                     }
@@ -265,14 +307,14 @@ fun LibraryContent(
                                     null
                                 },
                             onMoveDown =
-                                if (sortType == LibrarySortType.MANUAL && index < visibleItems.lastIndex) {
+                                if (sortType == LibrarySortType.MANUAL && searchQuery.isBlank() && index < searchedItems.lastIndex) {
                                     {
                                         onManualOrderChange(
                                             swapLibraryItems(
                                                 orderableItems,
                                                 manualOrder,
                                                 HiddenLibraryItem.from(item).key,
-                                                HiddenLibraryItem.from(visibleItems[index + 1]).key,
+                                                HiddenLibraryItem.from(searchedItems[index + 1]).key,
                                             ),
                                         )
                                     }
@@ -294,6 +336,8 @@ private fun LibraryHeader(
     selectedFilter: LibraryFilter?,
     isGridView: Boolean,
     sortType: LibrarySortType,
+    isSearchOpen: Boolean,
+    onSearchToggle: () -> Unit,
     onFilterChange: (LibraryFilter?) -> Unit,
     onGridViewChange: (Boolean) -> Unit,
     onSortTypeChange: (LibrarySortType) -> Unit,
@@ -370,6 +414,12 @@ private fun LibraryHeader(
                 }
             }
             Spacer(Modifier.weight(1f))
+            IconButton(onClick = onSearchToggle) {
+                Icon(
+                    if (isSearchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
+                    contentDescription = text.search,
+                )
+            }
             ButtonGroup(
                 overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
                 horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),

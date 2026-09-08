@@ -84,6 +84,8 @@ import com.metrolist.shared.generated.resources.remove_selected_count
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.search
+import com.metrolist.shared.generated.resources.search_library
+import com.metrolist.shared.generated.resources.search_no_results
 import com.metrolist.shared.generated.resources.search_songs_artists_podcasts
 import com.metrolist.shared.generated.resources.select_all
 import com.metrolist.shared.generated.resources.settings_search_no_results
@@ -181,6 +183,9 @@ fun libraryContentText() =
         loading = stringResource(Res.string.loading),
         moveUp = stringResource(Res.string.move_up),
         moveDown = stringResource(Res.string.move_down),
+        search = stringResource(Res.string.search),
+        searchPlaceholder = stringResource(Res.string.search_library),
+        searchNoResults = stringResource(Res.string.search_no_results),
     )
 
 @Composable

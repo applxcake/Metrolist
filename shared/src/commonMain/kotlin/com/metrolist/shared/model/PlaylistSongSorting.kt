@@ -86,6 +86,83 @@ fun List<SongItem>.filterForPlaylistSearch(query: String): List<SongItem> {
 
 fun List<SongItem>.filterForSearch(query: String): List<SongItem> = filterForPlaylistSearch(query)
 
+// Make items searchable
+fun YTItem.searchableText(): String =
+    when (this) {
+        is SongItem -> {
+            buildString {
+                append(title)
+                artists.forEach { append(' ').append(it.name) }
+                album?.name?.let { append(' ').append(it) }
+            }
+        }
+
+        is AlbumItem -> {
+            buildString {
+                append(title)
+                artists.forEach { append(' ').append(it.name) }
+            }
+        }
+
+        is ArtistItem -> {
+            title
+        }
+
+        is PlaylistItem -> {
+            buildString {
+                append(title)
+                author?.let { append(' ').append(it) }
+            }
+        }
+
+        is PodcastItem -> {
+            buildString {
+                append(title)
+                author?.let { append(' ').append(it) }
+            }
+        }
+
+        is EpisodeItem -> {
+            buildString {
+                append(title)
+                author?.name?.let { append(' ').append(it) }
+            }
+        }
+
+        is BrowseItem -> {
+            buildString {
+                append(title)
+                subtitle?.let { append(' ').append(it) }
+            }
+        }
+    }
+
+fun List<YTItem>.filterForLibrarySearch(query: String): List<YTItem> {
+    val term = query.trim()
+    if (term.isEmpty()) return this
+    return filter { it.searchableText().contains(term, ignoreCase = true) }
+}
+
+fun albumLibraryKey(id: String): String = "album:$id"
+
+fun artistLibraryKey(id: String): String = "artist:$id"
+
+fun playlistLibraryKey(id: String): String = "playlist:${id.removePrefix("VL")}"
+
+fun podcastLibraryKey(id: String): String = "podcast:$id"
+
+/** Stable library key for a collection, used to match content-search results back to library items. */
+fun YTItem.librarySearchKey(): String =
+    when (this) {
+        is AlbumItem -> albumLibraryKey(id)
+        is ArtistItem -> artistLibraryKey(id)
+        is BrowseItem -> "browse:$id"
+        is EpisodeItem -> "episode:$id"
+        is PlaylistItem -> playlistLibraryKey(id)
+        is PodcastItem -> podcastLibraryKey(id)
+        is SongItem -> "song:$id"
+    }
+
 fun SongItem.playlistOccurrenceKey(fallbackIndex: Int): String = playlistSetVideoId ?: "$id@$fallbackIndex"
 
 fun SongItem.playlistLazyItemKey(index: Int): String = "${playlistSetVideoId ?: id}@$index"

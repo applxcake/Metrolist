@@ -134,6 +134,7 @@ fun LibraryScreen(
     val scope = rememberCoroutineScope()
     val libraryGridState = rememberLazyGridState()
     val uiState by viewModel.uiState.collectAsState()
+    val contentMatchedSongs by viewModel.contentMatchedSongs.collectAsState()
 
     LaunchedEffect(scrollToTopEvents) {
         scrollToTopEvents.collect { libraryGridState.scrollToItem(0) }
@@ -195,6 +196,8 @@ fun LibraryScreen(
             )
         }
     var manualOrder by remember { mutableStateOf(Settings.shared.libraryManualOrder) }
+    var searchQuery by remember { mutableStateOf("") }
+    var isSearchOpen by remember { mutableStateOf(false) }
     var hiddenItemVersion by remember { mutableStateOf(0) }
     var menuItem by remember { mutableStateOf<Pair<HiddenLibraryItem, YTItem?>?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -461,6 +464,14 @@ fun LibraryScreen(
                         if (it == "uploaded") UploadNotificationState.markSeen()
                         onNavigateToAutoPlaylist?.invoke(it)
                     },
+                    searchQuery = searchQuery,
+                    isSearchOpen = isSearchOpen,
+                    onSearchQueryChange = {
+                        searchQuery = it
+                        viewModel.setSearchQuery(it)
+                    },
+                    onSearchToggle = { isSearchOpen = !isSearchOpen },
+                    contentMatchedSongs = contentMatchedSongs,
                     itemContainer = { hiddenItem, item, onClick, itemContent ->
                         val shape = RoundedCornerShape(12.dp)
                         Box(

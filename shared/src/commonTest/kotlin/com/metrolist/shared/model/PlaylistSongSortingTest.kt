@@ -52,6 +52,35 @@ class PlaylistSongSortingTest {
         assertEquals("set-video-id@1", duplicate.playlistLazyItemKey(1))
     }
 
+    @Test
+    fun librarySearchMatchesTitleAuthorAndArtistsAcrossItemTypes() {
+        val items =
+            listOf<YTItem>(
+                song("1", "Golden Hour", "Marsh", "Golden", null, null),
+                PlaylistItem("pl", "Morning Mix", null, author = "You"),
+                ArtistItem("ar", "Marshmello", null),
+                AlbumItem("al", "Chill Vibes", null, artists = listOf(ArtistTiny(null, "Lofi"))),
+                PodcastItem("po", "Music Talks", null, author = "Studio"),
+                EpisodeItem("ep", "Deep Dive", null, author = ArtistTiny(null, "Studio")),
+            )
+
+        assertEquals(listOf("1"), items.filterForLibrarySearch("golden").map { it.id })
+        assertEquals(listOf("pl"), items.filterForLibrarySearch("you").map { it.id })
+        assertEquals(listOf("1", "ar"), items.filterForLibrarySearch("marsh").map { it.id })
+        assertEquals(listOf("al"), items.filterForLibrarySearch("lofi").map { it.id })
+        assertEquals(listOf("po", "ep"), items.filterForLibrarySearch("studio").map { it.id })
+        assertEquals(items, items.filterForLibrarySearch("  "))
+    }
+
+    @Test
+    fun librarySearchKeyIsStableAcrossItemTypes() {
+        assertEquals("playlist:pl", PlaylistItem("VLpl", "Morning", null).librarySearchKey())
+        assertEquals("album:al", AlbumItem("al", "Album", null, emptyList()).librarySearchKey())
+        assertEquals("artist:ar", ArtistItem("ar", "Artist", null).librarySearchKey())
+        assertEquals("podcast:po", PodcastItem("po", "Podcast", null).librarySearchKey())
+        assertEquals("song:${songs.first().id}", songs.first().librarySearchKey())
+    }
+
     private fun song(
         id: String,
         title: String,
