@@ -152,7 +152,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             listState = listState,
             currentSongId = PlayerState.currentTrack?.id,
             isPlaying = PlayerState.isPlaying,
-            suggestions = suggestions.takeIf { searchQuery.isBlank() }.orEmpty(),
+            suggestions = suggestions.takeIf { searchQuery.isBlank() && !(songs.isEmpty() && isEditable) }.orEmpty(),
             onArtistClick = ArtistState::fetchArtistData,
             searchQuery = searchQuery,
             onSearchQueryChange = { searchQuery = it },

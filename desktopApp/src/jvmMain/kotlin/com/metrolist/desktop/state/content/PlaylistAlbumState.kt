@@ -148,7 +148,7 @@ object PlaylistAlbumState {
                                                 name = playlist.title,
                                                 description = playlist.description,
                                                 thumbnailUrl = playlist.thumbnail ?: it.thumbnailUrl,
-                                                isEditable = playlist.isEditable,
+                                                isEditable = playlist.isEditable || it.isEditable,
                                             ),
                                         )
                                     }
