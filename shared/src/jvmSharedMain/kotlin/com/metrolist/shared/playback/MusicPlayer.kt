@@ -308,7 +308,25 @@ actual class MusicPlayer actual constructor() {
             profileId = resource.profileId,
             details = song.toPlaybackLogDetails() + resource.toPlaybackLogDetails(),
         )
-        val prepared = playbackPlayer.loadResource(resource)
+        val prepared =
+            playbackPlayer.loadResource(resource) { statusCode ->
+                scope.launch {
+                    _streamFailure.emit(
+                        PlaybackFailure(
+                            stage = "audio_stream",
+                            message = "Audio stream expired",
+                            cause = IOException("HTTP $statusCode"),
+                            videoId = resource.videoId,
+                            playbackInstanceId = playbackInstanceId,
+                            playbackPositionMs = playbackPlayer.getCurrentPosition(),
+                            shouldExcludePlaybackProfile = true,
+                            category =
+                                statusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
+                                    ?: PlaybackFailureCategory.UNKNOWN,
+                        ),
+                    )
+                }
+            }
         if (!isCurrentPlayback(playbackPlayer, playbackInstanceId)) {
             playbackPlayer.close()
         } else if (!prepared) {
@@ -330,7 +348,25 @@ actual class MusicPlayer actual constructor() {
         _bufferedPosition.value = 0L
         _duration.value = 0L
         _currentSong.value = song
-        val prepared = playbackPlayer.prepareResource(resource, startPaused = true)
+        val prepared =
+            playbackPlayer.prepareResource(resource, startPaused = true) { statusCode ->
+                scope.launch {
+                    _streamFailure.emit(
+                        PlaybackFailure(
+                            stage = "audio_stream",
+                            message = "Audio stream expired",
+                            cause = IOException("HTTP $statusCode"),
+                            videoId = resource.videoId,
+                            playbackInstanceId = playbackInstanceId,
+                            playbackPositionMs = playbackPlayer.getCurrentPosition(),
+                            shouldExcludePlaybackProfile = true,
+                            category =
+                                statusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
+                                    ?: PlaybackFailureCategory.UNKNOWN,
+                        ),
+                    )
+                }
+            }
         if (!isCurrentPlayback(playbackPlayer, playbackInstanceId)) {
             playbackPlayer.close()
             return false
@@ -386,7 +422,26 @@ actual class MusicPlayer actual constructor() {
             profileId = preparedResource.profileId,
             details = song.toPlaybackLogDetails() + preparedResource.toPlaybackLogDetails(),
         )
-        if (!candidate.prepareResource(preparedResource, startPaused = true)) {
+        if (
+            !candidate.prepareResource(preparedResource, startPaused = true) { statusCode ->
+                scope.launch {
+                    _streamFailure.emit(
+                        PlaybackFailure(
+                            stage = "audio_stream",
+                            message = "Audio stream expired",
+                            cause = IOException("HTTP $statusCode"),
+                            videoId = preparedResource.videoId,
+                            playbackInstanceId = recoveryPlaybackInstanceId,
+                            playbackPositionMs = candidate.getCurrentPosition(),
+                            shouldExcludePlaybackProfile = true,
+                            category =
+                                statusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
+                                    ?: PlaybackFailureCategory.UNKNOWN,
+                        ),
+                    )
+                }
+            }
+        ) {
             onPrepareFailure(candidate.prepareFailure)
             PlaybackEventLog.debug(
                 PlaybackEventKind.PLAYER,
@@ -991,8 +1046,10 @@ actual class MusicPlayer actual constructor() {
         val (resource, logDetails) =
             synchronized(playerLock) {
                 if (currentPlaybackInstanceId != playbackInstanceId) return
-                _loadError.value = failure.message
-                _loadFailure.value = failure
+                if (cause?.findPlaybackHttpStatusCode() == null) {
+                    _loadError.value = failure.message
+                    _loadFailure.value = failure
+                }
                 currentPlaybackResource.value to playerLogDetails()
             }
         scope.launch {
@@ -1197,24 +1254,28 @@ actual class MusicPlayer actual constructor() {
             audioPlayer === player && currentPlaybackInstanceId == playbackInstanceId
         }
 
-    private fun AudioPlayer.loadResource(resource: PlaybackResource): Boolean =
+    private fun AudioPlayer.loadResource(
+        resource: PlaybackResource,
+        onStreamExpired: ((Int?) -> Unit)? = null,
+    ): Boolean =
         resource.sabrInputStream()?.let { input ->
             loadStream(input, resource.maximumSabrInputSize())
-        } ?: resource.httpRangeInputStream()?.let { input ->
+        } ?: resource.httpRangeInputStream(onStreamExpired)?.let { input ->
             loadStream(input, resource.maximumDirectInputSize())
         } ?: loadFile(resource.url, resource.headers)
 
     private fun AudioPlayer.prepareResource(
         resource: PlaybackResource,
         startPaused: Boolean,
+        onStreamExpired: ((Int?) -> Unit)? = null,
     ): Boolean =
         resource.sabrInputStream()?.let { input ->
             prepareStream(input, resource.maximumSabrInputSize(), startPaused)
-        } ?: resource.httpRangeInputStream()?.let { input ->
+        } ?: resource.httpRangeInputStream(onStreamExpired)?.let { input ->
             prepareStream(input, resource.maximumDirectInputSize(), startPaused)
         } ?: prepareFile(resource.url, resource.headers, startPaused)
 
-    private fun PlaybackResource.httpRangeInputStream(): HttpRangeInputStream? {
+    private fun PlaybackResource.httpRangeInputStream(onStreamExpired: ((Int?) -> Unit)? = null): HttpRangeInputStream? {
         if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) return null
         val mediaSize = contentLengthBytes?.takeIf { it > 0L } ?: return null
         // Native FFmpeg URL opening has no reliable cancellation boundary. Keep remote
@@ -1229,6 +1290,7 @@ actual class MusicPlayer actual constructor() {
                         .takeIf { it > 0L }
                         ?: DEFAULT_HTTP_RANGE_CHUNK_BYTES
                 ).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt(),
+            onStreamExpired = onStreamExpired,
         )
     }
 
