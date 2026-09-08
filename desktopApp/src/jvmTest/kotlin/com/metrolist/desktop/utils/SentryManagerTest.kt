@@ -14,6 +14,18 @@ import kotlin.test.assertNull
 
 class SentryManagerTest {
     @Test
+    fun sanitizerKeepsTheSafeLaunchPing() {
+        val event =
+            SentryEvent().apply {
+                message = Message().apply { formatted = "app.launch" }
+            }
+
+        sanitizeSentryEvent(event)
+
+        assertEquals("app.launch", event.message?.formatted)
+    }
+
+    @Test
     fun sanitizerRemovesRuntimeTextAndNetworkTargets() {
         val secret = "private-title-and-token"
         val frame = SentryStackFrame().apply { vars = mutableMapOf("secret" to secret) }

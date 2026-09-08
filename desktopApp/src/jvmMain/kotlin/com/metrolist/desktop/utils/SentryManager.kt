@@ -9,7 +9,10 @@ import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.settings.Settings
 import io.sentry.Sentry
 import io.sentry.SentryEvent
+import io.sentry.SentryLevel
 import io.sentry.SentryOptions
+
+private const val APP_LAUNCH_MESSAGE = "app.launch"
 
 object SentryManager {
     @Synchronized
@@ -53,6 +56,7 @@ object SentryManager {
                     event.takeUnless { it.getTag("playback.recovered") == "true" }?.let(::sanitizeSentryEvent)
                 }
         }
+        Sentry.captureMessage(APP_LAUNCH_MESSAGE, SentryLevel.INFO)
     }
 
     private fun isPackagedApplication(): Boolean {
@@ -68,7 +72,7 @@ object SentryManager {
 internal fun sanitizeSentryEvent(event: SentryEvent): SentryEvent {
     event.serverName = null
     event.request = null
-    event.message = null
+    event.message = event.message?.takeIf { it.formatted == APP_LAUNCH_MESSAGE }
     event.throwable = null
     event.exceptions?.forEach { exception ->
         exception.value = null
