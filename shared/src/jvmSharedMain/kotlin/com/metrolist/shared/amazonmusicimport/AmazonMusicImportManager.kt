@@ -38,7 +38,7 @@ class AmazonMusicImportManager : AutoCloseable {
         cookieHeader = cookies
     }
 
-    suspend fun loadPlaylists(): List<LoadedPlaylist> {
+    suspend fun loadPlaylists(likedSongsName: String = "Liked Songs"): List<LoadedPlaylist> {
         val cookies = cookieHeader ?: error("Sign in to Amazon Music first")
         val playlists = mutableListOf<LoadedPlaylist>()
 
@@ -77,7 +77,7 @@ class AmazonMusicImportManager : AutoCloseable {
             0,
             LoadedPlaylist(
                 id = LIKED_SONGS_ID,
-                name = "Liked Songs",
+                name = likedSongsName,
                 image = null,
                 trackCount = 0,
                 type = PlaylistType.LIKED_SONGS,
@@ -89,11 +89,12 @@ class AmazonMusicImportManager : AutoCloseable {
 
     suspend fun loadPlaylist(
         playlist: LoadedPlaylist,
+        likedSongsName: String = "Liked Songs",
         onProgress: (loaded: Int, total: Int?) -> Unit = { _, _ -> },
     ): ImportedPlaylistData {
         val cookies = cookieHeader ?: error("Sign in to Amazon Music first")
         return when (playlist.type) {
-            PlaylistType.LIKED_SONGS -> loadLikedSongs(cookies, onProgress)
+            PlaylistType.LIKED_SONGS -> loadLikedSongs(cookies, onProgress, likedSongsName)
             PlaylistType.PLAYLIST -> loadPlaylistTracks(playlist.id, playlist.name, cookies, onProgress)
         }
     }
@@ -101,6 +102,7 @@ class AmazonMusicImportManager : AutoCloseable {
     private suspend fun loadLikedSongs(
         cookies: String,
         onProgress: (loaded: Int, total: Int?) -> Unit,
+        likedSongsName: String,
     ): ImportedPlaylistData {
         val tracks = mutableListOf<PlaylistImportManager.CsvTrack>()
 
@@ -114,11 +116,11 @@ class AmazonMusicImportManager : AutoCloseable {
             }
         val body =
             response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES)
-                ?: return ImportedPlaylistData("Liked Songs", emptyList(), source = "Amazon Music")
-        if (!response.status.isSuccess()) return ImportedPlaylistData("Liked Songs", emptyList(), source = "Amazon Music")
+                ?: return ImportedPlaylistData(likedSongsName, emptyList(), source = "Amazon Music")
+        if (!response.status.isSuccess()) return ImportedPlaylistData(likedSongsName, emptyList(), source = "Amazon Music")
 
         val root = json.parseToJsonElement(body).jsonObject
-        val tracksArray = root["tracks"]?.jsonArray ?: return ImportedPlaylistData("Liked Songs", emptyList(), source = "Amazon Music")
+        val tracksArray = root["tracks"]?.jsonArray ?: return ImportedPlaylistData(likedSongsName, emptyList(), source = "Amazon Music")
         for (item in tracksArray) {
             val obj = item.jsonObject
             val title = obj["title"]?.jsonPrimitive?.content?.trim() ?: continue
@@ -128,7 +130,7 @@ class AmazonMusicImportManager : AutoCloseable {
         onProgress(tracks.size, tracks.size)
 
         check(tracks.isNotEmpty()) { "No liked songs found in Amazon Music" }
-        return ImportedPlaylistData(title = "Liked Songs", tracks = tracks, source = "Amazon Music")
+        return ImportedPlaylistData(title = likedSongsName, tracks = tracks, source = "Amazon Music")
     }
 
     private suspend fun loadPlaylistTracks(

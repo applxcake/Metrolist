@@ -23,6 +23,7 @@ import com.metrolist.shared.generated.resources.import_provider_tidal
 import com.metrolist.shared.generated.resources.import_status_fetching_metadata
 import com.metrolist.shared.generated.resources.import_status_fetching_tracks
 import com.metrolist.shared.generated.resources.import_status_saving_tracks
+import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.spotify_import_alert_title
 import com.metrolist.shared.generated.resources.spotify_import_all_already_in_destination
@@ -120,7 +121,7 @@ internal fun DesktopTidalImportFlow(
                 progress = DesktopSpotifyProgress(fetchingMetadata)
                 try {
                     tidalManager.authenticate(sid, uid)
-                    tidalPlaylists = tidalManager.loadPlaylists()
+                    tidalPlaylists = tidalManager.loadPlaylists(likedSongsName = getString(Res.string.liked_songs))
                     check(tidalPlaylists.isNotEmpty()) { noPlaylists }
                     selectedIds = emptySet()
                     stage = TidalImportStage.PICKER
@@ -148,10 +149,10 @@ internal fun DesktopTidalImportFlow(
                 progress = DesktopSpotifyProgress(fetchingTracks, 0, selected.size)
                 try {
                     val loadedList = mutableListOf<SpotifyImportManager.LoadedPlaylist>()
-                    selected.forEachIndexed { index, playlist ->
+                    for ((index, playlist) in selected.withIndex()) {
                         progress = DesktopSpotifyProgress(playlist.name, index + 1, selected.size)
                         val importedData =
-                            tidalManager.loadPlaylist(playlist) { loaded, total ->
+                            tidalManager.loadPlaylist(playlist, likedSongsName = getString(Res.string.liked_songs)) { loaded, total ->
                                 progress =
                                     DesktopSpotifyProgress(
                                         status = playlist.name,

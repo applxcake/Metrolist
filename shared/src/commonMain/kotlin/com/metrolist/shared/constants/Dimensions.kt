@@ -21,7 +21,7 @@ val ListThumbnailSize = 48.dp
 
 val ThumbnailCornerRadius = 3.dp
 
-val WideNavigationRailExpandedWidth = 160.dp
+val WideNavigationRailExpandedWidth = 220.dp
 val WideNavigationRailCollapsedWidth = 96.dp
 
 val NavigationBarAnimationSpec =

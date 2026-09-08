@@ -24,6 +24,7 @@ import com.metrolist.shared.generated.resources.import_provider_amazon
 import com.metrolist.shared.generated.resources.import_status_fetching_metadata
 import com.metrolist.shared.generated.resources.import_status_fetching_tracks
 import com.metrolist.shared.generated.resources.import_status_saving_tracks
+import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.spotify_import_alert_title
 import com.metrolist.shared.generated.resources.spotify_import_all_already_in_destination
@@ -117,7 +118,7 @@ internal fun DesktopAmazonMusicImportFlow(
                 progress = DesktopSpotifyProgress(fetchingMetadata)
                 try {
                     amazonManager.authenticate(cookies)
-                    amazonPlaylists = amazonManager.loadPlaylists()
+                    amazonPlaylists = amazonManager.loadPlaylists(likedSongsName = getString(Res.string.liked_songs))
                     check(amazonPlaylists.isNotEmpty()) { noPlaylists }
                     selectedIds = emptySet()
                     stage = AmazonMusicImportStage.PICKER
@@ -145,10 +146,10 @@ internal fun DesktopAmazonMusicImportFlow(
                 progress = DesktopSpotifyProgress(fetchingTracks, 0, selected.size)
                 try {
                     val loadedList = mutableListOf<SpotifyImportManager.LoadedPlaylist>()
-                    selected.forEachIndexed { index, playlist ->
+                    for ((index, playlist) in selected.withIndex()) {
                         progress = DesktopSpotifyProgress(playlist.name, index + 1, selected.size)
                         val importedData =
-                            amazonManager.loadPlaylist(playlist) { loaded, total ->
+                            amazonManager.loadPlaylist(playlist, likedSongsName = getString(Res.string.liked_songs)) { loaded, total ->
                                 progress =
                                     DesktopSpotifyProgress(
                                         status = playlist.name,

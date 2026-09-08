@@ -11,6 +11,7 @@ import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.favorites
+import com.metrolist.shared.generated.resources.imported_playlist
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
@@ -68,7 +69,7 @@ class PlaylistImportManager(
             val playlistId = parsePlaylistId(input) ?: error("Enter a valid YouTube or YouTube Music playlist URL")
             val sections = repository.getPlaylist(playlistId, applyContentFilters = false)
             val items = sections.values.flatten()
-            val title = items.filterIsInstance<PlaylistItem>().firstOrNull()?.title ?: "Imported playlist"
+            val title = items.filterIsInstance<PlaylistItem>().firstOrNull()?.title ?: getString(Res.string.imported_playlist)
             val songs = items.filterIsInstance<SongItem>().distinctBy { it.id }
             check(songs.isNotEmpty()) { "The playlist has no importable songs" }
             Result.success(title to songs.take(MAX_PLAYLIST_TRACKS))

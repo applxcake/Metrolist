@@ -1451,7 +1451,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         try {
                             val deezerManager = DeezerImportManager()
                             deezerManager.authenticate(arl)
-                            val playlists = deezerManager.loadPlaylists()
+                            val playlists = deezerManager.loadPlaylists(likedSongsName = resources.getString(R.string.liked_songs))
                             val allTracks = mutableListOf<PlaylistImportManager.CsvTrack>()
                             for (playlist in playlists.filter { it.id != "liked" }) {
                                 val data = deezerManager.loadPlaylist(playlist)
@@ -1590,7 +1590,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         try {
                             val tidalManager = TidalImportManager()
                             tidalManager.authenticate(sid, uid)
-                            val playlists = tidalManager.loadPlaylists()
+                            val playlists = tidalManager.loadPlaylists(likedSongsName = resources.getString(R.string.liked_songs))
                             val allTracks = mutableListOf<PlaylistImportManager.CsvTrack>()
                             for (playlist in playlists.filter { it.id != "favorites" }) {
                                 val data = tidalManager.loadPlaylist(playlist)
@@ -1729,7 +1729,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         try {
                             val amazonManager = AmazonMusicImportManager()
                             amazonManager.authenticate(cookies)
-                            val playlists = amazonManager.loadPlaylists()
+                            val playlists = amazonManager.loadPlaylists(likedSongsName = resources.getString(R.string.liked_songs))
                             val allTracks = mutableListOf<PlaylistImportManager.CsvTrack>()
                             for (playlist in playlists.filter { it.id != "liked" }) {
                                 val data = amazonManager.loadPlaylist(playlist)

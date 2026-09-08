@@ -20,7 +20,7 @@
     <string name="account">Compte</string>
     <string name="quick_picks">Sélection Rapide</string>
     <string name="forgotten_favorites">Favoris oubliés</string>
-    <string name="keep_listening">Continuez d\'écouter</string>
+    <string name="keep_listening">Continuez d\u2019écouter</string>
     <string name="jump_back_in">Revenez dedans</string>
     <string name="made_for_you">Fait pour vous</string>
     <string name="your_youtube_library">Votre bibliothèque YouTube Music</string>
@@ -29,7 +29,7 @@
     <string name="podcasts_for_you">Des podcasts pour vous</string>
     <string name="recap">Résumer</string>
     <string name="home_unavailable">Accueil indisponible</string>
-    <string name="today">Aujourd\'hui</string>
+    <string name="today">Aujourd\u2019hui</string>
     <string name="yesterday">Hier</string>
     <string name="this_week">Cette semaine</string>
     <string name="last_week">La semaine dernière</string>
@@ -55,7 +55,7 @@
     <string name="play">Lecture</string>
     <string name="pause">Pause</string>
     <string name="play_next">Suivant</string>
-    <string name="add_to_queue">Ajouter à la file d\'attente</string>
+    <string name="add_to_queue">Ajouter à la file d\u2019attente</string>
     <string name="remove_from_library">Supprimer de la bibliothèque</string>
     <string name="action_download">Télécharger</string>
     <string name="download_notification_title">Téléchargement de chansons</string>
@@ -79,7 +79,7 @@
     <string name="refetch">Récupérer</string>
     <string name="share">Partager</string>
     <string name="delete">Effacer</string>
-    <string name="remove_from_queue">Retirer de la file d\'attente</string>
+    <string name="remove_from_queue">Retirer de la file d\u2019attente</string>
     <string name="search_online">Rechercher en ligne</string>
     <string name="sort_by_create_date">Date d’ajout</string>
     <string name="sort_by_name">Nom</string>
@@ -172,15 +172,15 @@
     <string name="audio_quality_auto">Automatique</string>
     <string name="audio_quality_high">Élevée</string>
     <string name="audio_quality_low">Faible</string>
-    <string name="queue">File d\'attente</string>
+    <string name="queue">File d\u2019attente</string>
     <string name="persistent_queue">File d’attente persistante</string>
-    <string name="persistent_queue_desc">Restaurer la file d\'attente lorsque l\'application est relancée</string>
+    <string name="persistent_queue_desc">Restaurer la file d\u2019attente lorsque l\u2019application est relancée</string>
     <string name="auto_load_more">Charger automatiquement plus de titres</string>
     <string name="auto_load_more_desc">Ajoutez automatiquement des chansons similaires à la radio et mixez les files d’attente lorsqu’elles approchent de la fin</string>
     <string name="skip_silence">Ignorer le silence</string>
     <string name="audio_normalization">Normalisation audio</string>
     <string name="auto_skip_next_on_error">Aller au titre suivant si une erreur apparaît</string>
-    <string name="auto_skip_next_on_error_desc">Permet d\'assurer une lecture continue</string>
+    <string name="auto_skip_next_on_error_desc">Permet d\u2019assurer une lecture continue</string>
     <string name="stop_music_on_task_clear">Arrêter la musique en fermant la page</string>
     <string name="storage">Stockage</string>
     <string name="music_video_quality">Qualité du vidéoclip</string>
@@ -200,7 +200,7 @@
     <string name="clear_all_downloads">Effacer tous les téléchargements</string>
     <string name="clear_all_downloads_dialog">Êtes-vous sûr de vouloir supprimer tous les fichiers audio téléchargés ?</string>
     <string name="max_image_cache_size">Taille maximale du cache d’images</string>
-    <string name="clear_image_cache">Effacer le cache d\'images</string>
+    <string name="clear_image_cache">Effacer le cache d\u2019images</string>
     <string name="max_song_cache_size">Taille maximale du cache des titres</string>
     <string name="clear_song_cache">Effacer le cache des titres</string>
     <string name="song_cache_location">Emplacement du cache de la chanson</string>
@@ -229,8 +229,8 @@
     <string name="queue_youtube_history_when_offline">Mettre l’historique YouTube en file d’attente hors ligne</string>
     <string name="queue_youtube_history_when_offline_desc">Lorsqu’elles sont activées, les chansons éligibles à la synchronisation de l’historique sont réessayées une fois que vous êtes de nouveau en ligne. Suspendez l’historique d’écoute et la durée de l’historique s’applique toujours.</string>
     <string name="search_history">Historique de recherche</string>
-    <string name="pause_search_history">Suspendre l\'historique de recherche</string>
-    <string name="clear_search_history">Effacer l\'historique de recherche</string>
+    <string name="pause_search_history">Suspendre l\u2019historique de recherche</string>
+    <string name="clear_search_history">Effacer l\u2019historique de recherche</string>
     <string name="settings_clear_search_history_description">Supprimez les requêtes de recherche enregistrées de cet appareil et de YouTube.</string>
     <string name="settings_clear_search_history_confirm_message">Cela supprime toutes les requêtes de recherche enregistrées. Cette action ne peut pas être annulée.</string>
     <string name="settings_show_secret">Afficher le secret</string>
@@ -255,7 +255,7 @@
     <string name="dismiss">Abandonner</string>
     <string name="preview">Prévisualisation</string>
     <string name="about">À propos</string>
-    <string name="app_version">Version de l\'application</string>
+    <string name="app_version">Version de l\u2019application</string>
     <string name="credits_lead_developer">Développeur principal</string>
     <string name="credits_android_lead">Développeur principal Android</string>
     <string name="credits_desktop_lead">Développeur principal de bureau</string>

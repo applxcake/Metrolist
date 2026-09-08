@@ -373,7 +373,7 @@
     <string name="app_font_applied">Usando %1$s</string>
     <string name="app_font_invalid">No se pudo usar esa fuente. Elija un archivo TTF u OTF válido de menos de 20 MB.</string>
     <string name="app_font_downloads">Descargas rápidas de fuentes</string>
-    <string name="app_font_checking">Comprobando la fuente instalada...</string>
+    <string name="app_font_checking">Comprobando la fuente instalada…</string>
     <string name="app_font_reset">Restablecer fuente</string>
     <string name="app_font_reset_description">Utilice la fuente del sistema y elimine la fuente importada</string>
     <string name="app_font_downloading">Descargando %1$s…</string>
@@ -660,14 +660,14 @@
     <string name="equalizer_not_found">Aplicación de ecualizador no encontrada</string>
     <string name="queue_current_playing">Pista actual, reproduciéndose</string>
     <string name="queue_current_paused">Pista actual, pausada</string>
-    <string name="lyrics_providers_loading">Buscando proveedores de letras...</string>
+    <string name="lyrics_providers_loading">Buscando proveedores de letras…</string>
     <string name="use_rounded_rect_play_button">Utilice el botón de reproducción de rectángulo redondeado</string>
     <string name="artwork">Obra de arte</string>
     <string name="apple_music_artwork_title">Ilustraciones de música de Apple</string>
     <string name="apple_music_artwork_description">Utilice el arte de alta resolución de Apple Music como fuente principal. Vuelve a la ilustración predeterminada cuando no se encuentra una coincidencia.</string>
     <string name="updates_title">Actualización de la aplicación</string>
     <string name="updates_check">Buscar actualizaciones</string>
-    <string name="updates_checking">Buscando actualizaciones...</string>
+    <string name="updates_checking">Buscando actualizaciones…</string>
     <string name="updates_no_updates">Tu Metrolist está al día</string>
     <string name="updates_error">No se pudieron buscar actualizaciones</string>
     <string name="updates_status_current">Actualizado a Metrolist %1$s</string>
@@ -1083,7 +1083,7 @@
     <string name="song_details">Detalles de la canción</string>
     <string name="play_music_video">Reproducir vídeo musical</string>
     <string name="play_original_track">Reproducir pista original</string>
-    <string name="music_video_looking_up">Buscando vídeo musical...</string>
+    <string name="music_video_looking_up">Buscando vídeo musical…</string>
     <string name="song_liked">Te gustó esta canción</string>
     <string name="song_missing_youtube_playlist_identifier">A esta canción le falta su identificador de lista de reproducción de YouTube</string>
     <string name="song_radio_title">radio %1$s</string>
@@ -1289,7 +1289,7 @@
     <string name="token_login_sensitive_warning">Este token puede otorgar acceso a su cuenta de YouTube. Mantenlo en privado. Las capturas de pantalla se bloquean mientras el token está visible.</string>
     <string name="token_adv_login_description">Úselo solo si el inicio de sesión estándar de YouTube no funciona. Pegue un token de InnerTube completo para iniciar sesión o reemplazar el token guardado en este dispositivo.</string>
     <string name="token_login_token_label">Token de inicio de sesión</string>
-    <string name="token_login_token_placeholder">Pega tu token completo aquí...</string>
+    <string name="token_login_token_placeholder">Pega tu token completo aquí…</string>
     <string name="token_login_error_parsed_missing_auth">A la cookie analizada le falta SAPISID/APISID. Comprueba tu ficha.</string>
     <string name="token_login_error_empty_cookie">La cookie no puede estar vacía</string>
     <string name="token_login_error_missing_auth_cookie">A la cookie le faltan los campos de autenticación SAPISID/APISID. Asegúrate de haber copiado la cookie completa.</string>
@@ -1349,7 +1349,7 @@
     <string name="update_available_title">Actualización disponible</string>
     <string name="cast">Elenco</string>
     <string name="cast_to_device">Transmitir a un dispositivo</string>
-    <string name="searching_for_cast_devices">Buscando dispositivos...</string>
+    <string name="searching_for_cast_devices">Buscando dispositivos…</string>
     <string name="no_cast_devices_found">No se encontraron dispositivos FCast, Google Cast o DLNA</string>
     <string name="connected_to_cast_device">Conectado a %1$s</string>
     <string name="disconnect_cast">Desconectar</string>
@@ -1701,7 +1701,7 @@
     <string name="menu_miniplayer">Minireproductor</string>
     <string name="menu_keyboard_shortcuts">Atajos de teclado</string>
     <string name="menu_application_logs">Registros de aplicaciones</string>
-    <string name="menu_report_issue">Informar un problema...</string>
+    <string name="menu_report_issue">Informar un problema…</string>
     <string name="menu_about_metrolist">Acerca de Metrolista</string>
     <string name="menu_song">Canción</string>
     <string name="menu_stop">Detener</string>
@@ -1730,7 +1730,7 @@
     <string name="menu_stats">Estadísticas</string>
     <string name="sleep_timer_end_of_song">Fin de la canción actual</string>
     <string name="fade_out_audio">Desaparecer audio</string>
-    <string name="loading_details">Cargando detalles...</string>
+    <string name="loading_details">Cargando detalles…</string>
     <string name="sign_in_to_add_playlists">Inicia sesión para agregar a listas de reproducción</string>
     <string name="sign_in">Iniciar sesión</string>
     <string name="stats_for_nerds">Estadísticas para nerds</string>
@@ -1738,7 +1738,7 @@
     <string name="copy_url_at_current_time">Copiar URL en el momento actual</string>
     <string name="offset_ms">%1$d ms</string>
     <string name="positive_values_delay_lyrics">Los valores positivos retrasan las letras</string>
-    <string name="loading_provider_results">Cargando resultados del proveedor...</string>
+    <string name="loading_provider_results">Cargando resultados del proveedor…</string>
     <string name="retry_cleanup">Reintentar la limpieza</string>
     <string name="windows_login_helper">Ayudante de inicio de sesión de Windows</string>
     <string name="start_login_process">Iniciar proceso de inicio de sesión</string>
@@ -1890,12 +1890,12 @@
     <string name="move_x_down">Mover %1$s hacia abajo</string>
     <string name="drag_to_reorder_x">Arrastre para reordenar %1$s</string>
     <string name="refresh_home">Actualizar inicio</string>
-    <string name="search_ellipsis">Buscar...</string>
+    <string name="search_ellipsis">Buscar…</string>
     <string name="close_fullscreen_player">Cerrar reproductor de pantalla completa</string>
     <string name="close_queue">Cerrar cola</string>
     <string name="no_recommendations">Sin recomendaciones</string>
     <string name="close_search">Cerrar búsqueda</string>
-    <string name="search_for_music">Buscar música...</string>
+    <string name="search_for_music">Buscar música…</string>
     <string name="close_video_fullscreen">Cerrar vídeo en pantalla completa</string>
     <string name="thumbnail">Uña del pulgar</string>
     <string name="miniplayer">Minijugador</string>
@@ -1907,7 +1907,7 @@
     <string name="keyboard_shortcuts_sheet">Hoja de atajos de teclado</string>
     <string name="keyboard_shortcuts">Atajos de teclado</string>
     <string name="press_x_or_esc_to_dismiss">Presione %1$s ` o Esc para descartar</string>
-    <string name="search_shortcuts">Buscar atajos...</string>
+    <string name="search_shortcuts">Buscar atajos…</string>
     <string name="no_shortcuts_matching">No hay atajos que coincidan con \"%1$s\"</string>
     <string name="or">o</string>
     <string name="no_lyrics_for_this_track">No hay letras para esta pista.</string>
@@ -1945,7 +1945,7 @@
     <string name="download_all">Descargar todo</string>
     <string name="download_episodes">Descargar episodios</string>
     <string name="download_playlist">Descargar lista de reproducción</string>
-    <string name="downloading_percent">Descargando... %1$d%%</string>
+    <string name="downloading_percent">Descargando… %1$d%%</string>
     <string name="follow_agent_positioning_hints">Siga las sugerencias de posicionamiento del agente</string>
     <string name="hide_lyrics">Ocultar letras</string>
     <string name="hide_queue">Ocultar cola</string>
@@ -2022,7 +2022,7 @@
     <string name="choose_server_or_add_custom">Elija un servidor público o agregue un punto final WebSocket personalizado.</string>
     <string name="discord_rich_presence_title">Presencia rica en discordia</string>
     <string name="discord_connected">Conectado</string>
-    <string name="discord_authorizing">Autorizando...</string>
+    <string name="discord_authorizing">Autorizando…</string>
     <string name="discord_disconnected">Desconectado</string>
     <string name="discord_not_logged_in">No iniciado sesión</string>
     <string name="discord_logged_in">Iniciado sesión</string>
@@ -2159,7 +2159,7 @@
     <string name="discord_sign_in_unavailable">El inicio de sesión en Discord no está disponible</string>
     <string name="sign_in_youtube_music">Iniciar sesión - YouTube Música</string>
     <string name="webview_cleanup_failed">No se pudo eliminar el perfil de inicio de sesión de WebView.</string>
-    <string name="clearing_signin_session">Borrando la sesión de inicio de sesión incompleta...</string>
+    <string name="clearing_signin_session">Borrando la sesión de inicio de sesión incompleta…</string>
     <string name="signin_cleanup_failed">Error al limpiar la sesión de inicio de sesión.</string>
     <string name="channel_switch_unavailable">Cambio de canal no disponible</string>
     <string name="youtube_signin_unavailable">El inicio de sesión en YouTube no está disponible</string>

@@ -1,8 +1,12 @@
 package com.metrolist.shared.playlistimport
 
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.import_default_imported_playlist_title
+import com.metrolist.shared.generated.resources.import_source_text_file
 import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.CancellationException
+import org.jetbrains.compose.resources.getString
 
 enum class ImportErrorKey {
     EmptyInput,
@@ -155,7 +159,7 @@ object UnifiedPlaylistImporter {
         }
     }
 
-    private fun fallbackTextImport(
+    private suspend fun fallbackTextImport(
         text: String,
         source: ImportSourceType,
     ): Result<ImportedPlaylistData> {
@@ -165,9 +169,9 @@ object UnifiedPlaylistImporter {
         }
         return Result.success(
             ImportedPlaylistData(
-                title = "Imported Playlist",
+                title = getString(Res.string.import_default_imported_playlist_title),
                 tracks = tracks,
-                source = if (source != ImportSourceType.UNKNOWN) source.displayName else "Text / File",
+                source = if (source != ImportSourceType.UNKNOWN) source.displayName else getString(Res.string.import_source_text_file),
             ),
         )
     }
