@@ -133,6 +133,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             applicationIdSuffix = ".kmp"
+            manifestPlaceholders["appLabel"] = "Metrolist KMP"
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -142,6 +143,7 @@ android {
         debug {
             // required for debugging, DO NOT CHANGE
             applicationIdSuffix = ".debug"
+            manifestPlaceholders["appLabel"] = "Metrolist KMP Debug"
         }
     }
 

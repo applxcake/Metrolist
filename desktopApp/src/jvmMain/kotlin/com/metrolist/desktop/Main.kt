@@ -841,7 +841,7 @@ fun main() {
             onCloseRequest = {
                 shutdownApp { exitProcess(0) }
             },
-            title = "Metrolist",
+            title = if (BuildConfig.DEBUG) "Metrolist Debug" else "Metrolist",
             state = windowState,
             undecorated = isLinux && !useSystemWindowFrame,
             transparent = false,

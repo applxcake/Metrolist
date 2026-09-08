@@ -1,6 +1,7 @@
 package com.metrolist.shared.ui.navigation
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -25,10 +26,14 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationItemIconPosition
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarArrangement
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRail
@@ -112,6 +117,11 @@ val NavigationSuiteType.isNavigationBar: Boolean
         (this == NavigationSuiteType.ShortNavigationBarCompact) ||
             (this == NavigationSuiteType.ShortNavigationBarMedium) ||
             (this == NavigationSuiteType.NavigationBar)
+
+val NavigationSuiteType.isShortNavigationBar: Boolean
+    get() =
+        (this == NavigationSuiteType.ShortNavigationBarCompact) ||
+            (this == NavigationSuiteType.ShortNavigationBarMedium)
 
 @Composable
 fun currentAdaptiveLayout(formFactor: AdaptiveFormFactor): AdaptiveLayout {
@@ -301,6 +311,18 @@ fun <T> AdaptiveNavigationScaffold(
             modifier = modifier,
             content = content,
         )
+    } else if (navigationSuiteType.isShortNavigationBar) {
+        SlimNavigationBar(
+            items = visibleItems,
+            selectedKey = selectedKey,
+            onSelect = onSelect,
+            navigationVisible = navigationVisible,
+            containerColor = containerColor,
+            itemModifier = itemModifier,
+            navigationSuiteType = navigationSuiteType,
+            modifier = modifier,
+            content = content,
+        )
     } else {
         NavigationSuiteScaffold(
             navigationItems = navigationItems,
@@ -448,6 +470,86 @@ private fun <T> DesktopWideNavigationScaffold(
             }
         }
         content()
+    }
+}
+
+@Composable
+private fun <T> SlimNavigationBar(
+    items: List<AdaptiveNavigationItem<T>>,
+    selectedKey: T?,
+    onSelect: (T) -> Unit,
+    navigationVisible: Boolean,
+    containerColor: Color,
+    itemModifier: @Composable (T) -> Modifier,
+    navigationSuiteType: NavigationSuiteType,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Box(modifier = modifier) {
+        content()
+        AnimatedVisibility(
+            visible = navigationVisible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            SlimNavigationBarContent(
+                items = items,
+                selectedKey = selectedKey,
+                onSelect = onSelect,
+                containerColor = containerColor,
+                itemModifier = itemModifier,
+                isCompact = navigationSuiteType == NavigationSuiteType.ShortNavigationBarCompact,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun <T> SlimNavigationBarContent(
+    items: List<AdaptiveNavigationItem<T>>,
+    selectedKey: T?,
+    onSelect: (T) -> Unit,
+    containerColor: Color,
+    itemModifier: @Composable (T) -> Modifier,
+    isCompact: Boolean,
+) {
+    ShortNavigationBar(
+        containerColor = containerColor,
+        arrangement =
+            if (isCompact) {
+                ShortNavigationBarArrangement.EqualWeight
+            } else {
+                ShortNavigationBarArrangement.Centered
+            },
+    ) {
+        items.forEach { item ->
+            val selected = item.key == selectedKey
+            ShortNavigationBarItem(
+                selected = selected,
+                onClick = { onSelect(item.key) },
+                icon = {
+                    Icon(
+                        imageVector = if (selected) item.selectedIcon else item.icon,
+                        contentDescription = item.label,
+                    )
+                },
+                label =
+                    if (selected) {
+                        { Text(item.label) }
+                    } else {
+                        null
+                    },
+                iconPosition =
+                    if (isCompact) {
+                        NavigationItemIconPosition.Top
+                    } else {
+                        NavigationItemIconPosition.Start
+                    },
+                modifier = itemModifier(item.key),
+            )
+        }
     }
 }
 
