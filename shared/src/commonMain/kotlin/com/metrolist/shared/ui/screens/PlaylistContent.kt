@@ -248,25 +248,21 @@ fun PlaylistContent(
                                     contentPadding = PaddingValues(bottom = 32.dp),
                                 ) {
                                     itemsIndexed(displayedSongs, key = { index, song -> playlistSongKey(song, index) }) { index, song ->
-                                        trackContainer(song, false) {
-                                            GroupedListItem(index = index, count = displayedSongs.size) {
-                                                PlaylistSongItem(
-                                                    song = song,
-                                                    index = index,
-                                                    key = playlistSongKey(song, index),
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    currentSongId = currentSongId,
-                                                    isPlaying = isPlaying,
-                                                    onClick = { onTrackClick(song, index) },
-                                                    onShowMenu = { onTrackMenuClick(song) },
-                                                    onLongClick = onTrackLongClick?.let { { it(song) } },
-                                                    onArtistClick = onArtistClick,
-                                                    trailingContent = trackTrailingContent?.let { { it(song, index) } },
-                                                    reorderableState = reorderableState.takeIf { reorderMode },
-                                                    onReorderDragStarted = onReorderDragStarted,
-                                                )
-                                            }
-                                        }
+                                        PlaylistSongItemRow(
+                                            song = song,
+                                            index = index,
+                                            count = displayedSongs.size,
+                                            currentSongId = currentSongId,
+                                            isPlaying = isPlaying,
+                                            onTrackClick = onTrackClick,
+                                            onTrackMenuClick = onTrackMenuClick,
+                                            onTrackLongClick = onTrackLongClick,
+                                            onArtistClick = onArtistClick,
+                                            trackContainer = trackContainer,
+                                            trackTrailingContent = trackTrailingContent,
+                                            reorderableState = reorderableState.takeIf { reorderMode },
+                                            onReorderDragStarted = onReorderDragStarted,
+                                        )
                                     }
 
                                     if (effectiveSuggestions.isNotEmpty()) {
@@ -283,19 +279,18 @@ fun PlaylistContent(
                                             effectiveSuggestions,
                                             key = { index, song -> "suggestion_${song.id}_$index" },
                                         ) { index, song ->
-                                            trackContainer(song, true) {
-                                                GroupedListItem(index = index, count = effectiveSuggestions.size) {
-                                                    SongListItem(
-                                                        song = song,
-                                                        index = null,
-                                                        isCurrent = song.id == currentSongId,
-                                                        isPlaying = isPlaying,
-                                                        onClick = { onTrackClick(song, displayedSongs.size + index) },
-                                                        onShowMenu = { onTrackMenuClick(song) },
-                                                        onArtistClick = onArtistClick,
-                                                    )
-                                                }
-                                            }
+                                            PlaylistSuggestionItemRow(
+                                                song = song,
+                                                index = index,
+                                                count = effectiveSuggestions.size,
+                                                offset = displayedSongs.size,
+                                                currentSongId = currentSongId,
+                                                isPlaying = isPlaying,
+                                                onTrackClick = onTrackClick,
+                                                onTrackMenuClick = onTrackMenuClick,
+                                                onArtistClick = onArtistClick,
+                                                trackContainer = trackContainer,
+                                            )
                                         }
                                     }
                                 }
@@ -419,29 +414,22 @@ fun PlaylistContent(
 
                     if (displayedSongs.isNotEmpty()) {
                         itemsIndexed(displayedSongs, key = { index, song -> playlistSongKey(song, index) }) { index, song ->
-                            trackContainer(song, false) {
-                                GroupedListItem(
-                                    index = index,
-                                    count = displayedSongs.size,
-                                    modifier = itemModifier.padding(horizontal = if (isMedium) 0.dp else 16.dp),
-                                ) {
-                                    PlaylistSongItem(
-                                        song = song,
-                                        index = index,
-                                        key = playlistSongKey(song, index),
-                                        modifier = Modifier.fillMaxWidth(),
-                                        currentSongId = currentSongId,
-                                        isPlaying = isPlaying,
-                                        onClick = { onTrackClick(song, index) },
-                                        onShowMenu = { onTrackMenuClick(song) },
-                                        onLongClick = onTrackLongClick?.let { { it(song) } },
-                                        onArtistClick = onArtistClick,
-                                        trailingContent = trackTrailingContent?.let { { it(song, index) } },
-                                        reorderableState = reorderableState.takeIf { reorderMode },
-                                        onReorderDragStarted = onReorderDragStarted,
-                                    )
-                                }
-                            }
+                            PlaylistSongItemRow(
+                                song = song,
+                                index = index,
+                                count = displayedSongs.size,
+                                modifier = itemModifier.padding(horizontal = if (isMedium) 0.dp else 16.dp),
+                                currentSongId = currentSongId,
+                                isPlaying = isPlaying,
+                                onTrackClick = onTrackClick,
+                                onTrackMenuClick = onTrackMenuClick,
+                                onTrackLongClick = onTrackLongClick,
+                                onArtistClick = onArtistClick,
+                                trackContainer = trackContainer,
+                                trackTrailingContent = trackTrailingContent,
+                                reorderableState = reorderableState.takeIf { reorderMode },
+                                onReorderDragStarted = onReorderDragStarted,
+                            )
                         }
                     }
 
@@ -458,23 +446,19 @@ fun PlaylistContent(
                         }
 
                         itemsIndexed(effectiveSuggestions, key = { index, song -> "suggestion_${song.id}_$index" }) { index, song ->
-                            trackContainer(song, true) {
-                                GroupedListItem(
-                                    index = index,
-                                    count = effectiveSuggestions.size,
-                                    modifier = itemModifier.padding(horizontal = if (isMedium) 0.dp else 16.dp),
-                                ) {
-                                    SongListItem(
-                                        song = song,
-                                        index = null,
-                                        isCurrent = song.id == currentSongId,
-                                        isPlaying = isPlaying,
-                                        onClick = { onTrackClick(song, displayedSongs.size + index) },
-                                        onShowMenu = { onTrackMenuClick(song) },
-                                        onArtistClick = onArtistClick,
-                                    )
-                                }
-                            }
+                            PlaylistSuggestionItemRow(
+                                song = song,
+                                index = index,
+                                count = effectiveSuggestions.size,
+                                offset = displayedSongs.size,
+                                modifier = itemModifier.padding(horizontal = if (isMedium) 0.dp else 16.dp),
+                                currentSongId = currentSongId,
+                                isPlaying = isPlaying,
+                                onTrackClick = onTrackClick,
+                                onTrackMenuClick = onTrackMenuClick,
+                                onArtistClick = onArtistClick,
+                                trackContainer = trackContainer,
+                            )
                         }
                     }
 
@@ -558,3 +542,70 @@ private fun playlistSongKey(
     song: SongItem,
     index: Int,
 ): String = "playlist_song:${song.playlistLazyItemKey(index)}"
+
+@Composable
+private fun LazyItemScope.PlaylistSongItemRow(
+    song: SongItem,
+    index: Int,
+    count: Int,
+    modifier: Modifier = Modifier,
+    currentSongId: String?,
+    isPlaying: Boolean,
+    onTrackClick: (SongItem, Int) -> Unit,
+    onTrackMenuClick: (SongItem) -> Unit,
+    onTrackLongClick: ((SongItem) -> Unit)?,
+    onArtistClick: (String) -> Unit,
+    trackContainer: @Composable (SongItem, Boolean, @Composable () -> Unit) -> Unit,
+    trackTrailingContent: (@Composable (SongItem, Int) -> Unit)?,
+    reorderableState: ReorderableLazyListState?,
+    onReorderDragStarted: () -> Unit,
+) {
+    trackContainer(song, false) {
+        GroupedListItem(index = index, count = count, modifier = modifier) {
+            PlaylistSongItem(
+                song = song,
+                index = index,
+                key = playlistSongKey(song, index),
+                modifier = Modifier.fillMaxWidth(),
+                currentSongId = currentSongId,
+                isPlaying = isPlaying,
+                onClick = { onTrackClick(song, index) },
+                onShowMenu = { onTrackMenuClick(song) },
+                onLongClick = onTrackLongClick?.let { { it(song) } },
+                onArtistClick = onArtistClick,
+                trailingContent = trackTrailingContent?.let { { it(song, index) } },
+                reorderableState = reorderableState,
+                onReorderDragStarted = onReorderDragStarted,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LazyItemScope.PlaylistSuggestionItemRow(
+    song: SongItem,
+    index: Int,
+    count: Int,
+    offset: Int,
+    modifier: Modifier = Modifier,
+    currentSongId: String?,
+    isPlaying: Boolean,
+    onTrackClick: (SongItem, Int) -> Unit,
+    onTrackMenuClick: (SongItem) -> Unit,
+    onArtistClick: (String) -> Unit,
+    trackContainer: @Composable (SongItem, Boolean, @Composable () -> Unit) -> Unit,
+) {
+    trackContainer(song, true) {
+        GroupedListItem(index = index, count = count, modifier = modifier) {
+            SongListItem(
+                song = song,
+                index = null,
+                isCurrent = song.id == currentSongId,
+                isPlaying = isPlaying,
+                onClick = { onTrackClick(song, offset + index) },
+                onShowMenu = { onTrackMenuClick(song) },
+                onArtistClick = onArtistClick,
+            )
+        }
+    }
+}
