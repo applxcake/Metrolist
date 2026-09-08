@@ -23,7 +23,7 @@ class LiveHttpRangeInputStreamTest {
                 .addInterceptor { chain ->
                     requestCount++
                     if (requestCount == 1) throw IOException("transient startup failure")
-                    response(chain, ByteArray(8) { it.toByte() })
+                    response(chain, ByteArray(8) { it.toByte() }, contentRange = "bytes 0-7/8")
                 }.build()
         try {
             HttpRangeInputStream(
@@ -117,7 +117,7 @@ class LiveHttpRangeInputStreamTest {
         }
 
         assertEquals(
-            listOf("bytes=0-7", "bytes=16-23"),
+            listOf("bytes=0-7", "bytes=18-25"),
             observedRanges,
         )
     }

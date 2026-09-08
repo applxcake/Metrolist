@@ -9,7 +9,12 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import java.util.Collections
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -116,7 +121,7 @@ class DesktopTokenProviderTest {
     }
 
     @Test
-    fun managedProviderAdvertisesPageAttestationOnlyWhileRuntimeIsReady() {
+    fun managedProviderAdvertisesPageAttestationWhenRuntimeIsAvailable() {
         val runtime = FakeDesktopPoTokenRuntime(available = false)
         val provider = DesktopTokenProvider(runtime)
 
@@ -130,6 +135,59 @@ class DesktopTokenProviderTest {
         )
         assertTrue(provider.capabilities.usesWebView)
     }
+
+    @Test
+    fun cancellingATrackDoesNotDiscardBootstrapButClosingProviderDoes() =
+        runBlocking {
+            val started = CompletableDeferred<Unit>()
+            val cancelled = CompletableDeferred<Unit>()
+            val client = HttpClient(MockEngine { respond("unavailable", HttpStatusCode.ServiceUnavailable) })
+            val provider =
+                DesktopTokenProvider(
+                    client = client,
+                    providerUrl = null,
+                    startManagedServer = {
+                        started.complete(Unit)
+                        try {
+                            awaitCancellation()
+                        } finally {
+                            cancelled.complete(Unit)
+                        }
+                    },
+                )
+            try {
+                val request = launch { provider.getPoToken("video", "visitor", null) }
+                withTimeout(2_000) { started.await() }
+                request.cancelAndJoin()
+                assertFalse(cancelled.isCompleted)
+                withTimeout(2_000) { provider.close() }
+                assertTrue(cancelled.isCompleted)
+            } finally {
+                provider.close()
+                client.close()
+            }
+        }
+
+    @Test
+    fun prewarmDoesNotStartSidecarWhenPageRuntimeIsAvailable() =
+        runBlocking {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        error("Lazy page runtime must not start the sidecar")
+                    },
+                )
+            val provider = DesktopTokenProvider(client, pageBoundRuntime = FakeDesktopPoTokenRuntime(available = true))
+            try {
+                provider.prewarm(null)
+                assertEquals(0, requests)
+            } finally {
+                provider.close()
+                client.close()
+            }
+        }
 
     @Test
     fun attestationInvalidationResetsMountedRuntime() =

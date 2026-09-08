@@ -5,44 +5,50 @@ import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.playback.PlaybackBandwidthMeter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
-private const val STARTUP_PROBE_CHUNK_SIZE = 2_097_152
+private const val STARTUP_PROBE_CHUNK_SIZE = 65_536
 private const val DEFAULT_CHUNK_SIZE = 4_194_304
 private const val DEFAULT_STARTUP_REQUEST_TIMEOUT_MS = 15_000L
 private const val DEFAULT_REQUEST_TIMEOUT_MS = 20_000L
 private const val DEFAULT_ESTIMATED_MEDIA_SIZE = 100_000_000L
 private const val MAX_CONCURRENT_CHUNK_REQUESTS = 3
+private const val MAX_CACHED_CHUNKS = 4
 
 private val directMediaHttpClient =
     OkHttpClient
         .Builder()
         .followRedirects(false)
         .followSslRedirects(false)
+        .addInterceptor(DirectMediaRedirectInterceptor)
         .retryOnConnectionFailure(true)
         .build()
 
-internal class HttpRangeInputStream(
+class HttpRangeInputStream(
     private val httpClient: OkHttpClient = directMediaHttpClient,
     private val url: String,
     private val requestHeaders: Map<String, String>,
@@ -59,10 +65,11 @@ internal class HttpRangeInputStream(
     private val prefetchScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val chunkSemaphore = Semaphore(MAX_CONCURRENT_CHUNK_REQUESTS)
     private var position = 0L
-    private val chunkCache = LinkedHashMap<Long, ByteArray>(6, 0.75f, true)
+    private val chunkCache = LinkedHashMap<Long, ByteArray>(MAX_CACHED_CHUNKS, 0.75f, true)
     private val inFlightChunks = mutableMapOf<Long, Deferred<ByteArray>>()
     private var activeChunkStart = -1L
     private var activeChunkBytes = byteArrayOf()
+    private var nextDemandChunkSize = minOf(STARTUP_PROBE_CHUNK_SIZE, chunkSize)
     private var prefetchJob: Job? = null
     private val activeCalls = mutableSetOf<Call>()
     private val createdAtMs = System.currentTimeMillis()
@@ -213,8 +220,10 @@ internal class HttpRangeInputStream(
         synchronized(this) {
             this.position = bounded
             if (bounded < activeChunkStart || bounded >= activeChunkStart + activeChunkBytes.size) {
+                prefetchJob?.cancel()
                 activeChunkBytes = byteArrayOf()
                 activeChunkStart = -1L
+                nextDemandChunkSize = minOf(STARTUP_PROBE_CHUNK_SIZE, chunkSize)
             }
         }
         return bounded
@@ -240,71 +249,83 @@ internal class HttpRangeInputStream(
     override fun close() {
         closed = true
         prefetchScope.cancel()
-        val calls = synchronized(activeCalls) { activeCalls.toList() }
-        calls.forEach(Call::cancel)
+        synchronized(activeCalls) { activeCalls.toList() }.forEach(Call::cancel)
         synchronized(inFlightChunks) {
-            inFlightChunks.values.forEach { it.cancel() }
+            inFlightChunks.values.toList().forEach { it.cancel() }
             inFlightChunks.clear()
         }
         synchronized(this) {
-            chunkCache.clear()
+            synchronized(chunkCache) { chunkCache.clear() }
             prefetchJob?.cancel()
             activeChunkBytes = byteArrayOf()
             activeChunkStart = -1L
         }
     }
 
-    private fun chunkStartForPosition(pos: Long): Long {
-        val firstChunkSize = chunkSizeForPosition(0L).toLong()
-        if (pos < firstChunkSize) return 0L
-        val relPos = pos - firstChunkSize
-        return firstChunkSize + (relPos / chunkSize) * chunkSize
-    }
-
-    private fun chunkSizeForPosition(pos: Long): Int {
-        val initialSize = minOf(STARTUP_PROBE_CHUNK_SIZE, chunkSize)
-        if (pos < initialSize) return initialSize
-        return chunkSize
-    }
-
     private suspend fun getOrDownloadChunk(
         start: Long,
         sizeToFetch: Int,
         acquirePermit: Boolean = true,
-    ): ByteArray {
-        val cached = synchronized(chunkCache) { chunkCache[start] }
-        if (cached != null) return cached
+    ): ByteArray =
+        coroutineScope {
+            val cached = synchronized(chunkCache) { chunkCache[start] }
+            if (cached != null) return@coroutineScope cached
 
-        val deferred =
-            synchronized(inFlightChunks) {
-                inFlightChunks[start] ?: prefetchScope
-                    .async(Dispatchers.IO) {
-                        try {
-                            val downloaded = downloadChunkSuspend(start, sizeToFetch, acquirePermit)
-                            putChunk(start, downloaded)
-                            downloaded
-                        } finally {
+            val candidate =
+                async(Dispatchers.IO, start = CoroutineStart.LAZY) {
+                    downloadChunkSuspend(start, sizeToFetch, acquirePermit).also { putChunk(start, it) }
+                }
+            val deferred =
+                synchronized(inFlightChunks) {
+                    inFlightChunks[start]?.takeUnless { it.isCancelled } ?: candidate.also { pending ->
+                        inFlightChunks[start] = pending
+                        pending.invokeOnCompletion {
                             synchronized(inFlightChunks) {
-                                inFlightChunks.remove(start)
+                                if (inFlightChunks[start] === pending) inFlightChunks.remove(start)
                             }
                         }
-                    }.also { inFlightChunks[start] = it }
+                    }
+                }
+            if (deferred !== candidate) candidate.cancel()
+            deferred.start()
+            try {
+                deferred.await()
+            } catch (cancelled: CancellationException) {
+                if (closed || !coroutineContext.isActive || deferred === candidate) throw cancelled
+                getOrDownloadChunk(start, sizeToFetch, acquirePermit)
             }
-
-        return deferred.await()
-    }
-
-    private fun fetchChunk(requestedPosition: Long): Pair<Long, ByteArray> {
-        val start = chunkStartForPosition(requestedPosition)
-        val effectiveSize = chunkSizeForPosition(requestedPosition)
-
-        // On discontinuous seek, cancel old prefetch immediately
-        if (activeChunkStart >= 0L && (start < activeChunkStart || start > activeChunkStart + chunkSize * 3)) {
-            prefetchJob?.cancel()
         }
 
-        val bytes = runBlocking { getOrDownloadChunk(start, effectiveSize, acquirePermit = false) }
-        return start to bytes
+    private fun cachedChunkAt(position: Long): Pair<Long, ByteArray>? =
+        synchronized(chunkCache) {
+            val start =
+                chunkCache.entries
+                    .firstOrNull { (start, bytes) -> position >= start && position - start < bytes.size }
+                    ?.key
+                    ?: return@synchronized null
+            start to checkNotNull(chunkCache[start])
+        }
+
+    private fun fetchChunk(requestedPosition: Long): Pair<Long, ByteArray> {
+        cachedChunkAt(requestedPosition)?.let { return it }
+
+        val effectiveSize =
+            synchronized(this) {
+                val sequential =
+                    activeChunkStart >= 0L && requestedPosition == activeChunkStart + activeChunkBytes.size
+                if (!sequential) {
+                    prefetchJob?.cancel()
+                    nextDemandChunkSize = minOf(STARTUP_PROBE_CHUNK_SIZE, chunkSize)
+                }
+                nextDemandChunkSize
+            }
+        val bytes = runBlocking { getOrDownloadChunk(requestedPosition, effectiveSize, acquirePermit = false) }
+        synchronized(this) {
+            if (nextDemandChunkSize == effectiveSize) {
+                nextDemandChunkSize = minOf(chunkSize.toLong(), effectiveSize.toLong() * 2L).toInt()
+            }
+        }
+        return requestedPosition to bytes
     }
 
     private fun triggerPrefetchLoop(
@@ -344,16 +365,13 @@ internal class HttpRangeInputStream(
         bytes: ByteArray,
     ) {
         synchronized(chunkCache) {
-            val pastKeys = chunkCache.keys.filter { it < activeChunkStart }
-            if (pastKeys.isNotEmpty() && chunkCache.size >= 12) {
-                val oldestPast = pastKeys.minOrNull()
-                if (oldestPast != null) chunkCache.remove(oldestPast)
-            } else if (chunkCache.size >= 30) {
-                // If forward buffer is massive, evict the farthest chunk from the end, never upcoming chunks
-                val farthestFuture = chunkCache.keys.filter { it > activeChunkStart }.maxOrNull()
-                if (farthestFuture != null) chunkCache.remove(farthestFuture)
-            }
+            if (closed) return
             chunkCache[start] = bytes
+            while (chunkCache.size > MAX_CACHED_CHUNKS) {
+                val iterator = chunkCache.entries.iterator()
+                iterator.next()
+                iterator.remove()
+            }
         }
     }
 
@@ -385,55 +403,75 @@ internal class HttpRangeInputStream(
             try {
                 val bytes =
                     withContext(Dispatchers.IO) {
-                        val request =
-                            Request
-                                .Builder()
-                                .url(url)
-                                .apply {
-                                    requestHeaders.forEach { (name, value) -> header(name, value) }
-                                }.header("Accept", "*/*")
-                                .header("Accept-Encoding", "identity")
-                                .header("Range", "bytes=$start-$end")
-                                .build()
-                        val call = httpClient.newCall(request)
-                        call.timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS)
-                        val cancellationHandle =
-                            coroutineContext.job.invokeOnCompletion { cause ->
-                                if (cause is CancellationException) call.cancel()
-                            }
-                        synchronized(activeCalls) {
-                            check(!closed) { "Direct media stream is closed" }
-                            activeCalls += call
-                        }
+                        if (acquirePermit) chunkSemaphore.acquire()
                         try {
-                            fun performGet(): ByteArray =
-                                call.execute().use { response ->
+                            val request =
+                                Request
+                                    .Builder()
+                                    .url(url)
+                                    .apply {
+                                        requestHeaders.forEach { (name, value) -> header(name, value) }
+                                    }.header("Accept", "*/*")
+                                    .header("Accept-Encoding", "identity")
+                                    .header("Range", "bytes=$start-$end")
+                                    .build()
+                            val call = httpClient.newCall(request)
+                            call.timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS)
+                            synchronized(activeCalls) {
+                                check(!closed) { "Direct media stream is closed" }
+                                activeCalls += call
+                            }
+                            try {
+                                call.executeCancellable { response ->
                                     onResponseStatus(response.code)
                                     if (response.code != 200 && response.code != 206) {
                                         throw HttpMediaStatusException(response.code)
                                     }
-                                    val total =
-                                        response
-                                            .header("Content-Range")
-                                            ?.substringAfterLast('/')
-                                            ?.trim()
-                                            ?.toLongOrNull()
-                                    if (total != null && total > mediaSize) {
-                                        mediaSize = total
+                                    val total: Long?
+                                    val responseSize: Long
+                                    if (response.code == 206) {
+                                        val range =
+                                            response
+                                                .header("Content-Range")
+                                                ?.let { Regex("bytes ([0-9]+)-([0-9]+)/([0-9]+|\\*)").matchEntire(it.trim()) }
+                                                ?.groupValues
+                                                ?: throw IOException("Direct media response has no valid Content-Range")
+                                        val first = range[1].toLongOrNull()
+                                        val last = range[2].toLongOrNull()
+                                        total = range[3].toLongOrNull()
+                                        if (
+                                            first != start || last == null || last < start || last > end ||
+                                            (range[3] != "*" && (total == null || total <= last)) ||
+                                            last != (total?.let { minOf(end, it - 1L) } ?: end)
+                                        ) {
+                                            throw IOException("Direct media response does not match the requested range")
+                                        }
+                                        responseSize = last - start + 1L
+                                    } else {
+                                        if (start != 0L || mediaSize > expected) {
+                                            throw IOException("Direct media server ignored the requested range")
+                                        }
+                                        total = null
+                                        responseSize = mediaSize.takeIf { it > 0L } ?: -1L
                                     }
-                                    response.body.bytes()
+                                    val source = response.body.source()
+                                    if (source.request(expected.toLong() + 1L)) {
+                                        throw IOException("Direct media response exceeds the requested range")
+                                    }
+                                    val bytes = source.buffer.readByteArray()
+                                    if (bytes.isEmpty() || (responseSize >= 0L && bytes.size.toLong() != responseSize)) {
+                                        throw IOException("Direct media response is truncated")
+                                    }
+                                    (total ?: bytes.size.toLong().takeIf { response.code == 200 })?.let { mediaSize = it }
+                                    bytes
                                 }
-
-                            if (acquirePermit) {
-                                chunkSemaphore.withPermit { performGet() }
-                            } else {
-                                performGet()
+                            } finally {
+                                synchronized(activeCalls) {
+                                    activeCalls -= call
+                                }
                             }
                         } finally {
-                            cancellationHandle.dispose()
-                            synchronized(activeCalls) {
-                                activeCalls -= call
-                            }
+                            if (acquirePermit) chunkSemaphore.release()
                         }
                     }
 
@@ -442,14 +480,6 @@ internal class HttpRangeInputStream(
                     PlaybackBandwidthMeter.recordSample(bytes.size.toLong(), fetchDurationMs)
                 }
 
-                val isEof = (mediaSize > 0L && start + bytes.size >= mediaSize) || bytes.isEmpty()
-                if (bytes.isEmpty() && mediaSize <= 0L) {
-                    mediaSize = start
-                } else if (!isEof && bytes.size != expected && mediaSize <= 0L) {
-                    val error = IOException("Direct media range returned ${bytes.size}/$expected bytes")
-                    failure = error
-                    throw error
-                }
                 Logger.d(
                     "HttpRange",
                     "Chunk #$reqNum OK: range=$start-$end size=${bytes.size}" +
@@ -473,16 +503,16 @@ internal class HttpRangeInputStream(
                         e.playbackHttpStatusCode != 403 &&
                         e.playbackHttpStatusCode != 408 &&
                         e.playbackHttpStatusCode != 429
-                if (isFatalClientError) {
-                    failure = e
-                    throw e
-                }
                 val isExpirableStatus =
                     e is HttpMediaStatusException &&
                         e.playbackHttpStatusCode in setOf(401, 403, 404, 410, 416)
                 if (isExpirableStatus && !streamExpired) {
                     streamExpired = true
                     onStreamExpired?.invoke(e.playbackHttpStatusCode)
+                }
+                if (isFatalClientError || isExpirableStatus) {
+                    failure = e
+                    throw e
                 }
                 if (attempt < 1 && !closed) {
                     try {
@@ -503,6 +533,17 @@ internal class HttpRangeInputStream(
         failure = finalError
         throw finalError
     }
+
+    private suspend fun Call.executeCancellable(readResponse: (Response) -> ByteArray): ByteArray =
+        suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation { cancel() }
+            try {
+                val bytes = execute().use(readResponse)
+                if (continuation.isActive) continuation.resume(bytes)
+            } catch (error: Throwable) {
+                if (continuation.isActive) continuation.resumeWithException(error)
+            }
+        }
 
     private fun checkBounds(
         buffer: ByteArray,

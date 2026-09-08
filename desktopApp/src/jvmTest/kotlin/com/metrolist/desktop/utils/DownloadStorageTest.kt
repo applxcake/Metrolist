@@ -1,5 +1,6 @@
 package com.metrolist.desktop.utils
 
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -26,6 +27,17 @@ class DownloadStorageTest {
         assertFalse(DownloadManager.isValidSongId("folder/song"))
         assertFalse(DownloadManager.isValidSongId("folder\\song"))
         assertFalse(DownloadManager.isValidSongId(""))
+    }
+
+    @Test
+    fun manifestsAreNotTreatedAsDownloadableMediaFiles() {
+        val resource = PlaybackResource("video", "https://example.com/audio", emptyMap(), null, null)
+        assertTrue(resource.isDirectFile)
+        assertFalse(resource.copy(mimeType = "application/x-mpegURL").isDirectFile)
+        assertFalse(resource.copy(mimeType = "application/vnd.apple.mpegurl").isDirectFile)
+        assertFalse(resource.copy(mimeType = "application/dash+xml").isDirectFile)
+        assertFalse(resource.copy(url = "https://example.com/live.m3u8?token=value").isDirectFile)
+        assertFalse(resource.copy(url = "https://example.com/stream.mpd?token=value").isDirectFile)
     }
 
     @Test

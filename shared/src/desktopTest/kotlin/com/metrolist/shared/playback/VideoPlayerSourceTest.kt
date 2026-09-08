@@ -1,4 +1,4 @@
-/**
+/*
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -19,10 +19,16 @@ class VideoPlayerSourceTest {
     }
 
     @Test
-    fun `direct HTTP media uses the range stream`() {
-        assertTrue(shouldUseRangeStreamForVideoUrl("https://example.com/cover.mp4"))
-        assertTrue(shouldUseRangeStreamForVideoUrl("http://example.com/video.webm?token=abc"))
+    fun `YouTube direct media uses the range stream`() {
+        assertTrue(shouldUseRangeStreamForVideoUrl("https://rr1.googlevideo.com/videoplayback?token=abc"))
+        assertTrue(shouldUseRangeStreamForVideoUrl("https://www.youtube.com/videoplayback"))
         assertEquals(LoopRestartAction.SEEK_TO_START, loopRestartAction(hasSeekableSource = true))
+    }
+
+    @Test
+    fun `non-YouTube direct media uses FFmpeg URL decoding`() {
+        assertFalse(shouldUseRangeStreamForVideoUrl("https://is1-ssl.mzstatic.com/image/video.mp4"))
+        assertFalse(shouldUseRangeStreamForVideoUrl("http://example.com/video.webm?token=abc"))
     }
 
     @Test

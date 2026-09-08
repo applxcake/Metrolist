@@ -124,6 +124,7 @@ import com.metrolist.desktop.window.WindowFrame
 import com.metrolist.desktop.window.jna.structure.isWindows10OrLater
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenHost
 import com.metrolist.desktop.youtube.DesktopPageBoundTokenRuntime
+import com.metrolist.innertubex.cipher.YouTubeCipherService
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.auth.YouTubeSessionState
@@ -153,11 +154,12 @@ import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.ScrobbleSessions
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.youtube.di.sharedModule
-import com.metrolist.shared.youtube.playback.StreamResolver
+import com.metrolist.shared.youtube.playback.PreprocessedPlayerCache
 import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.WinReg
 import io.sentry.Sentry
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -610,6 +612,11 @@ fun main() {
         )
     }
 
+    applicationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+        val cache = PreprocessedPlayerCache(File(XdgUtils.getXdgCacheHome(), "metrolist/ejs"))
+        GlobalContext.get().get<YouTubeCipherService>().setPreprocessedPlayerCache(cache::read, cache::write)
+    }
+
     if (isLinux) {
         MprisManager.initialize()
         MprisManager.onQuit = {
@@ -699,15 +706,6 @@ fun main() {
         }
 
     AuthState.loadSession()
-
-    applicationScope.launch(Dispatchers.Default) {
-        runCatching {
-            GlobalContext
-                .get()
-                .get<StreamResolver>()
-                .prewarm()
-        }.onFailure { AppLogger.warning("Main", "Stream resolver prewarm failed", it) }
-    }
 
     if (WaylandScale.isWayland() && !Settings.shared.waylandDefaultFrameApplied) {
         Settings.shared.enableSystemWindowFrame = true

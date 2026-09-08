@@ -1,5 +1,11 @@
 package com.metrolist.android.playback
 
+import android.util.Base64
+import androidx.media3.common.C
+import androidx.media3.common.Player
+import androidx.media3.datasource.ByteArrayDataSource
+import androidx.media3.datasource.DataSource
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.platform.app.InstrumentationRegistry
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
@@ -9,6 +15,8 @@ import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -81,6 +89,126 @@ class LargeQueuePlaybackTest {
         }
 
     @Test
+    fun warmedVideoReplacementRendersBeforeHandoffAndKeepsItsTrackSelected() =
+        runBlocking {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val firstAudioFile = context.cacheDir.resolve("android-player-first.wav")
+            val replacementAudioFile = context.cacheDir.resolve("android-player-replacement.wav")
+            val videoFile = context.cacheDir.resolve("android-player-video.mp4")
+            val song = song(0)
+            var player: ExoPlaybackPlayer? = null
+            firstAudioFile.writeBytes(silentWav(durationSeconds = 8))
+            replacementAudioFile.writeBytes(silentWav(durationSeconds = 8))
+            videoFile.writeBytes(Base64.decode(TEST_VIDEO_BASE64, Base64.DEFAULT))
+            val audioResource =
+                PlaybackResource(
+                    videoId = song.id,
+                    url = firstAudioFile.toURI().toString(),
+                    headers = emptyMap(),
+                    loudnessDb = null,
+                    expiresAt = null,
+                    mimeType = "audio/wav",
+                    requireBoundedRange = false,
+                )
+            val videoResource =
+                audioResource.copy(
+                    url = replacementAudioFile.toURI().toString(),
+                    videoUrl = videoFile.toURI().toString(),
+                    videoWidth = 160,
+                    videoHeight = 90,
+                    videoMimeType = "video/mp4",
+                    videoCodecs = "avc1.42c01e",
+                )
+
+            try {
+                withContext(Dispatchers.Main) {
+                    player = ExoPlaybackPlayer(context)
+                    assertTrue(requireNotNull(player).prepareAndPlay(song, audioResource, resumePlayback = true))
+                }
+                val activePlayer = requireNotNull(player)
+                withTimeout(5_000L) { activePlayer.isPlaying.first { it } }
+                delay(1_250L)
+                val previousInstance = activePlayer.currentPlaybackInstanceId
+                val startPosition = withContext(Dispatchers.Main) { activePlayer.getRealtimePositionMs() }
+
+                assertTrue(
+                    withContext(Dispatchers.Main) {
+                        activePlayer.prepareAndPlay(
+                            song = song,
+                            resource = videoResource,
+                            positionMs = 0L,
+                            resumePlayback = true,
+                            positionMsProvider = activePlayer::getRealtimePositionMs,
+                        )
+                    },
+                )
+
+                withContext(Dispatchers.Main) {
+                    val media3Player = activeMedia3Player(activePlayer)
+                    assertTrue(media3Player.playWhenReady)
+                    assertTrue(media3Player.isPlaying)
+                    assertFalse(media3Player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_VIDEO))
+                    assertTrue(activePlayer.currentPlaybackInstanceId > previousInstance)
+                    assertEquals(videoResource, activePlayer.currentPlaybackResource.value)
+                    assertTrue(media3Player.currentPosition >= startPosition - 250L)
+
+                    activePlayer.pause()
+                }
+                withTimeout(5_000L) { activePlayer.isPlaying.first { !it } }
+
+                assertTrue(
+                    withContext(Dispatchers.Main) {
+                        activePlayer.prepareAndPlay(
+                            song = song,
+                            resource = audioResource,
+                            positionMs = activePlayer.getRealtimePositionMs(),
+                            resumePlayback = true,
+                        )
+                    },
+                )
+                withContext(Dispatchers.Main) {
+                    assertFalse(activePlayer.wantsPlayback)
+                    assertFalse(activeMedia3Player(activePlayer).isPlaying)
+                }
+            } finally {
+                withContext(Dispatchers.Main) { player?.release() }
+                firstAudioFile.delete()
+                replacementAudioFile.delete()
+                videoFile.delete()
+            }
+        }
+
+    @Test
+    fun progressiveAudioStopsReadingNearThePlaybackBufferLimit() =
+        runBlocking {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val audio = silentWav(durationSeconds = 120)
+            withContext(Dispatchers.Main) {
+                val player = ExoPlayer.Builder(context).setLoadControl(createPlaybackLoadControl()).build()
+                try {
+                    player.setMediaSource(
+                        buildStreamingMediaSource(
+                            DataSource.Factory { ByteArrayDataSource(audio) },
+                            "https://media.example.test/videoplayback",
+                            "audio/wav",
+                        ),
+                    )
+                    player.prepare()
+                    withTimeout(5_000L) {
+                        while (player.playbackState != Player.STATE_READY || player.isLoading ||
+                            player.bufferedPosition < 20_000L
+                        ) {
+                            delay(10L)
+                        }
+                    }
+                    assertTrue("Loader exceeded the time budget: ${player.bufferedPosition}", player.bufferedPosition in 20_000L..30_000L)
+                } finally {
+                    player.release()
+                }
+            }
+        }
+
+    @Test
     fun playbackBenchmarkUsesMedia3() =
         runBlocking {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -114,7 +242,7 @@ class LargeQueuePlaybackTest {
         try {
             instrumentation.runOnMainSync {
                 val createdPlayer = ExoPlaybackPlayer(instrumentation.targetContext)
-                val createdAdapter = MediaSessionPlayer(createdPlayer)
+                val createdAdapter = MediaSessionPlayer(createdPlayer, MutableStateFlow(Player.REPEAT_MODE_OFF))
                 player = createdPlayer
                 adapter = createdAdapter
                 createdPlayer.setQueue(List(10, ::song), startIndex = 0, startPlaying = false)
@@ -142,9 +270,15 @@ class LargeQueuePlaybackTest {
             album = null,
         )
 
-    private fun silentWav(): ByteArray {
+    private fun activeMedia3Player(player: ExoPlaybackPlayer): ExoPlayer =
+        ExoPlaybackPlayer::class.java
+            .getDeclaredField("exo")
+            .apply { isAccessible = true }
+            .get(player) as ExoPlayer
+
+    private fun silentWav(durationSeconds: Int = 1): ByteArray {
         val sampleRate = 8_000
-        val pcm = ByteArray(sampleRate * 2)
+        val pcm = ByteArray(sampleRate * 2 * durationSeconds)
         return ByteBuffer
             .allocate(44 + pcm.size)
             .order(ByteOrder.LITTLE_ENDIAN)
@@ -165,3 +299,39 @@ class LargeQueuePlaybackTest {
             }.array()
     }
 }
+
+private const val TEST_VIDEO_BASE64 =
+    """
+    AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAARmbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAH0AAAQAAAQAAAAAAAAAAAAAAAAEAAAAA
+    AAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAA5F0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAAB
+    AAAAAAAAH0AAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAKAAAABaAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAA
+    AAEAAB9AAAAAAAABAAAAAAMJbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAABQABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRl
+    b0hhbmRsZXIAAAACtG1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAnRzdGJsAAAAvHN0c2QA
+    AAAAAAAAAQAAAKxhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAKAAWgBIAAAASAAAAAAAAAABFExhdmM2My4xLjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAA
+    GP//AAAAMmF2Y0MBQsAe/+EAGWdCwB6mEQo35MBEAAADAAQAAAMAUDxYuEYBAAZoyEIPEyAAAAAQcGFzcAAAAAEAAAABAAAAFGJ0cnQAAAAAAAAGawAAAAAA
+    AAAYc3R0cwAAAAAAAAABAAAAUAAABAAAAAAUc3RzcwAAAAAAAAABAAAAAQAAABxzdHNjAAAAAAAAAAEAAAABAAAAUAAAAAEAAAFUc3RzegAAAAAAAAAAAAAA
+    UAAAArcAAAAMAAAADAAAAAwAAAAMAAAADAAAAAwAAAAMAAAADAAAAAwAAAAMAAAADAAAAAwAAAAMAAAADAAAAAwAAAAMAAAADAAAAAwAAAAMAAAADAAAAAwA
+    AAAMAAAADAAAAAwAAAAMAAAADAAAAAwAAAAMAAAADAAAAAwAAAAMAAAADAAAAAwAAAAMAAAADAAAAAwAAAAMAAAADAAAAAwAAAAMAAAADAAAAAwAAAAMAAAA
+    DAAAAAwAAAAMAAAADAAAAAwAAAAMAAAADAAAAAwAAAAMAAAADAAAAAwAAAAMAAAADAAAAAwAAAAMAAAADAAAAAwAAAAMAAAADAAAAAwAAAAMAAAADAAAAAwA
+    AAAMAAAADAAAAAwAAAAMAAAADAAAAAwAAAAMAAAADAAAAAwAAAAMAAAADAAAAAwAAAAMAAAAFHN0Y28AAAAAAAAAAQAABJYAAABhdWR0YQAAAFltZXRhAAAA
+    AAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAACxpbHN0AAAAJKl0b28AAAAcZGF0YQAAAAEAAAAATGF2ZjYzLjEuMTAxAAAACGZyZWUAAAZz
+    bWRhdAAAAnUGBf//cdxF6b3m2Ui3lizYINkj7u94MjY0IC0gY29yZSAxNjUgcjMyMjIgYjM1NjA1YSAtIEguMjY0L01QRUctNCBBVkMgY29kZWMgLSBDb3B5
+    bGVmdCAyMDAzLTIwMjUgLSBodHRwOi8vd3d3LnZpZGVvbGFuLm9yZy94MjY0Lmh0bWwgLSBvcHRpb25zOiBjYWJhYz0wIHJlZj0xNiBkZWJsb2NrPTE6LTM6
+    LTMgYW5hbHlzZT0weDE6MHgxMzEgbWU9dW1oIHN1Ym1lPTEwIHBzeT0xIHBzeV9yZD0yLjAwOjAuNzAgbWl4ZWRfcmVmPTEgbWVfcmFuZ2U9MjQgY2hyb21h
+    X21lPTEgdHJlbGxpcz0yIDh4OGRjdD0wIGNxbT0wIGRlYWR6b25lPTIxLDExIGZhc3RfcHNraXA9MSBjaHJvbWFfcXBfb2Zmc2V0PS00IHRocmVhZHM9MyBs
+    b29rYWhlYWRfdGhyZWFkcz0xIHNsaWNlZF90aHJlYWRzPTAgbnI9MCBkZWNpbWF0ZT0xIGludGVybGFjZWQ9MCBibHVyYXlfY29tcGF0PTAgY29uc3RyYWlu
+    ZWRfaW50cmE9MCBiZnJhbWVzPTAgd2VpZ2h0cD0wIGtleWludD0yNTAga2V5aW50X21pbj0xMCBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNfbG9v
+    a2FoZWFkPTYwIHJjPWNyZiBtYnRyZWU9MSBjcmY9MjMuMCBxY29tcD0wLjYwIHFwbWluPTAgcXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0x
+    OjEuMjAAgAAAADpliIICWc5MUAAcUZOTk5OTk5OTk666666666666666666666666666666666666666666666666668AAAACEGaHASznB7AAAAACEGaKgEs
+    5wewAAAACEGaOwEs5wewAAAACEGaSQBLOcHsAAAACEGaWUBLOcHsAAAACEGaaYBLOcHsAAAACEGaecBLOcHsAAAACEGaiIASznB7AAAACEGamJASznB7AAAA
+    CEGaqKASznB7AAAACEGauLASznB7AAAACEGayMASznB7AAAACEGa2NASznB7AAAACEGa6OASznB7AAAACEGa+PASznB7AAAACEGbAAlnOD2AAAAACEGbEAln
+    OD2AAAAACEGbIAlnOD2AAAAACEGbMAlnOD2AAAAACEGbQAlnOD2AAAAACEGbUAlnOD2AAAAACEGbYAlnOD2AAAAACEGbcAlnOD2AAAAACEGbgAlnOD2AAAAA
+    CEGbkAlnOD2AAAAACEGboAlnOD2AAAAACEGbsAlnOD2AAAAACEGbwAlnOD2AAAAACEGb0AlnOD2AAAAACEGb4AlnOD2AAAAACEGb8AlnOD2AAAAACEGaAAln
+    OD2AAAAACEGaEAlnOD2AAAAACEGaIAlnOD2AAAAACEGaMAlnOD2AAAAACEGaQAlnOD2AAAAACEGaUAlnOD2AAAAACEGaYAlnOD2AAAAACEGacAlnOD2AAAAA
+    CEGagAlnOD2AAAAACEGakAlnOD2AAAAACEGaoAlnOD2AAAAACEGasAlnOD2AAAAACEGawAlnOD2AAAAACEGa0AlnOD2AAAAACEGa4AlnOD2AAAAACEGa8Aln
+    OD2AAAAACEGbAAlnOD2AAAAACEGbEAlnOD2AAAAACEGbIAlnOD2AAAAACEGbMAlnOD2AAAAACEGbQAlnOD2AAAAACEGbUAlnOD2AAAAACEGbYAlnOD2AAAAA
+    CEGbcAlnOD2AAAAACEGbgAlnOD2AAAAACEGbkAlnOD2AAAAACEGboAlnOD2AAAAACEGbsAlnOD2AAAAACEGbwAlnOD2AAAAACEGb0AlnOD2AAAAACEGb4Aln
+    OD2AAAAACEGb8AlnOD2AAAAACEGaAAlnOD2AAAAACEGaEAlnOD2AAAAACEGaIAlnOD2AAAAACEGaMAlnOD2AAAAACEGaQAlnOD2AAAAACEGaUAlnOD2AAAAA
+    CEGaYAlnOD2AAAAACEGacAlnOD2AAAAACEGagAlnOD2AAAAACEGakAlnOD2AAAAACEGaoAlnOD2AAAAACEGasAlnOD2AAAAACEGawAlnOD2AAAAACEGa0Aln
+    OD2AAAAACEGa4AjnOD2AAAAACEGa8AhnOD2A
+    """

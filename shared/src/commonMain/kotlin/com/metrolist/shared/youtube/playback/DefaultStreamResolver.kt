@@ -26,15 +26,17 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlin.io.encoding.Base64
 import kotlin.time.Clock
@@ -51,15 +53,6 @@ class DefaultStreamResolver(
     networkStateFlow: StateFlow<PlaybackNetworkState>? = PlaybackNetworkStateStore.state,
 ) : StreamResolver {
     private val resolverScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-
-    init {
-        require(resolveTimeoutMs > 0L) { "Stream resolve timeout must be positive" }
-        networkStateFlow?.let { flow ->
-            resolverScope.launch {
-                flow.drop(1).collect(::invalidateNetworkScope)
-            }
-        }
-    }
 
     companion object {
         private const val TAG = "StreamResolver"
@@ -104,6 +97,15 @@ class DefaultStreamResolver(
     private var networkGeneration = 0L
     private var closed = false
     private var currentNetworkScope = networkState().cacheScope()
+
+    init {
+        require(resolveTimeoutMs > 0L) { "Stream resolve timeout must be positive" }
+        networkStateFlow?.let { flow ->
+            resolverScope.launch {
+                flow.collect(::invalidateNetworkScope)
+            }
+        }
+    }
 
     override suspend fun prewarm() {
         val startTime = Clock.System.now().toEpochMilliseconds()
@@ -322,26 +324,29 @@ class DefaultStreamResolver(
                 }
                 owner = true
                 Flight(
-                    deferred = CompletableDeferred(),
+                    deferred = CompletableDeferred(resolverScope.coroutineContext[Job]),
                     generation = videoGenerations[videoId] ?: 0L,
                     networkGeneration = networkGeneration,
                 ).also { flightMap[key] = it }
             }
         if (owner) {
-            resolverScope.launch {
-                completeFlight(
-                    key,
-                    flight,
-                    flightMap,
-                    videoId,
-                    hints,
-                    audioQuality,
-                    sourceSong,
-                    sessionFingerprint,
-                    sessionIdentityFingerprint,
-                    nowMs,
-                )
-            }
+            // The shared flight owns extraction, so invalidation cancels work but an individual waiter cannot.
+            val job =
+                resolverScope.launch {
+                    completeFlight(
+                        key,
+                        flight,
+                        flightMap,
+                        videoId,
+                        hints,
+                        audioQuality,
+                        sourceSong,
+                        sessionFingerprint,
+                        sessionIdentityFingerprint,
+                        nowMs,
+                    )
+                }
+            flight.deferred.invokeOnCompletion { job.cancel() }
         }
         return flight.deferred.await().withFreshClientPlaybackNonce()
     }
@@ -404,9 +409,6 @@ class DefaultStreamResolver(
             }
             flight.deferred.complete(resource)
         } catch (e: CancellationException) {
-            stateMutex.withLock {
-                if (flightMap[key] === flight) flightMap.remove(key)
-            }
             flight.deferred.cancel(e)
         } catch (e: StreamResolveException) {
             if (e.reason == StreamResolveException.Reason.NO_MUSIC_VIDEO) {
@@ -425,9 +427,6 @@ class DefaultStreamResolver(
                     error = e,
                 )
             }
-            stateMutex.withLock {
-                if (flightMap[key] === flight) flightMap.remove(key)
-            }
             flight.deferred.completeExceptionally(e)
         } catch (e: Exception) {
             val wrapped =
@@ -443,13 +442,12 @@ class DefaultStreamResolver(
                 details = hints.toPlaybackLogDetails() + innerTube.toPlaybackSessionLogDetails(),
                 error = wrapped,
             )
-            stateMutex.withLock {
-                if (flightMap[key] === flight) flightMap.remove(key)
-            }
             flight.deferred.completeExceptionally(wrapped)
         } finally {
-            stateMutex.withLock {
-                if (flightMap[key] === flight) flightMap.remove(key)
+            withContext(NonCancellable) {
+                stateMutex.withLock {
+                    if (flightMap[key] === flight) flightMap.remove(key)
+                }
             }
         }
     }

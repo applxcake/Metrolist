@@ -42,41 +42,57 @@ class MusicVideoPlaybackPolicyTest {
     }
 
     @Test
-    fun warmedReplacementRetargetsOnlyAfterPlaybackJumps() {
-        assertTrue(shouldRetargetWarmedReplacement(7_999L, 10_000L))
-        assertTrue(shouldRetargetWarmedReplacement(12_001L, 10_000L))
-        assertFalse(shouldRetargetWarmedReplacement(11_999L, 10_000L))
-        assertFalse(shouldRetargetWarmedReplacement(30_000L, 30_000L))
+    fun warmedReplacementAlignsItsActualClockBeforeHandoff() {
+        assertTrue(shouldRetargetWarmedReplacement(7_999L, 10_000L, isPlaying = true))
+        assertTrue(shouldRetargetWarmedReplacement(12_001L, 10_000L, isPlaying = true))
+        assertFalse(shouldRetargetWarmedReplacement(10_100L, 10_000L, isPlaying = true))
+        assertTrue(shouldRetargetWarmedReplacement(10_101L, 10_000L, isPlaying = true))
+        assertTrue(shouldRetargetWarmedReplacement(10_001L, 10_000L, isPlaying = false))
+        assertFalse(shouldRetargetWarmedReplacement(30_000L, 30_000L, isPlaying = false))
     }
 
     @Test
-    fun videoReplacementPreloadsBeforeItsSurfaceIsTransferred() {
+    fun videoReplacementKeepsItsTrackWarmUntilHandoff() {
         assertTrue(
-            shouldEnableVideoTrackForPreparation(
+            shouldEnableVideoTrack(
                 hasVideo = true,
-                preparingReplacement = true,
-                hasSurface = false,
-            ),
-        )
-        assertTrue(
-            shouldEnableVideoTrackForPreparation(
-                hasVideo = true,
-                preparingReplacement = false,
-                hasSurface = true,
-            ),
-        )
-        assertFalse(
-            shouldEnableVideoTrackForPreparation(
-                hasVideo = true,
-                preparingReplacement = false,
+                preserveWarmTrack = true,
                 hasSurface = false,
             ),
         )
         assertFalse(
-            shouldEnableVideoTrackForPreparation(
+            shouldEnableVideoTrack(
                 hasVideo = false,
-                preparingReplacement = true,
+                preserveWarmTrack = true,
                 hasSurface = true,
+            ),
+        )
+    }
+
+    @Test
+    fun videoReplacementDisablesItsTrackWhenSurfaceWasClearedDuringWarmup() {
+        assertFalse(
+            shouldEnableVideoTrackAfterWarmup(
+                hasVideo = true,
+                hasSurface = false,
+                surfaceRevisionAtPrepare = 1L,
+                surfaceRevisionAtHandoff = 2L,
+            ),
+        )
+        assertTrue(
+            shouldEnableVideoTrackAfterWarmup(
+                hasVideo = true,
+                hasSurface = false,
+                surfaceRevisionAtPrepare = 1L,
+                surfaceRevisionAtHandoff = 1L,
+            ),
+        )
+        assertTrue(
+            shouldEnableVideoTrackAfterWarmup(
+                hasVideo = true,
+                hasSurface = true,
+                surfaceRevisionAtPrepare = 1L,
+                surfaceRevisionAtHandoff = 2L,
             ),
         )
     }

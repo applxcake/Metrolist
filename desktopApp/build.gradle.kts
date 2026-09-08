@@ -453,7 +453,8 @@ tasks.withType<JavaExec>().configureEach {
 
     jvmArgs(
         "-XX:MaxDirectMemorySize=256m",
-        "-Xmx768m",
+        "-Xms64m",
+        "-Xmx512m",
         "-XX:+UseG1GC",
         "-Dorg.bytedeco.javacpp.maxPhysicalBytes=0",
         "-Dorg.bytedeco.javacpp.maxBytes=0",
@@ -490,8 +491,8 @@ compose.desktop {
         jvmArgs +=
             listOf(
                 "--enable-native-access=ALL-UNNAMED",
-                "-XX:NativeMemoryTracking=summary",
                 "-XX:MaxDirectMemorySize=256m",
+                "-Xms64m",
                 "-Xmx512m",
                 "-Dorg.bytedeco.javacpp.maxPhysicalBytes=0",
                 "-Dorg.bytedeco.javacpp.maxBytes=0",
@@ -558,8 +559,8 @@ compose.desktop {
                     "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
                     "--add-opens=java.desktop/sun.swing=ALL-UNNAMED",
                     "--add-opens=jdk.security.auth/com.sun.security.auth.module=ALL-UNNAMED",
-                    "-XX:NativeMemoryTracking=summary",
                     "-XX:MaxDirectMemorySize=256m",
+                    "-Xms64m",
                     "-Xmx512m",
                     "-Dorg.bytedeco.javacpp.maxPhysicalBytes=0",
                     "-Dorg.bytedeco.javacpp.maxBytes=0",

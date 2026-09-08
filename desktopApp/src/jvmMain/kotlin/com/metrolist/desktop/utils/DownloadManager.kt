@@ -20,8 +20,8 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.request.get
 import io.ktor.client.request.headers
+import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.jvm.javaio.toInputStream
@@ -322,24 +322,25 @@ object DownloadManager {
         onProgress: ((written: Long, total: Long?) -> Unit)?,
     ): String? =
         coroutineScope {
-            val headResponse =
-                client.get(url) {
-                    headers.forEach { (key, value) -> this.headers.append(key, value) }
-                    this.headers.append("Range", "bytes=0-0")
-                }
-            if (headResponse.status.value != 206) {
-                if (headResponse.status.value == 403 || headResponse.status.value == 410) {
-                    throw IOException("HTTP ${headResponse.status.value}: Stream URL expired")
+            val (headStatus, headHeaders) =
+                client
+                    .prepareGet(url) {
+                        headers.forEach { (key, value) -> this.headers.append(key, value) }
+                        this.headers.append("Range", "bytes=0-0")
+                    }.execute { it.status to it.headers }
+            if (headStatus.value != 206) {
+                if (headStatus.value == 403 || headStatus.value == 410) {
+                    throw IOException("HTTP ${headStatus.value}: Stream URL expired")
                 }
                 return@coroutineScope null
             }
-            val initialRange = parseHttpByteRange(headResponse.headers["Content-Range"]) ?: return@coroutineScope null
+            val initialRange = parseHttpByteRange(headHeaders["Content-Range"]) ?: return@coroutineScope null
             if (initialRange.start != 0L || initialRange.end != 0L) return@coroutineScope null
             val totalBytes = initialRange.total
             if (totalBytes <= 0L || totalBytes > MAX_AUDIO_BYTES) return@coroutineScope null
             if (downloadBaseDir.usableSpace <= totalBytes + 1024 * 1024L) return@coroutineScope null
 
-            val destination = fileInDownloadDir(baseName + mimeToExtension(headResponse.headers["Content-Type"], false))
+            val destination = fileInDownloadDir(baseName + mimeToExtension(headHeaders["Content-Type"], false))
             val temp = fileInDownloadDir(destination.name + ".${System.nanoTime()}.tmp")
 
             try {
@@ -355,29 +356,30 @@ object DownloadManager {
                         val end = (start + RANGE_CHUNK_BYTES - 1).coerceAtMost(totalBytes - 1)
                         async(Dispatchers.IO) {
                             chunkSem.withPermit {
-                                val response =
-                                    client.get(url) {
+                                client
+                                    .prepareGet(url) {
                                         headers.forEach { (key, value) -> this.headers.append(key, value) }
                                         this.headers.append("Range", "bytes=$start-$end")
+                                    }.execute { response ->
+                                        if (response.status.value != 206) throw IOException("Chunk HTTP ${response.status.value}")
+                                        val range = parseHttpByteRange(response.headers["Content-Range"])
+                                        if (range == null || range.start != start || range.end != end || range.total != totalBytes) {
+                                            throw IOException("Invalid chunk Content-Range")
+                                        }
+                                        val expectedBytes = (end - start + 1).toInt()
+                                        val bytes =
+                                            response.bodyAsChannel().toInputStream().use { it.readNBytes(expectedBytes + 1) }
+                                        if (bytes.size != expectedBytes) throw IOException("Invalid chunk size")
+                                        RandomAccessFile(temp, "rw").use { raf ->
+                                            raf.seek(start)
+                                            raf.write(bytes)
+                                        }
+                                        val newWritten = writtenBytes.addAndGet(bytes.size.toLong())
+                                        if (newWritten - lastReported >= PROGRESS_STEP_BYTES) {
+                                            lastReported = newWritten
+                                            onProgress?.invoke(newWritten, totalBytes)
+                                        }
                                     }
-                                if (response.status.value != 206) throw IOException("Chunk HTTP ${response.status.value}")
-                                val range = parseHttpByteRange(response.headers["Content-Range"])
-                                if (range == null || range.start != start || range.end != end || range.total != totalBytes) {
-                                    throw IOException("Invalid chunk Content-Range")
-                                }
-                                val expectedBytes = (end - start + 1).toInt()
-                                val bytes =
-                                    response.bodyAsChannel().toInputStream().use { it.readNBytes(expectedBytes + 1) }
-                                if (bytes.size != expectedBytes) throw IOException("Invalid chunk size")
-                                RandomAccessFile(temp, "rw").use { raf ->
-                                    raf.seek(start)
-                                    raf.write(bytes)
-                                }
-                                val newWritten = writtenBytes.addAndGet(bytes.size.toLong())
-                                if (newWritten - lastReported >= PROGRESS_STEP_BYTES) {
-                                    lastReported = newWritten
-                                    onProgress?.invoke(newWritten, totalBytes)
-                                }
                             }
                         }
                     }
@@ -391,7 +393,7 @@ object DownloadManager {
             }
         }
 
-    private suspend fun downloadUrlSingle(
+    internal suspend fun downloadUrlSingle(
         url: String,
         baseName: String,
         isImage: Boolean,
@@ -401,47 +403,50 @@ object DownloadManager {
         withContext(Dispatchers.IO) {
             var temp: File? = null
             try {
-                val response =
-                    client.get(url) {
+                client
+                    .prepareGet(url) {
                         headers.forEach { (key, value) -> this.headers.append(key, value) }
-                    }
-                if (!response.status.isSuccess()) {
-                    if (response.status.value == 403 || response.status.value == 410) {
-                        throw IOException("HTTP ${response.status.value}: Stream URL expired")
-                    }
-                    return@withContext null
-                }
-                val limit = if (isImage) MAX_THUMBNAIL_BYTES else MAX_AUDIO_BYTES
-                val totalBytes = response.headers["Content-Length"]?.toLongOrNull()?.takeIf { it > 0 }
-                totalBytes?.let { if (it > limit) return@withContext null }
-                val destination =
-                    fileInDownloadDir(baseName + mimeToExtension(response.headers["Content-Type"], isImage), isImage = isImage)
-                temp = fileInDownloadDir(destination.name + ".${System.nanoTime()}.tmp", isImage = isImage)
-                val targetBaseDir = if (isImage) getDefaultDownloadDir() else downloadBaseDir
-                if (targetBaseDir.usableSpace <= (totalBytes ?: MIN_AUDIO_BYTES) + 1024 * 1024) {
-                    return@withContext null
-                }
-                var written = 0L
-                val bufferSize = if (isImage) DEFAULT_BUFFER_SIZE else 64 * 1024
-                temp.outputStream().use { output ->
-                    response.bodyAsChannel().toInputStream().use { input ->
-                        val buffer = ByteArray(bufferSize)
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            written += count
-                            if (written > limit || targetBaseDir.usableSpace < count + 1024 * 1024L) {
-                                throw IOException("Download limit or disk space exceeded")
+                    }.execute { response ->
+                        if (!response.status.isSuccess()) {
+                            if (response.status.value == 403 || response.status.value == 410) {
+                                throw IOException("HTTP ${response.status.value}: Stream URL expired")
                             }
-                            output.write(buffer, 0, count)
-                            onProgress?.invoke(written, totalBytes)
+                            return@execute null
                         }
+                        val limit = if (isImage) MAX_THUMBNAIL_BYTES else MAX_AUDIO_BYTES
+                        val totalBytes = response.headers["Content-Length"]?.toLongOrNull()?.takeIf { it > 0 }
+                        totalBytes?.let { if (it > limit) return@execute null }
+                        val destination =
+                            fileInDownloadDir(baseName + mimeToExtension(response.headers["Content-Type"], isImage), isImage = isImage)
+                        val pendingFile = fileInDownloadDir(destination.name + ".${System.nanoTime()}.tmp", isImage = isImage)
+                        temp = pendingFile
+                        val targetBaseDir = if (isImage) getDefaultDownloadDir() else downloadBaseDir
+                        if (targetBaseDir.usableSpace <= (totalBytes ?: MIN_AUDIO_BYTES) + 1024 * 1024) {
+                            return@execute null
+                        }
+                        var written = 0L
+                        val bufferSize = if (isImage) DEFAULT_BUFFER_SIZE else 64 * 1024
+                        pendingFile.outputStream().use { output ->
+                            response.bodyAsChannel().toInputStream().use { input ->
+                                val buffer = ByteArray(bufferSize)
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    written += count
+                                    if (written > limit || targetBaseDir.usableSpace < count + 1024 * 1024L) {
+                                        throw IOException("Download limit or disk space exceeded")
+                                    }
+                                    output.write(buffer, 0, count)
+                                    onProgress?.invoke(written, totalBytes)
+                                }
+                            }
+                            output.flush()
+                        }
+                        val minimum = if (isImage) MIN_THUMBNAIL_BYTES else MIN_AUDIO_BYTES
+                        if (written < minimum || (totalBytes != null && written != totalBytes)) return@execute null
+                        if (!promoteTempFile(pendingFile, destination, minimum)) return@execute null
+                        destination.absolutePath
                     }
-                    output.flush()
-                }
-                val minimum = if (isImage) MIN_THUMBNAIL_BYTES else MIN_AUDIO_BYTES
-                if (!promoteTempFile(temp, destination, minimum)) return@withContext null
-                destination.absolutePath
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -518,7 +523,9 @@ object DownloadManager {
     private suspend fun resolvePlaybackResource(song: SongItem): PlaybackResource? {
         val resolver = GlobalYouTubeRepository.streamResolver ?: return null
         val hints = song.toContentHints().copy(playbackClientOverrideId = null, sabrFirst = false)
-        return resolver.resolve(song.id, hints, resolveAudioQuality(), sourceSong = song)
+        return resolver.resolve(song.id, hints, resolveAudioQuality(), sourceSong = song)?.also {
+            if (!it.isDirectFile) throw IOException("This stream does not provide a direct download")
+        }
     }
 
     fun downloadAll(songs: List<SongItem>) {

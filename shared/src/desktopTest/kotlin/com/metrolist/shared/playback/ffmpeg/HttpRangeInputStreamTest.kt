@@ -1,15 +1,59 @@
 package com.metrolist.shared.playback.ffmpeg
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class HttpRangeInputStreamTest {
+    @Test
+    fun demandReadReplacesPrefetchCancelledBeforeItStarted() {
+        var requests = 0
+        val client =
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    requests++
+                    Response
+                        .Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(206)
+                        .message("Partial Content")
+                        .header("Content-Range", "bytes 0-0/1")
+                        .body(byteArrayOf(42).toResponseBody())
+                        .build()
+                }.build()
+        HttpRangeInputStream(
+            httpClient = client,
+            url = "https://media.example.test/videoplayback",
+            requestHeaders = emptyMap(),
+            mediaSize = 1,
+        ).use { input ->
+            @Suppress("UNCHECKED_CAST")
+            val inFlight =
+                HttpRangeInputStream::class.java
+                    .getDeclaredField("inFlightChunks")
+                    .apply { isAccessible = true }
+                    .get(input) as MutableMap<Long, Deferred<ByteArray>>
+            inFlight[0L] = CompletableDeferred<ByteArray>().apply { cancel() }
+            assertEquals(42, input.read())
+            assertEquals(1, requests)
+            assertTrue(inFlight.isEmpty())
+        }
+    }
+
     @Test
     fun closeCancelsAnActiveRangeRequest() {
         val requestStarted = CountDownLatch(1)
@@ -45,6 +89,286 @@ class HttpRangeInputStreamTest {
             input.close()
             client.connectionPool.evictAll()
             client.dispatcher.executorService.shutdownNow()
+        }
+    }
+
+    @Test
+    fun startupUsesSmallRangeAndReadsAcrossChunkBoundary() {
+        val ranges = mutableListOf<String>()
+        val size = 2_097_152L
+        val client =
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    val range = checkNotNull(chain.request().header("Range"))
+                    ranges += range
+                    val (start, end) = range.removePrefix("bytes=").split('-').map(String::toLong)
+                    Response
+                        .Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(206)
+                        .message("Partial Content")
+                        .header("Content-Range", "bytes $start-$end/$size")
+                        .body(ByteArray((end - start + 1).toInt()) { ((start + it) % 251).toByte() }.toResponseBody())
+                        .build()
+                }.build()
+        HttpRangeInputStream(
+            httpClient = client,
+            url = "https://media.example.test/videoplayback",
+            requestHeaders = emptyMap(),
+            mediaSize = size,
+        ).use { input ->
+            assertEquals(0, input.read())
+            assertEquals(listOf("bytes=0-65535"), ranges)
+            input.seekToMediaPosition(65_535)
+            val bytes = ByteArray(2)
+            assertEquals(1, input.read(bytes))
+            assertEquals((65_535 % 251).toByte(), bytes[0])
+            assertEquals(1, input.read(bytes, 1, 1))
+            assertEquals((65_536 % 251).toByte(), bytes[1])
+            assertEquals(listOf("bytes=0-65535", "bytes=65536-196607"), ranges)
+        }
+    }
+
+    @Test
+    fun sequentialPlaybackHasABoundedRequestBudgetAndSeeksStillStartSmall() {
+        val ranges = mutableListOf<LongRange>()
+        val size = 8_388_608L
+        val chunkSize = 1_048_576
+        val client =
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    val (start, end) =
+                        checkNotNull(chain.request().header("Range"))
+                            .removePrefix("bytes=")
+                            .split('-')
+                            .map(String::toLong)
+                    ranges += start..end
+                    Response
+                        .Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(206)
+                        .message("Partial Content")
+                        .header("Content-Range", "bytes $start-$end/$size")
+                        .body(ByteArray((end - start + 1).toInt()).toResponseBody())
+                        .build()
+                }.build()
+        HttpRangeInputStream(
+            httpClient = client,
+            url = "https://media.example.test/videoplayback",
+            requestHeaders = emptyMap(),
+            mediaSize = size,
+            chunkSize = chunkSize,
+        ).use { input ->
+            val buffer = ByteArray(16_384)
+            var consumed = 0
+            while (consumed < 4_194_304) {
+                val count = input.read(buffer, 0, minOf(buffer.size, 4_194_304 - consumed))
+                assertTrue(count > 0)
+                consumed += count
+            }
+            assertTrue(ranges.size <= 8, "Four MiB should not require dozens of requests")
+            assertTrue(ranges.all { it.last - it.first < chunkSize })
+            assertTrue(ranges.sumOf { it.last - it.first + 1 } <= consumed + chunkSize)
+            val requests = ranges.size
+            input.seekToMediaPosition(6_000_000L)
+            assertEquals(0, input.read())
+            assertEquals(requests + 1, ranges.size)
+            assertEquals(6_000_000L..6_065_535L, ranges.last())
+        }
+    }
+
+    @Test
+    fun distantSeekStartsAtTheRequestedByteWithASmallRange() {
+        val ranges = mutableListOf<String>()
+        val size = 8_388_608L
+        val client =
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    val range = checkNotNull(chain.request().header("Range"))
+                    ranges += range
+                    val (start, end) = range.removePrefix("bytes=").split('-').map(String::toLong)
+                    Response
+                        .Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(206)
+                        .message("Partial Content")
+                        .header("Content-Range", "bytes $start-$end/$size")
+                        .body(ByteArray((end - start + 1).toInt()).toResponseBody())
+                        .build()
+                }.build()
+        HttpRangeInputStream(
+            httpClient = client,
+            url = "https://media.example.test/videoplayback",
+            requestHeaders = emptyMap(),
+            mediaSize = size,
+        ).use { input ->
+            assertEquals(0, input.read())
+            assertEquals(3_000_123L, input.seekToMediaPosition(3_000_123L))
+            assertEquals(0, input.read())
+        }
+
+        assertEquals(
+            listOf("bytes=0-65535", "bytes=3000123-3065658"),
+            ranges,
+        )
+    }
+
+    @Test
+    fun cacheRetainsOnlyFourRecentChunks() {
+        val ranges = mutableListOf<String>()
+        val size = 64L
+        val client =
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    val range = checkNotNull(chain.request().header("Range"))
+                    ranges += range
+                    val (start, end) = range.removePrefix("bytes=").split('-').map(String::toLong)
+                    Response
+                        .Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(206)
+                        .message("Partial Content")
+                        .header("Content-Range", "bytes $start-$end/$size")
+                        .body(ByteArray((end - start + 1).toInt()).toResponseBody())
+                        .build()
+                }.build()
+        HttpRangeInputStream(
+            httpClient = client,
+            url = "https://media.example.test/videoplayback",
+            requestHeaders = emptyMap(),
+            mediaSize = size,
+            chunkSize = 8,
+        ).use { input ->
+            for (position in listOf(0L, 8L, 16L, 24L, 32L, 0L)) {
+                input.seekToMediaPosition(position)
+                assertEquals(0, input.read())
+            }
+        }
+
+        assertEquals(2, ranges.count { it == "bytes=0-7" })
+    }
+
+    @Test
+    fun distantSeekCancelsObsoletePrefetch() {
+        val prefetchStarted = CountDownLatch(1)
+        val prefetchCancelled = CountDownLatch(1)
+        val size = 524_288L
+        val client =
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    val range = checkNotNull(chain.request().header("Range"))
+                    if (range == "bytes=65536-196607") {
+                        prefetchStarted.countDown()
+                        while (!chain.call().isCanceled()) Thread.sleep(10L)
+                        prefetchCancelled.countDown()
+                        throw IOException("cancelled")
+                    }
+                    val (start, end) = range.removePrefix("bytes=").split('-').map(String::toLong)
+                    Response
+                        .Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(206)
+                        .message("Partial Content")
+                        .header("Content-Range", "bytes $start-$end/$size")
+                        .body(ByteArray((end - start + 1).toInt()).toResponseBody())
+                        .build()
+                }.build()
+
+        try {
+            HttpRangeInputStream(
+                httpClient = client,
+                url = "https://media.example.test/videoplayback",
+                requestHeaders = emptyMap(),
+                mediaSize = size,
+                chunkSize = 131_072,
+                prefetchAhead = true,
+            ).use { input ->
+                assertEquals(0, input.read())
+                assertTrue(prefetchStarted.await(5, TimeUnit.SECONDS), "Prefetch did not start")
+                input.seekToMediaPosition(300_000L)
+                assertEquals(0, input.read())
+                assertTrue(prefetchCancelled.await(5, TimeUnit.SECONDS), "Obsolete prefetch was not cancelled")
+            }
+        } finally {
+            client.connectionPool.evictAll()
+            client.dispatcher.executorService.shutdownNow()
+        }
+    }
+
+    @Test
+    fun malformedRangesFailInsteadOfReturningCorruptAudio() {
+        for ((status, contentRange, body) in listOf(
+            Triple(206, "bytes 0-15/32", ByteArray(8)),
+            Triple(206, "bytes 8-23/32", ByteArray(16)),
+            Triple(206, "bytes 0-15/32", ByteArray(32)),
+            Triple(200, "", ByteArray(32)),
+        )) {
+            val client =
+                OkHttpClient
+                    .Builder()
+                    .addInterceptor { chain ->
+                        Response
+                            .Builder()
+                            .request(chain.request())
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(status)
+                            .message("OK")
+                            .header("Content-Range", contentRange)
+                            .body(body.toResponseBody())
+                            .build()
+                    }.build()
+            HttpRangeInputStream(
+                httpClient = client,
+                url = "https://media.example.test/videoplayback",
+                requestHeaders = emptyMap(),
+                mediaSize = 32,
+                chunkSize = 16,
+            ).use { input ->
+                assertFailsWith<IOException>("status=$status range=$contentRange size=${body.size}") { input.read() }
+            }
+        }
+    }
+
+    @Test
+    fun expiredStreamsNotifyRecoveryWithoutRetryingTheSameUrl() {
+        for (status in listOf(401, 403, 404, 410, 416)) {
+            var requests = 0
+            val expired = mutableListOf<Int?>()
+            val client =
+                OkHttpClient
+                    .Builder()
+                    .addInterceptor { chain ->
+                        requests++
+                        Response
+                            .Builder()
+                            .request(chain.request())
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(status)
+                            .message("Rejected")
+                            .body(ByteArray(0).toResponseBody())
+                            .build()
+                    }.build()
+            HttpRangeInputStream(
+                httpClient = client,
+                url = "https://media.example.test/videoplayback",
+                requestHeaders = emptyMap(),
+                mediaSize = 32,
+                onStreamExpired = { expired += it },
+            ).use { input ->
+                assertEquals(status, assertFailsWith<HttpMediaStatusException> { input.read() }.playbackHttpStatusCode)
+                assertEquals(listOf<Int?>(status), expired)
+                assertEquals(1, requests)
+            }
         }
     }
 

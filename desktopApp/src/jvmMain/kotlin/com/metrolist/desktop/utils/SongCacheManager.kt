@@ -21,8 +21,8 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.jvm.javaio.toInputStream
@@ -238,7 +238,7 @@ object SongCacheManager {
         else -> if (image) ".jpg" else ".audio"
     }
 
-    private suspend fun fetch(
+    internal suspend fun fetch(
         url: String,
         baseName: String,
         image: Boolean,
@@ -247,47 +247,49 @@ object SongCacheManager {
     ): File? {
         var temp: File? = null
         try {
-            val response =
-                client.get(url) {
+            return client
+                .prepareGet(url) {
                     if (headers.keys.none { it.equals("User-Agent", ignoreCase = true) }) {
                         header("User-Agent", "Mozilla/5.0")
                     }
                     headers.forEach { (name, value) -> header(name, value) }
-                }
-            if (!response.status.isSuccess()) return null
-            val limit = minOf(if (image) MAX_THUMBNAIL_BYTES else MAX_AUDIO_BYTES, maxBytes)
-            if (limit <= 0L) return null
-            val expected = response.headers["Content-Length"]?.toLongOrNull()
-            if (expected != null && expected > limit) return null
-            if (cacheDir.usableSpace <= (expected ?: 1024L) + 1024 * 1024) return null
-            val destination = cacheFile(baseName + extension(response.headers["Content-Type"], image))
-            temp = cacheFile("$baseName.${System.nanoTime()}.tmp")
-            var total = 0L
-            response.bodyAsChannel().toInputStream().use { input ->
-                temp.outputStream().use { output ->
-                    val buffer = ByteArray(8192)
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        total += count
-                        if (total > limit ||
-                            cacheDir.usableSpace < count + 1024 * 1024L
-                        ) {
-                            throw IOException("Download limit or disk space exceeded")
+                }.execute { response ->
+                    if (!response.status.isSuccess()) return@execute null
+                    val limit = minOf(if (image) MAX_THUMBNAIL_BYTES else MAX_AUDIO_BYTES, maxBytes)
+                    if (limit <= 0L) return@execute null
+                    val expected = response.headers["Content-Length"]?.toLongOrNull()
+                    if (expected != null && expected > limit) return@execute null
+                    if (cacheDir.usableSpace <= (expected ?: 1024L) + 1024 * 1024) return@execute null
+                    val destination = cacheFile(baseName + extension(response.headers["Content-Type"], image))
+                    val pendingFile = cacheFile("$baseName.${System.nanoTime()}.tmp")
+                    temp = pendingFile
+                    var total = 0L
+                    response.bodyAsChannel().toInputStream().use { input ->
+                        pendingFile.outputStream().use { output ->
+                            val buffer = ByteArray(8192)
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                if (total > limit ||
+                                    cacheDir.usableSpace < count + 1024 * 1024L
+                                ) {
+                                    throw IOException("Download limit or disk space exceeded")
+                                }
+                                output.write(buffer, 0, count)
+                            }
+                            output.flush()
                         }
-                        output.write(buffer, 0, count)
                     }
-                    output.flush()
+                    val minimumBytes = if (image) 256L else 1024L
+                    if (total < minimumBytes || (expected != null && total != expected)) return@execute null
+                    if (!DownloadManager.promoteTempFile(pendingFile, destination, minimumBytes)) return@execute null
+                    if (!image && reserveCacheBytes(total) < total) {
+                        destination.delete()
+                        return@execute null
+                    }
+                    destination
                 }
-            }
-            val minimumBytes = if (image) 256L else 1024L
-            if (total < minimumBytes || (expected != null && total != expected)) return null
-            if (!DownloadManager.promoteTempFile(temp, destination, minimumBytes)) return null
-            if (!image && reserveCacheBytes(total) < total) {
-                destination.delete()
-                return null
-            }
-            return destination
         } catch (e: CancellationException) {
             throw e
         } finally {
@@ -299,6 +301,7 @@ object SongCacheManager {
         song: SongItem,
         resource: PlaybackResource? = null,
     ) {
+        if (resource != null && !resource.isDirectFile) return
         val mvId = resource?.musicVideoId
         val targetSong =
             if (mvId != null && mvId != song.id) {
@@ -330,6 +333,10 @@ object SongCacheManager {
                                     GlobalYouTubeRepository.streamResolver?.refresh(targetSong.id, hints, quality)
                                 }.getOrNull()
                                 ?: throw IOException("Failed to get stream URL")
+                        if (!cacheResource.isDirectFile) {
+                            clearCacheStatus()
+                            return@withLock
+                        }
                         _cacheStatus.value = CacheStatus.DOWNLOADING
                         _cacheStatusMessage.value = getString(Res.string.cache_downloading, targetSong.title)
                         val maximumCacheBytes = getMaxCacheSizeMB() * 1024 * 1024

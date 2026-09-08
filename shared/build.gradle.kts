@@ -551,15 +551,14 @@ tasks.withType<Test>().configureEach {
     environment("INNERTUBE_CLIENT_FILTER", innerTubeClientFilter.get())
     environment("INNERTUBE_CONTENT_TYPE_FILTER", innerTubeContentTypeFilter.get())
     environment("INNERTUBE_STREAM_ORDINAL_FILTER", innerTubeStreamOrdinalFilter.get())
-    if (runLiveInnerTubePlaybackMatrix.get() == "true") {
-        outputs.upToDateWhen { false }
-    }
     if (
         runLiveInnerTubeClientTests.get() == "true" ||
         runLiveInnerTubeClientBenchmarks.get() == "true" ||
         runLiveSignedOutPlaybackMatrix.get() == "true" ||
         runLiveInnerTubePlaybackMatrix.get() == "true"
     ) {
+        outputs.upToDateWhen { false }
+        outputs.cacheIf { false }
         testLogging.showStandardStreams = true
     }
 }

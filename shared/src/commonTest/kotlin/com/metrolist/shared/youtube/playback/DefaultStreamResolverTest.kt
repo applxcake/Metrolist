@@ -27,6 +27,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -301,6 +302,61 @@ class DefaultStreamResolverTest {
     }
 
     @Test
+    fun networkChangeCancelsUnderlyingExtraction() =
+        runBlocking {
+            val started = CompletableDeferred<Unit>()
+            val cancelled = CompletableDeferred<Unit>()
+            val extractor =
+                FakeStreamExtractor(
+                    started = started,
+                    release = CompletableDeferred(),
+                    cancelled = cancelled,
+                )
+            val resolver =
+                DefaultStreamResolver(
+                    extractor,
+                    InnerTube(HttpClient(MockEngine { respondOk() })),
+                    networkStateFlow = null,
+                )
+            try {
+                val caller = async { resolver.resolve("video") }
+                started.await()
+
+                resolver.invalidateNetworkScope(PlaybackNetworkState(scope = "new-network"))
+
+                assertFailsWith<CancellationException> { caller.await() }
+                withTimeout(2_000L) { cancelled.await() }
+            } finally {
+                resolver.close()
+            }
+        }
+
+    @Test
+    fun closingResolverCancelsDetachedFlightWaiters() =
+        runBlocking {
+            val started = CompletableDeferred<Unit>()
+            val resolver =
+                DefaultStreamResolver(
+                    FakeStreamExtractor(started = started, release = CompletableDeferred()),
+                    InnerTube(HttpClient(MockEngine { respondOk() })),
+                    networkStateFlow = null,
+                )
+            val caller = async { resolver.resolve("video") }
+            try {
+                started.await()
+                resolver.clearPlaybackFailures("video")
+                resolver.close()
+
+                withTimeout(2_000L) { caller.join() }
+                assertFailsWith<CancellationException> { caller.await() }
+                Unit
+            } finally {
+                caller.cancelAndJoin()
+                resolver.close()
+            }
+        }
+
+    @Test
     fun completedOldNetworkFlightCannotRepopulateCache() =
         runBlocking {
             var networkState = PlaybackNetworkState(scope = "network-a")
@@ -480,6 +536,7 @@ class DefaultStreamResolverTest {
         private val onExtract: (() -> Unit)? = null,
         private val returnNullWhenExcluded: Boolean = false,
         private val ignoreCancellation: Boolean = false,
+        private val cancelled: CompletableDeferred<Unit>? = null,
     ) : StreamExtractor {
         var calls = 0
 
@@ -500,7 +557,12 @@ class DefaultStreamResolverTest {
             if (ignoreCancellation) {
                 withContext(NonCancellable) { release?.await() }
             } else {
-                release?.await()
+                try {
+                    release?.await()
+                } catch (e: CancellationException) {
+                    cancelled?.complete(Unit)
+                    throw e
+                }
             }
             if (delayMs > 0L) delay(delayMs)
             return ExtractedStream(

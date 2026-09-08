@@ -38,6 +38,14 @@ data class PlaybackResource(
     val counterpartSource: String? = null,
     val musicVideoId: String? = null,
 ) {
+    /** A single media file that can be cached or downloaded with HTTP GET. */
+    val isDirectFile: Boolean
+        get() =
+            !isSabr && !mimeType.orEmpty().contains("mpegurl", ignoreCase = true) &&
+                !mimeType.orEmpty().contains("dash+xml", ignoreCase = true) &&
+                !url.substringBefore('?').endsWith(".m3u8", ignoreCase = true) &&
+                !url.substringBefore('?').endsWith(".mpd", ignoreCase = true)
+
     val hasDirectVideo: Boolean
         get() = !videoUrl.isNullOrBlank() && !videoUrl.startsWith("sabr-video://")
 

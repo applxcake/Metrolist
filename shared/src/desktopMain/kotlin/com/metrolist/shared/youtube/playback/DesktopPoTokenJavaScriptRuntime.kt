@@ -1,6 +1,7 @@
 package com.metrolist.shared.youtube.playback
 
 interface DesktopPoTokenJavaScriptRuntime {
+    /** Whether JavaScript can run here; implementations may initialize on first evaluation. */
     val available: Boolean
 
     suspend fun evaluate(script: String): String

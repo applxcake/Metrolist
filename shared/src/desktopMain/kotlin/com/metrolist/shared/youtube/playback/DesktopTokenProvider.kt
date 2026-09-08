@@ -26,8 +26,13 @@ import io.ktor.serialization.kotlinx.json.json
 import io.ktor.utils.io.cancel
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -58,6 +63,7 @@ class DesktopTokenProvider internal constructor(
     providerUrl: String? = configuredProviderUrl(),
     private val externalProviderKinds: Set<PoTokenProviderKind> = configuredExternalProviderKinds(),
     private val pageBoundRuntime: DesktopPoTokenJavaScriptRuntime? = null,
+    private val startManagedServer: (suspend () -> Boolean)? = null,
 ) : TokenProvider {
     constructor() : this(createTokenHttpClient())
 
@@ -77,6 +83,8 @@ class DesktopTokenProvider internal constructor(
     }
 
     private val mutex = Mutex()
+    private val bootstrapScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var bootstrap: Deferred<Boolean>? = null
     private val endpoint = DesktopPoTokenEndpoint.parse(providerUrl)
     private val sidecarClient =
         HttpClient(client.engine) {
@@ -217,8 +225,11 @@ class DesktopTokenProvider internal constructor(
     }
 
     override suspend fun close() {
+        bootstrapScope.cancel()
         withContext(Dispatchers.IO) {
             mutex.withLock {
+                bootstrap?.cancelAndJoin()
+                bootstrap = null
                 resetPageBoundMinter()
                 resetSidecarTokenCache()
                 shutdown()
@@ -271,8 +282,19 @@ class DesktopTokenProvider internal constructor(
             YtLogger.w(TAG, "Configured external PO token provider is unavailable")
             return false
         }
-        YtLogger.d(TAG, "PO token sidecar not running, attempting start")
-        return startServer()
+        // The first bootstrap downloads ~51 MB. A track's token deadline must not
+        // discard that work and restart the entire download on every retry.
+        val task =
+            bootstrap ?: bootstrapScope
+                .async {
+                    YtLogger.d(TAG, "PO token sidecar not running, attempting start")
+                    (startManagedServer ?: ::startServer)()
+                }.also { bootstrap = it }
+        return try {
+            task.await()
+        } finally {
+            if (task.isCompleted) bootstrap = null
+        }
     }
 
     private suspend fun isServerRunning(): Boolean =
@@ -579,6 +601,7 @@ class DesktopTokenProvider internal constructor(
     )
 
     fun shutdown() {
+        bootstrapScope.cancel()
         process?.let(::stopProcess)
         process = null
         runCatching { sidecarClient.close() }

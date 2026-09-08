@@ -5,7 +5,9 @@ import com.metrolist.shared.playback.ffmpeg.Frame
 import com.metrolist.shared.playback.ffmpeg.FrameGrabber
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.playback.ffmpeg.PlaybackPositionInput
+import com.metrolist.shared.playback.ffmpeg.isTrustedDirectMediaEndpoint
 import com.metrolist.shared.utils.Logger
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.bytedeco.ffmpeg.global.avutil.AVCOL_RANGE_JPEG
 import org.bytedeco.ffmpeg.global.avutil.AVCOL_SPC_BT2020_CL
 import org.bytedeco.ffmpeg.global.avutil.AVCOL_SPC_BT2020_NCL
@@ -334,8 +336,13 @@ actual class VideoPlayer actual constructor(
             return false
         }
         currentVideoId = Regex("[?&]v=([a-zA-Z0-9_-]+)").find(url)?.groupValues?.get(1) ?: ""
-        streamSourceDescription = if (url.startsWith("http", ignoreCase = true)) "HTTP Range (Direct Chunked)" else "Local File Stream"
         val useRangeStream = shouldUseRangeStreamForVideoUrl(url)
+        streamSourceDescription =
+            when {
+                useRangeStream -> "HTTP Range (Direct Chunked)"
+                url.startsWith("http", ignoreCase = true) -> "HTTP URL Stream"
+                else -> "Local File Stream"
+            }
         val grabberInput =
             if (useRangeStream) {
                 val clen =
@@ -1248,11 +1255,7 @@ internal fun scaledVideoSize(
     return width to height
 }
 
-internal fun shouldUseRangeStreamForVideoUrl(url: String): Boolean {
-    val isHttp = url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
-    val path = url.substringBefore('?').substringBefore('#')
-    return isHttp && !path.endsWith(".m3u8", ignoreCase = true)
-}
+internal fun shouldUseRangeStreamForVideoUrl(url: String): Boolean = url.toHttpUrlOrNull()?.let(::isTrustedDirectMediaEndpoint) == true
 
 internal enum class LoopRestartAction {
     REOPEN_GRABBER,

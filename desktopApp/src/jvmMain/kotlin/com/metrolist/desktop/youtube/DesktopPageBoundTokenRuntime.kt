@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -21,11 +23,14 @@ import io.github.kdroidfilter.webview.web.rememberWebViewState
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -38,30 +43,34 @@ class DesktopPageBoundTokenRuntime : DesktopPoTokenJavaScriptRuntime {
     private val generation = AtomicLong()
     private val pending = ConcurrentHashMap<Long, CancellableContinuation<String>>()
 
-    @Volatile
-    private var navigator: WebViewNavigator? = null
-
-    @Volatile
-    private var ready = false
+    internal val requested = MutableStateFlow(false)
+    private val navigator = MutableStateFlow<Result<WebViewNavigator>?>(null)
+    private val platformAvailable by lazy { !OsUtil.isLinux || isLinuxWebKitAvailable() }
 
     override val available: Boolean
-        get() = ready && navigator != null
+        get() = navigator.value?.isFailure != true && platformAvailable
+
+    internal fun failInitialization(error: Throwable) {
+        navigator.value = Result.failure(error)
+        requested.value = false
+        failPending(error)
+    }
 
     internal fun attach(navigator: WebViewNavigator) {
-        this.navigator = navigator
-        ready = true
+        if (requested.value && available) this.navigator.value = Result.success(navigator)
     }
 
     internal fun detach() {
-        ready = false
-        navigator = null
+        if (navigator.value?.isFailure != true) navigator.value = null
         failPending(IllegalStateException("Desktop page-bound WebView detached"))
     }
 
     override suspend fun evaluate(script: String): String =
-        withTimeout(EVALUATION_TIMEOUT_MS.milliseconds) {
-            mutex.withLock {
-                val activeNavigator = checkNotNull(navigator?.takeIf { ready }) { "Desktop page-bound WebView is unavailable" }
+        mutex.withLock {
+            check(available) { "Desktop page-bound WebView is unavailable" }
+            requested.value = true
+            withTimeoutOrNull(EVALUATION_TIMEOUT_MS.milliseconds) {
+                val activeNavigator = navigator.filterNotNull().first().getOrThrow()
                 withContext(Dispatchers.Main) {
                     suspendCancellableCoroutine { continuation ->
                         val requestId = generation.incrementAndGet()
@@ -72,11 +81,15 @@ class DesktopPageBoundTokenRuntime : DesktopPoTokenJavaScriptRuntime {
                         }
                     }
                 }
+            } ?: run {
+                val error = IllegalStateException("Desktop page-bound WebView did not become ready or respond")
+                failInitialization(error)
+                throw error
             }
         }
 
     override suspend fun reset() {
-        if (!available) return
+        if (!requested.value) return
         withContext(NonCancellable) {
             evaluate(
                 """
@@ -100,16 +113,22 @@ class DesktopPageBoundTokenRuntime : DesktopPoTokenJavaScriptRuntime {
     }
 
     private companion object {
-        const val EVALUATION_TIMEOUT_MS = 20_000L
+        // Leave room for sidecar fallback inside the extractor's 18-second token deadline.
+        const val EVALUATION_TIMEOUT_MS = 10_000L
     }
 }
 
 @Composable
 fun DesktopPageBoundTokenHost(runtime: DesktopPageBoundTokenRuntime) {
-    val webKitAvailable = remember { !OsUtil.isLinux || isLinuxWebKitAvailable() }
-    if (!webKitAvailable) return
+    val requested by runtime.requested.collectAsState()
+    if (!requested || !runtime.available) return
     val webViewDataDirectory = remember { runCatching { prepareDesktopWebViewDataDirectory().absolutePath } }
-    if (webViewDataDirectory.isFailure) return
+    if (webViewDataDirectory.isFailure) {
+        LaunchedEffect(runtime, webViewDataDirectory) {
+            runtime.failInitialization(checkNotNull(webViewDataDirectory.exceptionOrNull()))
+        }
+        return
+    }
     val state =
         rememberWebViewState(PAGE_BOUND_TOKEN_ORIGIN_URL).apply {
             webSettings.customUserAgentString = PAGE_BOUND_PO_TOKEN_USER_AGENT
