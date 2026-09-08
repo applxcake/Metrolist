@@ -44,9 +44,6 @@ internal fun invalidateYouTubeSessionIfCurrent(
     expectedSession: InnerTube.SessionSnapshot,
 ): Boolean {
     if (!innerTube.clearSessionIfMatches(expectedSession)) return false
-    if (Settings.shared.innerTubeCookie.trim() == expectedSession.cookie.orEmpty()) {
-        clearStoredYouTubeSession()
-    }
     return true
 }
 

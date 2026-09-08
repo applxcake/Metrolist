@@ -845,10 +845,13 @@ class YouTubeRepository(
         try {
             val requestSession = innerTube.sessionSnapshot()
             val httpResponse = innerTube.accountMenu(YouTubeClient.WEB_REMIX)
-            if (httpResponse.status.value == 401 || httpResponse.status.value == 403) {
-                if (!innerTube.cookie.isNullOrBlank()) {
-                    invalidateExpiredSession(requestSession)
-                }
+            if (isExpiredYouTubeSessionResponse(
+                    httpResponse.status.value,
+                    innerTube.hasSapCookieAuth(requestSession),
+                    forbiddenExpiresSession = true,
+                )
+            ) {
+                invalidateExpiredSession(requestSession)
                 return null
             }
             val info = parseAccountInfoResponse(httpResponse.bodyAsTextLimited(SMALL_RESPONSE_LIMIT))

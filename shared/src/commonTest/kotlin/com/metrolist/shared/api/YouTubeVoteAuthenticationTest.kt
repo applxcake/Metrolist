@@ -58,7 +58,7 @@ class YouTubeVoteAuthenticationTest {
         }
 
     @Test
-    fun rejectedVoteClearsStaleSession() =
+    fun rejectedVoteClearsInMemorySessionOnly() =
         runBlocking {
             var requests = 0
             val client =
@@ -77,7 +77,7 @@ class YouTubeVoteAuthenticationTest {
 
             assertEquals(1, requests)
             assertFalse(innerTube.hasSapCookieAuth())
-            assertEquals("", Settings.shared.innerTubeCookie)
+            assertEquals("SAPISID=test", Settings.shared.innerTubeCookie)
             client.close()
         }
 
