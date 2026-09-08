@@ -36,12 +36,14 @@ import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
+import com.metrolist.desktop.ui.components.AddSongDialog
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.api.playlistSuggestions
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_cannot_be_undone
+import com.metrolist.shared.generated.resources.add_a_song
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.delete_playlist_confirm
@@ -59,8 +61,10 @@ import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PlaylistOrderControlsText
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.LocalNavigator
@@ -107,6 +111,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     var editDescription by remember { mutableStateOf("") }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var deleteFailed by remember { mutableStateOf(false) }
+    var showAddSongDialog by remember { mutableStateOf(false) }
 
     val isEditable = playlistInfo.isUserCreatedPlaylist()
     val isLocal = playlistInfo?.isLocal == true || playlistInfo?.id?.startsWith("LP") == true
@@ -271,6 +276,21 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                     },
                 hideFromLibraryLabel = stringResource(Res.string.remove_from_library),
                 onDismiss = playlistActionsMenu::dismiss,
+                additionalActions =
+                    if (isEditable) {
+                        listOf(
+                            PlayerMenuAction(
+                                icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                title = stringResource(Res.string.add_a_song),
+                                onClick = {
+                                    showAddSongDialog = true
+                                    playlistActionsMenu.dismiss()
+                                },
+                            ),
+                        )
+                    } else {
+                        emptyList()
+                    },
             )
         }
     }
@@ -353,6 +373,16 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                     },
                     modifier = Modifier.focusRequester(cancelFocusRequester),
                 ) { Text(stringResource(Res.string.cancel)) }
+            },
+        )
+    }
+
+    if (showAddSongDialog) {
+        AddSongDialog(
+            existingSongIds = songs.mapTo(mutableSetOf()) { it.id },
+            onDismiss = { showAddSongDialog = false },
+            onAddSong = { song, _ ->
+                PlaylistAlbumState.addSong(song) { }
             },
         )
     }
