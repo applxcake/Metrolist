@@ -31,7 +31,7 @@ actual class LocalDeviceServer {
         onChannel: suspend (DeviceChannel) -> Unit,
     ): Int {
         val server =
-            embeddedServer(CIO, port = port) {
+            embeddedServer(CIO, port = port, watchPaths = emptyList()) {
                 install(WebSockets) { maxFrameSize = DEVICE_CONNECT_MAX_FRAME_BYTES }
                 routing {
                     webSocket("/connect") { onChannel(ServerDeviceChannel(this)) }
