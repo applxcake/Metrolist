@@ -167,7 +167,7 @@ fun PlaylistContent(
                             .fillMaxHeight()
                             .widthIn(max = 1400.dp)
                             .fillMaxWidth()
-                            .padding(24.dp),
+                            .padding(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(36.dp),
                 ) {
                     // Left Panel: Header
