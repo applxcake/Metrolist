@@ -134,9 +134,7 @@ class YouTubeLyricsProvider(
                 }
             }
 
-            else -> {
-                Unit
-            }
+            else -> {}
         }
         return null
     }
@@ -196,9 +194,7 @@ class YouTubeLyricsProvider(
                     }
                 }
 
-                else -> {
-                    Unit
-                }
+                else -> {}
             }
             return null
         }
@@ -227,9 +223,7 @@ class YouTubeLyricsProvider(
                     }
                 }
 
-                else -> {
-                    Unit
-                }
+                else -> {}
             }
         }
 
@@ -282,9 +276,7 @@ class YouTubeLyricsProvider(
                     }
                 }
 
-                else -> {
-                    Unit
-                }
+                else -> {}
             }
             return null
         }

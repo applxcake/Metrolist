@@ -38,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.SongItem
@@ -311,41 +312,57 @@ private fun HomeCarouselShelf(
 
     val coroutineScope = rememberCoroutineScope()
     val rowScrollState = rememberLazyListState()
+    val dragState =
+        rememberDraggableState { delta ->
+            coroutineScope.launch {
+                rowScrollState.scrollBy(-delta)
+            }
+        }
     LazyRow(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .draggable(
                     orientation = Orientation.Horizontal,
-                    state =
-                        rememberDraggableState { delta ->
-                            coroutineScope.launch {
-                                rowScrollState.scrollBy(-delta)
-                            }
-                        },
+                    state = dragState,
                 ),
         state = rowScrollState,
         contentPadding = PaddingValues(horizontal = if (isWide) 24.dp else 12.dp),
         horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 12.dp),
     ) {
         itemsIndexed(shelf.items, key = { index: Int, item: YTItem -> item.homeKey(shelf.key, index) }) { _, item: YTItem ->
-            val aspectRatio = (item as? SongItem)?.previewAspectRatio ?: 1f
-            val actualWidth = if (isWide && aspectRatio != 1f) 410.dp else itemWidth
-
-            Box(Modifier.width(actualWidth)) {
-                val enabled = isItemEnabled(item)
-                YTGridItem(
-                    item = item,
-                    onClick = { onItemClick(item) },
-                    onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
-                    onArtistClick = onArtistClick.takeIf { enabled },
-                    onAlbumClick = onAlbumClick.takeIf { enabled },
-                    enabled = enabled,
-                    imageSize = imageSize,
-                    clickableMetadata = isWide,
-                )
-            }
+            CarouselItem(item, itemWidth, imageSize, isWide, isItemEnabled, onItemClick, onItemLongClick, onArtistClick, onAlbumClick)
         }
+    }
+}
+
+@Composable
+private fun LazyItemScope.CarouselItem(
+    item: YTItem,
+    itemWidth: Dp,
+    imageSize: Dp,
+    isWide: Boolean,
+    isItemEnabled: (YTItem) -> Boolean,
+    onItemClick: (YTItem) -> Unit,
+    onItemLongClick: ((YTItem) -> Unit)?,
+    onArtistClick: ((String) -> Unit)?,
+    onAlbumClick: ((String) -> Unit)?,
+) {
+    val aspectRatio = (item as? SongItem)?.previewAspectRatio ?: 1f
+    val actualWidth = if (isWide && aspectRatio != 1f) 410.dp else itemWidth
+
+    Box(Modifier.width(actualWidth)) {
+        val enabled = isItemEnabled(item)
+        YTGridItem(
+            item = item,
+            onClick = { onItemClick(item) },
+            onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
+            onArtistClick = onArtistClick.takeIf { enabled },
+            onAlbumClick = onAlbumClick.takeIf { enabled },
+            enabled = enabled,
+            imageSize = imageSize,
+            clickableMetadata = isWide,
+        )
     }
 }
 
@@ -374,6 +391,12 @@ private fun HomeGridShelf(
 
     val coroutineScope = rememberCoroutineScope()
     val lazyGridState = rememberLazyGridState()
+    val dragState =
+        rememberDraggableState { delta ->
+            coroutineScope.launch {
+                lazyGridState.scrollBy(-delta)
+            }
+        }
     LazyHorizontalGrid(
         rows = GridCells.Fixed(rows),
         modifier =
@@ -382,31 +405,40 @@ private fun HomeGridShelf(
                 .height(gridHeight)
                 .draggable(
                     orientation = Orientation.Horizontal,
-                    state =
-                        rememberDraggableState { delta ->
-                            coroutineScope.launch {
-                                lazyGridState.scrollBy(-delta)
-                            }
-                        },
+                    state = dragState,
                 ),
         contentPadding = PaddingValues(horizontal = if (isWide) 16.dp else 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(if (isWide) 10.dp else 12.dp),
     ) {
         gridItemsIndexed(shelf.items, key = { index: Int, item: YTItem -> item.homeKey(shelf.key, index) }) { _, item ->
-            Box(Modifier.width(itemWidth)) {
-                val enabled = isItemEnabled(item)
-                YTListItem(
-                    item = item,
-                    onClick = { onItemClick(item) },
-                    onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
-                    onArtistClick = onArtistClick.takeIf { enabled },
-                    onAlbumClick = onAlbumClick.takeIf { enabled },
-                    enabled = enabled,
-                    clickableMetadata = isWide,
-                )
-            }
+            GridShelfItem(item, itemWidth, isWide, isItemEnabled, onItemClick, onItemLongClick, onArtistClick, onAlbumClick)
         }
+    }
+}
+
+@Composable
+private fun GridShelfItem(
+    item: YTItem,
+    itemWidth: Dp,
+    isWide: Boolean,
+    isItemEnabled: (YTItem) -> Boolean,
+    onItemClick: (YTItem) -> Unit,
+    onItemLongClick: ((YTItem) -> Unit)?,
+    onArtistClick: ((String) -> Unit)?,
+    onAlbumClick: ((String) -> Unit)?,
+) {
+    Box(Modifier.width(itemWidth)) {
+        val enabled = isItemEnabled(item)
+        YTListItem(
+            item = item,
+            onClick = { onItemClick(item) },
+            onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
+            onArtistClick = onArtistClick.takeIf { enabled },
+            onAlbumClick = onAlbumClick.takeIf { enabled },
+            enabled = enabled,
+            clickableMetadata = isWide,
+        )
     }
 }
 
@@ -456,6 +488,12 @@ private fun HomeMoodsShelf(
 
     val lazyGridState = rememberLazyGridState()
     val coroutineScope = rememberCoroutineScope()
+    val dragState =
+        rememberDraggableState { delta ->
+            coroutineScope.launch {
+                lazyGridState.scrollBy(-delta)
+            }
+        }
     LazyHorizontalGrid(
         rows = GridCells.Fixed(3),
         modifier =
@@ -464,12 +502,7 @@ private fun HomeMoodsShelf(
                 .height(52.dp * 3 + verticalSpacing * 2)
                 .draggable(
                     orientation = Orientation.Horizontal,
-                    state =
-                        rememberDraggableState { delta ->
-                            coroutineScope.launch {
-                                lazyGridState.scrollBy(-delta)
-                            }
-                        },
+                    state = dragState,
                 ),
         state = lazyGridState,
         contentPadding = PaddingValues(horizontal = if (isWide) 24.dp else 16.dp),
@@ -477,14 +510,24 @@ private fun HomeMoodsShelf(
         verticalArrangement = Arrangement.spacedBy(verticalSpacing),
     ) {
         gridItemsIndexed(shelf.items, key = { index: Int, item: YTItem -> item.homeKey(shelf.key, index) }) { _, item ->
-            GenreCard(
-                title = item.title,
-                onClick = { if (isItemEnabled(item)) onItemClick(item) },
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.width(cardWidth),
-            )
+            MoodsItem(item, cardWidth, isItemEnabled, onItemClick)
         }
     }
+}
+
+@Composable
+private fun MoodsItem(
+    item: YTItem,
+    cardWidth: Dp,
+    isItemEnabled: (YTItem) -> Boolean,
+    onItemClick: (YTItem) -> Unit,
+) {
+    GenreCard(
+        title = item.title,
+        onClick = { if (isItemEnabled(item)) onItemClick(item) },
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier.width(cardWidth),
+    )
 }
 
 private fun YTItem.homeKey(

@@ -23,6 +23,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -114,6 +115,7 @@ object LibraryDeletionTracker {
     }
 }
 
+@OptIn(FlowPreview::class)
 class LibraryViewModel(
     private val scope: CoroutineScope,
     private val database: MusicDatabase? = null,

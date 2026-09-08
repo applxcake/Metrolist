@@ -9,12 +9,14 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Suppress("DEPRECATION")
 @Composable
 fun SegmentedToggle(
     selectedIndex: Int,
@@ -39,7 +41,7 @@ fun SegmentedToggle(
                     } else {
                         ButtonGroupDefaults.connectedTrailingButtonShapes()
                     }
-                androidx.compose.material3.ToggleButton(
+                ToggleButton(
                     checked = selectedIndex == index,
                     onCheckedChange = { onSelected(index) },
                     shapes = shapes,

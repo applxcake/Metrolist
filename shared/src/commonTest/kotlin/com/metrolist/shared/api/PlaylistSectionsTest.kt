@@ -10,6 +10,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.runBlocking
@@ -116,20 +117,25 @@ class PlaylistSectionsTest {
     @Test
     fun playlistReadsTrackAndSuggestionContinuationBranches() =
         runBlocking {
-            val responses =
-                ArrayDeque(
-                    listOf(
-                        MULTI_BRANCH_PLAYLIST_RESPONSE,
-                        TRACKS_CONTINUATION_RESPONSE,
-                        NESTED_SUGGESTIONS_CONTINUATION_RESPONSE,
-                        TITLELESS_SUGGESTIONS_CONTINUATION_RESPONSE,
-                    ),
+            val tokenResponses =
+                mapOf(
+                    "suggestions-2" to TITLELESS_SUGGESTIONS_CONTINUATION_RESPONSE,
+                    "suggestions" to NESTED_SUGGESTIONS_CONTINUATION_RESPONSE,
+                    "tracks" to TRACKS_CONTINUATION_RESPONSE,
                 )
             val client =
                 HttpClient(
-                    MockEngine {
+                    MockEngine { request ->
+                        val bodyText = (request.body as TextContent).text
+                        val matchedToken = tokenResponses.keys.firstOrNull { bodyText.contains("\"$it\"") }
+                        val content =
+                            if (matchedToken != null) {
+                                tokenResponses.getValue(matchedToken)
+                            } else {
+                                MULTI_BRANCH_PLAYLIST_RESPONSE
+                            }
                         respond(
-                            content = responses.removeFirst(),
+                            content = content,
                             status = HttpStatusCode.OK,
                             headers = headersOf(HttpHeaders.ContentType, "application/json"),
                         )

@@ -1,6 +1,9 @@
 package com.metrolist.shared.api
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -79,25 +82,41 @@ internal suspend fun <T> collectPageBranches(
     var requests = 0
 
     while (pending.isNotEmpty()) {
-        val branch = pending.removeFirst()
-        val continuation = branch.token
-        if (!seen.add(continuation) || requests >= maxRequests) {
-            return PaginationResult(items, complete = false)
-        }
-        val page =
-            try {
-                loadNext(branch)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                return PaginationResult(items, complete = false)
+        val batch = mutableListOf<ContinuationBranch>()
+        while (pending.isNotEmpty() && requests + batch.size < maxRequests) {
+            val branch = pending.removeFirst()
+            if (seen.add(branch.token)) {
+                batch.add(branch)
             }
-        requests++
-        items += page.items
-        for (nextBranch in page.continuations) {
-            val next = nextBranch.token.normalizedContinuation() ?: continue
-            edges.getOrPut(continuation) { mutableSetOf() } += next
-            if (scheduled.add(next)) pending.addLast(nextBranch.copy(token = next))
+        }
+        if (batch.isEmpty()) break
+        requests += batch.size
+
+        val results =
+            coroutineScope {
+                batch
+                    .map { branch ->
+                        async {
+                            branch to
+                                try {
+                                    loadNext(branch)
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    null
+                                }
+                        }
+                    }.awaitAll()
+            }
+
+        for ((branch, page) in results) {
+            if (page == null) return PaginationResult(items, complete = false)
+            items += page.items
+            for (nextBranch in page.continuations) {
+                val next = nextBranch.token.normalizedContinuation() ?: continue
+                edges.getOrPut(branch.token) { mutableSetOf() } += next
+                if (scheduled.add(next)) pending.addLast(nextBranch.copy(token = next))
+            }
         }
     }
 
