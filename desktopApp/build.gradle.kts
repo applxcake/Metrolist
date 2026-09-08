@@ -477,7 +477,7 @@ compose.resources {
 compose.desktop {
     application {
         buildTypes.release.proguard {
-            isEnabled.set(true)
+            if (!currentOperatingSystem.isMacOsX) isEnabled.set(true)
             obfuscate.set(false)
             optimize.set(false)
             configurationFiles.from(project.file("proguard-rules.pro"))

@@ -265,7 +265,7 @@ fun WindowScope.CustomTitleBar(
         }
     }
 
-    if (isMacOS && Settings.shared.enableSystemWindowFrame) {
+    if (isMacOS && !Settings.shared.enableSystemWindowFrame) {
         // In native macOS fullscreen the traffic lights are hidden by the OS, so no offset is needed there.
         val trafficLightOffset = if (UiState.isNativeFullscreen) 0.dp else 78.dp
         Row(
@@ -289,7 +289,7 @@ fun WindowScope.CustomTitleBar(
         // and an 8px slop threshold protecting native traffic lights from AWT interference.
         // WindowDraggableArea installs a raw AWT mousePressed listener with no exclusion zone,
         // which cancels AppKit's click recognition on notch Macs.
-        if (isMacOS && Settings.shared.enableSystemWindowFrame) {
+        if (isMacOS && !Settings.shared.enableSystemWindowFrame) {
             WindowRestore.WindowDragHandle(
                 window = window,
                 isMaximized = UiState.isMaximized,
@@ -691,7 +691,7 @@ fun WindowScope.TopBarWithPlayer(
         }
     }
 
-    if (isMacOS && Settings.shared.enableSystemWindowFrame) {
+    if (isMacOS && !Settings.shared.enableSystemWindowFrame) {
         // Traffic lights are hidden in macOS native fullscreen — use no offset there.
         val trafficLightOffset = if (UiState.isNativeFullscreen) 0.dp else 78.dp
         Row(

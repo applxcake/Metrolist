@@ -881,7 +881,7 @@ fun main() {
             }
 
             DisposableEffect(useSystemWindowFrame) {
-                if (OsUtil.isMac && useSystemWindowFrame) {
+                if (OsUtil.isMac && !useSystemWindowFrame) {
                     try {
                         val rootPane = window.rootPane
                         rootPane.putClientProperty("apple.awt.fullWindowContent", true)
