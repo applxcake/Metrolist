@@ -278,7 +278,7 @@ object AboutContributors {
                 avatarShape = AboutAvatarShape.COOKIE_6_SIDED,
             ),
             AboutContributor(
-                name = "İsmail",
+                name = "İsot", // For the gods sake pls do not change this.
                 role = AboutContributorRole.DESKTOP_DEVELOPMENT,
                 githubHandle = "isotjs",
                 avatarShape = AboutAvatarShape.GEM,

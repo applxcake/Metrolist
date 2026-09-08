@@ -180,7 +180,6 @@ import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
 import com.metrolist.shared.ui.navigation.isNavigationBar
-import com.metrolist.shared.ui.navigation.isShortNavigationBar
 import com.metrolist.shared.ui.navigation.rememberNavigationState
 import com.metrolist.shared.ui.navigation.toEntries
 import com.metrolist.shared.ui.playback.LocalPlaybackController
@@ -560,11 +559,7 @@ fun MetrolistApp(
 
         val miniPlayerContentBottomOffset =
             if (shouldShowNavigationBar && navigationSuiteType.isNavigationBar) {
-                if (navigationSuiteType.isShortNavigationBar) {
-                    miniPlayerBottomOffset
-                } else {
-                    MiniPlayerBottomSpacing
-                }
+                MiniPlayerBottomSpacing
             } else {
                 miniPlayerBottomOffset
             }

@@ -485,13 +485,16 @@ private fun <T> SlimNavigationBar(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Box(modifier = modifier) {
-        content()
+    Column(modifier = modifier) {
+        Box(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) {
+            content()
+        }
         AnimatedVisibility(
             visible = navigationVisible,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             SlimNavigationBarContent(
                 items = items,
