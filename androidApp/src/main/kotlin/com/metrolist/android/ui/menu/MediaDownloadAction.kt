@@ -3,6 +3,7 @@ package com.metrolist.android.ui.menu
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -21,9 +22,9 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 internal class MediaDownloadAction(
@@ -45,21 +46,32 @@ internal fun rememberMediaDownloadAction(
     val audioCacheManager: AudioCacheManager = koinInject()
     val requireDownloadNotifications = rememberDownloadPermissionGate()
     var refreshKey by remember { mutableIntStateOf(0) }
+
+    val downloadedIds by remember(item.id) {
+        database.dao().cachedAudioByKind(KIND_DOWNLOAD).map { entries ->
+            entries.mapTo(mutableSetOf()) { it.songId }
+        }
+    }.collectAsState(initial = emptySet())
+
+    val cachedSongIds by remember(item.id) {
+        if (item is PlaylistItem) {
+            database.dao().playlistSongs(item.id).map { songs ->
+                songs.mapTo(mutableSetOf()) { it.map.songId }
+            }
+        } else {
+            flowOf<Set<String>>(emptySet())
+        }
+    }.collectAsState(initial = emptySet())
+
     var songIds by remember(item.id) { mutableStateOf(emptySet<String>()) }
-    var downloadedIds by remember(item.id) { mutableStateOf(emptySet<String>()) }
 
     LaunchedEffect(item.id, refreshKey) {
         val songs = runCatching { loadSongs() }.getOrDefault(emptyList())
         songIds = songs.mapTo(mutableSetOf()) { it.id }
-        downloadedIds =
-            withContext(Dispatchers.IO) {
-                songs.mapNotNullTo(mutableSetOf()) { song ->
-                    song.id.takeIf { database.dao().cachedAudio(it)?.kind == KIND_DOWNLOAD }
-                }
-            }
     }
 
-    val allDownloaded = areAllSongsDownloaded(songIds, downloadedIds)
+    val effectiveSongIds = songIds.ifEmpty { cachedSongIds }
+    val allDownloaded = areAllSongsDownloaded(effectiveSongIds, downloadedIds)
     return MediaDownloadAction(allDownloaded) {
         if (allDownloaded) {
             if (item is PlaylistItem) downloadManager.stopTrackingPlaylist(item.id)
