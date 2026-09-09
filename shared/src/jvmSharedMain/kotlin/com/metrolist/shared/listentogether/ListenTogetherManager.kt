@@ -70,6 +70,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.random.Random
@@ -203,6 +205,7 @@ class ListenTogetherManager(
     private var lastQueueSignature: String? = null
     private var lastVolume: Float? = null
     private var lastTrackId: String? = null
+    private var lastTrackInstanceId: Long? = null
     private var lastPlaying: Boolean? = null
     private var lastPositionBucket: Long? = null
     private var driftGeneration = 0L
@@ -229,7 +232,7 @@ class ListenTogetherManager(
     }
 
     fun connect() {
-        if (closed || connectJob?.isActive == true || socket != null) return
+        if (!playbackParticipationAllowed || closed || connectJob?.isActive == true || socket != null) return
         val generation = ++connectionGeneration
         _connectionState.value =
             if (reconnectAttempts > 0) {
@@ -297,7 +300,7 @@ class ListenTogetherManager(
     }
 
     fun forceReconnect() {
-        if (closed) return
+        if (!playbackParticipationAllowed || closed) return
         val old = socket
         socket = null
         ++connectionGeneration
@@ -315,8 +318,10 @@ class ListenTogetherManager(
 
     fun createRoom(overrideUsername: String? = null) {
         overrideUsername?.let(::setUsername)
-        if (_username.value.isBlank() || closed) return
-        pendingAction = PendingAction.Create
+        synchronized(participationLock) {
+            if (!playbackParticipationAllowed || _username.value.isBlank() || closed) return
+            pendingAction = PendingAction.Create
+        }
         if (socket != null) scope.launch { sendPendingAction() } else connect()
     }
 
@@ -325,11 +330,13 @@ class ListenTogetherManager(
         overrideUsername: String? = null,
     ) {
         overrideUsername?.let(::setUsername)
-        if (_username.value.isBlank() || closed) return
-        val code = sanitizeRoomCode(roomCode)
-        if (code.isBlank()) return
-        _joinRequestPending.value = true
-        pendingAction = PendingAction.Join(code)
+        synchronized(participationLock) {
+            if (!playbackParticipationAllowed || _username.value.isBlank() || closed) return
+            val code = sanitizeRoomCode(roomCode)
+            if (code.isBlank()) return
+            _joinRequestPending.value = true
+            pendingAction = PendingAction.Join(code)
+        }
         if (socket != null) scope.launch { sendPendingAction() } else connect()
     }
 
@@ -539,6 +546,30 @@ class ListenTogetherManager(
     }
 
     private var restoredRoomCode: String? = null
+    private val hostPublicationMutex = Mutex()
+    private val participationLock = Any()
+
+    @Volatile private var playbackParticipationAllowed = true
+
+    val hasActiveOrPendingRoom: Boolean
+        get() = _isInRoom.value || pendingAction != null || hasPersistedSession || reconnectJob?.isActive == true
+
+    fun setPlaybackParticipationAllowed(allowed: Boolean): Boolean =
+        synchronized(participationLock) {
+            if (!allowed && hasActiveOrPendingRoom) return@synchronized false
+            playbackParticipationAllowed = allowed
+            true
+        }
+
+    fun publishHostPlaybackChange(
+        trackChanged: Boolean,
+        seekPositionMs: Long? = null,
+    ) {
+        scope.launch {
+            publishHostPlayback(trackChanged)
+            seekPositionMs?.let(::sendSeek)
+        }
+    }
 
     private fun startGuestRecoveryObserver() {
         scope.launch {
@@ -577,76 +608,88 @@ class ListenTogetherManager(
         scope.launch {
             while (true) {
                 delay(PLAYER_OBSERVER_INTERVAL_MS.milliseconds)
-                if (_role.value != ListenTogetherRoomRole.HOST || !_isInRoom.value || applyingRemoteState) continue
-                if (!playback.connected.value) continue
-                if (
-                    socket == null ||
-                    _connectionState.value != ListenTogetherConnectionState.CONNECTED ||
-                    authenticatedConnectionGeneration != connectionGeneration
-                ) {
-                    continue
-                }
-                if (abs(playback.playbackSpeed() - 1f) > 0.001f) playback.setPlaybackSpeedFromRemote(1f)
-                val song = playback.currentSong.value
-                val trackId = song?.id
-                val playing = playback.playing.value
-                val position = playback.currentPositionMs()
-                val positionBucket = position / 3_000L
-                val upcoming = currentUpcomingTrackInfo()
-                _roomState.value =
-                    _roomState.value?.copy(
-                        currentTrack = song?.toTrackInfo(),
-                        isPlaying = playing,
-                        position = position,
-                        lastUpdate = serverClock.serverTimeNow() ?: wallClockMs(),
-                        volume = playback.volume.value,
-                        queue = upcoming,
-                    )
-                if (trackId != null && trackId != lastTrackId) {
-                    if (
-                        sendPlaybackAction(
-                            PlaybackActionPayload(
-                                action = PlaybackActions.CHANGE_TRACK,
-                                trackId = trackId,
-                                position = position,
-                                trackInfo = song.toTrackInfo(),
-                                queue = upcoming,
-                            ),
-                        )
-                    ) {
-                        lastQueueSignature = upcoming.joinToString("|") { it.id }
-                        lastTrackId = trackId
-                        lastPlaying = null
-                        lastPositionBucket = null
-                    }
-                }
-                sendQueueSnapshot(upcoming)
-                val volume = playback.volume.value
-                if (lastVolume == null || abs(lastVolume!! - volume) > 0.01f) {
-                    if (sendPlaybackAction(PlaybackActionPayload(PlaybackActions.SET_VOLUME, volume = volume))) {
-                        lastVolume = volume
-                    }
-                }
-                if (trackId != null && lastPlaying != playing) {
-                    if (
-                        sendPlaybackAction(
-                            PlaybackActionPayload(
-                                if (playing) PlaybackActions.PLAY else PlaybackActions.PAUSE,
-                                trackId,
-                                position,
-                            ),
-                        )
-                    ) {
-                        lastPlaying = playing
-                    }
-                } else if (trackId != null && playing && lastPositionBucket != positionBucket) {
-                    if (sendPlaybackAction(PlaybackActionPayload(PlaybackActions.PLAY, trackId, position))) {
-                        lastPositionBucket = positionBucket
-                    }
-                }
+                publishHostPlayback()
             }
         }
     }
+
+    private suspend fun publishHostPlayback(forceTrackChange: Boolean = false) =
+        hostPublicationMutex.withLock {
+            if (_role.value != ListenTogetherRoomRole.HOST || !_isInRoom.value || applyingRemoteState) return@withLock
+            if (!playback.connected.value) return@withLock
+            if (
+                socket == null ||
+                _connectionState.value != ListenTogetherConnectionState.CONNECTED ||
+                authenticatedConnectionGeneration != connectionGeneration
+            ) {
+                return@withLock
+            }
+            if (abs(playback.playbackSpeed() - 1f) > 0.001f) playback.setPlaybackSpeedFromRemote(1f)
+            val song = playback.currentSong.value
+            val trackId = song?.id
+            val instanceId = playback.playbackInstanceId()
+            val playing = playback.playing.value
+            val position = playback.currentPositionMs()
+            val positionBucket = position / 3_000L
+            val upcoming = currentUpcomingTrackInfo()
+            _roomState.value =
+                _roomState.value?.copy(
+                    currentTrack = song?.toTrackInfo(),
+                    isPlaying = playing,
+                    position = position,
+                    lastUpdate = serverClock.serverTimeNow() ?: wallClockMs(),
+                    volume = playback.volume.value,
+                    queue = upcoming,
+                )
+            if (trackId != null &&
+                (
+                    trackId != lastTrackId || (instanceId != null && instanceId != lastTrackInstanceId) ||
+                        (forceTrackChange && instanceId == null)
+                )
+            ) {
+                if (
+                    sendPlaybackAction(
+                        PlaybackActionPayload(
+                            action = PlaybackActions.CHANGE_TRACK,
+                            trackId = trackId,
+                            position = position,
+                            trackInfo = song.toTrackInfo(),
+                            queue = upcoming,
+                        ),
+                    )
+                ) {
+                    lastQueueSignature = upcoming.joinToString("|") { it.id }
+                    lastTrackId = trackId
+                    lastTrackInstanceId = instanceId
+                    lastPlaying = null
+                    lastPositionBucket = null
+                }
+            }
+            sendQueueSnapshot(upcoming)
+            val volume = playback.volume.value
+            if (lastVolume == null || abs(lastVolume!! - volume) > 0.01f) {
+                if (sendPlaybackAction(PlaybackActionPayload(PlaybackActions.SET_VOLUME, volume = volume))) {
+                    lastVolume = volume
+                }
+            }
+            if (trackId != null && lastPlaying != playing) {
+                if (
+                    sendPlaybackAction(
+                        PlaybackActionPayload(
+                            if (playing) PlaybackActions.PLAY else PlaybackActions.PAUSE,
+                            trackId,
+                            position,
+                        ),
+                    )
+                ) {
+                    lastPlaying = playing
+                }
+            } else if (trackId != null && playing && lastPositionBucket != positionBucket) {
+                if (sendPlaybackAction(PlaybackActionPayload(PlaybackActions.PLAY, trackId, position))) {
+                    lastPositionBucket = positionBucket
+                }
+            }
+        }
 
     private fun currentUpcomingTrackInfo(): List<TrackInfo> {
         val queue = playback.queue.value
@@ -1463,6 +1506,7 @@ class ListenTogetherManager(
 
     private fun resetHostObservation() {
         lastTrackId = null
+        lastTrackInstanceId = null
         lastPlaying = null
         lastPositionBucket = null
         lastQueueSignature = null

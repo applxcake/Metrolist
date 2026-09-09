@@ -1,0 +1,142 @@
+package com.metrolist.shared.deviceconnect
+
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueue
+import com.metrolist.shared.playback.MusicQueueSnapshot
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class DeviceConnectPlaybackReducerTest {
+    @Test
+    fun replacementPreservesShuffledDuplicateOccurrenceAndPlaybackIntent() {
+        val duplicate = SongItem("song", "Song", null, emptyList(), null, duration = 300)
+        val replacement = duplicate.copy(id = "video", duration = 240)
+        val initialQueue =
+            MusicQueueSnapshot(
+                displayedItems = listOf(duplicate, duplicate, duplicate),
+                originalItems = listOf(duplicate, duplicate, duplicate),
+                currentIndex = 1,
+                isShuffled = true,
+                originalIndices = listOf(2, 0, 1),
+            )
+        for (playing in listOf(false, true)) {
+            val initial =
+                DcLocalPlaybackState(
+                    queue = initialQueue,
+                    title = "Album",
+                    repeatMode = DcRepeatMode.ONE,
+                    playing = playing,
+                    positionMs = 15_000L,
+                    durationMs = 300_000L,
+                    speed = 1.25f,
+                    ready = true,
+                    finite = false,
+                )
+            val command = DcPlaybackCommand(DcPlaybackAction.REPLACE_CURRENT, songs = listOf(replacement), positionMs = 12_000L)
+            val change = reduceDcPlayback(initial, command)!!
+            val expectedQueue =
+                initialQueue.copy(
+                    displayedItems = listOf(duplicate, replacement, duplicate),
+                    originalItems = listOf(replacement, duplicate, duplicate),
+                )
+            assertTrue(command.isQueueIndexed())
+            assertTrue(change.trackChanged)
+            assertEquals(
+                initial.copy(queue = expectedQueue, positionMs = 12_000L, durationMs = 240_000L, ready = false),
+                change.playback,
+            )
+            assertTrue(validDcPlayback(change.playback))
+            val unshuffled = reduceDcPlayback(change.playback, DcPlaybackCommand(DcPlaybackAction.SHUFFLE, enabled = false))!!
+            assertEquals(listOf(replacement, duplicate, duplicate), unshuffled.playback.queue.displayedItems)
+            assertEquals(0, unshuffled.playback.queue.currentIndex)
+        }
+    }
+
+    @Test
+    fun selectingASuggestionMovesAndStartsTheExactOccurrenceAtomically() {
+        val duplicate = SongItem("same", "Same", null, emptyList(), null)
+        val other = duplicate.copy(id = "other")
+        val queue = MusicQueue().apply { setQueue(listOf(duplicate, other, duplicate), 0) }
+        val state = DcLocalPlaybackState(queue = queue.snapshot())
+        val selection = DcPlaybackCommand(DcPlaybackAction.SELECT, index = 2, toIndex = 1)
+        val change = reduceDcPlayback(state, selection)!!
+        assertTrue(change.trackChanged)
+        assertTrue(change.playback.playing)
+        assertEquals(1, change.playback.queue.currentIndex)
+        assertEquals(
+            listOf("same", "same", "other"),
+            change.playback.queue.displayedItems
+                .map { it.id },
+        )
+        assertNull(reduceDcPlayback(state, selection.copy(toIndex = 3)))
+        assertNull(reduceDcPlayback(state, selection.copy(toIndex = -2)))
+    }
+
+    @Test
+    fun movingAnOccurrenceCanUpdateItsMetadata() {
+        val song = SongItem("song", "Song", null, emptyList(), null)
+        val other = song.copy(id = "other")
+        val state = DcLocalPlaybackState(queue = MusicQueueSnapshot(listOf(song, other), listOf(song, other), 0))
+        val updated = song.copy(queueSourceTitle = "manual")
+
+        val moved = reduceDcPlayback(state, DcPlaybackCommand(DcPlaybackAction.MOVE, listOf(updated), index = 0, toIndex = 1))!!
+
+        assertEquals(listOf("other", "song"), moved.playback.queue.displayedItems.map { it.id })
+        assertEquals("manual", moved.playback.queue.displayedItems[1].queueSourceTitle)
+        assertNull(
+            reduceDcPlayback(
+                state,
+                DcPlaybackCommand(DcPlaybackAction.MOVE, listOf(other), index = 0, toIndex = 1),
+            ),
+        )
+    }
+
+    @Test
+    fun replacementRejectsMalformedInputAndClampsKnownDuration() {
+        val song = SongItem("song", "Song", null, emptyList(), null, duration = 2)
+        val state = DcLocalPlaybackState(queue = MusicQueueSnapshot(listOf(song), listOf(song), 0))
+        val valid = DcPlaybackCommand(DcPlaybackAction.REPLACE_CURRENT, songs = listOf(song), positionMs = 5_000L)
+        val invalid =
+            listOf(
+                valid.copy(songs = emptyList()),
+                valid.copy(songs = listOf(song, song)),
+                valid.copy(songs = listOf(song.copy(id = ""))),
+                valid.copy(songs = listOf(song.copy(duration = -1))),
+                valid.copy(songs = listOf(song.copy(duration = Long.MAX_VALUE))),
+                valid.copy(positionMs = -1L),
+            )
+        invalid.forEach { assertNull(reduceDcPlayback(state, it)) }
+        assertNull(reduceDcPlayback(DcLocalPlaybackState(), valid))
+        assertEquals(2_000L, reduceDcPlayback(state, valid)!!.playback.positionMs)
+        assertEquals(5_000L, reduceDcPlayback(state, valid.copy(songs = listOf(song.copy(duration = null))))!!.playback.positionMs)
+    }
+
+    @Test
+    fun undoRestartsRemovedCurrentDuplicateButPreservesUnaffectedOccurrence() {
+        val duplicate = SongItem(id = "duplicate", title = "Duplicate", thumbnail = null, artists = emptyList(), album = null)
+        val queue = MusicQueue().apply { setQueue(listOf(duplicate, duplicate, duplicate), 1) }
+        val before = DcLocalPlaybackState(queue = queue.snapshot(), positionMs = 10_000L)
+        val removedCurrent = reduceDcPlayback(before, DcPlaybackCommand(DcPlaybackAction.REMOVE, index = 1))!!
+        val restoredCurrent =
+            reduceDcPlayback(
+                removedCurrent.playback,
+                DcPlaybackCommand(DcPlaybackAction.RESTORE_QUEUE, queue = before.queue, indices = setOf(1)),
+            )!!
+        assertTrue(restoredCurrent.trackChanged)
+        assertEquals(before.queue, restoredCurrent.playback.queue)
+        assertEquals(0L, restoredCurrent.playback.positionMs)
+
+        val removedPrevious = reduceDcPlayback(before, DcPlaybackCommand(DcPlaybackAction.REMOVE, index = 0))!!
+        val restoredPrevious =
+            reduceDcPlayback(
+                removedPrevious.playback,
+                DcPlaybackCommand(DcPlaybackAction.RESTORE_QUEUE, queue = before.queue, indices = setOf(0)),
+            )!!
+        assertFalse(restoredPrevious.trackChanged)
+        assertEquals(before.queue, restoredPrevious.playback.queue)
+        assertEquals(before.positionMs, restoredPrevious.playback.positionMs)
+    }
+}

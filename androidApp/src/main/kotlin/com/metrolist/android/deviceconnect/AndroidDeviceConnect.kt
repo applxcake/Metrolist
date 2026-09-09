@@ -10,11 +10,24 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
+import androidx.media3.common.Player
+import com.metrolist.android.listentogether.AndroidListenTogetherManager
+import com.metrolist.shared.deviceconnect.DcPlaybackCommand
+import com.metrolist.shared.deviceconnect.DcPlaybackSnapshot
+import com.metrolist.shared.deviceconnect.DcRepeatMode
 import com.metrolist.shared.deviceconnect.DeviceConnectManager
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueueSnapshot
 
 /** Single shared DeviceConnect manager instance for the Android app. */
 object AndroidDeviceConnect {
     val manager = DeviceConnectManager()
+
+    fun intercept(
+        command: DcPlaybackCommand,
+        expectedQueue: MusicQueueSnapshot? = null,
+    ): Boolean =
+        manager.playbackSync.intercept(command, expectedQueue = expectedQueue) || AndroidListenTogetherManager.isGuestPlaybackLocked
 
     internal fun requiredLocalNetworkPermission(): String? = deviceConnectLocalNetworkPermission(Build.VERSION.SDK_INT)
 
@@ -25,3 +38,44 @@ object AndroidDeviceConnect {
 }
 
 internal fun deviceConnectLocalNetworkPermission(sdkInt: Int): String? = Manifest.permission.ACCESS_LOCAL_NETWORK.takeIf { sdkInt >= 37 }
+
+internal fun Int.toDeviceConnectRepeatMode(): DcRepeatMode =
+    when (this) {
+        Player.REPEAT_MODE_ONE -> DcRepeatMode.ONE
+        Player.REPEAT_MODE_ALL -> DcRepeatMode.ALL
+        else -> DcRepeatMode.OFF
+    }
+
+internal fun DcRepeatMode.toPlayerRepeatMode(): Int =
+    when (this) {
+        DcRepeatMode.ONE -> Player.REPEAT_MODE_ONE
+        DcRepeatMode.ALL -> Player.REPEAT_MODE_ALL
+        DcRepeatMode.OFF -> Player.REPEAT_MODE_OFF
+    }
+
+internal fun requiresDeviceConnectTrackReload(
+    currentSongId: String?,
+    currentResourceId: String?,
+    previousQueue: MusicQueueSnapshot,
+    snapshot: DcPlaybackSnapshot,
+    appliedSessionId: String?,
+    appliedTrackRevision: Long?,
+    targetLoaded: Boolean = true,
+): Boolean {
+    val targetId =
+        snapshot.playback.queue.displayedItems
+            .getOrNull(snapshot.playback.queue.currentIndex)
+            ?.id
+    return !targetLoaded || currentResourceId == null || currentResourceId != targetId || currentSongId != targetId ||
+        (appliedSessionId == snapshot.sessionId && appliedTrackRevision != snapshot.trackRevision) ||
+        (
+            appliedSessionId == null && previousQueue.displayedItems == snapshot.playback.queue.displayedItems &&
+                previousQueue.currentIndex != snapshot.playback.queue.currentIndex
+        )
+}
+
+internal fun canUseDeviceConnectTrack(
+    song: SongItem,
+    isFollowing: Boolean,
+    requiresReload: Boolean,
+): Boolean = !(song.isLocal || song.id.startsWith("local_")) || (!isFollowing && !requiresReload)

@@ -5,16 +5,28 @@
 
 package com.metrolist.shared.deviceconnect
 
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -22,6 +34,417 @@ import kotlin.test.assertTrue
 import com.russhwolf.settings.Settings as KmpSettings
 
 class DeviceConnectManagerIntegrationTest {
+    @Test
+    fun failedIntroductionAuthorizationAllowsAnotherPlaybackGroup() =
+        runBlocking {
+            for (failure in listOf("rejected", "cancelled", "closed")) {
+                val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)
+                val right = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO)
+                val otherInfo = DeviceInfoPayload("other-device", "Other", "Test")
+                val other = manager(Settings(MapSettings()), ::anonymousIdentity, otherInfo)
+                val song = SongItem("local-choice", "Local choice", null, emptyList(), null, duration = 300)
+                val initial = DcLocalPlaybackState(queue = MusicQueueSnapshot(listOf(song), listOf(song), 0), ready = true)
+                val otherPort = MemoryPlaybackPort(DcLocalPlaybackState())
+                try {
+                    left.playbackSync.attach(MemoryPlaybackPort(initial))
+                    other.playbackSync.attach(otherPort)
+                    val link = connect(left, right)
+                    left.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
+                    val request = right.awaitPairingRequest(LEFT_ID, requiresApproval = true)
+                    // The direct coordinator socket is still awaiting normal authorization.
+                    left.playbackSync.onPeerConnected("introducer")
+                    left.playbackSync.onConnectRequested("introducer")
+                    left.playbackSync.onMessage(
+                        "introducer",
+                        DcSyncMessage(DcSyncMessageType.HELLO, sessionId = "existing-group", coordinatorId = RIGHT_ID),
+                    )
+                    left.playbackSync.reportError(DcSyncError.STALE_QUEUE)
+                    withTimeout(TEST_TIMEOUT_MS) { left.playbackSync.state.first { it.error == DcSyncError.STALE_QUEUE } }
+
+                    when (failure) {
+                        "rejected" -> right.rejectPairing(request.requestId)
+                        "cancelled" -> left.disconnect(RIGHT_ID)
+                        else -> link.right.close()
+                    }
+                    link.awaitClosed()
+                    left.awaitState { it.pairingRequests.isEmpty() }
+                    withTimeout(TEST_TIMEOUT_MS) { left.playbackSync.state.first { it.error == null } }
+                    assertFalse(left.playbackSync.isActive)
+                    assertTrue(
+                        left.state.value.pairedDevices
+                            .isEmpty(),
+                    )
+
+                    val nextLink = MemoryLink()
+                    left.attachChannelForTest(nextLink.left, isIncoming = false, expectedPeerId = otherInfo.deviceId)
+                    other.attachChannelForTest(nextLink.right, isIncoming = true)
+                    left.approvePairing(left.awaitPairingRequest(otherInfo.deviceId, requiresApproval = true).requestId)
+                    other.approvePairing(other.awaitPairingRequest(LEFT_ID, requiresApproval = true).requestId)
+                    left.awaitConnectedAndPaired(otherInfo.deviceId)
+                    other.awaitConnectedAndPaired(LEFT_ID)
+                    left.connectToDiscovered(otherInfo.deviceId)
+                    withTimeout(TEST_TIMEOUT_MS) { otherPort.state.first { it.queue == initial.queue } }
+                    assertEquals(LEFT_ID, other.playbackSync.state.value.coordinatorId)
+                    assertEquals(left.playbackSync.state.value.sessionId, other.playbackSync.state.value.sessionId)
+                } finally {
+                    release(left, right, other)
+                }
+            }
+        }
+
+    @Test
+    fun pairedManagersSynchronizeLargeQueueAndRouteFollowerCommands() =
+        runBlocking {
+            val songs =
+                List(
+                    180,
+                ) { index -> SongItem("song-$index", "Song $index ${"title".repeat(100)}", null, emptyList(), null, duration = 300) }
+            val initial =
+                DcLocalPlaybackState(
+                    queue =
+                        MusicQueueSnapshot(
+                            songs.reversed(),
+                            songs,
+                            12,
+                            isShuffled = true,
+                            originalIndices = songs.indices.reversed().toList(),
+                        ),
+                    title = "Shared queue",
+                    repeatMode = DcRepeatMode.ALL,
+                    positionMs = 1_234,
+                    durationMs = 300_000,
+                    speed = 1.25f,
+                    ready = true,
+                )
+            val leftPort = MemoryPlaybackPort(initial)
+            val rightPort = MemoryPlaybackPort(DcLocalPlaybackState())
+            val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)
+            val right = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO)
+            try {
+                left.playbackSync.attach(leftPort)
+                right.playbackSync.attach(rightPort)
+                val link = connect(left, right)
+                val leftRequest = left.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
+                val rightRequest = right.awaitPairingRequest(LEFT_ID, requiresApproval = true)
+                left.approvePairing(leftRequest.requestId)
+                right.approvePairing(rightRequest.requestId)
+                left.awaitConnectedAndPaired(RIGHT_ID)
+                right.awaitConnectedAndPaired(LEFT_ID)
+
+                // A click on an already paired socket still starts the requested playback group.
+                left.connectToDiscovered(RIGHT_ID)
+                val received = withTimeout(TEST_TIMEOUT_MS) { rightPort.state.first { it.queue == initial.queue } }
+                assertEquals(initial, received)
+                assertEquals(LEFT_ID, left.playbackSync.state.value.coordinatorId)
+                assertEquals(left.playbackSync.state.value.sessionId, right.playbackSync.state.value.sessionId)
+                assertTrue(link.sentFrames.count { it.type == DcMessageTypes.PLAYBACK } > 4)
+
+                assertTrue(right.playbackSync.intercept(DcPlaybackCommand(DcPlaybackAction.SEEK, positionMs = 9_876)))
+                withTimeout(TEST_TIMEOUT_MS) {
+                    leftPort.state.first { it.positionMs == 9_876L }
+                    rightPort.state.first { it.positionMs == 9_876L }
+                }
+                assertEquals(initial.queue, rightPort.state.value.queue)
+
+                left.disconnect(RIGHT_ID)
+                link.awaitClosed()
+                withTimeout(TEST_TIMEOUT_MS) { right.playbackSync.state.first { it.sessionId == null } }
+                assertTrue(right.playbackSync.canControl)
+                assertFalse(rightPort.state.value.playing)
+            } finally {
+                release(left, right)
+            }
+        }
+
+    @Test
+    fun cancelledSocketSendEndsMembershipAndExplicitSavedPairReconnectWorks() =
+        runBlocking<Unit> {
+            val song = SongItem("song", "Song", null, emptyList(), null, duration = 300)
+            val initial =
+                DcLocalPlaybackState(
+                    queue = MusicQueueSnapshot(listOf(song), listOf(song), 0),
+                    playing = true,
+                    durationMs = 300_000L,
+                    ready = true,
+                )
+            val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)
+            val right = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO)
+            val leftPort = MemoryPlaybackPort(initial)
+            val rightPort = MemoryPlaybackPort(DcLocalPlaybackState())
+            val link = MemoryLink()
+            val rightChannel = PlaybackSendChannel(link.right)
+            try {
+                left.playbackSync.attach(leftPort)
+                right.playbackSync.attach(rightPort)
+                left.attachChannelForTest(link.left, isIncoming = false, expectedPeerId = RIGHT_ID)
+                right.attachChannelForTest(rightChannel, isIncoming = true)
+                val leftRequest = left.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
+                val rightRequest = right.awaitPairingRequest(LEFT_ID, requiresApproval = true)
+                left.approvePairing(leftRequest.requestId)
+                right.approvePairing(rightRequest.requestId)
+                left.awaitConnectedAndPaired(RIGHT_ID)
+                right.awaitConnectedAndPaired(LEFT_ID)
+                left.connectToDiscovered(RIGHT_ID)
+                withTimeout(TEST_TIMEOUT_MS) { rightPort.state.first { it.playing } }
+
+                val cancelledOutput = Channel<String>(Channel.RENDEZVOUS)
+                cancelledOutput.cancel(CancellationException("remote socket closed"))
+                rightChannel.beforePlaybackSend = {
+                    if (currentCoroutineContext()[CoroutineName]?.name == "cancelled-socket-send") cancelledOutput.send("frame")
+                }
+                assertFalse(
+                    withContext(CoroutineName("cancelled-socket-send")) {
+                        right.sendPlayback(LEFT_ID, DcSyncMessage(DcSyncMessageType.ERROR, error = DcSyncError.UNAVAILABLE))
+                    },
+                )
+                assertTrue(currentCoroutineContext().isActive)
+                link.awaitClosed()
+                withTimeout(TEST_TIMEOUT_MS) {
+                    right.playbackSync.state.first { it.sessionId == null }
+                    rightPort.state.first { !it.playing }
+                }
+                left.awaitState { !it.isConnectedTo(RIGHT_ID) }
+                assertFalse(rightPort.state.value.playing)
+                assertTrue(right.playbackSync.canControl)
+                assertTrue(
+                    right.state.value.pairedDevices
+                        .any { it.deviceId == LEFT_ID },
+                )
+                assertFalse(right.playbackSync.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY)))
+                rightPort.setPlaying(true)
+                assertTrue(rightPort.state.value.playing)
+
+                // Reuse both manager instances and their saved grant after the failed socket.
+                connect(left, right)
+                left.awaitConnectedAndPaired(RIGHT_ID)
+                right.awaitConnectedAndPaired(LEFT_ID)
+                assertTrue(
+                    right.state.value.pairingRequests
+                        .isEmpty(),
+                )
+                right.connectToDiscovered(LEFT_ID)
+                withTimeout(TEST_TIMEOUT_MS) { right.playbackSync.state.first { it.sessionId != null } }
+                withTimeout(TEST_TIMEOUT_MS) { rightPort.state.first { it.queue == initial.queue } }
+                assertTrue(right.playbackSync.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE)))
+                withTimeout(TEST_TIMEOUT_MS) {
+                    leftPort.state.first { !it.playing }
+                    rightPort.state.first { !it.playing }
+                }
+            } finally {
+                release(left, right)
+            }
+        }
+
+    @Test
+    fun playbackSendStillPropagatesCancellationOfItsOwnCaller() =
+        runBlocking<Unit> {
+            val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)
+            val right = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO)
+            val link = MemoryLink()
+            val rightChannel = PlaybackSendChannel(link.right)
+            val started = CompletableDeferred<Unit>()
+            val gate = CompletableDeferred<Unit>()
+            val returned = CompletableDeferred<Boolean>()
+            try {
+                left.attachChannelForTest(link.left, isIncoming = false, expectedPeerId = RIGHT_ID)
+                right.attachChannelForTest(rightChannel, isIncoming = true)
+                val leftRequest = left.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
+                val rightRequest = right.awaitPairingRequest(LEFT_ID, requiresApproval = true)
+                left.approvePairing(leftRequest.requestId)
+                right.approvePairing(rightRequest.requestId)
+                left.awaitConnectedAndPaired(RIGHT_ID)
+                right.awaitConnectedAndPaired(LEFT_ID)
+                val message = DcSyncMessage(DcSyncMessageType.ERROR, error = DcSyncError.UNAVAILABLE)
+                withTimeout(TEST_TIMEOUT_MS) { while (!right.sendPlayback(LEFT_ID, message)) delay(1L) }
+                rightChannel.beforePlaybackSend = {
+                    if (currentCoroutineContext()[CoroutineName]?.name == "cancelled-playback-caller") {
+                        started.complete(Unit)
+                        gate.await()
+                    }
+                }
+                val sending =
+                    launch(CoroutineName("cancelled-playback-caller")) {
+                        returned.complete(right.sendPlayback(LEFT_ID, message))
+                    }
+                withTimeout(TEST_TIMEOUT_MS) { started.await() }
+                sending.cancelAndJoin()
+                assertTrue(sending.isCancelled)
+                assertFalse(returned.isCompleted)
+                assertTrue(currentCoroutineContext().isActive)
+                link.awaitClosed()
+            } finally {
+                gate.complete(Unit)
+                release(left, right)
+            }
+        }
+
+    @Test
+    fun coordinatorSocketLossImmediatelyRestoresLocalControlsWithoutAutomaticRejoin() =
+        runBlocking {
+            val song = SongItem("song", "Song", null, emptyList(), null, duration = 300)
+            val initial =
+                DcLocalPlaybackState(
+                    queue = MusicQueueSnapshot(listOf(song), listOf(song), 0),
+                    playing = true,
+                    durationMs = 300_000,
+                    ready = true,
+                )
+            val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)
+            val right = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO)
+            val rightPort = MemoryPlaybackPort(DcLocalPlaybackState())
+            try {
+                left.playbackSync.attach(MemoryPlaybackPort(initial))
+                right.playbackSync.attach(rightPort)
+                val link = connect(left, right)
+                val leftRequest = left.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
+                val rightRequest = right.awaitPairingRequest(LEFT_ID, requiresApproval = true)
+                left.approvePairing(leftRequest.requestId)
+                right.approvePairing(rightRequest.requestId)
+                left.awaitConnectedAndPaired(RIGHT_ID)
+                right.awaitConnectedAndPaired(LEFT_ID)
+                left.connectToDiscovered(RIGHT_ID)
+                withTimeout(TEST_TIMEOUT_MS) { rightPort.state.first { it.playing } }
+
+                link.left.close()
+                withTimeout(TEST_TIMEOUT_MS) {
+                    right.playbackSync.state.first { it.sessionId == null }
+                    rightPort.state.first { !it.playing }
+                }
+                left.awaitState { !it.isConnectedTo(RIGHT_ID) }
+                assertFalse(rightPort.state.value.playing)
+                assertTrue(right.playbackSync.canControl)
+                assertTrue(
+                    right.state.value.pairedDevices
+                        .any { it.deviceId == LEFT_ID },
+                )
+                val localSong = song.copy(id = "local-choice")
+                val localQueue = MusicQueueSnapshot(listOf(localSong), listOf(localSong), 0)
+                assertFalse(
+                    right.playbackSync.intercept(DcPlaybackCommand(DcPlaybackAction.REPLACE_QUEUE, songs = listOf(localSong), index = 0)),
+                )
+                rightPort.state.value = initial.copy(queue = localQueue)
+                assertFalse(right.playbackSync.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE)))
+                rightPort.setPlaying(false)
+                assertFalse(right.playbackSync.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY)))
+                rightPort.setPlaying(true)
+
+                // A late authorized socket is paired transport, not a new playback join request.
+                connect(left, right)
+                left.awaitConnectedAndPaired(RIGHT_ID)
+                right.awaitConnectedAndPaired(LEFT_ID)
+                delay(1_050L)
+                assertFalse(right.playbackSync.isActive)
+                assertTrue(right.playbackSync.canControl)
+                assertEquals(localQueue, rightPort.state.value.queue)
+                assertTrue(rightPort.state.value.playing)
+            } finally {
+                release(left, right)
+            }
+        }
+
+    @Test
+    fun playbackIsGatedUntilPairingAndUsesBoundedEncryptedBatches() =
+        runBlocking {
+            val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)
+            val right = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO)
+            val link = MemoryLink()
+            try {
+                connect(left, right, link)
+                val leftRequest = left.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
+                val rightRequest = right.awaitPairingRequest(LEFT_ID, requiresApproval = true)
+                val message = DcSyncMessage(DcSyncMessageType.ERROR, error = DcSyncError.INVALID_MESSAGE)
+                assertFalse(left.sendPlayback(RIGHT_ID, message))
+                assertFalse(right.sendPlayback(LEFT_ID, message))
+                assertTrue(link.sentFrames.none { it.type == DcMessageTypes.PLAYBACK })
+
+                left.approvePairing(leftRequest.requestId)
+                right.approvePairing(rightRequest.requestId)
+                left.awaitConnectedAndPaired(RIGHT_ID)
+                right.awaitConnectedAndPaired(LEFT_ID)
+                withTimeout(TEST_TIMEOUT_MS) {
+                    while (!left.sendPlayback(RIGHT_ID, message)) delay(10)
+                }
+                val largeMessage = message.copy(peerId = "x".repeat(100_000))
+                val firstSend = async { left.sendPlayback(RIGHT_ID, largeMessage) }
+                val secondSend = async { left.sendPlayback(RIGHT_ID, largeMessage) }
+                assertTrue(firstSend.await())
+                assertTrue(secondSend.await())
+                right.awaitState { state ->
+                    state.log.count { it.message.contains("← playback (enc") } >= 11
+                }
+                assertTrue(right.isConnectedTo(LEFT_ID))
+                assertTrue(link.sentFrames.filter { it.type == DcMessageTypes.PLAYBACK }.all { it.encrypted && it.seq > 0L })
+                assertTrue(link.sentFrameSizes.all { it <= DEVICE_CONNECT_MAX_FRAME_BYTES })
+                assertFalse(
+                    right.state.value.log
+                        .any { it.message.contains("invalid playback assembly") },
+                )
+
+                left.disconnect(RIGHT_ID)
+                link.awaitClosed()
+                assertFalse(left.sendPlayback(RIGHT_ID, message))
+            } finally {
+                release(left, right)
+            }
+        }
+
+    @Test
+    fun legacyPeerNeverReceivesPlaybackFrames() =
+        runBlocking {
+            val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)
+            val right =
+                DeviceConnectManager(
+                    settings = Settings(MapSettings()),
+                    identityProvider = ::anonymousIdentity,
+                    localInfoProvider = { RIGHT_INFO },
+                    advertisedPlaybackVersion = 0,
+                )
+            try {
+                val link = connect(left, right)
+                val leftRequest = left.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
+                val rightRequest = right.awaitPairingRequest(LEFT_ID, requiresApproval = true)
+                left.approvePairing(leftRequest.requestId)
+                right.approvePairing(rightRequest.requestId)
+                left.awaitConnectedAndPaired(RIGHT_ID)
+                right.awaitConnectedAndPaired(LEFT_ID)
+                left.awaitState { it.log.any { entry -> entry.message.contains("← device_info") } }
+                right.awaitState { it.log.any { entry -> entry.message.contains("← device_info") } }
+                assertFalse(left.sendPlayback(RIGHT_ID, DcSyncMessage(DcSyncMessageType.HELLO)))
+                assertFalse(right.sendPlayback(LEFT_ID, DcSyncMessage(DcSyncMessageType.HELLO)))
+                assertTrue(link.sentFrames.none { it.type == DcMessageTypes.PLAYBACK })
+                assertTrue(left.isConnectedTo(RIGHT_ID))
+                assertTrue(right.isConnectedTo(LEFT_ID))
+            } finally {
+                release(left, right)
+            }
+        }
+
+    @Test
+    fun playbackSendRechecksCurrentAccountIdentity() =
+        runBlocking {
+            var leftIdentity = anonymousIdentity()
+            val left = manager(Settings(MapSettings()), { leftIdentity }, LEFT_INFO)
+            val right = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO)
+            try {
+                val link = connect(left, right)
+                val leftRequest = left.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
+                val rightRequest = right.awaitPairingRequest(LEFT_ID, requiresApproval = true)
+                left.approvePairing(leftRequest.requestId)
+                right.approvePairing(rightRequest.requestId)
+                left.awaitConnectedAndPaired(RIGHT_ID)
+                right.awaitConnectedAndPaired(LEFT_ID)
+                val message = DcSyncMessage(DcSyncMessageType.ERROR, error = DcSyncError.INVALID_MESSAGE)
+                withTimeout(TEST_TIMEOUT_MS) {
+                    while (!left.sendPlayback(RIGHT_ID, message)) delay(10)
+                }
+                leftIdentity = signedIdentity("changed-account")
+                assertFalse(left.sendPlayback(RIGHT_ID, message))
+                link.awaitClosed()
+            } finally {
+                release(left, right)
+            }
+        }
+
     @Test
     fun helloBeforeCommitmentIsRejected() =
         runBlocking {
@@ -412,7 +835,138 @@ class DeviceConnectManagerIntegrationTest {
         }
 
     @Test
-    fun signedPairingRejectsDifferentAccountAndReconnectsAfterSwitchingBack() =
+    fun independentSameAccountLoginsRequireBothCodesThenReconnectWithPairSecrets() =
+        runBlocking {
+            val leftSettings = Settings(MapSettings())
+            val rightSettings = Settings(MapSettings())
+            val leftIdentity = AccountIdentitySnapshot("login-a", "same-account", anonymous = false, resolved = true)
+            val rightIdentity = leftIdentity.copy(secret = "login-b")
+            val left = manager(leftSettings, { leftIdentity }, LEFT_INFO)
+            val right = manager(rightSettings, { rightIdentity }, RIGHT_INFO)
+            try {
+                val link = connect(left, right)
+                val leftRequest = left.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
+                val rightRequest = right.awaitPairingRequest(LEFT_ID, requiresApproval = true)
+                assertTrue(leftRequest.sas.matches(SAS_PATTERN))
+                assertEquals(leftRequest.sas, rightRequest.sas)
+                assertFalse(left.isConnectedTo(RIGHT_ID))
+                assertFalse(right.isConnectedTo(LEFT_ID))
+                assertTrue(link.sentFrames.none { it.type == DcMessageTypes.DEVICE_INFO || it.type == DcMessageTypes.PLAYBACK })
+
+                left.approvePairing(leftRequest.requestId)
+                left.awaitPairingRequest(RIGHT_ID, requiresApproval = false)
+                assertFalse(left.isConnectedTo(RIGHT_ID))
+                assertFalse(right.isConnectedTo(LEFT_ID))
+                assertTrue(DevicePairStore(leftSettings).pairsFor(leftIdentity).isEmpty())
+                assertTrue(DevicePairStore(rightSettings).pairsFor(rightIdentity).isEmpty())
+
+                right.approvePairing(rightRequest.requestId)
+                left.awaitConnectedAndPaired(RIGHT_ID)
+                right.awaitConnectedAndPaired(LEFT_ID)
+            } finally {
+                release(left, right)
+            }
+
+            // Independent cookie renewal does not invalidate the persisted account-scoped grant.
+            val restoredLeft = manager(leftSettings, { leftIdentity.copy(secret = "renewed-a") }, LEFT_INFO)
+            val restoredRight = manager(rightSettings, { rightIdentity.copy(secret = "renewed-b") }, RIGHT_INFO)
+            try {
+                val link = connect(restoredLeft, restoredRight)
+                restoredLeft.awaitConnectedAndPaired(RIGHT_ID)
+                restoredRight.awaitConnectedAndPaired(LEFT_ID)
+                assertTrue(
+                    restoredLeft.state.value.pairingRequests
+                        .isEmpty(),
+                )
+                assertTrue(
+                    restoredRight.state.value.pairingRequests
+                        .isEmpty(),
+                )
+                assertEquals(2, link.sentFrames.count { it.type == DcMessageTypes.PAIR_PROOF })
+                assertTrue(link.sentFrames.none { it.type == DcMessageTypes.PAIR_REQUEST })
+            } finally {
+                release(restoredLeft, restoredRight)
+            }
+        }
+
+    @Test
+    fun legacyCapabilityCannotReplaceCredentialProofWithPublicScope() =
+        runBlocking {
+            for (legacyInitiator in listOf(false, true)) {
+                val leftIdentity = AccountIdentitySnapshot("login-a", "same-account", anonymous = false, resolved = true)
+                val rightIdentity = leftIdentity.copy(secret = "login-b")
+                val leftSettings = Settings(MapSettings())
+                val rightSettings = Settings(MapSettings())
+                val left = manager(leftSettings, { leftIdentity }, LEFT_INFO, supportsCodePairing = !legacyInitiator)
+                val right = manager(rightSettings, { rightIdentity }, RIGHT_INFO, supportsCodePairing = legacyInitiator)
+                try {
+                    val link = connect(left, right)
+                    link.awaitClosed()
+                    assertFalse(left.isConnectedTo(RIGHT_ID))
+                    assertFalse(right.isConnectedTo(LEFT_ID))
+                    assertTrue(
+                        left.state.value.pairingRequests
+                            .isEmpty(),
+                    )
+                    assertTrue(
+                        right.state.value.pairingRequests
+                            .isEmpty(),
+                    )
+                    assertTrue(DevicePairStore(leftSettings).pairsFor(leftIdentity).isEmpty())
+                    assertTrue(DevicePairStore(rightSettings).pairsFor(rightIdentity).isEmpty())
+                    assertTrue(link.sentFrames.none { it.type == DcMessageTypes.PAIR_APPROVE })
+                } finally {
+                    release(left, right)
+                }
+            }
+        }
+
+    @Test
+    fun savedLegacyPairReconnectsWithModernIndependentLoginsButWrongPairSecretFails() =
+        runBlocking {
+            val leftIdentity = AccountIdentitySnapshot("login-a", "same-account", anonymous = false, resolved = true)
+            val rightIdentity = leftIdentity.copy(secret = "login-b")
+            for (matchingGrant in listOf(true, false)) {
+                val leftSettings = Settings(MapSettings())
+                val rightSettings = Settings(MapSettings())
+                val secret = ByteArray(DEVICE_CONNECT_PAIR_SECRET_BYTES) { 7 }
+                DevicePairStore(leftSettings).save(RIGHT_ID, RIGHT_INFO.deviceName, RIGHT_INFO.model, leftIdentity, secret)
+                DevicePairStore(rightSettings).save(
+                    LEFT_ID,
+                    LEFT_INFO.deviceName,
+                    LEFT_INFO.model,
+                    rightIdentity,
+                    if (matchingGrant) secret else ByteArray(DEVICE_CONNECT_PAIR_SECRET_BYTES) { 8 },
+                )
+                val left = manager(leftSettings, { leftIdentity }, LEFT_INFO)
+                val right = manager(rightSettings, { rightIdentity }, RIGHT_INFO)
+                try {
+                    val link = connect(left, right)
+                    if (matchingGrant) {
+                        left.awaitConnectedAndPaired(RIGHT_ID)
+                        right.awaitConnectedAndPaired(LEFT_ID)
+                    } else {
+                        link.awaitClosed()
+                        assertFalse(left.isConnectedTo(RIGHT_ID))
+                        assertFalse(right.isConnectedTo(LEFT_ID))
+                    }
+                    assertTrue(
+                        left.state.value.pairingRequests
+                            .isEmpty(),
+                    )
+                    assertTrue(
+                        right.state.value.pairingRequests
+                            .isEmpty(),
+                    )
+                    assertTrue(link.sentFrames.none { it.type == DcMessageTypes.PAIR_REQUEST })
+                } finally {
+                    release(left, right)
+                }
+            }
+        }
+
+    @Test
+    fun legacySignedPairingRejectsDifferentAccountAndReconnectsAfterSwitchingBack() =
         runBlocking {
             val originalAccount = signedIdentity("original-account")
             val otherAccount = signedIdentity("other-account")
@@ -421,7 +975,7 @@ class DeviceConnectManagerIntegrationTest {
             val leftSettings = Settings(MapSettings())
             val rightSettings = Settings(MapSettings())
             val left = manager(leftSettings, { leftIdentity }, LEFT_INFO)
-            val right = manager(rightSettings, { rightIdentity }, RIGHT_INFO)
+            val right = manager(rightSettings, { rightIdentity }, RIGHT_INFO, supportsCodePairing = false)
             try {
                 connect(left, right)
                 val initiatorRequest = left.awaitPairingRequest(RIGHT_ID, requiresApproval = false)
@@ -480,18 +1034,6 @@ class DeviceConnectManagerIntegrationTest {
             val cases =
                 listOf(
                     signedIdentity("left-account") to signedIdentity("right-account"),
-                    AccountIdentitySnapshot(
-                        secret = "credential-a",
-                        fingerprint = "same-account",
-                        anonymous = false,
-                        resolved = true,
-                    ) to
-                        AccountIdentitySnapshot(
-                            secret = "credential-b",
-                            fingerprint = "same-account",
-                            anonymous = false,
-                            resolved = true,
-                        ),
                     AccountIdentitySnapshot(
                         secret = "same-credential",
                         fingerprint = "account-a",
@@ -569,11 +1111,13 @@ private fun manager(
     settings: Settings,
     identityProvider: () -> AccountIdentitySnapshot,
     info: DeviceInfoPayload,
+    supportsCodePairing: Boolean = true,
 ): DeviceConnectManager =
     DeviceConnectManager(
         settings = settings,
         identityProvider = identityProvider,
         localInfoProvider = { info },
+        supportsCodePairing = supportsCodePairing,
     )
 
 private suspend fun connect(
@@ -634,6 +1178,8 @@ private class MemoryLink(
     private val gateRightPairProof: Boolean = false,
     private val gateLeftPairApprovalAfterSend: Boolean = false,
 ) {
+    val sentFrames = ConcurrentLinkedQueue<DcWire>()
+    val sentFrameSizes = ConcurrentLinkedQueue<Int>()
     private val leftInbox = Channel<String>(Channel.UNLIMITED)
     private val rightInbox = Channel<String>(Channel.UNLIMITED)
     private val closed = CompletableDeferred<Unit>()
@@ -695,6 +1241,8 @@ private class MemoryLink(
         override val incoming: Flow<String> = inbox.receiveAsFlow()
 
         override suspend fun send(text: String) {
+            sentFrames.add(DcJson.decodeFromString<DcWire>(text))
+            sentFrameSizes.add(text.encodeToByteArray().size)
             if (gatePairProof && DcJson.decodeFromString<DcWire>(text).type == DcMessageTypes.PAIR_PROOF) {
                 rightPairProofBlocked.complete(Unit)
                 rightPairProofRelease.await()
@@ -712,6 +1260,45 @@ private class MemoryLink(
         }
 
         override suspend fun close() = closeLink()
+    }
+}
+
+private class PlaybackSendChannel(
+    private val delegate: DeviceChannel,
+) : DeviceChannel by delegate {
+    @Volatile var beforePlaybackSend: suspend () -> Unit = {}
+
+    override suspend fun send(text: String) {
+        if (DcJson.decodeFromString<DcWire>(text).type == DcMessageTypes.PLAYBACK) beforePlaybackSend()
+        delegate.send(text)
+    }
+}
+
+private class MemoryPlaybackPort(
+    initial: DcLocalPlaybackState,
+) : DeviceConnectPlaybackPort {
+    val state = MutableStateFlow(initial)
+
+    override suspend fun snapshot(): DcLocalPlaybackState = state.value
+
+    override suspend fun apply(
+        snapshot: DcPlaybackSnapshot,
+        positionMs: Long,
+        shouldCommit: () -> Boolean,
+    ) {
+        if (shouldCommit()) state.value = snapshot.playback.copy(positionMs = positionMs)
+    }
+
+    override suspend fun setPlaying(playing: Boolean) {
+        state.value = state.value.copy(playing = playing)
+    }
+
+    override suspend fun seekTo(positionMs: Long) {
+        state.value = state.value.copy(positionMs = positionMs)
+    }
+
+    override suspend fun setSpeed(speed: Float) {
+        state.value = state.value.copy(speed = speed)
     }
 }
 

@@ -160,6 +160,7 @@ import com.metrolist.android.LocalIsInPipMode
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.R
+import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.playback.AndroidCrossfadeState
 import com.metrolist.android.playback.LocalPlayerConnection
@@ -188,6 +189,7 @@ import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.constants.QueuePeekHeight
+import com.metrolist.shared.deviceconnect.DcRoomRole
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.song
 import com.metrolist.shared.generated.resources.video
@@ -301,7 +303,11 @@ fun PlayerScreen(
     val listenTogetherRole by listenTogetherManager?.role?.collectAsState()
         ?: remember { mutableStateOf(ListenTogetherRoomRole.NONE) }
     val isListenTogetherRoomActive by listenTogetherManager?.isInRoom?.collectAsState() ?: remember { mutableStateOf(false) }
-    val isListenTogetherGuest = isListenTogetherRoomActive && listenTogetherRole == ListenTogetherRoomRole.GUEST
+    val deviceConnectState by AndroidDeviceConnect.manager.playbackSync.state
+        .collectAsState()
+    val isListenTogetherGuest =
+        (isListenTogetherRoomActive && listenTogetherRole == ListenTogetherRoomRole.GUEST) ||
+            (deviceConnectState.sessionId != null && deviceConnectState.roomRole == DcRoomRole.GUEST)
     val hostView = LocalView.current
     val shouldKeepScreenOn = Settings.shared.keepScreenOn && isPlaying && bottomSheetState.isExpanded
 

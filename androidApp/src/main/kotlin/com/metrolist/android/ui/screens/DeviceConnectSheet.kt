@@ -59,6 +59,7 @@ import com.metrolist.android.R
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.shared.deviceconnect.DeviceConnectManager
+import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackStatus
 import com.metrolist.shared.deviceconnect.LogLevel
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.launch
@@ -73,6 +74,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
     val resources = LocalResources.current
     val manager = AndroidDeviceConnect.manager
     val state by manager.state.collectAsState()
+    val playbackState by manager.playbackSync.state.collectAsState()
     val scope = rememberCoroutineScope()
     val requiredPermission = AndroidDeviceConnect.requiredLocalNetworkPermission()
     val configuredEnabled = Settings.shared.deviceConnectEnabled
@@ -139,6 +141,8 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(12.dp))
+
+            DeviceConnectPlaybackStatus(playbackState)
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

@@ -106,6 +106,12 @@ actual class MusicPlayer actual constructor() {
     private val _isPlaying = MutableStateFlow(false)
     actual val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
 
+    val wantsPlayback: Boolean
+        get() = synchronized(playerLock) { audioPlayer.wantsPlayback }
+
+    val playbackReady: Boolean
+        get() = synchronized(playerLock) { currentPlaybackInstanceId != 0L && audioPlayer.isPrepared && !audioPlayer.hasFailed }
+
     private val _volume = MutableStateFlow(1f)
     actual val volume: StateFlow<Float> = _volume.asStateFlow()
 
@@ -272,26 +278,26 @@ actual class MusicPlayer actual constructor() {
         song: SongItem,
         url: String,
         pendingTransitionId: Long,
-    ): Boolean = play(song, url, expectedPendingTransitionId = pendingTransitionId)
+        startPaused: Boolean = false,
+        shouldCommit: () -> Boolean = { true },
+    ): Boolean = play(song, url, expectedPendingTransitionId = pendingTransitionId, startPaused, shouldCommit)
 
     private fun play(
         song: SongItem,
         url: String,
         expectedPendingTransitionId: Long?,
+        startPaused: Boolean = false,
+        shouldCommit: () -> Boolean = { true },
     ): Boolean {
+        if (!shouldCommit()) return false
         cancelNext()
         val (playbackPlayer, playbackInstanceId) =
             replacePrimaryPlayer(song.id, resource = null, expectedPendingTransitionId) ?: return false
         _loadError.value = null
         _loadFailure.value = null
         _currentSong.value = song
-        val prepared = playbackPlayer.loadFile(url)
-        if (!isCurrentPlayback(playbackPlayer, playbackInstanceId)) {
-            playbackPlayer.close()
-        } else if (!prepared) {
-            reportPrepareFailure(song.id, playbackInstanceId, playbackPlayer.prepareFailure)
-        }
-        return prepared && isCurrentPlayback(playbackPlayer, playbackInstanceId)
+        val prepared = playbackPlayer.prepareFile(url, startPaused = true)
+        return finishPreparingPlayback(playbackPlayer, playbackInstanceId, song.id, prepared, startPaused, shouldCommit)
     }
 
     actual fun play(
@@ -305,13 +311,18 @@ actual class MusicPlayer actual constructor() {
         song: SongItem,
         resource: PlaybackResource,
         pendingTransitionId: Long,
-    ): Boolean = play(song, resource, expectedPendingTransitionId = pendingTransitionId)
+        startPaused: Boolean = false,
+        shouldCommit: () -> Boolean = { true },
+    ): Boolean = play(song, resource, expectedPendingTransitionId = pendingTransitionId, startPaused, shouldCommit)
 
     private fun play(
         song: SongItem,
         resource: PlaybackResource,
         expectedPendingTransitionId: Long?,
+        startPaused: Boolean = false,
+        shouldCommit: () -> Boolean = { true },
     ): Boolean {
+        if (!shouldCommit()) return false
         cancelNext()
         val (playbackPlayer, playbackInstanceId) =
             replacePrimaryPlayer(resource.videoId, resource, expectedPendingTransitionId) ?: return false
@@ -329,46 +340,6 @@ actual class MusicPlayer actual constructor() {
             profileId = resource.profileId,
             details = song.toPlaybackLogDetails() + resource.toPlaybackLogDetails(),
         )
-        val prepared =
-            playbackPlayer.loadResource(resource) { statusCode ->
-                scope.launch {
-                    _streamFailure.emit(
-                        PlaybackFailure(
-                            stage = "audio_stream",
-                            message = "Audio stream expired",
-                            cause = IOException("HTTP $statusCode"),
-                            videoId = resource.videoId,
-                            playbackInstanceId = playbackInstanceId,
-                            playbackPositionMs = playbackPlayer.getCurrentPosition(),
-                            shouldExcludePlaybackProfile = true,
-                            category =
-                                statusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
-                                    ?: PlaybackFailureCategory.UNKNOWN,
-                        ),
-                    )
-                }
-            }
-        if (!isCurrentPlayback(playbackPlayer, playbackInstanceId)) {
-            playbackPlayer.close()
-        } else if (!prepared) {
-            reportPrepareFailure(resource.videoId, playbackInstanceId, playbackPlayer.prepareFailure)
-        }
-        return prepared && isCurrentPlayback(playbackPlayer, playbackInstanceId)
-    }
-
-    /** Loads a track without starting decoder or renderer worker threads. */
-    fun playPaused(
-        song: SongItem,
-        resource: PlaybackResource,
-    ): Boolean {
-        cancelNext()
-        val (playbackPlayer, playbackInstanceId) = replacePrimaryPlayer(resource.videoId, resource) ?: return false
-        _loadError.value = null
-        _loadFailure.value = null
-        _currentPosition.value = 0L
-        _bufferedPosition.value = 0L
-        _duration.value = 0L
-        _currentSong.value = song
         val prepared =
             playbackPlayer.prepareResource(resource, startPaused = true) { statusCode ->
                 scope.launch {
@@ -388,17 +359,45 @@ actual class MusicPlayer actual constructor() {
                     )
                 }
             }
-        if (!isCurrentPlayback(playbackPlayer, playbackInstanceId)) {
-            playbackPlayer.close()
-            return false
-        }
-        return if (prepared) {
-            true
-        } else {
-            reportPrepareFailure(resource.videoId, playbackInstanceId, playbackPlayer.prepareFailure)
-            false
-        }
+        return finishPreparingPlayback(playbackPlayer, playbackInstanceId, resource.videoId, prepared, startPaused, shouldCommit)
     }
+
+    private fun finishPreparingPlayback(
+        playbackPlayer: AudioPlayer,
+        playbackInstanceId: Long,
+        videoId: String,
+        prepared: Boolean,
+        startPaused: Boolean,
+        shouldCommit: () -> Boolean,
+    ): Boolean {
+        val accepted =
+            synchronized(playerLock) {
+                val canCommit = shouldCommit()
+                if (audioPlayer !== playbackPlayer || currentPlaybackInstanceId != playbackInstanceId) {
+                    false
+                } else if (!canCommit) {
+                    primaryVideoId = null
+                    currentPlaybackInstanceId = 0L
+                    recoveryReportingFloor = null
+                    _currentPlaybackResource.value = null
+                    false
+                } else if (!prepared) {
+                    reportPrepareFailure(videoId, playbackInstanceId, playbackPlayer.prepareFailure)
+                    false
+                } else {
+                    if (!startPaused) playbackPlayer.resume()
+                    true
+                }
+            }
+        if (!accepted) playbackPlayer.close()
+        return accepted
+    }
+
+    /** Loads a track without starting decoder or renderer worker threads. */
+    fun playPaused(
+        song: SongItem,
+        resource: PlaybackResource,
+    ): Boolean = play(song, resource, expectedPendingTransitionId = null, startPaused = true)
 
     fun playRecovered(
         song: SongItem,
@@ -549,13 +548,16 @@ actual class MusicPlayer actual constructor() {
         stoppedPlayback?.let { (instanceId, stoppedPositionMs) ->
             playbackReporter.onPlaybackStopped(instanceId, stoppedPositionMs)
         }
-        _loadError.value = null
-        _loadFailure.value = null
-        _currentPosition.value = positionMs.coerceAtLeast(0L)
-        _duration.value = candidate.getDuration()
-        _currentSong.value = song
-        if (resumePlayback) candidate.resume()
-        return true
+        return synchronized(playerLock) {
+            if (!shouldCommit() || audioPlayer !== candidate) return@synchronized false
+            _loadError.value = null
+            _loadFailure.value = null
+            _currentPosition.value = positionMs.coerceAtLeast(0L)
+            _duration.value = candidate.getDuration()
+            _currentSong.value = song
+            if (resumePlayback) candidate.resume()
+            true
+        }
     }
 
     suspend fun prepareAndPlay(
@@ -1368,14 +1370,6 @@ actual class MusicPlayer actual constructor() {
         recoveryReportingFloor = null
         return positionMs
     }
-
-    private fun isCurrentPlayback(
-        player: AudioPlayer,
-        playbackInstanceId: Long,
-    ): Boolean =
-        synchronized(playerLock) {
-            audioPlayer === player && currentPlaybackInstanceId == playbackInstanceId
-        }
 
     private fun AudioPlayer.loadResource(
         resource: PlaybackResource,

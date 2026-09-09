@@ -110,7 +110,6 @@ import com.metrolist.shared.generated.resources.view_album
 import com.metrolist.shared.generated.resources.view_artist
 import com.metrolist.shared.generated.resources.view_song_info
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
-import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.PlayerMenuAction
@@ -623,7 +622,9 @@ fun PlayerMenuPanel(
     val listenTogetherManager = ListenTogetherState.listenTogetherManager
     val isInListenTogetherRoom by listenTogetherManager.isInRoom.collectAsState()
     val listenTogetherRole by listenTogetherManager.role.collectAsState()
-    val isListenTogetherGuest = isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
+    val isListenTogetherGuest =
+        PlayerState.isListenTogetherGuest() ||
+            (isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST)
     val sleepActive = PlayerState.sleepTimerEnabled
     MediaContextMenu(
         expanded = expanded,
@@ -763,16 +764,7 @@ fun PlayerMenuPanel(
                             MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
                             stringResource(Res.string.suggest_to_host),
                         ) {
-                            listenTogetherManager.suggestTrack(
-                                TrackInfo(
-                                    id = track.id,
-                                    title = track.title,
-                                    artist = track.artists.joinToString(", ") { it.name },
-                                    album = track.album?.name,
-                                    duration = track.duration?.times(1000) ?: 0L,
-                                    thumbnail = track.thumbnail,
-                                ),
-                            )
+                            ListenTogetherState.suggestTrack(track)
                             onDismiss()
                         }
                     },

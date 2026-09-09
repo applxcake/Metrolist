@@ -5153,4 +5153,8 @@
     <string name="import_error_unsupported_playlist_entries">This playlist contains local files or direct URLs that Android cannot access. Import a playlist containing YouTube links, or choose the local files on desktop.</string>
     <string name="import_error_local_files_require_local_playlist">Local audio files can only be imported into a local playlist.</string>
     <string name="import_error_file_read_failed">Could not read the playlist file. Choose it again and grant file access.</string>
+    <string name="device_connect_sync_active">Playback sync is active.</string>
+    <string name="device_connect_sync_conflict">Leave the current session before syncing.</string>
+    <string name="device_connect_sync_stale_queue">The queue changed. Try again.</string>
+    <string name="device_connect_sync_too_large">This queue is too large to sync.</string>
 </resources>

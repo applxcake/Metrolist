@@ -943,7 +943,7 @@ exec "$APPDIR/bin/Metrolist" "$@"
         if (!resourcesLink.exists()) {
             Files.createSymbolicLink(
                 resourcesLink.toPath(),
-                file("${appDir.absolutePath}/lib/app/resources").toPath(),
+                File("lib/app/resources").toPath(),
             )
         }
         // ensure output directory exists so appimagetool can create the AppImage

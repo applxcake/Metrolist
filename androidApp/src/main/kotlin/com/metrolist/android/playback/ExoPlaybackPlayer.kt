@@ -37,6 +37,7 @@ import com.metrolist.innertubex.sabr.SabrVideoStream
 import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
+import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
@@ -59,6 +60,7 @@ import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
 import com.metrolist.shared.youtube.playback.withClientPlaybackNonce
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -73,13 +75,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
-import kotlin.coroutines.resume
 import kotlin.math.abs
 
 private const val PREPARATION_TIMEOUT_MS = 15_000L
@@ -92,6 +92,16 @@ private const val FAST_POLL_INTERVAL_MS = 25L
 private const val STATE_UPDATE_INTERVAL_MS = 100L
 private const val PLAYBACK_TARGET_BUFFER_BYTES =
     DefaultLoadControl.DEFAULT_VIDEO_BUFFER_SIZE_FOR_LOCAL_PLAYBACK + DefaultLoadControl.DEFAULT_AUDIO_BUFFER_SIZE
+
+internal fun queuePlaybackSongToRetry(
+    selectedSong: SongItem?,
+    loadedSong: SongItem?,
+    hasLoadedTrack: Boolean,
+    trackChangePending: Boolean,
+): SongItem? {
+    val song = selectedSong ?: loadedSong ?: return null
+    return song.takeIf { trackChangePending || !hasLoadedTrack || loadedSong?.id != song.id }
+}
 
 internal fun queuePlaybackRequestFlow() =
     MutableSharedFlow<QueuePlaybackRequest>(
@@ -233,6 +243,7 @@ class ExoPlaybackPlayer(
     private var nextProgressJob: Job? = null
     private var nextGeneration = 0L
     private var requestCounter = 0L
+    private var queueTrackChangePending = false
     private var progressJob: Job? = null
     private var sleepTimerGain = 1f
     private var transitionGain = 1f
@@ -240,6 +251,7 @@ class ExoPlaybackPlayer(
 
     private val _currentSong = MutableStateFlow<SongItem?>(null)
     private val _isPlaying = MutableStateFlow(false)
+    private val _wantsPlayback = MutableStateFlow(false)
     private val _volume = MutableStateFlow(1f)
     private val _playbackSpeed = MutableStateFlow(1f)
     private val _currentPosition = MutableStateFlow(0L)
@@ -253,6 +265,7 @@ class ExoPlaybackPlayer(
     override val currentSong: StateFlow<SongItem?> = _currentSong.asStateFlow()
     override val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
     override val wantsPlayback: Boolean get() = exo.playWhenReady
+    override val wantsPlaybackState: StateFlow<Boolean> = _wantsPlayback.asStateFlow()
     override val volume: StateFlow<Float> = _volume.asStateFlow()
     override val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
     override val currentPosition: StateFlow<Long> = _currentPosition.asStateFlow()
@@ -260,6 +273,7 @@ class ExoPlaybackPlayer(
     override val duration: StateFlow<Long> = _duration.asStateFlow()
     override val currentPlaybackResource: StateFlow<PlaybackResource?> = _currentPlaybackResource.asStateFlow()
     override val songQueue: StateFlow<List<SongItem>> = queue.songs
+    override val queueSnapshots: StateFlow<MusicQueueSnapshot> = queue.snapshots
     override val currentMediaItemIndex: StateFlow<Int> = queue.currentIndex
     override val queuePlaybackRequests: SharedFlow<QueuePlaybackRequest> = queuePlaybackRequestsState
     override val latestQueuePlaybackRequestId: Long get() = requestCounter
@@ -282,6 +296,7 @@ class ExoPlaybackPlayer(
                 reason: Int,
             ) {
                 nextPlayer?.playWhenReady = playWhenReady && nextStarted
+                _wantsPlayback.value = playWhenReady
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -301,6 +316,7 @@ class ExoPlaybackPlayer(
                 player: Player,
                 events: Player.Events,
             ) {
+                _wantsPlayback.value = player.playWhenReady
                 updateProgressState(reportSample = false)
             }
 
@@ -444,6 +460,7 @@ class ExoPlaybackPlayer(
             stoppedPosition,
             currentResource?.hasVideo,
         )
+        exo.pause()
         exo.stop()
         activeAudioSource?.close()
         activeAudioSource = null
@@ -451,6 +468,7 @@ class ExoPlaybackPlayer(
         activeVideoSource = null
         currentResource = null
         currentSongValue = null
+        queueTrackChangePending = false
         currentInstance = 0L
         recoveryReportingFloor = null
         eofInstance = 0L
@@ -524,6 +542,24 @@ class ExoPlaybackPlayer(
             _currentPosition.value = 0L
         }
     }
+
+    override fun queueSnapshot(): MusicQueueSnapshot = queue.snapshot()
+
+    override fun restoreQueue(
+        snapshot: MusicQueueSnapshot,
+        currentTrackChanged: Boolean,
+    ) {
+        // Invalidate an old queue request before restoring an exact occurrence.
+        requestCounter++
+        queue.restore(snapshot)
+        queueTrackChangePending = queueTrackChangePending || currentTrackChanged
+    }
+
+    override val playbackState: Int
+        get() = exo.playbackState
+
+    override val isReady: Boolean
+        get() = exo.playbackState == Player.STATE_READY
 
     override fun addToQueue(
         song: SongItem,
@@ -793,8 +829,13 @@ class ExoPlaybackPlayer(
         positionMs: Long,
         resumePlayback: Boolean,
     ): Boolean {
-        if (currentInstance != 0L || currentResource != null) return false
-        val song = currentSongValue ?: return false
+        val song =
+            queuePlaybackSongToRetry(
+                selectedSong = queue.currentSong(),
+                loadedSong = currentSongValue,
+                hasLoadedTrack = currentInstance != 0L && currentResource != null && exo.playbackState != Player.STATE_IDLE,
+                trackChangePending = queueTrackChangePending,
+            ) ?: return false
         request(song, positionMs, resumePlayback)
         return true
     }
@@ -1511,12 +1552,14 @@ class ExoPlaybackPlayer(
                 previousAudioSource?.close()
                 previousVideoSource?.close()
                 if (!prepareInBackground) candidate.playWhenReady = continuePlaying
+                _wantsPlayback.value = candidate.playWhenReady
                 currentSongValue = song
                 _currentSong.value = song
                 currentResource = preparedResource
                 _currentPlaybackResource.value = preparedResource
                 _loadError.value = null
                 currentInstance = instanceCounter.incrementAndGet()
+                queueTrackChangePending = false
                 if (prepareInBackground) {
                     _isPlaying.value = candidate.isPlaying
                     updateProgressState(reportSample = false)
@@ -1582,6 +1625,7 @@ class ExoPlaybackPlayer(
         cancelNextInternal()
         val startPositionMs = positionMs.coerceAtLeast(0L)
         requestCounter++
+        queueTrackChangePending = true
         val stoppedInstance = currentInstance
         val stoppedPosition = exo.currentPosition.coerceAtLeast(0L)
         exo.stop()
@@ -1867,34 +1911,33 @@ internal class ExoPlaybackBenchmarkPlayer(
         }
 }
 
-private suspend fun awaitPlayerReady(
-    player: ExoPlayer,
+internal suspend fun awaitPlayerReady(
+    player: Player,
     prepare: () -> Unit,
-): MediaPreparationResult =
-    suspendCancellableCoroutine { continuation ->
-        val listener =
-            object : Player.Listener {
-                override fun onPlaybackStateChanged(state: Int) {
-                    if (state == Player.STATE_READY && continuation.isActive) {
-                        player.removeListener(this)
-                        continuation.resume(MediaPreparationResult.Ready)
-                    }
-                }
-
-                override fun onPlayerError(error: PlaybackException) {
-                    if (continuation.isActive) {
-                        player.removeListener(this)
-                        continuation.resume(MediaPreparationResult.Failed(error))
-                    }
-                }
+): MediaPreparationResult {
+    val result = CompletableDeferred<MediaPreparationResult>()
+    val listener =
+        object : Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY) result.complete(MediaPreparationResult.Ready)
             }
-        player.addListener(listener)
-        continuation.invokeOnCancellation {
-            player.removeListener(listener)
-            player.stop()
+
+            override fun onPlayerError(error: PlaybackException) {
+                result.complete(MediaPreparationResult.Failed(error))
+            }
         }
+    try {
+        player.addListener(listener)
         prepare()
+        return result.await()
+    } catch (cancelled: CancellationException) {
+        player.stop()
+        throw cancelled
+    } finally {
+        // Stay on the caller's player dispatcher; cancellation handlers run on the cancelling thread.
+        player.removeListener(listener)
     }
+}
 
 @OptIn(ExperimentalSabrApi::class)
 private fun buildAudioMediaSource(
@@ -2196,7 +2239,7 @@ private data class RecoveryReportingFloor(
     val resumePositionMs: Long,
 )
 
-private sealed interface MediaPreparationResult {
+internal sealed interface MediaPreparationResult {
     data object Ready : MediaPreparationResult
 
     data class Failed(

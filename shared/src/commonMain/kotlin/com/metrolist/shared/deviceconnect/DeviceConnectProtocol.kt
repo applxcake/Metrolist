@@ -29,6 +29,7 @@ object DcMessageTypes {
     const val PAIR_COMMIT = "pair_commit"
     const val AUTH_RESULT = "auth_result"
     const val DEVICE_INFO = "device_info"
+    const val PLAYBACK = "playback"
     const val PING = "ping"
     const val PONG = "pong"
     const val BYE = "bye"
@@ -43,6 +44,7 @@ object DcMessageTypes {
             PAIR_COMMIT,
             AUTH_RESULT,
             DEVICE_INFO,
+            PLAYBACK,
             PING,
             PONG,
             BYE,
@@ -56,7 +58,7 @@ object DcMessageTypes {
 data class DcWire(
     val type: String,
     val payload: String,
-    /** Missing on v1 frames; v2 must be explicit so old peers fail closed. */
+    /** Explicit version required so peers with older authorization rules fail closed. */
     val version: Int = 0,
     val encrypted: Boolean = false,
     val seq: Long = 0,
@@ -86,13 +88,15 @@ data class HelloPayload(
 data class IdentityPayload(
     /** Empty in anonymous mode; otherwise a SHA-256 fingerprint of the account scope. */
     val fingerprint: String,
-    /** Empty for anonymous pairing; anonymous authorization is the SAS confirmation. */
+    /** Credential proof for legacy peers; public scope never substitutes for this proof. */
     val accountProof: String = "",
     val anonymous: Boolean,
     /** False while a signed-in peer lacks a stable cross-device account identity. */
     val resolved: Boolean,
     /** Whether this peer has a grant in the currently advertised account scope. */
     val hasPair: Boolean,
+    /** Both capable peers require mutual code approval for every new pairing. */
+    val supportsCodePairing: Boolean = false,
 )
 
 @Serializable
@@ -130,6 +134,16 @@ data class DeviceInfoPayload(
     val deviceId: String,
     val deviceName: String,
     val model: String,
+    val playbackVersion: Int = 0,
+)
+
+@Serializable
+internal data class PlaybackChunkPayload(
+    val messageId: String,
+    val index: Int,
+    val count: Int,
+    val totalBytes: Int,
+    val data: String,
 )
 
 @Serializable
@@ -168,6 +182,7 @@ fun decodePayload(
         DcMessageTypes.PAIR_COMMIT -> DcJson.decodeFromString<PairCommitPayload>(json)
         DcMessageTypes.AUTH_RESULT -> DcJson.decodeFromString<AuthResultPayload>(json)
         DcMessageTypes.DEVICE_INFO -> DcJson.decodeFromString<DeviceInfoPayload>(json)
+        DcMessageTypes.PLAYBACK -> DcJson.decodeFromString<PlaybackChunkPayload>(json)
         DcMessageTypes.PING -> DcJson.decodeFromString<PingPayload>(json)
         DcMessageTypes.PONG -> DcJson.decodeFromString<PongPayload>(json)
         DcMessageTypes.BYE -> DcJson.decodeFromString<ByePayload>(json)

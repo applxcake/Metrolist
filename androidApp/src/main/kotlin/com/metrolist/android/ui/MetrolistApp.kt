@@ -1409,7 +1409,7 @@ private fun ListenTogetherPlaybackRequestHandler(
             confirmButton = {
                 Button(
                     onClick = {
-                        listenTogetherManager.suggestTrack(pending.song)
+                        AndroidListenTogetherManager.suggestTrack(pending.song)
                         request = null
                     },
                 ) {

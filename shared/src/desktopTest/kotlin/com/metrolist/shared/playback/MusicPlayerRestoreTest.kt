@@ -18,6 +18,128 @@ import kotlin.test.assertTrue
 
 class MusicPlayerRestoreTest {
     @Test
+    fun pendingDevicePlaybackPreparesSilentlyAndRejectsStaleTransitions() =
+        runBlocking {
+            val file = Files.createTempFile("metrolist-device-playback", ".wav")
+            val player = MusicPlayer()
+            try {
+                Files.write(file, silentWav())
+                val song = SongItem("sync", "Sync", null, emptyList(), null)
+                val oldTransition = player.beginPendingPlayback(song)
+                val currentTransition = player.beginPendingPlayback(song)
+                assertFalse(player.playPending(song, file.toString(), oldTransition, startPaused = true))
+                assertTrue(player.playPending(song, file.toString(), currentTransition, startPaused = true))
+                assertTrue(player.playbackReady)
+                assertFalse(player.wantsPlayback)
+                assertFalse(player.isPlaying.value)
+
+                val nextTransition = player.beginPendingPlayback(song)
+                assertFalse(
+                    player.playPending(
+                        song,
+                        resource(song.id, file.toString()),
+                        nextTransition,
+                        startPaused = true,
+                        shouldCommit = { false },
+                    ),
+                )
+                assertFalse(player.wantsPlayback)
+            } finally {
+                player.release()
+                Files.deleteIfExists(file)
+            }
+        }
+
+    @Test
+    fun cancelledPreparationRetainsTheSelectedSongAndAllowsRetry() {
+        val file = Files.createTempFile("metrolist-cancelled-playback", ".wav")
+        try {
+            Files.write(file, silentWav())
+            assumeAudioOutputAvailable()
+            for (useResource in listOf(false, true)) {
+                val player = MusicPlayer()
+                try {
+                    val song = SongItem("sync", "Sync", null, emptyList(), null)
+                    player.setQueue(listOf(song), startIndex = 0, startPlaying = false)
+                    val transition = player.beginPendingPlayback(song)
+                    val shouldCommit = { !player.playbackReady }
+
+                    val played =
+                        if (useResource) {
+                            player.playPending(song, resource(song.id, file.toString()), transition, true, shouldCommit)
+                        } else {
+                            player.playPending(song, file.toString(), transition, true, shouldCommit)
+                        }
+
+                    assertFalse(played)
+                    assertSame(song, player.currentSong.value)
+                    assertEquals(0L, player.currentPlaybackInstanceId)
+                    assertNull(player.currentPlaybackResource.value)
+                    assertNull(player.loadFailure.value)
+                    assertFalse(player.playbackReady)
+                    assertFalse(player.wantsPlayback)
+                    assertTrue(player.retryPendingQueuePlayback())
+                    val retry = player.beginPendingPlayback(song)
+                    assertTrue(player.playPending(song, file.toString(), retry, startPaused = true))
+                    assertTrue(player.playbackReady)
+                } finally {
+                    player.release()
+                }
+            }
+        } finally {
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
+    fun cancelledPreparationDoesNotClearANewerPlayback() {
+        val file = Files.createTempFile("metrolist-replaced-playback", ".wav")
+        try {
+            Files.write(file, silentWav())
+            assumeAudioOutputAvailable()
+            for (useResource in listOf(false, true)) {
+                val player = MusicPlayer()
+                try {
+                    val first = SongItem("first", "First", null, emptyList(), null)
+                    val second = SongItem("second", "Second", null, emptyList(), null)
+                    val replacementResource = resource(second.id, file.toString())
+                    val transition = player.beginPendingPlayback(first)
+                    var replacementInstance = 0L
+                    val shouldCommit = {
+                        if (!player.playbackReady) {
+                            true
+                        } else {
+                            assertTrue(player.playPaused(second, replacementResource))
+                            replacementInstance = player.currentPlaybackInstanceId
+                            false
+                        }
+                    }
+
+                    val played =
+                        if (useResource) {
+                            player.playPending(first, resource(first.id, file.toString()), transition, true, shouldCommit)
+                        } else {
+                            player.playPending(first, file.toString(), transition, true, shouldCommit)
+                        }
+
+                    assertFalse(played)
+                    assertTrue(replacementInstance > 0L)
+                    assertEquals(replacementInstance, player.currentPlaybackInstanceId)
+                    assertSame(second, player.currentSong.value)
+                    assertSame(replacementResource, player.currentPlaybackResource.value)
+                    assertTrue(player.playbackReady)
+                    assertFalse(player.wantsPlayback)
+                    assertNull(player.loadFailure.value)
+                } finally {
+                    player.release()
+                }
+            }
+        } finally {
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
     fun transitionGainDoesNotOverwriteTheRequestedVolume() =
         runBlocking {
             val player = MusicPlayer()

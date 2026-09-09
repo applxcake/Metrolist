@@ -29,7 +29,7 @@ internal data class DeviceConnectHelloMaterial(
     val publicKey: ByteArray,
 )
 
-internal fun isDeviceConnectV2(version: Int): Boolean = version == DEVICE_CONNECT_PROTOCOL_VERSION
+internal fun isSupportedDeviceConnectVersion(version: Int): Boolean = version == DEVICE_CONNECT_PROTOCOL_VERSION
 
 internal fun isValidRemoteHelloCommit(
     commit: HelloCommitPayload,
@@ -38,7 +38,7 @@ internal fun isValidRemoteHelloCommit(
     expectedDiscoveredDeviceId: String? = null,
 ): Boolean =
     runCatching {
-        require(isDeviceConnectV2(commit.version)) { "unsupported hello commitment version" }
+        require(isSupportedDeviceConnectVersion(commit.version)) { "unsupported hello commitment version" }
         require(commit.role == expectedRole.wireName) { "unexpected hello commitment role" }
         require(isValidDeviceId(commit.deviceId) && commit.deviceId != localDeviceId) {
             "invalid hello commitment device id"
@@ -58,7 +58,7 @@ internal fun isValidRemoteHello(
     expectedDiscoveredDeviceId: String? = null,
 ): Boolean =
     runCatching {
-        require(isDeviceConnectV2(hello.version)) { "unsupported hello version" }
+        require(isSupportedDeviceConnectVersion(hello.version)) { "unsupported hello version" }
         require(hello.role == expectedRole.wireName) { "unexpected hello role" }
         require(isValidDeviceId(hello.deviceId) && hello.deviceId != localDeviceId) { "invalid hello device id" }
         if (expectedDiscoveredDeviceId != null) require(hello.deviceId == expectedDiscoveredDeviceId) { "unexpected peer" }
@@ -303,6 +303,36 @@ internal fun deviceConnectTranscriptHash(
             responder.deviceId.encodeToByteArray(),
             responder.nonce,
             responder.publicKey,
+        ),
+    )
+}
+
+/** Binds the negotiated approval mode and both account scopes into SAS and pair proofs. */
+internal fun deviceConnectCodePairingTranscript(
+    helloTranscript: ByteArray,
+    localRole: DeviceConnectRole,
+    local: IdentityPayload,
+    peer: IdentityPayload,
+): ByteArray {
+    val initiator = if (localRole == DeviceConnectRole.INITIATOR) local else peer
+    val responder = if (localRole == DeviceConnectRole.RESPONDER) local else peer
+
+    fun metadata(identity: IdentityPayload): ByteArray =
+        lengthPrefixed(
+            identity.fingerprint.encodeToByteArray(),
+            byteArrayOf(
+                if (identity.anonymous) 1 else 0,
+                if (identity.resolved) 1 else 0,
+                if (identity.hasPair) 1 else 0,
+                if (identity.supportsCodePairing) 1 else 0,
+            ),
+        )
+    return DeviceCrypto.sha256(
+        lengthPrefixed(
+            "$DEVICE_CONNECT_TRANSCRIPT_LABEL/mutual-code-pairing".encodeToByteArray(),
+            helloTranscript,
+            metadata(initiator),
+            metadata(responder),
         ),
     )
 }

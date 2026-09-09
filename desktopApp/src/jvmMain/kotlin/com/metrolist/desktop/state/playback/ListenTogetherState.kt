@@ -8,9 +8,12 @@ package com.metrolist.desktop.state
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.listentogether.DesktopListenTogetherPlayback
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.XdgUtils
+import com.metrolist.shared.deviceconnect.DcRoomRole
+import com.metrolist.shared.deviceconnect.bindListenTogether
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.listen_together_blocked_by_host
 import com.metrolist.shared.generated.resources.listen_together_log_host_changed
@@ -34,6 +37,7 @@ import com.metrolist.shared.listentogether.ListenTogetherText
 import com.metrolist.shared.listentogether.ListenTogetherTrackResolver
 import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
 import com.metrolist.shared.listentogether.toSongItem
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import io.ktor.client.HttpClient
@@ -111,13 +115,22 @@ object ListenTogetherState {
                 },
         )
 
-    fun initialize() = Unit
+    fun initialize() {
+        DesktopDeviceConnect.manager.playbackSync.bindListenTogether(listenTogetherManager)
+    }
+
+    fun suggestTrack(song: SongItem) {
+        val sync = DesktopDeviceConnect.manager.playbackSync
+        if (sync.isFollowing) sync.suggestTrack(song) else listenTogetherManager.suggestTrack(song)
+    }
 
     @Composable
     fun isListenTogetherGuest(): Boolean {
         val isInRoom by listenTogetherManager.isInRoom.collectAsState()
         val role by listenTogetherManager.role.collectAsState()
-        return isInRoom && role == ListenTogetherRoomRole.GUEST
+        val deviceConnectState by DesktopDeviceConnect.manager.playbackSync.state.collectAsState()
+        return (deviceConnectState.sessionId != null && deviceConnectState.roomRole == DcRoomRole.GUEST) ||
+            (isInRoom && role == ListenTogetherRoomRole.GUEST)
     }
 
     fun close() {

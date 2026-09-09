@@ -88,6 +88,13 @@ class MusicVideoPlaybackPolicyTest {
     }
 
     @Test
+    fun queueVideoModeRequiresResolvedVideoStream() {
+        assertTrue(shouldActivateQueueVideoMode(videoRequested = true, resolvedResourceHasVideo = true))
+        assertFalse(shouldActivateQueueVideoMode(videoRequested = true, resolvedResourceHasVideo = false))
+        assertFalse(shouldActivateQueueVideoMode(videoRequested = false, resolvedResourceHasVideo = true))
+    }
+
+    @Test
     fun automaticQualityIsCappedWhileExplicitQualityIsPreserved() {
         assertEquals(720, androidVideoMaxHeight(MusicVideoQuality.AUTO, 1080))
         assertEquals(480, androidVideoMaxHeight(MusicVideoQuality.AUTO, 480))

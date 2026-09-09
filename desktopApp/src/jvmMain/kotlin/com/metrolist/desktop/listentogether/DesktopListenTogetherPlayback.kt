@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.listentogether
 
+import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.shared.listentogether.ListenTogetherPlayback
@@ -18,7 +19,7 @@ import kotlinx.coroutines.launch
 class DesktopListenTogetherPlayback : ListenTogetherPlayback {
     override val connected: StateFlow<Boolean> = PlayerState.playbackConnected
     override val currentSong: StateFlow<SongItem?> = PlayerState.player.currentSong
-    override val playing: StateFlow<Boolean> = PlayerState.player.isPlaying
+    override val playing: StateFlow<Boolean> = PlayerState.desiredPlayback
     override val positionMs: StateFlow<Long> = PlayerState.player.currentPosition
     override val durationMs: StateFlow<Long> = PlayerState.player.duration
     override val volume: StateFlow<Float> = PlayerState.volumeState
@@ -40,6 +41,8 @@ class DesktopListenTogetherPlayback : ListenTogetherPlayback {
 
     override fun playbackSpeed(): Float = PlayerState.player.playbackSpeed()
 
+    override fun playbackInstanceId(): Long? = PlayerState.player.currentPlaybackInstanceId.takeIf { it != 0L }
+
     override fun currentQueueIndex(): Int? = PlayerState.queue.currentIndex.value
 
     override suspend fun playQueueFromRemote(
@@ -50,19 +53,23 @@ class DesktopListenTogetherPlayback : ListenTogetherPlayback {
         val song = songs.getOrNull(startIndex) ?: return
         readiness.value = PlaybackReadiness.BUFFERING
         readiness.value =
-            if (PlayerState.playTrackInternalSuspend(song, songs)) {
+            if (PlayerState.playTrackInternalSuspend(song, songs, startIndex = startIndex)) {
                 PlaybackReadiness.READY
             } else {
                 PlaybackReadiness.FAILED
             }
+        PlayerState.setQueueTitleFromSync(title)
+        DesktopDeviceConnect.manager.playbackSync.localStateChanged(trackChanged = true)
     }
 
     override suspend fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) {
         PlayerState.replaceUpcomingQueueFromListenTogether(songs)
+        DesktopDeviceConnect.manager.playbackSync.localStateChanged()
     }
 
     override suspend fun addToQueueFromRemote(song: SongItem) {
         PlayerState.addToQueueFromListenTogether(song)
+        DesktopDeviceConnect.manager.playbackSync.localStateChanged()
     }
 
     override suspend fun skipToNextFromRemote() {
@@ -74,11 +81,13 @@ class DesktopListenTogetherPlayback : ListenTogetherPlayback {
     }
 
     override suspend fun setPlayingFromRemote(playing: Boolean) {
-        if (playing) PlayerState.player.resume() else PlayerState.player.pause()
+        PlayerState.setPlayingFromSync(playing)
+        DesktopDeviceConnect.manager.playbackSync.localStateChanged()
     }
 
     override suspend fun seekToFromRemote(positionMs: Long) {
         PlayerState.seekToPositionInternal(positionMs.coerceAtLeast(0L))
+        DesktopDeviceConnect.manager.playbackSync.localStateChanged()
     }
 
     override suspend fun setPlaybackSpeedFromRemote(speed: Float) {

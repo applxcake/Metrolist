@@ -1,6 +1,8 @@
 package com.metrolist.desktop.state
 
+import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_VIDEO
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -38,6 +40,27 @@ class DesktopVideoPlaybackPolicyTest {
         assertFalse(shouldRecoverStalledVideo(true, true, true, false, 1_000L, 10_001L, 8_000L))
         assertFalse(shouldRecoverStalledVideo(true, true, false, true, 1_000L, 10_001L, 8_000L))
         assertFalse(shouldRecoverStalledVideo(true, true, false, false, 2_000L, 10_000L, 8_000L))
+    }
+
+    @Test
+    fun synchronizedSongDoesNotResolveACounterpartFromLocalViewerPreferences() {
+        for (viewerOpen in listOf(false, true)) {
+            for (fullscreen in listOf(false, true)) {
+                assertFalse(shouldRequestDesktopVideo(true, viewerOpen, fullscreen, false, synchronizedPlayback = true))
+                assertTrue(shouldRequestDesktopVideo(true, viewerOpen, fullscreen, true, synchronizedPlayback = true))
+            }
+        }
+        assertFalse(shouldRequestDesktopVideo(false, true, true, true, synchronizedPlayback = true))
+    }
+
+    @Test
+    fun synchronizedVideoRecoveryRejectsAnAudioSelectionAndHiddenCounterpartIdentity() {
+        val video = SongItem("video", "Video", null, emptyList(), null, musicVideoType = MUSIC_VIDEO_TYPE_VIDEO)
+        val resource = PlaybackResource(video.id, "https://example.test/audio", emptyMap(), null, null)
+        assertTrue(canUseDesktopVideoResource(video, resource, synchronizedPlayback = true))
+        assertFalse(canUseDesktopVideoResource(video.copy(musicVideoType = null), resource, synchronizedPlayback = true))
+        assertFalse(canUseDesktopVideoResource(video, resource.copy(musicVideoId = "other"), synchronizedPlayback = true))
+        assertFalse(canUseDesktopVideoResource(video.copy(id = "next-video"), resource, synchronizedPlayback = true))
     }
 
     @Test

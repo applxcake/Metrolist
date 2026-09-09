@@ -3,7 +3,10 @@ package com.metrolist.android.listentogether
 import android.content.Context
 import android.os.SystemClock
 import com.metrolist.android.R
+import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.shared.deviceconnect.DcRoomRole
+import com.metrolist.shared.deviceconnect.bindListenTogether
 import com.metrolist.shared.listentogether.ListenTogetherLogLevel
 import com.metrolist.shared.listentogether.ListenTogetherLogger
 import com.metrolist.shared.listentogether.ListenTogetherManager
@@ -57,15 +60,22 @@ object AndroidListenTogetherManager {
 
     private fun bindManager(manager: ListenTogetherManager) {
         managerObserverJob?.cancel()
-        _isGuestPlaybackLocked.value = manager.isGuestPlaybackLocked
+        val sync = AndroidDeviceConnect.manager.playbackSync
+        _isGuestPlaybackLocked.value =
+            manager.isGuestPlaybackLocked || sync.state.value.roomRole == DcRoomRole.GUEST
         managerObserverJob =
             scope.launch {
-                combine(manager.role, manager.isInRoom) { role, inRoom ->
-                    role == ListenTogetherRoomRole.GUEST && inRoom
+                combine(manager.role, manager.isInRoom, sync.state) { role, inRoom, syncState ->
+                    (role == ListenTogetherRoomRole.GUEST && inRoom) || syncState.roomRole == DcRoomRole.GUEST
                 }.collect { locked ->
                     _isGuestPlaybackLocked.value = locked
                 }
             }
+    }
+
+    fun suggestTrack(song: SongItem) {
+        val sync = AndroidDeviceConnect.manager.playbackSync
+        if (sync.isActive) sync.suggestTrack(song) else sharedManager?.suggestTrack(song)
     }
 
     fun initialize(
@@ -81,6 +91,7 @@ object AndroidListenTogetherManager {
                     bindManager(it)
                 }
             }
+        AndroidDeviceConnect.manager.playbackSync.bindListenTogether(manager)
         if (
             replacedPlayer &&
             manager.role.value == ListenTogetherRoomRole.GUEST &&
@@ -177,7 +188,7 @@ private class AndroidListenTogetherPlayback(
         collectionJobs.clear()
         connected.value = player.isConnected.value
         currentSong.value = player.currentSong.value
-        playing.value = player.isPlaying.value
+        playing.value = player.wantsPlaybackState.value
         positionMs.value = player.currentPosition.value
         durationMs.value = player.duration.value
         volume.value = player.volume.value
@@ -185,7 +196,7 @@ private class AndroidListenTogetherPlayback(
         readiness.value = player.playbackState.value.toReadiness()
         collectionJobs += scope.launch { player.isConnected.collect { connected.value = it } }
         collectionJobs += scope.launch { player.currentSong.collect { currentSong.value = it } }
-        collectionJobs += scope.launch { player.isPlaying.collect { playing.value = it } }
+        collectionJobs += scope.launch { player.wantsPlaybackState.collect { playing.value = it } }
         collectionJobs += scope.launch { player.currentPosition.collect { positionMs.value = it } }
         collectionJobs += scope.launch { player.duration.collect { durationMs.value = it } }
         collectionJobs += scope.launch { player.volume.collect { volume.value = it } }
@@ -200,40 +211,50 @@ private class AndroidListenTogetherPlayback(
 
     override fun playbackSpeed(): Float = currentPlayer?.playbackSpeed() ?: 1f
 
+    override fun playbackInstanceId(): Long? = currentPlayer?.playbackInstanceId()
+
     override suspend fun playQueueFromRemote(
         songs: List<SongItem>,
         startIndex: Int,
         title: String?,
     ) {
         currentPlayer?.playQueueFromRemote(songs, startIndex, title)
+        AndroidDeviceConnect.manager.playbackSync.localStateChanged(trackChanged = true)
     }
 
     override suspend fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) {
         currentPlayer?.replaceUpcomingQueueFromRemote(songs)
+        AndroidDeviceConnect.manager.playbackSync.localStateChanged(trackChanged = false)
     }
 
     override suspend fun addToQueueFromRemote(song: SongItem) {
         currentPlayer?.addToQueueFromRemote(song)
+        AndroidDeviceConnect.manager.playbackSync.localStateChanged(trackChanged = false)
     }
 
     override suspend fun skipToNextFromRemote() {
         currentPlayer?.skipToNextFromRemote()
+        AndroidDeviceConnect.manager.playbackSync.localStateChanged(trackChanged = true)
     }
 
     override suspend fun skipToPreviousFromRemote() {
         currentPlayer?.skipToPreviousFromRemote()
+        AndroidDeviceConnect.manager.playbackSync.localStateChanged(trackChanged = true)
     }
 
     override suspend fun setPlayingFromRemote(playing: Boolean) {
         currentPlayer?.setPlayingFromRemote(playing)
+        AndroidDeviceConnect.manager.playbackSync.localStateChanged(trackChanged = false)
     }
 
     override suspend fun seekToFromRemote(positionMs: Long) {
         currentPlayer?.seekToFromRemote(positionMs)
+        AndroidDeviceConnect.manager.playbackSync.localStateChanged(trackChanged = false)
     }
 
     override suspend fun setPlaybackSpeedFromRemote(speed: Float) {
         currentPlayer?.setPlaybackSpeedFromRemote(speed)
+        AndroidDeviceConnect.manager.playbackSync.localStateChanged(trackChanged = false)
     }
 
     override suspend fun setVolumeFromRemote(volume: Float) {

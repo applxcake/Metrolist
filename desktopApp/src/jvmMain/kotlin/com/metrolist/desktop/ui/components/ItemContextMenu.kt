@@ -131,7 +131,6 @@ import com.metrolist.shared.generated.resources.unsubscribe
 import com.metrolist.shared.generated.resources.view_album
 import com.metrolist.shared.generated.resources.view_artist
 import com.metrolist.shared.generated.resources.view_podcast
-import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
@@ -637,16 +636,7 @@ private fun shareSong(song: SongItem) {
 }
 
 private fun suggestToHost(song: SongItem) {
-    ListenTogetherState.listenTogetherManager.suggestTrack(
-        TrackInfo(
-            id = song.id,
-            title = song.title,
-            artist = song.artists.joinToString(", ") { it.name },
-            album = song.album?.name,
-            duration = song.duration?.times(1000) ?: 0L,
-            thumbnail = song.thumbnail,
-        ),
-    )
+    ListenTogetherState.suggestTrack(song)
 }
 
 @Composable

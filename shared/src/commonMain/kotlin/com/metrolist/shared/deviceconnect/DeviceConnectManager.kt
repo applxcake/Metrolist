@@ -5,7 +5,7 @@
  * DeviceConnect manager (shared). Orchestrates:
  *  - a local WebSocket server (accepts peer links),
  *  - LAN service discovery (finds peers),
- *  - the encrypted ECDH + account-proof handshake,
+ *  - the encrypted ECDH + mutually confirmed pairing handshake,
  *  - heartbeat + logging for the debug UI.
  */
 
@@ -29,7 +29,9 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.consumeEach
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -65,6 +67,8 @@ class DeviceConnectManager
         private val settings: Settings,
         private val identityProvider: () -> AccountIdentitySnapshot,
         private val localInfoProvider: () -> DeviceInfoPayload,
+        private val advertisedPlaybackVersion: Int = DEVICE_CONNECT_PLAYBACK_VERSION,
+        private val supportsCodePairing: Boolean = true,
     ) {
         constructor() : this(Settings.shared, AccountIdentity::snapshot, ::buildLocalDeviceInfo)
 
@@ -88,7 +92,7 @@ class DeviceConnectManager
             val serviceName: String = "",
         )
 
-        /** A pending grant that UI may approve or reject. [sas] is only shown for anonymous pairs. */
+        /** A pending grant authenticated by comparing [sas] and approving on both devices. */
         data class PairingRequest(
             /** Opaque live-session identifier used to target approval at exactly one transcript. */
             val requestId: String,
@@ -165,6 +169,17 @@ class DeviceConnectManager
         // (Dispatchers.Default), so visibility must be guaranteed.
         @Volatile
         private var localInfo: DeviceInfoPayload? = null
+
+        val playbackSync =
+            DeviceConnectPlaybackCoordinator(
+                parentScope = scope,
+                localDeviceId = { localInfo?.deviceId ?: localInfoProvider().deviceId },
+                send = ::sendPlayback,
+                connect = ::reconnectPlaybackPeer,
+            )
+
+        // Guarded by stateMutex; duplicate sockets represent one playback participant.
+        private val playbackPeers = mutableSetOf<String>()
 
         /** Persist the desired state before attempting to bind network resources. */
         suspend fun enable(context: Any?) {
@@ -250,6 +265,7 @@ class DeviceConnectManager
 
         /** Caller must hold [lifecycleMutex]. */
         private suspend fun disposeLocked() {
+            playbackSync.stop()
             heartbeatJob?.cancel()
             heartbeatJob = null
             val sessions =
@@ -263,12 +279,13 @@ class DeviceConnectManager
                             requiresPermission = false,
                             pairingRequests = emptyList(),
                         )
+                    playbackPeers.clear()
                     connections.values.toList().also { connections.clear() }
                 }
             // Withdraw the LAN advertisement before shutdown waits so graceful desktop
             // exits do not leave a discoverable port that is no longer listening.
             stopDiscovery()
-            sessions.forEach { it.close() }
+            sessions.forEach { it.close(intentional = true) }
             withTimeoutOrNull(2_000) {
                 sessions.forEach { it.awaitClosed() }
             }
@@ -298,14 +315,28 @@ class DeviceConnectManager
 
         /** Connect to a discovered peer by device id. */
         fun connectToDiscovered(deviceId: String) {
+            playbackSync.onConnectRequested(deviceId)
+            reconnectPlaybackPeer(deviceId)
+        }
+
+        private fun reconnectPlaybackPeer(deviceId: String) {
             scope.launch {
-                val peer = stateMutex.withLock { peerById[deviceId] } ?: return@launch
-                if (peer.serviceName.isBlank()) return@launch
+                val peer =
+                    stateMutex.withLock {
+                        val current = peerById[deviceId]
+                        if (current?.state?.isLiveConnectionState() == true) return@launch
+                        if (current == null || current.serviceName.isBlank()) {
+                            playbackSync.onPeerDisconnected(deviceId, intentional = false)
+                            return@launch
+                        }
+                        current
+                    }
                 connectTo(peer.host, peer.port, deviceId, peer.name, peer.serviceName)
             }
         }
 
         fun disconnect(deviceId: String) {
+            playbackSync.onPeerDisconnected(deviceId, intentional = true)
             scope.launch {
                 // A peer may be keyed by its mDNS service id (discovered) or its handshake
                 // device id (connected); match either, and fall back to host:port.
@@ -319,8 +350,28 @@ class DeviceConnectManager
                                 (targetHost != null && targetPort != 0 && it.device.host == targetHost && it.device.port == targetPort)
                         }
                     }
-                sessions.forEach { it.close() }
+                sessions.forEach { it.close(intentional = true) }
             }
+        }
+
+        internal suspend fun sendPlayback(
+            deviceId: String,
+            message: DcSyncMessage,
+        ): Boolean {
+            val session =
+                stateMutex.withLock {
+                    connections.values.firstOrNull { it.device.id == deviceId && it.supportsPlayback() }
+                } ?: return false
+            val bytes =
+                runCatching { DcJson.encodeToString(message).encodeToByteArray() }.getOrElse {
+                    playbackSync.reportError(DcSyncError.INVALID_MESSAGE)
+                    return false
+                }
+            if (bytes.size > DEVICE_CONNECT_MAX_PLAYBACK_BYTES) {
+                playbackSync.reportError(DcSyncError.TOO_LARGE)
+                return false
+            }
+            return session.sendPlayback(bytes)
         }
 
         /** Confirm a pending grant. Anonymous pairing requires this on both devices. */
@@ -340,13 +391,14 @@ class DeviceConnectManager
         /** Remove every local grant for this device; the remote copy cannot authorize it here. */
         suspend fun forget(deviceId: String) =
             withContext(NonCancellable) {
+                playbackSync.onPeerDisconnected(deviceId, intentional = true)
                 // Delete in the realm that produced the visible row, even if the account changed
                 // before a settings surface had a chance to refresh its state.
                 val identity = stateMutex.withLock { accountIdentity ?: identityProvider() }
 
                 suspend fun closeMatchingSessions() {
                     val sessions = stateMutex.withLock { connections.values.filter { it.device.id == deviceId } }
-                    sessions.forEach { it.close() }
+                    sessions.forEach { it.close(intentional = true) }
                     withTimeoutOrNull(HANDSHAKE_TIMEOUT) {
                         sessions.forEach { it.awaitClosed() }
                     }
@@ -640,6 +692,7 @@ class DeviceConnectManager
         ) {
             if (host.isBlank() || port !in 1..65535 || !isValidDeviceId(deviceId)) {
                 logWarn("Ignored invalid connection target.")
+                playbackSync.onPeerDisconnected(deviceId, intentional = false)
                 return
             }
             val safeName = sanitizeDeviceName(deviceName).ifBlank { deviceId }
@@ -782,7 +835,9 @@ class DeviceConnectManager
             private var outboundKey: ByteArray? = null
             private var inboundKey: ByteArray? = null
             private var pairSecret: ByteArray? = null
+            private var localIdentity: IdentityPayload? = null
             private var peerIdentity: IdentityPayload? = null
+            private var usesCodePairing = false
             private var savedPair: DevicePair? = null
             private var localHasPair = false
             private var peerHasPair = false
@@ -817,7 +872,19 @@ class DeviceConnectManager
 
             @Volatile private var lastReceivedAt = nowMs()
 
-            @Volatile private var closing = false
+            @Volatile var closing = false
+                private set
+
+            @Volatile private var intentionalClosure = false
+
+            @Volatile private var playbackVersion = 0
+            private val playbackAssembler = DeviceConnectPlaybackAssembler()
+            private val playbackReceiveMutex = Mutex()
+            private var playbackTimeoutJob: Job? = null
+
+            fun supportsPlayback(): Boolean =
+                !closing && device.state == PeerState.CONNECTED &&
+                    advertisedPlaybackVersion == DEVICE_CONNECT_PLAYBACK_VERSION && playbackVersion == DEVICE_CONNECT_PLAYBACK_VERSION
 
             private val logTag: String
                 get() = "[$connectionId]"
@@ -890,7 +957,10 @@ class DeviceConnectManager
             }
 
             private suspend fun handleText(text: String) {
-                if (text.length.toLong() > DEVICE_CONNECT_MAX_FRAME_BYTES) {
+                if (closing) return
+                if (text.length.toLong() > DEVICE_CONNECT_MAX_FRAME_BYTES ||
+                    text.encodeToByteArray().size > DEVICE_CONNECT_MAX_FRAME_BYTES
+                ) {
                     protocolViolation("oversized frame")
                     return
                 }
@@ -902,7 +972,7 @@ class DeviceConnectManager
                         return
                     }
                 val safeType = sanitizeDeviceName(wire.type).ifBlank { "unknown message" }
-                if (!isDeviceConnectV2(wire.version)) {
+                if (!isSupportedDeviceConnectVersion(wire.version)) {
                     protocolViolation("unsupported protocol version")
                     return
                 }
@@ -1005,6 +1075,10 @@ class DeviceConnectManager
                         onDeviceInfo(payload)
                     }
 
+                    is PlaybackChunkPayload -> {
+                        onPlaybackChunk(payload)
+                    }
+
                     is PingPayload -> {
                         onPing(payload)
                     }
@@ -1015,7 +1089,7 @@ class DeviceConnectManager
 
                     is ByePayload -> {
                         logInfo("$logTag peer said bye.")
-                        close()
+                        close(intentional = true, sendBye = false)
                     }
 
                     null -> {
@@ -1137,7 +1211,7 @@ class DeviceConnectManager
                     logInfo("$logTag duplicate peer session closed before pairing.")
                     return
                 }
-                logInfo("$logTag HELLO received; v2 directional session keys derived.")
+                logInfo("$logTag HELLO received; v$DEVICE_CONNECT_PROTOCOL_VERSION directional session keys derived.")
                 if (!identity.resolved) {
                     logWarn("$logTag account identity is unresolved; pairing was rejected.")
                     notifyPeerState(hello.deviceId, device.name, PeerState.ACCOUNT_MISMATCH)
@@ -1191,13 +1265,7 @@ class DeviceConnectManager
                             } else {
                                 deviceConnectProof(
                                     secret = identity.secret.encodeToByteArray(),
-                                    phase =
-                                        identityProofPhase(
-                                            fingerprint = identity.fingerprint,
-                                            anonymous = identity.anonymous,
-                                            resolved = identity.resolved,
-                                            hasPair = localHasPair,
-                                        ),
+                                    phase = identityProofPhase(identity.fingerprint, identity.anonymous, identity.resolved, localHasPair),
                                     senderRole = localRole,
                                     senderDeviceId = info.deviceId,
                                     receiverDeviceId = peer.deviceId,
@@ -1207,7 +1275,9 @@ class DeviceConnectManager
                         anonymous = identity.anonymous,
                         resolved = identity.resolved,
                         hasPair = localHasPair,
+                        supportsCodePairing = supportsCodePairing,
                     )
+                localIdentity = payload
                 sendEncrypted(DcMessageTypes.IDENTITY, payload)
             }
 
@@ -1217,39 +1287,29 @@ class DeviceConnectManager
                     return
                 }
                 if (!ensureSessionIdentityCurrent()) return
-                val info =
-                    localInfo ?: run {
-                        protocolViolation("local device info unavailable")
-                        return
-                    }
+                val info = localInfo ?: return
+                val local = localIdentity ?: return
                 val peer =
                     peerHello ?: run {
                         protocolViolation("identity before hello")
                         return
                     }
-                val transcript =
-                    transcriptHash ?: run {
-                        protocolViolation("identity without transcript")
-                        return
-                    }
+                val transcript = transcriptHash ?: return
                 val sameMode = payload.anonymous == identity.anonymous
                 val sameFingerprint = payload.fingerprint == identity.fingerprint
+                val codePairing = local.supportsCodePairing && payload.supportsCodePairing
                 val proofValid =
-                    if (identity.anonymous) {
+                    if (codePairing) {
+                        // Scope only filters peers; mutual SAS or a saved pair proof authorizes them.
+                        identity.resolved && payload.resolved
+                    } else if (identity.anonymous) {
                         payload.accountProof.isEmpty() && payload.fingerprint.isEmpty() && payload.resolved
                     } else {
-                        identity.resolved &&
-                            payload.resolved &&
+                        identity.resolved && payload.resolved &&
                             deviceConnectProofMatches(
                                 secret = identity.secret.encodeToByteArray(),
                                 proof = payload.accountProof,
-                                phase =
-                                    identityProofPhase(
-                                        fingerprint = payload.fingerprint,
-                                        anonymous = payload.anonymous,
-                                        resolved = payload.resolved,
-                                        hasPair = payload.hasPair,
-                                    ),
+                                phase = identityProofPhase(payload.fingerprint, payload.anonymous, payload.resolved, payload.hasPair),
                                 senderRole = peerRole,
                                 senderDeviceId = peer.deviceId,
                                 receiverDeviceId = info.deviceId,
@@ -1261,6 +1321,13 @@ class DeviceConnectManager
                     notifyPeerState(peer.deviceId, device.name, PeerState.ACCOUNT_MISMATCH)
                     rejectAndClose(REJECT_ACCOUNT_MISMATCH)
                     return
+                }
+                usesCodePairing = codePairing
+                if (codePairing) {
+                    val pairingTranscript = deviceConnectCodePairingTranscript(transcript, localRole, local, payload)
+                    // Traffic keys and legacy identity proofs keep the original HELLO transcript.
+                    pairSecret = deviceConnectPairSecret(checkNotNull(pairSecret), pairingTranscript)
+                    transcriptHash = pairingTranscript
                 }
                 peerIdentity = payload
                 peerHasPair = payload.hasPair
@@ -1275,6 +1342,13 @@ class DeviceConnectManager
                     pairingMutex.withLock { beginNewPairing() }
                 }
             }
+
+            private fun identityProofPhase(
+                fingerprint: String,
+                anonymous: Boolean,
+                resolved: Boolean,
+                hasPair: Boolean,
+            ): String = "$PROOF_IDENTITY|$fingerprint|$anonymous|$resolved|$hasPair"
 
             private suspend fun sendPairProof(pair: DevicePair) {
                 if (ourPairProofSent) return
@@ -1353,9 +1427,9 @@ class DeviceConnectManager
                 startPairingTimeout()
                 // Send first: an approval cannot overtake the request on a buffered channel.
                 if (!sendPairRequest()) return
-                publishPairingRequest(requiresApproval = identity.anonymous)
-                if (!identity.anonymous) {
-                    // The outgoing connect action is the signed-in initiator's explicit consent.
+                val requiresApproval = usesCodePairing || identity.anonymous
+                publishPairingRequest(requiresApproval = requiresApproval)
+                if (!requiresApproval) {
                     localPairApproved = true
                     if (!sendPairApproval()) return
                 }
@@ -1665,7 +1739,7 @@ class DeviceConnectManager
                         requestId = connectionId,
                         deviceId = peer.deviceId,
                         deviceName = device.name,
-                        sas = if (identity.anonymous) deviceConnectSas(pairSecret ?: return) else "",
+                        sas = if (usesCodePairing || identity.anonymous) deviceConnectSas(pairSecret ?: return) else "",
                         requiresApproval = requiresApproval,
                         expiresAtEpochMs = pairingExpiresAt,
                     )
@@ -1707,7 +1781,70 @@ class DeviceConnectManager
                     }
                 if (metadataChanged) refreshPairedDevices()
                 // Frame is authenticated and accepted only after pairing completes.
-                notifyPeerState(payload.deviceId, payload.deviceName, PeerState.CONNECTED, payload.model)
+                if (!notifyPeerState(payload.deviceId, payload.deviceName, PeerState.CONNECTED, payload.model)) return
+                stateMutex.withLock {
+                    playbackVersion = payload.playbackVersion
+                    if (supportsPlayback()) {
+                        if (playbackPeers.add(device.id)) playbackSync.onPeerConnected(device.id)
+                    } else if (connections.values.none { it.device.id == device.id && it.supportsPlayback() }) {
+                        playbackPeers.remove(device.id)
+                        playbackSync.onPeerDisconnected(device.id, intentional = true)
+                    }
+                }
+            }
+
+            private suspend fun onPlaybackChunk(payload: PlaybackChunkPayload) {
+                if (!supportsPlayback()) {
+                    protocolViolation("playback before capability negotiation")
+                    return
+                }
+                val message =
+                    playbackReceiveMutex.withLock {
+                        try {
+                            val bytes = playbackAssembler.accept(payload, nowMs())
+                            if (bytes != null) {
+                                playbackTimeoutJob?.cancel()
+                                playbackTimeoutJob = null
+                                DcJson.decodeFromString<DcSyncMessage>(bytes.decodeToString(throwOnInvalidSequence = true))
+                            } else {
+                                if (playbackTimeoutJob == null) {
+                                    playbackTimeoutJob =
+                                        scope.launch {
+                                            delay(DEVICE_CONNECT_PLAYBACK_TIMEOUT_MS)
+                                            playbackReceiveMutex.withLock {
+                                                playbackAssembler.clear()
+                                                protocolViolation("playback assembly timed out")
+                                            }
+                                        }
+                                }
+                                null
+                            }
+                        } catch (_: Exception) {
+                            playbackAssembler.clear()
+                            protocolViolation("invalid playback assembly")
+                            null
+                        }
+                    }
+                if (message != null && supportsPlayback() && ensureSessionIdentityCurrent()) {
+                    playbackSync.onMessage(device.id, message)
+                }
+            }
+
+            suspend fun sendPlayback(bytes: ByteArray): Boolean {
+                if (!supportsPlayback() || !ensureSessionIdentityCurrent()) return false
+                return try {
+                    sendMutex.withLock {
+                        for (chunk in chunkDeviceConnectPlayback(bytes)) {
+                            if (!supportsPlayback() || !ensureSessionIdentityCurrent()) return false
+                            sendEncryptedLocked(DcMessageTypes.PLAYBACK, DcJson.encodeToString(chunk))
+                        }
+                    }
+                    true
+                } catch (_: Exception) {
+                    close()
+                    currentCoroutineContext().ensureActive()
+                    false
+                }
             }
 
             private suspend fun onPing(payload: PingPayload) {
@@ -1732,13 +1869,14 @@ class DeviceConnectManager
             suspend fun sendDeviceInfo() {
                 if (device.state != PeerState.CONNECTED) return
                 val info = localInfo ?: return
-                sendPostAuthEncrypted(DcMessageTypes.DEVICE_INFO, info)
+                sendPostAuthEncrypted(DcMessageTypes.DEVICE_INFO, info.copy(playbackVersion = advertisedPlaybackVersion))
             }
 
             private suspend inline fun <reified T> sendPostAuthEncrypted(
                 type: String,
                 payload: T,
             ): Boolean {
+                if (closing || device.state != PeerState.CONNECTED) return false
                 if (!ensureSessionIdentityCurrent()) return false
                 sendEncrypted(type, payload)
                 return true
@@ -1748,23 +1886,32 @@ class DeviceConnectManager
                 type: String,
                 payload: T,
             ) {
-                check(helloSent) { "encrypted message before HELLO" }
-                val key = outboundKey ?: return
                 val json = DcJson.encodeToString(payload)
-                var sentSeq = 0L
                 sendMutex.withLock {
-                    sentSeq = ++outSeq
-                    val ct = DeviceCrypto.aesGcmEncrypt(key, json.encodeToByteArray(), deviceConnectAad(type, sentSeq))
-                    val wire =
-                        DcWire(
-                            type = type,
-                            payload = ct.toBase64(),
-                            version = DEVICE_CONNECT_PROTOCOL_VERSION,
-                            encrypted = true,
-                            seq = sentSeq,
-                        )
-                    channel.send(DcJson.encodeToString(wire))
+                    sendEncryptedLocked(type, json)
                 }
+            }
+
+            /** Caller holds sendMutex so a chunk batch cannot interleave with any other frame. */
+            private suspend fun sendEncryptedLocked(
+                type: String,
+                json: String,
+            ) {
+                check(helloSent) { "encrypted message before HELLO" }
+                val key = checkNotNull(outboundKey)
+                val sentSeq = ++outSeq
+                val ct = DeviceCrypto.aesGcmEncrypt(key, json.encodeToByteArray(), deviceConnectAad(type, sentSeq))
+                val wire =
+                    DcWire(
+                        type = type,
+                        payload = ct.toBase64(),
+                        version = DEVICE_CONNECT_PROTOCOL_VERSION,
+                        encrypted = true,
+                        seq = sentSeq,
+                    )
+                val text = DcJson.encodeToString(wire)
+                check(text.encodeToByteArray().size <= DEVICE_CONNECT_MAX_FRAME_BYTES) { "oversized outbound frame" }
+                channel.send(text)
                 logDebug("$logTag → $type (enc, seq=$sentSeq)")
             }
 
@@ -1779,20 +1926,38 @@ class DeviceConnectManager
                 close()
             }
 
-            fun close() {
+            fun close(
+                intentional: Boolean = false,
+                sendBye: Boolean = intentional,
+            ) {
+                if (intentional) intentionalClosure = true
+                if (closing) return
+                val notifyPeer =
+                    sendBye && device.state == PeerState.CONNECTED &&
+                        isCurrentDeviceConnectIdentity(identity, identityProvider())
                 closing = true
-                collectJob?.cancel()
+                if (!notifyPeer) collectJob?.cancel()
                 handshakeTimeoutJob?.cancel()
                 pairingTimeoutJob?.cancel()
+                playbackTimeoutJob?.cancel()
                 scope.launch {
                     try {
+                        if (notifyPeer) {
+                            withTimeoutOrNull(500) { sendEncrypted(DcMessageTypes.BYE, ByePayload()) }
+                        }
+                        collectJob?.cancel()
                         channel.close()
                     } catch (_: Exception) {
+                        collectJob?.cancel()
+                        runCatching { channel.close() }
                     }
                 }
             }
 
             private suspend fun onClosed() {
+                closing = true
+                playbackTimeoutJob?.cancel()
+                playbackReceiveMutex.withLock { playbackAssembler.clear() }
                 pairingMutex.withLock { rollbackUnconfirmedPair() }
                 logInfo("$logTag session closed.")
                 val id = device.id
@@ -1804,9 +1969,13 @@ class DeviceConnectManager
                     connections.remove(connectionId)
                     val stillConnected =
                         connections.values.any {
-                            it.device.id == id && it.device.state == PeerState.CONNECTED
+                            it.device.id == id && it.device.state == PeerState.CONNECTED && !it.closing
                         }
                     if (!stillConnected) {
+                        val wasPlaybackPeer = playbackPeers.remove(id)
+                        if (wasPlaybackPeer || connections.values.none { it.device.id == id && !it.closing }) {
+                            playbackSync.onPeerDisconnected(id, intentionalClosure)
+                        }
                         val current = peerById[id]
                         if (current != null && hasAvailableDeviceConnectEndpoint(current)) {
                             if (current.state != PeerState.ACCOUNT_MISMATCH) {
@@ -1965,6 +2134,9 @@ class DeviceConnectManager
                     updated == null -> peerById.remove(deviceId)
                     updated != current -> peerById[deviceId] = updated
                 }
+                if (connections.values.none { it.device.id == deviceId && !it.closing }) {
+                    playbackSync.onPeerDisconnected(deviceId, intentional = false)
+                }
                 rebuildPeers()
             }
         }
@@ -1972,12 +2144,15 @@ class DeviceConnectManager
         private suspend fun refreshAccountIdentity(): AccountIdentitySnapshot {
             val current = identityProvider()
             val pairedDevices = pairedDevicesFor(current)
+            var changed = false
             val sessions =
                 stateMutex.withLock {
                     val previous = accountIdentity
                     accountIdentity = current
                     _state.value = _state.value.copy(anonymous = current.anonymous, pairedDevices = pairedDevices)
                     if (current == previous || previous == null) return@withLock emptyList()
+                    changed = true
+                    playbackPeers.clear()
 
                     peerById.entries
                         .filter { it.value.state == PeerState.ACCOUNT_MISMATCH }
@@ -1985,19 +2160,13 @@ class DeviceConnectManager
                     rebuildPeers()
                     connections.values.toList()
                 }
-            sessions.forEach { it.close() }
+            if (changed) playbackSync.stop()
+            sessions.forEach { it.close(intentional = true, sendBye = false) }
             if (sessions.isNotEmpty()) {
                 logInfo("Account identity changed; prior Device Connect links were suspended.")
             }
             return current
         }
-
-        private fun identityProofPhase(
-            fingerprint: String,
-            anonymous: Boolean,
-            resolved: Boolean,
-            hasPair: Boolean,
-        ): String = "$PROOF_IDENTITY|$fingerprint|$anonymous|$resolved|$hasPair"
 
         private fun rebuildPeers() {
             _state.value = _state.value.copy(peers = peerById.values.toList())
@@ -2083,6 +2252,7 @@ class DeviceConnectManager
             logInfo("Device Connect release started.")
             lifecycleMutex.withLock { disposeLocked() }
             logInfo("Device Connect release completed.")
+            playbackSync.close()
             scope.cancel()
         }
 

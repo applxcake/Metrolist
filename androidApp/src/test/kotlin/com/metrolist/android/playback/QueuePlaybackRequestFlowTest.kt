@@ -1,6 +1,7 @@
 package com.metrolist.android.playback
 
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -13,11 +14,45 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
 class QueuePlaybackRequestFlowTest {
+    @Test
+    fun cancelledSyncLoadRetriesTheSelectedOccurrenceEvenWithOldAudio() {
+        val song = request(1).song
+        val source = MusicQueue().apply { setQueue(listOf(song, song), startIndex = 1) }
+        val queue = MusicQueue().apply { restore(source.snapshot()) }
+        val selected = queue.currentSong()
+        val before = queue.snapshot()
+
+        assertSame(selected, queuePlaybackSongToRetry(selected, null, hasLoadedTrack = false, trackChangePending = true))
+        assertSame(selected, queuePlaybackSongToRetry(selected, request(2).song, hasLoadedTrack = true, trackChangePending = true))
+        assertSame(
+            selected,
+            queuePlaybackSongToRetry(selected, queue.items.value.first(), hasLoadedTrack = true, trackChangePending = true),
+        )
+        assertEquals(before, queue.snapshot())
+        assertEquals(1, queue.currentIndex.value)
+    }
+
+    @Test
+    fun loadedQueueEditsResumeButMissingOrDifferentAudioRetries() {
+        val song = request(1).song
+        val queue = MusicQueue().apply { setQueue(listOf(song, request(2).song)) }
+        queue.move(0, 1)
+        val selected = queue.currentSong()
+
+        assertNull(queuePlaybackSongToRetry(selected, song, hasLoadedTrack = true, trackChangePending = false))
+        assertSame(selected, queuePlaybackSongToRetry(selected, song, hasLoadedTrack = false, trackChangePending = false))
+        assertSame(selected, queuePlaybackSongToRetry(selected, request(2).song, hasLoadedTrack = true, trackChangePending = false))
+        assertSame(song, queuePlaybackSongToRetry(null, song, hasLoadedTrack = false, trackChangePending = false))
+        assertNull(queuePlaybackSongToRetry(null, null, hasLoadedTrack = false, trackChangePending = true))
+    }
+
     @Test
     fun rapidRequestsKeepTheLatestWhileCollectorIsBusy() =
         runBlocking {

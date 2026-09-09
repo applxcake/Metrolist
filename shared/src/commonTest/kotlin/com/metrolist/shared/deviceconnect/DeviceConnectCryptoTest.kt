@@ -148,6 +148,48 @@ class DeviceConnectCryptoTest {
     }
 
     @Test
+    fun codePairingTranscriptBindsBothScopesCapabilitiesAndRolesWithoutLegacyProofText() {
+        val hello = ByteArray(32) { 1 }
+        val local =
+            IdentityPayload("account", "legacy-proof-a", anonymous = false, resolved = true, hasPair = false, supportsCodePairing = true)
+        val peer = local.copy(accountProof = "legacy-proof-b", hasPair = true)
+        val transcript = deviceConnectCodePairingTranscript(hello, DeviceConnectRole.INITIATOR, local, peer)
+        assertContentEquals(transcript, deviceConnectCodePairingTranscript(hello, DeviceConnectRole.RESPONDER, peer, local))
+        assertContentEquals(
+            transcript,
+            deviceConnectCodePairingTranscript(hello, DeviceConnectRole.INITIATOR, local.copy(accountProof = "other-login"), peer),
+        )
+        val changes =
+            listOf(
+                peer.copy(fingerprint = "other-account"),
+                peer.copy(anonymous = true),
+                peer.copy(resolved = false),
+                peer.copy(hasPair = false),
+                peer.copy(supportsCodePairing = false),
+            )
+        for (changed in changes) {
+            assertFalse(transcript.contentEquals(deviceConnectCodePairingTranscript(hello, DeviceConnectRole.INITIATOR, local, changed)))
+        }
+        assertFalse(
+            transcript.contentEquals(deviceConnectCodePairingTranscript(ByteArray(32) { 2 }, DeviceConnectRole.INITIATOR, local, peer)),
+        )
+        assertFalse(transcript.contentEquals(deviceConnectCodePairingTranscript(hello, DeviceConnectRole.RESPONDER, local, peer)))
+        val legacySecret = deviceConnectPairSecret(ByteArray(32) { 3 }, hello)
+        assertFalse(legacySecret.contentEquals(deviceConnectPairSecret(legacySecret, transcript)))
+    }
+
+    @Test
+    fun legacyIdentityWithoutCapabilityKeepsVersionTwoAndCredentialProof() {
+        val payload =
+            DcJson.decodeFromString<IdentityPayload>(
+                """{"fingerprint":"account","accountProof":"proof","anonymous":false,"resolved":true,"hasPair":true}""",
+            )
+        assertFalse(payload.supportsCodePairing)
+        assertEquals("proof", payload.accountProof)
+        assertEquals(2, DEVICE_CONNECT_PROTOCOL_VERSION)
+    }
+
+    @Test
     fun helloCommitmentBindsRoleIdentityNonceAndKey() {
         val material =
             DeviceConnectHelloMaterial(
@@ -474,7 +516,7 @@ class DeviceConnectCryptoTest {
     }
 
     @Test
-    fun accountSnapshotRequiresTheSameCredentialAndAccountScope() {
+    fun legacyAccountProofMaterialBindsCredentialAndScope() {
         val oldCookie = Settings.shared.innerTubeCookie
         val oldDataSyncId = Settings.shared.dataSyncId
         val oldEmail = Settings.shared.accountEmail

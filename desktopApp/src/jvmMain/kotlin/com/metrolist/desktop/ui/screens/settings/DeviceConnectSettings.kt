@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.shared.deviceconnect.DeviceConnectManager
+import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackStatus
 import com.metrolist.shared.deviceconnect.LogLevel
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.approve
@@ -108,6 +109,7 @@ internal fun DeviceConnectSettingsScreen(
 ) {
     val manager = DesktopDeviceConnect.manager
     val state by manager.state.collectAsState()
+    val playbackState by manager.playbackSync.state.collectAsState()
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     var deviceName by remember { mutableStateOf(Settings.shared.deviceConnectDeviceName) }
@@ -160,6 +162,7 @@ internal fun DeviceConnectSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(Res.string.device_connect_beta), style = MaterialTheme.typography.labelMedium)
+            DeviceConnectPlaybackStatus(playbackState)
             Text(
                 stringResource(Res.string.device_connect_summary),
                 style = MaterialTheme.typography.bodyMedium,

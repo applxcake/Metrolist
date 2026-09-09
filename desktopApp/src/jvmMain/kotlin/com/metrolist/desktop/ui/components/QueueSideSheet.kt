@@ -82,7 +82,6 @@ internal fun DesktopQueueContent(
     modifier: Modifier = Modifier,
 ) {
     val queueState by PlayerState.queue.state.collectAsState()
-    val queueItems = queueState.entries.map { it.song }
     val currentIndex = queueState.currentIndex
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     val upNext = queueState.entries.drop((currentIndex + 1).coerceAtLeast(0))
@@ -237,9 +236,7 @@ internal fun DesktopQueueContent(
                                         } else {
                                             Modifier.draggableHandle()
                                         },
-                                    onClick = {
-                                        PlayerState.playTrack(entry.song, queueItems)
-                                    },
+                                    onClick = { PlayerState.playQueueOccurrence(entry.key) },
                                     onRemove =
                                         if (!isListenTogetherGuest && !isQueueLocked) {
                                             { pendingRemoval = PlayerState.removeQueueOccurrence(entry.key) }

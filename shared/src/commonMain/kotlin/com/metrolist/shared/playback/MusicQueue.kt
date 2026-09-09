@@ -34,6 +34,9 @@ class MusicQueue {
     val items: StateFlow<List<SongItem>> = _items.asStateFlow()
     val songs: StateFlow<List<SongItem>> = items
 
+    private val _snapshots = MutableStateFlow(MusicQueueSnapshot())
+    val snapshots: StateFlow<MusicQueueSnapshot> = _snapshots.asStateFlow()
+
     private val _currentIndex = MutableStateFlow(-1)
     val currentIndex: StateFlow<Int> = _currentIndex.asStateFlow()
 
@@ -149,6 +152,7 @@ class MusicQueue {
         val song = _items.value.getOrNull(index) ?: return null
         _currentIndex.value = index
         _state.value = _state.value.copy(currentIndex = index)
+        publishSnapshot()
         return song
     }
 
@@ -312,6 +316,7 @@ class MusicQueue {
 
     fun restoreShuffleMode(enabled: Boolean) {
         isShuffled = enabled && displayedEntries.isNotEmpty()
+        publishSnapshot()
     }
 
     fun toggleShuffle() {
@@ -332,6 +337,11 @@ class MusicQueue {
         _items.value = entries.map { it.song }
         _currentIndex.value = index
         _state.value = MusicQueueState(entries, index)
+        publishSnapshot()
+    }
+
+    private fun publishSnapshot() {
+        _snapshots.value = snapshot()
     }
 }
 

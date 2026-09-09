@@ -55,6 +55,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.R
+import com.metrolist.android.deviceconnect.AndroidDeviceConnect
+import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
@@ -69,6 +71,7 @@ import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.Playlist
+import com.metrolist.shared.deviceconnect.DcRoomRole
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.SongItem
@@ -125,6 +128,12 @@ fun PlayerMenu(
         ?: remember { mutableStateOf(ListenTogetherRoomRole.NONE) }
     val isInListenTogetherRoom by listenTogetherManager?.isInRoom?.collectAsState()
         ?: remember { mutableStateOf(false) }
+
+    val deviceConnectState by AndroidDeviceConnect.manager.playbackSync.state
+        .collectAsState()
+    val isGuest =
+        (isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST) ||
+            (deviceConnectState.sessionId != null && deviceConnectState.roomRole == DcRoomRole.GUEST)
 
     val playerConnection = LocalPlayerConnection.current
     val currentPlaybackResource by playerConnection?.currentPlaybackResource?.collectAsState() ?: remember { mutableStateOf(null) }
@@ -333,8 +342,7 @@ fun PlayerMenu(
                             listOfNotNull(
                                 currentSong
                                     ?.takeUnless {
-                                        isInListenTogetherRoom &&
-                                            listenTogetherRole == ListenTogetherRoomRole.GUEST
+                                        isGuest
                                     }?.let { song ->
                                         PlayerMenuAction(MetrolistIcons.Outlined.Sensors, stringResource(R.string.start_radio), onClick = {
                                             playerViewModel.startRadio(song.toSongItem())
@@ -355,7 +363,7 @@ fun PlayerMenu(
                     )
                 }
 
-                if (isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST) {
+                if (isGuest) {
                     item {
                         PlayerMenuActionGroup(
                             actions =
@@ -364,7 +372,7 @@ fun PlayerMenu(
                                         icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
                                         title = stringResource(R.string.suggest_to_host),
                                         onClick = {
-                                            currentSong?.toSongItem()?.let { listenTogetherManager?.suggestTrack(it) }
+                                            currentSong?.toSongItem()?.let { AndroidListenTogetherManager.suggestTrack(it) }
                                             Toast
                                                 .makeText(
                                                     context,

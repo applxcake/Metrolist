@@ -4,12 +4,10 @@
  *
  * Account identity for DeviceConnect.
  *
- * Signed-in pairing is fail-closed: peers must share an account scope and prove
- * possession of the same high-entropy YouTube credential with a transcript-bound
- * proof. Neither the credential nor the raw account identifier is transmitted.
- *
- * Anonymous mode deliberately has no shared account secret: its authorization
- * comes exclusively from the locally confirmed SAS during a new pairing.
+ * Account scope is a public filter, never authentication. Updated peers authorize
+ * new pairings through mutual SAS approval and reconnect with saved pair secrets.
+ * Credential-derived proofs are retained only for legacy peers; neither the
+ * credential nor the raw account identifier is transmitted.
  */
 
 package com.metrolist.shared.deviceconnect
@@ -19,7 +17,7 @@ import com.metrolist.shared.settings.Settings
 
 object AccountIdentity {
     /**
-     * Credential-bound material used for account proofs. The credential and account identifier
+     * Credential-bound material used only for legacy account proofs. The credential and account identifier
      * never leave this device. When signed out this is empty; anonymous authorization is handled
      * by the pairing protocol instead.
      */

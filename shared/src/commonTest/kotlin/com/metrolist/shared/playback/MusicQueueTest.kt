@@ -1,6 +1,7 @@
 package com.metrolist.shared.playback
 
 import com.metrolist.shared.model.SongItem
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -216,6 +217,9 @@ class MusicQueueTest {
         assertTrue(queue.currentItem() == null)
         assertTrue(queue.getNext() == null)
         assertTrue(queue.getPrevious() == null)
+        queue.toggleShuffle()
+        assertFalse(queue.isShuffled)
+        assertEquals(-1, queue.currentIndex.value)
 
         queue.restore(MusicQueueSnapshot(listOf(song("a")), listOf(song("a")), 50, false))
         assertEquals(0, queue.currentIndex.value)
@@ -522,6 +526,128 @@ class MusicQueueTest {
 
         assertEquals(listOf("a", "inserted", "b", "c"), queue.items.value.map { it.id })
         assertEquals(0, queue.currentIndex.value)
+    }
+
+    @Test
+    fun publishedSnapshotKeepsOrderAndIndexTogetherWhenDuplicateListsAreConflated() {
+        val duplicate = song("same")
+        val queue =
+            MusicQueue().apply {
+                restore(
+                    MusicQueueSnapshot(
+                        displayedItems = listOf(duplicate, duplicate, duplicate),
+                        originalItems = listOf(duplicate, duplicate, duplicate),
+                        currentIndex = 0,
+                        isShuffled = true,
+                        originalIndices = listOf(0, 1, 2),
+                    ),
+                )
+            }
+        val displayed = queue.snapshots.value
+        val itemsBefore = queue.items.value
+        queue.move(1, 2)
+        assertTrue(itemsBefore === queue.items.value)
+        assertEquals(listOf(0, 1, 2), displayed.originalIndices)
+        assertEquals(listOf(0, 2, 1), queue.snapshots.value.originalIndices)
+        assertEquals(0, queue.snapshots.value.currentIndex)
+
+        queue.skipTo(1)
+        val removal = queue.removeAt(setOf(0))!!
+        assertEquals(0, queue.snapshots.value.currentIndex)
+        assertEquals(2, queue.snapshots.value.displayedItems.size)
+        assertEquals(listOf(1, 0), queue.snapshots.value.originalIndices)
+        queue.restore(removal)
+        assertEquals(1, queue.snapshots.value.currentIndex)
+        assertEquals(listOf(0, 2, 1), queue.snapshots.value.originalIndices)
+    }
+
+    @Test
+    fun shuffledIdenticalOccurrenceSurvivesSerializedRestoreAndUnshuffle() {
+        val duplicate = song("same")
+        val queue = MusicQueue()
+        queue.setQueue(listOf(duplicate, duplicate), startIndex = 1)
+        queue.toggleShuffle()
+        assertEquals(listOf(1, 0), queue.snapshot().originalIndices)
+
+        val snapshot = Json.decodeFromString<MusicQueueSnapshot>(Json.encodeToString(queue.snapshot()))
+        val restored = MusicQueue().apply { restore(snapshot) }
+        assertEquals(snapshot.originalIndices, restored.snapshot().originalIndices)
+        restored.toggleShuffle()
+
+        assertEquals(listOf(duplicate, duplicate), restored.items.value)
+        assertEquals(1, restored.currentIndex.value)
+        assertEquals(listOf(0, 1), restored.snapshot().originalIndices)
+    }
+
+    @Test
+    fun occurrenceMappingSurvivesDuplicateInsertionMoveRemovalAndRestoration() {
+        val duplicate = song("same")
+        val queue = MusicQueue()
+        queue.setQueue(listOf(duplicate, duplicate, song("other")), startIndex = 1)
+        queue.toggleShuffle()
+        queue.playNext(listOf(duplicate, duplicate))
+        queue.addToQueue(duplicate)
+        queue.move(queue.items.value.lastIndex, 1)
+        val removal = queue.removeAt(setOf(2, 3))!!
+        queue.restore(removal)
+        val snapshot = queue.snapshot()
+        assertEquals(snapshot.displayedItems.indices.toSet(), snapshot.originalIndices.toSet())
+        assertEquals(1, snapshot.originalIndices[snapshot.currentIndex])
+
+        val restored =
+            MusicQueue().apply {
+                restore(Json.decodeFromString<MusicQueueSnapshot>(Json.encodeToString(snapshot)))
+            }
+        assertEquals(snapshot, restored.snapshot())
+        restored.toggleShuffle()
+        assertEquals(1, restored.currentIndex.value)
+        assertEquals(listOf("same", "same", "same", "same", "other", "same"), restored.items.value.map { it.id })
+    }
+
+    @Test
+    fun replacingShuffledUpcomingRetainsOnlyPlayedOccurrencesInCanonicalOrder() {
+        val first = song("first")
+        val duplicate = song("same")
+        val last = song("last")
+        val queue =
+            MusicQueue().apply {
+                restore(
+                    MusicQueueSnapshot(
+                        displayedItems = listOf(last, duplicate, first, duplicate),
+                        originalItems = listOf(first, duplicate, duplicate, last),
+                        currentIndex = 1,
+                        isShuffled = true,
+                        originalIndices = listOf(3, 2, 0, 1),
+                    ),
+                )
+            }
+        queue.replaceUpcomingQueue(listOf(duplicate, duplicate))
+        val snapshot = queue.snapshot()
+        assertEquals(listOf("last", "same", "same", "same"), snapshot.displayedItems.map { it.id })
+        assertEquals(listOf(1, 0, 2, 3), snapshot.originalIndices)
+        queue.toggleShuffle()
+        assertEquals(0, queue.currentIndex.value)
+        assertEquals(listOf("same", "last", "same", "same"), queue.items.value.map { it.id })
+    }
+
+    @Test
+    fun malformedOccurrenceMappingUsesSafeLegacyOccurrenceOrder() {
+        val duplicate = song("same")
+        val queue =
+            MusicQueue().apply {
+                restore(
+                    MusicQueueSnapshot(
+                        displayedItems = listOf(duplicate, duplicate),
+                        originalItems = listOf(duplicate, duplicate),
+                        currentIndex = 1,
+                        isShuffled = true,
+                        originalIndices = listOf(9, 9),
+                    ),
+                )
+            }
+        queue.toggleShuffle()
+        assertEquals(1, queue.currentIndex.value)
+        assertEquals(listOf(0, 1), queue.snapshot().originalIndices)
     }
 
     private fun song(id: String) = SongItem(id, id, null, emptyList(), null)

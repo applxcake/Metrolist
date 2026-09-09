@@ -28,6 +28,8 @@ interface ListenTogetherPlayback {
 
     fun playbackSpeed(): Float
 
+    fun playbackInstanceId(): Long? = null
+
     suspend fun playQueueFromRemote(
         songs: List<SongItem>,
         startIndex: Int = 0,

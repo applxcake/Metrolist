@@ -3,6 +3,7 @@ package com.metrolist.android.playback
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.playback.QueueRemoval
@@ -16,6 +17,7 @@ interface AndroidPlaybackPlayer {
     val currentSong: StateFlow<SongItem?>
     val isPlaying: StateFlow<Boolean>
     val wantsPlayback: Boolean
+    val wantsPlaybackState: StateFlow<Boolean>
     val volume: StateFlow<Float>
     val playbackSpeed: StateFlow<Float>
     val currentPosition: StateFlow<Long>
@@ -23,6 +25,7 @@ interface AndroidPlaybackPlayer {
     val duration: StateFlow<Long>
     val currentPlaybackResource: StateFlow<PlaybackResource?>
     val songQueue: StateFlow<List<SongItem>>
+    val queueSnapshots: StateFlow<MusicQueueSnapshot>
     val currentMediaItemIndex: StateFlow<Int>
     val queuePlaybackRequests: SharedFlow<QueuePlaybackRequest>
     val latestQueuePlaybackRequestId: Long
@@ -74,6 +77,17 @@ interface AndroidPlaybackPlayer {
         startIndex: Int = 0,
         startPlaying: Boolean = false,
     )
+
+    fun queueSnapshot(): MusicQueueSnapshot
+
+    fun restoreQueue(
+        snapshot: MusicQueueSnapshot,
+        currentTrackChanged: Boolean = false,
+    )
+
+    val playbackState: Int
+
+    val isReady: Boolean
 
     fun addToQueue(
         song: SongItem,

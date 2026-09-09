@@ -205,11 +205,7 @@ object MacMediaManager {
                     event: Pointer?,
                 ): Int {
                     SwingUtilities.invokeLater {
-                        if (PlayerState.isPlaying) {
-                            PlayerState.player.pause()
-                        } else {
-                            PlayerState.player.resume()
-                        }
+                        PlayerState.togglePlay()
                     }
                     return 0 // MPRemoteCommandHandlerStatusSuccess
                 }
@@ -278,7 +274,7 @@ object MacMediaManager {
                     _cmd: Pointer?,
                     event: Pointer?,
                 ): Int {
-                    SwingUtilities.invokeLater { PlayerState.player.resume() }
+                    SwingUtilities.invokeLater { PlayerState.setPlaybackPlaying(true) }
                     return 0
                 }
             }
@@ -291,7 +287,7 @@ object MacMediaManager {
                     _cmd: Pointer?,
                     event: Pointer?,
                 ): Int {
-                    SwingUtilities.invokeLater { PlayerState.player.pause() }
+                    SwingUtilities.invokeLater { PlayerState.setPlaybackPlaying(false) }
                     return 0
                 }
             }
