@@ -78,6 +78,7 @@ import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.targetHeight
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
@@ -555,7 +556,9 @@ fun PlayerMenu(
                                             Toast
                                                 .makeText(
                                                     context,
-                                                    resources.getString(if (isDisliked) R.string.removed_dislike else R.string.disliked_song),
+                                                    resources.getString(
+                                                        if (isDisliked) R.string.removed_dislike else R.string.disliked_song,
+                                                    ),
                                                     Toast.LENGTH_SHORT,
                                                 ).show()
                                             onDismiss()
