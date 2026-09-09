@@ -27,35 +27,33 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlist_song_map WHERE playlistId = :playlistId ORDER BY position")
     fun playlistSongs(playlistId: String): Flow<List<PlaylistSong>>
 
-    // ==================== PLAYLIST QUERIES ====================
-
     @Transaction
     @Query(
-        "SELECT *, (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) AS songCount FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY rowId",
+        "SELECT *, COALESCE(NULLIF((SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id), 0), remoteSongCount, 0) AS songCount FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY rowId",
     )
     fun playlistsByCreateDateAsc(): Flow<List<Playlist>>
 
     @Transaction
     @Query(
-        "SELECT *, (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) AS songCount FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY lastUpdateTime",
+        "SELECT *, COALESCE(NULLIF((SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id), 0), remoteSongCount, 0) AS songCount FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY lastUpdateTime",
     )
     fun playlistsByUpdatedDateAsc(): Flow<List<Playlist>>
 
     @Transaction
     @Query(
-        "SELECT *, (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) AS songCount FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY name",
+        "SELECT *, COALESCE(NULLIF((SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id), 0), remoteSongCount, 0) AS songCount FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY name",
     )
     fun playlistsByNameAsc(): Flow<List<Playlist>>
 
     @Transaction
     @Query(
-        "SELECT *, (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) AS songCount FROM playlist WHERE isEditable AND bookmarkedAt IS NOT NULL ORDER BY name",
+        "SELECT *, COALESCE(NULLIF((SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id), 0), remoteSongCount, 0) AS songCount FROM playlist WHERE isEditable AND bookmarkedAt IS NOT NULL ORDER BY name",
     )
     fun editablePlaylistsByNameAsc(): Flow<List<Playlist>>
 
     @Transaction
     @Query(
-        "SELECT *, (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) AS songCount FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY songCount",
+        "SELECT *, COALESCE(NULLIF((SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id), 0), remoteSongCount, 0) AS songCount FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY songCount",
     )
     fun playlistsBySongCountAsc(): Flow<List<Playlist>>
 
@@ -72,19 +70,19 @@ interface PlaylistDao {
 
     @Transaction
     @Query(
-        "SELECT *, (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) AS songCount FROM playlist WHERE id = :playlistId",
+        "SELECT *, COALESCE(NULLIF((SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id), 0), remoteSongCount, 0) AS songCount FROM playlist WHERE id = :playlistId",
     )
     fun playlist(playlistId: String): Flow<Playlist?>
 
     @Transaction
     @Query(
-        "SELECT *, (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) AS songCount FROM playlist WHERE isEditable AND bookmarkedAt IS NOT NULL ORDER BY rowId",
+        "SELECT *, COALESCE(NULLIF((SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id), 0), remoteSongCount, 0) AS songCount FROM playlist WHERE isEditable AND bookmarkedAt IS NOT NULL ORDER BY rowId",
     )
     fun editablePlaylistsByCreateDateAsc(): Flow<List<Playlist>>
 
     @Transaction
     @Query(
-        "SELECT *, (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) AS songCount FROM playlist WHERE browseId = :browseId",
+        "SELECT *, COALESCE(NULLIF((SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id), 0), remoteSongCount, 0) AS songCount FROM playlist WHERE browseId = :browseId",
     )
     fun playlistByBrowseId(browseId: String): Flow<Playlist?>
 
@@ -112,7 +110,7 @@ interface PlaylistDao {
         playlist: Playlist,
         songIds: List<String>,
     ) {
-        var position = playlist.songCount
+        var position = localPlaylistSongCount(playlist.id)
         songIds.forEach { id ->
             insert(
                 PlaylistSongMap(
@@ -124,6 +122,9 @@ interface PlaylistDao {
         }
         updatePlaylistLastUpdated(playlist.id)
     }
+
+    @Query("SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = :playlistId")
+    suspend fun localPlaylistSongCount(playlistId: String): Int
 
     @Transaction
     @Query(
@@ -183,7 +184,7 @@ interface PlaylistDao {
 
     @Transaction
     @Query(
-        "SELECT *, (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) AS songCount FROM playlist WHERE name LIKE '%' || :query || '%' LIMIT :previewSize",
+        "SELECT *, COALESCE(NULLIF((SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id), 0), remoteSongCount, 0) AS songCount FROM playlist WHERE name LIKE '%' || :query || '%' LIMIT :previewSize",
     )
     fun searchPlaylists(
         query: String,
