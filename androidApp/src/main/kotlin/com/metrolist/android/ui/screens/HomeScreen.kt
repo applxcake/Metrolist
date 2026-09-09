@@ -216,7 +216,7 @@ fun HomeScreen(
     val enablePullToRefresh = !isLandscape
     val systemNavigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomOverlayInset = maxOf(miniPlayerInset, systemNavigationInset)
-    val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    vaql statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topAppBarHeight = 56.dp
     val topPadding = statusBarPadding + topAppBarHeight
 

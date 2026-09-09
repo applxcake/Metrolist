@@ -134,6 +134,7 @@ fun PlayerMenu(
     var showVideoResolution by remember { mutableStateOf(false) }
     var downloadRefreshKey by remember { mutableIntStateOf(0) }
     var isDownloaded by remember(currentSong?.id) { mutableStateOf(false) }
+    val isDisliked = currentSong?.id?.let { SongLikeState.isDisliked(it) } ?: false
     var containingPlaylistName by remember(currentSong?.id) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(isInListenTogetherRoom) {
@@ -545,6 +546,41 @@ fun PlayerMenu(
                                         },
                                     ),
                                 )
+                                add(
+                                    PlayerMenuAction(
+                                        icon = if (isDisliked) MetrolistIcons.Filled.ThumbDown else MetrolistIcons.Outlined.ThumbDown,
+                                        title = stringResource(if (isDisliked) R.string.remove_dislike else R.string.dislike_song),
+                                        onClick = {
+                                            playerViewModel.toggleDislikeCurrentSong()
+                                            Toast
+                                                .makeText(
+                                                    context,
+                                                    resources.getString(if (isDisliked) R.string.removed_dislike else R.string.disliked_song),
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                            onDismiss()
+                                        },
+                                    ),
+                                )
+                                if (firstArtistId != null) {
+                                    add(
+                                        PlayerMenuAction(
+                                            icon = MetrolistIcons.Outlined.Block,
+                                            title = stringResource(R.string.block_artist),
+                                            description = artistName,
+                                            onClick = {
+                                                playerViewModel.blockCurrentArtist()
+                                                Toast
+                                                    .makeText(
+                                                        context,
+                                                        resources.getQuantityString(R.plurals.blocked_artists_count, 1, 1),
+                                                        Toast.LENGTH_SHORT,
+                                                    ).show()
+                                                onDismiss()
+                                            },
+                                        ),
+                                    )
+                                }
                             },
                     )
                 }
