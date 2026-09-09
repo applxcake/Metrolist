@@ -144,6 +144,7 @@ import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.coreModule
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.dingaling.DingalingConsentDialog
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
@@ -474,6 +475,8 @@ private fun WindowScope.AppContent(
                 onDismiss = { UiState.showShortcutsDialog = false },
             )
         }
+
+        DingalingConsentDialog()
     }
 }
 

@@ -37,7 +37,9 @@ object LyricsProviderRegistry {
     fun normalizedProviderOrder(orderCsv: String): List<String> {
         val parsed = LyricsProvider.parseUserOrderFromStoredCsv(orderCsv).map { it.name }
         val names = userConfigurableProviderNames().toSet()
-        return parsed.filter { it in names } +
-            userConfigurableProviderNames().filter { it !in parsed.toSet() }
+        val missing = userConfigurableProviderNames().filter { it !in parsed.toSet() }
+        return missing.filter { it == LyricsProvider.DINGALING.name } +
+            parsed.filter { it in names } +
+            missing.filter { it != LyricsProvider.DINGALING.name }
     }
 }

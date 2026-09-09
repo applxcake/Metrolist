@@ -1772,6 +1772,9 @@ fun PlayerScreen(
                             )
                         }
                     },
+                    onRomanizationChange = {
+                        currentSong?.let(viewModel::loadLyrics)
+                    },
                     onRefetchLyrics = { customTitle, customArtist ->
                         currentSong?.let { song ->
                             viewModel.loadLyrics(
@@ -2950,7 +2953,7 @@ internal fun LyricsViewWithPosition(
         lyricsProvidedBy = { providerName ->
             resources.getString(R.string.lyrics_provided_by, providerName)
         },
-        lyrics = lyrics,
+        sourceLyrics = lyrics,
         songwriters = songwriters,
         agents = agents,
         provider = if (isLocalLyricsProvider(provider)) stringResource(R.string.local) else provider,
@@ -2960,7 +2963,7 @@ internal fun LyricsViewWithPosition(
         onSeek = onSeek,
         isLoading = isLoading,
         textColor = textColor,
-        songId = uiState.currentSong?.id,
+        song = viewModel.getCurrentSong(),
     )
 }
 

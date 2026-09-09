@@ -28,6 +28,7 @@ import com.metrolist.innertubex.sabr.SabrFailureKind
 import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.artwork.AppleMusicArtworkService
+import com.metrolist.shared.api.dingaling.DingalingClient
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
@@ -230,6 +231,7 @@ object PlayerState {
     private val _listenTogetherPlaybackRequests = MutableSharedFlow<ListenTogetherPlaybackRequest>(extraBufferCapacity = 1)
     val listenTogetherPlaybackRequests: SharedFlow<ListenTogetherPlaybackRequest> = _listenTogetherPlaybackRequests.asSharedFlow()
     private val database by lazy { GlobalContext.get().get<MusicDatabase>() }
+    private val dingaling by lazy { GlobalContext.get().get<DingalingClient>() }
     private val musicVideoResolver by lazy { GlobalContext.get().get<MusicVideoResolver>() }
     private val appleMusicArtworkService by lazy { AppleMusicArtworkService(GlobalYouTube.client) }
     private val animatedArtworkService get() = AppState.animatedArtworkService
@@ -1412,6 +1414,7 @@ object PlayerState {
                         null
                     }
 
+                if (song != null && !Settings.shared.pauseListenHistory) dingaling.reportPlaybackStarted(song)
                 updateCurrentTrack(song, startArtworkFetch = true)
                 markVideoUnavailable()
                 song?.let {
@@ -3374,8 +3377,9 @@ object PlayerState {
         val playedSong = song ?: return
         val minDurationMs = (Settings.shared.historyDuration * 1000).toLong()
         if (playTimeMs < minDurationMs || Settings.shared.pauseListenHistory) return
+        dingaling.reportPlaybackFinished(playedSong, playTimeMs)
         withContext(Dispatchers.IO) {
-            HistoryRepository.recordPlay(playedSong)
+            HistoryRepository.recordPlay(playedSong, playTimeMs = playTimeMs)
         }
     }
 

@@ -856,6 +856,8 @@ class PlayerViewModel(
 
     fun getQueueSongAt(index: Int): SongItem? = playerConnection.queueSongs.value.getOrNull(index)
 
+    fun getCurrentSong(): SongItem? = playerConnection.currentSong.value
+
     fun loadLyrics(
         song: SongUiModel,
         providerOrder: String = Settings.shared.lyricsProviderOrder,
@@ -910,7 +912,9 @@ class PlayerViewModel(
                     val baseProviders = LyricsProvider.preferredProvidersForFetch(userOrder, enabledParsed)
                     val preferredProviders =
                         if (prioritizeSubtitles) {
-                            listOf(LyricsProvider.YOUTUBESUBTITLE) + (baseProviders - LyricsProvider.YOUTUBESUBTITLE)
+                            baseProviders.filter { it == LyricsProvider.DINGALING } +
+                                LyricsProvider.YOUTUBESUBTITLE +
+                                baseProviders.filter { it != LyricsProvider.DINGALING && it != LyricsProvider.YOUTUBESUBTITLE }
                         } else {
                             baseProviders
                         }

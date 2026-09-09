@@ -1338,12 +1338,6 @@
     <string name="crossfade_gapless">Desactivar para álbumes sin espacios</string>
     <string name="crossfade_gapless_desc">No hagas fundidos cruzados si el álbum no tiene espacios.</string>
     <string name="lyrics_romanize_title">romanización</string>
-    <string name="offline_content">Contenido sin conexión</string>
-    <string name="romanizer_feature_name">Bibliotecas de romanización</string>
-    <string name="romanizer_download_description">Descargue bibliotecas locales de romanización japonesa (15 MB) y china para obtener un mejor rendimiento sin conexión.</string>
-    <string name="romanizer_downloading">Descargando (%1$d%%)…</string>
-    <string name="romanizer_installed">Instalado</string>
-    <string name="romanizer_download_failed">Descarga fallida</string>
     <string name="lyrics_offset">Compensación de letras</string>
     <string name="settings_ai_lyrics_translation">AI traducción de letras</string>
     <string name="update_available_title">Actualización disponible</string>

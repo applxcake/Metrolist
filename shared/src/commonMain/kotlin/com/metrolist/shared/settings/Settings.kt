@@ -22,6 +22,12 @@ import com.metrolist.shared.constants.DeletedPlaylistIdsJsonKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
 import com.metrolist.shared.constants.DevtoolsUnlockedKey
+import com.metrolist.shared.constants.DingalingBackfillLoginKey
+import com.metrolist.shared.constants.DingalingConsentKey
+import com.metrolist.shared.constants.DingalingInstallIdKey
+import com.metrolist.shared.constants.DingalingLoginKey
+import com.metrolist.shared.constants.DingalingPendingContributionsJsonKey
+import com.metrolist.shared.constants.DingalingSessionTokenKey
 import com.metrolist.shared.constants.DownloadQueueJsonKey
 import com.metrolist.shared.constants.EnableMusicVideosKey
 import com.metrolist.shared.constants.ExplicitOnlyKey
@@ -197,6 +203,7 @@ class Settings(
 
     // --- Lyrics ---
     var lyricsAnimationStyle by preference("Apple")
+    var lyricsInterpolateLineSync by preference(false)
     var lyricsTextSize by preference(36f)
     var lyricsLineSpacing by preference(1.3f)
     var subtitleTextSize by preference(16f)
@@ -206,7 +213,7 @@ class Settings(
     /** LEFT, CENTER, or RIGHT */
     var lyricsTextPosition by preference("CENTER")
     var lyricsAutoScroll by preference(true)
-    var lyricsProviderOrder by preference("BETTERLYRICS,UNISON,LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS,ZEMER")
+    var lyricsProviderOrder by preference("DINGALING,BETTERLYRICS,UNISON,LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS,ZEMER")
     var lyricsEnabledProviders by preference("")
     var lyricsAiTranslationEnabled by preference(false)
     var lyricsAiProvider by preference("OpenRouter")
@@ -227,8 +234,12 @@ class Settings(
     var lyricsRomanizeLanguages by preference(
         "Japanese:true,Korean:true,Chinese:true,Arabic:true,Hindi:true,Punjabi:true,Thai:true,Russian:true,Ukrainian:true,Serbian:true,Bulgarian:true,Belarusian:true,Kyrgyz:true,Macedonian:true",
     )
-    var highQualityJapaneseRomanization by preference(false)
-    var japaneseDictionaryStatus by preference("MISSING") // MISSING, DOWNLOADING, READY, ERROR
+    var dingalingConsent by preference(DingalingConsentKey.name, "UNKNOWN")
+    var dingalingSessionToken by preference(DingalingSessionTokenKey.name, "")
+    var dingalingLogin by preference(DingalingLoginKey.name, "")
+    var dingalingBackfillLogin by preference(DingalingBackfillLoginKey.name, "")
+    var dingalingInstallId by preference(DingalingInstallIdKey.name, "")
+    var dingalingPendingContributionsJson by preference(DingalingPendingContributionsJsonKey.name, "[]")
 
     /** When true, dual-vocal lyrics use alternating sides (e.g. v1 left, v2 right). When false, both follow [lyricsTextPosition]. */
     var respectAgentPositioning by preference(true)

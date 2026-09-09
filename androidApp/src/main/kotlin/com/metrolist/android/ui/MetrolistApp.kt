@@ -174,6 +174,7 @@ import com.metrolist.shared.state.UploadNotificationState
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.dingaling.DingalingConsentDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AdaptiveHeightBreakpoint
@@ -1277,6 +1278,7 @@ fun MetrolistApp(
                     }
 
                     BottomSheetMenu(state = menuState)
+                    DingalingConsentDialog()
                 }
             }
         }

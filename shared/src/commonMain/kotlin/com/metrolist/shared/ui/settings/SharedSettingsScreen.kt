@@ -107,6 +107,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.api.dingaling.DingalingClient
 import com.metrolist.shared.api.lyrics.LyricsProviderRegistry
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.model.LyricsProvider
@@ -133,6 +134,7 @@ import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.utils.formatPlaybackSpeed
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 import kotlin.math.roundToInt
 
 enum class SettingsPlatform {
@@ -223,9 +225,6 @@ data class SharedSettingsHost(
     val playbackSpeedDescription: String? = null,
     val homeSections: List<SettingsHomeSection> = emptyList(),
     val onHomeSectionVisibilityChanged: (String, Boolean) -> Unit = { _, _ -> },
-    val romanizerStatus: String? = null,
-    val romanizerDownloadEnabled: Boolean = false,
-    val onDownloadRomanizer: (() -> Unit)? = null,
     val fontPrimaryActions: List<SettingsHostAction> = emptyList(),
     val fontDownloadActions: List<SettingsHostAction> = emptyList(),
     val privacyDiagnosticActions: List<SettingsHostAction> = emptyList(),
@@ -553,6 +552,7 @@ internal class SettingsUiRegistryBuilder {
 
 private val lyricsAiBaseUrls =
     linkedMapOf(
+        "Dingaling" to "",
         "OpenRouter" to "https://openrouter.ai/api/v1/chat/completions",
         "OpenAI" to "https://api.openai.com/v1/chat/completions",
         "OpenAI-compatible" to "https://api.openai.com/v1/chat/completions",
@@ -760,6 +760,8 @@ fun rememberMetrolistSettingsRegistry(
 ): SettingsUiRegistry {
     val scope = rememberCoroutineScope()
     val settings = Settings.shared
+    val dingaling: DingalingClient = koinInject()
+    val dingalingState by dingaling.state.collectAsState()
     val builder = SettingsUiRegistryBuilder()
     val hiddenItemsVersion by HiddenLibraryItems.version.collectAsState()
     val blockedContentVersion by BlockedContent.version.collectAsState()
@@ -1906,6 +1908,12 @@ fun rememberMetrolistSettingsRegistry(
                 choices = lyricsAnimationChoices,
                 selectedChoiceId = settings.lyricsAnimationStyle,
             ) { settings.lyricsAnimationStyle = it }
+            switch(
+                id = "lyricsInterpolateLineSync",
+                title = stringResource(Res.string.lyrics_interpolate_line_sync),
+                description = stringResource(Res.string.lyrics_interpolate_line_sync_desc),
+                checked = settings.lyricsInterpolateLineSync,
+            ) { settings.lyricsInterpolateLineSync = it }
             slider(
                 id = "lyricsTextSize",
                 title = stringResource(Res.string.lyrics_text_size),
@@ -1981,6 +1989,7 @@ fun rememberMetrolistSettingsRegistry(
     if (SettingsPageId.LYRICS_AI_TRANSLATION in host.availablePages) {
         val provider = settings.lyricsAiProvider.takeIf(lyricsAiBaseUrls::containsKey) ?: lyricsAiBaseUrls.keys.first()
         val directProvider = isDirectLyricsTranslationProvider(provider)
+        val managedProvider = provider == "Dingaling"
         val activationChoices =
             listOf(
                 SettingsChoice("Automatic", stringResource(Res.string.automatic)),
@@ -2034,7 +2043,7 @@ fun rememberMetrolistSettingsRegistry(
                     valueLabel = translationModeChoices.firstOrNull { it.id == settings.lyricsAiTranslationMode }?.label,
                     choices = translationModeChoices,
                     selectedChoiceId = settings.lyricsAiTranslationMode,
-                    enabled = !directProvider,
+                    enabled = !directProvider && !managedProvider,
                 ) { settings.lyricsAiTranslationMode = it }
                 if (targetLanguageChoices.isNotEmpty()) {
                     choice(
@@ -2060,7 +2069,9 @@ fun rememberMetrolistSettingsRegistry(
                         settings.lyricsAiModel = it
                         settings.lyricsAiDetectorModel = it
                     }
-                    if (isDirectLyricsTranslationProvider(selected)) settings.lyricsAiTranslationMode = "Literal"
+                    if (isDirectLyricsTranslationProvider(selected) || selected == "Dingaling") {
+                        settings.lyricsAiTranslationMode = "Literal"
+                    }
                 }
                 val apiKey = if (provider == "DeepL") settings.lyricsDeepLApiKey else settings.lyricsAiApiKey
                 text(
@@ -2068,7 +2079,7 @@ fun rememberMetrolistSettingsRegistry(
                     title = stringResource(if (provider == "DeepL") Res.string.deepl_api_key else Res.string.ai_api_key_label),
                     description = stringResource(if (apiKey.isBlank()) Res.string.required else Res.string.configured),
                     value = apiKey,
-                    enabled = !directProvider,
+                    enabled = !directProvider && !managedProvider,
                     secret = true,
                 ) {
                     if (provider == "DeepL") settings.lyricsDeepLApiKey = it else settings.lyricsAiApiKey = it
@@ -2079,7 +2090,7 @@ fun rememberMetrolistSettingsRegistry(
                     description = settings.lyricsAiBaseUrl,
                     value = settings.lyricsAiBaseUrl,
                     placeholder = lyricsAiBaseUrls[provider],
-                    enabled = provider != "DeepL" && !directProvider,
+                    enabled = provider != "DeepL" && !directProvider && !managedProvider,
                 ) { settings.lyricsAiBaseUrl = it }
                 text(
                     id = "translationModel",
@@ -2087,7 +2098,7 @@ fun rememberMetrolistSettingsRegistry(
                     description = settings.lyricsAiModel.ifBlank { stringResource(Res.string.ai_provider_default) },
                     value = settings.lyricsAiModel,
                     placeholder = lyricsAiDefaultModels[provider],
-                    enabled = provider != "DeepL" && !directProvider,
+                    enabled = provider != "DeepL" && !directProvider && !managedProvider,
                 ) { settings.lyricsAiModel = it }
                 text(
                     id = "detectorModel",
@@ -2100,7 +2111,7 @@ fun rememberMetrolistSettingsRegistry(
                         },
                     value = settings.lyricsAiDetectorModel,
                     placeholder = lyricsAiDefaultModels[provider],
-                    enabled = provider != "DeepL" && !directProvider,
+                    enabled = provider != "DeepL" && !directProvider && !managedProvider,
                 ) { settings.lyricsAiDetectorModel = it }
                 choice(
                     id = "deepLFormality",
@@ -2124,7 +2135,7 @@ fun rememberMetrolistSettingsRegistry(
                             if (settings.lyricsAiSystemPrompt.isBlank()) Res.string.ai_default_json_array_prompt else Res.string.configured,
                         ),
                     value = settings.lyricsAiSystemPrompt,
-                    enabled = provider != "DeepL" && !directProvider,
+                    enabled = provider != "DeepL" && !directProvider && !managedProvider,
                     multiline = true,
                 ) { settings.lyricsAiSystemPrompt = it }
             }
@@ -2166,18 +2177,6 @@ fun rememberMetrolistSettingsRegistry(
                     checked = settings.lyricsRomanizeCyrillicByLine,
                 ) { settings.lyricsRomanizeCyrillicByLine = it }
             }
-            if (host.onDownloadRomanizer != null && host.romanizerStatus != null) {
-                group("offline", stringResource(Res.string.offline_content)) {
-                    action(
-                        id = "downloadRomanizer",
-                        title = stringResource(Res.string.romanizer_feature_name),
-                        description = stringResource(Res.string.romanizer_download_description),
-                        valueLabel = host.romanizerStatus,
-                        enabled = host.romanizerDownloadEnabled,
-                        onClick = host.onDownloadRomanizer,
-                    )
-                }
-            }
             group(
                 id = "languages",
                 title = stringResource(Res.string.languages),
@@ -2212,6 +2211,18 @@ fun rememberMetrolistSettingsRegistry(
         icon = MetrolistIcons.Outlined.Security,
         tone = SettingsTone.CYAN,
     ) {
+        group("dingaling", stringResource(Res.string.brand_dingaling)) {
+            action(
+                id = "dingalingAccount",
+                title = stringResource(Res.string.dingaling_settings_title),
+                description =
+                    stringResource(
+                        if (dingalingState.sharing) Res.string.dingaling_settings_sharing else Res.string.dingaling_settings_not_sharing,
+                    ),
+                valueLabel = dingalingState.account?.login,
+                onClick = dingaling::openDialog,
+            )
+        }
         group("history", stringResource(Res.string.history)) {
             switch("pauseListenHistory", stringResource(Res.string.pause_listen_history), checked = settings.pauseListenHistory) {
                 settings.pauseListenHistory = it
@@ -3401,7 +3412,7 @@ private fun LyricsProviderOrderSetting() {
                         val updated = providerOrder.toMutableList().apply { add(index - 1, removeAt(index)) }
                         settings.lyricsProviderOrder = LyricsProviderRegistry.serializeProviderOrder(updated.map(LyricsProvider::name))
                     },
-                    enabled = index > 0,
+                    enabled = index > 1,
                 ) {
                     Icon(MetrolistIcons.Outlined.KeyboardArrowUp, stringResource(Res.string.move_up))
                 }
@@ -3410,7 +3421,7 @@ private fun LyricsProviderOrderSetting() {
                         val updated = providerOrder.toMutableList().apply { add(index + 1, removeAt(index)) }
                         settings.lyricsProviderOrder = LyricsProviderRegistry.serializeProviderOrder(updated.map(LyricsProvider::name))
                     },
-                    enabled = index < providerOrder.lastIndex,
+                    enabled = provider != LyricsProvider.DINGALING && index < providerOrder.lastIndex,
                 ) {
                     Icon(MetrolistIcons.Outlined.KeyboardArrowDown, stringResource(Res.string.move_down))
                 }
@@ -3435,6 +3446,7 @@ private fun LyricsProviderOrderSetting() {
 @Composable
 private fun lyricsProviderLabel(provider: LyricsProvider): String =
     when (provider) {
+        LyricsProvider.DINGALING -> stringResource(Res.string.brand_dingaling)
         LyricsProvider.BETTERLYRICS -> stringResource(Res.string.brand_better_lyrics)
         LyricsProvider.UNISON -> stringResource(Res.string.brand_unison)
         LyricsProvider.LRCLIB -> stringResource(Res.string.brand_lrclib)
@@ -3449,6 +3461,7 @@ private fun lyricsProviderLabel(provider: LyricsProvider): String =
 private fun lyricsProviderDescription(provider: LyricsProvider): String =
     stringResource(
         when (provider) {
+            LyricsProvider.DINGALING -> Res.string.lyrics_provider_dingaling_description
             LyricsProvider.BETTERLYRICS -> Res.string.lyrics_provider_better_lyrics_description
             LyricsProvider.UNISON -> Res.string.lyrics_provider_unison_description
             LyricsProvider.LRCLIB -> Res.string.lyrics_provider_lrclib_description
@@ -3463,6 +3476,7 @@ private fun lyricsProviderDescription(provider: LyricsProvider): String =
 @Composable
 private fun lyricsAiProviderLabel(provider: String): String =
     when (provider) {
+        "Dingaling" -> stringResource(Res.string.brand_dingaling)
         "OpenRouter" -> stringResource(Res.string.brand_openrouter)
         "OpenAI" -> stringResource(Res.string.brand_openai)
         "OpenAI-compatible" -> stringResource(Res.string.ai_provider_compatible, stringResource(Res.string.brand_openai))

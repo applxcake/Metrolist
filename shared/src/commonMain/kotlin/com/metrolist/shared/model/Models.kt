@@ -371,6 +371,7 @@ fun List<YTItem>.filterYoutubeShorts(hideYoutubeShorts: Boolean): List<YTItem> =
 
 enum class LyricsProvider {
     AUTO,
+    DINGALING,
     BETTERLYRICS,
     UNISON,
     SIMPMUSIC,
@@ -389,7 +390,7 @@ enum class LyricsProvider {
 
         /** Shown in lyrics source settings (reorder / enable). */
         val userConfigurable: List<LyricsProvider> =
-            listOf(BETTERLYRICS, UNISON, LRCLIB, KUGOU, PAXSENIX, LYRICSPLUS, ZEMER)
+            listOf(DINGALING, BETTERLYRICS, UNISON, LRCLIB, KUGOU, PAXSENIX, LYRICSPLUS, ZEMER)
 
         private val legacyDefaultUserOrder = listOf(LYRICSPLUS, BETTERLYRICS, LRCLIB, KUGOU)
 
@@ -407,6 +408,7 @@ enum class LyricsProvider {
             if (t.isEmpty()) return null
             entries.find { it.name == t }?.let { return it }
             return when (t) {
+                "Dingaling" -> DINGALING
                 "BetterLyrics" -> BETTERLYRICS
                 "Unison" -> UNISON
                 "LyricsPlus" -> LYRICSPLUS
@@ -434,11 +436,8 @@ enum class LyricsProvider {
             for (p in withoutFallbacks) {
                 if (p in userConfigurable) seen.add(p)
             }
-            val ordered = seen.toMutableList()
-            for (p in userConfigurable) {
-                if (p !in ordered) ordered.add(p)
-            }
-            return ordered
+            val ordered = listOf(DINGALING) + seen.filter { it != DINGALING }
+            return ordered + userConfigurable.filter { it !in ordered }
         }
 
         fun parseEnabledFromStoredCsv(csv: String): Set<LyricsProvider> {
@@ -456,10 +455,9 @@ enum class LyricsProvider {
             enabled: Set<LyricsProvider>,
         ): List<LyricsProvider> {
             val userEnabled = userOrder.filter { it in enabled }
-            if (userEnabled.isEmpty()) {
-                return afterUserLyricsFallbacks
-            }
-            return userEnabled + afterUserLyricsFallbacks
+            return listOfNotNull(DINGALING.takeIf { it in enabled }) +
+                userEnabled.filter { it != DINGALING } +
+                afterUserLyricsFallbacks
         }
     }
 }

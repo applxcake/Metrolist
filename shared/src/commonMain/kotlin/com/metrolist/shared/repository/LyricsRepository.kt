@@ -1,5 +1,6 @@
 package com.metrolist.shared.repository
 
+import com.metrolist.shared.api.dingaling.DingalingClient
 import com.metrolist.shared.api.lyrics.LyricsAiResult
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
@@ -54,6 +55,7 @@ class LyricsRepository(
     private val lyricsTranslationClient: LyricsTranslationClient,
     private val databaseDao: DatabaseDao? = null,
     private val youtubeLyricsApi: YouTubeLyricsApi? = null,
+    private val dingalingClient: DingalingClient? = null,
 ) {
     private val translationLocksGuard = Mutex()
     private val translationLocks = linkedMapOf<String, Mutex>()
@@ -452,25 +454,47 @@ class LyricsRepository(
                     pieces.getOrNull(0)?.takeIf { pieces.getOrNull(1)?.toBooleanStrictOrNull() ?: false }
                 }.toSet()
         if (Settings.shared.lyricsRomanizationEnabled && enabledLanguages.isNotEmpty()) {
+            val fullText = sourceLines.joinToString("\n")
+            val serverLanguage = serverRomanizationLanguage(fullText, enabledLanguages)
+            val allWordInputs = nonEmpty.flatMap { (_, entry) -> entry.words?.map { it.text } ?: emptyList() }
+            val wordInputs = allWordInputs.takeIf { sourceLines.size + it.size <= 5_000 }.orEmpty()
+            val serverRomanized =
+                serverLanguage
+                    ?.let { dingalingClient?.translate(videoId, it, sourceLines + wordInputs, mode = "Romanized") }
+                    ?.takeIf { it.size == sourceLines.size + wordInputs.size }
             enriched =
                 withContext(Dispatchers.Default) {
-                    val fullText = sourceLines.joinToString("\n")
                     val romanized = enriched.toMutableList()
+                    var wordOffset = sourceLines.size
                     nonEmpty.forEachIndexed { i, (index, entry) ->
-                        if (!romanized[index].romanizedText.isNullOrBlank()) {
+                        val serverWords =
+                            entry.words?.takeIf { wordInputs.isNotEmpty() }?.let { words ->
+                                serverRomanized?.subList(wordOffset, wordOffset + words.size).also { wordOffset += words.size }
+                            }
+                        val lineToRomanize = sourceLines[i]
+                        if (romanized[index].romanizedText?.takeIf { it != lineToRomanize }?.isNotBlank() == true) {
                             // Preserve official provider transliteration
                             return@forEachIndexed
                         }
-                        val lineToRomanize = sourceLines[i]
+                        val serverLine = serverRomanized?.getOrNull(i)?.takeIf { it.isNotBlank() && it != lineToRomanize }
                         if (!entry.words.isNullOrEmpty()) {
                             val wordRoman =
-                                LyricsRomanizer.romanizeWords(
-                                    fullText = fullText,
-                                    line = lineToRomanize,
-                                    words = entry.words,
-                                    enabledLanguages = enabledLanguages,
-                                    cyrillicByLine = Settings.shared.lyricsRomanizeCyrillicByLine,
-                                )
+                                if (serverLine != null && serverWords?.size == entry.words.size) {
+                                    val guides = serverWords.map(LyricsRomanizer::stripAccents)
+                                    val aligned = LyricsRomanizer.alignRomanizationAnchors(serverLine, guides, entry.words)
+                                    serverLine to
+                                        entry.words.mapIndexed { wordIndex, word ->
+                                            word.copy(text = aligned.getOrNull(wordIndex)?.takeIf(String::isNotBlank) ?: guides[wordIndex])
+                                        }
+                                } else {
+                                    LyricsRomanizer.romanizeWords(
+                                        fullText = fullText,
+                                        line = lineToRomanize,
+                                        words = entry.words,
+                                        enabledLanguages = enabledLanguages,
+                                        cyrillicByLine = Settings.shared.lyricsRomanizeCyrillicByLine,
+                                    )
+                                }
                             if (wordRoman != null) {
                                 val mainRomanText =
                                     wordRoman.second
@@ -486,12 +510,13 @@ class LyricsRepository(
                             }
                         } else {
                             val roman =
-                                LyricsRomanizer.romanize(
-                                    fullText = fullText,
-                                    line = lineToRomanize,
-                                    enabledLanguages = enabledLanguages,
-                                    cyrillicByLine = Settings.shared.lyricsRomanizeCyrillicByLine,
-                                )
+                                serverLine
+                                    ?: LyricsRomanizer.romanize(
+                                        fullText = fullText,
+                                        line = lineToRomanize,
+                                        enabledLanguages = enabledLanguages,
+                                        cyrillicByLine = Settings.shared.lyricsRomanizeCyrillicByLine,
+                                    )
                             if (!roman.isNullOrBlank()) {
                                 romanized[index] = romanized[index].copy(romanizedText = roman)
                             }
@@ -593,6 +618,7 @@ class LyricsRepository(
                     systemPrompt = Settings.shared.lyricsAiSystemPrompt,
                     deepLApiKey = Settings.shared.lyricsDeepLApiKey,
                     deepLFormality = Settings.shared.lyricsDeepLFormality,
+                    videoId = videoId,
                 ).getOrNull() ?: return null
         updateTranslationCache(videoId, aiResult, targetLanguage, translationStyle, sourceHash, configKey, notNeeded = false)
         return aiResult
@@ -721,6 +747,19 @@ class LyricsRepository(
 internal data class CachedLyricsTranslation(
     val result: LyricsAiResult?,
 )
+
+internal fun serverRomanizationLanguage(
+    text: String,
+    enabledLanguages: Set<String>,
+): String? {
+    val hasKana = text.any { it in '\u3040'..'\u30ff' }
+    val hasHan = text.any { it in '\u3400'..'\u9fff' }
+    return when {
+        "Japanese" in enabledLanguages && (hasKana || (hasHan && "Chinese" !in enabledLanguages)) -> "Japanese"
+        "Chinese" in enabledLanguages && hasHan -> "Chinese"
+        else -> null
+    }
+}
 
 internal fun lyricsTimingKind(entries: List<LyricsEntry>): LyricsTimingKind =
     when {

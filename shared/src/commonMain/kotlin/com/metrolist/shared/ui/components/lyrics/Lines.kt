@@ -89,7 +89,7 @@ internal fun InlineLyricsLine(
     val mainText = if (romanizeAsMain) entry.romanizedText else entry.text
     val allWords =
         if (romanizeAsMain) {
-            entry.romanizedWords ?: entry.words
+            entry.romanizedWords
         } else {
             entry.words
         }
@@ -339,9 +339,8 @@ internal fun InlineLyricsLine(
                 remember(romanBgWords) {
                     romanBgWords?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }?.trim() ?: ""
                 }
-
             val isSyllableRomanizationActive =
-                isWordAnimEnabled && !mainWords.isNullOrEmpty() && isRomanizationEnabled &&
+                isWordAnimEnabled && !romanMainWords.isNullOrEmpty() && isRomanizationEnabled &&
                     Settings.shared.lyricsSyllableRomanizationEnabled &&
                     !isRtlContent
 

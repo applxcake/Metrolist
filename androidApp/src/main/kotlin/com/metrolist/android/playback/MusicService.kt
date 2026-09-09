@@ -45,6 +45,7 @@ import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.api.dingaling.DingalingClient
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
@@ -206,6 +207,7 @@ class MusicService :
     private val musicVideoResolver: MusicVideoResolver by inject()
     private val database: MusicDatabase by inject()
     private val historyRepository: PlayHistoryRepository by inject()
+    private val dingaling: DingalingClient by inject()
     private val widgetManager: MetrolistWidgetManager by inject()
     private val playbackNetworkMonitor by lazy {
         GlobalPlaybackNetworkMonitor(this) {
@@ -615,6 +617,7 @@ class MusicService :
         }
         serviceScope.launch {
             player.currentSong.collectLatest { song ->
+                if (song != null && !Settings.shared.pauseListenHistory) dingaling.reportPlaybackStarted(song)
                 val previous = lastListeningSong
                 val previousSongId = listeningSongId
                 val previousPlayTime =
@@ -646,6 +649,7 @@ class MusicService :
     ) {
         val minDurationMs = (Settings.shared.historyDuration * 1000).toLong()
         if (playTimeMs < minDurationMs || Settings.shared.pauseListenHistory) return
+        dingaling.reportPlaybackFinished(song, playTimeMs)
         withContext(Dispatchers.IO) {
             historyRepository.recordLocalPlay(song, playTimeMs)
         }

@@ -6,10 +6,5 @@
 -dontwarn java.lang.management.ManagementFactory
 -dontwarn java.lang.management.RuntimeMXBean
 
-# pinyin uses Class.newInstance() for its segment and dictionary implementations.
--keep,allowobfuscation class com.github.houbb.pinyin.** {
-    public <init>();
-}
-
 # ScrobbleManager uses coroutine lambdas that R8 may strip as unreachable.
 -keep class com.metrolist.shared.utils.ScrobbleManager$** { *; }
