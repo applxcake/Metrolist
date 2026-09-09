@@ -97,7 +97,9 @@ import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.AndroidPlaybackController
+import com.metrolist.android.playback.ListenTogetherPlaybackRequest
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.PlaybackSnackbarEvents
 import com.metrolist.android.ui.component.BottomSheet
 import com.metrolist.android.ui.component.BottomSheetMenu
@@ -594,6 +596,10 @@ fun MetrolistApp(
         ) {
             Column(Modifier.fillMaxSize()) {
                 val rootColumnScope = this
+                ListenTogetherPlaybackRequestHandler(
+                    playerConnection = playerConnection,
+                    listenTogetherManager = listenTogetherManager,
+                )
                 BoxWithConstraints(
                     Modifier
                         .weight(1f)
@@ -1272,6 +1278,51 @@ fun MetrolistApp(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ListenTogetherPlaybackRequestHandler(
+    playerConnection: PlayerConnection,
+    listenTogetherManager: com.metrolist.shared.listentogether.ListenTogetherManager,
+) {
+    var request by remember { mutableStateOf<ListenTogetherPlaybackRequest?>(null) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(playerConnection) {
+        playerConnection.listenTogetherPlaybackRequests.collect { request = it }
+    }
+
+    request?.let { pending ->
+        AlertDialog(
+            onDismissRequest = { request = null },
+            title = { Text(stringResource(R.string.listen_together_guest_choice_title)) },
+            text = { Text(stringResource(R.string.listen_together_guest_choice_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pending.songs.forEach(listenTogetherManager::suggestTrack)
+                        request = null
+                    },
+                ) { Text(stringResource(R.string.listen_together_guest_queue)) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        request = null
+                        scope.launch {
+                            listenTogetherManager.leaveRoom()
+                            while (listenTogetherManager.isInRoom.value) delay(25)
+                            if (pending.songs.size == 1) {
+                                playerConnection.playSongAfterListenTogether(pending.songs.single())
+                            } else {
+                                playerConnection.playQueueAfterListenTogether(pending)
+                            }
+                        }
+                    },
+                ) { Text(stringResource(R.string.listen_together_guest_solo)) }
+            },
+        )
     }
 }
 

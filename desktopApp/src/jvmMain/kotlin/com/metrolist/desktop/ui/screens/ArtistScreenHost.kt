@@ -162,7 +162,7 @@ private fun openArtistItem(
     songs: List<SongItem>,
 ) {
     when (item) {
-        is SongItem -> PlayerState.playTrack(item, songs)
+        is SongItem -> PlayerState.playTrackFromCollection(item, songs)
         is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
         is ArtistItem -> ArtistState.fetchArtistData(item.id)
         is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)

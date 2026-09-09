@@ -11,17 +11,27 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.BrowseState
+import com.metrolist.desktop.state.ListenTogetherPlaybackRequest
 import com.metrolist.desktop.state.ListenTogetherState
+import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.state.SearchState
@@ -38,10 +48,18 @@ import com.metrolist.desktop.ui.screens.PlaylistScreen
 import com.metrolist.desktop.ui.screens.PodcastScreen
 import com.metrolist.desktop.ui.screens.SearchResultsList
 import com.metrolist.desktop.ui.screens.StatsScreen
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.listen_together_guest_choice_message
+import com.metrolist.shared.generated.resources.listen_together_guest_choice_title
+import com.metrolist.shared.generated.resources.listen_together_guest_queue
+import com.metrolist.shared.generated.resources.listen_together_guest_solo
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.NavigationTransition
 import com.metrolist.shared.ui.navigation.Screen
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun AppContentHost(
@@ -51,6 +69,11 @@ fun AppContentHost(
     onSearchChange: (String) -> Unit = {},
 ) {
     val navigator = LocalNavigator.current
+    var pendingPlaybackRequest by remember { mutableStateOf<ListenTogetherPlaybackRequest?>(null) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        PlayerState.listenTogetherPlaybackRequests.collect { pendingPlaybackRequest = it }
+    }
     LaunchedEffect(route) { LayoutUtils.syncContentState(route) }
     val contentShape = RoundedCornerShape(10.dp)
     Box(
@@ -129,6 +152,34 @@ fun AppContentHost(
                     }
                 }
             }
+        }
+        pendingPlaybackRequest?.let { request ->
+            AlertDialog(
+                onDismissRequest = { pendingPlaybackRequest = null },
+                title = { Text(stringResource(Res.string.listen_together_guest_choice_title)) },
+                text = { Text(stringResource(Res.string.listen_together_guest_choice_message)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            request.songs.forEach { ListenTogetherState.listenTogetherManager.suggestTrack(it) }
+                            pendingPlaybackRequest = null
+                        },
+                    ) { Text(stringResource(Res.string.listen_together_guest_queue)) }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            pendingPlaybackRequest = null
+                            scope.launch {
+                                ListenTogetherState.listenTogetherManager.leaveRoom()
+                                while (ListenTogetherState.listenTogetherManager.isInRoom.value) delay(25)
+                                val song = request.songs[request.startIndex]
+                                PlayerState.playTrack(song, request.songs)
+                            }
+                        },
+                    ) { Text(stringResource(Res.string.listen_together_guest_solo)) }
+                },
+            )
         }
     }
 }

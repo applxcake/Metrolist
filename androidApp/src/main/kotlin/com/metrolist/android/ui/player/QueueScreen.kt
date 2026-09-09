@@ -93,6 +93,7 @@ import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.NowPlayingBars
@@ -216,6 +217,7 @@ fun QueueScreen(
     state: QueueScreenState,
     onEvent: (QueueEvent) -> Unit,
     onDismiss: () -> Unit,
+    isListenTogetherGuest: Boolean = false,
     modifier: Modifier = Modifier,
     nestedScrollConnection: NestedScrollConnection? = null,
     backHandlerEnabled: Boolean = true,
@@ -361,21 +363,25 @@ fun QueueScreen(
                                     key = track.uniqueKey,
                                 ) {
                                     val dragModifier =
-                                        Modifier.draggableHandle(
-                                            onDragStarted = {
-                                                hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                                            },
-                                        )
+                                        if (isListenTogetherGuest) {
+                                            Modifier
+                                        } else {
+                                            Modifier.draggableHandle(
+                                                onDragStarted = {
+                                                    hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                                },
+                                            )
+                                        }
                                     SwipeGestureHandler(
-                                        onSwipeLeft = { onEvent(QueueEvent.RemoveTrack(queueIndex)) },
-                                        onSwipeRight = { onEvent(QueueEvent.RemoveTrack(queueIndex)) },
-                                        enabled = !hasSelection,
+                                        onSwipeLeft = { if (!isListenTogetherGuest) onEvent(QueueEvent.RemoveTrack(queueIndex)) },
+                                        onSwipeRight = { if (!isListenTogetherGuest) onEvent(QueueEvent.RemoveTrack(queueIndex)) },
+                                        enabled = !hasSelection && !isListenTogetherGuest,
                                     ) {
                                         TrackItem(
                                             track = track,
                                             trackIndex = queueIndex,
                                             isSelected = isSelected,
-                                            isReorderable = true,
+                                            isReorderable = !isListenTogetherGuest,
                                             onEvent = onEvent,
                                             onClick = {
                                                 if (hasSelection) {
@@ -425,8 +431,8 @@ fun QueueScreen(
                             ) { index, track ->
                                 Box(modifier = Modifier.padding(horizontal = 8.dp)) {
                                     SwipeGestureHandler(
-                                        onSwipeLeft = { onEvent(QueueEvent.RemoveTrack(track.queueIndex)) },
-                                        onSwipeRight = { onEvent(QueueEvent.RemoveTrack(track.queueIndex)) },
+                                        onSwipeLeft = { if (!isListenTogetherGuest) onEvent(QueueEvent.RemoveTrack(track.queueIndex)) },
+                                        onSwipeRight = { if (!isListenTogetherGuest) onEvent(QueueEvent.RemoveTrack(track.queueIndex)) },
                                     ) {
                                         TrackItem(
                                             track = track,
@@ -1004,6 +1010,11 @@ fun QueueScreen(
     val context = LocalContext.current
     val resources = LocalResources.current
     val listenTogetherManager = LocalListenTogetherManager.current
+    val listenTogetherRole by listenTogetherManager?.role?.collectAsState()
+        ?: remember { mutableStateOf(ListenTogetherRoomRole.NONE) }
+    val isInListenTogetherRoom by listenTogetherManager?.isInRoom?.collectAsState()
+        ?: remember { mutableStateOf(false) }
+    val isListenTogetherGuest = isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
     val coroutineScope = rememberCoroutineScope()
     val downloadManager: SongDownloadManager = koinInject()
     val database: MusicDatabase = koinInject()
@@ -1148,6 +1159,7 @@ fun QueueScreen(
 
     QueueScreen(
         state = state,
+        isListenTogetherGuest = isListenTogetherGuest,
         onEvent = { event ->
             when (event) {
                 is QueueEvent.PlayTrack -> {

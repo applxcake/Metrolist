@@ -100,7 +100,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -217,7 +220,14 @@ internal fun resolvedAnimatedCoverUrl(
     }
 }
 
+data class ListenTogetherPlaybackRequest(
+    val songs: List<SongItem>,
+    val startIndex: Int = 0,
+)
+
 object PlayerState {
+    private val _listenTogetherPlaybackRequests = MutableSharedFlow<ListenTogetherPlaybackRequest>(extraBufferCapacity = 1)
+    val listenTogetherPlaybackRequests: SharedFlow<ListenTogetherPlaybackRequest> = _listenTogetherPlaybackRequests.asSharedFlow()
     private val database by lazy { GlobalContext.get().get<MusicDatabase>() }
     private val musicVideoResolver by lazy { GlobalContext.get().get<MusicVideoResolver>() }
     private val appleMusicArtworkService by lazy { AppleMusicArtworkService(GlobalYouTube.client) }
@@ -2205,9 +2215,29 @@ object PlayerState {
         list: List<SongItem>? = null,
     ) {
         // Guests in Listen Together cannot control playback (except during sync)
-        if (isListenTogetherGuest()) return
+        if (isListenTogetherGuest()) {
+            val songs = list ?: listOf(track)
+            _listenTogetherPlaybackRequests.tryEmit(
+                ListenTogetherPlaybackRequest(
+                    songs = songs,
+                    startIndex = songs.indexOfFirst { it.id == track.id }.coerceAtLeast(0),
+                ),
+            )
+            return
+        }
 
         playTrackInternal(track, list)
+    }
+
+    fun playTrackFromCollection(
+        track: SongItem,
+        songs: List<SongItem>,
+    ) {
+        if (isListenTogetherGuest()) {
+            playTrack(track)
+        } else {
+            playTrack(track, songs)
+        }
     }
 
     internal suspend fun fetchPlaybackResource(

@@ -212,7 +212,7 @@ private fun openSearchItem(
     songs: List<SongItem>,
 ) {
     when (item) {
-        is SongItem -> PlayerState.playTrack(item, songs.ifEmpty { null })
+        is SongItem -> PlayerState.playTrackFromCollection(item, songs)
         is EpisodeItem -> PlayerState.playTrack(item.toSongItem())
         is PodcastItem -> PodcastState.fetch(item.id)
         is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)

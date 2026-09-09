@@ -827,6 +827,11 @@
     <string name="listen_together_pending_suggestions">Pending suggestions</string>
     <string name="listen_together_end_session">End session</string>
     <string name="listen_together_leave">Leave</string>
+    <string name="listen_together_guest_choice_title">Listen Together</string>
+    <string name="listen_together_guest_choice_message">Add this music to the room queue or leave Listen Together and listen by yourself?</string>
+    <string name="listen_together_guest_queue">Add to room queue</string>
+    <string name="listen_together_guest_solo">Leave and listen alone</string>
+    <string name="listen_together_waiting_for_approval">Waiting for the host to approve your request...</string>
     <string name="listen_together_host">Host</string>
 
     <!-- Settings: Player Style -->

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +27,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
@@ -132,6 +134,7 @@ import com.metrolist.shared.generated.resources.listen_together_sync_volume
 import com.metrolist.shared.generated.resources.listen_together_sync_volume_desc
 import com.metrolist.shared.generated.resources.listen_together_username_required
 import com.metrolist.shared.generated.resources.listen_together_users
+import com.metrolist.shared.generated.resources.listen_together_waiting_for_approval
 import com.metrolist.shared.generated.resources.listen_together_you_are_blocked
 import com.metrolist.shared.generated.resources.not_set
 import com.metrolist.shared.generated.resources.ok
@@ -192,6 +195,7 @@ fun ListenTogetherScreen(
     val role by manager.role.collectAsState()
     val username by manager.username.collectAsState()
     val connectionState by manager.connectionState.collectAsState()
+    val joinRequestPending by manager.joinRequestPending.collectAsState()
     val pendingJoinRequests by manager.pendingJoinRequests.collectAsState()
     val pendingSuggestions by manager.pendingSuggestions.collectAsState()
     val pendingQueueImport by manager.pendingQueueImport.collectAsState()
@@ -220,6 +224,7 @@ fun ListenTogetherScreen(
             username = username,
             roomCode = roomCode,
             connectionState = connectionState,
+            joinRequestPending = joinRequestPending,
             usernameError = usernameError,
             roomCodeError = roomCodeError,
             onUsernameChange = {
@@ -635,6 +640,7 @@ private fun ListenTogetherCreateJoinScreen(
     username: String,
     roomCode: String,
     connectionState: ListenTogetherConnectionState,
+    joinRequestPending: Boolean,
     usernameError: String?,
     roomCodeError: String?,
     onUsernameChange: (String) -> Unit,
@@ -689,7 +695,7 @@ private fun ListenTogetherCreateJoinScreen(
                     ) {
                         Button(
                             onClick = onJoinRoom,
-                            enabled = !isConnecting,
+                            enabled = !isConnecting && !joinRequestPending,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
                             shape = ButtonRadius,
                             contentPadding = PaddingValues(horizontal = 12.dp),
@@ -703,7 +709,7 @@ private fun ListenTogetherCreateJoinScreen(
                         }
                         Button(
                             onClick = onCreateRoom,
-                            enabled = !isConnecting,
+                            enabled = !isConnecting && !joinRequestPending,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
                             shape = ButtonRadius,
                             contentPadding = PaddingValues(horizontal = 12.dp),
@@ -716,18 +722,19 @@ private fun ListenTogetherCreateJoinScreen(
                         }
                     }
                     val statusText =
-                        when (connectionState) {
-                            ListenTogetherConnectionState.CONNECTING -> {
+                        when {
+                            joinRequestPending -> stringResource(Res.string.listen_together_waiting_for_approval)
+                            connectionState == ListenTogetherConnectionState.CONNECTING -> {
                                 stringResource(Res.string.scrobble_connecting)
                             }
 
-                            ListenTogetherConnectionState.RECONNECTING -> {
+                            connectionState == ListenTogetherConnectionState.RECONNECTING -> {
                                 stringResource(
                                     Res.string.listen_together_reconnecting,
                                 )
                             }
 
-                            ListenTogetherConnectionState.ERROR -> {
+                            connectionState == ListenTogetherConnectionState.ERROR -> {
                                 stringResource(Res.string.listen_together_error)
                             }
 
@@ -736,15 +743,22 @@ private fun ListenTogetherCreateJoinScreen(
                             }
                         }
                     statusText?.let {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier =
-                                Modifier
-                                    .align(Alignment.CenterHorizontally)
-                                    .semantics { liveRegion = LiveRegionMode.Polite },
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (joinRequestPending) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            Text(
+                                text = it,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
                     }
                 }
             }
@@ -920,7 +934,7 @@ private fun ListenTogetherRoomScreen(
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Button(
                         onClick = manager::leaveRoom,
-                        modifier = Modifier.fillMaxWidth(0.58f).height(100.dp).padding(top = 8.dp),
+                        modifier = Modifier.widthIn(max = 320.dp).height(56.dp).padding(top = 8.dp),
                         shape = ButtonRadius,
                         colors =
                             ButtonDefaults.buttonColors(
@@ -1225,6 +1239,7 @@ private fun PendingActionRow(
         ) {
             Icon(MetrolistIcons.Filled.Check, contentDescription = stringResource(Res.string.approve))
         }
+        Spacer(modifier = Modifier.width(4.dp))
         PendingButton(
             onClick = onReject,
             containerColor = MaterialTheme.colorScheme.error,
@@ -1252,7 +1267,7 @@ private fun PendingButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = Modifier.width(48.dp).heightIn(min = 63.dp),
+        modifier = Modifier.size(52.dp),
         shape = shape,
         contentPadding = PaddingValues(0.dp),
         colors = ButtonDefaults.buttonColors(containerColor = containerColor, contentColor = contentColor),

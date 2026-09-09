@@ -111,7 +111,7 @@ fun AlbumScreen(
             },
             onFavorite = { AlbumLikeState.toggleAlbumLike(album, songs) },
             onArtistClick = { ArtistState.fetchArtistData(it) },
-            onTrackClick = { song, _ -> PlayerState.playTrack(song, displayedSongs) },
+            onTrackClick = { song, _ -> PlayerState.playTrackFromCollection(song, displayedSongs) },
             onTrackMenuClick = {
                 menuSong = it
                 songMenu.open()

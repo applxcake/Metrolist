@@ -150,6 +150,8 @@ class ListenTogetherManager(
     val serverUrl: StateFlow<String> = _serverUrl.asStateFlow()
     private val _isInRoom = MutableStateFlow(false)
     val isInRoom: StateFlow<Boolean> = _isInRoom.asStateFlow()
+    private val _joinRequestPending = MutableStateFlow(false)
+    val joinRequestPending: StateFlow<Boolean> = _joinRequestPending.asStateFlow()
     private val _pendingJoinRequests = MutableStateFlow<List<ListenTogetherJoinRequest>>(emptyList())
     val pendingJoinRequests: StateFlow<List<ListenTogetherJoinRequest>> = _pendingJoinRequests.asStateFlow()
     private val _pendingSuggestions = MutableStateFlow<List<ListenTogetherSuggestion>>(emptyList())
@@ -219,6 +221,7 @@ class ListenTogetherManager(
             }
         }
         startHostObserver()
+        startGuestRecoveryObserver()
         scope.launch {
             delay(500.milliseconds)
             if (hasPersistedSession) connect()
@@ -325,6 +328,7 @@ class ListenTogetherManager(
         if (_username.value.isBlank() || closed) return
         val code = sanitizeRoomCode(roomCode)
         if (code.isBlank()) return
+        _joinRequestPending.value = true
         pendingAction = PendingAction.Join(code)
         if (socket != null) scope.launch { sendPendingAction() } else connect()
     }
@@ -366,8 +370,14 @@ class ListenTogetherManager(
     fun transferHost(newHostId: String) = launchSend(MessageTypes.TRANSFER_HOST, TransferHostPayload(newHostId))
 
     fun approveSuggestion(suggestionId: String) {
+        val suggestion = _pendingSuggestions.value.firstOrNull { it.id == suggestionId }
         launchSend(MessageTypes.APPROVE_SUGGESTION, ApproveSuggestionPayload(suggestionId))
         _pendingSuggestions.value = _pendingSuggestions.value.filterNot { it.id == suggestionId }
+        if (_role.value == ListenTogetherRoomRole.HOST && _isInRoom.value && suggestion != null) {
+            scope.launch {
+                resolver.resolve(suggestion.trackInfo)?.let { playback.addToQueueFromRemote(it) }
+            }
+        }
     }
 
     fun rejectSuggestion(
@@ -519,6 +529,27 @@ class ListenTogetherManager(
     }
 
     private var restoredRoomCode: String? = null
+
+    private fun startGuestRecoveryObserver() {
+        scope.launch {
+            while (true) {
+                delay(PLAYER_OBSERVER_INTERVAL_MS.milliseconds)
+                if (_role.value != ListenTogetherRoomRole.GUEST || !_isInRoom.value) continue
+                if (playback.readiness.value != PlaybackReadiness.FAILED) continue
+                if (remotePlaybackJob?.isActive == true) continue
+                val state = _roomState.value ?: continue
+                val track = state.currentTrack ?: continue
+                startRemotePlayback(
+                    track = track,
+                    queue = state.queue,
+                    position = state.position,
+                    playing = state.isPlaying,
+                    effectiveAtServerTime = state.lastUpdate,
+                    barrier = false,
+                )
+            }
+        }
+    }
 
     private fun startHostObserver() {
         scope.launch {
@@ -705,6 +736,7 @@ class ListenTogetherManager(
             }
 
             MessageTypes.JOIN_REJECTED -> {
+                _joinRequestPending.value = false
                 emitFailure(ListenTogetherText.JOIN_REJECTED, (payload as? JoinRejectedPayload)?.reason)
             }
 
@@ -761,6 +793,11 @@ class ListenTogetherManager(
             MessageTypes.SUGGESTION_APPROVED -> {
                 if (payload is SuggestionApprovedPayload) {
                     _pendingSuggestions.value = _pendingSuggestions.value.filterNot { it.id == payload.suggestionId }
+                    if (_role.value == ListenTogetherRoomRole.GUEST && _isInRoom.value) {
+                        scope.launch {
+                            resolver.resolve(payload.trackInfo)?.let { playback.addToQueueFromRemote(it) }
+                        }
+                    }
                 }
             }
 
@@ -839,6 +876,7 @@ class ListenTogetherManager(
     }
 
     private suspend fun handleJoinApproved(payload: JoinApprovedPayload) {
+        _joinRequestPending.value = false
         sessionToken = payload.sessionToken
         restoredRoomCode = payload.roomCode
         sessionStartedAt = wallClockMs()
@@ -1018,16 +1056,16 @@ class ListenTogetherManager(
 
     private fun handleSuggestion(payload: SuggestionReceivedPayload) {
         if (_role.value != ListenTogetherRoomRole.HOST) return
+        val suggestion =
+            ListenTogetherSuggestion(
+                payload.suggestionId,
+                payload.fromUserId,
+                payload.fromUsername,
+                payload.trackInfo,
+            )
+        _pendingSuggestions.value = _pendingSuggestions.value.filterNot { it.id == payload.suggestionId } + suggestion
         if (_autoApproveSongSuggestions.value) {
             approveSuggestion(payload.suggestionId)
-        } else {
-            _pendingSuggestions.value = _pendingSuggestions.value.filterNot { it.id == payload.suggestionId } +
-                ListenTogetherSuggestion(
-                    payload.suggestionId,
-                    payload.fromUserId,
-                    payload.fromUsername,
-                    payload.trackInfo,
-                )
         }
         log(ListenTogetherLogLevel.INFO, presentationText.text(ListenTogetherText.SUGGESTION_RECEIVED))
     }
@@ -1275,6 +1313,7 @@ class ListenTogetherManager(
         _userId.value = null
         authenticatedConnectionGeneration = -1L
         _isInRoom.value = false
+        _joinRequestPending.value = false
         _pendingJoinRequests.value = emptyList()
         _pendingSuggestions.value = emptyList()
         resetHostObservation()

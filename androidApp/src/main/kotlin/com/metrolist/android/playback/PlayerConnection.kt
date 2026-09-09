@@ -7,6 +7,7 @@ import android.content.ServiceConnection
 import android.os.IBinder
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.media3.common.Player
+import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.CastState
@@ -16,12 +17,20 @@ import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 val LocalPlayerConnection = staticCompositionLocalOf<PlayerConnection?> { null }
+
+data class ListenTogetherPlaybackRequest(
+    val songs: List<SongItem>,
+    val startIndex: Int = 0,
+    val queueTitle: String? = null,
+)
 
 class PlayerConnection(
     private val context: Context,
@@ -33,6 +42,8 @@ class PlayerConnection(
 
     private val _currentSong = MutableStateFlow<SongItem?>(null)
     val currentSong: StateFlow<SongItem?> = _currentSong.asStateFlow()
+    private val _listenTogetherPlaybackRequests = MutableSharedFlow<ListenTogetherPlaybackRequest>(extraBufferCapacity = 1)
+    val listenTogetherPlaybackRequests: SharedFlow<ListenTogetherPlaybackRequest> = _listenTogetherPlaybackRequests
 
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
@@ -277,11 +288,40 @@ class PlayerConnection(
         song: SongItem,
         url: String,
     ) {
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
+            _listenTogetherPlaybackRequests.tryEmit(ListenTogetherPlaybackRequest(listOf(song)))
+            return
+        }
+        playSongInternal(song, url)
+    }
+
+    private fun playSongInternal(
+        song: SongItem,
+        url: String,
+    ) {
         Settings.shared.androidMiniPlayerVisible = true
         if (url.isBlank()) {
             musicService?.playMix(song)
         } else {
             musicService?.player?.play(song, url)
+        }
+    }
+
+    fun playSongAfterListenTogether(song: SongItem) {
+        playSongInternal(song, "")
+    }
+
+    fun playSongFromCollection(
+        song: SongItem,
+        songs: List<SongItem>,
+        startIndex: Int,
+        queueTitle: String? = null,
+        finite: Boolean = false,
+    ) {
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
+            _listenTogetherPlaybackRequests.tryEmit(ListenTogetherPlaybackRequest(listOf(song)))
+        } else {
+            playQueueInternal(songs, startIndex, queueTitle, finite)
         }
     }
 
@@ -304,11 +344,29 @@ class PlayerConnection(
         queueTitle: String? = null,
         finite: Boolean = false,
     ) {
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
+            _listenTogetherPlaybackRequests.tryEmit(ListenTogetherPlaybackRequest(songs, startIndex, queueTitle))
+            return
+        }
+        playQueueInternal(songs, startIndex, queueTitle, finite)
+    }
+
+    private fun playQueueInternal(
+        songs: List<SongItem>,
+        startIndex: Int,
+        queueTitle: String?,
+        finite: Boolean,
+    ) {
         Settings.shared.androidMiniPlayerVisible = true
         musicService?.playQueue(songs, startIndex, queueTitle = queueTitle, finite = finite)
     }
 
+    fun playQueueAfterListenTogether(request: ListenTogetherPlaybackRequest) {
+        playQueueInternal(request.songs, request.startIndex, request.queueTitle, finite = false)
+    }
+
     fun togglePlayPause() {
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
         val service = musicService ?: return
         if (_castState.value.isConnected) {
             service.toggleCastPlayback()
@@ -320,6 +378,11 @@ class PlayerConnection(
     }
 
     fun seekTo(position: Long) {
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
+        seekToInternal(position)
+    }
+
+    private fun seekToInternal(position: Long) {
         val service = musicService ?: return
         if (_castState.value.isConnected) service.seekCastTo(position) else service.player.seekTo(position)
     }
@@ -338,6 +401,11 @@ class PlayerConnection(
     fun disconnectCast() = musicService?.disconnectCast()
 
     fun skipToNext() {
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
+        skipToNextInternal()
+    }
+
+    private fun skipToNextInternal() {
         val player = musicService?.player ?: return
         val mode = _repeatMode.value
         val index = player.currentMediaItemIndex.value
@@ -350,10 +418,16 @@ class PlayerConnection(
     }
 
     fun skipToPrevious() {
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
+        skipToPreviousInternal()
+    }
+
+    private fun skipToPreviousInternal() {
         musicService?.player?.skipToPrevious()
     }
 
     fun skipToQueueItem(index: Int) {
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
         musicService?.player?.skipToQueueItem(index)
     }
 
@@ -397,6 +471,10 @@ class PlayerConnection(
     }
 
     fun startRadio(song: SongItem) {
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
+            _listenTogetherPlaybackRequests.tryEmit(ListenTogetherPlaybackRequest(listOf(song)))
+            return
+        }
         musicService?.playMix(song)
     }
 
@@ -408,10 +486,12 @@ class PlayerConnection(
         song: SongItem,
         playNext: Boolean = false,
     ) {
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
         musicService?.player?.addToQueue(song, playNext)
     }
 
     fun removeQueueItems(indices: Set<Int>): List<RemovedQueueItem> {
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked) return emptyList()
         val list = mutableListOf<RemovedQueueItem>()
         indices.forEach { index ->
             _queueSongs.value.getOrNull(index)?.let { song ->
@@ -423,6 +503,7 @@ class PlayerConnection(
     }
 
     fun restoreQueueItems(items: List<RemovedQueueItem>) {
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
         items.forEach { musicService?.player?.addToQueue(it.song, false) }
     }
 
@@ -430,6 +511,7 @@ class PlayerConnection(
         from: Int,
         to: Int,
     ) {
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
         musicService?.player?.moveQueueItem(from, to)
     }
 
@@ -476,7 +558,7 @@ class PlayerConnection(
         startIndex: Int,
         title: String?,
     ) {
-        playQueue(songs, startIndex, finite = true)
+        playQueueInternal(songs, startIndex, title, finite = true)
     }
 
     fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) {
@@ -488,11 +570,11 @@ class PlayerConnection(
     }
 
     fun skipToNextFromRemote() {
-        skipToNext()
+        skipToNextInternal()
     }
 
     fun skipToPreviousFromRemote() {
-        skipToPrevious()
+        skipToPreviousInternal()
     }
 
     fun setPlayingFromRemote(playing: Boolean) {
@@ -500,7 +582,7 @@ class PlayerConnection(
     }
 
     fun seekToFromRemote(positionMs: Long) {
-        seekTo(positionMs)
+        seekToInternal(positionMs)
     }
 
     fun setPlaybackSpeedFromRemote(speed: Float) {
