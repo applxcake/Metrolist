@@ -91,13 +91,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
 import androidx.palette.graphics.Palette
-import com.metrolist.android.LocalListenTogetherManager
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.toBitmap
+import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.BottomSheetState
@@ -864,13 +864,22 @@ private fun VintageMiniPlayerContent(
                     Icon(
                         imageVector =
                             if (isListenTogetherGuest) {
-                                if (isMuted) MetrolistIcons.AutoMirrored.Filled.VolumeUp else MetrolistIcons.AutoMirrored.Filled.VolumeOff
+                                if (isMuted) {
+                                    MetrolistIcons.AutoMirrored.Filled.VolumeUp
+                                } else {
+                                    MetrolistIcons.AutoMirrored.Filled.VolumeOff
+                                }
                             } else if (isPlaying) {
                                 MetrolistIcons.Rounded.Pause
                             } else {
                                 MetrolistIcons.Rounded.PlayArrow
                             },
-                        contentDescription = if (isListenTogetherGuest) null else stringResource(if (isPlaying) R.string.pause else R.string.play),
+                        contentDescription =
+                            if (isListenTogetherGuest) {
+                                null
+                            } else {
+                                stringResource(if (isPlaying) R.string.pause else R.string.play)
+                            },
                         modifier = Modifier.size(28.dp),
                         tint = contentColor,
                     )
@@ -987,11 +996,20 @@ private fun PlayButtonWithProgress(
                 Icon(
                     imageVector =
                         if (isListenTogetherGuest) {
-                            if (isMuted) MetrolistIcons.AutoMirrored.Filled.VolumeUp else MetrolistIcons.AutoMirrored.Filled.VolumeOff
+                            if (isMuted) {
+                                MetrolistIcons.AutoMirrored.Filled.VolumeUp
+                            } else {
+                                MetrolistIcons.AutoMirrored.Filled.VolumeOff
+                            }
                         } else {
                             MetrolistIcons.Outlined.PlayArrow
                         },
-                    contentDescription = if (isListenTogetherGuest) null else stringResource(R.string.play),
+                    contentDescription =
+                        if (isListenTogetherGuest) {
+                            null
+                        } else {
+                            stringResource(R.string.play)
+                        },
                     tint = Color.White,
                     modifier = Modifier.size(20.dp),
                 )

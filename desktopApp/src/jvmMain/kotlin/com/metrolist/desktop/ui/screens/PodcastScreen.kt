@@ -35,7 +35,7 @@ fun PodcastScreen(colorScheme: ColorScheme) {
             onPodcastMenuClick = podcastMenu::open,
             onEpisodeClick = { episode ->
                 val index = page?.episodes?.indexOfFirst { it.id == episode.id } ?: -1
-                songs.getOrNull(index)?.let { PlayerState.playTrackFromCollection(it, songs) }
+                songs.getOrNull(index)?.let { PlayerState.playTrack(it, songs) }
             },
             onToggleEpisodeSaved = PodcastState::toggleEpisodeSaved,
             onPlayNext = { PlayerState.playNext(it.toSongItem(page?.podcast?.title)) },

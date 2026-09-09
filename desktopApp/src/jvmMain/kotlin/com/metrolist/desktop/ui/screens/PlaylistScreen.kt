@@ -137,12 +137,12 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             onFavorite = PlaylistAlbumState::toggleSelectedPlaylistBookmark,
             onTrackClick = { song, index ->
                 if (index >= displayedSongs.size) {
-                    PlayerState.playTrackFromCollection(song, suggestions)
+                    PlayerState.playTrack(song, suggestions)
                 } else if (selectionMode) {
                     val key = occurrenceKey(song)
                     selectedKeys = if (key in selectedKeys) selectedKeys - key else selectedKeys + key
                 } else {
-                    PlayerState.playTrackFromCollection(song, displayedSongs)
+                    PlayerState.playTrack(song, displayedSongs)
                 }
             },
             onTrackMenuClick = {

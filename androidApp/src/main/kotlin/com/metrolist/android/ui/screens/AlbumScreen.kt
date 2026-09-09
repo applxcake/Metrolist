@@ -252,7 +252,7 @@ fun AlbumScreen(
                                 if (song.id == currentSong?.id) {
                                     playerConnection?.togglePlayPause()
                                 } else {
-                                    playerConnection?.playSongFromCollection(song, displayedSongs, index, albumInfo.title, finite = true)
+                                    playQueue(displayedSongs, index)
                                 }
                             },
                             onTrackMenuClick = { selectedMenuSong = it },

@@ -70,7 +70,7 @@ private fun openBrowseItem(
     songs: List<SongItem>,
 ) {
     when (item) {
-        is SongItem -> PlayerState.playTrackFromCollection(item, songs)
+        is SongItem -> PlayerState.playTrack(item, songs.ifEmpty { null })
         is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
         is ArtistItem -> ArtistState.fetchArtistData(item.id)
         is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)

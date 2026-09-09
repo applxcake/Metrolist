@@ -221,7 +221,8 @@ internal fun resolvedAnimatedCoverUrl(
 }
 
 data class ListenTogetherPlaybackRequest(
-    val songs: List<SongItem>,
+    val song: SongItem,
+    val queue: List<SongItem> = emptyList(),
     val startIndex: Int = 0,
 )
 
@@ -2216,28 +2217,18 @@ object PlayerState {
     ) {
         // Guests in Listen Together cannot control playback (except during sync)
         if (isListenTogetherGuest()) {
-            val songs = list ?: listOf(track)
+            val startIndex = list?.indexOfFirst { it.id == track.id }?.coerceAtLeast(0) ?: 0
             _listenTogetherPlaybackRequests.tryEmit(
                 ListenTogetherPlaybackRequest(
-                    songs = songs,
-                    startIndex = songs.indexOfFirst { it.id == track.id }.coerceAtLeast(0),
+                    song = track,
+                    queue = list ?: emptyList(),
+                    startIndex = startIndex,
                 ),
             )
             return
         }
 
         playTrackInternal(track, list)
-    }
-
-    fun playTrackFromCollection(
-        track: SongItem,
-        songs: List<SongItem>,
-    ) {
-        if (isListenTogetherGuest()) {
-            playTrack(track)
-        } else {
-            playTrack(track, songs)
-        }
     }
 
     internal suspend fun fetchPlaybackResource(

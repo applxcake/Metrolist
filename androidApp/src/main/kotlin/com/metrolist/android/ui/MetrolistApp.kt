@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -99,8 +100,8 @@ import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.AndroidPlaybackController
 import com.metrolist.android.playback.ListenTogetherPlaybackRequest
 import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.PlaybackSnackbarEvents
+import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.component.BottomSheet
 import com.metrolist.android.ui.component.BottomSheetMenu
 import com.metrolist.android.ui.component.DISMISSED_ANCHOR
@@ -201,6 +202,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Duration.Companion.milliseconds
 import com.metrolist.android.ui.screens.settings.IntegrationsScreen as SettingsIntegrationsScreen
@@ -1296,31 +1298,53 @@ private fun ListenTogetherPlaybackRequestHandler(
     request?.let { pending ->
         AlertDialog(
             onDismissRequest = { request = null },
+            icon = {
+                Icon(
+                    imageVector = MetrolistIcons.Filled.Groups,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            },
             title = { Text(stringResource(R.string.listen_together_guest_choice_title)) },
             text = { Text(stringResource(R.string.listen_together_guest_choice_message)) },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
-                        pending.songs.forEach(listenTogetherManager::suggestTrack)
+                        listenTogetherManager.suggestTrack(pending.song)
                         request = null
                     },
-                ) { Text(stringResource(R.string.listen_together_guest_queue)) }
+                ) {
+                    Text(stringResource(R.string.listen_together_guest_queue))
+                }
             },
             dismissButton = {
-                TextButton(
-                    onClick = {
-                        request = null
-                        scope.launch {
-                            listenTogetherManager.leaveRoom()
-                            while (listenTogetherManager.isInRoom.value) delay(25)
-                            if (pending.songs.size == 1) {
-                                playerConnection.playSongAfterListenTogether(pending.songs.single())
-                            } else {
-                                playerConnection.playQueueAfterListenTogether(pending)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { request = null }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                    TextButton(
+                        onClick = {
+                            request = null
+                            scope.launch {
+                                listenTogetherManager.leaveRoom()
+                                withTimeoutOrNull(3000) {
+                                    listenTogetherManager.isInRoom.first { !it }
+                                }
+                                if (pending.queue.isNotEmpty()) {
+                                    playerConnection.playQueue(
+                                        pending.queue,
+                                        pending.startIndex,
+                                        pending.queueTitle,
+                                    )
+                                } else {
+                                    playerConnection.playSong(pending.song, "")
+                                }
                             }
-                        }
-                    },
-                ) { Text(stringResource(R.string.listen_together_guest_solo)) }
+                        },
+                    ) {
+                        Text(stringResource(R.string.listen_together_guest_solo))
+                    }
+                }
             },
         )
     }

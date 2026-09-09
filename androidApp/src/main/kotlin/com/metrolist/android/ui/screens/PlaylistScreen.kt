@@ -325,16 +325,16 @@ fun PlaylistScreen(
                         playerConnection?.playQueue(displayedSongs.shuffled(), 0, playlistInfo?.title, finite = true)
                     }
                 },
-                onTrackClick = { song, index ->
+                onTrackClick = { _, index ->
                     if (index >= displayedSongs.size) {
                         val suggestionIndex = index - displayedSongs.size
-                        suggestions.getOrNull(suggestionIndex)?.let { playerConnection?.playSongFromCollection(it, suggestions, suggestionIndex, suggestionsTitle) }
+                        playerConnection?.playQueue(suggestions, suggestionIndex, suggestionsTitle)
                     } else if (selectionMode) {
                         val song = displayedSongs[index]
                         val key = occurrenceKey(song)
                         selectedSongKeys = if (key in selectedSongKeys) selectedSongKeys - key else selectedSongKeys + key
                     } else {
-                        playerConnection?.playSongFromCollection(song, displayedSongs, index, playlistInfo?.title, finite = true)
+                        playerConnection?.playQueue(displayedSongs, index, playlistInfo?.title, finite = true)
                     }
                 },
                 onTrackMenuClick = { if (!reorderMode) selectedSongForMenu = it },

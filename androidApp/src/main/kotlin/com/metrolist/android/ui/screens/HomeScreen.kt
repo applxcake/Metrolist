@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButton
@@ -39,7 +38,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -68,7 +66,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import com.metrolist.android.LocalIsTv
-import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
@@ -96,8 +93,6 @@ import com.metrolist.android.viewmodels.addSongToPlaylist
 import com.metrolist.android.viewmodels.createEditablePlaylist
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.auth.AuthManager
-import com.metrolist.shared.listentogether.ListenTogetherRoomRole
-import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -122,7 +117,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -148,11 +142,6 @@ fun HomeScreen(
     val resources = LocalResources.current
     val uiState by viewModel.uiState.collectAsState()
     val playerConnection = LocalPlayerConnection.current
-    val listenTogetherManager = LocalListenTogetherManager.current
-    val listenTogetherRole by listenTogetherManager?.role?.collectAsState()
-        ?: remember { mutableStateOf(ListenTogetherRoomRole.NONE) }
-    val isInListenTogetherRoom by listenTogetherManager?.isInRoom?.collectAsState()
-        ?: remember { mutableStateOf(false) }
     val database: MusicDatabase = koinInject()
     val musicVideoResolver: MusicVideoResolver = koinInject()
     val imageLoader: ImageLoader = koinInject()
@@ -173,7 +162,6 @@ fun HomeScreen(
 
     var selectedMenuItem by remember { mutableStateOf<YTItem?>(null) }
     var detailsSong by remember { mutableStateOf<SongItem?>(null) }
-    var pendingListenTogetherSong by remember { mutableStateOf<SongItem?>(null) }
     var exportItem by remember { mutableStateOf<YTItem?>(null) }
     var albumToAdd by remember { mutableStateOf<AlbumItem?>(null) }
     var showSpeedDialSurpriseMenu by remember { mutableStateOf(false) }
@@ -259,21 +247,16 @@ fun HomeScreen(
             uiState = uiState,
             text = sharedText,
             onItemClick = { item ->
-                val song = item as? SongItem ?: (item as? EpisodeItem)?.toSongItem()
-                if (song != null && isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST) {
-                    pendingListenTogetherSong = song
-                } else {
-                    handleItemClick(
-                        item,
-                        onNavigateToAlbum,
-                        onNavigateToArtist,
-                        onNavigateToPlaylist,
-                        onNavigateToPodcast,
-                        playerConnection,
-                        scope,
-                        onNavigateToBrowse,
-                    )
-                }
+                handleItemClick(
+                    item,
+                    onNavigateToAlbum,
+                    onNavigateToArtist,
+                    onNavigateToPlaylist,
+                    onNavigateToPodcast,
+                    playerConnection,
+                    scope,
+                    onNavigateToBrowse,
+                )
             },
             onItemLongClick = { selectedMenuItem = it },
             onArtistClick = { artistId -> onNavigateToArtist(artistId) },
@@ -339,43 +322,6 @@ fun HomeScreen(
                         }
                     }
                 }
-            },
-        )
-    }
-
-    pendingListenTogetherSong?.let { song ->
-        AlertDialog(
-            onDismissRequest = { pendingListenTogetherSong = null },
-            title = { Text(stringResource(R.string.listen_together_guest_choice_title)) },
-            text = { Text(stringResource(R.string.listen_together_guest_choice_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        listenTogetherManager?.suggestTrack(
-                            TrackInfo(
-                                id = song.id,
-                                title = song.title,
-                                artist = song.artists.joinToString(", ") { it.name },
-                                album = song.album?.name,
-                                duration = song.duration?.times(1000) ?: 0L,
-                                thumbnail = song.thumbnail,
-                            ),
-                        )
-                        pendingListenTogetherSong = null
-                    },
-                ) { Text(stringResource(R.string.listen_together_guest_queue)) }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        pendingListenTogetherSong = null
-                        scope.launch {
-                            listenTogetherManager?.leaveRoom()
-                            while (listenTogetherManager?.isInRoom?.value == true) delay(25)
-                            playSong(song, playerConnection, scope)
-                        }
-                    },
-                ) { Text(stringResource(R.string.listen_together_guest_solo)) }
             },
         )
     }

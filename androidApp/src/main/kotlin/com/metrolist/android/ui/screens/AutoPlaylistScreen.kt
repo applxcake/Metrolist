@@ -519,11 +519,12 @@ fun AutoPlaylistScreen(
                         )
                     }
                 },
-                onTrackClick = { song, index ->
+                onTrackClick = { _, index ->
                     if (selectedSongIds.isNotEmpty() && isStoredCollection) {
+                        val song = displayedSongs[index]
                         selectedSongIds = if (song.id in selectedSongIds) selectedSongIds - song.id else selectedSongIds + song.id
                     } else {
-                        playerConnection?.playSongFromCollection(song, displayedSongs, index, autoPlaylistTitle(currentType))
+                        playerConnection?.playQueue(displayedSongs, index, autoPlaylistTitle(currentType))
                     }
                 },
                 onTrackMenuClick = { selectedMenuSong = it },

@@ -532,13 +532,25 @@ class ListenTogetherManager(
 
     private fun startGuestRecoveryObserver() {
         scope.launch {
+            var failedTrackId: String? = null
+            var retryCount = 0
             while (true) {
                 delay(PLAYER_OBSERVER_INTERVAL_MS.milliseconds)
-                if (_role.value != ListenTogetherRoomRole.GUEST || !_isInRoom.value) continue
+                if (_role.value != ListenTogetherRoomRole.GUEST || !_isInRoom.value) {
+                    failedTrackId = null
+                    retryCount = 0
+                    continue
+                }
+                val state = _roomState.value ?: continue
+                val track = state.currentTrack
+                if (track?.id != failedTrackId) {
+                    failedTrackId = track?.id
+                    retryCount = 0
+                }
                 if (playback.readiness.value != PlaybackReadiness.FAILED) continue
                 if (remotePlaybackJob?.isActive == true) continue
-                val state = _roomState.value ?: continue
-                val track = state.currentTrack ?: continue
+                if (track == null || retryCount >= 3) continue
+                retryCount++
                 startRemotePlayback(
                     track = track,
                     queue = state.queue,

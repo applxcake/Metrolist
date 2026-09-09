@@ -11,8 +11,6 @@ gradle/gradle-daemon-jvm.properties
 *.iws
 *.bak
 
-# VS Code
-.vscode
 # Zed
 .zed/
 

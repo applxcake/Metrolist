@@ -8,12 +8,17 @@
 package com.metrolist.desktop.ui.layouts
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,16 +54,19 @@ import com.metrolist.desktop.ui.screens.PodcastScreen
 import com.metrolist.desktop.ui.screens.SearchResultsList
 import com.metrolist.desktop.ui.screens.StatsScreen
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.listen_together_guest_choice_message
 import com.metrolist.shared.generated.resources.listen_together_guest_choice_title
 import com.metrolist.shared.generated.resources.listen_together_guest_queue
 import com.metrolist.shared.generated.resources.listen_together_guest_solo
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.NavigationTransition
 import com.metrolist.shared.ui.navigation.Screen
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -156,28 +164,49 @@ fun AppContentHost(
         pendingPlaybackRequest?.let { request ->
             AlertDialog(
                 onDismissRequest = { pendingPlaybackRequest = null },
+                icon = {
+                    Icon(
+                        imageVector = MetrolistIcons.Filled.Groups,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                },
                 title = { Text(stringResource(Res.string.listen_together_guest_choice_title)) },
                 text = { Text(stringResource(Res.string.listen_together_guest_choice_message)) },
                 confirmButton = {
-                    TextButton(
+                    Button(
                         onClick = {
-                            request.songs.forEach { ListenTogetherState.listenTogetherManager.suggestTrack(it) }
+                            ListenTogetherState.listenTogetherManager.suggestTrack(request.song)
                             pendingPlaybackRequest = null
                         },
-                    ) { Text(stringResource(Res.string.listen_together_guest_queue)) }
+                    ) {
+                        Text(stringResource(Res.string.listen_together_guest_queue))
+                    }
                 },
                 dismissButton = {
-                    TextButton(
-                        onClick = {
-                            pendingPlaybackRequest = null
-                            scope.launch {
-                                ListenTogetherState.listenTogetherManager.leaveRoom()
-                                while (ListenTogetherState.listenTogetherManager.isInRoom.value) delay(25)
-                                val song = request.songs[request.startIndex]
-                                PlayerState.playTrack(song, request.songs)
-                            }
-                        },
-                    ) { Text(stringResource(Res.string.listen_together_guest_solo)) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { pendingPlaybackRequest = null }) {
+                            Text(stringResource(Res.string.cancel))
+                        }
+                        TextButton(
+                            onClick = {
+                                pendingPlaybackRequest = null
+                                scope.launch {
+                                    ListenTogetherState.listenTogetherManager.leaveRoom()
+                                    withTimeoutOrNull(3000) {
+                                        ListenTogetherState.listenTogetherManager.isInRoom.first { !it }
+                                    }
+                                    if (request.queue.isNotEmpty()) {
+                                        PlayerState.playTrack(request.song, request.queue)
+                                    } else {
+                                        PlayerState.playTrack(request.song)
+                                    }
+                                }
+                            },
+                        ) {
+                            Text(stringResource(Res.string.listen_together_guest_solo))
+                        }
+                    }
                 },
             )
         }

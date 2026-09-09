@@ -723,7 +723,10 @@ private fun ListenTogetherCreateJoinScreen(
                     }
                     val statusText =
                         when {
-                            joinRequestPending -> stringResource(Res.string.listen_together_waiting_for_approval)
+                            joinRequestPending -> {
+                                stringResource(Res.string.listen_together_waiting_for_approval)
+                            }
+
                             connectionState == ListenTogetherConnectionState.CONNECTING -> {
                                 stringResource(Res.string.scrobble_connecting)
                             }

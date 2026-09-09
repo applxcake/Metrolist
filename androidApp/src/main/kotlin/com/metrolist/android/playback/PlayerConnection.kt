@@ -27,7 +27,8 @@ import kotlinx.coroutines.launch
 val LocalPlayerConnection = staticCompositionLocalOf<PlayerConnection?> { null }
 
 data class ListenTogetherPlaybackRequest(
-    val songs: List<SongItem>,
+    val song: SongItem,
+    val queue: List<SongItem> = emptyList(),
     val startIndex: Int = 0,
     val queueTitle: String? = null,
 )
@@ -289,7 +290,7 @@ class PlayerConnection(
         url: String,
     ) {
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
-            _listenTogetherPlaybackRequests.tryEmit(ListenTogetherPlaybackRequest(listOf(song)))
+            _listenTogetherPlaybackRequests.tryEmit(ListenTogetherPlaybackRequest(song = song))
             return
         }
         playSongInternal(song, url)
@@ -304,24 +305,6 @@ class PlayerConnection(
             musicService?.playMix(song)
         } else {
             musicService?.player?.play(song, url)
-        }
-    }
-
-    fun playSongAfterListenTogether(song: SongItem) {
-        playSongInternal(song, "")
-    }
-
-    fun playSongFromCollection(
-        song: SongItem,
-        songs: List<SongItem>,
-        startIndex: Int,
-        queueTitle: String? = null,
-        finite: Boolean = false,
-    ) {
-        if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
-            _listenTogetherPlaybackRequests.tryEmit(ListenTogetherPlaybackRequest(listOf(song)))
-        } else {
-            playQueueInternal(songs, startIndex, queueTitle, finite)
         }
     }
 
@@ -345,7 +328,15 @@ class PlayerConnection(
         finite: Boolean = false,
     ) {
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
-            _listenTogetherPlaybackRequests.tryEmit(ListenTogetherPlaybackRequest(songs, startIndex, queueTitle))
+            val selectedSong = songs.getOrElse(startIndex) { songs.firstOrNull() } ?: return
+            _listenTogetherPlaybackRequests.tryEmit(
+                ListenTogetherPlaybackRequest(
+                    song = selectedSong,
+                    queue = songs,
+                    startIndex = startIndex,
+                    queueTitle = queueTitle,
+                ),
+            )
             return
         }
         playQueueInternal(songs, startIndex, queueTitle, finite)
@@ -359,10 +350,6 @@ class PlayerConnection(
     ) {
         Settings.shared.androidMiniPlayerVisible = true
         musicService?.playQueue(songs, startIndex, queueTitle = queueTitle, finite = finite)
-    }
-
-    fun playQueueAfterListenTogether(request: ListenTogetherPlaybackRequest) {
-        playQueueInternal(request.songs, request.startIndex, request.queueTitle, finite = false)
     }
 
     fun togglePlayPause() {
@@ -472,7 +459,7 @@ class PlayerConnection(
 
     fun startRadio(song: SongItem) {
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
-            _listenTogetherPlaybackRequests.tryEmit(ListenTogetherPlaybackRequest(listOf(song)))
+            _listenTogetherPlaybackRequests.tryEmit(ListenTogetherPlaybackRequest(song = song))
             return
         }
         musicService?.playMix(song)
