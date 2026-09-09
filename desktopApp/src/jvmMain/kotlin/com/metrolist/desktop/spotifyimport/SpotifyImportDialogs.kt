@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -35,16 +34,11 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
 import com.metrolist.shared.db.entities.PlaylistEntity
@@ -66,13 +60,11 @@ import com.metrolist.shared.generated.resources.spotify_import_picker_title
 import com.metrolist.shared.generated.resources.spotify_import_playlist_count
 import com.metrolist.shared.generated.resources.spotify_import_playlist_count_plural
 import com.metrolist.shared.generated.resources.spotify_import_playlist_label
-import com.metrolist.shared.generated.resources.spotify_import_playlist_progress
 import com.metrolist.shared.generated.resources.spotify_import_review
 import com.metrolist.shared.generated.resources.spotify_import_review_title
 import com.metrolist.shared.generated.resources.spotify_import_selected_count
 import com.metrolist.shared.generated.resources.spotify_import_song_count
 import com.metrolist.shared.generated.resources.spotify_import_song_count_plural
-import com.metrolist.shared.generated.resources.spotify_import_songs_progress
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import com.metrolist.shared.ui.components.images.AsyncImage
 import meow.nyx.spotlib.PlaylistMeta
@@ -525,65 +517,6 @@ internal fun SpotifyDestinationDialog(
                     Button(enabled = selectedPlaylist != null || playlistName.isNotBlank(), onClick = onImport) {
                         Text(stringResource(Res.string.action_import))
                     }
-                }
-            }
-        }
-    }
-}
-
-internal data class DesktopSpotifyProgress(
-    val status: String,
-    val playlistPosition: Int? = null,
-    val playlistCount: Int? = null,
-    val songPosition: Int? = null,
-    val songCount: Int? = null,
-)
-
-@Composable
-internal fun SpotifyProgressDialog(
-    progress: DesktopSpotifyProgress,
-    canCancel: Boolean,
-    onCancel: () -> Unit,
-) {
-    Dialog(
-        onDismissRequest = { if (canCancel) onCancel() },
-        properties = DialogProperties(dismissOnBackPress = canCancel, dismissOnClickOutside = false),
-    ) {
-        Surface(shape = RoundedCornerShape(24.dp), tonalElevation = 6.dp) {
-            Column(
-                modifier =
-                    Modifier
-                        .width(430.dp)
-                        .semantics { liveRegion = LiveRegionMode.Polite }
-                        .padding(28.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Text(progress.status, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                if (progress.playlistCount != null && progress.playlistCount > 1) {
-                    Text(
-                        stringResource(Res.string.spotify_import_playlist_progress, progress.playlistPosition ?: 0, progress.playlistCount),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                val songCount = progress.songCount
-                if (songCount != null && songCount > 0) {
-                    val current = (progress.songPosition ?: 0).coerceIn(0, songCount)
-                    LinearProgressIndicator(
-                        progress = { current.toFloat() / songCount },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Text(
-                        stringResource(Res.string.spotify_import_songs_progress, current, songCount),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                } else {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
-                if (canCancel) {
-                    TextButton(
-                        onClick = onCancel,
-                        modifier = Modifier.align(Alignment.End),
-                    ) { Text(stringResource(Res.string.cancel)) }
                 }
             }
         }

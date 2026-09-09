@@ -16,10 +16,8 @@ import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.import_error_empty_playlist
 import com.metrolist.shared.generated.resources.import_error_load_failed
 import com.metrolist.shared.generated.resources.import_notification_matching
-import com.metrolist.shared.generated.resources.import_provider_tidal
 import com.metrolist.shared.generated.resources.import_status_fetching_metadata
 import com.metrolist.shared.generated.resources.import_status_fetching_tracks
 import com.metrolist.shared.generated.resources.import_status_saving_tracks
@@ -98,9 +96,7 @@ internal fun DesktopTidalImportFlow(
     var previewedId by remember { mutableStateOf("") }
     var destinationName by remember { mutableStateOf("") }
     var destinationPlaylist by remember { mutableStateOf<PlaylistEntity?>(null) }
-    var progress by remember { mutableStateOf<DesktopSpotifyProgress?>(null) }
     var operationJob by remember { mutableStateOf<Job?>(null) }
-    var operationCancelable by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(tidalManager) {
@@ -116,24 +112,41 @@ internal fun DesktopTidalImportFlow(
     ) {
         operationJob =
             scope.launch {
-                stage = TidalImportStage.PROGRESS
-                operationCancelable = true
-                progress = DesktopSpotifyProgress(fetchingMetadata)
+                PlaylistImportStatusManager.startImport(
+                    playlistTitle = fetchingMetadata,
+                    source = "Tidal",
+                    job = currentCoroutineContext()[Job],
+                )
                 try {
                     tidalManager.authenticate(sid, uid)
+                    PlaylistImportStatusManager.updateProgress(
+                        ImportProgressState.LoadingTracks("Tidal", 0, 0),
+                    )
                     tidalPlaylists = tidalManager.loadPlaylists(likedSongsName = getString(Res.string.liked_songs))
                     check(tidalPlaylists.isNotEmpty()) { noPlaylists }
+                    PlaylistImportStatusManager.complete(
+                        ImportProgressState.Completed(
+                            playlistTitle = "",
+                            totalSourceTracks = 0,
+                            resolvedTracks = 0,
+                            importedTracks = 0,
+                            destinationName = "",
+                            unresolvedTracks = emptyList(),
+                        ),
+                    )
                     selectedIds = emptySet()
                     stage = TidalImportStage.PICKER
                 } catch (_: CancellationException) {
+                    PlaylistImportStatusManager.cancel()
                     stage = TidalImportStage.LOGIN
                 } catch (error: Exception) {
                     logger.warning("Tidal authentication failed: ${error.message}")
+                    PlaylistImportStatusManager.fail(
+                        ImportProgressState.Failed(error.message ?: signInFailed),
+                    )
                     stage = TidalImportStage.LOGIN
                     errorMessage = error.message ?: signInFailed
                 } finally {
-                    progress = null
-                    operationCancelable = false
                     operationJob = null
                 }
             }
@@ -144,23 +157,22 @@ internal fun DesktopTidalImportFlow(
         if (selected.isEmpty()) return
         operationJob =
             scope.launch {
-                stage = TidalImportStage.PROGRESS
-                operationCancelable = true
-                progress = DesktopSpotifyProgress(fetchingTracks, 0, selected.size)
+                PlaylistImportStatusManager.startImport(
+                    playlistTitle = fetchingTracks,
+                    source = "Tidal",
+                    job = currentCoroutineContext()[Job],
+                )
                 try {
                     val loadedList = mutableListOf<SpotifyImportManager.LoadedPlaylist>()
                     for ((index, playlist) in selected.withIndex()) {
-                        progress = DesktopSpotifyProgress(playlist.name, index + 1, selected.size)
+                        PlaylistImportStatusManager.updateProgress(
+                            ImportProgressState.LoadingTracks("Tidal", index + 1, selected.size),
+                        )
                         val importedData =
                             tidalManager.loadPlaylist(playlist, likedSongsName = getString(Res.string.liked_songs)) { loaded, total ->
-                                progress =
-                                    DesktopSpotifyProgress(
-                                        status = playlist.name,
-                                        playlistPosition = index + 1,
-                                        playlistCount = selected.size,
-                                        songPosition = loaded,
-                                        songCount = total ?: 0,
-                                    )
+                                PlaylistImportStatusManager.updateProgress(
+                                    ImportProgressState.LoadingTracks("Tidal", loaded, total ?: 0),
+                                )
                             }
                         loadedList.add(
                             SpotifyImportManager.LoadedPlaylist(
@@ -174,16 +186,28 @@ internal fun DesktopTidalImportFlow(
                     }
                     previewPlaylists = loadedList
                     previewedId = loadedList.first().uri
+                    PlaylistImportStatusManager.complete(
+                        ImportProgressState.Completed(
+                            playlistTitle = "",
+                            totalSourceTracks = 0,
+                            resolvedTracks = 0,
+                            importedTracks = 0,
+                            destinationName = "",
+                            unresolvedTracks = emptyList(),
+                        ),
+                    )
                     stage = TidalImportStage.PREVIEW
                 } catch (_: CancellationException) {
+                    PlaylistImportStatusManager.cancel()
                     stage = TidalImportStage.PICKER
                 } catch (error: Exception) {
                     logger.warning("Failed to load selected Tidal playlists: ${error.message}")
+                    PlaylistImportStatusManager.fail(
+                        ImportProgressState.Failed(error.message ?: getString(Res.string.import_error_load_failed, "")),
+                    )
                     stage = TidalImportStage.PICKER
                     errorMessage = error.message ?: getString(Res.string.import_error_load_failed, "")
                 } finally {
-                    progress = null
-                    operationCancelable = false
                     operationJob = null
                 }
             }
@@ -191,41 +215,23 @@ internal fun DesktopTidalImportFlow(
 
     fun importBatch() {
         val sourcePlaylists = previewPlaylists
+        onDismissRequest()
         AppState.scope.launch {
             if (!SpotifyImportOperationGate.tryStart()) return@launch
-            stage = TidalImportStage.PROGRESS
             var importedPlaylists = 0
             var importedSongs = 0
             var failedPlaylists = 0
             try {
                 sourcePlaylists.forEachIndexed { index, playlist ->
                     try {
-                        operationCancelable = true
                         PlaylistImportStatusManager.startImport(
                             playlistTitle = playlist.name,
                             source = "Tidal (${index + 1}/${sourcePlaylists.size})",
                             job = currentCoroutineContext()[Job],
                         )
-                        val matchingSongsText = getString(Res.string.import_notification_matching, 0, playlist.tracks.size)
-                        progress =
-                            DesktopSpotifyProgress(
-                                status = matchingSongsText,
-                                playlistPosition = index + 1,
-                                playlistCount = sourcePlaylists.size,
-                                songPosition = 0,
-                                songCount = playlist.tracks.size,
-                            )
                         val tracks = playlist.tracks.map { PlaylistImportManager.CsvTrack(it.title, it.artist, null) }
                         val songs =
                             playlistManager.resolveCsvTracks(tracks) { resolved, total ->
-                                progress =
-                                    DesktopSpotifyProgress(
-                                        matchingSongsText,
-                                        index + 1,
-                                        sourcePlaylists.size,
-                                        resolved,
-                                        total,
-                                    )
                                 PlaylistImportStatusManager.updateProgress(
                                     ImportProgressState.ResolvingTracks(
                                         resolved = resolved,
@@ -237,16 +243,6 @@ internal fun DesktopTidalImportFlow(
                             }
                         check(songs.isNotEmpty()) { noMatchedSongs }
 
-                        operationCancelable = false
-                        val importingSongsText = getString(Res.string.import_status_saving_tracks, 0, songs.size)
-                        progress =
-                            DesktopSpotifyProgress(
-                                importingSongsText,
-                                index + 1,
-                                sourcePlaylists.size,
-                                0,
-                                songs.size,
-                            )
                         PlaylistImportStatusManager.updateProgress(
                             ImportProgressState.SavingToLibrary(0, songs.size),
                         )
@@ -260,14 +256,6 @@ internal fun DesktopTidalImportFlow(
                                         PlaylistImportManager.Destination.NewSynced,
                                     ) { imported, total ->
                                         if (parentJob?.isActive != false) {
-                                            progress =
-                                                DesktopSpotifyProgress(
-                                                    importingSongsText,
-                                                    index + 1,
-                                                    sourcePlaylists.size,
-                                                    imported,
-                                                    total,
-                                                )
                                             PlaylistImportStatusManager.updateProgress(
                                                 ImportProgressState.SavingToLibrary(imported, total),
                                             )
@@ -318,19 +306,12 @@ internal fun DesktopTidalImportFlow(
                         }
                     },
                 )
-                onDismissRequest()
             } catch (_: CancellationException) {
                 if (importedPlaylists > 0) {
                     LibraryContentState.fetchLibraryData(force = true)
                     onStatus(formatResource(canceled, importedPlaylists, sourcePlaylists.size))
-                    onDismissRequest()
-                } else {
-                    stage = TidalImportStage.PREVIEW
                 }
             } finally {
-                progress = null
-                operationCancelable = false
-                operationJob = null
                 SpotifyImportOperationGate.finish()
             }
         }
@@ -340,22 +321,18 @@ internal fun DesktopTidalImportFlow(
         val source = previewPlaylists.singleOrNull() ?: return
         val selectedDestination = destinationPlaylist
         val name = destinationName
+        onDismissRequest()
         AppState.scope.launch {
             if (!SpotifyImportOperationGate.tryStart()) return@launch
-            stage = TidalImportStage.PROGRESS
-            operationCancelable = true
             PlaylistImportStatusManager.startImport(
                 playlistTitle = name,
                 source = "Tidal",
                 job = currentCoroutineContext()[Job],
             )
-            val matchingSongsText = getString(Res.string.import_notification_matching, 0, source.tracks.size)
-            progress = DesktopSpotifyProgress(matchingSongsText, songPosition = 0, songCount = source.tracks.size)
             try {
                 val tracks = source.tracks.map { PlaylistImportManager.CsvTrack(it.title, it.artist, null) }
                 val songs =
                     playlistManager.resolveCsvTracks(tracks) { resolved, total ->
-                        progress = DesktopSpotifyProgress(matchingSongsText, songPosition = resolved, songCount = total)
                         PlaylistImportStatusManager.updateProgress(
                             ImportProgressState.ResolvingTracks(
                                 resolved = resolved,
@@ -369,9 +346,6 @@ internal fun DesktopTidalImportFlow(
                 val destination =
                     selectedDestination?.let(PlaylistImportManager.Destination::EXISTING)
                         ?: PlaylistImportManager.Destination.NewSynced
-                operationCancelable = false
-                val importingSongsText = getString(Res.string.import_status_saving_tracks, 0, songs.size)
-                progress = DesktopSpotifyProgress(importingSongsText, songPosition = 0, songCount = songs.size)
                 PlaylistImportStatusManager.updateProgress(
                     ImportProgressState.SavingToLibrary(0, songs.size),
                 )
@@ -381,7 +355,6 @@ internal fun DesktopTidalImportFlow(
                         playlistManager
                             .import(name, songs, destination) { imported, total ->
                                 if (parentJob?.isActive != false) {
-                                    progress = DesktopSpotifyProgress(importingSongsText, songPosition = imported, songCount = total)
                                     PlaylistImportStatusManager.updateProgress(
                                         ImportProgressState.SavingToLibrary(imported, total),
                                     )
@@ -409,25 +382,18 @@ internal fun DesktopTidalImportFlow(
                         )
                     },
                 )
-                onDismissRequest()
             } catch (_: CancellationException) {
                 PlaylistImportStatusManager.cancel()
-                stage = TidalImportStage.DESTINATION
             } catch (error: Exception) {
                 logger.warning("Failed to import playlist '$name': ${error.message}")
                 PlaylistImportStatusManager.fail(
                     ImportProgressState.Failed(error.message ?: importFailed),
                 )
                 (error as? PlaylistImportManager.IncompleteImportException)?.let {
-                    destinationPlaylist = it.playlist
                     if (it.importedSongCount > 0) LibraryContentState.fetchLibraryData(force = true)
                 }
-                stage = TidalImportStage.DESTINATION
                 onStatus(error.message ?: importFailed)
             } finally {
-                progress = null
-                operationCancelable = false
-                operationJob = null
                 SpotifyImportOperationGate.finish()
             }
         }
@@ -482,16 +448,6 @@ internal fun DesktopTidalImportFlow(
                 onDismissRequest = onDismissRequest,
             )
         }
-
-        TidalImportStage.PROGRESS -> {
-            progress?.let {
-                SpotifyProgressDialog(
-                    progress = it,
-                    canCancel = operationCancelable,
-                    onCancel = { operationJob?.cancel() },
-                )
-            }
-        }
     }
 
     errorMessage?.let { message ->
@@ -509,5 +465,4 @@ private enum class TidalImportStage {
     PICKER,
     PREVIEW,
     DESTINATION,
-    PROGRESS,
 }

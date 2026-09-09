@@ -17,10 +17,8 @@ import com.metrolist.shared.amazonmusicimport.AmazonMusicImportManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.import_error_empty_playlist
 import com.metrolist.shared.generated.resources.import_error_load_failed
 import com.metrolist.shared.generated.resources.import_notification_matching
-import com.metrolist.shared.generated.resources.import_provider_amazon
 import com.metrolist.shared.generated.resources.import_status_fetching_metadata
 import com.metrolist.shared.generated.resources.import_status_fetching_tracks
 import com.metrolist.shared.generated.resources.import_status_saving_tracks
@@ -98,9 +96,7 @@ internal fun DesktopAmazonMusicImportFlow(
     var previewedId by remember { mutableStateOf("") }
     var destinationName by remember { mutableStateOf("") }
     var destinationPlaylist by remember { mutableStateOf<PlaylistEntity?>(null) }
-    var progress by remember { mutableStateOf<DesktopSpotifyProgress?>(null) }
     var operationJob by remember { mutableStateOf<Job?>(null) }
-    var operationCancelable by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(amazonManager) {
@@ -113,24 +109,41 @@ internal fun DesktopAmazonMusicImportFlow(
     fun authenticate(cookies: String) {
         operationJob =
             scope.launch {
-                stage = AmazonMusicImportStage.PROGRESS
-                operationCancelable = true
-                progress = DesktopSpotifyProgress(fetchingMetadata)
+                PlaylistImportStatusManager.startImport(
+                    playlistTitle = fetchingMetadata,
+                    source = "Amazon Music",
+                    job = currentCoroutineContext()[Job],
+                )
                 try {
                     amazonManager.authenticate(cookies)
+                    PlaylistImportStatusManager.updateProgress(
+                        ImportProgressState.LoadingTracks("Amazon Music", 0, 0),
+                    )
                     amazonPlaylists = amazonManager.loadPlaylists(likedSongsName = getString(Res.string.liked_songs))
                     check(amazonPlaylists.isNotEmpty()) { noPlaylists }
+                    PlaylistImportStatusManager.complete(
+                        ImportProgressState.Completed(
+                            playlistTitle = "",
+                            totalSourceTracks = 0,
+                            resolvedTracks = 0,
+                            importedTracks = 0,
+                            destinationName = "",
+                            unresolvedTracks = emptyList(),
+                        ),
+                    )
                     selectedIds = emptySet()
                     stage = AmazonMusicImportStage.PICKER
                 } catch (_: CancellationException) {
+                    PlaylistImportStatusManager.cancel()
                     stage = AmazonMusicImportStage.LOGIN
                 } catch (error: Exception) {
                     logger.warning("Amazon Music authentication failed: ${error.message}")
+                    PlaylistImportStatusManager.fail(
+                        ImportProgressState.Failed(error.message ?: signInFailed),
+                    )
                     stage = AmazonMusicImportStage.LOGIN
                     errorMessage = error.message ?: signInFailed
                 } finally {
-                    progress = null
-                    operationCancelable = false
                     operationJob = null
                 }
             }
@@ -141,23 +154,22 @@ internal fun DesktopAmazonMusicImportFlow(
         if (selected.isEmpty()) return
         operationJob =
             scope.launch {
-                stage = AmazonMusicImportStage.PROGRESS
-                operationCancelable = true
-                progress = DesktopSpotifyProgress(fetchingTracks, 0, selected.size)
+                PlaylistImportStatusManager.startImport(
+                    playlistTitle = fetchingTracks,
+                    source = "Amazon Music",
+                    job = currentCoroutineContext()[Job],
+                )
                 try {
                     val loadedList = mutableListOf<SpotifyImportManager.LoadedPlaylist>()
                     for ((index, playlist) in selected.withIndex()) {
-                        progress = DesktopSpotifyProgress(playlist.name, index + 1, selected.size)
+                        PlaylistImportStatusManager.updateProgress(
+                            ImportProgressState.LoadingTracks("Amazon Music", index + 1, selected.size),
+                        )
                         val importedData =
                             amazonManager.loadPlaylist(playlist, likedSongsName = getString(Res.string.liked_songs)) { loaded, total ->
-                                progress =
-                                    DesktopSpotifyProgress(
-                                        status = playlist.name,
-                                        playlistPosition = index + 1,
-                                        playlistCount = selected.size,
-                                        songPosition = loaded,
-                                        songCount = total ?: 0,
-                                    )
+                                PlaylistImportStatusManager.updateProgress(
+                                    ImportProgressState.LoadingTracks("Amazon Music", loaded, total ?: 0),
+                                )
                             }
                         loadedList.add(
                             SpotifyImportManager.LoadedPlaylist(
@@ -171,16 +183,28 @@ internal fun DesktopAmazonMusicImportFlow(
                     }
                     previewPlaylists = loadedList
                     previewedId = loadedList.first().uri
+                    PlaylistImportStatusManager.complete(
+                        ImportProgressState.Completed(
+                            playlistTitle = "",
+                            totalSourceTracks = 0,
+                            resolvedTracks = 0,
+                            importedTracks = 0,
+                            destinationName = "",
+                            unresolvedTracks = emptyList(),
+                        ),
+                    )
                     stage = AmazonMusicImportStage.PREVIEW
                 } catch (_: CancellationException) {
+                    PlaylistImportStatusManager.cancel()
                     stage = AmazonMusicImportStage.PICKER
                 } catch (error: Exception) {
                     logger.warning("Failed to load selected Amazon Music playlists: ${error.message}")
+                    PlaylistImportStatusManager.fail(
+                        ImportProgressState.Failed(error.message ?: getString(Res.string.import_error_load_failed, "")),
+                    )
                     stage = AmazonMusicImportStage.PICKER
                     errorMessage = error.message ?: getString(Res.string.import_error_load_failed, "")
                 } finally {
-                    progress = null
-                    operationCancelable = false
                     operationJob = null
                 }
             }
@@ -188,41 +212,23 @@ internal fun DesktopAmazonMusicImportFlow(
 
     fun importBatch() {
         val sourcePlaylists = previewPlaylists
+        onDismissRequest()
         AppState.scope.launch {
             if (!SpotifyImportOperationGate.tryStart()) return@launch
-            stage = AmazonMusicImportStage.PROGRESS
             var importedPlaylists = 0
             var importedSongs = 0
             var failedPlaylists = 0
             try {
                 sourcePlaylists.forEachIndexed { index, playlist ->
                     try {
-                        operationCancelable = true
                         PlaylistImportStatusManager.startImport(
                             playlistTitle = playlist.name,
                             source = "Amazon Music (${index + 1}/${sourcePlaylists.size})",
                             job = currentCoroutineContext()[Job],
                         )
-                        val matchingSongsText = getString(Res.string.import_notification_matching, 0, playlist.tracks.size)
-                        progress =
-                            DesktopSpotifyProgress(
-                                status = matchingSongsText,
-                                playlistPosition = index + 1,
-                                playlistCount = sourcePlaylists.size,
-                                songPosition = 0,
-                                songCount = playlist.tracks.size,
-                            )
                         val tracks = playlist.tracks.map { PlaylistImportManager.CsvTrack(it.title, it.artist, null) }
                         val songs =
                             playlistManager.resolveCsvTracks(tracks) { resolved, total ->
-                                progress =
-                                    DesktopSpotifyProgress(
-                                        matchingSongsText,
-                                        index + 1,
-                                        sourcePlaylists.size,
-                                        resolved,
-                                        total,
-                                    )
                                 PlaylistImportStatusManager.updateProgress(
                                     ImportProgressState.ResolvingTracks(
                                         resolved = resolved,
@@ -234,16 +240,6 @@ internal fun DesktopAmazonMusicImportFlow(
                             }
                         check(songs.isNotEmpty()) { noMatchedSongs }
 
-                        operationCancelable = false
-                        val importingSongsText = getString(Res.string.import_status_saving_tracks, 0, songs.size)
-                        progress =
-                            DesktopSpotifyProgress(
-                                importingSongsText,
-                                index + 1,
-                                sourcePlaylists.size,
-                                0,
-                                songs.size,
-                            )
                         PlaylistImportStatusManager.updateProgress(
                             ImportProgressState.SavingToLibrary(0, songs.size),
                         )
@@ -257,14 +253,6 @@ internal fun DesktopAmazonMusicImportFlow(
                                         PlaylistImportManager.Destination.NewSynced,
                                     ) { imported, total ->
                                         if (parentJob?.isActive != false) {
-                                            progress =
-                                                DesktopSpotifyProgress(
-                                                    importingSongsText,
-                                                    index + 1,
-                                                    sourcePlaylists.size,
-                                                    imported,
-                                                    total,
-                                                )
                                             PlaylistImportStatusManager.updateProgress(
                                                 ImportProgressState.SavingToLibrary(imported, total),
                                             )
@@ -315,19 +303,12 @@ internal fun DesktopAmazonMusicImportFlow(
                         }
                     },
                 )
-                onDismissRequest()
             } catch (_: CancellationException) {
                 if (importedPlaylists > 0) {
                     LibraryContentState.fetchLibraryData(force = true)
                     onStatus(formatResource(canceled, importedPlaylists, sourcePlaylists.size))
-                    onDismissRequest()
-                } else {
-                    stage = AmazonMusicImportStage.PREVIEW
                 }
             } finally {
-                progress = null
-                operationCancelable = false
-                operationJob = null
                 SpotifyImportOperationGate.finish()
             }
         }
@@ -337,22 +318,18 @@ internal fun DesktopAmazonMusicImportFlow(
         val source = previewPlaylists.singleOrNull() ?: return
         val selectedDestination = destinationPlaylist
         val name = destinationName
+        onDismissRequest()
         AppState.scope.launch {
             if (!SpotifyImportOperationGate.tryStart()) return@launch
-            stage = AmazonMusicImportStage.PROGRESS
-            operationCancelable = true
             PlaylistImportStatusManager.startImport(
                 playlistTitle = name,
                 source = "Amazon Music",
                 job = currentCoroutineContext()[Job],
             )
-            val matchingSongsText = getString(Res.string.import_notification_matching, 0, source.tracks.size)
-            progress = DesktopSpotifyProgress(matchingSongsText, songPosition = 0, songCount = source.tracks.size)
             try {
                 val tracks = source.tracks.map { PlaylistImportManager.CsvTrack(it.title, it.artist, null) }
                 val songs =
                     playlistManager.resolveCsvTracks(tracks) { resolved, total ->
-                        progress = DesktopSpotifyProgress(matchingSongsText, songPosition = resolved, songCount = total)
                         PlaylistImportStatusManager.updateProgress(
                             ImportProgressState.ResolvingTracks(
                                 resolved = resolved,
@@ -366,9 +343,6 @@ internal fun DesktopAmazonMusicImportFlow(
                 val destination =
                     selectedDestination?.let(PlaylistImportManager.Destination::EXISTING)
                         ?: PlaylistImportManager.Destination.NewSynced
-                operationCancelable = false
-                val importingSongsText = getString(Res.string.import_status_saving_tracks, 0, songs.size)
-                progress = DesktopSpotifyProgress(importingSongsText, songPosition = 0, songCount = songs.size)
                 PlaylistImportStatusManager.updateProgress(
                     ImportProgressState.SavingToLibrary(0, songs.size),
                 )
@@ -378,7 +352,6 @@ internal fun DesktopAmazonMusicImportFlow(
                         playlistManager
                             .import(name, songs, destination) { imported, total ->
                                 if (parentJob?.isActive != false) {
-                                    progress = DesktopSpotifyProgress(importingSongsText, songPosition = imported, songCount = total)
                                     PlaylistImportStatusManager.updateProgress(
                                         ImportProgressState.SavingToLibrary(imported, total),
                                     )
@@ -406,25 +379,18 @@ internal fun DesktopAmazonMusicImportFlow(
                         )
                     },
                 )
-                onDismissRequest()
             } catch (_: CancellationException) {
                 PlaylistImportStatusManager.cancel()
-                stage = AmazonMusicImportStage.DESTINATION
             } catch (error: Exception) {
                 logger.warning("Failed to import playlist '$name': ${error.message}")
                 PlaylistImportStatusManager.fail(
                     ImportProgressState.Failed(error.message ?: importFailed),
                 )
                 (error as? PlaylistImportManager.IncompleteImportException)?.let {
-                    destinationPlaylist = it.playlist
                     if (it.importedSongCount > 0) LibraryContentState.fetchLibraryData(force = true)
                 }
-                stage = AmazonMusicImportStage.DESTINATION
                 onStatus(error.message ?: importFailed)
             } finally {
-                progress = null
-                operationCancelable = false
-                operationJob = null
                 SpotifyImportOperationGate.finish()
             }
         }
@@ -479,16 +445,6 @@ internal fun DesktopAmazonMusicImportFlow(
                 onDismissRequest = onDismissRequest,
             )
         }
-
-        AmazonMusicImportStage.PROGRESS -> {
-            progress?.let {
-                SpotifyProgressDialog(
-                    progress = it,
-                    canCancel = operationCancelable,
-                    onCancel = { operationJob?.cancel() },
-                )
-            }
-        }
     }
 
     errorMessage?.let { message ->
@@ -506,5 +462,4 @@ private enum class AmazonMusicImportStage {
     PICKER,
     PREVIEW,
     DESTINATION,
-    PROGRESS,
 }
