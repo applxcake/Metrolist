@@ -446,7 +446,13 @@ private fun <T> DesktopWideNavigationScaffold(
                                             contentDescription = item.label,
                                         )
                                     },
-                                    label = { Text(item.label, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+                                    label = {
+                                        Text(
+                                            item.label,
+                                            textAlign = if (isSidebarExpanded) TextAlign.Start else TextAlign.Center,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    },
                                     railExpanded = isSidebarExpanded,
                                     iconPosition =
                                         if (isSidebarExpanded) {
