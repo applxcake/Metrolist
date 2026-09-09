@@ -271,5 +271,32 @@ class MusicQueueTest {
         assertEquals(listOf("a", "b", "x", "y"), queue.snapshot().originalItems.map { it.id })
     }
 
+    @Test
+    fun moveWithUpdatedItemUpdatesMetadataAndPosition() {
+        val queue = MusicQueue()
+        val original = listOf(song("a"), song("b"), song("c"))
+        queue.setQueue(original, startIndex = 0)
+
+        val updatedC = song("c").copy(queueSourceTitle = "manual")
+        queue.move(from = 2, to = 1, updatedItem = updatedC)
+
+        assertEquals(listOf("a", "c", "b"), queue.items.value.map { it.id })
+        assertEquals("manual", queue.items.value[1].queueSourceTitle)
+        assertEquals(0, queue.currentIndex.value)
+    }
+
+    @Test
+    fun addToQueueWithInsertIndexPlacesSongsAtTarget() {
+        val queue = MusicQueue()
+        val original = listOf(song("a"), song("b"), song("c"))
+        queue.setQueue(original, startIndex = 0)
+
+        val newSong = song("inserted")
+        queue.addToQueue(listOf(newSong), insertIndex = 1)
+
+        assertEquals(listOf("a", "inserted", "b", "c"), queue.items.value.map { it.id })
+        assertEquals(0, queue.currentIndex.value)
+    }
+
     private fun song(id: String) = SongItem(id, id, null, emptyList(), null)
 }

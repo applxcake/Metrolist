@@ -370,6 +370,7 @@ class ExoPlaybackPlayer(
 
     override fun resume() {
         logCommand("resume")
+        if (currentResource == null && retryPendingQueuePlayback()) return
         exo.play()
     }
 
@@ -411,6 +412,7 @@ class ExoPlaybackPlayer(
         val target = position.coerceAtLeast(0L)
         lastHardwarePositionMs = target
         lastHardwareTimestampNs = System.nanoTime()
+        _currentPosition.value = target
         Timber.tag(MUSIC_VIDEO_TAG).d(
             "seek player=%s instance=%d videoId=%s fromMs=%d toMs=%d hasVideo=%s",
             playerId(),
@@ -450,14 +452,49 @@ class ExoPlaybackPlayer(
         startPlaying: Boolean,
     ) {
         queue.setQueue(songs, startIndex)
-        if (startPlaying) request(queue.currentSong())
+        if (startPlaying) {
+            request(queue.currentSong())
+        } else {
+            val current = queue.currentSong()
+            currentSongValue = current
+            _currentSong.value = current
+            _duration.value = current?.duration?.times(1000L) ?: 0L
+            _currentPosition.value = 0L
+        }
     }
 
     override fun addToQueue(
         song: SongItem,
         playNext: Boolean,
     ) {
-        if (playNext) queue.playNext(song) else queue.addToQueue(song)
+        if (playNext) {
+            val prepared =
+                if (song.queueSourceTitle.isRecommendationGeneratedQueueSource()) {
+                    song.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY)
+                } else {
+                    song
+                }
+            queue.playNext(prepared)
+        } else {
+            val isRecommended = song.queueSourceTitle.isRecommendationGeneratedQueueSource()
+            val prepared =
+                if (isRecommended) {
+                    song
+                } else {
+                    song.copy(queueSourceTitle = song.queueSourceTitle ?: QUEUE_SOURCE_ADDED_MANUALLY)
+                }
+            val insertIndex =
+                if (isRecommended) {
+                    null
+                } else {
+                    val currentQueue = queue.items.value
+                    val curIdx = queue.currentIndex.value
+                    currentQueue.indices.firstOrNull { index ->
+                        index > curIdx && currentQueue[index].queueSourceTitle.isRecommendationGeneratedQueueSource()
+                    }
+                }
+            queue.addToQueue(listOf(prepared), insertIndex = insertIndex)
+        }
     }
 
     override fun removeQueueItem(index: Int) {
@@ -474,8 +511,9 @@ class ExoPlaybackPlayer(
     override fun moveQueueItem(
         fromIndex: Int,
         toIndex: Int,
+        updatedItem: SongItem?,
     ) {
-        queue.move(fromIndex, toIndex)
+        queue.move(fromIndex, toIndex, updatedItem)
     }
 
     override fun replaceUpcomingQueue(songs: List<SongItem>) {

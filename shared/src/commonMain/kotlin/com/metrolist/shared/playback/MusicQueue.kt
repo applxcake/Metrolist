@@ -130,20 +130,38 @@ class MusicQueue {
     fun addToQueue(
         songs: List<SongItem>,
         preventDuplicates: Boolean = false,
+        insertIndex: Int? = null,
     ) {
         if (preventDuplicates) removeSongs(songs.mapTo(mutableSetOf()) { it.id }, keepCurrent = true)
         val currentId = currentItem()?.id
         val newSongs = if (preventDuplicates) songs.distinctBy { it.id }.filterNot { it.id == currentId } else songs
         if (newSongs.isNotEmpty()) {
-            _items.value += newSongs
-            originalItems += newSongs
+            if (insertIndex != null) {
+                val insertAt = insertIndex.coerceIn(0, _items.value.size)
+                val current = _items.value.toMutableList()
+                current.addAll(insertAt, newSongs)
+                _items.value = current
+                val curIdx = _currentIndex.value
+                if (curIdx >= 0 && insertAt <= curIdx) {
+                    _currentIndex.value = curIdx + newSongs.size
+                }
+                if (isShuffled) {
+                    originalItems += newSongs
+                } else {
+                    originalItems = originalItems.toMutableList().apply { addAll(insertAt.coerceIn(0, size), newSongs) }
+                }
+            } else {
+                _items.value += newSongs
+                originalItems += newSongs
+            }
         }
     }
 
     fun addToQueue(
         song: SongItem,
         preventDuplicates: Boolean = false,
-    ) = addToQueue(listOf(song), preventDuplicates)
+        insertIndex: Int? = null,
+    ) = addToQueue(listOf(song), preventDuplicates, insertIndex)
 
     fun playNext(
         songs: List<SongItem>,
@@ -173,17 +191,24 @@ class MusicQueue {
     fun move(
         from: Int,
         to: Int,
+        updatedItem: SongItem? = null,
     ) {
         val currentItems = _items.value
-        if (from == to || from !in currentItems.indices || to !in currentItems.indices) return
+        if (from !in currentItems.indices || to !in currentItems.indices) return
+        if (from == to && updatedItem == null) return
 
         val mutableItems = currentItems.toMutableList()
-        val movedItem = mutableItems.removeAt(from)
-        mutableItems.add(to, movedItem)
+        val movedItem = updatedItem ?: mutableItems[from]
+        if (from != to) {
+            mutableItems.removeAt(from)
+            mutableItems.add(to, movedItem)
+        } else {
+            mutableItems[from] = movedItem
+        }
         _items.value = mutableItems
 
         val curIdx = _currentIndex.value
-        if (curIdx >= 0) {
+        if (curIdx >= 0 && from != to) {
             _currentIndex.value =
                 when {
                     curIdx == from -> to
@@ -196,10 +221,17 @@ class MusicQueue {
         if (!isShuffled) {
             val mutableOriginal = originalItems.toMutableList()
             if (from in mutableOriginal.indices && to in mutableOriginal.indices) {
-                val origMoved = mutableOriginal.removeAt(from)
-                mutableOriginal.add(to, origMoved)
+                val origMoved = updatedItem ?: mutableOriginal[from]
+                if (from != to) {
+                    mutableOriginal.removeAt(from)
+                    mutableOriginal.add(to, origMoved)
+                } else {
+                    mutableOriginal[from] = origMoved
+                }
                 originalItems = mutableOriginal
             }
+        } else if (updatedItem != null) {
+            originalItems = originalItems.map { if (it.id == updatedItem.id) updatedItem else it }
         }
     }
 

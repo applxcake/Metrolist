@@ -727,6 +727,10 @@ class PlayerViewModel(
         playerConnection.addToQueue(song)
     }
 
+    fun addToQueue(index: Int) {
+        playerConnection.addToQueue(index)
+    }
+
     fun setLyricsExpanded(expanded: Boolean) {
         _uiState.value = _uiState.value.copy(isLyricsExpanded = expanded)
     }

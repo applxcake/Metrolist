@@ -73,6 +73,7 @@ interface AndroidPlaybackPlayer {
     fun moveQueueItem(
         fromIndex: Int,
         toIndex: Int,
+        updatedItem: SongItem? = null,
     )
 
     fun replaceUpcomingQueue(songs: List<SongItem>)

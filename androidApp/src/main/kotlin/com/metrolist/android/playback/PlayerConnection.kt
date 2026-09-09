@@ -314,11 +314,14 @@ class PlayerConnection(
 
     fun playNext(index: Int) {
         val currentIndex = currentQueueIndex() ?: return
-        val queueSize = _queueSongs.value.size
-        if (index !in 0 until queueSize || index == currentIndex) return
-        val targetIndex = if (index < currentIndex) currentIndex else (currentIndex + 1).coerceAtMost(queueSize - 1)
-        if (index == targetIndex) return
-        moveQueueItem(index, targetIndex)
+        val currentQueue = _queueSongs.value
+        if (index !in currentQueue.indices || index == currentIndex) return
+        val targetIndex = if (index < currentIndex) currentIndex else (currentIndex + 1).coerceAtMost(currentQueue.size - 1)
+        val song = currentQueue.getOrNull(index) ?: return
+        val isSuggested = song.queueSourceTitle.isRecommendationGeneratedQueueSource() && index > currentIndex
+        val updatedSong = if (isSuggested) song.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY) else null
+        if (index == targetIndex && updatedSong == null) return
+        moveQueueItem(index, targetIndex, updatedSong)
     }
 
     fun playQueue(
@@ -359,6 +362,8 @@ class PlayerConnection(
             service.toggleCastPlayback()
         } else if (service.player.wantsPlayback) {
             service.player.pause()
+        } else if (service.player.retryPendingQueuePlayback()) {
+            return
         } else {
             service.player.resume()
         }
@@ -371,7 +376,12 @@ class PlayerConnection(
 
     private fun seekToInternal(position: Long) {
         val service = musicService ?: return
-        if (_castState.value.isConnected) service.seekCastTo(position) else service.player.seekTo(position)
+        if (_castState.value.isConnected) {
+            service.seekCastTo(position)
+        } else {
+            service.updatePendingRestorePosition(position)
+            service.player.seekTo(position)
+        }
     }
 
     fun setVolume(volume: Float) {
@@ -469,12 +479,55 @@ class PlayerConnection(
         musicService?.selectQueueChip(chipId)
     }
 
+    fun addToQueue(index: Int) {
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
+        val currentIndex = currentQueueIndex() ?: return
+        val currentQueue = _queueSongs.value
+        val song = currentQueue.getOrNull(index) ?: return
+        val isSuggested = song.queueSourceTitle.isRecommendationGeneratedQueueSource() && index > currentIndex
+        if (isSuggested) {
+            val firstSuggestedIndex =
+                currentQueue.indices.firstOrNull {
+                    it > currentIndex &&
+                        currentQueue[it].queueSourceTitle.isRecommendationGeneratedQueueSource()
+                }
+                    ?: currentQueue.size
+            val updatedSong = song.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY)
+            val targetIndex = firstSuggestedIndex.coerceAtMost(currentQueue.size - 1)
+            moveQueueItem(index, targetIndex, updatedSong)
+        } else {
+            addToQueue(song)
+        }
+    }
+
     fun addToQueue(
         song: SongItem,
         playNext: Boolean = false,
     ) {
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
-        musicService?.player?.addToQueue(song, playNext)
+        val currentQueue = _queueSongs.value
+        val currentIndex = currentQueueIndex() ?: -1
+        val existingIndex =
+            currentQueue.indices.firstOrNull { index ->
+                index > currentIndex &&
+                    currentQueue[index].id == song.id &&
+                    currentQueue[index].queueSourceTitle.isRecommendationGeneratedQueueSource()
+            }
+        if (existingIndex != null) {
+            if (playNext) {
+                playNext(existingIndex)
+            } else {
+                addToQueue(existingIndex)
+            }
+            return
+        }
+        val preparedSong =
+            if (song.queueSourceTitle.isRecommendationGeneratedQueueSource()) {
+                song.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY)
+            } else {
+                song
+            }
+        musicService?.player?.addToQueue(preparedSong, playNext)
     }
 
     fun removeQueueItems(indices: Set<Int>): List<RemovedQueueItem> {
@@ -497,9 +550,10 @@ class PlayerConnection(
     fun moveQueueItem(
         from: Int,
         to: Int,
+        updatedItem: SongItem? = null,
     ) {
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
-        musicService?.player?.moveQueueItem(from, to)
+        musicService?.player?.moveQueueItem(from, to, updatedItem)
     }
 
     fun onSongDisliked(songId: String) {

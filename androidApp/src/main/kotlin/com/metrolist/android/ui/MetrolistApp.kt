@@ -361,8 +361,6 @@ fun MetrolistApp(
             )
         }
         var pendingSearchQuery by remember { mutableStateOf<String?>(null) }
-        val shouldOfferContinuePlayback =
-            Settings.shared.promptContinuePlayback && Settings.shared.pendingContinuePlayback
         var continuePlaybackPromptHandled by rememberSaveable { mutableStateOf(false) }
         var showContinuePlaybackPrompt by rememberSaveable { mutableStateOf(false) }
 
@@ -474,9 +472,11 @@ fun MetrolistApp(
         }
         val showMiniPlayer = Settings.shared.androidMiniPlayerVisible
 
-        LaunchedEffect(currentSong, isPlaying, shouldOfferContinuePlayback) {
+        LaunchedEffect(currentSong, isPlaying) {
+            val shouldOffer =
+                Settings.shared.promptContinuePlayback && Settings.shared.pendingContinuePlayback
             if (
-                shouldOfferContinuePlayback &&
+                shouldOffer &&
                 !continuePlaybackPromptHandled &&
                 currentSong != null &&
                 !isPlaying

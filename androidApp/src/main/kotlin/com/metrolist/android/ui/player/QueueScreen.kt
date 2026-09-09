@@ -1287,7 +1287,7 @@ fun QueueScreen(
                     viewModel.startRadio(song)
                 },
                 onAddToQueue = {
-                    viewModel.addToQueue(song)
+                    viewModel.addToQueue(menuIndex)
                 },
                 onLike = {
                     viewModel.toggleLikeQueueItem(menuIndex)

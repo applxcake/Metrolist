@@ -285,6 +285,11 @@ class MusicService :
 
     private val playbackPersistenceRequests = Channel<PersistPlayerState>(Channel.CONFLATED)
 
+    @Volatile
+    private var restoringPersistedPlayback = false
+    private var pendingRestorePositionMs: Long? = null
+    private var restoredSongId: String? = null
+
     inner class MusicBinder : Binder() {
         fun getService(): MusicService = this@MusicService
     }
@@ -500,6 +505,9 @@ class MusicService :
     private fun observePlaybackEvents() {
         serviceScope.launch {
             player.isPlaying.collectLatest { isPlaying ->
+                if (isPlaying) {
+                    Settings.shared.pendingContinuePlayback = false
+                }
                 scrobbleManager.onPlayerStateChanged(isPlaying, player.currentSong.value)
                 updateWidgetsSnapshot()
                 if (Settings.shared.enableDiscordIntegration) {
@@ -821,6 +829,9 @@ class MusicService :
         }
         val wantVideo = shouldRequestQueueVideo(Settings.shared.enableMusicVideos, request.song.isVideoSong)
         val hints = request.song.toAndroidContentHints(wantVideo = wantVideo)
+        val targetPosition = (pendingRestorePositionMs?.takeIf { request.song.id == restoredSongId } ?: 0L).coerceAtLeast(0L)
+        pendingRestorePositionMs = null
+        restoredSongId = null
         var errorReason: String? = null
         val started =
             withQueueLoading(isPlaybackLoading = true) {
@@ -835,6 +846,7 @@ class MusicService :
                         player.prepareAndPlay(
                             song = request.song,
                             resource = resource,
+                            positionMs = targetPosition,
                             shouldCommit = { isCurrentQueueRequest(sessionId, request) },
                             onPrepareFailure = { prepareFailure = it },
                         )
@@ -1037,49 +1049,70 @@ class MusicService :
         }
     }
 
-    private fun savePlaybackState() {
-        if (!Settings.shared.persistentQueue) return
+    private fun buildPersistPlayerState(): PersistPlayerState? {
+        if (!Settings.shared.persistentQueue || restoringPersistedPlayback) return null
         val queue = player.songQueue.value
-        if (queue.isEmpty()) return
+        if (queue.isEmpty()) return null
 
-        val state =
-            PersistPlayerState(
-                playWhenReady = player.isPlaying.value,
-                currentMediaItemIndex = player.currentMediaItemIndex.value.coerceIn(queue.indices),
-                currentPosition = player.currentPosition.value,
-                queueSongs = queue,
-                playbackState = if (player.isPlaying.value) 3 else 1,
-                repeatMode = repeatMode.value,
-                shuffleModeEnabled = player.isShuffleEnabled,
-                volume = 1.0f,
-                queueTitle = _queueTitle.value,
-                radioQueueSeedSongId = recommendationSeedSongId,
-                radioQueueFinite = isFiniteQueue,
-                radioQueue = isRadioQueue,
-                queueSessionId = queueSessionId.takeIf { isRadioQueue },
-                radioQueueChips =
-                    _queueChips.value.map { chip ->
-                        PersistRadioQueueChip(chip.id, chip.title, chip.playlistId, chip.params, chip.isSelected)
-                    },
-                radioQueueSelectedChipId = _queueChips.value.firstOrNull { it.isSelected }?.id,
-                radioQueueContinuation = radioQueueContinuation,
-                radioQueuePlaylistId = radioQueuePlaylistId,
-                radioQueueParams = radioQueueParams,
-            )
+        return PersistPlayerState(
+            playWhenReady = player.isPlaying.value,
+            currentMediaItemIndex = player.currentMediaItemIndex.value.coerceIn(queue.indices),
+            currentPosition = player.currentPosition.value,
+            queueSongs = queue,
+            playbackState = if (player.isPlaying.value) 3 else 1,
+            repeatMode = repeatMode.value,
+            shuffleModeEnabled = player.isShuffleEnabled,
+            volume = 1.0f,
+            queueTitle = _queueTitle.value,
+            radioQueueSeedSongId = recommendationSeedSongId,
+            radioQueueFinite = isFiniteQueue,
+            radioQueue = isRadioQueue,
+            queueSessionId = queueSessionId.takeIf { isRadioQueue },
+            radioQueueChips =
+                _queueChips.value.map { chip ->
+                    PersistRadioQueueChip(chip.id, chip.title, chip.playlistId, chip.params, chip.isSelected)
+                },
+            radioQueueSelectedChipId = _queueChips.value.firstOrNull { it.isSelected }?.id,
+            radioQueueContinuation = radioQueueContinuation,
+            radioQueuePlaylistId = radioQueuePlaylistId,
+            radioQueueParams = radioQueueParams,
+        )
+    }
+
+    private fun savePlaybackState() {
+        val state = buildPersistPlayerState() ?: return
         playbackPersistenceRequests.trySend(state)
     }
 
+    private fun savePlaybackStateSync() {
+        val state = buildPersistPlayerState() ?: return
+        Settings.shared.persistentPlaybackState =
+            playbackPersistenceJson.encodeToString(PersistPlayerState.serializer(), state)
+    }
+
     private fun restorePersistedPlayback() {
-        if (!Settings.shared.persistentQueue) return
+        if (!Settings.shared.persistentQueue) {
+            Settings.shared.pendingContinuePlayback = false
+            return
+        }
         val raw = Settings.shared.persistentPlaybackState
-        if (raw.isBlank()) return
+        if (raw.isBlank()) {
+            Settings.shared.pendingContinuePlayback = false
+            return
+        }
         val expectedQueueSessionId = queueSessionId
+        restoringPersistedPlayback = true
         serviceScope.launch {
             try {
                 val state =
                     withContext(Dispatchers.Default) {
                         playbackPersistenceJson.decodeFromString(PersistPlayerState.serializer(), raw)
                     }
+                if (state.queueSongs.isEmpty()) {
+                    Settings.shared.pendingContinuePlayback = false
+                    return@launch
+                }
+                var restored = false
                 synchronized(queueSessionLock) {
                     if (queueSessionId != expectedQueueSessionId || player.songQueue.value.isNotEmpty()) return@synchronized
                     val restoredSeed =
@@ -1093,6 +1126,8 @@ class MusicService :
                         finite = state.radioQueueFinite ?: !restoredMix,
                         sessionId = state.queueSessionId,
                     )
+                    pendingRestorePositionMs = state.currentPosition.takeIf { it > 0L }
+                    restoredSongId = state.queueSongs.getOrNull(state.currentMediaItemIndex)?.id
                     isRadioQueue = state.radioQueue || restoredMix
                     radioQueueContinuation = state.radioQueueContinuation
                     radioQueuePlaylistId = state.radioQueuePlaylistId
@@ -1108,6 +1143,7 @@ class MusicService :
                             )
                         }
                     queuedSongIds.addAll(state.queueSongs.map(SongItem::id))
+                    Settings.shared.androidMiniPlayerVisible = true
                     player.setQueue(
                         songs = state.queueSongs,
                         startIndex = state.currentMediaItemIndex,
@@ -1116,9 +1152,17 @@ class MusicService :
                     player.restoreShuffleMode(state.shuffleModeEnabled)
                     _repeatMode.value = state.repeatMode
                     player.seekTo(state.currentPosition)
+                    restored = true
+                }
+                if (restored) {
+                    Settings.shared.pendingContinuePlayback = Settings.shared.promptContinuePlayback
+                    updateWidgetsSnapshot()
                 }
             } catch (e: Exception) {
                 Timber.e(e, "Failed to restore playback")
+                Settings.shared.pendingContinuePlayback = false
+            } finally {
+                restoringPersistedPlayback = false
             }
         }
     }
@@ -1129,6 +1173,11 @@ class MusicService :
         finite: Boolean = false,
         sessionId: Long? = null,
     ) {
+        if (sessionId == null) {
+            pendingRestorePositionMs = null
+            restoredSongId = null
+            Settings.shared.pendingContinuePlayback = false
+        }
         recommendationBootstrapJob?.cancel()
         recommendationBootstrapJob = null
         endOfQueueRecoveryJob?.cancel()
@@ -1184,6 +1233,12 @@ class MusicService :
         radioQueuePlaylistId = "RDAMVM${seed.id}"
         radioQueueParams = null
         savePlaybackState()
+    }
+
+    fun updatePendingRestorePosition(position: Long) {
+        if (restoredSongId != null) {
+            pendingRestorePositionMs = position.coerceAtLeast(0L)
+        }
     }
 
     private fun bootstrapRecommendations(seedSongId: String) {
@@ -1893,12 +1948,14 @@ class MusicService :
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
+        savePlaybackStateSync()
         if (Settings.shared.stopMusicOnTaskClear) {
             pauseAllPlayersAndStopSelf()
         }
     }
 
     override fun onDestroy() {
+        savePlaybackStateSync()
         isRunning = false
         if (Settings.shared.enableDiscordIntegration) {
             DiscordRpcManager.clear()
