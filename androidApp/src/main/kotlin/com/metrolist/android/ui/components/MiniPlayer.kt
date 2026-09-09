@@ -91,6 +91,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
 import androidx.palette.graphics.Palette
+import com.metrolist.android.LocalListenTogetherManager
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import coil3.imageLoader
@@ -109,6 +110,7 @@ import com.metrolist.android.utils.HapticFeedbackManager
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.utils.shouldReduceVisualEffects
+import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.MiniPlayerType
@@ -142,6 +144,14 @@ fun MiniPlayer(
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
     val effectiveArtworkUrl by playerConnection.effectiveArtworkUrl.collectAsState(initial = null)
     val isPlaying by playerConnection.isPlaying.collectAsState(initial = false)
+    val volume by playerConnection.volume.collectAsState(initial = 1f)
+    val listenTogetherManager = LocalListenTogetherManager.current
+    val listenTogetherRole by listenTogetherManager?.role?.collectAsState()
+        ?: remember { mutableStateOf(ListenTogetherRoomRole.NONE) }
+    val isInListenTogetherRoom by listenTogetherManager?.isInRoom?.collectAsState()
+        ?: remember { mutableStateOf(false) }
+    val isListenTogetherGuest = isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
+    val isMuted = volume <= 0.01f
     val isPlaybackLoading by playerConnection.isPlaybackLoading.collectAsState(initial = false)
     val progress by playerConnection.progress.collectAsState(initial = 0f)
     val bufferedProgress by playerConnection.bufferedProgress.collectAsState(initial = 0f)
@@ -238,8 +248,14 @@ fun MiniPlayer(
             },
             onTogglePlayPause = {
                 hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                playerConnection.togglePlayPause()
+                if (isListenTogetherGuest) {
+                    playerConnection.setVolume(if (volume > 0.01f) 0f else 1f)
+                } else {
+                    playerConnection.togglePlayPause()
+                }
             },
+            isListenTogetherGuest = isListenTogetherGuest,
+            isMuted = isMuted,
             onSkipNext = {
                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                 playerConnection.skipToNext()
@@ -396,6 +412,8 @@ internal fun MiniPlayerCard(
     onExpand: () -> Unit,
     onDpadExpand: () -> Unit,
     onTogglePlayPause: () -> Unit,
+    isListenTogetherGuest: Boolean,
+    isMuted: Boolean,
     onSkipNext: () -> Unit,
     onLike: (songId: String) -> Unit,
     videoPlayer: androidx.media3.common.Player?,
@@ -571,6 +589,8 @@ internal fun MiniPlayerCard(
                 buttonBorderColor = buttonBorderColor,
                 miniPlayerType = miniPlayerType,
                 onTogglePlayPause = onTogglePlayPause,
+                isListenTogetherGuest = isListenTogetherGuest,
+                isMuted = isMuted,
                 onSkipNext = onSkipNext,
                 onLike = onLike,
                 videoPlayer = videoPlayer,
@@ -622,6 +642,8 @@ private fun MiniPlayerContent(
     buttonBorderColor: Color,
     miniPlayerType: MiniPlayerType,
     onTogglePlayPause: () -> Unit,
+    isListenTogetherGuest: Boolean,
+    isMuted: Boolean,
     onSkipNext: () -> Unit,
     onLike: (songId: String) -> Unit,
     videoPlayer: androidx.media3.common.Player?,
@@ -639,6 +661,8 @@ private fun MiniPlayerContent(
             secondaryContentColor = secondaryContentColor,
             buttonBorderColor = buttonBorderColor,
             onTogglePlayPause = onTogglePlayPause,
+            isListenTogetherGuest = isListenTogetherGuest,
+            isMuted = isMuted,
             onLike = onLike,
             videoPlayer = videoPlayer,
             showVideo = showVideo,
@@ -652,6 +676,8 @@ private fun MiniPlayerContent(
             contentColor = contentColor,
             secondaryContentColor = secondaryContentColor,
             onTogglePlayPause = onTogglePlayPause,
+            isListenTogetherGuest = isListenTogetherGuest,
+            isMuted = isMuted,
             onSkipNext = onSkipNext,
             videoPlayer = videoPlayer,
             showVideo = showVideo,
@@ -671,6 +697,8 @@ private fun ModernMiniPlayerContent(
     secondaryContentColor: Color,
     buttonBorderColor: Color,
     onTogglePlayPause: () -> Unit,
+    isListenTogetherGuest: Boolean,
+    isMuted: Boolean,
     onLike: (songId: String) -> Unit,
     videoPlayer: androidx.media3.common.Player?,
     showVideo: Boolean,
@@ -693,6 +721,8 @@ private fun ModernMiniPlayerContent(
             thumbnailUrl = artworkUrl,
             videoPlayer = videoPlayer,
             showVideo = showVideo,
+            isListenTogetherGuest = isListenTogetherGuest,
+            isMuted = isMuted,
             primaryColor = primaryColor,
             outlineColor = buttonBorderColor,
             onClick = onTogglePlayPause,
@@ -762,6 +792,8 @@ private fun VintageMiniPlayerContent(
     contentColor: Color,
     secondaryContentColor: Color,
     onTogglePlayPause: () -> Unit,
+    isListenTogetherGuest: Boolean,
+    isMuted: Boolean,
     onSkipNext: () -> Unit,
     videoPlayer: androidx.media3.common.Player?,
     showVideo: Boolean,
@@ -830,8 +862,15 @@ private fun VintageMiniPlayerContent(
                     ContainedLoadingIndicator(Modifier.size(32.dp))
                 } else {
                     Icon(
-                        imageVector = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                        contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+                        imageVector =
+                            if (isListenTogetherGuest) {
+                                if (isMuted) MetrolistIcons.AutoMirrored.Filled.VolumeUp else MetrolistIcons.AutoMirrored.Filled.VolumeOff
+                            } else if (isPlaying) {
+                                MetrolistIcons.Rounded.Pause
+                            } else {
+                                MetrolistIcons.Rounded.PlayArrow
+                            },
+                        contentDescription = if (isListenTogetherGuest) null else stringResource(if (isPlaying) R.string.pause else R.string.play),
                         modifier = Modifier.size(28.dp),
                         tint = contentColor,
                     )
@@ -861,6 +900,8 @@ private fun VintageMiniPlayerContent(
 @Composable
 private fun PlayButtonWithProgress(
     isPlaying: Boolean,
+    isListenTogetherGuest: Boolean,
+    isMuted: Boolean,
     isLoading: Boolean,
     progress: Float,
     thumbnailUrl: String?,
@@ -936,7 +977,7 @@ private fun PlayButtonWithProgress(
                     modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f), CircleShape),
                 )
                 ContainedLoadingIndicator(Modifier.size(32.dp))
-            } else if (!isPlaying) {
+            } else if (isListenTogetherGuest || !isPlaying) {
                 Box(
                     modifier =
                         Modifier
@@ -944,8 +985,13 @@ private fun PlayButtonWithProgress(
                             .background(Color.Black.copy(alpha = 0.4f), CircleShape),
                 )
                 Icon(
-                    imageVector = MetrolistIcons.Outlined.PlayArrow,
-                    contentDescription = stringResource(R.string.play),
+                    imageVector =
+                        if (isListenTogetherGuest) {
+                            if (isMuted) MetrolistIcons.AutoMirrored.Filled.VolumeUp else MetrolistIcons.AutoMirrored.Filled.VolumeOff
+                        } else {
+                            MetrolistIcons.Outlined.PlayArrow
+                        },
+                    contentDescription = if (isListenTogetherGuest) null else stringResource(R.string.play),
                     tint = Color.White,
                     modifier = Modifier.size(20.dp),
                 )

@@ -814,7 +814,11 @@ class ListenTogetherManager(
             }
 
             MessageTypes.ERROR -> {
-                emitFailure(ListenTogetherText.SERVER_ERROR, (payload as? ErrorPayload)?.message)
+                val error = payload as? ErrorPayload
+                if (error?.code == "user_not_found" || error?.message == "User not found in room") {
+                    cleanupRoom(clearSession = true)
+                }
+                emitFailure(ListenTogetherText.SERVER_ERROR, error?.message)
             }
 
             MessageTypes.SERVER_CAPABILITIES -> {
@@ -1108,7 +1112,6 @@ class ListenTogetherManager(
                             listOf(currentSong) + queue.map { it.toSongItem() }
                         }
                     playback.playQueueFromRemote(songs, startIndex = 0, title = null)
-                    playback.setPlayingFromRemote(false)
                     if (!awaitReady(track.id) || generation != playbackGeneration) {
                         recoverFromLoadFailure(track.id)
                         return@launch
@@ -1423,7 +1426,7 @@ class ListenTogetherManager(
         reason: String? = null,
     ) {
         _events.tryEmit(ListenTogetherEvent.Failure(key, reason))
-        log(ListenTogetherLogLevel.ERROR, presentationText.text(key))
+        log(ListenTogetherLogLevel.ERROR, reason?.let { "${presentationText.text(key)}: $it" } ?: presentationText.text(key))
     }
 
     private fun log(
