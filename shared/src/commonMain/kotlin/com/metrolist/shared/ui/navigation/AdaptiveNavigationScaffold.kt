@@ -293,8 +293,11 @@ fun <T> AdaptiveNavigationScaffold(
         if (navigationVisible) state.show() else state.hide()
     }
 
-    if (navigationSuiteType == NavigationSuiteType.WideNavigationRailExpanded ||
-        navigationSuiteType == NavigationSuiteType.WideNavigationRailCollapsed
+    if (layout.formFactor == AdaptiveFormFactor.DESKTOP &&
+        (
+            navigationSuiteType == NavigationSuiteType.WideNavigationRailExpanded ||
+                navigationSuiteType == NavigationSuiteType.WideNavigationRailCollapsed
+        )
     ) {
         DesktopWideNavigationScaffold(
             items = items,

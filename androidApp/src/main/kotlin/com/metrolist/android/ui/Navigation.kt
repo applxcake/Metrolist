@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -166,6 +167,11 @@ fun MetrolistNavigationScaffold(
         modifier = modifier,
         navigationVisible = navigationVisible,
         navigationSuiteType = navigationSuiteType,
+        navigationSuiteColors =
+            NavigationSuiteDefaults.colors(
+                navigationBarContainerColor = containerColor,
+                navigationRailContainerColor = containerColor,
+            ),
         containerColor = containerColor,
         navigationItemVerticalArrangement = Arrangement.Center,
         itemModifier = { screen ->
@@ -195,14 +201,12 @@ fun MetrolistNavigationScaffold(
         content = {
             Box(Modifier.fillMaxSize()) {
                 content()
-                if (!usesNavigationRail) {
-                    PlaylistImportFloatingNotifier(
-                        modifier =
-                            Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                }
+                PlaylistImportFloatingNotifier(
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
             }
         },
     )

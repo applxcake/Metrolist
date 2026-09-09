@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -186,7 +187,8 @@ private fun SettingsSubScreenItemRow(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .background(backgroundColor, shape)
+                .clip(shape)
+                .background(backgroundColor)
                 .then(actionModifier)
                 .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,

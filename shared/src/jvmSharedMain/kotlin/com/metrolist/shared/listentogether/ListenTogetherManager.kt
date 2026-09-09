@@ -1296,8 +1296,14 @@ class ListenTogetherManager(
         }
     }
 
-    private suspend fun applyHostVolume(volume: Float?) {
+    internal fun setGuestRoomStateForTesting(inRoom: Boolean = true) {
+        _role.value = ListenTogetherRoomRole.GUEST
+        _isInRoom.value = inRoom
+    }
+
+    internal suspend fun applyHostVolume(volume: Float?) {
         if (!_syncHostVolume.value || _role.value != ListenTogetherRoomRole.GUEST || !_isInRoom.value) return
+        if (playback.volume.value <= 0.01f) return
         playback.setVolumeFromRemote(volume?.coerceIn(0f, 1f) ?: return)
     }
 

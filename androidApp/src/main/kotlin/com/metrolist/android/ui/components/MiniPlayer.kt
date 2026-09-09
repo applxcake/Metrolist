@@ -886,21 +886,23 @@ private fun VintageMiniPlayerContent(
                 }
             }
 
-            IconButton(
-                onClick = onSkipNext,
-                modifier = Modifier.testTag("mini_player_skip_next"),
-                colors =
-                    IconButtonDefaults.iconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    ),
-            ) {
-                Icon(
-                    imageVector = MetrolistIcons.Rounded.SkipNext,
-                    contentDescription = stringResource(R.string.next),
-                    modifier = Modifier.size(28.dp),
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
+            if (!isListenTogetherGuest) {
+                IconButton(
+                    onClick = onSkipNext,
+                    modifier = Modifier.testTag("mini_player_skip_next"),
+                    colors =
+                        IconButtonDefaults.iconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        ),
+                ) {
+                    Icon(
+                        imageVector = MetrolistIcons.Rounded.SkipNext,
+                        contentDescription = stringResource(R.string.next),
+                        modifier = Modifier.size(28.dp),
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
             }
         }
     }

@@ -9,7 +9,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ListenTogetherManagerLifecycleTest {
@@ -38,6 +40,68 @@ class ListenTogetherManagerLifecycleTest {
         callerScope.cancel()
     }
 
+    @Test
+    fun `applyHostVolume does not unmute guest when muted`() {
+        runBlocking {
+            Settings.shared.listenTogetherSyncHostVolume = true
+            val callerJob = Job()
+            val callerScope = CoroutineScope(callerJob + Dispatchers.Unconfined)
+            val client = HttpClient(MockEngine { error("No request expected") })
+            val playback = FakePlayback()
+            playback.volume.value = 0f
+            val manager =
+                ListenTogetherManager(
+                    callerScope = callerScope,
+                    httpClient = client,
+                    playback = playback,
+                    resolver = ListenTogetherTrackResolver { null },
+                    monotonicClockMs = { 0L },
+                    wallClockMs = { 0L },
+                    timestampFormatter = { "time" },
+                )
+            manager.setGuestRoomStateForTesting(inRoom = true)
+
+            manager.applyHostVolume(0.8f)
+
+            assertEquals(null, playback.lastRemoteVolume)
+
+            manager.close()
+            client.close()
+            callerScope.cancel()
+        }
+    }
+
+    @Test
+    fun `applyHostVolume updates volume when guest is unmuted`() {
+        runBlocking {
+            Settings.shared.listenTogetherSyncHostVolume = true
+            val callerJob = Job()
+            val callerScope = CoroutineScope(callerJob + Dispatchers.Unconfined)
+            val client = HttpClient(MockEngine { error("No request expected") })
+            val playback = FakePlayback()
+            playback.volume.value = 0.5f
+            val manager =
+                ListenTogetherManager(
+                    callerScope = callerScope,
+                    httpClient = client,
+                    playback = playback,
+                    resolver = ListenTogetherTrackResolver { null },
+                    monotonicClockMs = { 0L },
+                    wallClockMs = { 0L },
+                    timestampFormatter = { "time" },
+                )
+            manager.setGuestRoomStateForTesting(inRoom = true)
+
+            manager.applyHostVolume(0.8f)
+
+            assertEquals(0.8f, playback.lastRemoteVolume)
+
+            manager.close()
+            client.close()
+            callerScope.cancel()
+        }
+    }
+
     private class FakePlayback : ListenTogetherPlayback {
         override val connected = MutableStateFlow(false)
         override val currentSong = MutableStateFlow<SongItem?>(null)
@@ -47,6 +111,7 @@ class ListenTogetherManagerLifecycleTest {
         override val volume = MutableStateFlow(1f)
         override val queue = MutableStateFlow<List<SongItem>>(emptyList())
         override val readiness = MutableStateFlow(PlaybackReadiness.IDLE)
+        var lastRemoteVolume: Float? = null
 
         override fun playbackSpeed() = 1f
 
@@ -72,6 +137,8 @@ class ListenTogetherManagerLifecycleTest {
 
         override suspend fun setPlaybackSpeedFromRemote(speed: Float) = Unit
 
-        override suspend fun setVolumeFromRemote(volume: Float) = Unit
+        override suspend fun setVolumeFromRemote(volume: Float) {
+            lastRemoteVolume = volume
+        }
     }
 }
