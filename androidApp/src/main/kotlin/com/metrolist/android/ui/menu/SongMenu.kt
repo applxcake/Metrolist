@@ -28,6 +28,8 @@ import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.editSongMetadata
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.EditSongDialog
@@ -202,6 +204,7 @@ fun SongMenu(
             song = song,
             onDismiss = onDismiss,
             isLiked = isLiked,
+            isDisliked = SongLikeState.isDisliked(song.id),
             isGuest = isGuest,
             isPinned = speedDialToggle.isPinned,
             downloadState =
@@ -212,6 +215,16 @@ fun SongMenu(
                 },
             onPlay = onPlay,
             onLike = onLike,
+            onDislike = {
+                SongLikeState.toggleDislike(song)
+                val isDisliked = SongLikeState.isDisliked(song.id)
+                Toast
+                    .makeText(
+                        context,
+                        resources.getString(if (isDisliked) R.string.disliked_song else R.string.removed_dislike),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+            },
             onStartRadio = onStartRadio,
             onAddToPlaylist = { if (onAddToPlaylist != null) onAddToPlaylist() else showPlaylistChooser = true },
             onShare = onShare,
@@ -223,6 +236,18 @@ fun SongMenu(
             onAddToQueue = onAddToQueue,
             onTogglePin = speedDialToggle.toggle,
             onDownload = downloadAction.invoke,
+            onBlockArtist =
+                song.artists.firstOrNull { it.id != null }?.let { artist ->
+                    {
+                        BlockedContent.blockArtist(artist)
+                        Toast
+                            .makeText(
+                                context,
+                                resources.getQuantityString(R.plurals.blocked_artists_count, 1, 1),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                    }
+                },
             onRemove = onRemove,
             removeLabel = removeLabel,
             onEdit = { showEditDialog = true },

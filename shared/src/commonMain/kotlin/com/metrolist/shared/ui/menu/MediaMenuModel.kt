@@ -8,6 +8,7 @@ import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.add_to_playlist
 import com.metrolist.shared.generated.resources.add_to_queue
 import com.metrolist.shared.generated.resources.add_to_queue_desc
+import com.metrolist.shared.generated.resources.block_artist
 import com.metrolist.shared.generated.resources.delete_downloaded_audio
 import com.metrolist.shared.generated.resources.delete_downloaded_episodes
 import com.metrolist.shared.generated.resources.delete_playlist
@@ -40,6 +41,7 @@ import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.start_radio
 import com.metrolist.shared.generated.resources.subscribe
 import com.metrolist.shared.generated.resources.suggest_to_host
+import com.metrolist.shared.generated.resources.unblock
 import com.metrolist.shared.generated.resources.unlike
 import com.metrolist.shared.generated.resources.unpin_from_speed_dial
 import com.metrolist.shared.generated.resources.unsubscribe
@@ -93,6 +95,7 @@ fun songMediaMenuModel(
     onAddToQueue: (() -> Unit)? = null,
     onTogglePin: (() -> Unit)? = null,
     onDownload: (() -> Unit)? = null,
+    onBlockArtist: (() -> Unit)? = null,
     onHideFromLibrary: (() -> Unit)? = null,
     onMoveUp: (() -> Unit)? = null,
     onMoveDown: (() -> Unit)? = null,
@@ -102,130 +105,164 @@ fun songMediaMenuModel(
     onGoToArtist: ((String) -> Unit)? = null,
     onGoToAlbum: (() -> Unit)? = null,
     additionalActions: List<PlayerMenuAction> = emptyList(),
-): MediaMenuModel =
-    MediaMenuModel(
+): MediaMenuModel {
+    val unlikeLabel = stringResource(Res.string.unlike)
+    val likeLabel = stringResource(Res.string.action_like)
+    val playLabel = stringResource(Res.string.play)
+    val startRadioLabel = stringResource(Res.string.start_radio)
+    val addToPlaylistLabel = stringResource(Res.string.add_to_playlist)
+    val shareLabel = stringResource(Res.string.share)
+    val suggestToHostLabel = stringResource(Res.string.suggest_to_host)
+    val moveUpLabel = stringResource(Res.string.move_up)
+    val moveDownLabel = stringResource(Res.string.move_down)
+    val removeFromPlaylistLabel = stringResource(Res.string.remove_from_playlist)
+    val removeDislikeLabel = stringResource(Res.string.remove_dislike)
+    val dislikeSongLabel = stringResource(Res.string.dislike_song)
+    val blockArtistLabel = stringResource(Res.string.block_artist)
+    val editLabel = stringResource(Res.string.edit)
+    val editDesc = stringResource(Res.string.edit_song_description)
+    val viewArtistLabel = stringResource(Res.string.view_artist)
+    val viewAlbumLabel = stringResource(Res.string.view_album)
+    val viewPodcastLabel = stringResource(Res.string.view_podcast)
+
+    val headerActions =
+        listOfNotNull(
+            onLike?.let {
+                PlayerMenuAction(
+                    icon = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                    title = if (isLiked) unlikeLabel else likeLabel,
+                    selected = isLiked,
+                    onClick = it,
+                )
+            },
+            onPlay?.let {
+                action(
+                    MetrolistIcons.Rounded.PlayArrow,
+                    playLabel,
+                    onDismiss,
+                    it,
+                    prominent = true,
+                )
+            },
+        )
+
+    val primaryActions =
+        listOfNotNull(
+            onStartRadio?.takeUnless { isGuest }?.let {
+                action(MetrolistIcons.Outlined.Sensors, startRadioLabel, onDismiss, it)
+            },
+            onAddToPlaylist?.let {
+                PlayerMenuAction(
+                    MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                    addToPlaylistLabel,
+                    onClick = it,
+                )
+            },
+            onShare?.let {
+                action(MetrolistIcons.Outlined.Share, shareLabel, onDismiss, it)
+            },
+        )
+
+    val actionGroups =
+        listOf(
+            if (isGuest) {
+                listOfNotNull(
+                    onSuggestToHost?.let {
+                        action(
+                            MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                            suggestToHostLabel,
+                            onDismiss,
+                            it,
+                        )
+                    },
+                )
+            } else {
+                queueActions(onDismiss, onPlayNext, onAddToQueue)
+            },
+            listOfNotNull(
+                onMoveUp?.let {
+                    action(MetrolistIcons.Default.ChevronLeft, moveUpLabel, onDismiss, it)
+                },
+                onMoveDown?.let {
+                    action(MetrolistIcons.Default.ChevronRight, moveDownLabel, onDismiss, it)
+                },
+                onRemove?.let {
+                    action(
+                        MetrolistIcons.Outlined.Delete,
+                        removeLabel ?: removeFromPlaylistLabel,
+                        onDismiss,
+                        it,
+                    )
+                },
+            ),
+            listOfNotNull(
+                pinAction(isPinned, onDismiss, onTogglePin),
+                hideAction(onDismiss, onHideFromLibrary),
+                onDislike?.let {
+                    action(
+                        if (isDisliked) MetrolistIcons.Filled.ThumbDown else MetrolistIcons.Outlined.ThumbDown,
+                        if (isDisliked) removeDislikeLabel else dislikeSongLabel,
+                        onDismiss,
+                        it,
+                    )
+                },
+                onBlockArtist?.let {
+                    action(
+                        MetrolistIcons.Outlined.Block,
+                        blockArtistLabel,
+                        onDismiss,
+                        it,
+                    )
+                },
+                downloadAction(downloadState, downloadProgress, false, onDismiss, onDownload),
+                onEdit?.let {
+                    PlayerMenuAction(
+                        MetrolistIcons.Outlined.Edit,
+                        editLabel,
+                        editDesc,
+                        onClick = it,
+                    )
+                },
+            ),
+            buildList<PlayerMenuAction> {
+                if (onGoToArtist != null) {
+                    song.artists.forEach { artist ->
+                        artist.id?.let { artistId ->
+                            add(
+                                action(
+                                    MetrolistIcons.Outlined.Person,
+                                    viewArtistLabel,
+                                    onDismiss,
+                                    onClick = { onGoToArtist(artistId) },
+                                ),
+                            )
+                        }
+                    }
+                }
+                onGoToAlbum?.let {
+                    add(
+                        action(
+                            MetrolistIcons.Outlined.Album,
+                            if (song.podcastId != null) viewPodcastLabel else viewAlbumLabel,
+                            onDismiss,
+                            it,
+                        ),
+                    )
+                }
+            },
+            additionalActions,
+        )
+
+    return MediaMenuModel(
         title = song.title,
         subtitle = song.artists.joinToString(", ") { it.name },
         thumbnail = song.thumbnail,
         isExplicit = song.isExplicit,
-        headerActions =
-            listOfNotNull(
-                onLike?.let {
-                    PlayerMenuAction(
-                        icon = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                        title = stringResource(if (isLiked) Res.string.unlike else Res.string.action_like),
-                        selected = isLiked,
-                        onClick = it,
-                    )
-                },
-                onPlay?.let {
-                    action(
-                        MetrolistIcons.Rounded.PlayArrow,
-                        stringResource(Res.string.play),
-                        onDismiss,
-                        it,
-                        prominent = true,
-                    )
-                },
-            ),
-        primaryActions =
-            listOfNotNull(
-                onStartRadio?.takeUnless { isGuest }?.let {
-                    action(MetrolistIcons.Outlined.Sensors, stringResource(Res.string.start_radio), onDismiss, it)
-                },
-                onAddToPlaylist?.let {
-                    PlayerMenuAction(
-                        MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                        stringResource(Res.string.add_to_playlist),
-                        onClick = it,
-                    )
-                },
-                onShare?.let {
-                    action(MetrolistIcons.Outlined.Share, stringResource(Res.string.share), onDismiss, it)
-                },
-            ),
-        actionGroups =
-            listOf(
-                if (isGuest) {
-                    listOfNotNull(
-                        onSuggestToHost?.let {
-                            action(
-                                MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                                stringResource(Res.string.suggest_to_host),
-                                onDismiss,
-                                it,
-                            )
-                        },
-                    )
-                } else {
-                    queueActions(onDismiss, onPlayNext, onAddToQueue)
-                },
-                listOfNotNull(
-                    onMoveUp?.let {
-                        action(MetrolistIcons.Default.ChevronLeft, stringResource(Res.string.move_up), onDismiss, it)
-                    },
-                    onMoveDown?.let {
-                        action(MetrolistIcons.Default.ChevronRight, stringResource(Res.string.move_down), onDismiss, it)
-                    },
-                    onRemove?.let {
-                        action(
-                            MetrolistIcons.Outlined.Delete,
-                            removeLabel ?: stringResource(Res.string.remove_from_playlist),
-                            onDismiss,
-                            it,
-                        )
-                    },
-                ),
-                listOfNotNull(
-                    pinAction(isPinned, onDismiss, onTogglePin),
-                    hideAction(onDismiss, onHideFromLibrary),
-                    onDislike?.let {
-                        action(
-                            if (isDisliked) MetrolistIcons.Filled.ThumbDown else MetrolistIcons.Outlined.ThumbDown,
-                            stringResource(if (isDisliked) Res.string.remove_dislike else Res.string.dislike_song),
-                            onDismiss,
-                            it,
-                        )
-                    },
-                    downloadAction(downloadState, downloadProgress, false, onDismiss, onDownload),
-                    onEdit?.let {
-                        PlayerMenuAction(
-                            MetrolistIcons.Outlined.Edit,
-                            stringResource(Res.string.edit),
-                            stringResource(Res.string.edit_song_description),
-                            onClick = it,
-                        )
-                    },
-                ),
-                buildList {
-                    if (onGoToArtist != null) {
-                        song.artists.forEach { artist ->
-                            artist.id?.let { artistId ->
-                                add(
-                                    action(
-                                        MetrolistIcons.Outlined.Person,
-                                        stringResource(Res.string.view_artist),
-                                        onDismiss,
-                                        onClick = { onGoToArtist(artistId) },
-                                    ),
-                                )
-                            }
-                        }
-                    }
-                    onGoToAlbum?.let {
-                        add(
-                            action(
-                                MetrolistIcons.Outlined.Album,
-                                stringResource(if (song.podcastId != null) Res.string.view_podcast else Res.string.view_album),
-                                onDismiss,
-                                it,
-                            ),
-                        )
-                    }
-                },
-                additionalActions,
-            ),
+        headerActions = headerActions,
+        primaryActions = primaryActions,
+        actionGroups = actionGroups,
     )
+}
 
 @Composable
 fun albumMediaMenuModel(
@@ -242,12 +279,17 @@ fun albumMediaMenuModel(
     onAddToPlaylist: (() -> Unit)? = null,
     onTogglePin: (() -> Unit)? = null,
     onDownload: (() -> Unit)? = null,
+    onBlockArtist: (() -> Unit)? = null,
     onHideFromLibrary: (() -> Unit)? = null,
     onExport: (() -> Unit)? = null,
     onGoToArtist: ((String) -> Unit)? = null,
     additionalActions: List<PlayerMenuAction> = emptyList(),
-): MediaMenuModel =
-    collectionMediaMenuModel(
+): MediaMenuModel {
+    val addToPlaylistLabel = stringResource(Res.string.add_to_playlist)
+    val exportAlbumLabel = stringResource(Res.string.export_album)
+    val viewArtistLabel = stringResource(Res.string.view_artist)
+
+    return collectionMediaMenuModel(
         title = album.title,
         subtitle = album.artists.joinToString(", ") { it.name },
         thumbnail = album.thumbnail,
@@ -270,7 +312,7 @@ fun albumMediaMenuModel(
                     onAddToPlaylist?.let {
                         action(
                             MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                            stringResource(Res.string.add_to_playlist),
+                            addToPlaylistLabel,
                             onDismiss,
                             it,
                         )
@@ -278,7 +320,7 @@ fun albumMediaMenuModel(
                 ),
                 listOfNotNull(
                     onExport?.let {
-                        action(MetrolistIcons.Outlined.Share, stringResource(Res.string.export_album), onDismiss, it)
+                        action(MetrolistIcons.Outlined.Share, exportAlbumLabel, onDismiss, it)
                     },
                 ),
                 if (onGoToArtist == null) {
@@ -288,7 +330,7 @@ fun albumMediaMenuModel(
                         artist.id?.let { artistId ->
                             action(
                                 MetrolistIcons.Outlined.Person,
-                                stringResource(Res.string.view_artist),
+                                viewArtistLabel,
                                 onDismiss,
                                 onClick = { onGoToArtist(artistId) },
                             )
@@ -298,12 +340,14 @@ fun albumMediaMenuModel(
                 additionalActions,
             ),
     )
+}
 
 @Composable
 fun artistMediaMenuModel(
     artist: ArtistItem,
     onDismiss: () -> Unit,
     isPinned: Boolean = false,
+    isBlocked: Boolean = false,
     isSubscribed: Boolean? = null,
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
@@ -311,11 +355,17 @@ fun artistMediaMenuModel(
     onPlayNext: (() -> Unit)? = null,
     onAddToQueue: (() -> Unit)? = null,
     onTogglePin: (() -> Unit)? = null,
+    onBlock: (() -> Unit)? = null,
     onToggleSubscription: (() -> Unit)? = null,
     onHideFromLibrary: (() -> Unit)? = null,
     additionalActions: List<PlayerMenuAction> = emptyList(),
-): MediaMenuModel =
-    MediaMenuModel(
+): MediaMenuModel {
+    val unblockLabel = stringResource(Res.string.unblock)
+    val blockArtistLabel = stringResource(Res.string.block_artist)
+    val unsubscribeLabel = stringResource(Res.string.unsubscribe)
+    val subscribeLabel = stringResource(Res.string.subscribe)
+
+    return MediaMenuModel(
         title = artist.title,
         subtitle = artist.subscribers,
         thumbnail = artist.thumbnail,
@@ -325,10 +375,18 @@ fun artistMediaMenuModel(
                 queueActions(onDismiss, onPlayNext, onAddToQueue),
                 listOfNotNull(
                     pinAction(isPinned, onDismiss, onTogglePin),
+                    onBlock?.let {
+                        action(
+                            if (isBlocked) MetrolistIcons.Filled.Remove else MetrolistIcons.Outlined.Block,
+                            if (isBlocked) unblockLabel else blockArtistLabel,
+                            onDismiss,
+                            it,
+                        )
+                    },
                     onToggleSubscription?.let {
                         action(
                             if (isSubscribed == true) MetrolistIcons.Outlined.NotificationsNone else MetrolistIcons.Outlined.AddAlert,
-                            stringResource(if (isSubscribed == true) Res.string.unsubscribe else Res.string.subscribe),
+                            if (isSubscribed == true) unsubscribeLabel else subscribeLabel,
                             onDismiss,
                             it,
                         )
@@ -338,6 +396,7 @@ fun artistMediaMenuModel(
                 additionalActions,
             ),
     )
+}
 
 @Composable
 fun playlistMediaMenuModel(
@@ -362,8 +421,15 @@ fun playlistMediaMenuModel(
     onRename: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     additionalActions: List<PlayerMenuAction> = emptyList(),
-): MediaMenuModel =
-    collectionMediaMenuModel(
+): MediaMenuModel {
+    val exportPlaylistLabel = stringResource(Res.string.export_playlist)
+    val selectSongsLabel = stringResource(Res.string.select_songs)
+    val renameLabel = stringResource(Res.string.rename)
+    val renameDesc = stringResource(Res.string.rename_playlist_description)
+    val deletePlaylistLabel = stringResource(Res.string.delete_playlist)
+    val removeFromLibraryLabel = stringResource(Res.string.remove_from_library)
+
+    return collectionMediaMenuModel(
         title = playlist.title,
         subtitle = playlist.author,
         thumbnail = playlist.thumbnail,
@@ -386,32 +452,30 @@ fun playlistMediaMenuModel(
             listOf(
                 listOfNotNull(
                     onExport?.let {
-                        action(MetrolistIcons.Outlined.Share, stringResource(Res.string.export_playlist), onDismiss, it)
+                        action(MetrolistIcons.Outlined.Share, exportPlaylistLabel, onDismiss, it)
                     },
                 ),
                 listOfNotNull(
                     onSelect?.let {
-                        action(MetrolistIcons.Outlined.LibraryMusic, stringResource(Res.string.select_songs), onDismiss, it)
+                        action(MetrolistIcons.Outlined.LibraryMusic, selectSongsLabel, onDismiss, it)
                     },
                     onRename?.let {
                         action(
                             MetrolistIcons.Outlined.Edit,
-                            stringResource(Res.string.rename),
+                            renameLabel,
                             onDismiss,
                             it,
-                            stringResource(Res.string.rename_playlist_description),
+                            renameDesc,
                         )
                     },
                     onDelete?.let {
                         action(
                             MetrolistIcons.Outlined.Delete,
-                            stringResource(
-                                if (playlist.isLocal) {
-                                    Res.string.delete_playlist
-                                } else {
-                                    Res.string.remove_from_library
-                                },
-                            ),
+                            if (playlist.isLocal) {
+                                deletePlaylistLabel
+                            } else {
+                                removeFromLibraryLabel
+                            },
                             onDismiss,
                             it,
                         )
@@ -420,6 +484,7 @@ fun playlistMediaMenuModel(
                 additionalActions,
             ),
     )
+}
 
 @Composable
 fun podcastMediaMenuModel(
@@ -439,8 +504,11 @@ fun podcastMediaMenuModel(
     onDownload: (() -> Unit)? = null,
     onRemoveFromLibrary: (() -> Unit)? = null,
     additionalActions: List<PlayerMenuAction> = emptyList(),
-): MediaMenuModel =
-    collectionMediaMenuModel(
+): MediaMenuModel {
+    val removeFromSavedPodcastsLabel = stringResource(Res.string.remove_from_saved_podcasts)
+    val savePodcastLabel = stringResource(Res.string.save_podcast)
+
+    return collectionMediaMenuModel(
         title = podcast.title,
         subtitle = podcast.author,
         thumbnail = podcast.thumbnail,
@@ -461,13 +529,14 @@ fun podcastMediaMenuModel(
             onToggleSaved?.let {
                 action(
                     MetrolistIcons.Outlined.LibraryAdd,
-                    stringResource(if (isSaved == true) Res.string.remove_from_saved_podcasts else Res.string.save_podcast),
+                    if (isSaved == true) removeFromSavedPodcastsLabel else savePodcastLabel,
                     onDismiss,
                     it,
                 )
             },
         trailingGroups = listOf(additionalActions),
     )
+}
 
 @Composable
 private fun collectionMediaMenuModel(
@@ -491,39 +560,45 @@ private fun collectionMediaMenuModel(
     downloadIsPodcast: Boolean,
     extraLibraryAction: PlayerMenuAction? = null,
     trailingGroups: List<List<PlayerMenuAction>>,
-) = MediaMenuModel(
-    title = title,
-    subtitle = subtitle,
-    thumbnail = thumbnail,
-    fallbackIcon = fallbackIcon,
-    headerActions =
-        listOfNotNull(
-            onPlay?.let {
-                action(
-                    MetrolistIcons.Filled.PlayArrow,
-                    stringResource(Res.string.play),
-                    onDismiss,
-                    it,
-                    prominent = true,
-                )
-            },
-        ),
-    primaryActions =
-        listOfNotNull(
-            onShuffle?.let { action(MetrolistIcons.Outlined.Shuffle, stringResource(Res.string.shuffle), onDismiss, it) },
-            onShare?.let { action(MetrolistIcons.Outlined.Share, stringResource(Res.string.share), onDismiss, it) },
-        ),
-    actionGroups =
-        listOf(
-            queueActions(onDismiss, onPlayNext, onAddToQueue),
+): MediaMenuModel {
+    val playLabel = stringResource(Res.string.play)
+    val shuffleLabel = stringResource(Res.string.shuffle)
+    val shareLabel = stringResource(Res.string.share)
+
+    return MediaMenuModel(
+        title = title,
+        subtitle = subtitle,
+        thumbnail = thumbnail,
+        fallbackIcon = fallbackIcon,
+        headerActions =
             listOfNotNull(
-                pinAction(isPinned, onDismiss, onTogglePin),
-                extraLibraryAction,
-                hideAction(onDismiss, onHideFromLibrary, hideFromLibraryLabel),
-                downloadAction(downloadState, downloadProgress, downloadIsPodcast, onDismiss, onDownload),
+                onPlay?.let {
+                    action(
+                        MetrolistIcons.Filled.PlayArrow,
+                        playLabel,
+                        onDismiss,
+                        it,
+                        prominent = true,
+                    )
+                },
             ),
-        ) + trailingGroups,
-)
+        primaryActions =
+            listOfNotNull(
+                onShuffle?.let { action(MetrolistIcons.Outlined.Shuffle, shuffleLabel, onDismiss, it) },
+                onShare?.let { action(MetrolistIcons.Outlined.Share, shareLabel, onDismiss, it) },
+            ),
+        actionGroups =
+            listOf(
+                queueActions(onDismiss, onPlayNext, onAddToQueue),
+                listOfNotNull(
+                    pinAction(isPinned, onDismiss, onTogglePin),
+                    extraLibraryAction,
+                    hideAction(onDismiss, onHideFromLibrary, hideFromLibraryLabel),
+                    downloadAction(downloadState, downloadProgress, downloadIsPodcast, onDismiss, onDownload),
+                ),
+            ) + trailingGroups,
+    )
+}
 
 @Composable
 private fun primaryActions(
@@ -531,50 +606,66 @@ private fun primaryActions(
     onPlay: (() -> Unit)?,
     onShuffle: (() -> Unit)?,
     onShare: (() -> Unit)?,
-) = listOfNotNull(
-    onPlay?.let { action(MetrolistIcons.Rounded.PlayArrow, stringResource(Res.string.play), onDismiss, it) },
-    onShuffle?.let { action(MetrolistIcons.Outlined.Shuffle, stringResource(Res.string.shuffle), onDismiss, it) },
-    onShare?.let { action(MetrolistIcons.Outlined.Share, stringResource(Res.string.share), onDismiss, it) },
-)
+): List<PlayerMenuAction> {
+    val playLabel = stringResource(Res.string.play)
+    val shuffleLabel = stringResource(Res.string.shuffle)
+    val shareLabel = stringResource(Res.string.share)
+    return listOfNotNull(
+        onPlay?.let { action(MetrolistIcons.Rounded.PlayArrow, playLabel, onDismiss, it) },
+        onShuffle?.let { action(MetrolistIcons.Outlined.Shuffle, shuffleLabel, onDismiss, it) },
+        onShare?.let { action(MetrolistIcons.Outlined.Share, shareLabel, onDismiss, it) },
+    )
+}
 
 @Composable
 private fun queueActions(
     onDismiss: () -> Unit,
     onPlayNext: (() -> Unit)?,
     onAddToQueue: (() -> Unit)?,
-) = listOfNotNull(
-    onPlayNext?.let {
-        action(
-            MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-            stringResource(Res.string.play_next),
-            onDismiss,
-            it,
-            stringResource(Res.string.play_next_desc),
-        )
-    },
-    onAddToQueue?.let {
-        action(
-            MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-            stringResource(Res.string.add_to_queue),
-            onDismiss,
-            it,
-            stringResource(Res.string.add_to_queue_desc),
-        )
-    },
-)
+): List<PlayerMenuAction> {
+    val playNextLabel = stringResource(Res.string.play_next)
+    val playNextDesc = stringResource(Res.string.play_next_desc)
+    val addToQueueLabel = stringResource(Res.string.add_to_queue)
+    val addToQueueDesc = stringResource(Res.string.add_to_queue_desc)
+
+    return listOfNotNull(
+        onPlayNext?.let {
+            action(
+                MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                playNextLabel,
+                onDismiss,
+                it,
+                playNextDesc,
+            )
+        },
+        onAddToQueue?.let {
+            action(
+                MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                addToQueueLabel,
+                onDismiss,
+                it,
+                addToQueueDesc,
+            )
+        },
+    )
+}
 
 @Composable
 private fun pinAction(
     isPinned: Boolean,
     onDismiss: () -> Unit,
     onTogglePin: (() -> Unit)?,
-) = onTogglePin?.let {
-    action(
-        MetrolistIcons.Filled.PushPin,
-        stringResource(if (isPinned) Res.string.unpin_from_speed_dial else Res.string.pin_to_speed_dial),
-        onDismiss,
-        it,
-    )
+): PlayerMenuAction? {
+    val unpinLabel = stringResource(Res.string.unpin_from_speed_dial)
+    val pinLabel = stringResource(Res.string.pin_to_speed_dial)
+    return onTogglePin?.let {
+        action(
+            MetrolistIcons.Filled.PushPin,
+            if (isPinned) unpinLabel else pinLabel,
+            onDismiss,
+            it,
+        )
+    }
 }
 
 @Composable
@@ -582,8 +673,11 @@ private fun hideAction(
     onDismiss: () -> Unit,
     onHide: (() -> Unit)?,
     label: String? = null,
-) = onHide?.let {
-    action(MetrolistIcons.Filled.VisibilityOff, label ?: stringResource(Res.string.hide_from_library), onDismiss, it)
+): PlayerMenuAction? {
+    val hideLabel = stringResource(Res.string.hide_from_library)
+    return onHide?.let {
+        action(MetrolistIcons.Filled.VisibilityOff, label ?: hideLabel, onDismiss, it)
+    }
 }
 
 @Composable
@@ -593,23 +687,30 @@ private fun downloadAction(
     isPodcast: Boolean,
     onDismiss: () -> Unit,
     onDownload: (() -> Unit)?,
-): PlayerMenuAction? =
-    onDownload?.let {
+): PlayerMenuAction? {
+    val downloadActionLabel = stringResource(Res.string.action_download)
+    val downloadDescLabel = stringResource(Res.string.download_desc)
+    val downloadingPercentLabel = stringResource(Res.string.downloading_percent, progress.coerceIn(0, 100))
+    val removeDownloadLabel = stringResource(Res.string.remove_download)
+    val deleteEpisodesLabel = stringResource(Res.string.delete_downloaded_episodes)
+    val deleteAudioLabel = stringResource(Res.string.delete_downloaded_audio)
+
+    return onDownload?.let {
         when (state) {
             MediaDownloadState.NOT_DOWNLOADED -> {
                 action(
                     MetrolistIcons.Outlined.Download,
-                    stringResource(Res.string.action_download),
+                    downloadActionLabel,
                     onDismiss,
                     it,
-                    stringResource(Res.string.download_desc),
+                    downloadDescLabel,
                 )
             }
 
             MediaDownloadState.DOWNLOADING -> {
                 PlayerMenuAction(
                     MetrolistIcons.Outlined.Download,
-                    stringResource(Res.string.downloading_percent, progress.coerceIn(0, 100)),
+                    downloadingPercentLabel,
                     enabled = false,
                 ) {}
             }
@@ -617,14 +718,15 @@ private fun downloadAction(
             MediaDownloadState.DOWNLOADED -> {
                 action(
                     MetrolistIcons.Outlined.OfflinePin,
-                    stringResource(Res.string.remove_download),
+                    removeDownloadLabel,
                     onDismiss,
                     it,
-                    stringResource(if (isPodcast) Res.string.delete_downloaded_episodes else Res.string.delete_downloaded_audio),
+                    if (isPodcast) deleteEpisodesLabel else deleteAudioLabel,
                 )
             }
         }
     }
+}
 
 private fun action(
     icon: ImageVector,

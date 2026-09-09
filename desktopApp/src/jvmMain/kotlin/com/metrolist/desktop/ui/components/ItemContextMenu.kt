@@ -141,6 +141,8 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.editSongMetadata
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -242,6 +244,9 @@ fun SongContextMenu(
                     DownloadManager.download(song)
                 }
             },
+            onBlockArtist = song.artists.firstOrNull { it.id != null }?.let { artist ->
+                { PlayerState.blockArtist(artist) }
+            },
             onHideFromLibrary = onHideFromLibrary,
             onMoveUp = onMoveUp,
             onMoveDown = onMoveDown,
@@ -317,11 +322,13 @@ fun ArtistContextMenu(
 ) {
     val playback = LocalPlaybackController.current
     val isPinned = artist.id in HomeState.uiState.speedDialPinnedIds
+    val isBlocked = BlockedContent.isArtistBlocked(artist.id)
     val model =
         artistMediaMenuModel(
             artist = artist,
             onDismiss = onDismiss,
             isPinned = isPinned,
+            isBlocked = isBlocked,
             isSubscribed = isSubscribed,
             onPlay = { withMediaSongs(artist, emptyList()) { loaded -> playback.play(loaded.first(), loaded) } },
             onShuffle = {
@@ -335,6 +342,13 @@ fun ArtistContextMenu(
             onAddToQueue = { withMediaSongs(artist, emptyList(), playback::addToQueue) },
             onTogglePin = {
                 if (isPinned) HomeState.unpinSpeedDialItem(artist.id) else HomeState.pinSpeedDialItem(artist)
+            },
+            onBlock = {
+                if (isBlocked) {
+                    BlockedContent.unblockArtist(artist.id)
+                } else {
+                    PlayerState.blockArtist(ArtistTiny(artist.id, artist.title, artist.thumbnail))
+                }
             },
             onToggleSubscription = onToggleSubscription,
             onHideFromLibrary = onHideFromLibrary,

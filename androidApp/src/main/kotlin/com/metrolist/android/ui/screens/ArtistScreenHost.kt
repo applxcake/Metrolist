@@ -78,7 +78,7 @@ fun ArtistScreenHost(
             val showYouTubeImage = !useAppleMusicImage || (uiState.isAppleMusicImageLookupComplete && appleMusicImage == null)
             artist.copy(
                 banner = appleMusicImage ?: artist.banner.takeIf { showYouTubeImage },
-                thumbnail = artist.thumbnail.takeIf { showYouTubeImage },
+                thumbnail = appleMusicImage ?: artist.thumbnail.takeIf { showYouTubeImage },
                 monthlyListeners = artist.monthlyListeners?.takeIf(String::isNotBlank) ?: uiState.lastFmListeners,
             )
         }
