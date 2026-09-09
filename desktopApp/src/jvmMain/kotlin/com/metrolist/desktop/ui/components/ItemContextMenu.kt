@@ -133,6 +133,7 @@ import com.metrolist.shared.generated.resources.view_podcast
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
@@ -141,7 +142,6 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.editSongMetadata
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.toSongItem
-import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.PlayerMenuAction
@@ -244,9 +244,10 @@ fun SongContextMenu(
                     DownloadManager.download(song)
                 }
             },
-            onBlockArtist = song.artists.firstOrNull { it.id != null }?.let { artist ->
-                { PlayerState.blockArtist(artist) }
-            },
+            onBlockArtist =
+                song.artists.firstOrNull { it.id != null }?.let { artist ->
+                    { PlayerState.blockArtist(artist) }
+                },
             onHideFromLibrary = onHideFromLibrary,
             onMoveUp = onMoveUp,
             onMoveDown = onMoveDown,

@@ -41,7 +41,12 @@ fun ArtistMenu(
                     Toast.makeText(context, R.string.unblock, Toast.LENGTH_SHORT).show()
                 } else {
                     BlockedContent.blockArtist(id = artist.id, name = artist.title, thumbnail = artist.thumbnail)
-                    Toast.makeText(context, context.resources.getQuantityString(R.plurals.blocked_artists_count, 1, 1), Toast.LENGTH_SHORT).show()
+                    Toast
+                        .makeText(
+                            context,
+                            context.resources.getQuantityString(R.plurals.blocked_artists_count, 1, 1),
+                            Toast.LENGTH_SHORT,
+                        ).show()
                 }
             },
             onHideFromLibrary = onHideFromLibrary,
