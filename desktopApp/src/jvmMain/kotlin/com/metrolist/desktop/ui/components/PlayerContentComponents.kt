@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.AppState
+import com.metrolist.desktop.state.ListenTogetherState
 import com.metrolist.desktop.state.LyricsState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
@@ -106,6 +107,7 @@ fun PlayerCoreContent(
 ) {
     val playerMenu = rememberCursorContextMenuState()
     val castState by PlayerState.castManager.state.collectAsState()
+    val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     var showCastDialog by remember { mutableStateOf(false) }
     var showDetailsDialog by remember { mutableStateOf(false) }
     var showSleepDialog by remember { mutableStateOf(false) }
@@ -230,28 +232,30 @@ fun PlayerCoreContent(
 
             PlayerProgressSection()
 
-            Spacer(Modifier.height(20.dp))
+            if (!isListenTogetherGuest) {
+                Spacer(Modifier.height(20.dp))
 
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                PlayerPrimaryControls(
-                    isPlaying = isPlaying,
-                    playText = stringResource(Res.string.play),
-                    pauseText = stringResource(Res.string.pause),
-                    onSkipPrevious = { PlayerState.skipPrevious() },
-                    onTogglePlay = { PlayerState.togglePlay() },
-                    onSkipNext = { PlayerState.skipNext() },
-                    buttonHeight = 68.dp,
-                    showLabels = true,
-                    sideButtonContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    sideButtonContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    centerButtonContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    centerButtonContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    useRoundedRect = Settings.shared.useRoundedRectPlayButton,
-                    modifier = Modifier.widthIn(max = 300.dp),
-                )
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PlayerPrimaryControls(
+                        isPlaying = isPlaying,
+                        playText = stringResource(Res.string.play),
+                        pauseText = stringResource(Res.string.pause),
+                        onSkipPrevious = { PlayerState.skipPrevious() },
+                        onTogglePlay = { PlayerState.togglePlay() },
+                        onSkipNext = { PlayerState.skipNext() },
+                        buttonHeight = 68.dp,
+                        showLabels = true,
+                        sideButtonContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        sideButtonContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        centerButtonContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        centerButtonContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        useRoundedRect = Settings.shared.useRoundedRectPlayButton,
+                        modifier = Modifier.widthIn(max = 300.dp),
+                    )
+                }
             }
 
             Spacer(Modifier.height(20.dp))
@@ -293,7 +297,12 @@ fun PlayerCoreContent(
                         PlayerState.isSubtitleActive = !PlayerState.isSubtitleActive
                     },
                     isSubtitleActive = PlayerState.isSubtitleActive,
-                    onCastClick = { showCastDialog = true },
+                    onCastClick =
+                        if (!isListenTogetherGuest) {
+                            { showCastDialog = true }
+                        } else {
+                            null
+                        },
                     isCasting = castState.isConnected,
                     onFullscreenClick = { toggleWindowFullscreen() },
                     isFullscreen = PlayerState.isFullscreen,
@@ -366,6 +375,7 @@ fun PlayerProgressSection() {
     val duration by PlayerState.playbackDuration.collectAsState()
     val isPlaying = PlayerState.isPlaying
     val currentSongId = PlayerState.currentTrack?.id
+    val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     val playbackPositionDescription = stringResource(Res.string.cd_playback_position)
 
     val smoothPosition = rememberSmoothLyricsPosition(position, isPlaying, currentSongId)
@@ -434,6 +444,7 @@ fun PlayerProgressSection() {
             isPlaying = isPlaying,
             color = MaterialTheme.colorScheme.primary,
             bufferedValue = bufferedProgress,
+            enabled = !isListenTogetherGuest,
             modifier =
                 Modifier
                     .weight(1f)

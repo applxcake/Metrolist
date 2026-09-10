@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.ArtistState
+import com.metrolist.desktop.state.ListenTogetherState
 import com.metrolist.desktop.state.LyricsState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
@@ -504,6 +505,7 @@ private fun FullscreenVideoControls(
     var dragProgress by remember { mutableStateOf(0f) }
     val playerMenu = rememberCursorContextMenuState()
     val swapControls = PlayerState.swapPlayerControls
+    val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
 
     // Lampcord-style bottom gradient: fades from transparent over the video into a solid black control bar.
     BoxWithConstraints(
@@ -561,6 +563,7 @@ private fun FullscreenVideoControls(
                     isPlaying = PlayerState.isPlaying,
                     color = colorScheme.primary,
                     bufferedValue = PlayerState.bufferedProgress,
+                    enabled = !isListenTogetherGuest,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
@@ -698,27 +701,29 @@ private fun FullscreenVideoControls(
                         modifier = sectionModifier,
                         contentAlignment = if (swapControls) Alignment.CenterStart else Alignment.Center,
                     ) {
-                        PlayerPrimaryControls(
-                            isPlaying = PlayerState.isPlaying,
-                            playText = stringResource(Res.string.play),
-                            pauseText = stringResource(Res.string.pause),
-                            onSkipPrevious = {
-                                onUserInteract()
-                                PlayerState.skipPrevious()
-                            },
-                            onTogglePlay = {
-                                onUserInteract()
-                                PlayerState.togglePlay()
-                            },
-                            onSkipNext = {
-                                onUserInteract()
-                                PlayerState.skipNext()
-                            },
-                            modifier = Modifier.widthIn(max = if (showPlayPauseLabel) 280.dp else 200.dp),
-                            buttonHeight = 52.dp,
-                            showLabels = showPlayPauseLabel,
-                            useRoundedRect = Settings.shared.useRoundedRectPlayButton,
-                        )
+                        if (!isListenTogetherGuest) {
+                            PlayerPrimaryControls(
+                                isPlaying = PlayerState.isPlaying,
+                                playText = stringResource(Res.string.play),
+                                pauseText = stringResource(Res.string.pause),
+                                onSkipPrevious = {
+                                    onUserInteract()
+                                    PlayerState.skipPrevious()
+                                },
+                                onTogglePlay = {
+                                    onUserInteract()
+                                    PlayerState.togglePlay()
+                                },
+                                onSkipNext = {
+                                    onUserInteract()
+                                    PlayerState.skipNext()
+                                },
+                                modifier = Modifier.widthIn(max = if (showPlayPauseLabel) 280.dp else 200.dp),
+                                buttonHeight = 52.dp,
+                                showLabels = showPlayPauseLabel,
+                                useRoundedRect = Settings.shared.useRoundedRectPlayButton,
+                            )
+                        }
                     }
                 }
 
@@ -763,15 +768,25 @@ private fun FullscreenVideoControls(
                             toggleWindowFullscreen()
                         },
                         isFullscreen = PlayerState.isFullscreen,
-                        onShuffleClick = {
-                            onUserInteract()
-                            PlayerState.toggleShuffle()
-                        },
+                        onShuffleClick =
+                            if (!isListenTogetherGuest) {
+                                {
+                                    onUserInteract()
+                                    PlayerState.toggleShuffle()
+                                }
+                            } else {
+                                null
+                            },
                         isShuffled = PlayerState.shuffleEnabled,
-                        onRepeatClick = {
-                            onUserInteract()
-                            PlayerState.repeatMode = RepeatMode.entries[(PlayerState.repeatMode.ordinal + 1) % 3]
-                        },
+                        onRepeatClick =
+                            if (!isListenTogetherGuest) {
+                                {
+                                    onUserInteract()
+                                    PlayerState.repeatMode = RepeatMode.entries[(PlayerState.repeatMode.ordinal + 1) % 3]
+                                }
+                            } else {
+                                null
+                            },
                         repeatMode = PlayerState.repeatMode,
                         onSleepTimerClick = null,
                         isSleepTimerActive = false,

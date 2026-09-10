@@ -5,6 +5,9 @@
 
 package com.metrolist.desktop.state
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import com.metrolist.desktop.listentogether.DesktopListenTogetherPlayback
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.XdgUtils
@@ -26,6 +29,7 @@ import com.metrolist.shared.listentogether.ListenTogetherLogLevel
 import com.metrolist.shared.listentogether.ListenTogetherLogger
 import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.listentogether.ListenTogetherPresentationText
+import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.listentogether.ListenTogetherText
 import com.metrolist.shared.listentogether.ListenTogetherTrackResolver
 import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
@@ -108,6 +112,13 @@ object ListenTogetherState {
         )
 
     fun initialize() = Unit
+
+    @Composable
+    fun isListenTogetherGuest(): Boolean {
+        val isInRoom by listenTogetherManager.isInRoom.collectAsState()
+        val role by listenTogetherManager.role.collectAsState()
+        return isInRoom && role == ListenTogetherRoomRole.GUEST
+    }
 
     fun close() {
         listenTogetherManager.close()

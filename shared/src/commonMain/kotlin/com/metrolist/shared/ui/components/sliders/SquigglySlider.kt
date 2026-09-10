@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
@@ -81,6 +82,9 @@ fun SquigglySlider(
     var isDragging by remember { mutableStateOf(false) }
     var dragPosition by remember { mutableFloatStateOf(value) }
 
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    val currentOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
+
     val duration = if (hasValidRange) valueRange.endInclusive - valueRange.start else 0f
     val safeValue =
         if (hasValidRange && value.isFinite()) {
@@ -106,8 +110,8 @@ fun SquigglySlider(
         finished: Boolean = false,
     ) {
         if (!effectiveEnabled) return
-        onValueChange(newValue.coerceIn(valueRange.start, valueRange.endInclusive))
-        if (finished) onValueChangeFinished?.invoke()
+        currentOnValueChange(newValue.coerceIn(valueRange.start, valueRange.endInclusive))
+        if (finished) currentOnValueChangeFinished?.invoke()
     }
 
     // Animation state
@@ -198,20 +202,20 @@ fun SquigglySlider(
                 .then(
                     if (effectiveEnabled) {
                         Modifier
-                            .pointerInput(valueRange, layoutDirection, onValueChange, onValueChangeFinished) {
+                            .pointerInput(valueRange, layoutDirection) {
                                 detectTapGestures { offset ->
                                     updateValue(valueForX(offset.x, size.width), finished = true)
                                 }
-                            }.pointerInput(valueRange, layoutDirection, onValueChange, onValueChangeFinished) {
+                            }.pointerInput(valueRange, layoutDirection) {
                                 detectDragGestures(
                                     onDragStart = { offset ->
                                         isDragging = true
                                         dragPosition = valueForX(offset.x, size.width)
-                                        onValueChange(dragPosition)
+                                        currentOnValueChange(dragPosition)
                                     },
                                     onDragEnd = {
                                         isDragging = false
-                                        onValueChangeFinished?.invoke()
+                                        currentOnValueChangeFinished?.invoke()
                                     },
                                     onDragCancel = {
                                         isDragging = false
@@ -219,7 +223,7 @@ fun SquigglySlider(
                                     onDrag = { change, _ ->
                                         change.consume()
                                         dragPosition = valueForX(change.position.x, size.width)
-                                        onValueChange(dragPosition)
+                                        currentOnValueChange(dragPosition)
                                     },
                                 )
                             }

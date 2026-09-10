@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +33,7 @@ fun LinearSlider(
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     onValueChangeFinished: (() -> Unit)? = null,
+    enabled: Boolean = true,
     background: Color = Color.White.copy(alpha = 0.13f),
     color: Color = Color.White,
     bufferedFraction: Float = 0f,
@@ -39,6 +41,8 @@ fun LinearSlider(
     trackHeight: Dp = 12.dp,
 ) {
     var isDragging by remember { mutableStateOf(false) }
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    val currentOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
 
     Box(
         modifier =
@@ -52,24 +56,31 @@ fun LinearSlider(
                 Modifier
                     .fillMaxWidth()
                     .height(trackHeight)
-                    .pointerInput(Unit) {
-                        detectTapGestures { offset ->
-                            onValueChange((offset.x / size.width).coerceIn(0f, 1f))
-                            onValueChangeFinished?.invoke()
-                        }
-                    }.pointerInput(Unit) {
-                        detectDragGestures(
-                            onDragStart = { isDragging = true },
-                            onDragEnd = {
-                                isDragging = false
-                                onValueChangeFinished?.invoke()
-                            },
-                            onDragCancel = { isDragging = false },
-                            onDrag = { change, _ ->
-                                onValueChange((change.position.x / size.width).coerceIn(0f, 1f))
-                            },
-                        )
-                    },
+                    .then(
+                        if (enabled) {
+                            Modifier
+                                .pointerInput(Unit) {
+                                    detectTapGestures { offset ->
+                                        currentOnValueChange((offset.x / size.width).coerceIn(0f, 1f))
+                                        currentOnValueChangeFinished?.invoke()
+                                    }
+                                }.pointerInput(Unit) {
+                                    detectDragGestures(
+                                        onDragStart = { isDragging = true },
+                                        onDragEnd = {
+                                            isDragging = false
+                                            currentOnValueChangeFinished?.invoke()
+                                        },
+                                        onDragCancel = { isDragging = false },
+                                        onDrag = { change, _ ->
+                                            currentOnValueChange((change.position.x / size.width).coerceIn(0f, 1f))
+                                        },
+                                    )
+                                }
+                        } else {
+                            Modifier
+                        },
+                    ),
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val barHeight = size.height
@@ -98,7 +109,7 @@ fun LinearSlider(
                 val pWidth = (barWidth * value.coerceIn(0f, 1f)).coerceAtLeast(if (value > 0.001f) barHeight else 0f)
                 if (pWidth > 0f) {
                     drawRoundRect(
-                        color = color,
+                        color = if (enabled) color else color.copy(alpha = 0.38f),
                         size = Size(pWidth, barHeight),
                         cornerRadius = radius,
                     )

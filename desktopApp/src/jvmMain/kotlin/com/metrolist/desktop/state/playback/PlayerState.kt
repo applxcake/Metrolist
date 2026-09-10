@@ -1931,6 +1931,7 @@ object PlayerState {
     var miniplayerFocusMode by Settings.shared::miniplayerFocusMode
 
     fun toggleShuffle() {
+        if (isListenTogetherGuest()) return
         invalidatePersistedRestore()
         shuffleEnabled = !shuffleEnabled
         queue.toggleShuffle()
@@ -1938,6 +1939,7 @@ object PlayerState {
     }
 
     fun cycleRepeatMode() {
+        if (isListenTogetherGuest()) return
         invalidatePersistedRestore()
         repeatMode =
             when (repeatMode) {

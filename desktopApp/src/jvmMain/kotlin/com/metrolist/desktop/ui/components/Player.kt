@@ -107,6 +107,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.constants.BottomPlayerHeight
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.ArtistState
+import com.metrolist.desktop.state.ListenTogetherState
 import com.metrolist.desktop.state.LyricsState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
@@ -281,6 +282,7 @@ fun LyricsDrawer(
 fun QueueContent(colorScheme: ColorScheme) {
     val queueItems by PlayerState.queue.items.collectAsState()
     val currentIndex by PlayerState.queue.currentIndex.collectAsState()
+    val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     val upNext =
         if (currentIndex >= 0 && currentIndex < queueItems.size) queueItems.drop(currentIndex + 1) else emptyList()
     var pendingRemoval by remember { mutableStateOf<QueueRemoval?>(null) }
@@ -352,9 +354,14 @@ fun QueueContent(colorScheme: ColorScheme) {
                     index = index + 1,
                     isActive = false,
                     onClick = { PlayerState.playTrack(song, queueItems) },
-                    onRemove = {
-                        pendingRemoval = PlayerState.removeQueueItems(setOf(currentIndex + index + 1))
-                    },
+                    onRemove =
+                        if (!isListenTogetherGuest) {
+                            {
+                                pendingRemoval = PlayerState.removeQueueItems(setOf(currentIndex + index + 1))
+                            }
+                        } else {
+                            null
+                        },
                 )
             }
 
@@ -735,6 +742,7 @@ fun PlayerSlider(
     modifier: Modifier = Modifier,
     isFocused: Boolean = false,
     bufferedValue: Float = 0f,
+    enabled: Boolean = true,
 ) {
     val trackThickness =
         Settings.shared.sliderTrackThicknessDp
@@ -755,6 +763,7 @@ fun PlayerSlider(
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 isPlaying = isPlaying,
+                enabled = enabled,
                 colors = sliderColors,
                 strokeWidth = trackThickness,
                 wavelength = 48.dp, // Further increased wavelength to reduce frequency
@@ -769,6 +778,7 @@ fun PlayerSlider(
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 isPlaying = isPlaying,
+                enabled = enabled,
                 colors = sliderColors,
                 strokeWidth = trackThickness,
                 bufferedFraction = bufferedValue,
@@ -783,6 +793,7 @@ fun PlayerSlider(
                 value = value,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
+                enabled = enabled,
                 color = color,
                 bufferedFraction = bufferedValue,
                 trackHeight = trackThickness,
@@ -795,6 +806,7 @@ fun PlayerSlider(
                 value = value,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
+                enabled = enabled,
                 colors =
                     SliderDefaults.colors(
                         activeTrackColor = color,
@@ -831,6 +843,7 @@ fun StandardBottomPlayer(
     val castState by PlayerState.castManager.state.collectAsState()
     val isPlaying = PlayerState.isPlaying
     val currentSongId = PlayerState.currentTrack?.id
+    val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
 
     val smoothPosition = rememberSmoothLyricsPosition(playerPosition, isPlaying, currentSongId)
     val progress = if (playerDuration > 0L) smoothPosition.toFloat() / playerDuration.toFloat() else 0f
@@ -913,6 +926,7 @@ fun StandardBottomPlayer(
                     modifier = Modifier.weight(1f),
                     isFocused = false,
                     bufferedValue = bufferedProgress,
+                    enabled = !isListenTogetherGuest,
                 )
                 Text(
                     text = formatTime(playerDuration),
@@ -1076,24 +1090,26 @@ fun StandardBottomPlayer(
                             iconSize = 18.dp,
                         )
 
-                        Spacer(Modifier.width(8.dp))
+                        if (!isListenTogetherGuest) {
+                            Spacer(Modifier.width(8.dp))
 
-                        // Play/Pause button
-                        Surface(
-                            shape = CircleShape,
-                            color = colorScheme.primaryContainer,
-                            modifier = Modifier.size(36.dp),
-                        ) {
-                            IconButton(
-                                onClick = { PlayerState.togglePlay() },
-                                modifier = Modifier.fillMaxSize(),
+                            // Play/Pause button
+                            Surface(
+                                shape = CircleShape,
+                                color = colorScheme.primaryContainer,
+                                modifier = Modifier.size(36.dp),
                             ) {
-                                Icon(
-                                    if (PlayerState.isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                                    contentDescription = stringResource(Res.string.play_pause),
-                                    tint = colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(20.dp),
-                                )
+                                IconButton(
+                                    onClick = { PlayerState.togglePlay() },
+                                    modifier = Modifier.fillMaxSize(),
+                                ) {
+                                    Icon(
+                                        if (PlayerState.isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                                        contentDescription = stringResource(Res.string.play_pause),
+                                        tint = colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
                             }
                         }
 
@@ -1339,25 +1355,27 @@ fun StandardBottomPlayer(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = if (swapControls) Arrangement.Start else Arrangement.Center,
                         ) {
-                            PlayerPrimaryControls(
-                                isPlaying = PlayerState.isPlaying,
-                                playText = stringResource(Res.string.play),
-                                pauseText = stringResource(Res.string.pause),
-                                onSkipPrevious = { PlayerState.skipPrevious() },
-                                onTogglePlay = { PlayerState.togglePlay() },
-                                onSkipNext = { PlayerState.skipNext() },
-                                modifier =
-                                    Modifier.widthIn(
-                                        max =
-                                            when {
-                                                isMedium -> 220.dp
-                                                else -> 280.dp
-                                            },
-                                    ),
-                                buttonHeight = controlsButtonHeight,
-                                showLabels = showPlayPauseLabel,
-                                useRoundedRect = Settings.shared.useRoundedRectPlayButton,
-                            )
+                            if (!isListenTogetherGuest) {
+                                PlayerPrimaryControls(
+                                    isPlaying = PlayerState.isPlaying,
+                                    playText = stringResource(Res.string.play),
+                                    pauseText = stringResource(Res.string.pause),
+                                    onSkipPrevious = { PlayerState.skipPrevious() },
+                                    onTogglePlay = { PlayerState.togglePlay() },
+                                    onSkipNext = { PlayerState.skipNext() },
+                                    modifier =
+                                        Modifier.widthIn(
+                                            max =
+                                                when {
+                                                    isMedium -> 220.dp
+                                                    else -> 280.dp
+                                                },
+                                        ),
+                                    buttonHeight = controlsButtonHeight,
+                                    showLabels = showPlayPauseLabel,
+                                    useRoundedRect = Settings.shared.useRoundedRectPlayButton,
+                                )
+                            }
                         }
                     }
 
@@ -1408,11 +1426,21 @@ fun StandardBottomPlayer(
                             showMiniplayer = PlayerState.showMiniplayer,
                             onFullscreenClick = toggleWindowFullscreen,
                             isFullscreen = PlayerState.isFullscreen,
-                            onShuffleClick = { PlayerState.toggleShuffle() },
+                            onShuffleClick =
+                                if (!isListenTogetherGuest) {
+                                    { PlayerState.toggleShuffle() }
+                                } else {
+                                    null
+                                },
                             isShuffled = PlayerState.shuffleEnabled,
-                            onRepeatClick = {
-                                PlayerState.repeatMode = RepeatMode.entries[(PlayerState.repeatMode.ordinal + 1) % 3]
-                            },
+                            onRepeatClick =
+                                if (!isListenTogetherGuest) {
+                                    {
+                                        PlayerState.repeatMode = RepeatMode.entries[(PlayerState.repeatMode.ordinal + 1) % 3]
+                                    }
+                                } else {
+                                    null
+                                },
                             repeatMode = PlayerState.repeatMode,
                             onVideoClick =
                                 if (shouldShowVideoButton()) {
@@ -1421,7 +1449,12 @@ fun StandardBottomPlayer(
                                     null
                                 },
                             isVideoActive = UiState.showVideoViewer,
-                            onCastClick = { showCastDialog = true },
+                            onCastClick =
+                                if (!isListenTogetherGuest) {
+                                    { showCastDialog = true }
+                                } else {
+                                    null
+                                },
                             isCasting = castState.isConnected,
                         )
                     }

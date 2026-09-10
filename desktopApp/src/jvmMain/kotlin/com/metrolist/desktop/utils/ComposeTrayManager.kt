@@ -11,6 +11,7 @@ import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 import com.kdroid.composetray.tray.api.Tray
+import com.metrolist.desktop.state.ListenTogetherState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.generated.resources.Res
@@ -152,6 +153,7 @@ object ComposeTrayManager {
         if (!trayEnabled.value) return
         val isPlaying = PlayerState.isPlaying
         val currentTrack = PlayerState.currentTrack
+        val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
 
         // File icons bypass ComposeNativeTray's renderer, which is incompatible with the current Skia ABI.
         val isMac = remember { System.getProperty("os.name").contains("Mac", ignoreCase = true) }
@@ -207,23 +209,25 @@ object ComposeTrayManager {
                 }
 
                 // Playback controls
-                Item(
-                    label = if (isPlaying) strPause else strPlay,
-                ) {
-                    PlayerState.togglePlay()
-                }
-
-                if (currentTrack != null) {
-                    Item(label = strNextTrack) {
-                        PlayerState.skipNext()
+                if (!isListenTogetherGuest) {
+                    Item(
+                        label = if (isPlaying) strPause else strPlay,
+                    ) {
+                        PlayerState.togglePlay()
                     }
 
-                    Item(label = strPreviousTrack) {
-                        PlayerState.skipPrevious()
-                    }
-                }
+                    if (currentTrack != null) {
+                        Item(label = strNextTrack) {
+                            PlayerState.skipNext()
+                        }
 
-                Divider()
+                        Item(label = strPreviousTrack) {
+                            PlayerState.skipPrevious()
+                        }
+                    }
+
+                    Divider()
+                }
 
                 // Window controls
                 Item(

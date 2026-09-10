@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.state.ListenTogetherState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.generated.resources.Res
@@ -79,6 +80,7 @@ internal fun DesktopQueueContent(
 ) {
     val queueItems by PlayerState.queue.items.collectAsState()
     val currentIndex by PlayerState.queue.currentIndex.collectAsState()
+    val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     val upNext =
         if (currentIndex >= 0 && currentIndex < queueItems.size) queueItems.drop(currentIndex + 1) else emptyList()
     var pendingRemoval by remember { mutableStateOf<QueueRemoval?>(null) }
@@ -223,9 +225,14 @@ internal fun DesktopQueueContent(
                                 onClick = {
                                     PlayerState.playTrack(song, queueItems)
                                 },
-                                onRemove = {
-                                    pendingRemoval = PlayerState.removeQueueItems(setOf(currentIndex + index + 1))
-                                },
+                                onRemove =
+                                    if (!isListenTogetherGuest) {
+                                        {
+                                            pendingRemoval = PlayerState.removeQueueItems(setOf(currentIndex + index + 1))
+                                        }
+                                    } else {
+                                        null
+                                    },
                             )
                         }
 
@@ -288,71 +295,73 @@ internal fun DesktopQueueContent(
                 }
             }
 
-            // Mobile-style floating bottom toolbar with Sleep Timer, Shuffle, and Repeat (perfectly centered)
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(32.dp),
-                    color = bottomToolbarBg,
-                    tonalElevation = 4.dp,
-                    shadowElevation = 6.dp,
+            if (!isListenTogetherGuest) {
+                // Mobile-style floating bottom toolbar with Sleep Timer, Shuffle, and Repeat (perfectly centered)
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 16.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    Surface(
+                        shape = RoundedCornerShape(32.dp),
+                        color = bottomToolbarBg,
+                        tonalElevation = 4.dp,
+                        shadowElevation = 6.dp,
                     ) {
-                        IconButton(
-                            onClick = { showSleepDialog = true },
-                            modifier = Modifier.size(44.dp),
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Icon(
-                                MetrolistIcons.Outlined.Bedtime,
-                                contentDescription = stringResource(Res.string.sleep_timer),
-                                tint = colorScheme.onSurface,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                        IconButton(
-                            onClick = { PlayerState.toggleShuffle() },
-                            modifier = Modifier.size(44.dp),
-                        ) {
-                            Icon(
-                                MetrolistIcons.Outlined.Shuffle,
-                                contentDescription = stringResource(Res.string.shuffle),
-                                tint = if (PlayerState.shuffleEnabled) colorScheme.primary else colorScheme.onSurface,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                PlayerState.repeatMode =
-                                    when (PlayerState.repeatMode) {
-                                        RepeatMode.OFF -> RepeatMode.ALL
-                                        RepeatMode.ALL -> RepeatMode.ONE
-                                        RepeatMode.ONE -> RepeatMode.OFF
+                            IconButton(
+                                onClick = { showSleepDialog = true },
+                                modifier = Modifier.size(44.dp),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.Outlined.Bedtime,
+                                    contentDescription = stringResource(Res.string.sleep_timer),
+                                    tint = colorScheme.onSurface,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                            IconButton(
+                                onClick = { PlayerState.toggleShuffle() },
+                                modifier = Modifier.size(44.dp),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.Outlined.Shuffle,
+                                    contentDescription = stringResource(Res.string.shuffle),
+                                    tint = if (PlayerState.shuffleEnabled) colorScheme.primary else colorScheme.onSurface,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    PlayerState.repeatMode =
+                                        when (PlayerState.repeatMode) {
+                                            RepeatMode.OFF -> RepeatMode.ALL
+                                            RepeatMode.ALL -> RepeatMode.ONE
+                                            RepeatMode.ONE -> RepeatMode.OFF
+                                        }
+                                },
+                                modifier = Modifier.size(44.dp),
+                            ) {
+                                val repeatIcon =
+                                    if (PlayerState.repeatMode == RepeatMode.ONE) {
+                                        MetrolistIcons.Outlined.RepeatOne
+                                    } else {
+                                        MetrolistIcons.Outlined.Repeat
                                     }
-                            },
-                            modifier = Modifier.size(44.dp),
-                        ) {
-                            val repeatIcon =
-                                if (PlayerState.repeatMode == RepeatMode.ONE) {
-                                    MetrolistIcons.Outlined.RepeatOne
-                                } else {
-                                    MetrolistIcons.Outlined.Repeat
-                                }
-                            Icon(
-                                repeatIcon,
-                                contentDescription = stringResource(Res.string.repeat),
-                                tint = if (PlayerState.repeatMode != RepeatMode.OFF) colorScheme.primary else colorScheme.onSurface,
-                                modifier = Modifier.size(22.dp),
-                            )
+                                Icon(
+                                    repeatIcon,
+                                    contentDescription = stringResource(Res.string.repeat),
+                                    tint = if (PlayerState.repeatMode != RepeatMode.OFF) colorScheme.primary else colorScheme.onSurface,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
                         }
                     }
                 }

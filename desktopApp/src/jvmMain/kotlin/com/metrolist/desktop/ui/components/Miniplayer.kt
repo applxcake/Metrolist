@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowState
+import com.metrolist.desktop.state.ListenTogetherState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.ui.WaylandDensityProvider
@@ -139,6 +140,7 @@ private fun StandardMiniplayer(
 ) {
     val playerPosition by PlayerState.playbackPosition.collectAsState()
     val playerDuration by PlayerState.playbackDuration.collectAsState()
+    val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     var progressFocused by remember { mutableStateOf(false) }
     var isDragging by remember { mutableStateOf(false) }
     var pendingSeekTargetMs by remember { mutableStateOf<Long?>(null) }
@@ -286,9 +288,11 @@ private fun StandardMiniplayer(
                         }
                     }
 
-                    Spacer(Modifier.height(8.dp))
+                    if (!isListenTogetherGuest) {
+                        Spacer(Modifier.height(8.dp))
 
-                    PlaybackControls(colorScheme)
+                        PlaybackControls(colorScheme)
+                    }
                 }
             }
 
@@ -350,6 +354,7 @@ private fun StandardMiniplayer(
                     isPlaying = PlayerState.isPlaying,
                     color = colorScheme.primary,
                     bufferedValue = PlayerState.bufferedProgress,
+                    enabled = !isListenTogetherGuest,
                     modifier =
                         Modifier
                             .fillMaxSize()
@@ -377,6 +382,7 @@ private fun FocusModeMiniplayer(
     val playbackPositionDescription = stringResource(Res.string.cd_playback_position)
     val playerPosition by PlayerState.playbackPosition.collectAsState()
     val playerDuration by PlayerState.playbackDuration.collectAsState()
+    val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     var hasFocus by remember { mutableStateOf(false) }
@@ -517,60 +523,70 @@ private fun FocusModeMiniplayer(
                                     ),
                         )
 
-                        Spacer(Modifier.height(24.dp))
+                        if (!isListenTogetherGuest) {
+                            Spacer(Modifier.height(24.dp))
 
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        ) {
-                            IconButton(
-                                onClick = { PlayerState.skipPrevious() },
-                                modifier = Modifier.size(40.dp),
-                                colors =
-                                    IconButtonDefaults.iconButtonColors(
-                                        containerColor = colorScheme.secondaryContainer,
-                                        contentColor = colorScheme.onSecondaryContainer,
-                                    ),
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(20.dp),
                             ) {
-                                Icon(
-                                    MetrolistIcons.Rounded.SkipPrevious,
-                                    stringResource(Res.string.previous),
-                                    modifier = Modifier.size(28.dp),
-                                    tint = colorScheme.onSecondaryContainer,
-                                )
-                            }
-
-                            Surface(
-                                onClick = { PlayerState.togglePlay() },
-                                shape = CircleShape,
-                                color = Color.White.copy(alpha = 0.2f),
-                                modifier = Modifier.size(56.dp),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
+                                IconButton(
+                                    onClick = { PlayerState.skipPrevious() },
+                                    modifier = Modifier.size(40.dp),
+                                    colors =
+                                        IconButtonDefaults.iconButtonColors(
+                                            containerColor = colorScheme.secondaryContainer,
+                                            contentColor = colorScheme.onSecondaryContainer,
+                                        ),
+                                ) {
                                     Icon(
-                                        if (PlayerState.isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                                        if (PlayerState.isPlaying) stringResource(Res.string.pause) else stringResource(Res.string.play),
-                                        modifier = Modifier.size(32.dp),
-                                        tint = Color.White,
+                                        MetrolistIcons.Rounded.SkipPrevious,
+                                        stringResource(Res.string.previous),
+                                        modifier = Modifier.size(28.dp),
+                                        tint = colorScheme.onSecondaryContainer,
                                     )
                                 }
-                            }
 
-                            IconButton(
-                                onClick = { PlayerState.skipNext() },
-                                modifier = Modifier.size(40.dp),
-                                colors =
-                                    IconButtonDefaults.iconButtonColors(
-                                        containerColor = colorScheme.secondaryContainer,
-                                        contentColor = colorScheme.onSecondaryContainer,
-                                    ),
-                            ) {
-                                Icon(
-                                    MetrolistIcons.Rounded.SkipNext,
-                                    stringResource(Res.string.next),
-                                    modifier = Modifier.size(28.dp),
-                                    tint = colorScheme.onSecondaryContainer,
-                                )
+                                Surface(
+                                    onClick = { PlayerState.togglePlay() },
+                                    shape = CircleShape,
+                                    color = Color.White.copy(alpha = 0.2f),
+                                    modifier = Modifier.size(56.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        val playPauseIcon =
+                                            if (PlayerState.isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow
+                                        val playPauseDesc =
+                                            if (PlayerState.isPlaying) {
+                                                stringResource(Res.string.pause)
+                                            } else {
+                                                stringResource(Res.string.play)
+                                            }
+                                        Icon(
+                                            imageVector = playPauseIcon,
+                                            contentDescription = playPauseDesc,
+                                            modifier = Modifier.size(32.dp),
+                                            tint = Color.White,
+                                        )
+                                    }
+                                }
+
+                                IconButton(
+                                    onClick = { PlayerState.skipNext() },
+                                    modifier = Modifier.size(40.dp),
+                                    colors =
+                                        IconButtonDefaults.iconButtonColors(
+                                            containerColor = colorScheme.secondaryContainer,
+                                            contentColor = colorScheme.onSecondaryContainer,
+                                        ),
+                                ) {
+                                    Icon(
+                                        MetrolistIcons.Rounded.SkipNext,
+                                        stringResource(Res.string.next),
+                                        modifier = Modifier.size(28.dp),
+                                        tint = colorScheme.onSecondaryContainer,
+                                    )
+                                }
                             }
                         }
                     }
@@ -595,6 +611,7 @@ private fun FocusModeMiniplayer(
                         isPlaying = PlayerState.isPlaying,
                         color = colorScheme.primary,
                         bufferedValue = PlayerState.bufferedProgress,
+                        enabled = !isListenTogetherGuest,
                         modifier =
                             Modifier
                                 .align(Alignment.BottomCenter)

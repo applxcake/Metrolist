@@ -109,6 +109,7 @@ import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.AuthState
 import com.metrolist.desktop.state.BrowseState
 import com.metrolist.desktop.state.LibraryState
+import com.metrolist.desktop.state.ListenTogetherState
 import com.metrolist.desktop.state.LyricsState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
@@ -320,6 +321,7 @@ fun WindowScope.TopBarWithPlayer(
     val duration by PlayerState.playbackDuration.collectAsState()
     val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
     val swapControls = PlayerState.swapPlayerControls
+    val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     val isMacOS = OsUtil.isMac
     var showAccountPanel by remember { mutableStateOf(false) }
     val navItems: @Composable () -> Unit = {
@@ -668,10 +670,14 @@ fun WindowScope.TopBarWithPlayer(
 
                     if (swapControls) {
                         songCard()
-                        controlsRow()
+                        if (!isListenTogetherGuest) {
+                            controlsRow()
+                        }
                         actionButtons()
                     } else {
-                        controlsRow()
+                        if (!isListenTogetherGuest) {
+                            controlsRow()
+                        }
                         songCard()
                         Spacer(Modifier.width(4.dp))
                         actionButtons()
