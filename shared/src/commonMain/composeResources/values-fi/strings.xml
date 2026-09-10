@@ -166,7 +166,6 @@
     <string name="scrobble_login_failed">Kirjautuminen epäonnistui</string>
     <string name="equalizer">Taajuuskorjain</string>
     <string name="artist">Artisti</string>
-    <string name="see_all">Näytä kaikki</string>
     <string name="settings_storage_used">%1$s käytetty</string>
     <string name="liked">Tykätty</string>
     <string name="widget_music_player">Soitin</string>

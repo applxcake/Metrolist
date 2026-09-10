@@ -160,7 +160,6 @@
     <string name="scrobble_login_failed">เข้าสู่ระบบไม่สำเร็จ</string>
     <string name="equalizer">อีควอไลเซอร์</string>
     <string name="artist">ศิลปิน</string>
-    <string name="see_all">ดูทั้งหมด</string>
     <string name="settings_storage_used">ใช้ไปแล้ว %1$s</string>
     <string name="liked">ถูกใจ</string>
     <string name="widget_music_player">เครื่องเล่นเพลง</string>

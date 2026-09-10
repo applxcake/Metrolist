@@ -166,7 +166,6 @@
     <string name="scrobble_login_failed">లాగిన్ విఫలమైంది</string>
     <string name="equalizer">సమానంగా</string>
     <string name="artist">కళాకారుడు</string>
-    <string name="see_all">అన్నింటిని చూడండి</string>
     <string name="settings_storage_used">%1$s ఉపయోగించబడింది</string>
     <string name="liked">నచ్చినవి</string>
     <string name="widget_music_player">సంగీత ప్లేయర్</string>

@@ -123,7 +123,6 @@
     <string name="playlist_name">चाल सूची का नाम</string>
     <string name="scrobble_login_failed">लॉगिन असफल रहा</string>
     <string name="artist">कलाकार</string>
-    <string name="see_all">सभी देखें</string>
     <string name="liked">पसंद किए गए</string>
     <string name="widget_music_player">संगीत प्लेयर</string>
     <string name="ai_deepl_formality_default">डिफॉल्ट</string>

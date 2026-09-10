@@ -178,7 +178,6 @@
     <string name="scrobble_login_failed">Ошибка входа</string>
     <string name="equalizer">Эквалайзер</string>
     <string name="artist">Исполнитель</string>
-    <string name="see_all">Посмотреть все</string>
     <string name="settings_storage_used">%1$s использовано</string>
     <string name="liked">Понравившиеся</string>
     <string name="widget_music_player">Музыкальный плеер</string>

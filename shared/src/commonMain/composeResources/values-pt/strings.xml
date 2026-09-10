@@ -154,11 +154,6 @@
     <string name="preview">Prever</string>
     <string name="about">Sobre</string>
     <string name="app_version">Versão da Aplicação</string>
-    <string name="credits_android_developer">Desenvolvedor Android</string>
-    <string name="credits_desktop_developer">Desenvolvedor de desktop</string>
-    <string name="credits_macos_developer">Desenvolvedor macOS</string>
-    <string name="credits_windows_developer">Desenvolvedor Windows</string>
-    <string name="open_website">Abrir site</string>
     <string name="settings_content_title">Conteúdo</string>
     <string name="appearance_title">Aparência</string>
     <string name="appearance_theme">Tema</string>
@@ -177,7 +172,6 @@
     <string name="scrobble_login_failed">Autenticação falhou</string>
     <string name="equalizer">Equalizador</string>
     <string name="artist">Artista</string>
-    <string name="see_all">Ver tudo</string>
     <string name="settings_storage_used">%1$s utilizado</string>
     <string name="liked">Gosto</string>
     <string name="widget_music_player">Reprodutor de Música</string>

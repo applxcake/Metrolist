@@ -178,7 +178,6 @@
     <string name="scrobble_login_failed">Přihlášení selhalo</string>
     <string name="equalizer">Ekvalizér</string>
     <string name="artist">Umělec</string>
-    <string name="see_all">Zobrazit vše</string>
     <string name="settings_storage_used">Využito %1$s</string>
     <string name="liked">Oblíbené</string>
     <string name="widget_music_player">Hudební přehrávač</string>

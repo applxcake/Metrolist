@@ -190,7 +190,6 @@
     <string name="scrobble_login_failed">فشل تسجيل الدخول</string>
     <string name="equalizer">موازن الصوت</string>
     <string name="artist">الفنان</string>
-    <string name="see_all">عرض الكل</string>
     <string name="settings_storage_used">%1$s تم تخزينه</string>
     <string name="liked">أعجبك</string>
     <string name="widget_music_player">مشغل الموسيقى</string>

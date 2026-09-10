@@ -64,7 +64,7 @@
     <string name="volume">ਆਵਾਜ਼</string>
     <string name="file_size">ਫਾਈਲ ਆਕਾਰ</string>
     <string name="unknown">ਅਗਿਆਤ</string>
-    <string name="copied">ਕਲਿੱਪਬੋਰਡ \u2019ਤੇ ਕਾਪੀ ਕੀਤਾ ਗਿਆ</string>
+    <string name="copied">ਕਲਿੱਪਬੋਰਡ \'ਤੇ ਕਾਪੀ ਕੀਤਾ ਗਿਆ</string>
     <string name="edit_lyrics">ਬੋਲਾਂ ਨੂੰ ਸੰਪਾਦਿਤ ਕਰੋ</string>
     <string name="search_lyrics">ਬੋਲ ਖੋਜੋ</string>
     <string name="edit_song">ਗੀਤ ਸੰਪਾਦਿਤ ਕਰੋ</string>
@@ -146,7 +146,6 @@
     <string name="playlist_name">ਪਲੇਲਿਸਟ ਦਾ ਨਾਮ</string>
     <string name="equalizer">ਈਕੋਲਾਈਜ਼ਰ</string>
     <string name="artist">ਕਲਾਕਾਰ</string>
-    <string name="see_all">ਸਾਰੇ ਦੇਖੋ</string>
     <string name="settings_storage_used">%1$s ਵਰਤਿਆ ਗਿਆ</string>
     <string name="liked">ਪਸੰਦ ਕੀਤੇ</string>
     <string name="widget_music_player">ਸੰਗੀਤ ਪਲੇਅਰ</string>

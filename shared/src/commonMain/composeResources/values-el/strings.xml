@@ -166,7 +166,6 @@
     <string name="scrobble_login_failed">Η σύνδεση απέτυχε</string>
     <string name="equalizer">Ισοσταθμιστής</string>
     <string name="artist">Καλλιτέχνης</string>
-    <string name="see_all">Εμφάνιση όλων</string>
     <string name="settings_storage_used">%1$s χρησιμοποιείται</string>
     <string name="liked">Αγαπημένα</string>
     <string name="widget_music_player">Αναπαραγωγέας Μουσικής</string>

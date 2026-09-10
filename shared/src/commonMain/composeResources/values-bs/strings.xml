@@ -172,7 +172,6 @@
     <string name="scrobble_login_failed">Neuspješno upisivanje</string>
     <string name="equalizer">Ekvalizator</string>
     <string name="artist">Umjetnik</string>
-    <string name="see_all">Pogledaj sve</string>
     <string name="settings_storage_used">%1$s korišteno</string>
     <string name="liked">Sviđa mi se</string>
     <string name="widget_music_player">Muzički Plejer</string>

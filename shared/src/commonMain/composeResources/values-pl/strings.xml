@@ -178,7 +178,6 @@
     <string name="scrobble_login_failed">Błąd logowania</string>
     <string name="equalizer">Korektor</string>
     <string name="artist">Wykonawca</string>
-    <string name="see_all">Zobacz wszystkie</string>
     <string name="settings_storage_used">%1$s w użyciu</string>
     <string name="liked">Polubione</string>
     <string name="widget_music_player">Odtwarzacz</string>

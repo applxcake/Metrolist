@@ -160,7 +160,6 @@
     <string name="scrobble_login_failed">Login gagal</string>
     <string name="equalizer">Ekualiser</string>
     <string name="artist">Artis</string>
-    <string name="see_all">Lihat semua</string>
     <string name="settings_storage_used">%1$s terpakai</string>
     <string name="liked">Disukai</string>
     <string name="widget_music_player">Pemutar Musik</string>

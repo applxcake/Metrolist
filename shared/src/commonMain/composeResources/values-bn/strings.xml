@@ -166,7 +166,6 @@
     <string name="scrobble_login_failed">লগইন ব্যর্থ হয়েছে</string>
     <string name="equalizer">অডিও টিউনার</string>
     <string name="artist">আর্টিস্ট</string>
-    <string name="see_all">সব দেখুন</string>
     <string name="settings_storage_used">%1$s ব্যবহৃত</string>
     <string name="liked">লাইকড</string>
     <string name="widget_music_player">প্লেয়ার</string>

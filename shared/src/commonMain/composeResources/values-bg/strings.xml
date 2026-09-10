@@ -166,7 +166,6 @@
     <string name="scrobble_login_failed">Неуспешно влизане</string>
     <string name="equalizer">Еквалайзер</string>
     <string name="artist">Изпълнител</string>
-    <string name="see_all">Виж всички</string>
     <string name="settings_storage_used">%1$s използвани</string>
     <string name="liked">Харесвани</string>
     <string name="widget_music_player">Музикален плейър</string>

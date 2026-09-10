@@ -166,7 +166,6 @@
     <string name="scrobble_login_failed">உள்நுழைவு தோல்வியடைந்தது</string>
     <string name="equalizer">சமநிலைப்படுத்தி</string>
     <string name="artist">கலைஞர்</string>
-    <string name="see_all">அனைவரையும் காண்க</string>
     <string name="settings_storage_used">%1$s பயன்படுத்தப்படுகின்றன</string>
     <string name="liked">பிடித்திருந்தது</string>
     <string name="widget_music_player">மியூசிக் பிளேயர்</string>

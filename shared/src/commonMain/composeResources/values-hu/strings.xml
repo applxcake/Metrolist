@@ -166,7 +166,6 @@
     <string name="scrobble_login_failed">Sikertelen bejelentkezés</string>
     <string name="equalizer">Hangszínszabályzó</string>
     <string name="artist">Előadó</string>
-    <string name="see_all">Össze látható</string>
     <string name="settings_storage_used">%1$s felhasználva</string>
     <string name="liked">Kedvelt</string>
     <string name="widget_music_player">Zenelejátszó</string>

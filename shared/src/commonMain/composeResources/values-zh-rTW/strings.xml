@@ -160,7 +160,6 @@
     <string name="scrobble_login_failed">登入失敗</string>
     <string name="equalizer">等化器</string>
     <string name="artist">藝人</string>
-    <string name="see_all">查看全部</string>
     <string name="settings_storage_used">已使用 %1$s</string>
     <string name="liked">已按讚</string>
     <string name="widget_music_player">音樂播放器</string>

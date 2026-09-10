@@ -123,12 +123,12 @@
     <string name="audio_quality_low">Baixa</string>
     <string name="queue">Cua</string>
     <string name="persistent_queue">Cua persistent</string>
-    <string name="persistent_queue_desc">Recupera la última cua de reproducció quan reinicieu l\u2019aplicació</string>
+    <string name="persistent_queue_desc">Recupera la última cua de reproducció quan reinicieu l\'aplicació</string>
     <string name="auto_load_more">Carrega més cançons automàticament</string>
     <string name="skip_silence">Saltar el silenci</string>
     <string name="audio_normalization">Normalització de l’àudio</string>
     <string name="auto_skip_next_on_error">Continua automàticament amb la següent cancço si ocórre un error</string>
-    <string name="auto_skip_next_on_error_desc">Assegura\u2019t una expreiència de reproducció continua</string>
+    <string name="auto_skip_next_on_error_desc">Assegura\'t una expreiència de reproducció continua</string>
     <string name="stop_music_on_task_clear">Atura la música al netejar les tasques</string>
     <string name="storage">Emmagatzematge</string>
     <string name="image_cache">Memòria cau d’imatges</string>
@@ -172,7 +172,6 @@
     <string name="scrobble_login_failed">Inici de sessió fallit</string>
     <string name="equalizer">Equalitzador</string>
     <string name="artist">Artista</string>
-    <string name="see_all">Mostra-ho tot</string>
     <string name="settings_storage_used">%1$s utilitzat</string>
     <string name="liked">M’ha agradat</string>
     <string name="widget_music_player">Reproductor de música</string>

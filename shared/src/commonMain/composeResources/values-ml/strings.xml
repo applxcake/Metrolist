@@ -166,7 +166,6 @@
     <string name="scrobble_login_failed">Login പരാജയപ്പെട്ടു</string>
     <string name="equalizer">ഇക്വലൈസർ</string>
     <string name="artist">ആർട്ടിസ്റ്റ്</string>
-    <string name="see_all">എല്ലാം കാണിക്കുക</string>
     <string name="settings_storage_used">%1$s ഉപയോഗിച്ചു</string>
     <string name="liked">ഇഷ്ടപ്പെട്ടത്</string>
     <string name="widget_music_player">മ്യൂസിക് പ്ലെയർ</string>

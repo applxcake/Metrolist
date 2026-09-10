@@ -4,5 +4,4 @@
 <!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
 <resources>
     <string name="app_language">App language</string>
-    <string name="see_all">See all</string>
 </resources>

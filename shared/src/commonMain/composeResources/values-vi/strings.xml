@@ -160,7 +160,6 @@
     <string name="scrobble_login_failed">Đăng nhập không thành công</string>
     <string name="equalizer">Bộ chỉnh âm</string>
     <string name="artist">Nghệ sĩ</string>
-    <string name="see_all">Xem tất cả</string>
     <string name="settings_storage_used">Đã sử dụng %1$s</string>
     <string name="liked">Đã thích</string>
     <string name="widget_music_player">Trình phát nhạc</string>

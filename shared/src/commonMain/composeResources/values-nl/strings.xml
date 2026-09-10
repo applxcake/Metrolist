@@ -27,7 +27,7 @@
     <string name="filter_library">Bibliotheek</string>
     <string name="filter_downloaded">Gedownload</string>
     <string name="filter_all">Alles</string>
-    <string name="filter_videos">Video\u2019s</string>
+    <string name="filter_videos">Video\'s</string>
     <string name="filter_community_playlists">Afspeellijsten van de community</string>
     <string name="filter_featured_playlists">Voorgestelde afspeellijsten</string>
     <string name="other_versions">Andere versies</string>
@@ -123,7 +123,7 @@
     <string name="audio_normalization">Geluidsnormalisatie</string>
     <string name="auto_skip_next_on_error">Automatisch overspringen naar het volgende nummer bij een fout</string>
     <string name="auto_skip_next_on_error_desc">Zorg voor een continue afspeelervaring</string>
-    <string name="stop_music_on_task_clear">Stop muziek op \u2019taak wissen\u2019</string>
+    <string name="stop_music_on_task_clear">Stop muziek op \'taak wissen\'</string>
     <string name="storage">Opslag</string>
     <string name="image_cache">Afbeeldingen Cache</string>
     <string name="song_cache">Nummer Cache</string>
@@ -166,7 +166,6 @@
     <string name="scrobble_login_failed">Aanmelden mislukt</string>
     <string name="equalizer">Egalisator</string>
     <string name="artist">Artiest</string>
-    <string name="see_all">Alle weergeven</string>
     <string name="settings_storage_used">%1$s gebruikt</string>
     <string name="liked">Geliked</string>
     <string name="widget_music_player">Muziekspeler</string>

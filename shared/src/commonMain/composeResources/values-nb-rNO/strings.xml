@@ -165,7 +165,6 @@
     <string name="scrobble_login_failed">Innlogging mislyktes</string>
     <string name="equalizer">Tonekontroll</string>
     <string name="artist">Artist</string>
-    <string name="see_all">Se alle</string>
     <string name="settings_storage_used">%1$s brukt</string>
     <string name="liked">Likte</string>
     <string name="widget_music_player">Musikkspiller</string>
