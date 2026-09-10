@@ -29,7 +29,7 @@ import kotlinx.serialization.json.Json
 
 object SongLikeState {
     private const val TAG = "SongLikeState"
-    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private val _newLikes = MutableSharedFlow<SongItem>(extraBufferCapacity = 16)
     private val _likedSongsFlow = MutableStateFlow(loadLikedSongs())
     private val remoteSyncMutex = Mutex()
@@ -79,7 +79,7 @@ object SongLikeState {
         Settings.shared.dislikedSongIds = dislikedSongIds.joinToString(",")
     }
 
-    fun isLiked(songId: String): Boolean = _likedSongsFlow.value.any { it.id == songId }
+    fun isLiked(songId: String): Boolean = songId.isNotBlank() && likedSongs.any { it.id == songId }
 
     fun isDisliked(songId: String): Boolean = songId.isNotBlank() && songId in dislikedSongIds
 
@@ -233,7 +233,11 @@ object SongLikeState {
 
     private fun syncVote(request: suspend () -> Unit) {
         scope.launch {
-            if (!GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()) return@launch
+            val isAvailable =
+                runCatching {
+                    GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()
+                }.getOrDefault(false)
+            if (!isAvailable) return@launch
             try {
                 request()
             } catch (error: CancellationException) {

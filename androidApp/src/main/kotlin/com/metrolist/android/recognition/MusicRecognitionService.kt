@@ -9,28 +9,39 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import androidx.core.content.ContextCompat
 import com.metrolist.android.R
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.RecognitionHistory
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.recognition.RecognitionResult
 import com.metrolist.shared.recognition.RecognitionStatus
 import com.metrolist.shared.recognition.ShazamSignatureGenerator
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongLikeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.time.Clock
 
-object MusicRecognitionService {
+object MusicRecognitionService : KoinComponent {
     private const val INPUT_SAMPLE_RATE = 44_100
     private const val FINGERPRINT_SAMPLE_RATE = 16_000
     private const val RECORDING_DURATION_MS = 12_000L
     private val _status = MutableStateFlow<RecognitionStatus>(RecognitionStatus.Ready)
     val status: StateFlow<RecognitionStatus> = _status.asStateFlow()
+    private val database: MusicDatabase by inject()
+    private val mutex = Mutex()
 
     fun hasRecordPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -47,8 +58,11 @@ object MusicRecognitionService {
                     .Error(context.getString(R.string.recognition_microphone_permission_not_granted))
                     .also { _status.value = it }
             }
-            _status.value = RecognitionStatus.Listening
+            if (!mutex.tryLock()) {
+                return@withContext _status.value
+            }
             try {
+                _status.value = RecognitionStatus.Listening
                 val audio = recordAudio()
                 _status.value = RecognitionStatus.Processing
                 val resampled = resample16BitMono(audio, INPUT_SAMPLE_RATE, FINGERPRINT_SAMPLE_RATE)
@@ -56,7 +70,31 @@ object MusicRecognitionService {
                 val sampleDurationMs = (resampled.size / 2) * 1000L / FINGERPRINT_SAMPLE_RATE
                 val result = ShazamRecognitionClient.recognize(context, signature, sampleDurationMs).getOrThrow()
                 val playable = result.youtubeVideoId ?: resolveYoutubeVideoId(result)
-                RecognitionStatus.Success(result.copy(youtubeVideoId = playable)).also { _status.value = it }
+                val finalResult = result.copy(youtubeVideoId = playable)
+                val isLiked = playable?.let { SongLikeState.isLiked(it) } == true
+                runCatching {
+                    database.dao().insert(
+                        RecognitionHistory(
+                            trackId = finalResult.trackId.ifBlank { "${finalResult.title}:${finalResult.artist}" },
+                            title = finalResult.title,
+                            artist = finalResult.artist,
+                            album = finalResult.album,
+                            coverArtUrl = finalResult.coverArtUrl,
+                            coverArtHqUrl = finalResult.coverArtHqUrl,
+                            genre = finalResult.genre,
+                            releaseDate = finalResult.releaseDate,
+                            label = finalResult.label,
+                            shazamUrl = finalResult.shazamUrl,
+                            appleMusicUrl = finalResult.appleMusicUrl,
+                            spotifyUrl = finalResult.spotifyUrl,
+                            isrc = finalResult.isrc,
+                            youtubeVideoId = finalResult.youtubeVideoId,
+                            recognizedAt = Clock.System.now().toLocalDateTime(TimeZone.UTC),
+                            liked = isLiked,
+                        ),
+                    )
+                }
+                RecognitionStatus.Success(finalResult).also { _status.value = it }
             } catch (e: Exception) {
                 if (e is NoRecognitionMatchException) {
                     RecognitionStatus.NoMatch(context.getString(R.string.recognition_no_match_try_clearer_section))
@@ -65,6 +103,8 @@ object MusicRecognitionService {
                         e.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.recognition_failed),
                     )
                 }.also { _status.value = it }
+            } finally {
+                mutex.unlock()
             }
         }
 
@@ -97,15 +137,54 @@ object MusicRecognitionService {
             output.toByteArray()
         }
 
-    private suspend fun resolveYoutubeVideoId(result: RecognitionResult): String? =
+    internal suspend fun resolveYoutubeVideoId(result: RecognitionResult): String? =
         runCatching {
             val query = listOf(result.title, result.artist).filter { it.isNotBlank() }.joinToString(" ")
-            GlobalYouTubeRepository.instance
-                .searchFiltered(query, SearchFilter.SONG)
-                .items
-                .filterIsInstance<SongItem>()
-                .firstOrNull()
-                ?.id
+            if (query.isBlank()) return null
+
+            val songMatch =
+                GlobalYouTubeRepository.instance
+                    .searchFiltered(query, SearchFilter.SONG)
+                    .items
+                    .filterIsInstance<SongItem>()
+                    .firstOrNull()
+                    ?.id
+            if (songMatch != null) return songMatch
+
+            val videoMatch =
+                GlobalYouTubeRepository.instance
+                    .searchFiltered(query, SearchFilter.VIDEO)
+                    .items
+                    .filterIsInstance<SongItem>()
+                    .firstOrNull()
+                    ?.id
+            if (videoMatch != null) return videoMatch
+
+            val generalMatch =
+                GlobalYouTubeRepository.instance
+                    .search(query, recordSearchHistory = false)
+                    .filterIsInstance<SongItem>()
+                    .firstOrNull()
+                    ?.id
+            if (generalMatch != null) return generalMatch
+
+            val cleanTitle = result.title.replace(Regex("\\s*[({\\[].*?[)}\\]]"), "").trim()
+            if (cleanTitle != result.title && cleanTitle.isNotBlank()) {
+                val cleanQuery = listOf(cleanTitle, result.artist).filter { it.isNotBlank() }.joinToString(" ")
+                GlobalYouTubeRepository.instance
+                    .searchFiltered(cleanQuery, SearchFilter.SONG)
+                    .items
+                    .filterIsInstance<SongItem>()
+                    .firstOrNull()
+                    ?.id
+                    ?: GlobalYouTubeRepository.instance
+                        .search(cleanQuery, recordSearchHistory = false)
+                        .filterIsInstance<SongItem>()
+                        .firstOrNull()
+                        ?.id
+            } else {
+                null
+            }
         }.getOrNull()
 
     private fun resample16BitMono(

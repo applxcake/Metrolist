@@ -70,6 +70,24 @@ interface HistoryDao {
         liked: Boolean,
     )
 
+    @Transaction
+    @Query(
+        "UPDATE recognition_history SET liked = :liked WHERE trackId = :trackId OR (youtubeVideoId IS NOT NULL AND youtubeVideoId = :trackId)",
+    )
+    suspend fun updateRecognitionHistoryLikedByTrack(
+        trackId: String,
+        liked: Boolean,
+    )
+
+    @Transaction
+    @Query(
+        "UPDATE recognition_history SET youtubeVideoId = :youtubeVideoId WHERE trackId = :trackId AND (youtubeVideoId IS NULL OR youtubeVideoId = '')",
+    )
+    suspend fun updateRecognitionHistoryVideoId(
+        trackId: String,
+        youtubeVideoId: String,
+    )
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(recognitionHistory: RecognitionHistory): Long
 

@@ -92,10 +92,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.koinInject
-import kotlin.time.Clock
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -134,31 +131,6 @@ fun RecognitionScreen(
 
     LaunchedEffect(Unit) {
         if (!isTv && hasMicrophone && status is RecognitionStatus.Ready) startRecognition()
-    }
-
-    LaunchedEffect(status) {
-        val result = (status as? RecognitionStatus.Success)?.result ?: return@LaunchedEffect
-        scope.launch(Dispatchers.IO) {
-            database.dao().insert(
-                RecognitionHistory(
-                    trackId = result.trackId.ifBlank { "${result.title}:${result.artist}" },
-                    title = result.title,
-                    artist = result.artist,
-                    album = result.album,
-                    coverArtUrl = result.coverArtUrl,
-                    coverArtHqUrl = result.coverArtHqUrl,
-                    genre = result.genre,
-                    releaseDate = result.releaseDate,
-                    label = result.label,
-                    shazamUrl = result.shazamUrl,
-                    appleMusicUrl = result.appleMusicUrl,
-                    spotifyUrl = result.spotifyUrl,
-                    isrc = result.isrc,
-                    youtubeVideoId = result.youtubeVideoId,
-                    recognizedAt = Clock.System.now().toLocalDateTime(TimeZone.UTC),
-                ),
-            )
-        }
     }
 
     SettingsSubScreen(
@@ -225,14 +197,49 @@ fun RecognitionScreen(
                     }
 
                     is RecognitionStatus.Success -> {
-                        val song = current.result.toSongItem()
+                        var resolvedVideoId by remember(current.result.trackId) {
+                            mutableStateOf(current.result.youtubeVideoId)
+                        }
+                        LaunchedEffect(current.result.trackId) {
+                            if (resolvedVideoId.isNullOrBlank()) {
+                                val resolved = MusicRecognitionService.resolveYoutubeVideoId(current.result)
+                                if (!resolved.isNullOrBlank()) {
+                                    resolvedVideoId = resolved
+                                    val trackId = current.result.trackId.ifBlank { "${current.result.title}:${current.result.artist}" }
+                                    withContext(Dispatchers.IO) {
+                                        database.dao().updateRecognitionHistoryVideoId(trackId, resolved)
+                                    }
+                                }
+                            }
+                        }
+                        val effectiveResult =
+                            remember(current.result, resolvedVideoId) {
+                                if (resolvedVideoId != null && current.result.youtubeVideoId == null) {
+                                    current.result.copy(youtubeVideoId = resolvedVideoId)
+                                } else {
+                                    current.result
+                                }
+                            }
+                        val song = effectiveResult.toSongItem()
+                        val isLiked = song != null && SongLikeState.isLiked(song.id)
                         ResultRecognition(
-                            result = current.result,
+                            result = effectiveResult,
                             song = song,
-                            isLiked = song?.let { SongLikeState.isLiked(it.id) } == true,
+                            isLiked = isLiked,
                             onRetry = ::startRecognition,
                             onPlay = { song?.let { playerConnection?.playSong(it, "") } },
-                            onLike = { song?.let(SongLikeState::toggleLike) },
+                            onLike = {
+                                song?.let { s ->
+                                    val liked = SongLikeState.toggleLike(s)
+                                    scope.launch(Dispatchers.IO) {
+                                        val trackId =
+                                            effectiveResult.trackId.ifBlank {
+                                                "${effectiveResult.title}:${effectiveResult.artist}"
+                                            }
+                                        database.dao().updateRecognitionHistoryLikedByTrack(trackId, liked)
+                                    }
+                                }
+                            },
                             onAddToPlaylist = { playlistSong = song },
                         )
                     }
