@@ -11,6 +11,10 @@ on:
     secrets:
       GRADLE_ENCRYPTION_KEY:
         required: false
+      LYPRIO_BASE_URL:
+        required: false
+      LYPRIO_HMAC_KEY:
+        required: false
 
 permissions:
   contents: read
@@ -36,4 +40,7 @@ jobs:
 
       - name: Build desktop app
         shell: bash
+        env:
+          LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
+          LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
         run: ./gradlew :desktopApp:build --no-daemon

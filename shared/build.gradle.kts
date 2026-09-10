@@ -5,6 +5,8 @@ import org.gradle.jvm.tasks.Jar
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JavaToolchainService
 import java.io.OutputStream
+import java.net.URI
+import java.util.Base64
 import java.util.Properties
 import java.util.zip.ZipFile
 
@@ -213,7 +215,7 @@ if (localPropertiesFile.exists()) {
     localPropertiesFile.inputStream().use { localProperties.load(it) }
 }
 
-// Generate a Config file for Last.FM API keys
+// Generate shared build configuration.
 val generateBuildConfig =
     tasks.register("generateBuildConfig") {
         val outputDir =
@@ -242,8 +244,45 @@ val generateBuildConfig =
                 .orElse(providers.provider { "" })
                 .get()
                 .trim()
+        val lyprioBaseUrl =
+            providers
+                .gradleProperty("LYPRIO_BASE_URL")
+                .filter { it.isNotEmpty() }
+                .orElse(providers.environmentVariable("LYPRIO_BASE_URL").filter { it.isNotEmpty() })
+                .orElse(providers.provider { localProperties.getProperty("LYPRIO_BASE_URL").orEmpty() }.filter { it.isNotEmpty() })
+                .orElse(providers.provider { "" })
+                .get()
+                .trim()
+        val lyprioHmacKey =
+            providers
+                .gradleProperty("LYPRIO_HMAC_KEY")
+                .filter { it.isNotEmpty() }
+                .orElse(providers.environmentVariable("LYPRIO_HMAC_KEY").filter { it.isNotEmpty() })
+                .orElse(providers.provider { localProperties.getProperty("LYPRIO_HMAC_KEY").orEmpty() }.filter { it.isNotEmpty() })
+                .orElse(providers.provider { "" })
+                .get()
+                .trim()
+        require(lyprioBaseUrl.isBlank() == lyprioHmacKey.isBlank()) {
+            "LYPRIO_BASE_URL and LYPRIO_HMAC_KEY must be configured together"
+        }
+        if (lyprioBaseUrl.isNotBlank()) {
+            val uri = URI(lyprioBaseUrl)
+            require(
+                uri.scheme == "https" &&
+                    !uri.host.isNullOrBlank() &&
+                    uri.rawUserInfo == null &&
+                    uri.rawQuery == null &&
+                    uri.rawFragment == null &&
+                    (uri.port == -1 || uri.port == 443),
+            ) { "LYPRIO_BASE_URL must be an HTTPS URL on port 443 without credentials, query, or fragment" }
+            require(Base64.getDecoder().decode(lyprioHmacKey).size == 32) {
+                "LYPRIO_HMAC_KEY must be a base64-encoded 32-byte key"
+            }
+        }
         inputs.property("lastFmKey", lastFmKey)
         inputs.property("lastFmSecret", lastFmSecret)
+        inputs.property("lyprioBaseUrl", lyprioBaseUrl)
+        inputs.property("lyprioHmacKey", lyprioHmacKey)
         inputs.property("appVersion", appVersion)
 
         val isReleaseTask =
@@ -273,6 +312,8 @@ val generateBuildConfig =
                 object BuildConfig {
                     const val LASTFM_API_KEY = "${inputs.properties["lastFmKey"]}"
                     const val LASTFM_SECRET = "${inputs.properties["lastFmSecret"]}"
+                    const val LYPRIO_BASE_URL = "${inputs.properties["lyprioBaseUrl"]}"
+                    const val LYPRIO_HMAC_KEY = "${inputs.properties["lyprioHmacKey"]}"
                     const val APP_VERSION = "${inputs.properties["appVersion"]}"
                     const val DEBUG = ${inputs.properties["debug"]}
                 }

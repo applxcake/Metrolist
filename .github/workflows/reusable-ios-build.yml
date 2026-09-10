@@ -16,6 +16,10 @@ on:
     secrets:
       GRADLE_ENCRYPTION_KEY:
         required: false
+      LYPRIO_BASE_URL:
+        required: false
+      LYPRIO_HMAC_KEY:
+        required: false
 
 jobs:
   build-ios:
@@ -57,10 +61,16 @@ jobs:
           echo "Static Swift validation passed."
 
       - name: Build iOS Simulator
+        env:
+          LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
+          LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
         run: |
           ./scripts/build_ios.sh --sim
 
       - name: Build iOS IPA
+        env:
+          LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
+          LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
         run: |
           ./scripts/build_ios.sh --ipa
 

@@ -53,6 +53,8 @@ jobs:
       cache-read-only: ${{ github.event_name == 'pull_request' }}
     secrets:
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+      LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
+      LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
 
   # Release packaging excludes lintVitalRelease (see reusable-android-build.yml). Full debug lint
   # is stricter and uses the checked-in baseline, so it gates new source/resource diagnostics while

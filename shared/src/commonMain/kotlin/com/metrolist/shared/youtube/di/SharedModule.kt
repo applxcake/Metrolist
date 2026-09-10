@@ -11,6 +11,8 @@ import com.metrolist.innertubex.extraction.YtConfigParserImpl
 import com.metrolist.innertubex.extraction.strategy.ClientFallbackStrategy
 import com.metrolist.innertubex.extraction.strategy.ClientHealthMonitor
 import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
+import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.api.lyrics.LyricsAvailabilityClient
 import com.metrolist.shared.api.lyrics.LyricsClient
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
@@ -78,6 +80,17 @@ val sharedModule =
         single<LyricsFetcher> { get<LyricsClient>() }
         single { LyricsTranslationClient(get()) }
         single {
-            LyricsRepository(get(), get(), getOrNull(), get())
+            LyricsRepository(
+                lyricsClient = get(),
+                lyricsTranslationClient = get(),
+                databaseDao = getOrNull(),
+                youtubeLyricsApi = get(),
+                lyricsAvailabilityClient =
+                    LyricsAvailabilityClient.createOrNull(
+                        httpClient = get(),
+                        baseUrl = BuildConfig.LYPRIO_BASE_URL,
+                        signingKeyBase64 = BuildConfig.LYPRIO_HMAC_KEY,
+                    ),
+            )
         }
     }

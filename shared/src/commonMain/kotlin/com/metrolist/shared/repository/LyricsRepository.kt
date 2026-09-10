@@ -1,6 +1,7 @@
 package com.metrolist.shared.repository
 
 import com.metrolist.shared.api.lyrics.LyricsAiResult
+import com.metrolist.shared.api.lyrics.LyricsAvailabilityClient
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.LyricsUtils
@@ -54,6 +55,7 @@ class LyricsRepository(
     private val lyricsTranslationClient: LyricsTranslationClient,
     private val databaseDao: DatabaseDao? = null,
     private val youtubeLyricsApi: YouTubeLyricsApi? = null,
+    private val lyricsAvailabilityClient: LyricsAvailabilityClient? = null,
 ) {
     private val translationLocksGuard = Mutex()
     private val translationLocks = linkedMapOf<String, Mutex>()
@@ -113,14 +115,23 @@ class LyricsRepository(
                 .distinct()
                 .toList()
 
-        val finalResult =
-            upstream.firstNotNullOfOrNull { provider ->
+        val unavailable = lyricsAvailabilityClient?.unavailableProviders(videoId, upstream).orEmpty()
+        val reports = linkedMapOf<LyricsProvider, Boolean>()
+        var finalResult: LyricsWithProviderModel? = null
+        for (provider in upstream.filterNot { it in unavailable }) {
+            val result =
                 fetchProviderLyrics(videoId, title, artist, duration, album, provider)
-                    ?.takeIf { result ->
-                        result.lyrics.isNotBlank() &&
-                            LyricsUtils.parseLyrics(result.lyrics).any { it.text.isNotBlank() }
+                    ?.takeIf { candidate ->
+                        candidate.lyrics.isNotBlank() &&
+                            LyricsUtils.parseLyrics(candidate.lyrics).any { it.text.isNotBlank() }
                     }
+            reports[provider] = result != null
+            if (result != null) {
+                finalResult = result
+                break
             }
+        }
+        lyricsAvailabilityClient?.report(videoId, reports)
 
         // 3. Save to database if found
         if (finalResult != null && databaseDao != null) {
@@ -149,10 +160,16 @@ class LyricsRepository(
     ): Flow<LyricsProviderResult> =
         flow {
             val providers = preferredProviders.filter { it != LyricsProvider.AUTO }.distinct()
-            for (provider in providers) {
-                val result = fetchProviderLyrics(videoId, title, artist, duration, album, provider) ?: continue
-                val parsed = LyricsUtils.parseLyrics(result.lyrics)
-                if (parsed.isEmpty() || parsed.none { it.text.isNotBlank() }) continue
+            val unavailable = lyricsAvailabilityClient?.unavailableProviders(videoId, providers).orEmpty()
+            val reports = linkedMapOf<LyricsProvider, Boolean>()
+            for (provider in providers.filterNot { it in unavailable }) {
+                val result = fetchProviderLyrics(videoId, title, artist, duration, album, provider)
+                val parsed = result?.lyrics?.let(LyricsUtils::parseLyrics).orEmpty()
+                if (result == null || parsed.none { it.text.isNotBlank() }) {
+                    reports[provider] = false
+                    continue
+                }
+                reports[provider] = true
 
                 emit(
                     LyricsProviderResult(
@@ -163,6 +180,7 @@ class LyricsRepository(
                     ),
                 )
             }
+            lyricsAvailabilityClient?.report(videoId, reports)
         }
 
     suspend fun getProviderResults(
@@ -256,42 +274,53 @@ class LyricsRepository(
         duration: Long? = null,
         album: String? = null,
     ): MlxDocument? {
-        val unisonResult =
-            try {
-                lyricsClient.getLyrics(
-                    title = title ?: richLyrics.song.title.orEmpty(),
-                    artist = artist ?: richLyrics.song.artist.orEmpty(),
-                    duration = duration,
-                    album = album,
-                    videoId = videoId,
-                    provider = LyricsProvider.UNISON,
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                null
-            }
+        val providers = listOf(LyricsProvider.UNISON, LyricsProvider.YOUTUBESUBTITLE)
+        val unavailable = lyricsAvailabilityClient?.unavailableProviders(videoId, providers).orEmpty()
+        val reports = linkedMapOf<LyricsProvider, Boolean>()
+        if (LyricsProvider.UNISON !in unavailable) {
+            val unisonResult =
+                try {
+                    lyricsClient.getLyrics(
+                        title = title ?: richLyrics.song.title.orEmpty(),
+                        artist = artist ?: richLyrics.song.artist.orEmpty(),
+                        duration = duration,
+                        album = album,
+                        videoId = videoId,
+                        provider = LyricsProvider.UNISON,
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+            reports[LyricsProvider.UNISON] = unisonResult != null
 
-        if (unisonResult != null) {
-            val unisonDoc = withContext(Dispatchers.Default) { LyricsUtils.parseMlxDocument(unisonResult.lyrics) }
-            if (unisonDoc != null) {
-                val retimed =
-                    withContext(Dispatchers.Default) {
-                        MusicVideoLyricsRetimer.retimeLyrics(richLyrics, unisonDoc.toTranscriptCues())
+            if (unisonResult != null) {
+                val unisonDoc = withContext(Dispatchers.Default) { LyricsUtils.parseMlxDocument(unisonResult.lyrics) }
+                if (unisonDoc != null) {
+                    val retimed =
+                        withContext(Dispatchers.Default) {
+                            MusicVideoLyricsRetimer.retimeLyrics(richLyrics, unisonDoc.toTranscriptCues())
+                        }
+                    if (retimed != null && retimed.score >= MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE) {
+                        lyricsAvailabilityClient?.report(videoId, reports)
+                        return retimed.document
                     }
-                if (retimed != null && retimed.score >= MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE) {
-                    return retimed.document
                 }
             }
         }
 
-        val api = youtubeLyricsApi ?: return null
+        val api = youtubeLyricsApi
+        if (api == null || LyricsProvider.YOUTUBESUBTITLE in unavailable) {
+            lyricsAvailabilityClient?.report(videoId, reports)
+            return null
+        }
         val subtitleProvider = YouTubeSubtitleLyricsProvider(api)
 
         val allCueTracks = subtitleProvider.getAllTranscriptCueTracks(videoId)
-        if (allCueTracks.isEmpty()) {
-            return null
-        }
+        reports[LyricsProvider.YOUTUBESUBTITLE] = allCueTracks.isNotEmpty()
+        lyricsAvailabilityClient?.report(videoId, reports)
+        if (allCueTracks.isEmpty()) return null
 
         val finalResult =
             withContext(Dispatchers.Default) {
