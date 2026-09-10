@@ -1784,7 +1784,6 @@ class YouTubeRepository(
     suspend fun getPlaylist(
         playlistId: String,
         applyContentFilters: Boolean = true,
-        requireComplete: Boolean = false,
     ): Map<String, List<YTItem>> {
         val id = playlistId.toPlaylistBrowseId()
         return try {
@@ -2078,7 +2077,6 @@ class YouTubeRepository(
                     BranchingParsedPage(listOf(normalizedParsed), nextBranches)
                 }
             if (!continuationPages.complete) {
-                if (requireComplete) error("Playlist pagination ended before the final page")
                 YtLogger.w(
                     TAG,
                     "Playlist pagination ended before the final page; returning ${continuationPages.items.size} partial items",
@@ -2097,7 +2095,6 @@ class YouTubeRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (error: Exception) {
-            if (requireComplete) throw error
             YtLogger.e(TAG, "getPlaylist failed type=${error::class.simpleName ?: "unknown"}")
             emptyMap()
         }

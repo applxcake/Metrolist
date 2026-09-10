@@ -1,6 +1,5 @@
 package com.metrolist.shared.api.lyrics
 
-import com.metrolist.shared.api.dingaling.DingalingClient
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsWithProvider
 import io.ktor.client.HttpClient
@@ -19,7 +18,6 @@ interface LyricsFetcher {
 class LyricsClient(
     httpClient: HttpClient,
     youtubeLyricsApi: YouTubeLyricsApi,
-    private val dingaling: DingalingClient,
 ) : LyricsFetcher {
     private val betterLyricsProvider = BetterLyricsProvider(httpClient)
     private val unisonLyricsProvider = UnisonProvider(httpClient)
@@ -43,12 +41,6 @@ class LyricsClient(
         val durationMs = duration ?: 0L
         val durationSec = durationMs / 1000
         return when (provider) {
-            LyricsProvider.DINGALING -> {
-                result("Metrolist Sponsor Provider") {
-                    videoId?.let { dingaling.fetchLyrics(it, title, artist, album.orEmpty(), durationMs)?.mlx }
-                }
-            }
-
             LyricsProvider.BETTERLYRICS -> {
                 result("BetterLyrics") { betterLyricsProvider.getLyrics(title, artist, duration, album) }
             }
@@ -112,7 +104,6 @@ class LyricsClient(
     private companion object {
         val defaultProviderOrder =
             listOf(
-                LyricsProvider.DINGALING,
                 LyricsProvider.BETTERLYRICS,
                 LyricsProvider.UNISON,
                 LyricsProvider.LRCLIB,

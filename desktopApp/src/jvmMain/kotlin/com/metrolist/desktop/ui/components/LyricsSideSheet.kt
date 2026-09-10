@@ -242,7 +242,7 @@ fun LyricsDrawer(
                             noLyricsText = stringResource(Res.string.no_lyrics_for_this_track),
                             autoScrollText = stringResource(Res.string.lyrics_auto_scroll_btn),
                             lyricsProvidedBy = { provider -> String.format(lyricsProvidedByFmt, provider) },
-                            sourceLyrics = lyrics,
+                            lyrics = lyrics,
                             songwriters =
                                 if (isMatchingTrack) {
                                     val writers = lyricsDoc?.song?.songwriters
@@ -273,7 +273,7 @@ fun LyricsDrawer(
                                 LyricsState.isLyricsLoading ||
                                     (currentSongId != null && currentSongId != LyricsState.currentLyricsSongId),
                             onLyricsClosed = { SkiaCacheCleaner.schedulePurge() },
-                            song = PlayerState.currentTrack,
+                            songId = PlayerState.currentTrack?.id,
                             isSelectionMode = isSelectionMode,
                             selectedIndices = selectedIndices.toSet(),
                             onToggleSelection = { idx ->

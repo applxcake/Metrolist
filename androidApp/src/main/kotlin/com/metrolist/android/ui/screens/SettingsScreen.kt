@@ -34,6 +34,7 @@ import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.R
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.playback.RomanizerDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.android.update.AppUpdateManager
@@ -79,6 +80,7 @@ fun SettingsScreen(
     val resources = LocalResources.current
     val playerConnection = LocalPlayerConnection.current
     val audioCacheManager: AudioCacheManager = koinInject()
+    val romanizerDownloadManager: RomanizerDownloadManager = koinInject()
     val homeViewModel: HomeViewModel = koinViewModel()
     val searchViewModel: SearchViewModel = koinViewModel()
     val scope = rememberCoroutineScope()
@@ -129,6 +131,15 @@ fun SettingsScreen(
             listOf(SettingsChoice("device", deviceLanguageLabel)) + contentLanguageChoices.drop(1)
         }
     val appIconChoices = AppIcon.entries.map { icon -> SettingsChoice(icon.name, stringResource(icon.labelRes)) }
+    var romanizerInstalled by remember { mutableStateOf(romanizerDownloadManager.isInstalled()) }
+    var romanizerDownloadStatus by remember { mutableStateOf<RomanizerDownloadManager.DownloadStatus?>(null) }
+    val romanizerStatus =
+        when (val status = romanizerDownloadStatus) {
+            is RomanizerDownloadManager.DownloadStatus.Downloading -> stringResource(R.string.romanizer_downloading, status.progress)
+            RomanizerDownloadManager.DownloadStatus.Installed -> stringResource(R.string.romanizer_installed)
+            is RomanizerDownloadManager.DownloadStatus.Failed -> stringResource(R.string.romanizer_download_failed)
+            null -> if (romanizerInstalled) stringResource(R.string.romanizer_installed) else stringResource(R.string.action_download)
+        }
     val customFontFile = SharedPreferences.shared.androidCustomFontFile
     val hasCustomFont = AppFontManager.hasImportedFont(context, customFontFile)
     var downloadingFontId by remember { mutableStateOf<String?>(null) }
@@ -362,6 +373,17 @@ fun SettingsScreen(
                             systemLanguage = systemLocale.language,
                         )
                         homeViewModel.refresh {}
+                    }
+                },
+                romanizerStatus = romanizerStatus,
+                romanizerDownloadEnabled =
+                    !romanizerInstalled && romanizerDownloadStatus !is RomanizerDownloadManager.DownloadStatus.Downloading,
+                onDownloadRomanizer = {
+                    scope.launch {
+                        romanizerDownloadManager.download().collect { status ->
+                            romanizerDownloadStatus = status
+                            if (status is RomanizerDownloadManager.DownloadStatus.Installed) romanizerInstalled = true
+                        }
                     }
                 },
                 fontPrimaryActions = fontPrimaryActions,

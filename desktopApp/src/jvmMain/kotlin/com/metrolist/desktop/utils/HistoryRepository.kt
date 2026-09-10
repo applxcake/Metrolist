@@ -38,7 +38,6 @@ data class HistoryStat(
     val album: String?,
     val thumbnailUrl: String?,
     val playCount: Int,
-    val watchMs: Long,
     val lastPlayedAt: Long,
 )
 
@@ -128,8 +127,7 @@ object HistoryRepository {
                             played_at INTEGER NOT NULL,
                             source TEXT NOT NULL DEFAULT 'LOCAL',
                             remote_feedback_token TEXT,
-                            remote_synced INTEGER NOT NULL DEFAULT 0,
-                            play_time_ms INTEGER NOT NULL DEFAULT 0
+                            remote_synced INTEGER NOT NULL DEFAULT 0
                         )
                         """.trimIndent(),
                     )
@@ -158,9 +156,6 @@ object HistoryRepository {
                         columns
                     ) {
                         stmt.execute("ALTER TABLE play_history ADD COLUMN remote_synced INTEGER NOT NULL DEFAULT 0")
-                    }
-                    if ("play_time_ms" !in columns) {
-                        stmt.execute("ALTER TABLE play_history ADD COLUMN play_time_ms INTEGER NOT NULL DEFAULT 0")
                     }
                     stmt.execute("CREATE INDEX IF NOT EXISTS idx_played_at ON play_history(played_at)")
                     stmt.execute("CREATE INDEX IF NOT EXISTS idx_song_id   ON play_history(song_id)")
@@ -209,12 +204,11 @@ object HistoryRepository {
         source: String = "LOCAL",
         remoteFeedbackToken: String? = null,
         remoteSynced: Boolean = false,
-        playTimeMs: Long = 0,
     ) {
         try {
             connection
                 .prepareStatement(
-                    "INSERT OR IGNORE INTO play_history(song_id, title, artists, album, duration, thumbnail_url, played_at, source, remote_feedback_token, remote_synced, play_time_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT OR IGNORE INTO play_history(song_id, title, artists, album, duration, thumbnail_url, played_at, source, remote_feedback_token, remote_synced) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 ).use { stmt ->
                     stmt.setString(1, song.id)
                     stmt.setString(2, song.title)
@@ -226,7 +220,6 @@ object HistoryRepository {
                     stmt.setString(8, source)
                     stmt.setString(9, remoteFeedbackToken)
                     stmt.setInt(10, if (remoteSynced) 1 else 0)
-                    stmt.setLong(11, playTimeMs.coerceAtLeast(0))
                     stmt.executeUpdate()
                 }
 
@@ -284,8 +277,7 @@ object HistoryRepository {
                 .prepareStatement(
                     """
                     SELECT song_id, title, artists, album, thumbnail_url,
-                           COUNT(*) AS play_count, COALESCE(SUM(play_time_ms), 0) AS watch_ms,
-                           MAX(played_at) AS last_played
+                           COUNT(*) AS play_count, MAX(played_at) AS last_played
                     FROM play_history
                     WHERE played_at >= ? AND played_at <= ? ${filter.sql}
                     GROUP BY song_id
@@ -308,7 +300,6 @@ object HistoryRepository {
                                     album = rs.getString("album"),
                                     thumbnailUrl = rs.getString("thumbnail_url"),
                                     playCount = rs.getInt("play_count"),
-                                    watchMs = rs.getLong("watch_ms"),
                                     lastPlayedAt = rs.getLong("last_played"),
                                 ),
                             )
@@ -492,15 +483,13 @@ object HistoryRepository {
             val tokens =
                 synchronized(this) {
                     try {
-                        connection
-                            .prepareStatement("SELECT remote_feedback_token FROM play_history WHERE id IN ($placeholders)")
-                            .use { stmt ->
-                                idList.forEachIndexed { index, id -> stmt.setLong(index + 1, id) }
-                                val result = stmt.executeQuery()
-                                buildList {
-                                    while (result.next()) result.getString(1)?.takeIf(String::isNotBlank)?.let(::add)
-                                }.distinct()
-                            }
+                        connection.prepareStatement("SELECT remote_feedback_token FROM play_history WHERE id IN ($placeholders)").use { stmt ->
+                            idList.forEachIndexed { index, id -> stmt.setLong(index + 1, id) }
+                            val result = stmt.executeQuery()
+                            buildList {
+                                while (result.next()) result.getString(1)?.takeIf(String::isNotBlank)?.let(::add)
+                            }.distinct()
+                        }
                     } catch (e: SQLException) {
                         throw IllegalStateException("Failed to read remote history tokens", e)
                     }

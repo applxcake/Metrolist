@@ -19,6 +19,7 @@ import coil3.SingletonImageLoader
 import com.chuckerteam.chucker.api.ChuckerCollector
 import com.chuckerteam.chucker.api.ChuckerInterceptor
 import com.chuckerteam.chucker.api.RetentionManager
+import com.google.android.play.core.splitcompat.SplitCompat
 import com.metrolist.android.di.appModule
 import com.metrolist.android.onboarding.LegacyInstallMigration
 import com.metrolist.android.onboarding.OnboardingManager
@@ -85,6 +86,11 @@ class App :
             startupUpdateCheckClaimed = true
             return true
         }
+    }
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        SplitCompat.install(this)
     }
 
     override fun onCreate() {

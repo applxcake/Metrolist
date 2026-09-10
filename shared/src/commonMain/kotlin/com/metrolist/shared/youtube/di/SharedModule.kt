@@ -11,7 +11,6 @@ import com.metrolist.innertubex.extraction.YtConfigParserImpl
 import com.metrolist.innertubex.extraction.strategy.ClientFallbackStrategy
 import com.metrolist.innertubex.extraction.strategy.ClientHealthMonitor
 import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
-import com.metrolist.shared.api.dingaling.DingalingClient
 import com.metrolist.shared.api.lyrics.LyricsClient
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
@@ -75,11 +74,10 @@ val sharedModule =
 
         single { GlobalYouTube.repository }
         single<YouTubeLyricsApi> { InnerTubeLyricsApi(get()) }
-        single { DingalingClient(get(), get(), get(), getOrNull()) }
-        single { LyricsClient(get(), get(), get()) }
+        single { LyricsClient(get(), get()) }
         single<LyricsFetcher> { get<LyricsClient>() }
-        single { LyricsTranslationClient(get(), get()) }
+        single { LyricsTranslationClient(get()) }
         single {
-            LyricsRepository(get(), get(), getOrNull(), get(), get())
+            LyricsRepository(get(), get(), getOrNull(), get())
         }
     }

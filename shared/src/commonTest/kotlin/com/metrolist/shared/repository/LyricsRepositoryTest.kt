@@ -23,14 +23,6 @@ import kotlin.test.assertNull
 
 class LyricsRepositoryTest {
     @Test
-    fun serverRomanizationTargetsHeavyCjkLanguages() {
-        val enabled = setOf("Japanese", "Chinese")
-        assertEquals("Japanese", serverRomanizationLanguage("探してみたい", enabled))
-        assertEquals("Chinese", serverRomanizationLanguage("中国人", enabled))
-        assertNull(serverRomanizationLanguage("한국어", enabled))
-    }
-
-    @Test
     fun automaticSelectionStopsAfterFirstSuccessfulProvider() =
         runBlocking {
             val calls = mutableListOf<LyricsProvider>()

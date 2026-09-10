@@ -60,13 +60,11 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.api.dingaling.DingalingClient
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.lyrics_written_by
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsEntry
-import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -75,7 +73,6 @@ import com.metrolist.shared.ui.utils.modifier.springPlacement
 import com.metrolist.shared.utils.MetrolistClock
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.time.Duration.Companion.milliseconds
@@ -105,7 +102,7 @@ fun LyricsView(
     noLyricsText: String,
     autoScrollText: String,
     lyricsProvidedBy: (String) -> String,
-    sourceLyrics: List<LyricsEntry>,
+    lyrics: List<LyricsEntry>,
     songwriters: List<String> = emptyList(),
     lyricsWrittenBy: ((List<String>) -> String)? = null,
     agents: Map<String, AgentInfo> = emptyMap(),
@@ -122,15 +119,8 @@ fun LyricsView(
     textSizeMultiplier: Float = 1.0f,
     textColor: Color = Color.White,
     onLyricsClosed: () -> Unit = {},
-    song: SongItem? = null,
+    songId: Any? = null,
 ) {
-    val dingaling: DingalingClient = koinInject()
-    val songId = song?.id
-    val interpolateLineSync = Settings.shared.lyricsInterpolateLineSync
-    val lyrics =
-        remember(sourceLyrics, interpolateLineSync) {
-            if (interpolateLineSync) interpolateLineTiming(sourceLyrics) else sourceLyrics
-        }
     val isLrcSynced = remember(lyrics) { lyrics.any { it.time > 0 } }
     val shouldFollowPlayback = Settings.shared.lyricsAutoScroll && isLrcSynced
     val secondaryTextColor = remember(textColor) { textColor.copy(alpha = 0.7f) }
@@ -142,8 +132,7 @@ fun LyricsView(
     var lastSamplePosition by remember { mutableStateOf(currentPosition) }
     var lastSampleTimeMs by remember { mutableStateOf(MetrolistClock.nowMs()) }
 
-    LaunchedEffect(song?.id) {
-        song?.let(dingaling::reportLyricsOpened)
+    LaunchedEffect(songId) {
         lastSamplePosition = currentPosition
         lastSampleTimeMs = MetrolistClock.nowMs()
         smoothPosition = currentPosition
@@ -385,7 +374,7 @@ fun LyricsView(
         }
     val playbackListIndex by remember { derivedStateOf { scrollTargetState.value.playbackListIndex } }
 
-    val currentSongKey = songId
+    val currentSongKey = songId?.toString()
     var lastHandledSongKey by rememberSaveable { mutableStateOf<String?>(null) }
 
     val initialPlaybackListIndex =
@@ -534,25 +523,11 @@ fun LyricsView(
                             contentPadding = PaddingValues(top = LYRICS_FADE_TOP_DP, bottom = LYRICS_FADE_BOTTOM_DP),
                         ) {
                             itemsIndexed(lyrics, key = { index, _ -> index }) { _, entry ->
-                                InlineLyricsLine(
-                                    entry = entry,
-                                    isActive = true,
-                                    signedDistance = 0,
-                                    distance = 0,
-                                    staggerDelayMs = 0,
-                                    currentPosition = 0,
-                                    adjustedEndTimeMs = null,
-                                    isAutoScrollEnabled = false,
-                                    isLrcSynced = false,
-                                    onSeek = {},
-                                    isInteractive = false,
-                                    isSelected = false,
-                                    isSelectionMode = false,
-                                    alignment = providerTextAlign,
-                                    textSizeMultiplier = textSizeMultiplier,
-                                    textColor = textColor,
-                                    textMeasurer = textMeasurer,
-                                    isPlaying = isPlaying,
+                                Text(
+                                    text = entry.text,
+                                    color = textColor,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = providerTextAlign,
                                 )
                             }
                             if (!provider.isNullOrEmpty() || validSongwriters.isNotEmpty()) {

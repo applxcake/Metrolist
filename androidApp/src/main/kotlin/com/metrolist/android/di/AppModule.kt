@@ -15,6 +15,7 @@ import coil3.imageLoader
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.ExoPlaybackBenchmarkPlayer
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.playback.RomanizerDownloadManager
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.widget.MetrolistWidgetManager
 import com.metrolist.android.widget.PlaylistWidgetManager
@@ -87,6 +88,12 @@ val appModule =
                 context = androidContext(),
                 audioCacheManager = get(),
             )
+        }
+
+        single<RomanizerDownloadManager> {
+            RomanizerDownloadManager(androidContext()).also {
+                it.initIfInstalled()
+            }
         }
 
         single<ImageLoader> {

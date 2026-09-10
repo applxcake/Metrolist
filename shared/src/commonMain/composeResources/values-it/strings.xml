@@ -1338,6 +1338,12 @@
     <string name="crossfade_gapless">Disabilita per gli album gapless</string>
     <string name="crossfade_gapless_desc">Non eseguire la dissolvenza incrociata se l’album è senza pause</string>
     <string name="lyrics_romanize_title">Romanizzazione</string>
+    <string name="offline_content">Contenuti offline</string>
+    <string name="romanizer_feature_name">Biblioteche di romanizzazione</string>
+    <string name="romanizer_download_description">Scarica le librerie di romanizzazione locale giapponese (15 MB) e cinese per migliori prestazioni offline.</string>
+    <string name="romanizer_downloading">Download in corso (%1$d%%)…</string>
+    <string name="romanizer_installed">Installato</string>
+    <string name="romanizer_download_failed">Download non riuscito</string>
     <string name="lyrics_offset">Compensazione del testo</string>
     <string name="settings_ai_lyrics_translation">Traduzione del testo AI</string>
     <string name="update_available_title">Aggiornamento disponibile</string>

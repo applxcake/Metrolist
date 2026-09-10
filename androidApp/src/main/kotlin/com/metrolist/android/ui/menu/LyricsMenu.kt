@@ -106,7 +106,6 @@ fun LyricsMenu(
     onSelectProviderResult: ((LyricsProviderResult) -> Unit)? = null,
     onLyricsOffsetChange: ((Int) -> Unit)? = null,
     onManualAiTranslationChange: (Boolean) -> Unit = {},
-    onRomanizationChange: (Boolean) -> Unit = {},
     onEditLyrics: ((String) -> Unit)? = null,
     onToggleLike: () -> Unit = {},
     onTogglePlayPause: () -> Unit = {},
@@ -128,11 +127,6 @@ fun LyricsMenu(
     // Toggle states
     var romanizationEnabled by remember { mutableStateOf(Settings.shared.lyricsRomanizationEnabled) }
     var manualAiTranslationChecked by remember(manualAiTranslationEnabled) { mutableStateOf(manualAiTranslationEnabled) }
-    val setRomanization: (Boolean) -> Unit = { enabled ->
-        romanizationEnabled = enabled
-        Settings.shared.lyricsRomanizationEnabled = enabled
-        onRomanizationChange(enabled)
-    }
 
     if (showOffsetDialog) {
         AlertDialog(
@@ -417,11 +411,17 @@ fun LyricsMenu(
                                         contentDescription = null,
                                     )
                                 },
-                                onClick = { setRomanization(!romanizationEnabled) },
+                                onClick = {
+                                    romanizationEnabled = !romanizationEnabled
+                                    Settings.shared.lyricsRomanizationEnabled = romanizationEnabled
+                                },
                                 trailingContent = {
                                     ExpressiveSwitch(
                                         checked = romanizationEnabled,
-                                        onCheckedChange = setRomanization,
+                                        onCheckedChange = {
+                                            romanizationEnabled = it
+                                            Settings.shared.lyricsRomanizationEnabled = it
+                                        },
                                     )
                                 },
                             ),

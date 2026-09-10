@@ -12,6 +12,7 @@
 -keep class org.freedesktop.dbus.** { *; }
 -keep class org.sqlite.** { *; }
 -keep class de.swiesend.secretservice.** { *; }
+-keep class com.github.houbb.pinyin.** { public <init>(); }
 
 # Compose internals used by the custom window hit-test bridge.
 -keep class androidx.compose.ui.node.HitTestResult { *; }

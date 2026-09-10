@@ -1,4 +1,4 @@
-/*
+/**
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -66,12 +66,6 @@ val LastLibraryRefreshAccountKey = stringPreferencesKey("lastLibraryRefreshAccou
 val LastRemoteLibraryItemKeysJsonKey = stringPreferencesKey("lastRemoteLibraryItemKeysJson")
 val PendingRemoteLibraryRemovalKeysJsonKey = stringPreferencesKey("pendingRemoteLibraryRemovalKeysJson")
 val DeletedPlaylistIdsJsonKey = stringPreferencesKey("deletedPlaylistIdsJson")
-val DingalingConsentKey = stringPreferencesKey("dingalingConsent")
-val DingalingSessionTokenKey = stringPreferencesKey("dingalingSessionToken")
-val DingalingLoginKey = stringPreferencesKey("dingalingLogin")
-val DingalingBackfillLoginKey = stringPreferencesKey("dingalingBackfillLogin")
-val DingalingInstallIdKey = stringPreferencesKey("dingalingInstallId")
-val DingalingPendingContributionsJsonKey = stringPreferencesKey("dingalingPendingContributionsJson")
 
 // Cache settings
 val AppleMusicArtistImagesKey = booleanPreferencesKey("enableAppleMusicArtistArtwork")

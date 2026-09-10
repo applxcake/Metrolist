@@ -56,7 +56,6 @@ private val secretKeys =
         "accountThumbnail",
         "discordAccessToken",
         "discordRefreshToken",
-        "dingalingSessionToken",
         "listenTogetherDesktopSession",
         // Retain routing until Settings deletes these removed feature values.
         "listenTogetherPairedRoomCode",

@@ -1,6 +1,5 @@
 package com.metrolist.shared.api.lyrics
 
-import com.metrolist.shared.api.dingaling.DingalingClient
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.forms.FormDataContent
@@ -36,7 +35,6 @@ data class LyricsAiResult(
 
 class LyricsTranslationClient(
     private val httpClient: HttpClient = HttpClient(),
-    private val dingaling: DingalingClient? = null,
 ) {
     private val deepLInstanceId =
         Random.nextBytes(16).joinToString("") { it.toUByte().toString(16).padStart(2, '0') }.let {
@@ -57,22 +55,12 @@ class LyricsTranslationClient(
         deepLApiKey: String = "",
         deepLFormality: String = "default",
         wordsPerLine: List<List<String>?>? = null,
-        videoId: String = "",
     ): Result<LyricsAiResult> {
         val nonNullLines = lines.map { it.trimEnd() }
         if (nonNullLines.isEmpty() || nonNullLines.all { it.isBlank() }) {
             return Result.failure(IllegalArgumentException("No lyrics to translate"))
         }
         return when {
-            provider.equals("Dingaling", ignoreCase = true) -> {
-                val result =
-                    dingaling?.translate(videoId, targetLanguage, nonNullLines, mode)
-                        ?: return Result.failure(IllegalStateException("Metrolist Sponsor Provider is unavailable"))
-                Result.success(
-                    if (mode == "Romanized") LyricsAiResult(romanizedLines = result) else LyricsAiResult(translatedLines = result),
-                )
-            }
-
             provider.equals("DeepL", ignoreCase = true) -> {
                 translateWithDeepL(nonNullLines, targetLanguage, deepLApiKey, deepLFormality)
                     .map { if (mode == "Romanized") LyricsAiResult(romanizedLines = it) else LyricsAiResult(translatedLines = it) }
@@ -116,8 +104,7 @@ class LyricsTranslationClient(
         model: String,
         systemPrompt: String = "",
     ): Result<Boolean> {
-        if (provider.equals("Dingaling", ignoreCase = true) ||
-            provider.equals("DeepL", ignoreCase = true) ||
+        if (provider.equals("DeepL", ignoreCase = true) ||
             provider.equals("DeepL (keyless)", ignoreCase = true) ||
             provider.equals("Google Translate", ignoreCase = true)
         ) {
@@ -196,27 +183,21 @@ class LyricsTranslationClient(
             val userPrompt =
                 when {
                     mode == "Transcribed" -> {
-                        "Transliterate the `lines` JSON array phonetically into $targetLanguage script. " +
-                            "Do not translate meaning. Return exactly $lineCount output lines.\n\n{\"lines\":$inputJson}"
+                        "Transliterate the `lines` JSON array phonetically into $targetLanguage script. Do not translate meaning. Return exactly $lineCount output lines.\n\n{\"lines\":$inputJson}"
                     }
 
                     mode == "Romanized" && hasWords -> {
                         "Romanize each item in the `lines` JSON array into simple ASCII Latin script. Do not translate meaning. " +
-                            "For items with a `words` array, preserve full line context for pronunciation. " +
-                            "Return `romanizedLine` for the full line and `romanizedWords` with exact 1-to-1 ASCII Latin " +
-                            "romanization for each word in `words`. " +
+                            "For items with a `words` array, preserve full line context for pronunciation, return `romanizedLine` for the full line, and return `romanizedWords` with exact 1-to-1 ASCII Latin romanization for each word in `words`. " +
                             "Return exactly $lineCount output items in `lines`.\n\n{\"lines\":$inputJson}"
                     }
 
                     mode == "Romanized" -> {
-                        "Romanize the `lines` JSON array into simple ASCII Latin script. " +
-                            "Do not translate meaning. Return exactly $lineCount output lines.\n\n{\"lines\":$inputJson}"
+                        "Romanize the `lines` JSON array into simple ASCII Latin script. Do not translate meaning. Return exactly $lineCount output lines.\n\n{\"lines\":$inputJson}"
                     }
 
                     else -> {
-                        "Translate the `lines` JSON array to $targetLanguage for synced song lyrics. " +
-                            "Keep line order, repeated hooks, names, punctuation, and empty lines. " +
-                            "Return exactly $lineCount output lines.\n\n{\"lines\":$inputJson}"
+                        "Translate the `lines` JSON array to $targetLanguage for synced song lyrics. Keep line order, repeated hooks, names, punctuation, and empty lines. Return exactly $lineCount output lines.\n\n{\"lines\":$inputJson}"
                     }
                 }
             val schema = if (hasWords) lyricsRomanizedLinesWithWordsSchema() else lyricsLinesSchema()
@@ -652,9 +633,9 @@ class LyricsTranslationClient(
                 return@runCatching LyricsAiResult(romanizedLines = lines)
             }
 
-            val batchSize = 50
-            for (i in 0 until textsToFetch.size step batchSize) {
-                val batchEnd = (i + batchSize).coerceAtMost(textsToFetch.size)
+            val BATCH_SIZE = 50
+            for (i in 0 until textsToFetch.size step BATCH_SIZE) {
+                val batchEnd = (i + BATCH_SIZE).coerceAtMost(textsToFetch.size)
                 val batch = textsToFetch.subList(i, batchEnd)
                 val batchText = batch.joinToString("|")
                 try {
@@ -1132,10 +1113,8 @@ class LyricsTranslationClient(
     private fun defaultLyricsSystemPrompt(lineCount: Int): String =
         "You are a lyrics localization engine. Return only JSON that matches the provided schema. " +
             "Do not explain, think aloud, use markdown, merge lines, split lines, or add notes. " +
-            "Return exactly $lineCount strings in `lines`, preserving input line order. " +
-            "Empty input lines must stay empty. " +
-            "Make translations natural for music listening while staying faithful to meaning, tense, names, " +
-            "punctuation, and repeated hooks. " +
+            "Return exactly $lineCount strings in `lines`, preserving input line order. Empty input lines must stay empty. " +
+            "Make translations natural for music listening while staying faithful to meaning, tense, names, punctuation, and repeated hooks. " +
             "If a line is already in the target language or is untranslatable, keep it concise instead of inventing text."
 
     private fun normalizeLineCount(

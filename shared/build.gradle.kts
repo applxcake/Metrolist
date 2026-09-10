@@ -82,7 +82,6 @@ kotlin {
 
                 // Koin DI
                 implementation(libs.koin.core)
-                implementation(libs.koin.compose)
 
                 api("androidx.navigation3:navigation3-runtime:1.2.0-alpha07")
 
@@ -166,6 +165,8 @@ kotlin {
                         }
                     }
                 implementation("org.bytedeco:ffmpeg:8.0.1-1.5.13:$javacppPlatform")
+                implementation(libs.kuromoji.ipadic)
+                implementation(libs.pinyin)
                 implementation(libs.dbusJavaCore)
                 implementation(libs.dbusJavaTransportNativeUnix)
                 implementation(libs.secret.service)
