@@ -29,4 +29,15 @@ class MprisManagerTest {
         assertEquals("https://example.com/art.jpg", metadata.getValue("mpris:artUrl").value)
         assertEquals(123_000_000L, metadata.getValue("mpris:length").value)
     }
+
+    @Test
+    fun reportsControlCapabilities() {
+        val player = MprisManager.MprisMediaPlayer()
+        assertEquals(true, player.Get("org.mpris.MediaPlayer2.Player", "CanControl"))
+        assertEquals(true, player.Get("org.mpris.MediaPlayer2.Player", "CanGoNext"))
+        assertEquals(true, player.Get("org.mpris.MediaPlayer2.Player", "CanGoPrevious"))
+        assertEquals(true, player.Get("org.mpris.MediaPlayer2.Player", "CanPlay"))
+        assertEquals(true, player.Get("org.mpris.MediaPlayer2.Player", "CanPause"))
+        assertEquals(true, player.Get("org.mpris.MediaPlayer2.Player", "CanSeek"))
+    }
 }

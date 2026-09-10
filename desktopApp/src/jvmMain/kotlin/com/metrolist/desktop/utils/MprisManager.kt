@@ -347,23 +347,23 @@ object MprisManager {
                             }
 
                             "CanGoNext" -> {
-                                true
+                                !PlayerState.isListenTogetherGuest()
                             }
 
                             "CanGoPrevious" -> {
-                                true
+                                !PlayerState.isListenTogetherGuest()
                             }
 
                             "CanPlay" -> {
-                                true
+                                !PlayerState.isListenTogetherGuest()
                             }
 
                             "CanPause" -> {
-                                true
+                                !PlayerState.isListenTogetherGuest()
                             }
 
                             "CanSeek" -> {
-                                true
+                                !PlayerState.isListenTogetherGuest()
                             }
 
                             "CanControl" -> {
@@ -442,11 +442,11 @@ object MprisManager {
                     props["Position"] = Variant(position, "x")
                     props["MinimumRate"] = Variant(1.0, "d")
                     props["MaximumRate"] = Variant(1.0, "d")
-                    props["CanGoNext"] = Variant(true, "b")
-                    props["CanGoPrevious"] = Variant(true, "b")
-                    props["CanPlay"] = Variant(true, "b")
-                    props["CanPause"] = Variant(true, "b")
-                    props["CanSeek"] = Variant(true, "b")
+                    props["CanGoNext"] = Variant(!PlayerState.isListenTogetherGuest(), "b")
+                    props["CanGoPrevious"] = Variant(!PlayerState.isListenTogetherGuest(), "b")
+                    props["CanPlay"] = Variant(!PlayerState.isListenTogetherGuest(), "b")
+                    props["CanPause"] = Variant(!PlayerState.isListenTogetherGuest(), "b")
+                    props["CanSeek"] = Variant(!PlayerState.isListenTogetherGuest(), "b")
                     props["CanControl"] = Variant(true, "b")
                 }
             }
@@ -476,6 +476,7 @@ object MprisManager {
         }
 
         override fun Seek(Offset: Long) {
+            if (PlayerState.isListenTogetherGuest()) return
             val dur = PlayerState.player.duration.value
             if (dur > 0) {
                 val currentPos = PlayerState.player.currentPosition.value
@@ -489,6 +490,7 @@ object MprisManager {
             TrackId: DBusPath,
             Position: Long,
         ) {
+            if (PlayerState.isListenTogetherGuest()) return
             val currentTrackId = getMetadata()["mpris:trackid"]?.value as? DBusPath
             if (TrackId != currentTrackId) return
             val dur = PlayerState.player.duration.value

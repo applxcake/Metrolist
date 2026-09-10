@@ -1,6 +1,7 @@
 package com.metrolist.android.playback
 
 import androidx.media3.common.Player
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -9,5 +10,44 @@ class AutomotiveCommandPolicyTest {
     fun automotiveControlsIncludeShuffleAndRepeat() {
         assertTrue(automotiveExtraPlayerCommands.contains(Player.COMMAND_SET_SHUFFLE_MODE))
         assertTrue(automotiveExtraPlayerCommands.contains(Player.COMMAND_SET_REPEAT_MODE))
+    }
+
+    @Test
+    fun guestRestrictedCommandsIncludePlaybackControlsAndNavigation() {
+        val restrictedCommands =
+            listOf(
+                Player.COMMAND_PLAY_PAUSE,
+                Player.COMMAND_STOP,
+                Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
+                Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+                Player.COMMAND_SEEK_TO_NEXT,
+                Player.COMMAND_SEEK_TO_PREVIOUS,
+                Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+                Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+                Player.COMMAND_SET_SHUFFLE_MODE,
+                Player.COMMAND_SET_REPEAT_MODE,
+                Player.COMMAND_SET_SPEED_AND_PITCH,
+                Player.COMMAND_CHANGE_MEDIA_ITEMS,
+            )
+        for (command in restrictedCommands) {
+            assertTrue("Command $command should be restricted for guests", isGuestRestrictedPlayerCommand(command))
+        }
+    }
+
+    @Test
+    fun guestAllowedCommandsIncludeMetadataAndVolume() {
+        val allowedCommands =
+            listOf(
+                Player.COMMAND_GET_CURRENT_MEDIA_ITEM,
+                Player.COMMAND_GET_METADATA,
+                Player.COMMAND_GET_AUDIO_ATTRIBUTES,
+                Player.COMMAND_GET_TIMELINE,
+                Player.COMMAND_GET_VOLUME,
+                Player.COMMAND_SET_VOLUME,
+                Player.COMMAND_SET_VIDEO_SURFACE,
+            )
+        for (command in allowedCommands) {
+            assertFalse("Command $command should be allowed for guests", isGuestRestrictedPlayerCommand(command))
+        }
     }
 }

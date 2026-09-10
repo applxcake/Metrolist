@@ -28,6 +28,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
@@ -44,8 +47,26 @@ object AndroidListenTogetherManager {
     @Volatile
     private var sharedManager: ListenTogetherManager? = null
 
+    private val _isGuestPlaybackLocked = MutableStateFlow(false)
+    val isGuestPlaybackLockedFlow: StateFlow<Boolean> = _isGuestPlaybackLocked.asStateFlow()
+
     val isGuestPlaybackLocked: Boolean
-        get() = sharedManager?.isGuestPlaybackLocked == true
+        get() = _isGuestPlaybackLocked.value
+
+    private var managerObserverJob: Job? = null
+
+    private fun bindManager(manager: ListenTogetherManager) {
+        managerObserverJob?.cancel()
+        _isGuestPlaybackLocked.value = manager.isGuestPlaybackLocked
+        managerObserverJob =
+            scope.launch {
+                combine(manager.role, manager.isInRoom) { role, inRoom ->
+                    role == ListenTogetherRoomRole.GUEST && inRoom
+                }.collect { locked ->
+                    _isGuestPlaybackLocked.value = locked
+                }
+            }
+    }
 
     fun initialize(
         context: Context,
@@ -55,7 +76,10 @@ object AndroidListenTogetherManager {
         val replacedPlayer = playback.replace(playerConnection)
         val manager =
             sharedManager ?: synchronized(this) {
-                sharedManager ?: createManager(applicationContext).also { sharedManager = it }
+                sharedManager ?: createManager(applicationContext).also {
+                    sharedManager = it
+                    bindManager(it)
+                }
             }
         if (
             replacedPlayer &&

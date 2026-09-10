@@ -32,6 +32,7 @@ import com.metrolist.android.R
 import com.metrolist.android.cast.AndroidMdnsCastDiscovery
 import com.metrolist.android.constants.MediaSessionConstants
 import com.metrolist.android.data.PlayHistoryRepository
+import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.models.PersistPlayerState
 import com.metrolist.android.models.PersistRadioQueueChip
 import com.metrolist.android.models.playbackPersistenceJson
@@ -175,6 +176,26 @@ internal val automotiveExtraPlayerCommands =
         Player.COMMAND_SET_REPEAT_MODE,
         Player.COMMAND_SET_SHUFFLE_MODE,
     )
+
+@UnstableApi
+internal fun isGuestRestrictedPlayerCommand(command: Int): Boolean =
+    when (command) {
+        Player.COMMAND_PLAY_PAUSE,
+        Player.COMMAND_STOP,
+        Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
+        Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+        Player.COMMAND_SEEK_TO_NEXT,
+        Player.COMMAND_SEEK_TO_PREVIOUS,
+        Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+        Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+        Player.COMMAND_SET_SHUFFLE_MODE,
+        Player.COMMAND_SET_REPEAT_MODE,
+        Player.COMMAND_SET_SPEED_AND_PITCH,
+        Player.COMMAND_CHANGE_MEDIA_ITEMS,
+        -> true
+
+        else -> false
+    }
 
 private fun automotivePlayerCommands(): Player.Commands =
     MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
@@ -963,6 +984,7 @@ class MusicService :
         if (intent?.getStringExtra(EXTRA_WIDGET_COMMAND_TOKEN) == WIDGET_COMMAND_TOKEN) {
             when (intent.action) {
                 MusicWidgetReceiver.ACTION_PLAY_PAUSE -> {
+                    if (AndroidListenTogetherManager.isGuestPlaybackLocked) return START_NOT_STICKY
                     if (player.wantsPlayback) player.pause() else player.resume()
                 }
 
@@ -971,6 +993,7 @@ class MusicService :
                 }
 
                 MusicWidgetReceiver.ACTION_NEXT -> {
+                    if (AndroidListenTogetherManager.isGuestPlaybackLocked) return START_NOT_STICKY
                     val mode = repeatMode.value
                     val index = player.currentMediaItemIndex.value
                     val lastIndex = player.songQueue.value.lastIndex
@@ -982,6 +1005,7 @@ class MusicService :
                 }
 
                 MusicWidgetReceiver.ACTION_PREVIOUS -> {
+                    if (AndroidListenTogetherManager.isGuestPlaybackLocked) return START_NOT_STICKY
                     player.skipToPrevious()
                 }
             }
@@ -2032,6 +2056,18 @@ class MusicService :
             super.onDisconnected(session, controller)
         }
 
+        @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+        override fun onPlayerCommandRequest(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            playerCommand: Int,
+        ): Int {
+            if (AndroidListenTogetherManager.isGuestPlaybackLocked && isGuestRestrictedPlayerCommand(playerCommand)) {
+                return SessionResult.RESULT_ERROR_PERMISSION_DENIED
+            }
+            return super.onPlayerCommandRequest(session, controller, playerCommand)
+        }
+
         override fun onCustomCommand(
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
@@ -2044,6 +2080,9 @@ class MusicService :
                 }
 
                 MediaSessionConstants.ACTION_TOGGLE_SHUFFLE -> {
+                    if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
+                        return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_PERMISSION_DENIED))
+                    }
                     media3Player?.shuffleModeEnabled = !player.isShuffleEnabled
                 }
 
@@ -2172,6 +2211,9 @@ class MusicService :
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
             serviceScope.future {
+                if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
+                    return@future MediaSession.MediaItemsWithStartPosition(emptyList(), 0, 0L)
+                }
                 val requestedItem = mediaItems.singleOrNull()
                 val pinnedQueue = requestedItem?.let { automotiveLibrary.resolvePinnedPlaylist(it) }
                 val songQueue = requestedItem?.let(automotiveLibrary::resolveSongQueue)
