@@ -119,8 +119,22 @@ import java.util.concurrent.atomic.AtomicInteger
 internal const val NEXT_TRACK_PRELOAD_DELAY_MS = 5_000L
 private const val NEXT_TRACK_PRELOAD_SETTLE_DELAY_MS = 500L
 internal const val QUEUE_AUTO_LOAD_LIMIT = 6
+internal const val QUEUE_PRE_CACHE_LIMIT = 2
+private const val AUTOMATIC_CACHE_THRESHOLD_MS = 10_000L
 private const val PLAYBACK_PERSISTENCE_INTERVAL_MS = 30_000L
 private const val ANDROID_AUTO_VIDEO_MAX_HEIGHT = 720
+
+internal fun upcomingPreCacheTracks(
+    queue: List<SongItem>,
+    currentIndex: Int,
+    limit: Int = QUEUE_PRE_CACHE_LIMIT,
+): List<SongItem> {
+    if (queue.isEmpty() || currentIndex !in queue.indices || limit <= 0) return emptyList()
+    val startIndex = currentIndex + 1
+    if (startIndex >= queue.size) return emptyList()
+    val endIndex = minOf(startIndex + limit, queue.size)
+    return queue.subList(startIndex, endIndex)
+}
 
 internal data class AutoLoadMoreTrigger(
     val sessionId: Long,
@@ -335,6 +349,7 @@ class MusicService :
     private var streamRecoveryVideoId: String? = null
     private var streamRecoveryBudget: PlaybackRecoveryBudget? = null
     private val healthyQueueRequestIds = linkedSetOf<Long>()
+    private val cachedQueueRequestIds = linkedSetOf<Long>()
 
     private var listeningSongId: String? = null
     private var lastListeningSong: SongItem? = null
@@ -608,6 +623,11 @@ class MusicService :
 
         serviceScope.launch {
             player.onEOFPlaybackInstance.collect { completedPlaybackInstanceId ->
+                val song = player.currentSong.value
+                val resource = player.currentPlaybackResource.value
+                if (song != null && resource != null && Settings.shared.songCacheEnabled && Settings.shared.maxSongCacheSize != 0) {
+                    audioCacheManager.cacheInBackground(song, resource)
+                }
                 advanceQueueAfterCurrent(completedPlaybackInstanceId)
             }
         }
@@ -631,6 +651,20 @@ class MusicService :
                         scheduleNextTrackPreload(trigger)
                     } else if (nextTrackPreloadToken != null || nextTrackPreloadJob?.isActive == true) {
                         cancelNextTrackPreload(resetAttempt = false)
+                    }
+                }
+        }
+
+        serviceScope.launch {
+            combine(
+                player.currentMediaItemIndex,
+                player.songQueue,
+            ) { currentIndex, queue ->
+                Pair(currentIndex, queue.getOrNull(currentIndex)?.id)
+            }.distinctUntilChanged()
+                .collectLatest { (currentIndex, currentSongId) ->
+                    if (currentSongId != null) {
+                        scheduleQueuePreCache(player.songQueue.value, currentIndex, queueSessionId)
                     }
                 }
         }
@@ -683,6 +717,20 @@ class MusicService :
                             hints = song.toAndroidContentHints(wantVideo = Settings.shared.videoViewerVisible),
                         )
                     }
+                }
+                if (
+                    position >= AUTOMATIC_CACHE_THRESHOLD_MS &&
+                    resource != null &&
+                    song != null &&
+                    requestId !in cachedQueueRequestIds &&
+                    Settings.shared.songCacheEnabled &&
+                    Settings.shared.maxSongCacheSize != 0
+                ) {
+                    cachedQueueRequestIds += requestId
+                    while (cachedQueueRequestIds.size > MAX_HEALTHY_REQUEST_HISTORY) {
+                        cachedQueueRequestIds.remove(cachedQueueRequestIds.first())
+                    }
+                    audioCacheManager.cacheInBackground(song, resource)
                 }
             }
         }
@@ -1540,6 +1588,24 @@ class MusicService :
         queuePreCacheJob = null
     }
 
+    private fun scheduleQueuePreCache(
+        queue: List<SongItem>,
+        currentIndex: Int,
+        sessionId: Long,
+    ) {
+        if (!Settings.shared.songCacheEnabled || Settings.shared.maxSongCacheSize == 0) return
+        val songsToCache = upcomingPreCacheTracks(queue, currentIndex, QUEUE_PRE_CACHE_LIMIT)
+        if (songsToCache.isEmpty()) return
+        queuePreCacheJob?.cancel()
+        queuePreCacheJob =
+            serviceScope.launch(Dispatchers.IO) {
+                for (song in songsToCache) {
+                    if (!isActive || sessionId != queueSessionId) break
+                    audioCacheManager.cacheSong(song)
+                }
+            }
+    }
+
     private fun consumePreloadedNext(completedPlaybackInstanceId: Long): Boolean {
         val token = nextTrackPreloadToken ?: return false
         val resource = nextTrackPreloadResource ?: return false
@@ -1607,9 +1673,9 @@ class MusicService :
             isFiniteQueue = false
             savePlaybackState()
 
-            // Pre-cache the top 6 promoted tracks
-            if (Settings.shared.songCacheEnabled && Settings.shared.maxSongCacheSize > 0) {
-                val songsToCache = updates.values.toList()
+            // Pre-cache the next promoted tracks (up to 2)
+            if (Settings.shared.songCacheEnabled && Settings.shared.maxSongCacheSize != 0) {
+                val songsToCache = updates.values.take(QUEUE_PRE_CACHE_LIMIT)
                 queuePreCacheJob?.cancel()
                 queuePreCacheJob =
                     serviceScope.launch(Dispatchers.IO) {
@@ -1750,11 +1816,12 @@ class MusicService :
         isFiniteQueue = false
         savePlaybackState()
 
-        if (toQueue.isNotEmpty() && Settings.shared.songCacheEnabled && Settings.shared.maxSongCacheSize > 0) {
+        if (toQueue.isNotEmpty() && Settings.shared.songCacheEnabled && Settings.shared.maxSongCacheSize != 0) {
+            val songsToCache = toQueue.take(QUEUE_PRE_CACHE_LIMIT)
             queuePreCacheJob?.cancel()
             queuePreCacheJob =
                 serviceScope.launch(Dispatchers.IO) {
-                    for (song in toQueue) {
+                    for (song in songsToCache) {
                         if (!isActive || sessionId != queueSessionId) break
                         audioCacheManager.cacheSong(song)
                     }

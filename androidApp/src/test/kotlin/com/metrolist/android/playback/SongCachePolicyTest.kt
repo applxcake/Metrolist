@@ -217,4 +217,40 @@ class SongCachePolicyTest {
         assertEquals(trigger1, trigger2)
         assertFalse(trigger1 == trigger3)
     }
+
+    @Test
+    fun upcomingPreCacheTracksReturnsNextTracksUpToLimit() {
+        val queue = (1..5).map { createDummySong("song$it") }
+        val preCache = upcomingPreCacheTracks(queue, currentIndex = 0, limit = 2)
+        assertEquals(2, preCache.size)
+        assertEquals("song2", preCache[0].id)
+        assertEquals("song3", preCache[1].id)
+    }
+
+    @Test
+    fun upcomingPreCacheTracksReturnsRemainingTracksWhenFewerThanLimit() {
+        val queue = (1..5).map { createDummySong("song$it") }
+        val preCache = upcomingPreCacheTracks(queue, currentIndex = 3, limit = 2)
+        assertEquals(1, preCache.size)
+        assertEquals("song5", preCache[0].id)
+    }
+
+    @Test
+    fun upcomingPreCacheTracksHandlesBoundariesAndEmptyQueues() {
+        val queue = (1..5).map { createDummySong("song$it") }
+
+        // At last index -> empty
+        assertTrue(upcomingPreCacheTracks(queue, currentIndex = 4, limit = 2).isEmpty())
+
+        // Out of bounds indices -> empty
+        assertTrue(upcomingPreCacheTracks(queue, currentIndex = -1, limit = 2).isEmpty())
+        assertTrue(upcomingPreCacheTracks(queue, currentIndex = 5, limit = 2).isEmpty())
+
+        // Empty queue -> empty
+        assertTrue(upcomingPreCacheTracks(emptyList(), currentIndex = 0, limit = 2).isEmpty())
+
+        // Limit <= 0 -> empty
+        assertTrue(upcomingPreCacheTracks(queue, currentIndex = 0, limit = 0).isEmpty())
+        assertTrue(upcomingPreCacheTracks(queue, currentIndex = 0, limit = -1).isEmpty())
+    }
 }

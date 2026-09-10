@@ -45,6 +45,7 @@ import java.io.RandomAccessFile
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 internal fun downloadFileBaseName(song: SongItem): String {
     val artist = song.artists.joinToString(", ") { it.name }.trim()
@@ -125,13 +126,11 @@ class AudioCacheManager(
 
         try {
             val directResource =
-                if (resource?.isDirectFile == true) {
-                    resource
-                } else {
-                    resolveDirectPlaybackResource(targetSong)
-                } ?: return@withContext
+                resource?.takeIf { candidate ->
+                    candidate.isDirectFile && (candidate.expiresAt?.let { it > Clock.System.now() + 60.seconds } != false)
+                } ?: resolveDirectPlaybackResource(targetSong) ?: return@withContext
 
-            if (directResource.url.startsWith("file:")) return@withContext
+            if (!directResource.isDirectFile || directResource.url.startsWith("file:")) return@withContext
             storeAudioFile(targetSong, directResource, KIND_CACHE)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
@@ -324,11 +323,8 @@ class AudioCacheManager(
 
         try {
             val mimeType =
-                if (kind == KIND_DOWNLOAD || resource.useRangeChunks) {
-                    downloadWithRanges(resource, tempFile, control, onProgress)
-                } else {
-                    null
-                } ?: downloadSingleStream(resource, tempFile, control, onProgress)
+                downloadWithRanges(resource, tempFile, control, onProgress)
+                    ?: downloadSingleStream(resource, tempFile, control, onProgress)
 
             if (tempFile.length() < MIN_AUDIO_BYTES) {
                 tempFile.delete()
@@ -438,7 +434,9 @@ class AudioCacheManager(
         control: AudioDownloadControl?,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): String {
-        val contentLength = resource.contentLengthBytes
+        val contentLength =
+            resource.contentLengthBytes
+                ?: if (resource.requireBoundedRange) probeRange(resource)?.totalBytes else null
         val boundedRange =
             if (resource.requireBoundedRange && contentLength != null && contentLength > 0L) {
                 "bytes=0-${contentLength - 1}"
