@@ -136,7 +136,6 @@ object AndroidListenTogetherManager {
                         ListenTogetherLogLevel.DEBUG -> Timber.tag(TAG).d(message)
                     }
                 },
-            sessionPersistenceEnabled = false,
         )
     }
 

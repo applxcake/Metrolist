@@ -347,7 +347,17 @@ class ListenTogetherManager(
         }
     }
 
-    fun requestSync() = launchSend(MessageTypes.REQUEST_SYNC)
+    fun requestSync() {
+        if (
+            socket == null ||
+            !_isInRoom.value ||
+            _role.value != ListenTogetherRoomRole.GUEST ||
+            authenticatedConnectionGeneration != connectionGeneration
+        ) {
+            return
+        }
+        launchSend(MessageTypes.REQUEST_SYNC)
+    }
 
     fun approveJoin(userId: String) {
         launchSend(MessageTypes.APPROVE_JOIN, ApproveJoinPayload(userId))
@@ -722,7 +732,7 @@ class ListenTogetherManager(
             }
     }
 
-    private suspend fun handleBinary(data: ByteArray) {
+    internal suspend fun handleBinary(data: ByteArray) {
         val decoded =
             runCatching { codec.decode(data) }.getOrElse {
                 log(ListenTogetherLogLevel.WARNING, "Invalid protocol envelope")
@@ -827,7 +837,15 @@ class ListenTogetherManager(
 
             MessageTypes.ERROR -> {
                 val error = payload as? ErrorPayload
-                if (error?.code == "user_not_found" || error?.message == "User not found in room") {
+                if (
+                    error?.code == "user_not_found" ||
+                    error?.code == "session_not_found" ||
+                    error?.code == "session_expired" ||
+                    error?.code == "room_not_found" ||
+                    error?.code == "not_in_room" ||
+                    error?.message == "User not found in room" ||
+                    error?.message == "You are not in a room"
+                ) {
                     cleanupRoom(clearSession = true)
                 }
                 emitFailure(ListenTogetherText.SERVER_ERROR, error?.message)
@@ -1035,23 +1053,68 @@ class ListenTogetherManager(
     private fun handlePong(payload: PongPayload) {
         if (payload.sequence <= lastPongSequence) return
         lastPongSequence = payload.sequence
-        if (serverClock.recordSample(payload.clientTime, payload.serverReceiveTime, payload.serverSendTime) && _isInRoom.value) {
+        if (
+            serverClock.recordSample(payload.clientTime, payload.serverReceiveTime, payload.serverSendTime) &&
+            _isInRoom.value &&
+            _role.value == ListenTogetherRoomRole.GUEST &&
+            authenticatedConnectionGeneration == connectionGeneration
+        ) {
             requestSync()
         }
     }
 
-    private suspend fun handleReconnected(payload: ReconnectedPayload) {
+    internal suspend fun handleReconnected(payload: ReconnectedPayload) {
         restoredRoomCode = payload.roomCode
         _userId.value = payload.userId
         _role.value = if (payload.isHost) ListenTogetherRoomRole.HOST else ListenTogetherRoomRole.GUEST
         authenticatedConnectionGeneration = connectionGeneration
-        if (payload.isHost) resetHostObservation()
         markRoomActive()
         revisionFilter.reset(payload.state.revision)
         _roomState.value = payload.state
         persistSession(payload.isHost)
         emitNotice(ListenTogetherText.RECONNECTED)
-        if (!payload.isHost) applyRoomState(payload.state, barrier = false)
+        if (payload.isHost) {
+            syncHostReconnectedPlayback(payload.state)
+        } else {
+            applyRoomState(payload.state, barrier = false)
+        }
+    }
+
+    private suspend fun syncHostReconnectedPlayback(roomState: RoomState) {
+        val song = playback.currentSong.value
+        val trackId = song?.id
+        val roomTrackId = roomState.currentTrack?.id
+        if (trackId != null && trackId == roomTrackId) {
+            val playing = playback.playing.value
+            val position = playback.currentPositionMs()
+            val positionBucket = position / 3_000L
+            val upcoming = currentUpcomingTrackInfo()
+            val volume = playback.volume.value
+            lastTrackId = trackId
+            lastPlaying = playing
+            lastPositionBucket = positionBucket
+            lastQueueSignature = upcoming.joinToString("|") { it.id }
+            lastVolume = volume
+            _roomState.value =
+                _roomState.value?.copy(
+                    currentTrack = song.toTrackInfo(),
+                    isPlaying = playing,
+                    position = position,
+                    lastUpdate = serverClock.serverTimeNow() ?: wallClockMs(),
+                    volume = volume,
+                    queue = upcoming,
+                )
+            sendPlaybackAction(
+                PlaybackActionPayload(
+                    action = if (playing) PlaybackActions.PLAY else PlaybackActions.PAUSE,
+                    trackId = trackId,
+                    position = position,
+                ),
+            )
+            sendQueueSnapshot(upcoming)
+        } else {
+            resetHostObservation()
+        }
     }
 
     private fun updateConnected(
@@ -1357,13 +1420,16 @@ class ListenTogetherManager(
         scope.launch { sendPlaybackAction(payload) }
     }
 
-    private suspend fun sendPlaybackAction(payload: PlaybackActionPayload): Boolean =
-        send(MessageTypes.PLAYBACK_ACTION, payload.copy(capturedAtServerTime = serverClock.serverTimeNow()))
+    private suspend fun sendPlaybackAction(payload: PlaybackActionPayload): Boolean {
+        if (socket == null || authenticatedConnectionGeneration != connectionGeneration) return false
+        return send(MessageTypes.PLAYBACK_ACTION, payload.copy(capturedAtServerTime = serverClock.serverTimeNow()))
+    }
 
     private fun launchSend(
         type: String,
         payload: Any? = null,
     ) {
+        if (socket == null || authenticatedConnectionGeneration != connectionGeneration) return
         scope.launch { send(type, payload) }
     }
 
