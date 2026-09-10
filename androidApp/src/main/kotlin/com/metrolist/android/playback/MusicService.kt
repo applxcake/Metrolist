@@ -118,8 +118,44 @@ import java.util.concurrent.atomic.AtomicInteger
 
 internal const val NEXT_TRACK_PRELOAD_DELAY_MS = 5_000L
 private const val NEXT_TRACK_PRELOAD_SETTLE_DELAY_MS = 500L
+internal const val QUEUE_AUTO_LOAD_LIMIT = 6
 private const val PLAYBACK_PERSISTENCE_INTERVAL_MS = 30_000L
 private const val ANDROID_AUTO_VIDEO_MAX_HEIGHT = 720
+
+internal data class AutoLoadMoreTrigger(
+    val sessionId: Long,
+    val currentIndex: Int,
+    val queueSize: Int,
+    val currentSongId: String?,
+    val shouldLoadMore: Boolean,
+)
+
+internal fun hasUpcomingQueuedTracks(
+    queue: List<SongItem>,
+    currentIndex: Int,
+): Boolean {
+    if (queue.isEmpty() || currentIndex !in queue.indices) return false
+    for (i in (currentIndex + 1) until queue.size) {
+        if (!queue[i].queueSourceTitle.isRecommendationGeneratedQueueSource()) {
+            return true
+        }
+    }
+    return false
+}
+
+internal fun shouldAutoLoadMore(
+    currentIndex: Int,
+    queue: List<SongItem>,
+    autoLoadMore: Boolean,
+    repeatMode: Int,
+    disableLoadMoreWhenRepeatAll: Boolean,
+): Boolean =
+    autoLoadMore &&
+        queue.isNotEmpty() &&
+        currentIndex in queue.indices &&
+        !hasUpcomingQueuedTracks(queue, currentIndex) &&
+        repeatMode != Player.REPEAT_MODE_ONE &&
+        !(repeatMode == Player.REPEAT_MODE_ALL && disableLoadMoreWhenRepeatAll)
 
 internal fun shouldPreloadNextTrack(
     playbackPositionMs: Long,
@@ -285,12 +321,14 @@ class MusicService :
     private var isFiniteQueue = false
     private var recommendationRequestGeneration = 0L
     private var recommendationBootstrapJob: Job? = null
-    private var endOfQueueRecoveryJob: Job? = null
+    private var autoLoadMoreJob: Job? = null
+    private var lastAutoLoadedSongId: String? = null
     private var nextTrackPreloadJob: Job? = null
     private var nextTrackPreloadToken: AndroidPlaybackPlayer.PlaybackPreloadToken? = null
     private var nextTrackPreloadResource: PlaybackResource? = null
     private var nextTrackPreloadExpectedInstanceId = 0L
     private var nextTrackPreloadAttempt: NextTrackPreloadAttempt? = null
+    private var queuePreCacheJob: Job? = null
 
     @Volatile
     private var queueSessionId = 0L
@@ -596,6 +634,34 @@ class MusicService :
                     }
                 }
         }
+
+        serviceScope.launch {
+            combine(
+                player.currentMediaItemIndex,
+                player.songQueue,
+                repeatMode,
+            ) { currentIndex, queue, repeatMode ->
+                AutoLoadMoreTrigger(
+                    sessionId = queueSessionId,
+                    currentIndex = currentIndex,
+                    queueSize = queue.size,
+                    currentSongId = queue.getOrNull(currentIndex)?.id,
+                    shouldLoadMore =
+                        shouldAutoLoadMore(
+                            currentIndex = currentIndex,
+                            queue = queue,
+                            autoLoadMore = Settings.shared.autoLoadMore,
+                            repeatMode = repeatMode,
+                            disableLoadMoreWhenRepeatAll = Settings.shared.disableLoadMoreWhenRepeatAll,
+                        ),
+                )
+            }.distinctUntilChanged()
+                .collectLatest { trigger ->
+                    if (trigger.shouldLoadMore && trigger.currentSongId != null) {
+                        scheduleAutoLoadMore(trigger)
+                    }
+                }
+        }
         serviceScope.launch {
             combine(player.currentPosition, player.currentPlaybackResource, player.currentSong) { position, resource, song ->
                 Triple(position, resource, song)
@@ -841,7 +907,7 @@ class MusicService :
             ) {
                 streamRecoveryVideoId = null
                 streamRecoveryBudget = null
-                if (!isFiniteQueue && recommendationBootstrapJob == null) {
+                if ((!isFiniteQueue || Settings.shared.autoLoadMore) && recommendationBootstrapJob == null) {
                     bootstrapRecommendations(recommendationSeedSongId ?: request.song.id)
                 }
                 return
@@ -938,7 +1004,7 @@ class MusicService :
             _isVideoModeActive.value = true
             setVideoViewerVisible(true)
         }
-        if (!isFiniteQueue && recommendationBootstrapJob == null) {
+        if ((!isFiniteQueue || Settings.shared.autoLoadMore) && recommendationBootstrapJob == null) {
             bootstrapRecommendations(recommendationSeedSongId ?: request.song.id)
         }
     }
@@ -1204,9 +1270,11 @@ class MusicService :
         }
         recommendationBootstrapJob?.cancel()
         recommendationBootstrapJob = null
-        endOfQueueRecoveryJob?.cancel()
-        endOfQueueRecoveryJob = null
+        autoLoadMoreJob?.cancel()
+        autoLoadMoreJob = null
+        lastAutoLoadedSongId = null
         cancelNextTrackPreload()
+        cancelSongCache()
         queueSessionId = sessionId ?: queueSessionId + 1
         recommendationRequestGeneration++
         recommendationSeedSongId = seedSongId
@@ -1347,11 +1415,12 @@ class MusicService :
         selectedChipId: String? = null,
         playlistId: String? = null,
         params: String? = null,
+        limit: Int? = null,
     ): Boolean {
         if (
             expectedSessionId != queueSessionId ||
             expectedRequestGeneration != recommendationRequestGeneration ||
-            isFiniteQueue
+            (isFiniteQueue && !Settings.shared.autoLoadMore)
         ) {
             return false
         }
@@ -1371,13 +1440,14 @@ class MusicService :
             currentQueue
                 .filterIndexed { index, _ -> index !in generatedIndexSet }
                 .mapTo(linkedSetOf(), SongItem::id)
-        val additions =
+        val rawAdditions =
             buildRadioQueueRecommendations(
                 songs = varyRadioRecommendations(page.songs),
                 queuedSongIds = retainedIds,
                 generatedQueueSourceTitle = QUEUE_SOURCE_RECOMMENDED,
                 isBlocked = { song -> isSongBlocked(song.id) },
             )
+        val additions = if (limit != null && limit > 0) rawAdditions.take(limit) else rawAdditions
 
         val chips = page.chips.ifEmpty { _queueChips.value }
         _queueChips.value = selectedChipId?.let(chips::selectRadioQueueChip) ?: chips
@@ -1394,7 +1464,9 @@ class MusicService :
         additions.forEach { song -> player.addToQueue(song) }
         queuedSongIds.clear()
         queuedSongIds.addAll(player.songQueue.value.map(SongItem::id))
+        isFiniteQueue = false
         savePlaybackState()
+
         return additions.isNotEmpty()
     }
 
@@ -1463,6 +1535,11 @@ class MusicService :
         player.cancelNext()
     }
 
+    private fun cancelSongCache() {
+        queuePreCacheJob?.cancel()
+        queuePreCacheJob = null
+    }
+
     private fun consumePreloadedNext(completedPlaybackInstanceId: Long): Boolean {
         val token = nextTrackPreloadToken ?: return false
         val resource = nextTrackPreloadResource ?: return false
@@ -1480,6 +1557,213 @@ class MusicService :
         return swapped
     }
 
+    private fun scheduleAutoLoadMore(trigger: AutoLoadMoreTrigger) {
+        if (!trigger.shouldLoadMore) return
+        val currentSongId = trigger.currentSongId ?: return
+        if (lastAutoLoadedSongId == currentSongId) return
+        if (autoLoadMoreJob?.isActive == true) return
+        val sessionId = trigger.sessionId
+        if (sessionId != queueSessionId) return
+
+        autoLoadMoreJob =
+            serviceScope.launch {
+                try {
+                    lastAutoLoadedSongId = currentSongId
+                    performAutoLoadMore(sessionId, currentSongId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag(TAG).e(e, "Failed to auto-load recommendations")
+                }
+            }
+    }
+
+    private suspend fun performAutoLoadMore(
+        sessionId: Long,
+        seedSongId: String?,
+    ): Boolean {
+        recommendationBootstrapJob?.join()
+        if (sessionId != queueSessionId) return false
+        if (!Settings.shared.autoLoadMore) return false
+
+        val currentQueue = player.songQueue.value
+        val currentIndex = player.currentMediaItemIndex.value
+        if (currentIndex !in currentQueue.indices) return false
+
+        // Check for existing suggested tracks in the queue after currentIndex
+        val suggestedIndices =
+            currentQueue.indices.filter { index ->
+                index > currentIndex && currentQueue[index].queueSourceTitle.isRecommendationGeneratedQueueSource()
+            }
+
+        if (suggestedIndices.isNotEmpty()) {
+            val indicesToPromote = suggestedIndices.take(QUEUE_AUTO_LOAD_LIMIT)
+            val updates =
+                indicesToPromote.associateWith { index ->
+                    currentQueue[index].copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY)
+                }
+            player.updateQueueItems(updates)
+            queuedSongIds.addAll(updates.values.map(SongItem::id))
+            isFiniteQueue = false
+            savePlaybackState()
+
+            // Pre-cache the top 6 promoted tracks
+            if (Settings.shared.songCacheEnabled && Settings.shared.maxSongCacheSize > 0) {
+                val songsToCache = updates.values.toList()
+                queuePreCacheJob?.cancel()
+                queuePreCacheJob =
+                    serviceScope.launch(Dispatchers.IO) {
+                        for (song in songsToCache) {
+                            if (!isActive || sessionId != queueSessionId) break
+                            audioCacheManager.cacheSong(song)
+                        }
+                    }
+            }
+
+            // If remaining suggestions are low, fetch more in background
+            val remainingSuggested = suggestedIndices.size - indicesToPromote.size
+            if (remainingSuggested < 10) {
+                fetchMoreSuggestions(sessionId, seedSongId ?: player.currentSong.value?.id)
+            }
+            return true
+        }
+
+        // If no suggested tracks were present, fetch from InnerTube
+        val seedId = seedSongId ?: player.currentSong.value?.id ?: recommendationSeedSongId ?: return false
+        return fetchInitialOrMoreRecommendations(sessionId, seedId, promoteFirst = true)
+    }
+
+    private fun fetchMoreSuggestions(
+        sessionId: Long,
+        seedSongId: String?,
+    ) {
+        val continuation = radioQueueContinuation
+        val seedId = seedSongId ?: recommendationSeedSongId ?: return
+        serviceScope.launch {
+            try {
+                val requestGeneration = ++recommendationRequestGeneration
+                val page =
+                    withQueueLoading {
+                        withContext(Dispatchers.IO) {
+                            if (continuation != null) {
+                                GlobalYouTubeRepository.instance.continueRadioQueue(continuation)
+                            } else {
+                                GlobalYouTubeRepository.instance.startRadioQueue(seedId)
+                            }
+                        }
+                    }
+                applyMixPage(
+                    page = page,
+                    expectedSessionId = sessionId,
+                    expectedRequestGeneration = requestGeneration,
+                    replaceGeneratedSongs = false,
+                    playlistId = radioQueuePlaylistId ?: "RDAMVM$seedId",
+                    params = radioQueueParams,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.tag(TAG).w(e, "Failed to fetch more suggestions")
+            }
+        }
+    }
+
+    private suspend fun fetchInitialOrMoreRecommendations(
+        sessionId: Long,
+        seedSongId: String,
+        promoteFirst: Boolean,
+    ): Boolean {
+        val requestGeneration = ++recommendationRequestGeneration
+        val continuation = radioQueueContinuation
+
+        var page: RadioQueuePage? = null
+        if (continuation != null) {
+            val seenContinuations = mutableSetOf<String>()
+            var currentContinuation: String = continuation
+            while (
+                seenContinuations.size < MAX_RADIO_CONTINUATION_PAGES &&
+                seenContinuations.add(currentContinuation) &&
+                sessionId == queueSessionId
+            ) {
+                val token = currentContinuation
+                val fetched =
+                    try {
+                        withQueueLoading {
+                            withContext(Dispatchers.IO) {
+                                GlobalYouTubeRepository.instance.continueRadioQueue(token)
+                            }
+                        }
+                    } catch (e: Exception) {
+                        null
+                    }
+                if (fetched != null && fetched.songs.isNotEmpty()) {
+                    page = fetched
+                    break
+                }
+                currentContinuation = fetched?.continuation ?: break
+            }
+        }
+
+        if (page == null && sessionId == queueSessionId) {
+            page =
+                try {
+                    withQueueLoading {
+                        withContext(Dispatchers.IO) {
+                            GlobalYouTubeRepository.instance.startRadioQueue(seedSongId)
+                        }
+                    }
+                } catch (e: Exception) {
+                    null
+                }
+        }
+
+        if (page == null || sessionId != queueSessionId) return false
+
+        val currentQueue = player.songQueue.value
+        val retainedIds = currentQueue.mapTo(linkedSetOf(), SongItem::id)
+        val rawAdditions =
+            buildRadioQueueRecommendations(
+                songs = varyRadioRecommendations(page.songs),
+                queuedSongIds = retainedIds,
+                generatedQueueSourceTitle = QUEUE_SOURCE_RECOMMENDED,
+                isBlocked = { song -> isSongBlocked(song.id) },
+            )
+
+        if (rawAdditions.isEmpty()) return false
+
+        radioQueueContinuation = page.continuation
+        radioQueuePlaylistId = radioQueuePlaylistId ?: "RDAMVM$seedSongId"
+
+        val (toQueue, toSuggest) =
+            if (promoteFirst) {
+                rawAdditions.take(QUEUE_AUTO_LOAD_LIMIT).map { it.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY) } to
+                    rawAdditions.drop(QUEUE_AUTO_LOAD_LIMIT)
+            } else {
+                emptyList<SongItem>() to rawAdditions
+            }
+
+        cancelNextTrackPreload()
+        toQueue.forEach { player.addToQueue(it) }
+        toSuggest.forEach { player.addToQueue(it) }
+        queuedSongIds.clear()
+        queuedSongIds.addAll(player.songQueue.value.map(SongItem::id))
+        isFiniteQueue = false
+        savePlaybackState()
+
+        if (toQueue.isNotEmpty() && Settings.shared.songCacheEnabled && Settings.shared.maxSongCacheSize > 0) {
+            queuePreCacheJob?.cancel()
+            queuePreCacheJob =
+                serviceScope.launch(Dispatchers.IO) {
+                    for (song in toQueue) {
+                        if (!isActive || sessionId != queueSessionId) break
+                        audioCacheManager.cacheSong(song)
+                    }
+                }
+        }
+
+        return true
+    }
+
     private suspend fun advanceQueueAfterCurrent(completedPlaybackInstanceId: Long? = null) {
         repeatedQueueIndex(
             repeatMode = repeatMode.value,
@@ -1491,83 +1775,33 @@ class MusicService :
             return
         }
         if (completedPlaybackInstanceId != null && consumePreloadedNext(completedPlaybackInstanceId)) return
-        if (isFiniteQueue) {
+
+        if (player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) {
             player.skipToNext()
             return
         }
-        if (endOfQueueRecoveryJob?.isActive == true) return
 
-        val sessionId = queueSessionId
-        endOfQueueRecoveryJob =
-            serviceScope.launch {
-                recommendationBootstrapJob?.join()
-                if (sessionId != queueSessionId || isFiniteQueue) return@launch
-                if (player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) {
-                    player.skipToNext()
-                    return@launch
-                }
-                if (!Settings.shared.autoLoadMore) return@launch
+        if (isFiniteQueue && !Settings.shared.autoLoadMore) {
+            player.skipToNext()
+            return
+        }
 
-                val requestGeneration = ++recommendationRequestGeneration
-                val continuation = radioQueueContinuation
-                if (continuation == null) {
-                    val seedId = recommendationSeedSongId ?: player.currentSong.value?.id ?: return@launch
-                    val page =
-                        withQueueLoading {
-                            withContext(Dispatchers.IO) {
-                                GlobalYouTubeRepository.instance.startRadioQueue(seedId)
-                            }
-                        }
-                    val appended =
-                        applyMixPage(
-                            page = page,
-                            expectedSessionId = sessionId,
-                            expectedRequestGeneration = requestGeneration,
-                            replaceGeneratedSongs = false,
-                            playlistId = "RDAMVM$seedId",
-                            params = null,
-                        )
-                    if (appended && sessionId == queueSessionId && player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) {
-                        player.skipToNext()
-                    }
-                    return@launch
-                }
-                val seenContinuations = mutableSetOf<String>()
-                var appended = false
-                var currentContinuation: String = continuation
-                while (
-                    seenContinuations.size < MAX_RADIO_CONTINUATION_PAGES &&
-                    seenContinuations.add(currentContinuation) &&
-                    sessionId == queueSessionId &&
-                    !isFiniteQueue
-                ) {
-                    val page =
-                        withQueueLoading {
-                            withContext(Dispatchers.IO) {
-                                GlobalYouTubeRepository.instance.continueRadioQueue(currentContinuation)
-                            }
-                        }
-                    appended =
-                        applyMixPage(
-                            page = page,
-                            expectedSessionId = sessionId,
-                            expectedRequestGeneration = requestGeneration,
-                            replaceGeneratedSongs = false,
-                            playlistId = radioQueuePlaylistId,
-                            params = radioQueueParams,
-                        )
-                    if (appended) break
-                    currentContinuation = page.continuation ?: break
-                }
-                if (
-                    appended &&
-                    sessionId == queueSessionId &&
-                    player.currentMediaItemIndex.value < player.songQueue.value.lastIndex
-                ) {
-                    player.skipToNext()
-                }
+        autoLoadMoreJob?.join()
+        if (player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) {
+            player.skipToNext()
+            return
+        }
+
+        if (Settings.shared.autoLoadMore) {
+            val sessionId = queueSessionId
+            val loaded = performAutoLoadMore(sessionId, player.currentSong.value?.id)
+            if (loaded && sessionId == queueSessionId && player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) {
+                player.skipToNext()
+                return
             }
-        endOfQueueRecoveryJob?.join()
+        }
+
+        player.skipToNext()
     }
 
     private fun isSongBlocked(id: String): Boolean = BlockedContent.isSongBlocked(id)

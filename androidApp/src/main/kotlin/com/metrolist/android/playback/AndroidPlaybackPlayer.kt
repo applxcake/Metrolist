@@ -76,6 +76,8 @@ interface AndroidPlaybackPlayer {
         updatedItem: SongItem? = null,
     )
 
+    fun updateQueueItems(updates: Map<Int, SongItem>)
+
     fun replaceUpcomingQueue(songs: List<SongItem>)
 
     fun skipToNext()

@@ -235,6 +235,34 @@ class MusicQueue {
         }
     }
 
+    fun updateItems(updates: Map<Int, SongItem>) {
+        if (updates.isEmpty()) return
+        val currentItems = _items.value
+        val mutableItems = currentItems.toMutableList()
+        var changed = false
+        updates.forEach { (index, item) ->
+            if (index in mutableItems.indices && mutableItems[index] != item) {
+                mutableItems[index] = item
+                changed = true
+            }
+        }
+        if (!changed) return
+        _items.value = mutableItems
+
+        if (!isShuffled) {
+            val mutableOriginal = originalItems.toMutableList()
+            updates.forEach { (index, item) ->
+                if (index in mutableOriginal.indices) {
+                    mutableOriginal[index] = item
+                }
+            }
+            originalItems = mutableOriginal
+        } else {
+            val updateMap = updates.values.associateBy { it.id }
+            originalItems = originalItems.map { updateMap[it.id] ?: it }
+        }
+    }
+
     fun replaceUpcomingQueue(songs: List<SongItem>) {
         val currentIdx = _currentIndex.value
         val currentItems = _items.value

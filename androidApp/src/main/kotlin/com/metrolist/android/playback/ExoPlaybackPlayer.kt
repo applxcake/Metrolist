@@ -516,6 +516,10 @@ class ExoPlaybackPlayer(
         queue.move(fromIndex, toIndex, updatedItem)
     }
 
+    override fun updateQueueItems(updates: Map<Int, SongItem>) {
+        queue.updateItems(updates)
+    }
+
     override fun replaceUpcomingQueue(songs: List<SongItem>) {
         queue.replaceUpcomingQueue(songs)
     }

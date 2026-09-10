@@ -14,6 +14,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.net.toUri
 import com.metrolist.android.R
+import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
@@ -22,7 +23,10 @@ import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -99,34 +103,66 @@ class AudioCacheManager(
             )
         }
 
-    fun cacheInBackground(
+    suspend fun cacheSong(
         song: SongItem,
-        resource: PlaybackResource,
-    ) {
-        if (!Settings.shared.songCacheEnabled || Settings.shared.maxSongCacheSize == 0) return
-        if (resource.url.startsWith("file:")) return
-        val mvId = resource.musicVideoId
+        resource: PlaybackResource? = null,
+    ) = withContext(Dispatchers.IO) {
+        if (!Settings.shared.songCacheEnabled || Settings.shared.maxSongCacheSize == 0) return@withContext
+        if (resource?.url?.startsWith("file:") == true || resource?.profileId == "cached-audio") return@withContext
+        val mvId = resource?.musicVideoId
         val targetSong =
             if (mvId != null && mvId != song.id) {
                 song.copy(id = mvId)
             } else {
                 song
             }
+        val existing = database.dao().cachedAudio(targetSong.id)
+        if (existing != null && audioSize(existing.filePath) >= MIN_AUDIO_BYTES) return@withContext
+
         synchronized(activeDownloads) {
-            if (!activeDownloads.add(targetSong.id)) return
+            if (!activeDownloads.add(targetSong.id)) return@withContext
         }
 
-        scope.launch(Dispatchers.IO) {
-            try {
-                storeAudioFile(targetSong, resource, KIND_CACHE)
-            } catch (e: Exception) {
-                Timber.tag(TAG).w(e, "audio cache failed songId=%s", targetSong.id)
-            } finally {
-                synchronized(activeDownloads) {
-                    activeDownloads.remove(targetSong.id)
-                }
+        try {
+            val directResource =
+                if (resource?.isDirectFile == true) {
+                    resource
+                } else {
+                    resolveDirectPlaybackResource(targetSong)
+                } ?: return@withContext
+
+            if (directResource.url.startsWith("file:")) return@withContext
+            storeAudioFile(targetSong, directResource, KIND_CACHE)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Timber.tag(TAG).w(e, "audio cache failed songId=%s", targetSong.id)
+        } finally {
+            synchronized(activeDownloads) {
+                activeDownloads.remove(targetSong.id)
             }
         }
+    }
+
+    fun cacheInBackground(
+        song: SongItem,
+        resource: PlaybackResource? = null,
+    ) {
+        if (!Settings.shared.songCacheEnabled || Settings.shared.maxSongCacheSize == 0) return
+        scope.launch(Dispatchers.IO) {
+            cacheSong(song, resource)
+        }
+    }
+
+    private suspend fun resolveDirectPlaybackResource(song: SongItem): PlaybackResource? {
+        val resolver = GlobalYouTubeRepository.streamResolver ?: return null
+        val hints = song.toContentHints().copy(playbackClientOverrideId = null, sabrFirst = false)
+        val quality =
+            try {
+                AudioQuality.valueOf(Settings.shared.audioQuality)
+            } catch (_: Exception) {
+                AudioQuality.AUTO
+            }
+        return resolver.resolve(song.id, hints, quality, sourceSong = song)
     }
 
     suspend fun getCacheSizeBytes(): Long = withContext(Dispatchers.IO) { database.dao().cachedAudioSize(KIND_CACHE) }
