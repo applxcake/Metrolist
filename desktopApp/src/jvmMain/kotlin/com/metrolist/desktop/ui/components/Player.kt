@@ -1022,7 +1022,7 @@ fun StandardBottomPlayer(
                                 modifier =
                                     Modifier
                                         .basicMarquee(
-                                            iterations = Int.MAX_VALUE,
+                                            iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
                                             initialDelayMillis = 10000,
                                             velocity = 30.dp,
                                         ).clickable(
@@ -1034,7 +1034,7 @@ fun StandardBottomPlayer(
                             Row(
                                 modifier =
                                     Modifier.basicMarquee(
-                                        iterations = Int.MAX_VALUE,
+                                        iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
                                         initialDelayMillis = 10000,
                                         velocity = 30.dp,
                                     ),
@@ -1243,7 +1243,7 @@ fun StandardBottomPlayer(
                                     modifier =
                                         Modifier
                                             .basicMarquee(
-                                                iterations = Int.MAX_VALUE,
+                                                iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
                                                 initialDelayMillis = 10000,
                                                 velocity = 30.dp,
                                             ).clickable(
@@ -1255,7 +1255,7 @@ fun StandardBottomPlayer(
                                 Row(
                                     modifier =
                                         Modifier.basicMarquee(
-                                            iterations = Int.MAX_VALUE,
+                                            iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
                                             initialDelayMillis = 10000,
                                             velocity = 30.dp,
                                         ),

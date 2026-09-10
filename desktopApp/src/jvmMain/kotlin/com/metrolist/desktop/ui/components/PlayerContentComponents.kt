@@ -185,7 +185,7 @@ fun PlayerCoreContent(
                         overflow = TextOverflow.Ellipsis,
                         modifier =
                             Modifier.fillMaxWidth().basicMarquee(
-                                iterations = Int.MAX_VALUE,
+                                iterations = if (isPlaying) Int.MAX_VALUE else 1,
                                 initialDelayMillis = 2000,
                                 velocity = 30.dp,
                             ),
@@ -199,7 +199,7 @@ fun PlayerCoreContent(
                         overflow = TextOverflow.Ellipsis,
                         modifier =
                             Modifier.fillMaxWidth().basicMarquee(
-                                iterations = Int.MAX_VALUE,
+                                iterations = if (isPlaying) Int.MAX_VALUE else 1,
                                 initialDelayMillis = 2000,
                                 velocity = 30.dp,
                             ),

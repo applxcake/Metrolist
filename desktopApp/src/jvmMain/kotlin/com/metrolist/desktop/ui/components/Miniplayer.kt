@@ -243,7 +243,7 @@ private fun StandardMiniplayer(
                                 .fillMaxWidth()
                                 .padding(end = 84.dp)
                                 .basicMarquee(
-                                    iterations = Int.MAX_VALUE,
+                                    iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
                                     initialDelayMillis = 10000,
                                     velocity = 30.dp,
                                 ),
@@ -255,7 +255,7 @@ private fun StandardMiniplayer(
                                 .fillMaxWidth()
                                 .padding(end = 84.dp)
                                 .basicMarquee(
-                                    iterations = Int.MAX_VALUE,
+                                    iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
                                     initialDelayMillis = 10000,
                                     velocity = 30.dp,
                                 ),
@@ -501,7 +501,7 @@ private fun FocusModeMiniplayer(
                                 Modifier
                                     .fillMaxWidth()
                                     .basicMarquee(
-                                        iterations = Int.MAX_VALUE,
+                                        iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
                                         initialDelayMillis = 10000,
                                         velocity = 30.dp,
                                     ),
@@ -517,7 +517,7 @@ private fun FocusModeMiniplayer(
                                 Modifier
                                     .fillMaxWidth()
                                     .basicMarquee(
-                                        iterations = Int.MAX_VALUE,
+                                        iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
                                         initialDelayMillis = 10000,
                                         velocity = 30.dp,
                                     ),

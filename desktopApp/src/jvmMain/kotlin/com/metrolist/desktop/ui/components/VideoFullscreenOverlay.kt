@@ -605,7 +605,7 @@ private fun FullscreenVideoControls(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier =
                                         Modifier.basicMarquee(
-                                            iterations = Int.MAX_VALUE,
+                                            iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
                                             initialDelayMillis = 1500,
                                             velocity = 30.dp,
                                         ),
@@ -613,7 +613,7 @@ private fun FullscreenVideoControls(
                                 Row(
                                     modifier =
                                         Modifier.basicMarquee(
-                                            iterations = Int.MAX_VALUE,
+                                            iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
                                             initialDelayMillis = 1500,
                                             velocity = 30.dp,
                                         ),

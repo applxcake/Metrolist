@@ -249,6 +249,8 @@ tasks.withType<JavaExec>().configureEach {
     // Limit glibc malloc arenas to reduce memory fragmentation from multi-threaded Skia/GStreamer allocations
     environment("MALLOC_ARENA_MAX", "4")
     if (platform == "linux") {
+        // Keep large freed native allocations from becoming retained malloc-arena pages.
+        environment("MALLOC_MMAP_THRESHOLD_", providers.environmentVariable("MALLOC_MMAP_THRESHOLD_").orElse("131072").get())
         // Gradle daemons can outlive the terminal or graphical session that created them.
         // Track session-sensitive variables so :desktopApp:run does not inherit stale values.
         listOf(
@@ -453,9 +455,20 @@ tasks.withType<JavaExec>().configureEach {
 
     jvmArgs(
         "-XX:MaxDirectMemorySize=256m",
-        "-Xms64m",
+        "-Xms32m",
         "-Xmx512m",
         "-XX:+UseG1GC",
+        "-XX:MinHeapFreeRatio=10",
+        "-XX:MaxHeapFreeRatio=20",
+        // Skiko requests GC periodically; keep those collections concurrent rather than stop-the-world.
+        "-XX:+ExplicitGCInvokesConcurrent",
+        // G1 otherwise allocates worker buffers for the host's entire CPU count, even with this small heap.
+        "-XX:ParallelGCThreads=2",
+        "-XX:ConcGCThreads=1",
+        // Avoid retaining the native allocation peak of many parallel JIT compiler workers.
+        "-XX:CICompilerCount=2",
+        // Bound retained artwork/video textures; Skiko's default GPU cache is 256 MiB.
+        "-Dskiko.gpu.resourceCacheLimit=64m",
         "-Dorg.bytedeco.javacpp.maxPhysicalBytes=0",
         "-Dorg.bytedeco.javacpp.maxBytes=0",
     )
@@ -492,8 +505,16 @@ compose.desktop {
             listOf(
                 "--enable-native-access=ALL-UNNAMED",
                 "-XX:MaxDirectMemorySize=256m",
-                "-Xms64m",
+                "-Xms32m",
                 "-Xmx512m",
+                "-XX:+UseG1GC",
+                "-XX:MinHeapFreeRatio=10",
+                "-XX:MaxHeapFreeRatio=20",
+                "-XX:+ExplicitGCInvokesConcurrent",
+                "-XX:ParallelGCThreads=2",
+                "-XX:ConcGCThreads=1",
+                "-XX:CICompilerCount=2",
+                "-Dskiko.gpu.resourceCacheLimit=64m",
                 "-Dorg.bytedeco.javacpp.maxPhysicalBytes=0",
                 "-Dorg.bytedeco.javacpp.maxBytes=0",
             )
@@ -560,8 +581,16 @@ compose.desktop {
                     "--add-opens=java.desktop/sun.swing=ALL-UNNAMED",
                     "--add-opens=jdk.security.auth/com.sun.security.auth.module=ALL-UNNAMED",
                     "-XX:MaxDirectMemorySize=256m",
-                    "-Xms64m",
+                    "-Xms32m",
                     "-Xmx512m",
+                    "-XX:+UseG1GC",
+                    "-XX:MinHeapFreeRatio=10",
+                    "-XX:MaxHeapFreeRatio=20",
+                    "-XX:+ExplicitGCInvokesConcurrent",
+                    "-XX:ParallelGCThreads=2",
+                    "-XX:ConcGCThreads=1",
+                    "-XX:CICompilerCount=2",
+                    "-Dskiko.gpu.resourceCacheLimit=64m",
                     "-Dorg.bytedeco.javacpp.maxPhysicalBytes=0",
                     "-Dorg.bytedeco.javacpp.maxBytes=0",
                 )
@@ -720,6 +749,7 @@ Terminal=false
             "#!/bin/sh\n" +
                 $$"""
 export MALLOC_ARENA_MAX=4
+export MALLOC_MMAP_THRESHOLD_="${MALLOC_MMAP_THRESHOLD_:-131072}"
 exec "$APPDIR/bin/Metrolist" "$@"
                 """.trimIndent(),
         )
@@ -833,6 +863,8 @@ export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
 
 # Limit glibc malloc arenas to reduce memory fragmentation
 export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-4}"
+# Return large freed native buffers to the OS rather than retaining them in malloc arenas.
+export MALLOC_MMAP_THRESHOLD_="${MALLOC_MMAP_THRESHOLD_:-131072}"
 
 # ── WebView compatibility (fix black screen / GBM errors) ────────────────────
 # WebKitGTK (used by Wry) often fails with GBM errors on certain drivers/Wayland.
