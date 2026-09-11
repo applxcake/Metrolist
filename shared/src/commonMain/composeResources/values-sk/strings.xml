@@ -198,4 +198,15 @@
     <string name="similar_artists">Podobný interpret</string>
     <string name="home_footer_greeting">Ahoj! od tímu metrolist :3</string>
     <string name="recap">Naskočiť späť</string>
+    <string name="view_song_info">Zobraziť informácie o skladbe</string>
+    <string name="download_notification_title">Sťahovanie skladieb</string>
+    <string name="download_notification_paused">Sťahovanie pozastavené</string>
+    <string name="downloads_completed">Sťahovanie dokončené</string>
+    <string name="downloads_finished">Sťahovanie ukončené</string>
+    <string name="completed_downloads">Dokončené sťahovanie</string>
+    <string name="download_completion_summary">%1$d stiahnuté, %2$d zlyhali</string>
+    <string name="download_pause_all">Pozastaviť všetko</string>
+    <string name="download_resume_all">Pokračovať vo všetkych</string>
+    <string name="download_cancel_all">Zrušiť všetky</string>
+    <string name="action_not_now">Teraz nie</string>
 </resources>
