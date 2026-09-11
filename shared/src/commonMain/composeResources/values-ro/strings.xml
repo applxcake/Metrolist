@@ -2007,7 +2007,7 @@
     <string name="import_cancel">Anulează importul</string>
     <string name="import_view_errors">Vezi erorile</string>
     <string name="import_default_imported_playlist_title">Playlist importat</string>
-    <string name="import_error_generic">Import eșuat</string>
+    <string name="import_error_generic">Importul a eșuat</string>
     <string name="import_source_youtube_music">YouTube Music</string>
     <string name="video_viewer">Vizualizator de videoclipuri</string>
     <string name="open_miniplayer">Deschide miniplayerul</string>
@@ -2198,8 +2198,40 @@
     <string name="scrobbling_desc">Dă scrobble automat la piese</string>
     <string name="discord_not_logged_in">Nu ești autentificat</string>
     <string name="listen_together_how_it_works">Cum funcționează</string>
-    <string name="startup_error_title">Eroare de pornire Metrolist</string>
+    <string name="startup_error_title">Eroare la pornirea Metrolist</string>
     <string name="lastfm_not_logged_in">Nu ești autentificat</string>
     <string name="lastfm_changes_save_automatically">Modificări salvate automat.</string>
     <string name="lastfm_login_session_invalid">Răspuns sesiune nevalid</string>
+    <string name="import_error_youtube_dedicated_flow">Pentru playlisturile YouTube, folosește opțiunea dedicată de import YouTube.</string>
+    <string name="import_error_invalid_youtube_url">Adresa URL a playlistului YouTube nu este validă</string>
+    <string name="import_error_no_tracks_recognized">Nu au fost recunoscute melodii în textul sau linkul furnizat.</string>
+    <string name="import_source_text_file">Text / Fișier</string>
+    <string name="import_error_no_tracks_to_import">Nu există melodii de importat</string>
+    <string name="import_error_no_library_matches">Nu s-a putut găsi nicio potrivire pentru melodii în biblioteca muzicală</string>
+    <string name="startup_error_message">Metrolist nu își poate inițializa mediul nativ sau spațiul de stocare temporar.\n\nLocație: %1$s\nEroare: %2$s\n\nEliberează spațiu pe disc sau modifică directorul temporar, apoi repornește Metrolist.</string>
+    <string name="active">Activ</string>
+    <string name="video_stats_video_id_cpn">ID Video / CPN</string>
+    <string name="statistics_period_summary">În %1$s ai ascultat %2$s, timp de %3$s.</string>
+    <string name="stored_sort_last_used">Ultimul utilizat</string>
+    <string name="unlike">Anulează aprecierea</string>
+    <plurals name="listen_together_add_tracks_to_queue">
+        <item quantity="one">Adaugă %1$d melodie în coada camerei sau înlocuiește coada curentă.</item>
+        <item quantity="few">Adaugă %1$d melodii în coada camerei sau înlocuiește coada curentă.</item>
+        <item quantity="other">Adaugă %1$d de melodii în coada camerei sau înlocuiește coada curentă.</item>
+    </plurals>
+    <plurals name="listen_together_suggest_tracks_to_host">
+        <item quantity="one">Sugerează %1$d melodie gazdei. Doar gazda poate înlocui coada camerei.</item>
+        <item quantity="few">Sugerează %1$d melodii gazdei. Doar gazda poate înlocui coada camerei.</item>
+        <item quantity="other">Sugerează %1$d de melodii gazdei. Doar gazda poate înlocui coada camerei.</item>
+    </plurals>
+    <plurals name="queued_downloads">
+        <item quantity="one">%1$d descărcare în așteptare</item>
+        <item quantity="few">%1$d descărcări în așteptare</item>
+        <item quantity="other">%1$d de descărcări în așteptare</item>
+    </plurals>
+    <plurals name="queued_songs">
+        <item quantity="one">%1$d/%2$d melodie în așteptare</item>
+        <item quantity="few">%1$d/%2$d melodii în așteptare</item>
+        <item quantity="other">%1$d/%2$d de melodii în așteptare</item>
+    </plurals>
 </resources>
