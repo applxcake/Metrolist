@@ -122,11 +122,11 @@
     <string name="persistent_queue">Coadă persistentă</string>
     <string name="persistent_queue_desc">Restaurează ultima ta coadă atunci când aplicația pornește</string>
     <string name="auto_load_more">Încarcă automat mai multe melodii</string>
-    <string name="skip_silence">Omite liniștea</string>
+    <string name="skip_silence">Sari peste momentele fără sunet</string>
     <string name="audio_normalization">Normalizare audio</string>
     <string name="auto_skip_next_on_error">Sari automat la următoarea melodie atunci când apare o eroare</string>
     <string name="auto_skip_next_on_error_desc">Asigură-ți experiența continuă de redare</string>
-    <string name="stop_music_on_task_clear">Oprește muzica la terminarea sarcinii</string>
+    <string name="stop_music_on_task_clear">Oprește muzica la închiderea aplicațiilor recente</string>
     <string name="storage">Stocare</string>
     <string name="image_cache">Cache imagini</string>
     <string name="song_cache">Cache melodii</string>
@@ -241,18 +241,18 @@
     <string name="action_not_now">Nu acum</string>
     <string name="youtube_session_expired_title">Este posibil să fi fost deconectat(ă)</string>
     <string name="youtube_session_expired_message">Conectează-te din nou pentru a restabili funcțiile ce necesită un cont YouTube. Poți folosi în continuare conținutul offline descărcat și din cache.</string>
-    <string name="auto_load_more_desc">Adaugă automat melodii similare la radio și la cozile mixurilor atunci când acestea se apropie de final</string>
-    <string name="music_video_quality" tools:ignore="MissingTranslation">Calitatea videoclipurilor muzicale</string>
-    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Rezoluția prestabilită folosită pentru videoclipurile muzicale</string>
+    <string name="auto_load_more_desc">Adaugă automat melodii similare în cozile radioului și mixurilor când acestea se apropie de final</string>
+    <string name="music_video_quality" tools:ignore="MissingTranslation">Calitatea videoclipului muzical</string>
+    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Rezoluția implicită utilizată pentru videoclipurile muzicale</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Inteligentă</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Auto (recomandată)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automat (Recomandat)</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Rezoluție video</string>
-    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Modifică rezoluția pentru acest videoclip muzical</string>
+    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Schimbă rezoluția acestui videoclip muzical</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Acum se redă</string>
     <string name="music_video_cache" tools:ignore="MissingTranslation">Cache-ul videoclipurilor muzicale</string>
-    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Elimină cache-ul videoclipurilor muzicale</string>
-    <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">Elimină corespondențele dintre melodii și videoclipuri din cache</string>
+    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Șterge cache-ul videoclipurilor muzicale</string>
+    <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">Elimină asocierile dintre melodii și rezoluțiile videoclipurilor din cache</string>
     <string name="clear_all_downloads_dialog">Sigur vrei să elimini toate fișierele audio descărcate?</string>
     <string name="song_cache_location">Locația cache-ului melodiilor</string>
     <string name="song_cache_location_internal">Stocarea internă a aplicației</string>
@@ -1584,4 +1584,73 @@
         <item quantity="few">%1$d s</item>
         <item quantity="other">%1$d s</item>
     </plurals>
+    <string name="shortcut_developer_log">Vizualizatorul jurnalului pentru dezvoltatori</string>
+    <string name="shortcut_dismiss_dialogs">Închide ferestrele de dialog sau modul ecran complet</string>
+    <string name="shortcut_reload_app">Reîncarcă aplicația</string>
+    <string name="add_romanization_below_lyrics">Adaugă romanizarea sub versuri</string>
+    <string name="ai_translation">Traducere AI</string>
+    <string name="allow_song_to_be_liked_again">Permite acestei piese să fie apreciată din nou</string>
+    <string name="automatic_mode">Mod automat</string>
+    <string name="display_gaps_between_sections">Afișează spații între secțiunile versurilor</string>
+    <string name="download_album">Descarcă albumul</string>
+    <string name="download_all">Descarcă tot</string>
+    <string name="download_episodes">Descarcă episoade</string>
+    <string name="download_playlist">Descarcă playlist</string>
+    <string name="downloading_percent">Se descarcă… %1$d%%</string>
+    <string name="follow_agent_positioning_hints">Urmează indicațiile de poziționare ale agentului</string>
+    <string name="lastfm_scrobbling_section">Scrobbling</string>
+    <string name="listenbrainz_description">Conectează ListenBrainz și ajustează comportamentul scrobbling-ului.</string>
+    <string name="listenbrainz_connected_as">Conectat ca %1$s</string>
+    <string name="listenbrainz_not_connected">Neconectat</string>
+    <string name="updates">Actualizări</string>
+    <string name="update_settings">Actualizare Setări</string>
+    <string name="update_downloading_manager">Se descarcă managerul de actualizări</string>
+    <string name="update_failed">Actualizarea a eșuat</string>
+    <string name="update_available">Actualizare disponibilă</string>
+    <string name="update_version_available">Versiunea %1$s este disponibilă</string>
+    <string name="connect_to_listenbrainz_in_progress">Se conectează la ListenBrainz</string>
+    <string name="listenbrainz_connect_failed">Conectarea a eșuat</string>
+    <string name="connect_listenbrainz_failed">Conectarea a eșuat</string>
+    <string name="refresh_history">Reîmprospătează istoricul</string>
+    <string name="no_play_history_yet">Încă nu există istoric de redare</string>
+    <string name="just_now">chiar acum</string>
+    <string name="minutes_ago">Acum %1$dm</string>
+    <string name="hours_ago">Acum %1$dore</string>
+    <string name="days_ago">Acum %1$dzile</string>
+    <string name="group_today">Astăzi</string>
+    <string name="group_yesterday">Ieri</string>
+    <string name="group_this_week">Săptămâna aceasta</string>
+    <string name="group_last_week">Săptămâna trecută</string>
+    <string name="unknown_artist_fallback">Artist Necunoscut</string>
+    <string name="subscribers_short">abonați</string>
+    <string name="monthly_audience_short">audiență lunară</string>
+    <string name="top_tracks">Top melodii</string>
+    <string name="fans_also_like">Fanii apreciază și</string>
+    <string name="show_all">Vezi toate</string>
+    <string name="show_less_top_songs">Vezi mai puțin</string>
+    <string name="show_all_top_songs">Vezi toate</string>
+    <string name="more_uppercase">MAI MULTE</string>
+    <string name="show_less_uppercase">VEZI MAI PUȚIN</string>
+    <string name="artist_photos_title">Poze artist</string>
+    <string name="recently_selected">Selectate recent</string>
+    <string name="artist_actions">Acțiuni artist</string>
+    <string name="subscribed_with_count">Abonat%1$s</string>
+    <string name="subscribe_with_count">Abonat%1$s</string>
+    <string name="lastfm_photo_source">Last.fm</string>
+    <string name="library_filter_playlists">Playlisturi</string>
+    <string name="library_filter_albums">Albume</string>
+    <string name="library_filter_podcasts">Podcasturi</string>
+    <string name="library_sort_recently_added">Data adăugării</string>
+    <string name="library_sort_name">Nume</string>
+    <string name="library_empty_message">Biblioteca ta este goală</string>
+    <string name="library_grid">Grilă</string>
+    <string name="library_list">Listă</string>
+    <string name="auto_playlist_liked_title">Apreciate</string>
+    <string name="auto_playlist_liked_subtitle">Melodii favorite</string>
+    <string name="auto_playlist_downloaded_title">Descărcate</string>
+    <string name="auto_playlist_downloaded_subtitle">Melodii offline</string>
+    <string name="auto_playlist_top_title">Topul meu 100</string>
+    <string name="auto_playlist_top_subtitle">Melodiile tale preferate</string>
+    <string name="auto_playlist_cached_title">În cache</string>
+    <string name="auto_playlist_cached_subtitle">Melodii în cache</string>
 </resources>
