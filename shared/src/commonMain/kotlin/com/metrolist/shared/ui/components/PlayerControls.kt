@@ -54,6 +54,8 @@ import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.copied
 import com.metrolist.shared.generated.resources.link_copied_to_clipboard
 import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.generated.resources.next
+import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.delay
@@ -91,8 +93,8 @@ fun PlayerPrimaryControls(
     centerButtonContentColor: Color = MaterialTheme.colorScheme.onPrimary,
     useRoundedRect: Boolean = false,
     playPauseFocusRequester: FocusRequester? = null,
-    previousText: String = "Previous",
-    nextText: String = "Next",
+    previousText: String = stringResource(Res.string.previous),
+    nextText: String = stringResource(Res.string.next),
 ) {
     val prevInteractionSource = remember { MutableInteractionSource() }
     val nextInteractionSource = remember { MutableInteractionSource() }

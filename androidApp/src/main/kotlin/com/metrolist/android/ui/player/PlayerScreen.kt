@@ -106,6 +106,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -1602,6 +1603,7 @@ fun PlayerScreen(
                                     Modifier
                                         .fillMaxSize()
                                         .background(Color.Black.copy(alpha = 0.5f * queueSheetState.progress.coerceIn(0f, 1f)))
+                                        .focusProperties { canFocus = false }
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null,

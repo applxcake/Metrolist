@@ -330,7 +330,7 @@ fun <T> ListChooserDialog(
     onOptionSelected: (T) -> Unit,
 ) {
     val selectedFocusRequester = remember { FocusRequester() }
-    RequestTvFocus(selectedFocusRequester, selectedOption)
+    RequestTvFocus(selectedFocusRequester)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {

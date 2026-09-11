@@ -179,7 +179,7 @@ fun BottomSheet(
         if (!state.isExpanded && !state.isDismissed) {
             val collapsedModifier =
                 Modifier
-                    .focusProperties { canFocus = !state.isExpanded }
+                    .focusProperties { canFocus = false }
                     .graphicsLayer {
                         alpha = collapsedContentAlpha(state.progress).coerceIn(0f, 1f)
                     }.then(

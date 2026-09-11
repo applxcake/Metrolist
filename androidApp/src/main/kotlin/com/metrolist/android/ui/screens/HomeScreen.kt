@@ -221,7 +221,7 @@ fun HomeScreen(
     val topPadding = statusBarPadding + topAppBarHeight
 
     val initialTvFocusRequester = remember { FocusRequester() }
-    RequestTvFocus(initialTvFocusRequester, uiState.isLoading)
+    RequestTvFocus(initialTvFocusRequester, enabled = !showTopRefreshIndicator)
 
     fun shuffleHomeContent() {
         val connection = playerConnection

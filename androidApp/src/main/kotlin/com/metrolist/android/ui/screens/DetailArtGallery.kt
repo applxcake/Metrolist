@@ -64,7 +64,7 @@ fun DetailArtGallery(
     val windowSize = LocalWindowInfo.current.containerSize
     val windowHeight = with(LocalDensity.current) { windowSize.height.toDp() }
     val isLandscape = windowSize.width > windowSize.height
-    RequestTvFocus(focusRequester, items.isNotEmpty())
+    RequestTvFocus(focusRequester, enabled = items.isNotEmpty())
 
     LaunchedEffect(selectedId, items) {
         val selectedIndex = items.indexOfFirst { it.id == selectedId }

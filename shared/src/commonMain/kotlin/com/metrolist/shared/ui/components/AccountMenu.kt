@@ -50,6 +50,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
@@ -109,6 +112,7 @@ fun AccountMenu(
     alignToAnchorEnd: Boolean = false,
     modal: Boolean = false,
     menuMaxWidth: Dp = 360.dp,
+    initialFocusRequester: FocusRequester? = null,
     focusModifier: @Composable (Shape) -> Modifier = { Modifier },
     afterMenuContent: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
@@ -249,6 +253,7 @@ fun AccountMenu(
                     onLogout = { onLogout(animateDismiss) },
                     isLoggingOut = isLoggingOut,
                     modifier = Modifier.padding(14.dp),
+                    initialFocusRequester = initialFocusRequester,
                     focusModifier = focusModifier,
                     afterMenuContent = afterMenuContent,
                 )
@@ -270,6 +275,7 @@ fun AccountMenu(
                     Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f))
+                        .focusProperties { canFocus = false }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -306,6 +312,7 @@ private fun AccountMenuContent(
     onLogout: () -> Unit,
     isLoggingOut: Boolean = false,
     modifier: Modifier = Modifier,
+    initialFocusRequester: FocusRequester? = null,
     focusModifier: @Composable (Shape) -> Modifier = { Modifier },
     afterMenuContent: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
@@ -401,7 +408,11 @@ private fun AccountMenuContent(
                     OutlinedButton(
                         onClick = { showLogoutDialog = true },
                         enabled = !isLoggingOut,
-                        modifier = Modifier.height(36.dp).then(focusModifier(RoundedCornerShape(18.dp))),
+                        modifier =
+                            Modifier
+                                .height(36.dp)
+                                .then(initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
+                                .then(focusModifier(RoundedCornerShape(18.dp))),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                     ) {
                         Text(stringResource(Res.string.action_logout), style = MaterialTheme.typography.labelLarge)
@@ -409,7 +420,11 @@ private fun AccountMenuContent(
                 } else {
                     FilledTonalButton(
                         onClick = onSignIn,
-                        modifier = Modifier.height(36.dp).then(focusModifier(RoundedCornerShape(18.dp))),
+                        modifier =
+                            Modifier
+                                .height(36.dp)
+                                .then(initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
+                                .then(focusModifier(RoundedCornerShape(18.dp))),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                     ) {
                         Text(stringResource(Res.string.account_sign_in), style = MaterialTheme.typography.labelLarge)

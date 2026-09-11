@@ -24,6 +24,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -86,9 +87,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -2869,6 +2876,7 @@ private fun SettingsRootRow(
 ) {
     val shape = connectedShape(first, last, outer = 20.dp, inner = 5.dp)
     val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
     val pressed by interactionSource.collectIsPressedAsState()
     val containerColor by animateColorAsState(
         if (pressed) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer,
@@ -2881,7 +2889,11 @@ private fun SettingsRootRow(
                 .heightIn(min = 72.dp)
                 .clip(shape)
                 .background(containerColor)
-                .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+                .border(
+                    width = if (focused) 3.dp else 0.dp,
+                    color = if (focused) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    shape = shape,
+                ).clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2976,6 +2988,7 @@ private fun SettingsItemRow(
     }
     val shape = connectedShape(first, last, outer = 20.dp, inner = 5.dp)
     val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
     val pressed by interactionSource.collectIsPressedAsState()
     val background by animateColorAsState(
         targetValue =
@@ -3005,7 +3018,11 @@ private fun SettingsItemRow(
                     .heightIn(min = 72.dp)
                     .clip(shape)
                     .background(background)
-                    .then(
+                    .border(
+                        width = if (focused) 3.dp else 0.dp,
+                        color = if (focused) MaterialTheme.colorScheme.primary else Color.Transparent,
+                        shape = shape,
+                    ).then(
                         if (item.control == SettingsControl.SWITCH && item.checked != null) {
                             Modifier.toggleable(
                                 value = item.checked,
@@ -3164,8 +3181,19 @@ private fun SettingsSearchField(
     modifier: Modifier = Modifier,
 ) {
     val searchLabel = stringResource(Res.string.settings_search_placeholder)
+    val focusManager = LocalFocusManager.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
     Surface(
-        modifier = modifier.fillMaxWidth().height(56.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .border(
+                    width = if (isFocused) 3.dp else 0.dp,
+                    color = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    shape = CircleShape,
+                ),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
     ) {
@@ -3189,7 +3217,18 @@ private fun SettingsSearchField(
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = searchLabel },
+                    interactionSource = interactionSource,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .onPreviewKeyEvent { event ->
+                                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                when (event.key) {
+                                    Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
+                                    Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
+                                    else -> false
+                                }
+                            }.semantics { contentDescription = searchLabel },
                 )
             }
             if (query.isNotEmpty()) {

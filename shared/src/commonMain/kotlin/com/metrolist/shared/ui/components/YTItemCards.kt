@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -91,15 +92,17 @@ fun MetadataLink(
     enabled: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
+    val isEmphasized = enabled && id != null && (isFocused || isHovered)
 
     Text(
         text = text,
         style =
             style.copy(
-                textDecoration = if (enabled && isHovered && id != null) TextDecoration.Underline else TextDecoration.None,
+                textDecoration = if (isEmphasized) TextDecoration.Underline else TextDecoration.None,
             ),
-        color = if (enabled && isHovered && id != null) MaterialTheme.colorScheme.primary else color,
+        color = if (isEmphasized) MaterialTheme.colorScheme.primary else color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier =

@@ -65,13 +65,14 @@ fun Modifier.tvFocusHighlight(
 @Composable
 fun RequestTvFocus(
     focusRequester: FocusRequester,
-    vararg keys: Any?,
+    enabled: Boolean = true,
 ) {
     val isTv = LocalIsTv.current
-    LaunchedEffect(isTv, *keys) {
-        if (isTv) {
+    var focusRequested by remember(isTv, focusRequester) { mutableStateOf(false) }
+    LaunchedEffect(isTv, enabled) {
+        if (isTv && enabled && !focusRequested) {
             withFrameNanos { }
-            runCatching { focusRequester.requestFocus() }
+            focusRequested = runCatching { focusRequester.requestFocus() }.getOrDefault(false)
         }
     }
 }
