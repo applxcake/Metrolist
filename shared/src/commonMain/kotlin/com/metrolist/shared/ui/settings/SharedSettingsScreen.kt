@@ -122,7 +122,6 @@ import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.AppLayout
 import com.metrolist.shared.settings.BlockedContent
-import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.settings.HiddenLibraryItemType
 import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.MiniPlayerType
@@ -792,14 +791,6 @@ fun rememberMetrolistSettingsRegistry(
             SettingsChoice(ThemePaletteStyle.NEUTRAL.name, stringResource(Res.string.theme_palette_neutral)),
         )
     val selectedPalette = paletteChoices.first { it.id == settings.themePaletteStyle.name }.label
-    val fontChoices =
-        listOf(
-            SettingsChoice(FontOption.SYSTEM.name, stringResource(Res.string.app_font_system)),
-            SettingsChoice(FontOption.INTER.name, "Inter"),
-            SettingsChoice(FontOption.GOOGLE_SANS.name, stringResource(Res.string.app_font_google_sans)),
-            SettingsChoice(FontOption.MAPLE_MONO.name, "Maple Mono"),
-        )
-
     builder.page(
         id = SettingsPageId.APPEARANCE,
         title = stringResource(Res.string.appearance_title),
@@ -886,15 +877,7 @@ fun rememberMetrolistSettingsRegistry(
                 selectedChoiceId = settings.themePaletteStyle.name,
                 enabled = host.paletteStyleEnabled,
             ) { settings.themePaletteStyle = ThemePaletteStyle.valueOf(it) }
-            if (host.platform == SettingsPlatform.DESKTOP) {
-                choice(
-                    id = "appFont",
-                    title = stringResource(Res.string.fonts),
-                    valueLabel = fontChoices.first { it.id == settings.appFont.name }.label,
-                    choices = fontChoices,
-                    selectedChoiceId = settings.appFont.name,
-                ) { settings.appFont = FontOption.valueOf(it) }
-            } else if (SettingsPageId.FONTS in host.availablePages) {
+            if (SettingsPageId.FONTS in host.availablePages) {
                 navigation(
                     id = "fonts",
                     title = stringResource(Res.string.fonts),

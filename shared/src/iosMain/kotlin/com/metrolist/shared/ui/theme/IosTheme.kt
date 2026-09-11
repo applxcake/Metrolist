@@ -2,11 +2,19 @@ package com.metrolist.shared.ui.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.platform.Typeface
 import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemePaletteStyle
+import org.jetbrains.skia.FontMgr
+import org.jetbrains.skia.FontStyle
+import platform.Foundation.NSLocale
+import platform.Foundation.NSLocaleLanguageCode
+import platform.Foundation.languageCode
 
 @Composable
 actual fun rememberDynamicColorScheme(
@@ -29,6 +37,35 @@ actual fun rememberDynamicColorScheme(
         isDark = isDark,
         style = paletteStyle,
     )
+}
+
+@Composable
+actual fun localeAwareSystemFontFamily(languageTag: String): FontFamily =
+    remember(languageTag) {
+        resolveLocaleAwareSystemFontFamily(languageTag)
+    }
+
+private fun resolveLocaleAwareSystemFontFamily(languageTag: String): FontFamily {
+    val locale = NSLocale(languageTag)
+    val languageCode = locale.languageCode ?: return FontFamily.Default
+    val sample = locale.displayNameForKey(NSLocaleLanguageCode, languageCode) ?: return FontFamily.Default
+    val manager = FontMgr.default
+    val base = manager.matchFamilyStyle(null, FontStyle.NORMAL) ?: return FontFamily.Default
+    val missingCodePoint = sample.firstOrNull { base.getUTF32Glyph(it.code).toInt() == 0 }?.code
+    if (missingCodePoint == null) {
+        base.close()
+        return FontFamily.Default
+    }
+
+    val matched =
+        manager.matchFamilyStyleCharacter(
+            base.familyName,
+            FontStyle.NORMAL,
+            arrayOf(languageTag),
+            missingCodePoint,
+        )
+    base.close()
+    return matched?.let { FontFamily(Typeface(it)) } ?: FontFamily.Default
 }
 
 actual class ThemeColorExtractor {

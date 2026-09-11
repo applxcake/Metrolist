@@ -7,8 +7,11 @@ package com.metrolist.shared.ui.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.platform.Typeface
 import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
 import com.metrolist.shared.settings.Settings
@@ -17,8 +20,11 @@ import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.FontMgr
+import org.jetbrains.skia.FontStyle
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
+import java.util.Locale
 
 @Composable
 actual fun rememberDynamicColorScheme(
@@ -41,6 +47,34 @@ actual fun rememberDynamicColorScheme(
         isDark = isDark,
         style = paletteStyle,
     )
+}
+
+@Composable
+actual fun localeAwareSystemFontFamily(languageTag: String): FontFamily =
+    remember(languageTag) {
+        resolveLocaleAwareSystemFontFamily(languageTag)
+    }
+
+private fun resolveLocaleAwareSystemFontFamily(languageTag: String): FontFamily {
+    val locale = Locale.forLanguageTag(languageTag)
+    val sample = locale.getDisplayName(locale)
+    val manager = FontMgr.default
+    val base = manager.matchFamilyStyle(null, FontStyle.NORMAL) ?: return FontFamily.Default
+    val missingCodePoint = sample.codePoints().toArray().firstOrNull { base.getUTF32Glyph(it).toInt() == 0 }
+    if (missingCodePoint == null) {
+        base.close()
+        return FontFamily.Default
+    }
+
+    val matched =
+        manager.matchFamilyStyleCharacter(
+            base.familyName,
+            FontStyle.NORMAL,
+            arrayOf(languageTag),
+            missingCodePoint,
+        )
+    base.close()
+    return matched?.let { FontFamily(Typeface(it)) } ?: FontFamily.Default
 }
 
 actual class ThemeColorExtractor {

@@ -952,6 +952,10 @@
     <string name="app_font_download_error">Could not download %1$s. Check your connection and try again.</string>
     <!-- Translators: Option or section label for google sans in the font settings. -->
     <string name="app_font_google_sans" translatable="false">Google Sans</string>
+    <!-- Translators: Font family name shown in the font settings. -->
+    <string name="app_font_inter" translatable="false">Inter</string>
+    <!-- Translators: Font family name shown in the font settings. -->
+    <string name="app_font_maple_mono" translatable="false">Maple Mono</string>
     <!-- Translators: Imperative action label for import custom in the font settings. -->
     <string name="app_font_import_custom">Import a TTF or OTF file</string>
     <!-- Translators: Option or section label for lato in the font settings. -->

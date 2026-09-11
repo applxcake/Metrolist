@@ -8,6 +8,7 @@ package com.metrolist.shared.ui.theme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
 import com.metrolist.shared.settings.Settings
@@ -35,6 +36,9 @@ actual fun rememberDynamicColorScheme(
         style = paletteStyle,
     )
 }
+
+@Composable
+actual fun localeAwareSystemFontFamily(languageTag: String): FontFamily = FontFamily.Default
 
 @Suppress("SameReturnValue")
 actual class ThemeColorExtractor {

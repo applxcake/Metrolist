@@ -11,131 +11,45 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.metrolist.desktop.utils.DesktopFontManager
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.ui.theme.MetrolistTypography
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.BufferedReader
-import java.io.File
-import java.io.InputStreamReader
-import java.util.concurrent.TimeUnit
+import com.metrolist.shared.ui.theme.currentAppLocaleList
 import com.metrolist.shared.ui.theme.MetrolistTheme as SharedMetrolistTheme
 
-private var resolvedSystemFontPath: String? = null
-
-private fun isEmojiFont(path: String): Boolean {
-    val name = File(path).name.lowercase()
-    return name.contains("emoji") || name.contains("symbol") || name.contains("color")
-}
-
-private fun runFcMatch(vararg args: String): String? {
-    return try {
-        val command = mutableListOf("fc-match", "--format=%{file}")
-        command.addAll(args)
-        val process = ProcessBuilder(command).redirectErrorStream(true).start()
-        if (!process.waitFor(2, TimeUnit.SECONDS)) {
-            process.destroyForcibly()
-            return null
-        }
-        val output = BufferedReader(InputStreamReader(process.inputStream)).use { it.readText().trim() }
-        if (process.exitValue() == 0 && output.isNotBlank() && File(output).exists()) output else null
-    } catch (_: Exception) {
-        null
-    }
-}
-
-private fun resolveSystemSansSerifPath(): String? {
-    if (resolvedSystemFontPath != null) return resolvedSystemFontPath
-
-    val candidates =
-        listOf(
-            "sans-serif:charset=0041",
-            "sans-serif:lang=en",
-            "sans-serif",
-        )
-    for (query in candidates) {
-        val path = runFcMatch(query)
-        if (path != null && !isEmojiFont(path)) {
-            resolvedSystemFontPath = path
-            return path
-        }
-    }
-
-    return null
-}
-
 @Composable
-private fun rememberSystemSansSerifPath(): String? {
-    val fontPath by produceState(initialValue = resolvedSystemFontPath) {
-        if (value == null) {
-            val resolved = withContext(Dispatchers.IO) { resolveSystemSansSerifPath() }
-            resolvedSystemFontPath = resolved
-            value = resolved
+private fun appFontFamily(
+    systemFamily: FontFamily,
+    languageTag: String,
+): FontFamily {
+    val option = Settings.shared.appFont
+    val revision = DesktopFontManager.revision
+    return remember(option, revision, systemFamily, languageTag) {
+        if (option == FontOption.SYSTEM) {
+            systemFamily
+        } else {
+            // Compose 1.11 does not pass TextStyle locales to Skia, so a Latin-only
+            // downloaded font must not override the locale-matched system family.
+            DesktopFontManager
+                .loadFontFamily(option)
+                ?.takeIf { DesktopFontManager.supportsLanguage(option, languageTag) }
+                ?: systemFamily
         }
     }
-    return fontPath
 }
-
-@Composable
-fun AppFontFamily(): FontFamily =
-    when (Settings.shared.appFont) {
-        FontOption.INTER -> {
-            FontFamily(
-                androidx.compose.ui.text.platform
-                    .Font("font/Inter-Regular.ttf", FontWeight.Normal),
-                androidx.compose.ui.text.platform
-                    .Font("font/Inter-Bold.ttf", FontWeight.Bold),
-            )
-        }
-
-        FontOption.GOOGLE_SANS -> {
-            FontFamily(
-                androidx.compose.ui.text.platform
-                    .Font("font/GoogleSans-Regular.ttf", FontWeight.Normal),
-            )
-        }
-
-        FontOption.MAPLE_MONO -> {
-            FontFamily(
-                androidx.compose.ui.text.platform
-                    .Font("font/MapleMono.ttf", FontWeight.Normal),
-                androidx.compose.ui.text.platform
-                    .Font("font/MapleMono.ttf", FontWeight.Bold),
-            )
-        }
-
-        FontOption.SYSTEM -> {
-            val fontPath = rememberSystemSansSerifPath()
-            if (fontPath != null) {
-                try {
-                    val file = File(fontPath)
-                    FontFamily(
-                        androidx.compose.ui.text.platform
-                            .Font(file, FontWeight.Normal),
-                        androidx.compose.ui.text.platform
-                            .Font(file, FontWeight.Bold),
-                    )
-                } catch (_: Exception) {
-                    FontFamily.Default
-                }
-            } else {
-                FontFamily.Default
-            }
-        }
-    }
 
 @Composable
 fun AppTypography(): Typography {
-    val family = AppFontFamily()
-    val sharedTypography = MetrolistTypography()
+    val localeList = currentAppLocaleList()
+    val sharedTypography = MetrolistTypography(localeList)
+    val systemFamily = sharedTypography.bodyLarge.fontFamily ?: FontFamily.Default
+    val family = appFontFamily(systemFamily, localeList[0].toLanguageTag())
     return Typography(
         displayLarge = sharedTypography.displayLarge.copy(fontFamily = family),
         displayMedium = sharedTypography.displayMedium.copy(fontFamily = family),

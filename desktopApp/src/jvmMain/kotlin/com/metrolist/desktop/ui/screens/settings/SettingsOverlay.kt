@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,10 +38,21 @@ import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.SearchState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.utils.AppLogger
+import com.metrolist.desktop.utils.DesktopFontManager
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.SentryManager
 import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.app_font_active
+import com.metrolist.shared.generated.resources.app_font_checking
+import com.metrolist.shared.generated.resources.app_font_download_and_use
+import com.metrolist.shared.generated.resources.app_font_download_error
+import com.metrolist.shared.generated.resources.app_font_downloading
+import com.metrolist.shared.generated.resources.app_font_google_sans
+import com.metrolist.shared.generated.resources.app_font_installed
+import com.metrolist.shared.generated.resources.app_font_inter
+import com.metrolist.shared.generated.resources.app_font_maple_mono
+import com.metrolist.shared.generated.resources.app_font_system
 import com.metrolist.shared.generated.resources.app_language_system
 import com.metrolist.shared.generated.resources.device_language
 import com.metrolist.shared.generated.resources.settings_artist_source_custom
@@ -55,6 +67,7 @@ import com.metrolist.shared.generated.resources.settings_playback_speed_locked_l
 import com.metrolist.shared.generated.resources.settings_view_application_logs
 import com.metrolist.shared.generated.resources.settings_view_application_logs_description
 import com.metrolist.shared.model.ArtistSource
+import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
@@ -69,6 +82,7 @@ import com.metrolist.shared.ui.settings.SharedSettingsScreen
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.utils.formatFileSize
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import java.awt.Desktop
@@ -90,6 +104,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
     val availablePages =
         inlinePages +
             setOf(
+                SettingsPageId.FONTS,
                 SettingsPageId.HIDDEN_LIBRARY_ITEMS,
                 SettingsPageId.BLOCKED_SONGS,
                 SettingsPageId.BLOCKED_ARTISTS,
@@ -162,6 +177,70 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                 visible = Settings.shared.shouldShowHomeSection(section.title),
             )
         }
+    val scope = rememberCoroutineScope()
+    var installedFontOptions by remember { mutableStateOf<Set<FontOption>?>(null) }
+    var downloadingFont by remember { mutableStateOf<FontOption?>(null) }
+    var failedFontDownload by remember { mutableStateOf<FontOption?>(null) }
+    val fontLabels =
+        mapOf(
+            FontOption.INTER to stringResource(Res.string.app_font_inter),
+            FontOption.GOOGLE_SANS to stringResource(Res.string.app_font_google_sans),
+            FontOption.MAPLE_MONO to stringResource(Res.string.app_font_maple_mono),
+        )
+    val fontPrimaryActions =
+        listOf(
+            SettingsHostAction(
+                id = FontOption.SYSTEM.name,
+                title = stringResource(Res.string.app_font_system),
+                description =
+                    stringResource(
+                        if (Settings.shared.appFont == FontOption.SYSTEM) {
+                            Res.string.app_font_active
+                        } else {
+                            Res.string.app_font_system
+                        },
+                    ),
+                enabled = downloadingFont == null,
+                onClick = { Settings.shared.appFont = FontOption.SYSTEM },
+            ),
+        )
+    val fontDownloadActions =
+        DesktopFontManager.downloadableOptions.map { option ->
+            val installed = option in installedFontOptions.orEmpty()
+            val fontLabel = checkNotNull(fontLabels[option])
+            SettingsHostAction(
+                id = option.name,
+                title = fontLabel,
+                description =
+                    when {
+                        downloadingFont == option -> stringResource(Res.string.app_font_downloading, fontLabel)
+                        installedFontOptions == null -> stringResource(Res.string.app_font_checking)
+                        failedFontDownload == option -> stringResource(Res.string.app_font_download_error, fontLabel)
+                        Settings.shared.appFont == option && installed -> stringResource(Res.string.app_font_active)
+                        installed -> stringResource(Res.string.app_font_installed)
+                        else -> stringResource(Res.string.app_font_download_and_use)
+                    },
+                enabled = installedFontOptions != null && downloadingFont == null,
+                onClick = {
+                    if (installed) {
+                        Settings.shared.appFont = option
+                    } else {
+                        downloadingFont = option
+                        failedFontDownload = null
+                        scope.launch {
+                            DesktopFontManager.download(option).fold(
+                                onSuccess = {
+                                    installedFontOptions = installedFontOptions.orEmpty() + option
+                                    Settings.shared.appFont = option
+                                },
+                                onFailure = { failedFontDownload = option },
+                            )
+                            downloadingFont = null
+                        }
+                    }
+                },
+            )
+        }
     val privacyDiagnosticActions =
         listOf(
             SettingsHostAction(
@@ -181,6 +260,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
 
     LaunchedEffect(Unit) {
         UiState.openDevtoolsSettingsRequested = false
+        installedFontOptions = withContext(Dispatchers.IO) { DesktopFontManager.installedOptions() }
     }
 
     Dialog(
@@ -327,6 +407,8 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                         },
                         onClearSearchHistory = SearchState::clearSearchHistory,
                         privacyDiagnosticActions = privacyDiagnosticActions,
+                        fontPrimaryActions = fontPrimaryActions,
+                        fontDownloadActions = fontDownloadActions,
                         pageContent = { page ->
                             when (page) {
                                 SettingsPageId.STORAGE -> {

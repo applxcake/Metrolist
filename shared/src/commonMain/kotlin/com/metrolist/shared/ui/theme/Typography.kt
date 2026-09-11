@@ -10,21 +10,41 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTube
 
 // Material 3 Expressive Typography based on Material Design guidelines
 // https://m3.material.io/styles/typography/type-scale-tokens
 // Note: M3 Expressive might introduce subtle changes or new roles.
 // Referencing standard M3 roles for now, adjust if Expressive spec differs significantly.
 @Composable
-fun MetrolistTypography(): Typography {
-    val font = FontFamily.Default // Platform-specific fonts will be handled in expect/actual
+fun currentAppLocaleList(): LocaleList = resolveAppLocaleList(Settings.shared.appLanguage, LocaleList.current)
+
+internal fun resolveAppLocaleList(
+    configuredLanguage: String,
+    systemLocales: LocaleList,
+): LocaleList =
+    if (configuredLanguage == GlobalYouTube.SYSTEM) {
+        systemLocales
+    } else {
+        LocaleList(configuredLanguage)
+    }
+
+@Composable
+expect fun localeAwareSystemFontFamily(languageTag: String): FontFamily
+
+@Composable
+fun MetrolistTypography(localeList: LocaleList = currentAppLocaleList()): Typography {
+    val font = localeAwareSystemFontFamily(localeList[0].toLanguageTag())
 
     return Typography(
         displayLarge =
             TextStyle(
                 fontFamily = font,
                 fontWeight = FontWeight.Bold, // Material 3 Expressive: Bold headlines
+                localeList = localeList,
                 fontSize = 57.sp,
                 lineHeight = 64.sp,
                 letterSpacing = (-0.25).sp,
@@ -34,6 +54,7 @@ fun MetrolistTypography(): Typography {
                 fontFamily = font,
                 fontWeight = FontWeight.Bold,
                 fontSize = 45.sp,
+                localeList = localeList,
                 lineHeight = 52.sp,
                 letterSpacing = 0.sp,
             ),
@@ -42,6 +63,7 @@ fun MetrolistTypography(): Typography {
                 fontFamily = font,
                 fontWeight = FontWeight.Bold,
                 fontSize = 36.sp,
+                localeList = localeList,
                 lineHeight = 44.sp,
                 letterSpacing = 0.sp,
             ),
@@ -50,6 +72,7 @@ fun MetrolistTypography(): Typography {
                 fontFamily = font,
                 fontWeight = FontWeight.Bold,
                 fontSize = 32.sp,
+                localeList = localeList,
                 lineHeight = 40.sp,
                 letterSpacing = 0.sp,
             ),
@@ -58,6 +81,7 @@ fun MetrolistTypography(): Typography {
                 fontFamily = font,
                 fontWeight = FontWeight.Bold,
                 fontSize = 28.sp,
+                localeList = localeList,
                 lineHeight = 36.sp,
                 letterSpacing = 0.sp,
             ),
@@ -66,6 +90,7 @@ fun MetrolistTypography(): Typography {
                 fontFamily = font,
                 fontWeight = FontWeight.Bold,
                 fontSize = 24.sp,
+                localeList = localeList,
                 lineHeight = 32.sp,
                 letterSpacing = 0.sp,
             ),
@@ -73,6 +98,7 @@ fun MetrolistTypography(): Typography {
             TextStyle(
                 fontFamily = font,
                 fontWeight = FontWeight.SemiBold, // SemiBold for titles
+                localeList = localeList,
                 fontSize = 22.sp,
                 lineHeight = 28.sp,
                 letterSpacing = 0.sp,
@@ -82,6 +108,7 @@ fun MetrolistTypography(): Typography {
                 fontFamily = font,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 16.sp,
+                localeList = localeList,
                 lineHeight = 24.sp,
                 letterSpacing = 0.15.sp,
             ),
@@ -90,6 +117,7 @@ fun MetrolistTypography(): Typography {
                 fontFamily = font,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
+                localeList = localeList,
                 lineHeight = 20.sp,
                 letterSpacing = 0.1.sp,
             ),
@@ -98,6 +126,7 @@ fun MetrolistTypography(): Typography {
                 fontFamily = font,
                 fontWeight = FontWeight.Normal,
                 fontSize = 16.sp,
+                localeList = localeList,
                 lineHeight = 24.sp,
                 letterSpacing = 0.5.sp,
             ),
@@ -106,6 +135,7 @@ fun MetrolistTypography(): Typography {
                 fontFamily = font,
                 fontWeight = FontWeight.Normal,
                 fontSize = 14.sp,
+                localeList = localeList,
                 lineHeight = 20.sp,
                 letterSpacing = 0.25.sp,
             ),
@@ -114,6 +144,7 @@ fun MetrolistTypography(): Typography {
                 fontFamily = font,
                 fontWeight = FontWeight.Normal,
                 fontSize = 12.sp,
+                localeList = localeList,
                 lineHeight = 16.sp,
                 letterSpacing = 0.4.sp,
             ),
@@ -122,6 +153,7 @@ fun MetrolistTypography(): Typography {
                 fontFamily = font,
                 fontWeight = FontWeight.Medium,
                 fontSize = 14.sp,
+                localeList = localeList,
                 lineHeight = 20.sp,
                 letterSpacing = 0.1.sp,
             ),
@@ -130,6 +162,7 @@ fun MetrolistTypography(): Typography {
                 fontFamily = font,
                 fontWeight = FontWeight.Medium,
                 fontSize = 12.sp,
+                localeList = localeList,
                 lineHeight = 16.sp,
                 letterSpacing = 0.5.sp,
             ),
@@ -138,6 +171,7 @@ fun MetrolistTypography(): Typography {
                 fontFamily = font,
                 fontWeight = FontWeight.Medium,
                 fontSize = 11.sp,
+                localeList = localeList,
                 lineHeight = 16.sp,
                 letterSpacing = 0.5.sp,
             ),
