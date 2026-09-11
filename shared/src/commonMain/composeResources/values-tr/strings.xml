@@ -85,7 +85,7 @@
     <string name="mime_type">MIME türü</string>
     <string name="codecs">Kodekler</string>
     <string name="bitrate">Bit hızı</string>
-    <string name="sample_rate">Örnek hızı</string>
+    <string name="sample_rate">Örnekleme hızı</string>
     <string name="loudness">Ses şiddeti</string>
     <string name="loudness_value">%1$s dB</string>
     <string name="volume">Ses yüksekliği</string>
