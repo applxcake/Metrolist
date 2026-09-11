@@ -506,4 +506,11 @@
     <string name="max_animated_cover_cache_size">Tamaño máximo del caché de portadas animadas</string>
     <string name="clear_animated_cover_cache">Borrar caché de portadas animadas</string>
     <string name="animated_cover_resolution">Calidad de las portadas animadas</string>
+    <string name="animated_cover_resolution_original">Original</string>
+    <string name="enable_animated_covers">Habilitar portadas animadas</string>
+    <string name="enable_animated_covers_desc">Muestra las portadas animadas de Apple Music cuando estén disponibles. Utiliza más almacenamiento y datos móviles.</string>
+    <string name="queue_source_added_manually">Añadir manualmente</string>
+    <string name="queue_source_added_to_mix">Añadir al mix</string>
+    <string name="recent_searches">Búsquedas recientes</string>
+    <string name="recognition_microphone_permission_not_granted">Necesita permiso para usar el micrófono</string>
 </resources>
