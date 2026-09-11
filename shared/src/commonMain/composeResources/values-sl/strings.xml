@@ -243,4 +243,17 @@
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Ločljivost videa</string>
     <string name="pause_listen_history">Začasno ustavi zgodovino poslušanja</string>
+    <string name="search_history">Zgodovina iskanja</string>
+    <string name="pause_search_history">Ustavi zgodovino iskanja</string>
+    <string name="clear_search_history">Počisti zgodovino iskanja</string>
+    <string name="settings_clear_search_history_description">Odstranite shranjena iskanja s te naprave in iz YouTuba.</string>
+    <string name="settings_clear_search_history_confirm_message">S tem se izbrišejo vse shranjene iskalne poizvedbe. Tega dejanja ni mogoče razveljaviti.</string>
+    <string name="settings_show_secret">Pokaži skrivnost</string>
+    <string name="settings_hide_secret">Skrij skrivnost</string>
+    <string name="block_screenshots">Blokiraj posnetke zaslona</string>
+    <string name="block_screenshots_desc">Preprečuje zajem zaslona in snemanje zaslona. Vsebina aplikacije je prav tako skrita na zaslonu nedavnih aplikacij in drugih nevarnih prikazih.</string>
+    <string name="hidden_playlists">Skriti elementi knjižnice</string>
+    <string name="hidden_playlists_desc">Obnovite elemente, ki ste jih skrili iz svoje knjižnice</string>
+    <string name="hidden_playlists_count">Skrito: %1$d</string>
+    <string name="hidden_playlists_empty">Nobenih skritih elementov knjižnice</string>
 </resources>
