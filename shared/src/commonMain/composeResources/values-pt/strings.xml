@@ -221,4 +221,27 @@
     <string name="lyrics_auto_scroll_btn">Deslizamento automático</string>
     <string name="action_not_now">Agora não</string>
     <string name="youtube_session_expired_message">Inicia sessão novamente para restaurar funcionalidades da conta do YouTube. Tu podes continuar a usar conteúdo transferido e em cache offline</string>
+    <string name="auto_load_more_desc">Adicionar atomáticamente músicas parecidas à rádio e à fila da mix perto do fim</string>
+    <string name="music_video_quality" tools:ignore="MissingTranslation">Qualidade dos vídeos músicas</string>
+    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolução padrão usada nos vídeos musicais</string>
+    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Inteligente</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automático (Recomendado)</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolução do vídeo</string>
+    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Mudar a resolução para este vídeo musical</string>
+    <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Agora a reproduzir</string>
+    <string name="music_video_cache" tools:ignore="MissingTranslation">Cache de vídeos musicais</string>
+    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Limpar cache de vídeos músicais</string>
+    <string name="clear_all_downloads_dialog">Tens a certeza que queres remover todos os ficheiros de áudio transferidos?</string>
+    <string name="song_cache_location_internal">Armazenamento interno da app</string>
+    <string name="song_cache_location_shared_media">Pasta de multimédia partilhada</string>
+    <string name="song_cache_directory">Diretório do cache de músicas</string>
+    <string name="storage_in_total">%1$s em total</string>
+    <string name="downloads">Transferencias</string>
+    <string name="youtube_playlists">Listas de reprodução do YouTube</string>
+    <string name="podcasts">Podcasts</string>
+    <string name="download_location">Localização da transferencia</string>
+    <string name="animated_cover_cache">Cache de Capas Animadas</string>
+    <string name="max_animated_cover_cache_size">Tamanho máximo de cache de capas animadas</string>
+    <string name="clear_animated_cover_cache">Limpar cache de capas animadas</string>
 </resources>
