@@ -264,4 +264,12 @@
     <string name="app_language_group">Jazyk</string>
     <string name="mute">Vypnúť zvuk</string>
     <string name="unmute">Zapnúť zvuk</string>
+    <string name="listen_together_room_created">Miestnosť vytvorená: %1$s</string>
+    <string name="invalid_room_code">Neplatný kód miestnosťi</string>
+    <string name="leave_room">Odísť miestnosť</string>
+    <string name="connect">Pripojiť</string>
+    <string name="approve">Schvaliť</string>
+    <string name="reject">Odmietnuť</string>
+    <string name="password">Heslo</string>
+    <string name="next">Ďaľšie</string>
 </resources>
