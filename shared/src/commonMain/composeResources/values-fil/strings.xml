@@ -23,7 +23,7 @@
     <string name="filter_videos">Video</string>
     <string name="filter_community_playlists">Playlist ng mga komunidad</string>
     <string name="filter_featured_playlists">Itinampok na playlist</string>
-    <string name="other_versions">Ibang bersyon</string>
+    <string name="other_versions">Ibang mga bersyon</string>
     <string name="liked_songs">Mga ni-like na kanta</string>
     <string name="downloaded_songs">Mga na-download na kanta</string>
     <string name="retry">Subukan muli</string>
@@ -219,4 +219,18 @@
         <item quantity="other">%1$d kanta · %2$s</item>
     </plurals>
     <string name="suggested_tracks">Suggested na mga kanta</string>
+    <string name="playback_notification_channel_name">Playback</string>
+    <string name="lyrics_written_by">Isinulat ni/nina: %1$s</string>
+    <string name="theme_mode">Mode ng tema</string>
+    <string name="lyrics_provided_by">Pinagkunan ng lyrics: %1$s</string>
+    <string name="youtube_session_expired_title">Maaaring na-sign out ka</string>
+    <string name="youtube_session_expired_message">Mag-sign in muli upang maibalik ang mga feature ng iyong YouTube account. Pwede mo pa ring pakinggan ang mga na-download at naka-cache na content kahit offline.</string>
+    <string name="user">User</string>
+    <string name="playlist_type">Playlist</string>
+    <string name="video_type">Video</string>
+    <string name="artist_type">Artista</string>
+    <string name="favorites">Nga Paborito</string>
+    <string name="lyrics_auto_scroll_btn">Auto scroll</string>
+    <string name="action_not_now">Huwag muna</string>
+    <string name="ms_unit">ms</string>
 </resources>
