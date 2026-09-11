@@ -352,4 +352,44 @@
     <string name="appearance_app_icon_credit">Íconos alternativos por Kayé (@thy_k en Discord)</string>
     <string name="material_you">Material You</string>
     <string name="material_you_description">Utilice la paleta de colores dinámica Material You</string>
+    <string name="blocked_songs">Canciones que no me gustan</string>
+    <string name="blocked_songs_desc">Canciones omitidas y ocultas de colas, recomendaciones y estadísticas</string>
+    <string name="blocked_artists">Artistas bloqueados</string>
+    <string name="blocked_artists_desc">Artistas bloqueados de colas, recomendaciones y estadísticas</string>
+    <string name="blocked_songs_empty">No hay canciones que no te gusten</string>
+    <string name="blocked_songs_empty_desc">Marca una canción como "no me gusta" para bloquearla de la reproducción y recomendaciones.</string>
+    <string name="blocked_artists_empty">No hay artistas bloqueados</string>
+    <string name="blocked_artists_empty_desc">Bloquea a un artista desde el menú del reproductor para mantenerlo fuera de la reproducción y las recomendaciones.</string>
+    <plurals name="blocked_songs_count">
+        <item quantity="one">%1$d canción que no te gusta</item>
+        <item quantity="many">%1$d canciones que no te gustan</item>
+        <item quantity="other">%1$d canciones que no te gustan</item>
+    </plurals>
+    <plurals name="blocked_artists_count">
+        <item quantity="one">%1$d artista bloqueado</item>
+        <item quantity="many">%1$d artistas bloqueados</item>
+        <item quantity="other">%1$d artistas bloqueados</item>
+    </plurals>
+    <string name="android_auto_pinned_playlists">Listas de reproducción fijadas para conducir</string>
+    <string name="android_auto_pinned_playlists_desc">Selecciona hasta seis listas de reproducción para mostrar primero en la pantalla de inicio del vehículo para reproducción con un solo toque. El orden de selección se conserva.</string>
+    <string name="android_auto_pinned_playlists_count">Fijadas: %1$d de %2$d</string>
+    <string name="android_auto_choose_pinned_playlists">Seleccionar listas de reproducción para conducir</string>
+    <string name="android_auto_pinned_playlist_mode_desc">Selecciona cómo comienzan las listas de reproducción fijadas para conducir.</string>
+    <string name="android_auto_play_in_order">Reproducir en orden</string>
+    <string name="android_auto_no_playlists">No hay listas de reproducción disponibles.</string>
+    <string name="android_auto_local_playlist">Lista de reproducción guardada</string>
+    <string name="android_auto_youtube_playlist">Lista de reproducción de YouTube</string>
+    <string name="android_auto_driving_playlists">Listas de reproducción para conducir</string>
+    <string name="my_top_100">Mi top 100</string>
+    <string name="uploaded_playlist_name">Subido</string>
+    <string name="prompt_continue_playback">Preguntar antes de continuar la reproducción</string>
+    <string name="prompt_continue_playback_desc">Restaurar la cola anterior pausada y preguntar antes de continuar la reproducción al abrir la aplicación.</string>
+    <string name="continue_playback_title">¿Continuar la reproducción?</string>
+    <string name="continue_playback_message">¿Continuar reproduciendo %1$s?</string>
+    <string name="yes">Sí</string>
+    <string name="no">No</string>
+    <string name="voice_search">Búsqueda por voz</string>
+    <string name="voice_search_prompt">¿Qué quieres escuchar?</string>
+    <string name="voice_search_unavailable">La búsqueda por voz no está disponible en este dispositivo.</string>
+    <string name="voice_search_setting_desc">Use el botón del micrófono para buscar por voz. Mantenga presionada la opción de navegación Buscar para reconocer música que se reproduce cerca.</string>
 </resources>
