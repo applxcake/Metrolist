@@ -298,4 +298,43 @@
     <string name="sponsor_android_development">Sponsor Android development</string>
     <string name="open_website">Abrir sitio web</string>
     <string name="open_github_profile">Abrir perfil de GitHub</string>
+    <string name="sponsor_developer">Desarrollador patrocinador</string>
+    <string name="credits_collaborator">Colaborador</string>
+    <string name="credits_view_repo">Ver repositorio</string>
+    <string name="credits_license_name">Licencia</string>
+    <string name="credits_license_desc">Metrolist esta licenciado bajo la licencia GPL-3.0.</string>
+    <string name="wanna_play_favorite_song">¿Quieres escuchar tu canción favorita?</string>
+    <string name="yeah">¡Si!</string>
+    <string name="credits_collaborators_section">Contribuidores</string>
+    <string name="community_and_info">Comunidad e información</string>
+    <string name="buy_mo_a_coffee">Comprame un café</string>
+    <string name="devmode_already_active" translatable="true">Modo desarrollador ya activo</string>
+    <string name="authors_contributions">%1$d contribuciones</string>
+    <string name="about_tab_team">Equipo</string>
+    <string name="about_tab_info">Información</string>
+    <string name="discord_enable_rich_presence">Activar Discord Rich Presence</string>
+    <string name="discord_listen_to_metrolist">Escuchar en Metrolist</string>
+    <string name="discord_login_description">Conecta tu cuenta de Discord</string>
+    <string name="discord_rich_presence">Rich presence</string>
+    <string name="discord_state">Estado</string>
+    <string name="discord_button1_text_default">Escucha en YouTube Music</string>
+    <string name="discord_button2_text_default">Visita Metrolist</string>
+    <string name="discord_status_authorizing">Autorizando…</string>
+    <string name="discord_status_not_initialized">No inicializado</string>
+    <string name="discord_status_authorized">Autorizado</string>
+    <string name="discord_error_denied">Autorización denegado por Discord.</string>
+    <string name="discord_error_connection_failed">No se ha podido conectar con Discord. Metrolist lo reintantara automáticamente.</string>
+    <string name="discord_error_no_browser">No hay ninguna aplicación disponible para abrir la autorización de Discord.</string>
+    <string name="discord_error_token_exchange_failed">El cambio de token fallo. Inténtalo de nuevo.</string>
+    <string name="discord_error_token_refresh_failed">Error al actualizar el token. Inicie sesión de nuevo.</string>
+    <string name="discord_error_invalid_scope">Ámbito no validod. Inicie sesión de nuevo.</string>
+    <string name="discord_error_timeout">Se agotó el tiempo de autorización. Inténtalo de nuevo.</string>
+    <string name="discord_error_missing_code">Codigo de autorización faltante en la respuesta de Discord.</string>
+    <string name="discord_button1_label">Botón 1 — Etiqueta</string>
+    <string name="discord_button1_url">Botón 1 — URL</string>
+    <string name="discord_button2_label">Botón 2 — Etiqueta</string>
+    <string name="discord_button2_url">Botón 2 — URL</string>
+    <string name="discord_refresh_rpc">Actualizar RPC</string>
+    <string name="discord_refresh_rpc_description">Reenvia tu estado actual a Discord</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
 </resources>
