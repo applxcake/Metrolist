@@ -461,4 +461,10 @@
     <string name="lyrics_auto_scroll">Lyrics automatisch scrollen</string>
     <string name="lyrics_auto_scroll_desc">Synchronisierte Lyrics automatisch mit der Wiedergabe scrollen.</string>
     <string name="lyrics_show_on_player">Lyrics im Player anzeigen</string>
+    <string name="lyrics_show_on_player_desc">Die aktive Lyrics-Zeile unter dem Albumcover anzeigen.</string>
+    <string name="history_duration_desc">Minimale Wiedergabezeit vor dem Speichern im Verlauf</string>
+    <string name="privacy_blocklists">Blockierlisten</string>
+    <string name="blocked_songs">Gedislikte Songs</string>
+    <string name="blocked_songs_desc">Übersprungene und von Warteschlangen versteckte Songs, Empfehlungen und Statistiken</string>
+    <string name="blocked_artists">Blockierte Künstler</string>
 </resources>
