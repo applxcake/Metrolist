@@ -1297,12 +1297,12 @@
     <string name="spotify_import_error_import_failed">Importul playlistului Spotify a eșuat.</string>
     <string name="onboarding_settings_hint">Accesează Setări din meniul din dreapta sus pentru a personaliza Metrolist după preferințele tale.</string>
     <string name="spotify_import_destination_description">Creează un playlist YouTube Music sincronizat sau adaugă aceste melodii într-unul pe care îl poți edita.</string>
-    <string name="spotify_import_playlist_count">%1$d playlist / %2$d melodii</string>
+    <string name="spotify_import_playlist_count">%1$d playlist / %2$d (de) melodii</string>
     <string name="spotify_import_limit_warning">Importurile Spotify sunt limitate la primele 5.000 de elemente din fiecare playlist.</string>
     <string name="spotify_import_choose_destination">Alege destinația</string>
     <string name="spotify_import_import_playlists">Importă playlist-uri</string>
     <string name="see_all">Vezi toate</string>
-    <string name="spotify_import_playlist_count_plural">%1$d playlisturi / %2$d melodii</string>
+    <string name="spotify_import_playlist_count_plural">%1$d playlisturi / %2$d (de) melodii</string>
     <string name="spotify_import_loading_library">Se încarcă biblioteca ta Spotify</string>
     <string name="app_name" translatable="false"></string>
     <string name="singles" translatable="false"></string>
