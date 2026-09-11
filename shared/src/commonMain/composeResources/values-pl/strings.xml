@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources>
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources>
     <string name="home">Główna</string>
     <string name="songs">Utwory</string>
     <string name="artists">Artyści</string>
@@ -187,4 +184,25 @@
     <string name="remove_from_playlist">Usuń z playlisty</string>
     <string name="radio">Radio</string>
     <string name="imported_playlist">Zaimportowane playlisty</string>
+    <string name="try_again">Spróbuj ponownie</string>
+    <string name="downloads_finished">Pobieranie zakończone</string>
+    <string name="podcasts_for_you">Podcasty dla Ciebie</string>
+    <string name="new_releases">Nowości</string>
+    <string name="your_youtube_library">Twoja biblioteka YouTube Music</string>
+    <string name="most_viewed_videos">Najczęściej oglądane teledyski</string>
+    <string name="download_notification_paused">Pobieranie wstrzymane</string>
+    <string name="downloads_completed">Pobieranie zakończone</string>
+    <string name="completed_downloads">Pobrane</string>
+    <string name="download_completion_summary">Pobrano: %1$d, nieudane: %2$d</string>
+    <string name="recap">Twoje podsumowanie</string>
+    <string name="search_library">Szukaj w bibliotece</string>
+    <string name="mix">Składanka</string>
+    <string name="pause">Pauza</string>
+    <string name="download_notification_title">Pobieranie utworów</string>
+    <string name="home_unavailable">Strona główna niedostępna</string>
+    <string name="offline_mode">Tryb offline</string>
+    <string name="similar_artists">Podobni artyści</string>
+    <string name="home_footer_greeting">Pozdrowienia od ekipy Metrolist :3</string>
+    <string name="jump_back_in">Wskocz z powrotem</string>
+    <string name="made_for_you">Stworzone dla ciebie</string>
 </resources>
