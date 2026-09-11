@@ -332,7 +332,7 @@
     <string name="settings_search_placeholder">Ayarlarda ara</string>
     <string name="settings_search_results">Arama sonuçları</string>
     <string name="settings_search_no_results">Ayar bulunamadı</string>
-    <string name="settings_search_no_results_desc">\"%1$s\" için eşleşme yok</string>
+    <string name="settings_search_no_results_desc">\\"%1$s\\" için eşleşme yok</string>
     <string name="search_no_results">Sonuç bulunamadı</string>
     <string name="back">Geri</string>
     <string name="appearance_title">Görünüm</string>
@@ -412,11 +412,11 @@
     <string name="appearance_enable_haptic_feedback">Dokunsal geri bildirim</string>
     <string name="appearance_enable_haptic_feedback_description">Düğmelere basıldığında ve etkileşimlerde titreş</string>
     <string name="appearance_auto_playlists">Otomatik çalma listeleri</string>
-    <string name="appearance_show_liked_playlist">\"Beğenilenler\" listesini göster</string>
-    <string name="appearance_show_downloaded_playlist">\"İndirilenler\" listesini göster</string>
-    <string name="appearance_show_top_playlist">\"En Çok Dinlenenler\" listesini göster</string>
-    <string name="appearance_show_uploaded_playlist">\"Yüklenenler\" listesini göster</string>
-    <string name="appearance_show_cached_playlist">\"Önbelleğe Alınanlar\" listesini göster</string>
+    <string name="appearance_show_liked_playlist">\\"Beğenilenler\\" listesini göster</string>
+    <string name="appearance_show_downloaded_playlist">\\"İndirilenler\\" listesini göster</string>
+    <string name="appearance_show_top_playlist">\\"En Çok Dinlenenler\\" listesini göster</string>
+    <string name="appearance_show_uploaded_playlist">\\"Yüklenenler\\" listesini göster</string>
+    <string name="appearance_show_cached_playlist">\\"Önbelleğe Alınanlar\\" listesini göster</string>
     <string name="player_settings_title">Müzik çalar ve ses</string>
     <string name="lyrics_settings_title">Şarkı sözleri</string>
     <string name="lyrics_upstream_providers">Şarkı sözü kaynakları</string>
@@ -523,8 +523,7 @@
         <item quantity="one">Parçaları yüklenemediği için %1$d çalma listesi atlandı.</item>
         <item quantity="other">Parçaları yüklenemediği için %1$d çalma listesi atlandı.</item>
     </plurals>
-    <string name="spotify_import_skipped_details">Aşağıdaki çalma listeleri yüklenemedi:
-%1$s</string>
+    <string name="spotify_import_skipped_details">Aşağıdaki çalma listeleri yüklenemedi: %1$s</string>
     <string name="spotify_login_failed">Spotify girişi başarısız oldu: %1$s</string>
     <string name="spotify_login_page_failed">Spotify giriş sayfası yüklenemedi: %1$s</string>
     <string name="spotify_library_load_failed">Spotify kütüphaneniz yüklenemedi: %1$s</string>
@@ -546,8 +545,7 @@
     <string name="backup_restore_busy">İşleniyor…</string>
     <string name="backup_sensitive_title">Hassas yedekleme</string>
     <string name="backup_sensitive_message">Yedekler; API anahtarlarınızı, hesap kimlik bilgilerinizi, kimlik doğrulama çerezlerinizi, oturum belirteçlerinizi ve diğer hassas bilgileri içerir. Bu dosyaya sahip olan herkes hesaplarınıza erişebilir. Dosyayı güvenli bir yerde saklayın ve ASLA PAYLAŞMAYIN.</string>
-    <string name="restore_in_progress">Yedeğiniz geri yükleniyor…
-Metrolist otomatik olarak yeniden başlatılacak.</string>
+    <string name="restore_in_progress">Yedeğiniz geri yükleniyor… Metrolist otomatik olarak yeniden başlatılacak.</string>
     <string name="scrobble_section">Scrobble</string>
     <string name="scrobble_not_connected">Bağlı değil</string>
     <string name="scrobble_signed_in_as">%1$s olarak oturum açıldı</string>
@@ -586,9 +584,7 @@ Metrolist otomatik olarak yeniden başlatılacak.</string>
     <string name="listenbrainz_connect_title">ListenBrainz’i Bağla</string>
     <string name="listenbrainz_user_token">Kullanıcı belirteci</string>
     <string name="restore_database_incompatible">Bu yedek veritabanı sürümü %1$d kullanıyor, ancak bu uygulama en fazla sürüm %2$d destekliyor. Metrolist’i güncelleyip tekrar deneyin.</string>
-    <string name="restore_failed_detail">Yedek geri yüklenirken hata oluştu: %1$s.
-
-Neden: %2$s</string>
+    <string name="restore_failed_detail">Yedek geri yüklenirken hata oluştu: %1$s. Neden: %2$s</string>
     <string name="restore_error_unknown">Ek ayrıntı mevcut değil.</string>
     <string name="restore_stage_reading_backup">yedek dosyası okunuyor</string>
     <string name="restore_stage_reading_settings">eski ayarlar okunuyor</string>
@@ -872,7 +868,7 @@ Neden: %2$s</string>
     <string name="history_no_search_results">Aramanızla eşleşen geçmiş bulunamadı</string>
     <string name="history_refresh">Geçmişi yenile</string>
     <string name="history_remote_delete_unavailable">Oturum açıkken bu öge YouTube ile eşitlenene kadar uzaktan silme kullanılamaz.</string>
-    <string name="history_remove_item_message">\"%1$s\" dinleme geçmişinizden kaldırılsın mı?</string>
+    <string name="history_remove_item_message">\\"%1$s\\" dinleme geçmişinizden kaldırılsın mı?</string>
     <string name="history_sort_listening_time">Dinleme süresi</string>
     <string name="home_load_item_failed">%1$s yüklenemedi</string>
     <string name="home_similar_to_artist">%1$s benzeri</string>
@@ -1029,8 +1025,8 @@ Neden: %2$s</string>
     <string name="remove_from_recent_question">Son çalınanlardan kaldırılsın mı?</string>
     <string name="remove_from_saved_episodes">Kayıtlı bölümlerden kaldır</string>
     <string name="remove_from_speed_dial">Hızlı Aramadan kaldır</string>
-    <string name="remove_recent_search_description">\"%1$s\" son aramalardan kaldırılsın mı?</string>
-    <string name="remove_recent_search_item_description">\"%1$s\" aramalardan son çalınanlardan kaldırılsın mı?</string>
+    <string name="remove_recent_search_description">\\"%1$s\\" son aramalardan kaldırılsın mı?</string>
+    <string name="remove_recent_search_item_description">\\"%1$s\\" aramalardan son çalınanlardan kaldırılsın mı?</string>
     <string name="remove_recent_search_question">Son arama kaldırılsın mı?</string>
     <string name="remove_recent_search_action">Son aramayı kaldır</string>
     <string name="remove_recent_search_item_action">Son aramalardan kaldır</string>
@@ -1824,12 +1820,11 @@ Neden: %2$s</string>
     <string name="sensitive_backup">Hassas yedek</string>
     <string name="restore_backup_confirm">Yedek geri yüklensin mi?</string>
     <string name="restore">Geri Yükle</string>
-    <string name="restoring_backup">Yedeğiniz geri yükleniyor…
-Metrolist otomatik olarak yeniden başlatılacak.</string>
+    <string name="restoring_backup">Yedeğiniz geri yükleniyor… Metrolist otomatik olarak yeniden başlatılacak.</string>
     <string name="action_cannot_undone">Bu işlem geri alınamaz.</string>
     <string name="also_delete_from_youtube">YouTube’dan da sil</string>
     <string name="delete_history_item_confirm">Geçmiş ögesi silinsin mi?</string>
-    <string name="remove_from_history_confirm">\"%1$s\" dinleme geçmişinizden kaldırılsın mı?</string>
+    <string name="remove_from_history_confirm">\\"%1$s\\" dinleme geçmişinizden kaldırılsın mı?</string>
     <string name="remote_deletion_unavailable">Oturum açıkken bu öge YouTube ile eşitlenene kadar uzaktan silme kullanılamaz.</string>
     <string name="hidden_items_count">Gizlenen ögeler (%1$d)</string>
     <string name="hidden_library_items">Gizlenen kütüphane ögeleri</string>
@@ -1905,7 +1900,7 @@ Metrolist otomatik olarak yeniden başlatılacak.</string>
     <string name="keyboard_shortcuts">Klavye Kısayolları</string>
     <string name="press_x_or_esc_to_dismiss">Kapatmak için %1$s ` veya Esc tuşuna basın</string>
     <string name="search_shortcuts">Kısayollarda ara...</string>
-    <string name="no_shortcuts_matching">\"%1$s\" ile eşleşen kısayol bulunamadı</string>
+    <string name="no_shortcuts_matching">\\"%1$s\\" ile eşleşen kısayol bulunamadı</string>
     <string name="or">veya</string>
     <string name="no_lyrics_for_this_track">Bu parça için şarkı sözü yok</string>
     <string name="shortcuts_playback">Oynatma</string>
@@ -2012,10 +2007,7 @@ Metrolist otomatik olarak yeniden başlatılacak.</string>
     <string name="clear_logs">Günlükleri Temizle</string>
     <string name="listen_together_how_it_works">Nasıl çalışır?</string>
     <string name="listen_together_how_it_works_body">Birlikte Dinle, arkadaşlarınızla senkronize müzik dinlemenizi sağlar. Oda sahibi oynatmayı kontrol eder ve konuklar otomatik olarak takip eder.</string>
-    <string name="listen_together_how_it_works_bullets">• Oda sahibi olmak için bir oda oluşturun
-• Oda kodunuzu arkadaşlarınızla paylaşın
-• Konuklar oda kodunu kullanarak katılabilir
-• Yalnızca oda sahibi oynatmayı kontrol edebilir</string>
+    <string name="listen_together_how_it_works_bullets">• Oda sahibi olmak için bir oda oluşturun • Oda kodunuzu arkadaşlarınızla paylaşın • Konuklar oda kodunu kullanarak katılabilir • Yalnızca oda sahibi oynatmayı kontrol edebilir</string>
     <string name="remove_server">Sunucuyu kaldır</string>
     <string name="selected">Seçildi</string>
     <string name="choose_server_or_add_custom">Genel bir sunucu seçin veya özel bir WebSocket uç noktası ekleyin.</string>
@@ -2027,7 +2019,7 @@ Metrolist otomatik olarak yeniden başlatılacak.</string>
     <string name="discord_logged_in">Giriş yapıldı</string>
     <string name="discord_app_id_help">Discord’da gösterilen etkinlik adını belirler. Kendi uygulamanızı discord.com/developers/applications adresinde oluşturabilirsiniz.</string>
     <string name="discord_available_variables">Kullanılabilir değişkenler:</string>
-    <string name="discord_available_variables_body">{song_name}  •  {artist_name}  •  {album_name}  •  {video_id}</string>
+    <string name="discord_available_variables_body">{song_name} • {artist_name} • {album_name} • {video_id}</string>
     <string name="discord_account_section">Hesap</string>
     <string name="basic_settings">Temel Ayarlar</string>
     <string name="lastfm_description">Last.fm’i bağlayın ve scrobble davranışını özelleştirin.</string>
@@ -2107,8 +2099,7 @@ Metrolist otomatik olarak yeniden başlatılacak.</string>
     <string name="liked_songs_title">Beğenilen Şarkılar</string>
     <string name="liked_songs_subtitle">Favori şarkılarınız</string>
     <string name="liked_songs_empty">Beğenilen şarkı yok</string>
-    <string name="liked_songs_empty_hint">Beğendiğiniz şarkılar burada görünür.
-Beğenilen şarkılarınıza eklemek için herhangi bir şarkıdaki kalp simgesine dokunun.</string>
+    <string name="liked_songs_empty_hint">Beğendiğiniz şarkılar burada görünür. Beğenilen şarkılarınıza eklemek için herhangi bir şarkıdaki kalp simgesine dokunun.</string>
     <string name="top_playlist_title">En İyi 50’m</string>
     <string name="top_playlist_subtitle">Dinleme geçmişinize göre</string>
     <string name="top_playlist_empty">Henüz şarkı yok</string>
@@ -2116,8 +2107,7 @@ Beğenilen şarkılarınıza eklemek için herhangi bir şarkıdaki kalp simgesi
     <string name="downloaded_songs_title">İndirilen Şarkılar</string>
     <string name="downloaded_songs_subtitle">Çevrimdışı kullanılabilir</string>
     <string name="downloaded_songs_empty">İndirilen şarkı yok</string>
-    <string name="downloaded_songs_empty_hint">İndirme desteği artık kullanılabilir!
-Çevrimdışı oynatmak üzere kaydetmek için herhangi bir şarkıdaki indirme düğmesine tıklayın.</string>
+    <string name="downloaded_songs_empty_hint">İndirme desteği artık kullanılabilir! Çevrimdışı oynatmak üzere kaydetmek için herhangi bir şarkıdaki indirme düğmesine tıklayın.</string>
     <string name="cached_songs_title">Önbelleğe Alınan Şarkılar</string>
     <string name="cached_songs_subtitle">Çalınırken %1$s MB önbelleğe alındı</string>
     <string name="cached_songs_empty">Önbelleğe alınan şarkı yok</string>
@@ -2139,7 +2129,7 @@ Beğenilen şarkılarınıza eklemek için herhangi bir şarkıdaki kalp simgesi
     <string name="close_cd">Kapat</string>
     <string name="clear_search_cd">Aramayı temizle</string>
     <string name="back_to_categories_cd">Kategorilere geri dön</string>
-    <string name="searching_for">Aranıyor: \"%1$s\"</string>
+    <string name="searching_for">Aranıyor: \\"%1$s\\"</string>
     <string name="tray_playing">Oynatılıyor</string>
     <string name="tray_paused">Duraklatıldı</string>
     <string name="tray_unknown">Bilinmiyor</string>
@@ -2173,7 +2163,7 @@ Beğenilen şarkılarınıza eklemek için herhangi bir şarkıdaki kalp simgesi
     <string name="login_helper_failed">Yardımcı başarısız oldu: %1$s</string>
     <string name="saved_as_paired_room">Eşleşen oda olarak kaydedildi</string>
     <string name="pair_this_room">Bu odayı eşle</string>
-    <string name="suggested_by_user"> · öneren: %1$s</string>
+    <string name="suggested_by_user">· öneren: %1$s</string>
     <string name="saved_room_with_code">Kayıtlı oda: %1$s</string>
     <string name="auto_join_enabled_for_device">Bu cihaz için otomatik katılma etkin.</string>
     <string name="auto_join_disabled_for_device">Bu cihaz için otomatik katılma devre dışı.</string>
@@ -2226,4 +2216,287 @@ Beğenilen şarkılarınıza eklemek için herhangi bir şarkıdaki kalp simgesi
     <string name="expand_sidebar">Kenar çubuğunu genişlet</string>
     <string name="imported_playlist">Çalma listesi içe aktarıldı</string>
     <string name="song_type">Şarkı</string>
+    <string name="see_all"></string>
+    <string name="app_name" translatable="false"></string>
+    <string name="singles" translatable="false"></string>
+    <string name="search_library"></string>
+    <string name="devtools_playback_benchmark_title" translatable="false"></string>
+    <string name="devtools_playback_benchmark_description" translatable="false"></string>
+    <string name="devtools_playback_benchmark_open" translatable="false"></string>
+    <string name="devtools_playback_benchmark_profiles" translatable="false"></string>
+    <string name="devtools_playback_benchmark_profiles_description" translatable="false"></string>
+    <string name="devtools_playback_benchmark_select_automatic" translatable="false"></string>
+    <string name="devtools_playback_benchmark_select_direct" translatable="false"></string>
+    <string name="devtools_playback_benchmark_select_all" translatable="false"></string>
+    <string name="devtools_playback_benchmark_clear_selection" translatable="false"></string>
+    <string name="devtools_playback_benchmark_select_sabr" translatable="false"></string>
+    <string name="devtools_playback_benchmark_profile_count" translatable="false"></string>
+    <string name="devtools_playback_benchmark_direct_profiles" translatable="false"></string>
+    <string name="devtools_playback_benchmark_profile_group_description" translatable="false"></string>
+    <string name="devtools_playback_benchmark_run" translatable="false"></string>
+    <string name="devtools_playback_benchmark_anonymous_session" translatable="false"></string>
+    <string name="devtools_playback_benchmark_anonymous_session_description" translatable="false"></string>
+    <string name="devtools_playback_benchmark_run_description" translatable="false"></string>
+    <string name="devtools_playback_benchmark_start" translatable="false"></string>
+    <string name="devtools_playback_benchmark_cancel" translatable="false"></string>
+    <string name="devtools_playback_benchmark_active" translatable="false"></string>
+    <string name="devtools_playback_benchmark_results" translatable="false"></string>
+    <string name="devtools_playback_benchmark_results_summary" translatable="false"></string>
+    <string name="devtools_playback_benchmark_results_summary_anonymous" translatable="false"></string>
+    <string name="devtools_playback_benchmark_metrics" translatable="false"></string>
+    <string name="devtools_playback_benchmark_passed" translatable="false"></string>
+    <string name="devtools_playback_benchmark_failed_assertions" translatable="false"></string>
+    <string name="devtools_playback_benchmark_case_normal" translatable="false"></string>
+    <string name="devtools_playback_benchmark_case_explicit" translatable="false"></string>
+    <string name="devtools_playback_benchmark_case_kids" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_one_player" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_profile" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_usable" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_media" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_duration" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_advanced" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_seek" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_view_start" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_nonce" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_watchtime" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_final" translatable="false"></string>
+    <string name="lyrics_written_by"></string>
+    <string name="discord_rpc_title" translatable="false"></string>
+    <string name="brand_discord" translatable="false"></string>
+    <string name="brand_telegram" translatable="false"></string>
+    <string name="brand_lastfm" translatable="false"></string>
+    <string name="brand_listenbrainz" translatable="false"></string>
+    <string name="devtools_title" translatable="false"></string>
+    <string name="devtools_description" translatable="false"></string>
+    <string name="devtools_enabled" translatable="false"></string>
+    <string name="devtools_playback_client" translatable="false"></string>
+    <string name="devtools_playback_client_description" translatable="false"></string>
+    <string name="devtools_playback_client_automatic" translatable="false"></string>
+    <string name="devtools_playback_client_automatic_description" translatable="false"></string>
+    <string name="devtools_playback_client_sabr_first" translatable="false"></string>
+    <string name="devtools_playback_client_sabr_first_description" translatable="false"></string>
+    <string name="devtools_playback_transport_direct" translatable="false"></string>
+    <string name="devtools_playback_transport_sabr" translatable="false"></string>
+    <string name="devtools_playback_direct_clients" translatable="false"></string>
+    <string name="devtools_playback_direct_clients_description" translatable="false"></string>
+    <string name="devtools_playback_sabr_clients" translatable="false"></string>
+    <string name="devtools_playback_sabr_clients_description" translatable="false"></string>
+    <string name="devtools_playback_client_legend" translatable="false"></string>
+    <string name="devtools_playback_client_legend_content" translatable="false"></string>
+    <string name="devtools_playback_client_legend_content_description" translatable="false"></string>
+    <string name="devtools_playback_client_legend_access" translatable="false"></string>
+    <string name="devtools_playback_client_legend_access_description" translatable="false"></string>
+    <string name="devtools_playback_log_title" translatable="false"></string>
+    <string name="devtools_playback_log_description" translatable="false"></string>
+    <string name="devtools_playback_log_empty" translatable="false"></string>
+    <string name="devtools_playback_log_count" translatable="false"></string>
+    <string name="devtools_playback_log_export" translatable="false"></string>
+    <string name="devtools_playback_log_filter_all" translatable="false"></string>
+    <string name="devtools_playback_log_filter_warnings" translatable="false"></string>
+    <string name="devtools_playback_log_filter_errors" translatable="false"></string>
+    <string name="devtools_playback_log_cleared" translatable="false"></string>
+    <string name="devtools_playback_log_export_failed" translatable="false"></string>
+    <string name="devtools_playback_log_share_title" translatable="false"></string>
+    <string name="app_font_google_sans" translatable="false"></string>
+    <string name="app_font_lato" translatable="false"></string>
+    <string name="app_font_roboto" translatable="false"></string>
+    <string name="app_font_comic_neue" translatable="false"></string>
+    <string name="lyrics_provider_zemer_description"></string>
+    <string name="privacy_diagnostics" translatable="false"></string>
+    <string name="sentry_error_reporting" translatable="false"></string>
+    <string name="sentry_error_reporting_desc" translatable="false"></string>
+    <string name="android_auto_title" translatable="false"></string>
+    <string name="listen_together_guest_choice_title"></string>
+    <string name="listen_together_guest_choice_message"></string>
+    <string name="listen_together_guest_queue"></string>
+    <string name="listen_together_guest_solo"></string>
+    <string name="listen_together_waiting_for_approval"></string>
+    <string name="crash_upload_disclosure" translatable="false"></string>
+    <string name="crash_uploading" translatable="false"></string>
+    <string name="crash_uploaded" translatable="false"></string>
+    <string name="crash_upload_failed" translatable="false"></string>
+    <string name="crash_paste_id" translatable="false"></string>
+    <string name="brand_openrouter" translatable="false"></string>
+    <string name="brand_openai" translatable="false"></string>
+    <string name="brand_anthropic" translatable="false"></string>
+    <string name="brand_gemini" translatable="false"></string>
+    <string name="brand_perplexity" translatable="false"></string>
+    <string name="brand_mistral" translatable="false"></string>
+    <string name="brand_xai" translatable="false"></string>
+    <string name="brand_deepl" translatable="false"></string>
+    <string name="brand_google_translate" translatable="false"></string>
+    <string name="brand_lyrics_plus" translatable="false"></string>
+    <string name="brand_better_lyrics" translatable="false"></string>
+    <string name="brand_unison" translatable="false"></string>
+    <string name="brand_lrclib" translatable="false"></string>
+    <string name="brand_kugou" translatable="false"></string>
+    <string name="brand_paxsenix" translatable="false"></string>
+    <string name="brand_zemer" translatable="false"></string>
+    <string name="build_type_debug" translatable="false"></string>
+    <string name="playback_error_message" translatable="false"></string>
+    <string name="crash_paste_url" translatable="false"></string>
+    <string name="crash_report_android_version" translatable="false"></string>
+    <string name="crash_report_app_version" translatable="false"></string>
+    <string name="crash_report_device" translatable="false"></string>
+    <string name="crash_report_manufacturer" translatable="false"></string>
+    <string name="crash_report_stacktrace" translatable="false"></string>
+    <string name="playback_error_code" translatable="false"></string>
+    <string name="playback_unable_to_play_queued_track" translatable="false"></string>
+    <string name="music_video_not_found" translatable="false"></string>
+    <string name="music_video_unavailable" translatable="false"></string>
+    <string name="music_track_unavailable" translatable="false"></string>
+    <string name="song"></string>
+    <string name="video"></string>
+    <string name="youtube_music" translatable="false"></string>
+    <string name="fcast" translatable="false"></string>
+    <string name="google_cast" translatable="false"></string>
+    <string name="dlna" translatable="false"></string>
+    <string name="apple_music_style" translatable="false"></string>
+    <string name="error_playback_failed" translatable="false"></string>
+    <string name="crash_title" translatable="false"></string>
+    <string name="crash_description" translatable="false"></string>
+    <string name="crash_share_logs" translatable="false"></string>
+    <string name="crash_share_title" translatable="false"></string>
+    <string name="crash_report_subject" translatable="false"></string>
+    <string name="crash_no_log" translatable="false"></string>
+    <string name="brand_google" translatable="false"></string>
+    <string name="account_menu_title" translatable="false"></string>
+    <string name="cd_devtools" translatable="false"></string>
+    <string name="devtools_playback_client_diagnostics_description" translatable="false"></string>
+    <string name="ms_unit"></string>
+    <string name="settings_artist_source_youtube" translatable="false"></string>
+    <string name="settings_artist_source_itunes" translatable="false"></string>
+    <string name="settings_artist_source_lastfm" translatable="false"></string>
+    <string name="playlist_imports_title"></string>
+    <string name="playlist_imports_description"></string>
+    <string name="import_provider_spotify"></string>
+    <string name="import_provider_spotify_desc"></string>
+    <string name="import_provider_apple_music"></string>
+    <string name="import_provider_apple_music_desc"></string>
+    <string name="import_provider_youtube"></string>
+    <string name="import_provider_youtube_desc"></string>
+    <string name="import_provider_deezer"></string>
+    <string name="import_provider_deezer_desc"></string>
+    <string name="import_provider_tidal"></string>
+    <string name="import_provider_tidal_desc"></string>
+    <string name="import_provider_amazon"></string>
+    <string name="import_provider_amazon_desc"></string>
+    <string name="import_provider_file"></string>
+    <string name="import_provider_file_desc"></string>
+    <string name="import_connect_spotify_account"></string>
+    <string name="import_spotify_account_playlists"></string>
+    <string name="import_paste_spotify_link"></string>
+    <string name="import_paste_spotify_hint"></string>
+    <string name="import_connect_apple_music_account"></string>
+    <string name="import_apple_music_account_playlists"></string>
+    <string name="import_paste_apple_music_link"></string>
+    <string name="import_paste_apple_music_hint"></string>
+    <string name="import_paste_youtube_link"></string>
+    <string name="import_paste_youtube_hint"></string>
+    <string name="import_paste_deezer_link"></string>
+    <string name="import_paste_deezer_hint"></string>
+    <string name="import_paste_tidal_prompt"></string>
+    <string name="import_paste_tidal_hint"></string>
+    <string name="import_paste_amazon_prompt"></string>
+    <string name="import_paste_amazon_hint"></string>
+    <string name="apple_music_sign_in"></string>
+    <string name="apple_music_login_failed"></string>
+    <string name="apple_music_login_ready"></string>
+    <string name="apple_music_login_waiting"></string>
+    <string name="apple_music_login_button"></string>
+    <string name="apple_music_webview_not_writable"></string>
+    <string name="apple_music_session_sign_in"></string>
+    <string name="apple_music_session_read_failed"></string>
+    <string name="import_connect_deezer_account"></string>
+    <string name="import_deezer_account_playlists"></string>
+    <string name="import_deezer_session_sign_in"></string>
+    <string name="import_deezer_picker_title"></string>
+    <string name="import_deezer_picker_description"></string>
+    <string name="import_deezer_selected_count"></string>
+    <string name="deezer_login_failed"></string>
+    <string name="import_connect_tidal_account"></string>
+    <string name="import_tidal_account_playlists"></string>
+    <string name="import_tidal_session_sign_in"></string>
+    <string name="import_tidal_picker_title"></string>
+    <string name="import_tidal_picker_description"></string>
+    <string name="import_tidal_selected_count"></string>
+    <string name="tidal_login_failed"></string>
+    <string name="import_connect_amazon_music_account"></string>
+    <string name="import_amazon_music_account_playlists"></string>
+    <string name="import_amazon_music_session_sign_in"></string>
+    <string name="import_amazon_picker_title"></string>
+    <string name="import_amazon_picker_description"></string>
+    <string name="import_amazon_selected_count"></string>
+    <string name="amazon_music_login_failed"></string>
+    <string name="import_notifier_title"></string>
+    <string name="import_status_fetching_metadata"></string>
+    <string name="import_status_fetching_tracks"></string>
+    <string name="import_status_matching_tracks"></string>
+    <string name="import_status_matching_tracks_short"></string>
+    <string name="import_status_saving_tracks"></string>
+    <string name="import_status_completed"></string>
+    <string name="import_status_failed"></string>
+    <string name="import_notification_channel_name"></string>
+    <string name="import_notification_channel_desc"></string>
+    <string name="import_notification_in_progress"></string>
+    <string name="import_notification_matching"></string>
+    <string name="import_notification_success"></string>
+    <string name="import_notification_partial"></string>
+    <string name="import_notification_failed"></string>
+    <string name="import_error_unsupported_link"></string>
+    <string name="import_error_empty_playlist"></string>
+    <string name="import_error_load_failed"></string>
+    <string name="import_error_details_title"></string>
+    <string name="import_error_details_summary"></string>
+    <string name="import_duplicate_playlist_title"></string>
+    <string name="import_duplicate_playlist_message"></string>
+    <string name="import_duplicate_playlist_import_anyway"></string>
+    <string name="import_duplicate_playlist_skip"></string>
+    <string name="import_large_playlist_notice"></string>
+    <string name="import_review_tracks_title"></string>
+    <string name="import_action_start"></string>
+    <string name="import_action_choose_file"></string>
+    <string name="import_cancel"></string>
+    <string name="import_view_errors"></string>
+    <string name="import_tracks_found"></string>
+    <string name="import_destination_favorites"></string>
+    <string name="import_error_empty_input"></string>
+    <string name="import_error_youtube_dedicated_flow"></string>
+    <string name="import_error_invalid_youtube_url"></string>
+    <string name="import_error_no_tracks_recognized"></string>
+    <string name="import_default_imported_playlist_title"></string>
+    <string name="import_source_text_file"></string>
+    <string name="import_error_no_tracks_to_import"></string>
+    <string name="import_error_no_library_matches"></string>
+    <string name="import_error_generic"></string>
+    <string name="import_source_youtube_music"></string>
+    <string name="startup_error_title"></string>
+    <string name="startup_error_message"></string>
+    <string name="video_viewer"></string>
+    <string name="subtitles"></string>
+    <string name="open_miniplayer"></string>
+    <string name="active"></string>
+    <string name="video_stats_video_id_cpn"></string>
+    <string name="video_stats_na"></string>
+    <string name="video_stats_close"></string>
+    <string name="video_stats_mv_source"></string>
+    <string name="video_stats_video_codec"></string>
+    <string name="video_stats_container_format"></string>
+    <string name="video_stats_resolution"></string>
+    <string name="video_stats_current_fps"></string>
+    <string name="video_stats_dropped_frames"></string>
+    <string name="video_stats_av_sync"></string>
+    <string name="video_stats_render_latency"></string>
+    <string name="video_stats_color_space"></string>
+    <string name="video_stats_stream_source"></string>
+    <string name="video_stats_media_stream"></string>
+    <string name="video_stats_position_vol"></string>
+    <string name="video_stats_date"></string>
+    <string name="album_type"></string>
+    <string name="music_video_type"></string>
+    <string name="video_type"></string>
+    <string name="artist_type"></string>
+    <string name="playlist_type"></string>
+    <string name="favorites"></string>
+    <string name="user"></string>
 </resources>
