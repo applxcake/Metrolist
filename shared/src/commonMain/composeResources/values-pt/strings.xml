@@ -220,4 +220,5 @@
     <string name="lyrics_written_by">Escrito por: %1$s</string>
     <string name="lyrics_auto_scroll_btn">Deslizamento automático</string>
     <string name="action_not_now">Agora não</string>
+    <string name="youtube_session_expired_message">Inicia sessão novamente para restaurar funcionalidades da conta do YouTube. Tu podes continuar a usar conteúdo transferido e em cache offline</string>
 </resources>
