@@ -155,7 +155,7 @@
     <string name="appearance_title">Aparência</string>
     <string name="appearance_theme">Tema</string>
     <string name="app_font_system">Padrão do sistema</string>
-    <string name="appearance_player">Reprodutor</string>
+    <string name="appearance_player">Player</string>
     <string name="appearance_misc">Outros</string>
     <string name="appearance_default_open_tab">Aba padrão ao abrir o app</string>
     <string name="player_settings_title">Reprodutor e áudio</string>
@@ -424,7 +424,7 @@
     <string name="appearance_mini_player_type">Tipo do mini reprodutor</string>
     <string name="appearance_player_style_description">Reprodutor, capa, imagens de fundo, slider, cores dos botões</string>
     <string name="player_artwork_description">Capas de alta qualidade e animadas</string>
-    <string name="appearance_player_style">Estilo do reprodutor</string>
+    <string name="appearance_player_style">Tipo do Player</string>
     <string name="miniplayer_style_description">Tipo e fundo</string>
     <string name="layout">Layout</string>
     <string name="background">Fundo</string>
