@@ -208,9 +208,9 @@
     <string name="download_resume_all">أكمل الكل</string>
     <string name="download_cancel_all">إلغاء الكل</string>
     <string name="view_song_info">إظهار معلومات الأغنية</string>
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">dB</string>
     <string name="select_songs">حدد الأغاني</string>
-    <string name="could_not_create_playlist">تعذر إنشاء قائمة التشغيل: %1$s</string>
+    <string name="could_not_create_playlist">تعذر إنشاء قائمة التشغيل:</string>
     <string name="your_youtube_library">مكتبة يوتيوب ميوزك الخاصة بك</string>
     <string name="podcasts_for_you">بودكاست لك</string>
     <string name="recap">حصاد</string>
