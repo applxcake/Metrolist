@@ -2380,7 +2380,7 @@ class MusicService :
 
                 MediaSessionConstants.ACTION_TOGGLE_SHUFFLE -> {
                     if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
-                        return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_PERMISSION_DENIED))
+                        return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
                     }
                     media3Player?.shuffleModeEnabled = !player.isShuffleEnabled
                 }
