@@ -2113,7 +2113,7 @@
     <string name="import_apple_music_account_playlists">Alege din biblioteca Apple Music</string>
     <string name="import_paste_apple_music_link">Lipește linkul Apple Music</string>
     <string name="import_paste_youtube_link">Lipește link-ul YouTube Music</string>
-    <string name="import_paste_deezer_link">Lipește link-ul Deezer</string>
+    <string name="import_paste_deezer_link">Lipește linkul Deezer</string>
     <string name="import_paste_tidal_prompt">Lipește link-ul Tidal</string>
     <string name="import_paste_amazon_prompt">Lipește link-ul Amazon Music</string>
     <string name="apple_music_sign_in">Autentificare Apple Music</string>
@@ -2234,4 +2234,34 @@
         <item quantity="few">%1$d/%2$d melodii în așteptare</item>
         <item quantity="other">%1$d/%2$d de melodii în așteptare</item>
     </plurals>
+    <string name="discord_application_id">ID aplicație Discord</string>
+    <string name="enable_rich_presence">Activează Rich Presence</string>
+    <string name="fade_out_audio">Estompează audioul</string>
+    <string name="import_from_spotify">Importă de pe Spotify</string>
+    <string name="delete_history_item_confirm">Ștergi elementul din istoric?</string>
+    <string name="hidden_items_count">Elemente ascunse (%1$s)</string>
+    <string name="hidden_library_items">Elemente ascunse din bibliotecă</string>
+    <string name="no_logs_available">Niciun jurnal disponibil</string>
+    <string name="suggest_track">Sugerează o piesă</string>
+    <string name="enable_song_cache">Activează cache-ul melodiilor</string>
+    <string name="wants_to_join">Vrea să se alăture</string>
+    <string name="restore_from_backup">Restaurează din backup</string>
+    <string name="onboarding_backup_picker_title">Restaurează un backup Metrolist</string>
+    <string name="onboarding_backup_restore_failed">Restaurare eșuată: %1$s</string>
+    <string name="no_items_found">Niciun element găsit</string>
+    <string name="add_custom_server">Adaugă server personalizat</string>
+    <string name="custom_ws_url">URL WebSocket personalizat</string>
+    <string name="username_to_block">Nume de utilizator de blocat</string>
+    <string name="video_stats_av_sync">Sincronizare A/V (derivă)</string>
+    <string name="collapse_navigation_rail">Restrânge șina de navigare</string>
+    <string name="expand_navigation_rail">Extinde șina de navigare</string>
+    <string name="move_x_up">Mută %1$s în sus</string>
+    <string name="move_x_down">Mută %1$s în jos</string>
+    <string name="exit_expanded_mode">Ieși din modul extins</string>
+    <string name="search_for_music">Caută muzică…</string>
+    <string name="enter_focus_mode">Intră în modul de focalizare</string>
+    <string name="exit_focus_mode">Ieși din modul de focalizare</string>
+    <string name="keyboard_shortcuts_sheet">Foaie cu comenzi rapide de la tastatură</string>
+    <string name="sync_host_volume">Sincronizează volimul gazdei</string>
+    <string name="auto_approve_suggestions">Aprobă automat sugestiile de melodii</string>
 </resources>
