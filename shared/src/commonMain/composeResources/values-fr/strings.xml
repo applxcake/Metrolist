@@ -1,17 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources>
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources>
     <string name="home">Accueil</string>
     <string name="songs">Titres</string>
     <string name="artists">Artistes</string>
     <string name="albums">Albums</string>
     <string name="playlists">Playlists</string>
     <string name="history">Historique</string>
-    <string name="mood_and_genres">Ambiance et Genres</string>
+    <string name="mood_and_genres">Ambiance et genres</string>
     <string name="account">Compte</string>
-    <string name="quick_picks">Sélection Rapide</string>
+    <string name="quick_picks">Sélection rapide</string>
     <string name="forgotten_favorites">Favoris oubliés</string>
     <string name="keep_listening">Continuez d\'écouter</string>
     <string name="similar_to">Similaire à</string>
@@ -42,21 +39,21 @@
     <string name="action_download">Télécharger</string>
     <string name="remove_download">Supprimer le téléchargement</string>
     <string name="add_to_playlist">Ajouter à une playlist</string>
-    <string name="view_artist">Voir l’artiste</string>
-    <string name="view_album">Voir l’album</string>
+    <string name="view_artist">Voir l\'artiste</string>
+    <string name="view_album">Voir l\'album</string>
     <string name="refetch">Récupérer</string>
     <string name="share">Partager</string>
     <string name="delete">Effacer</string>
     <string name="remove_from_queue">Retirer de la file d\'attente</string>
     <string name="search_online">Rechercher en ligne</string>
-    <string name="sort_by_create_date">Date d’ajout</string>
+    <string name="sort_by_create_date">Date d\'ajout</string>
     <string name="sort_by_name">Nom</string>
     <string name="sort_by_year">Année</string>
     <string name="media_id">Identifiant du média</string>
     <string name="mime_type">Type MIME</string>
     <string name="codecs">Codecs</string>
     <string name="bitrate">Débit</string>
-    <string name="sample_rate">Taux d’échantillonnage</string>
+    <string name="sample_rate">Taux d\'échantillonnage</string>
     <string name="loudness">Intensité</string>
     <string name="volume">Volume</string>
     <string name="file_size">Taille du fichier</string>
@@ -77,10 +74,10 @@
     <string name="lyrics_not_found">Paroles introuvables</string>
     <string name="sleep_timer">Minuterie de Sommeil</string>
     <string name="error_unknown">Erreur inconnue</string>
-    <string name="action_like">J’aime</string>
+    <string name="action_like">J\'aime</string>
     <string name="repeat_mode_off">Répétition désactivée</string>
     <string name="repeat_mode_one">Répéter le titre actuel</string>
-    <string name="repeat_mode_all">Répéter la liste d’attente</string>
+    <string name="repeat_mode_all">Répéter la liste d\'attente</string>
     <string name="settings">Paramètres</string>
     <string name="pure_black">Noir profond</string>
     <string name="squiggly">Ondulé</string>
@@ -92,7 +89,7 @@
     <string name="audio_quality_high">Élevée</string>
     <string name="audio_quality_low">Faible</string>
     <string name="queue">File d\'attente</string>
-    <string name="persistent_queue">File d’attente persistante</string>
+    <string name="persistent_queue">File d\'attente persistante</string>
     <string name="persistent_queue_desc">Restaurer la file d\'attente lorsque l\'application est relancée</string>
     <string name="auto_load_more">Charger automatiquement plus de titres</string>
     <string name="skip_silence">Ignorer le silence</string>
@@ -101,16 +98,16 @@
     <string name="auto_skip_next_on_error_desc">Permet d\'assurer une lecture continue</string>
     <string name="stop_music_on_task_clear">Arrêter la musique en fermant la page</string>
     <string name="storage">Stockage</string>
-    <string name="image_cache">Cache d’images</string>
+    <string name="image_cache">Cache d\'images</string>
     <string name="song_cache">Cache des titres</string>
     <string name="unlimited">Illimitée</string>
-    <string name="clear_all_downloads">Effacer tous les téléchargements</string>
-    <string name="max_image_cache_size">Taille maximale du cache d’images</string>
+    <string name="clear_all_downloads">Supprimer tous les téléchargements</string>
+    <string name="max_image_cache_size">Taille maximale du cache d\'images</string>
     <string name="clear_image_cache">Effacer le cache d\'images</string>
     <string name="max_song_cache_size">Taille maximale du cache des titres</string>
     <string name="clear_song_cache">Effacer le cache des titres</string>
     <string name="size_used">%1$s utilisé</string>
-    <string name="pause_listen_history">Suspendre l’historique d’écoute</string>
+    <string name="pause_listen_history">Suspendre l\'historique d\'écoute</string>
     <string name="search_history">Historique de recherche</string>
     <string name="pause_search_history">Suspendre l\'historique de recherche</string>
     <string name="clear_search_history">Effacer l\'historique de recherche</string>
@@ -149,4 +146,5 @@
     <string name="remove_from_playlist">Retirer de la playlist</string>
     <string name="radio">Radio</string>
     <string name="imported_playlist">Playlist importée</string>
+    <string name="removed_from_library">Supprimé de la bibliothèque</string>
 </resources>

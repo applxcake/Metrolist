@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources>
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Startseite</string>
     <string name="songs">Songs</string>
     <string name="artists">Künstler</string>
@@ -27,7 +24,7 @@
     <string name="filter_community_playlists">Community-Playlists</string>
     <string name="filter_featured_playlists">Ausgewählte Playlists</string>
     <string name="other_versions">Andere Versionen</string>
-    <string name="liked_songs">Songs, die ich mag</string>
+    <string name="liked_songs">Gelikte Songs</string>
     <string name="downloaded_songs">Heruntergeladene Songs</string>
     <string name="retry">Erneut versuchen</string>
     <string name="shuffle">Shuffle</string>
@@ -149,4 +146,161 @@
     <string name="remove_from_playlist">Aus Playlist entfernen</string>
     <string name="radio">Radio</string>
     <string name="imported_playlist">Importierte Playlist</string>
+    <string name="offline_mode">Offline-Modus</string>
+    <string name="similar_artists">Ähnliche Künstler</string>
+    <plurals name="n_selected">
+        <item quantity="one">%1$d ausgewählt</item>
+        <item quantity="other">%1$d ausgewählt</item>
+    </plurals>
+    <string name="home_footer_greeting">hi vom Metrolist-Team :3</string>
+    <string name="made_for_you">Gemacht für dich</string>
+    <string name="your_youtube_library">Deine YouTube-Music-Mediathek</string>
+    <string name="new_releases">Neue Veröffentlichungen</string>
+    <string name="podcasts_for_you">Podcasts für dich</string>
+    <string name="recap">Rückblick</string>
+    <string name="home_unavailable">Startseite nicht verfügbar</string>
+    <string name="most_viewed_videos">Meistgesehene Videos</string>
+    <string name="search_library">Deine Bibliothek durchsuchen</string>
+    <string name="hidden_playlists">Versteckte Bibliothekselemente</string>
+    <string name="hidden_playlists_desc">Stelle Elemente, die du ausgeblendet hast, wieder her</string>
+    <string name="hidden_playlists_empty">Keine ausgeblendeten Bibliothekselemente</string>
+    <string name="hidden_playlists_empty_desc">Elemente, die du aus dem Bibliotheksbildschirm ausblendest, werden hier erscheinen.</string>
+    <string name="hide_from_library">Aus Bibliothek ausblenden</string>
+    <string name="appearance_show_library_tab">Bibliotheks-Tab anzeigen</string>
+    <string name="spotify_library_load_failed">Deine Spotify-Bibliothek konnte nicht geladen werden:%1$s</string>
+    <string name="backup_restore_export_desc">Exporteinstellungen, Bibliotheksdatenbank, Playlists, Likes und Hörverlauf als ZIP-Datei exportieren.</string>
+    <string name="likes">Likes</string>
+    <string name="dislikes">Dislikes</string>
+    <string name="onboarding_migration_description">Wir haben eine eigenständige Metrolist-Datenbank gefunden. Migriere Playlists, Hörverlauf, Likes und Bibliotheksdaten. Deine ursprünglichen Daten bleiben wieder herstellbar, falls die Migration fehlschlägt.</string>
+    <string name="onboarding_migration_complete_description">Dein Konto, Playlists, Hörverlauf, Likes und Bibliotheksdaten sind in dieser Metrolist-Version verfügbar.</string>
+    <string name="jump_back_in">Wieder einsteigen</string>
+    <string name="try_again">Erneut versuchen</string>
+    <string name="mix">Mix</string>
+    <string name="pause">Pause</string>
+    <string name="download_notification_title">Songs werden heruntergeladen</string>
+    <string name="download_notification_paused">Downloads pausiert</string>
+    <string name="downloads_completed">Downloads erledigt</string>
+    <string name="downloads_finished">Downloads fertig</string>
+    <string name="completed_downloads">Erledigte Downloads</string>
+    <string name="download_completion_summary">%1$d heruntergeladen, %2$d fehlgeschlagen</string>
+    <plurals name="download_notification_progress">
+        <item quantity="one">%1$d von %2$d Song heruntergeladen, %3$d fehlgeschlagen</item>
+        <item quantity="other">%1$d von %2$d Songs heruntergeladen, %3$d fehlgeschlagen</item>
+    </plurals>
+    <string name="download_pause_all">Alle pausieren</string>
+    <string name="download_resume_all">Alle fortfahren</string>
+    <string name="download_cancel_all">Alle abbrechen</string>
+    <string name="view_song_info">Die Informationen des Songs ansehen</string>
+    <string name="loudness_value">%1$s dB</string>
+    <string name="select_songs">Songs auswählen</string>
+    <string name="could_not_create_playlist">Playlist konnte nicht erstellt werden: %1$s</string>
+    <plurals name="n_artist">
+        <item quantity="one">%1$d Künstler</item>
+        <item quantity="other">%1$d Künstler</item>
+    </plurals>
+    <plurals name="n_album">
+        <item quantity="one">%1$d Album</item>
+        <item quantity="other">%1$d Alben</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="one">%1$d Woche</item>
+        <item quantity="other">%1$d Wochen</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="one">%1$d Monat</item>
+        <item quantity="other">%1$d Monate</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="one">%1$d Jahr</item>
+        <item quantity="other">%1$d Jahre</item>
+    </plurals>
+    <string name="sleep_timer_minutes">%1$d Min.</string>
+    <string name="sleep_timer_end_current_song">Ende des aktuellen Songs</string>
+    <string name="sleep_timer_fade_out">Audio ausblenden</string>
+    <string name="sleep_timer_fade_out_enabled">Audio wird während den letzten Minute langsam ausgeblendet.</string>
+    <string name="sleep_timer_remaining">Verbleibend: %1$s</string>
+    <string name="sleep_timer_start">Starten</string>
+    <string name="sleep_timer_cancel">Timer abbrechen</string>
+    <string name="up_next">Als nächstes</string>
+    <string name="queue_loading">Warteschlange lädt…</string>
+    <string name="calculating">Berechnet…</string>
+    <plurals name="queue_track_count_duration">
+        <item quantity="one">%1$d Song · %2$s</item>
+        <item quantity="other">%1$d Songs · %2$s</item>
+    </plurals>
+    <string name="suggested_tracks">Empfohlen</string>
+    <string name="playback_notification_channel_name">Wiedergabe</string>
+    <string name="theme_mode">Themenmodus</string>
+    <string name="lyrics_provided_by">Songtext bereitgestellt von %1$s</string>
+    <string name="lyrics_written_by">Geschrieben von: %1$s</string>
+    <string name="lyrics_auto_scroll_btn">Auto. Scrollen</string>
+    <string name="action_not_now">Nicht jetzt</string>
+    <string name="youtube_session_expired_title">Du würdest möglicherweise abgemeldet</string>
+    <string name="youtube_session_expired_message">Melde dich erneut an, um YouTube-Konto-Funktionen wiederherzustellen. Du kannst weiterhin heruntergeladene Inhalte und Inhalte im Cache offline nutzen.</string>
+    <string name="auto_load_more_desc">Automatisch ähnliche Songs zu Radio- oder Mixwarteschlangen hinzufügen, wenn sie sich dem Ende nähern</string>
+    <string name="music_video_quality" tools:ignore="MissingTranslation">Musikvideoqualität</string>
+    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Standardauflösung für Musikvideos</string>
+    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Schlau</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatisch (Empfohlen)</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$s</string>
+    <string name="music_video_resolution" tools:ignore="MissingTranslation">Videoauflösung</string>
+    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Ändere die Auflösung für dieses Musikvideo</string>
+    <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Gerade abgespielt</string>
+    <string name="music_video_cache" tools:ignore="MissingTranslation">Musikvideocache</string>
+    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Musikvideocache leeren</string>
+    <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">Song-zu-Video-Auflösungszuordnungen im Cache entfernen</string>
+    <string name="clear_all_downloads_dialog">Bist du dir sicher, dass du alle heruntergeladenen Audiodateien löschen möchtest?</string>
+    <string name="song_cache_location">Songcacheort</string>
+    <string name="song_cache_location_internal">Interner Appspeicher</string>
+    <string name="song_cache_location_internal_desc">Im Appspeicher versteckt</string>
+    <string name="song_cache_location_shared_media">Geteilter Medienordner</string>
+    <string name="credits_collaborators_section">Mitwirkende</string>
+    <string name="community_and_info">Community &amp; Infos</string>
+    <string name="buy_mo_a_coffee">Kaufe Mo eine Kaffe</string>
+    <string name="devmode_already_active" translatable="true">Entwicklermodus bereits aktiv</string>
+    <string name="authors_contributions">%1$d Beiträge</string>
+    <string name="about_tab_team">Team</string>
+    <string name="about_tab_info">Infos</string>
+    <string name="discord_enable_rich_presence">Discord Rich Presence aktivieren</string>
+    <string name="discord_listen_to_metrolist">Metrolist anhören</string>
+    <string name="discord_login_description">Verbinde dein Discord-Konto</string>
+    <string name="discord_rich_presence">Rich Presence</string>
+    <string name="discord_state">Status</string>
+    <string name="discord_button1_text_default">Auf YouTube Music hören</string>
+    <string name="discord_button2_text_default">Metrolist besuchen</string>
+    <string name="discord_status_authorizing">Autorisierten…</string>
+    <string name="discord_status_not_initialized">Nicht initialisiert</string>
+    <string name="discord_status_authorized">Autorisiert</string>
+    <string name="discord_error_denied">Autorisierung von Discord abgelehnt.</string>
+    <string name="discord_error_connection_failed">Konnte nicht mit Discord verbunden werden. Metrolist wird es automatisch erneut versuchen.</string>
+    <string name="discord_error_no_browser">Keine App verfügbar, um die Discord-Autorisierung zu öffnen.</string>
+    <string name="discord_error_token_exchange_failed">Token-Austausch fehlgeschlagen. Bitte erneut versuchen.</string>
+    <string name="discord_error_token_refresh_failed">Token-Aktualisierung fehlgeschlage. Bitte erneut anmelden.</string>
+    <string name="discord_error_invalid_scope">Ungültiger Berechtigungsumfang. Bitte erneut anmelden.</string>
+    <string name="discord_error_timeout">Autorisierung abgelaufen. Bitte erneut versuchen.</string>
+    <string name="discord_error_missing_code">Autorisierungscode fehlt in Discords Antwort.</string>
+    <string name="discord_button1_label">Taste 1 — Beschriftung</string>
+    <string name="discord_button1_url">Taste 1 — URL</string>
+    <string name="discord_button2_label">Taste 2 — Beschriftung</string>
+    <string name="discord_button2_url">Taste 2 — Url</string>
+    <string name="discord_refresh_rpc">RPC aktualisieren</string>
+    <string name="discord_refresh_rpc_description">Deine aktuellen Status erneut an Discord senden</string>
+    <string name="discord_refresh_success">Status aktualisiert</string>
+    <string name="song_cache_location_shared_media_desc">Sichtbar unter Android/media in Dateimanagern und Medienscannern</string>
+    <string name="song_cache_directory">Song-Cache Verzeichnis</string>
+    <string name="storage_in_total">Insgesamt %1$s</string>
+    <string name="downloads">Downloads</string>
+    <string name="youtube_playlists">Youtube Playlists</string>
+    <string name="podcasts">Podcasts</string>
+    <string name="download_location">Download-Ordner</string>
+    <string name="animated_cover_cache">Animierter Cover-Cache</string>
+    <string name="max_animated_cover_cache_size">Maximale Größe des animierten Cover-Cache</string>
+    <string name="clear_animated_cover_cache">Animierten Cover-Cache leeren</string>
+    <string name="animated_cover_resolution">Qualität animierter Cover</string>
+    <string name="animated_cover_resolution_low">Niedrig (360p)</string>
+    <string name="animated_cover_resolution_medium">Mittel (720p)</string>
+    <string name="animated_cover_resolution_high">Hoch (1080p)</string>
+    <string name="animated_cover_resolution_original">Original</string>
+    <string name="enable_animated_covers">Aktiviere animierte Cover</string>
+    <string name="enable_animated_covers_desc">Zeige animierte Albumcover von Apple Music, wenn verfügbar. Höhere Speicher- und Datennutzung.</string>
 </resources>

@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources>
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Dom</string>
     <string name="songs">Skladbe</string>
     <string name="artists">Izvajalci</string>
@@ -15,7 +12,7 @@
         <item quantity="other">%1$d izbranih</item>
     </plurals>
     <string name="history">Zgodovina</string>
-    <string name="mood_and_genres">Razpoloženje in žanri</string>
+    <string name="mood_and_genres">Razpoloženja in žanri</string>
     <string name="account">Račun</string>
     <string name="quick_picks">Hitri izbori</string>
     <string name="forgotten_favorites">Pozabljene priljubljene</string>
@@ -44,12 +41,12 @@
     <string name="play">Predvajaj</string>
     <string name="play_next">Predvajaj naslednjo</string>
     <string name="add_to_queue">Dodaj v čakalno vrsto</string>
-    <string name="remove_from_library">Odstarni iz knjižnice</string>
+    <string name="remove_from_library">Odstrani iz knjižnice</string>
     <string name="action_download">Prenesi</string>
     <string name="remove_download">Odstrani prenos</string>
     <string name="add_to_playlist">Dodaj na seznam predvajanja</string>
     <string name="view_artist">Prikaži izvajalca</string>
-    <string name="view_album">Prikaži seznam predvajnja</string>
+    <string name="view_album">Prikaži seznam predvajanja</string>
     <string name="refetch">Ponovno pridobi</string>
     <string name="share">Delite</string>
     <string name="delete">Izbriši</string>
@@ -61,9 +58,9 @@
     <string name="media_id">ID medija</string>
     <string name="mime_type">Vrsta MIME</string>
     <string name="bitrate">Bitna hitrost</string>
-    <string name="sample_rate">Frekvenca vzorčenja</string>
+    <string name="sample_rate">Vzorčna frekvenca</string>
     <string name="loudness">Glasnost</string>
-    <string name="volume">Glastnost</string>
+    <string name="volume">Glasnost</string>
     <string name="file_size">Velikost datoteke</string>
     <string name="unknown">Neznano</string>
     <string name="copied">Kopirano v odložišče</string>
@@ -75,7 +72,7 @@
     <string name="save">Shrani</string>
     <string name="edit_playlist">Uredi seznam predvajanja</string>
     <string name="create_playlist">Ustvari seznam predvajanja</string>
-    <string name="error_playlist_name_empty">Ime seznama predvajanja ne sme biti prazno</string>
+    <string name="error_playlist_name_empty">Ime seznama predvajanja ne sme biti prazno.</string>
     <string name="import_playlist">Uvozi seznam predvajanja</string>
     <string name="playlist_name">Ime seznama predvajanja</string>
     <string name="artist">Izvajalec</string>
@@ -83,4 +80,128 @@
     <string name="downloading">Prenašanje</string>
     <string name="remove_from_playlist">Odstrani iz seznama predvajanja</string>
     <string name="radio">Radio</string>
+    <string name="offline_mode">Način brez povezave</string>
+    <string name="similar_artists">Podobni izvajalci</string>
+    <string name="home_footer_greeting">pozdrav od ekipe Metrolist :3</string>
+    <string name="made_for_you">Izbrano za vas</string>
+    <string name="your_youtube_library">Vaša Youtube Music knjižnica</string>
+    <string name="new_releases">Nove izdaje</string>
+    <string name="podcasts_for_you">Podkasti za vas</string>
+    <string name="recap">Povzetek</string>
+    <string name="home_unavailable">Domača stran je nedosegljiva</string>
+    <string name="most_viewed_videos">Najbolj ogledani glasbeni videoposnetki</string>
+    <string name="search_library">Iskanje v knjižnici</string>
+    <string name="try_again">Poskusite znova</string>
+    <string name="mix">Miks</string>
+    <string name="pause">Premor</string>
+    <string name="download_notification_title">Prenašanje skladb</string>
+    <string name="download_notification_paused">Prenašanje zaustavljeno</string>
+    <string name="downloads_completed">Prenosi dokončani</string>
+    <string name="downloads_finished">Prenosi končani</string>
+    <string name="completed_downloads">Končani prenosi</string>
+    <string name="download_completion_summary">%1$d prenešeno, %2$d neuspešno</string>
+    <plurals name="download_notification_progress">
+        <item quantity="one">Preneseno %1$d od %2$d skladb, %3$d je imela napako</item>
+        <item quantity="two">Preneseni %1$d od %2$d skladb, %3$d sta imeli napako</item>
+        <item quantity="few">Prenesene %1$d od %2$d skladb, %3$d so imele napako</item>
+        <item quantity="other">Preneseno %1$d od %2$d skladb, %3$d jih je imelo napako</item>
+    </plurals>
+    <string name="download_pause_all">Zaustavi vse</string>
+    <string name="download_resume_all">Nadaljuj vse</string>
+    <string name="download_cancel_all">Prekliči vse</string>
+    <string name="view_song_info">Ogled informacij o skladbi</string>
+    <string name="codecs">Kodeki</string>
+    <string name="loudness_value">%1$s dB</string>
+    <string name="select_songs">Izberi skladbe</string>
+    <string name="could_not_create_playlist">Seznam predvajanja ni bilo mogoče ustvariti: %1$s</string>
+    <string name="duplicates">Dvojniki</string>
+    <string name="add_anyway">Vseeno dodaj</string>
+    <plurals name="n_artist">
+        <item quantity="one">%1$d izvajalec</item>
+        <item quantity="two">%1$d izvajalca</item>
+        <item quantity="few">%1$d izvajalci</item>
+        <item quantity="other">%1$d izvajalcev</item>
+    </plurals>
+    <plurals name="n_album">
+        <item quantity="one">%1$d album</item>
+        <item quantity="two">%1$d albuma</item>
+        <item quantity="few">%1$d albumi</item>
+        <item quantity="other">%1$d albumov</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="one">%1$d teden</item>
+        <item quantity="two">%1$d tedna</item>
+        <item quantity="few">%1$d tedni</item>
+        <item quantity="other">%1$d tednov</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="one">%1$d mesec</item>
+        <item quantity="two">%1$d meseca</item>
+        <item quantity="few">%1$d meseci</item>
+        <item quantity="other">%1$d mesecev</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="one">%1$d leto</item>
+        <item quantity="two">%1$d leta</item>
+        <item quantity="few">%1$d leta</item>
+        <item quantity="other">%1$d let</item>
+    </plurals>
+    <string name="undo">Razveljavi</string>
+    <string name="lyrics_not_found">Besedilo ni bilo najdeno</string>
+    <string name="sleep_timer">Časovnik za spanje</string>
+    <string name="sleep_timer_minutes">%1$d minut</string>
+    <string name="sleep_timer_end_current_song">Konec trenutne skladbe</string>
+    <string name="sleep_timer_fade_out">Postopno utišanje zvoka</string>
+    <string name="sleep_timer_fade_out_enabled">Zvok bo v zadnji minuti pojenjal.</string>
+    <string name="sleep_timer_remaining">Preostanek: %1$s</string>
+    <string name="sleep_timer_start">Začni</string>
+    <string name="sleep_timer_cancel">Prekliči časovnik</string>
+    <string name="error_unknown">Neznana napaka</string>
+    <string name="action_like">Všečkaj</string>
+    <string name="repeat_mode_off">Način ponavljanja izklopljen</string>
+    <string name="repeat_mode_one">Ponavljaj trenutno skladbo</string>
+    <string name="repeat_mode_all">Ponavljaj čakalno vrsto</string>
+    <string name="up_next">Sledi</string>
+    <string name="queue_loading">Nalaganje čakalne vrste…</string>
+    <string name="calculating">Računanje…</string>
+    <plurals name="queue_track_count_duration">
+        <item quantity="one">%1$d skladba · %2$s</item>
+        <item quantity="two">%1$d skladbi · %2$s</item>
+        <item quantity="few">%1$d skladbe · %2$s</item>
+        <item quantity="other">%1$d skladb · %2$s</item>
+    </plurals>
+    <string name="suggested_tracks">Priporočeno</string>
+    <string name="playback_notification_channel_name">Predvajanje</string>
+    <string name="settings">Nastavitve</string>
+    <string name="theme_mode">Tematski Način</string>
+    <string name="pure_black">Čista črna (Pure black)</string>
+    <string name="lyrics_provided_by">Besedilo priskrbil/-a/-o %1$s</string>
+    <string name="lyrics_written_by">Napisal/-a: %1$s</string>
+    <string name="lyrics_auto_scroll_btn">Samodejno pomikanje</string>
+    <string name="squiggly">Vijugasto</string>
+    <string name="action_logout">Odjava</string>
+    <string name="action_login">Prijava</string>
+    <string name="action_not_now">Ne zdaj</string>
+    <string name="login">Prijava</string>
+    <string name="youtube_session_expired_title">Morda ste bili odjavljeni</string>
+    <string name="youtube_session_expired_message">Znova se prijavite, da obnovite funkcije računa YouTube. Preneseno in predpomnjeno vsebino lahko še naprej uporabljate brez povezave.</string>
+    <string name="audio_quality">Zvočna kvaliteta</string>
+    <string name="audio_quality_auto">Samodejno</string>
+    <string name="audio_quality_high">Visoka</string>
+    <string name="audio_quality_low">Nizka</string>
+    <string name="queue">Čakalna vrsta</string>
+    <string name="persistent_queue">Trajna vrsta</string>
+    <string name="persistent_queue_desc">Ob zagonu aplikacije obnovi zadnji čakalno vrsto</string>
+    <string name="auto_load_more">Samodejno naloži več skladb</string>
+    <string name="auto_load_more_desc">Samodejno dodajanje podobnih skladb v čakalne vrste radia in miksa, ko se te bližajo koncu</string>
+    <string name="skip_silence">Preskoči tišino</string>
+    <string name="audio_normalization">Audio normalizacija</string>
+    <string name="auto_skip_next_on_error">Samodejno preskoči skladbo, ko se pojavi napaka pri predvajanju</string>
+    <string name="auto_skip_next_on_error_desc">Zagotovite si neprekinjeno izkušnjo predvajanja</string>
+    <string name="stop_music_on_task_clear">Ustavi glasbo ob dokončanju naloge</string>
+    <string name="storage">Shramba</string>
+    <string name="music_video_quality" tools:ignore="MissingTranslation">Kakovost glasbenega videospota</string>
+    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Privzeta ločljivost, uporabljena za glasbene videoposnetke</string>
+    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Pametno</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Samodejno (priporočljivo)</string>
 </resources>

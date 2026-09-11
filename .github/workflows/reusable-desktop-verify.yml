@@ -21,8 +21,8 @@ permissions:
 
 jobs:
   build:
-    name: Linux ARM
-    runs-on: blacksmith-4vcpu-ubuntu-2404-arm
+    name: Linux
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -38,9 +38,15 @@ jobs:
           cache-read-only: ${{ inputs.cache-read-only }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
-      - name: Build desktop app
+      - name: Build and verify desktop app
         shell: bash
         env:
           LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
           LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
-        run: ./gradlew :desktopApp:build --no-daemon
+        run: >-
+          ./gradlew
+          :desktopApp:build
+          :shared:desktopTest
+          :shared:ktlintCheck
+          :listenTogetherProto:ktlintCheck
+          --no-daemon

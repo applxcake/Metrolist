@@ -1,11 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources>
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources>
     <string name="home">Početna</string>
     <string name="songs">Pesme</string>
-    <string name="artists">Umetnici</string>
+    <string name="artists">Izvođači</string>
     <string name="albums">Albumi</string>
     <string name="playlists">Plejliste</string>
     <plurals name="n_selected">
@@ -14,12 +11,12 @@
         <item quantity="other">%1$d izabrano</item>
     </plurals>
     <string name="history">Istorija</string>
-    <string name="mood_and_genres">Raspoloženje i Žanrovi</string>
-    <string name="account">Račun</string>
+    <string name="mood_and_genres">Raspoloženje i žanrovi</string>
+    <string name="account">Nalog</string>
     <string name="quick_picks">Brzi izbori</string>
     <string name="forgotten_favorites">Zaboravljeni favoriti</string>
-    <string name="keep_listening">Nastavi slušanje</string>
-    <string name="similar_to">Slično ko</string>
+    <string name="keep_listening">Nastavi da slušaš</string>
+    <string name="similar_to">Slično kao</string>
     <string name="today">Danas</string>
     <string name="yesterday">Juče</string>
     <string name="this_week">Ove nedelje</string>
@@ -32,7 +29,7 @@
     <string name="filter_community_playlists">Plejliste zajednice</string>
     <string name="filter_featured_playlists">Istaknute plejliste</string>
     <string name="other_versions">Druge verzije</string>
-    <string name="liked_songs">Pesme koje vam se sviđaju</string>
+    <string name="liked_songs">Lajkovane pesme</string>
     <string name="downloaded_songs">Preuzete pesme</string>
     <string name="retry">Probaj ponovo</string>
     <string name="shuffle">Promešaj</string>
@@ -181,4 +178,12 @@
     <string name="remove_from_playlist">Ukloni iz plejliste</string>
     <string name="radio">Radio</string>
     <string name="imported_playlist">Plejlista je uvezena</string>
+    <string name="offline_mode">Režim bez interneta</string>
+    <string name="similar_artists">Slični izvođači</string>
+    <string name="home_footer_greeting">ćao od metrolist tima :3</string>
+    <string name="jump_back_in">Uskoči nazad</string>
+    <string name="made_for_you">Napravljeno za tebe</string>
+    <string name="your_youtube_library">Tvoja YouTube Music biblioteka</string>
+    <string name="new_releases">Nova izdanja</string>
+    <string name="podcasts_for_you">Podkasti za tebe</string>
 </resources>

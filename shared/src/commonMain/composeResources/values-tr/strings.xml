@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources>
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources>
     <string name="home">Ana Sayfa</string>
     <string name="offline_mode">Çevrimdışı mod</string>
     <string name="songs">Şarkılar</string>
@@ -54,7 +51,7 @@
     <string name="start_radio">Radyo başlat</string>
     <string name="play">Çal</string>
     <string name="pause">Duraklat</string>
-    <string name="play_next">Bir sonra çal</string>
+    <string name="play_next">Bir sonraki çal</string>
     <string name="add_to_queue">Sıraya ekle</string>
     <string name="remove_from_library">Kütüphaneden kaldır</string>
     <string name="action_download">İndir</string>

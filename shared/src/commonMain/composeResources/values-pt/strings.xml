@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources>
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources>
     <string name="home">Início</string>
     <string name="songs">Músicas</string>
     <string name="artists">Artistas</string>
@@ -181,4 +178,46 @@
     <string name="remove_from_playlist">Remover da lista de reprodução</string>
     <string name="radio">Rádio</string>
     <string name="imported_playlist">Lista de reprodução importada</string>
+    <string name="offline_mode">Modo offline</string>
+    <string name="similar_artists">Artistas parecidos</string>
+    <string name="home_footer_greeting">olá da equipa do metrolist :3</string>
+    <string name="jump_back_in">Retomar</string>
+    <string name="made_for_you">Feito para ti</string>
+    <string name="your_youtube_library">A tua biblioteca do YouTube Music</string>
+    <string name="new_releases">Novos lançamentos</string>
+    <string name="podcasts_for_you">Podcasts para ti</string>
+    <string name="recap">Resumo</string>
+    <string name="home_unavailable">Início indisponível</string>
+    <string name="most_viewed_videos">Vídeos musicais mais vistos</string>
+    <string name="search_library">Procura a tua biblioteca</string>
+    <string name="try_again">Tenta novamente</string>
+    <string name="mix">Mistura</string>
+    <string name="pause">Pausa</string>
+    <string name="download_notification_title">A transferir faixas</string>
+    <string name="download_notification_paused">Transferencias pausadas</string>
+    <string name="downloads_completed">Transferencias completas</string>
+    <string name="downloads_finished">Transferencias concluídas</string>
+    <string name="completed_downloads">Transferencias completadas</string>
+    <string name="download_completion_summary">%1$d transferido, %2$d falhou</string>
+    <string name="download_pause_all">Pausar todos</string>
+    <string name="download_resume_all">Retomar todos</string>
+    <string name="download_cancel_all">Cancelar todos</string>
+    <string name="view_song_info">Ver informações da faixa</string>
+    <string name="loudness_value">%1$s dB</string>
+    <string name="select_songs">Selecionar músicas</string>
+    <string name="could_not_create_playlist">Não foi possivel criar a lista de reprodução: %1$s</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_end_current_song">Fim da música atual</string>
+    <string name="sleep_timer_remaining">Restante: %1$s</string>
+    <string name="sleep_timer_start">Começar</string>
+    <string name="sleep_timer_cancel">Cancelar temporizador</string>
+    <string name="up_next">A seguir</string>
+    <string name="queue_loading">A carregar fila…</string>
+    <string name="calculating">A calcular…</string>
+    <string name="suggested_tracks">Segeridas</string>
+    <string name="playback_notification_channel_name">Reprodução</string>
+    <string name="lyrics_provided_by">Letras fornecidas por %1$s</string>
+    <string name="lyrics_written_by">Escrito por: %1$s</string>
+    <string name="lyrics_auto_scroll_btn">Deslizamento automático</string>
+    <string name="action_not_now">Agora não</string>
 </resources>

@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources>
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources>
     <string name="home">Inicio</string>
     <string name="songs">Canciones</string>
     <string name="artists">Artistas</string>
@@ -149,4 +146,28 @@
     <string name="remove_from_playlist">Quitar de la lista de reproducción</string>
     <string name="radio">Radio</string>
     <string name="imported_playlist">Lista de reproducción importada</string>
+    <string name="offline_mode">Modo sin conexión</string>
+    <string name="similar_artists">Artistas similares</string>
+    <string name="home_footer_greeting">hola de parte del equipo de metrolist :3</string>
+    <string name="jump_back_in">Volver atras</string>
+    <string name="made_for_you">Hecho para ti</string>
+    <string name="your_youtube_library">Tu biblioteca de YouTube Music</string>
+    <string name="new_releases">Nuevos lanzamientos</string>
+    <string name="podcasts_for_you">Podcasts para ti</string>
+    <string name="recap">Resumen</string>
+    <string name="most_viewed_videos">Videos musicales más vistos</string>
+    <string name="try_again">Intenta de nuevo</string>
+    <string name="pause">Pausar</string>
+    <string name="download_notification_title">Descargando canciones</string>
+    <string name="download_notification_paused">Descargas pausadas</string>
+    <string name="downloads_completed">Descargas completadas</string>
+    <string name="downloads_finished">Descargas finalizadas</string>
+    <string name="completed_downloads">Descargas completadas</string>
+    <string name="download_completion_summary">%1$d descargados, %2$d con error</string>
+    <plurals name="download_notification_progress">
+        <item quantity="one">Descargado %1$d de %2$d canciones, %3$d con error</item>
+        <item quantity="many">Descagadas %1$d de %2$d canciones, %3$d con error</item>
+    </plurals>
+    <string name="view_song_info">Ver la información de la canción</string>
+    <string name="select_songs">Seleccionar canciones</string>
 </resources>

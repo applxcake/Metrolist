@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources>
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Thuis</string>
     <string name="songs">Nummers</string>
     <string name="artists">Artiesten</string>
@@ -175,4 +172,98 @@
     <string name="remove_from_playlist">Uit afspeellijst verwijderen</string>
     <string name="radio">Radio</string>
     <string name="imported_playlist">Afspeellijst geimporteerd</string>
+    <string name="try_again">Probeer opnieuw</string>
+    <string name="download_notification_title">Liedjes worden gedownload</string>
+    <string name="download_notification_paused">Downloaden gepauzeerd</string>
+    <string name="downloads_completed">Downloaden compleet</string>
+    <string name="downloads_finished">Downloaden klaar</string>
+    <string name="download_pause_all">Alles pauzeren</string>
+    <string name="download_resume_all">Alles hervatten</string>
+    <string name="select_songs">Selecteer liedjes</string>
+    <string name="offline_mode">Offline modus</string>
+    <string name="similar_artists">Vergelijkbare artiesten</string>
+    <string name="home_footer_greeting">Hallo van de Metrolist team :3</string>
+    <string name="made_for_you">Gemaakt voor jou</string>
+    <string name="your_youtube_library">Jouw YouTube Muziek bibliotheek</string>
+    <string name="new_releases">Nieuwe uitgaves</string>
+    <string name="podcasts_for_you">Podcasts voor jou</string>
+    <string name="recap">Terugblik</string>
+    <string name="home_unavailable">Thuis niet beschikbaar</string>
+    <string name="most_viewed_videos">Meest bekeken muziekvideo\'s</string>
+    <string name="search_library">Doorzoek jouw bibliotheek</string>
+    <string name="mix">Combineren</string>
+    <string name="pause">Pauze</string>
+    <string name="completed_downloads">Volbrachte downloads</string>
+    <string name="download_completion_summary">%1$d gedownload, %2$d gefaald</string>
+    <string name="download_cancel_all">Alles anuleren</string>
+    <string name="view_song_info">Zie de informatie van het liedje</string>
+    <string name="loudness_value">%1$s dB</string>
+    <string name="jump_back_in">Spring terug in</string>
+    <string name="could_not_create_playlist">Kon playlist niet maken: %1$s</string>
+    <string name="sleep_timer_end_current_song">Einde van het huidige nummer</string>
+    <string name="sleep_timer_remaining">Resterend: %1$s</string>
+    <string name="calculating">Berekenen…</string>
+    <string name="suggested_tracks">Voorgesteld</string>
+    <string name="theme_mode">Thema Mode</string>
+    <string name="lyrics_written_by">Geschreven door: %1$s</string>
+    <string name="action_not_now">Niet nu</string>
+    <string name="youtube_session_expired_message">Log op nieuw in om Youtube account functies te herstellen. Je kunt nog steeds content dat gedownload is of in de cache is opgeslagen gebruiken.</string>
+    <string name="music_video_quality" tools:ignore="MissingTranslation">Music video qualiteit</string>
+    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Standaard resolutie gebruikt voor muziek videos</string>
+    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Slim</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatisch (Aangeraden)</string>
+    <string name="music_video_resolution" tools:ignore="MissingTranslation">Video resolutie</string>
+    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Verander de resolutie van deze muziek video</string>
+    <string name="music_video_cache" tools:ignore="MissingTranslation">Muziek video cache</string>
+    <string name="clear_all_downloads_dialog">Ben je zeker dat je alle gedownloade audio bestanden wilt verwijderen?</string>
+    <string name="song_cache_location_internal">Interne app opslag</string>
+    <string name="song_cache_location_shared_media">Gedeelde media folder</string>
+    <string name="storage_in_total">%1$s in totaal</string>
+    <string name="download_location">Download locatie</string>
+    <string name="animated_cover_cache">Geanimeerde albumhoes cache</string>
+    <string name="animated_cover_resolution_low">Laag (360p)</string>
+    <string name="animated_cover_resolution_high">Hoog (1080p)</string>
+    <string name="animated_cover_resolution_original">Orgineel</string>
+    <string name="credits_lead_developer">Hoofdontwikkelaar</string>
+    <string name="credits_android_lead">Hoofd Android ontwikkelaar</string>
+    <string name="credits_android_developer">Android ontwikelaar</string>
+    <string name="credits_macos_developer">macOS ontwikelaar</string>
+    <string name="credits_windows_developer">Windows ontwikkelaar</string>
+    <string name="open_github_profile">Open GitHub profiel</string>
+    <string name="sponsor_developer">Sponsor ontwikkelaar</string>
+    <string name="credits_license_name">Licensie</string>
+    <string name="credits_license_desc">Metrolist valt onder de GPL-3.0-licentie.</string>
+    <string name="wanna_play_favorite_song">Will je een favoriet nummer afspelen?</string>
+    <string name="credits_collaborators_section">Bijdragers</string>
+    <string name="buy_mo_a_coffee">Koop een koffie voor Mo</string>
+    <string name="authors_contributions">%1$d bijdragers</string>
+    <plurals name="download_notification_progress">
+        <item quantity="one">Gedownload %1$d van de %2$d liedje, %3$d is gefaald</item>
+        <item quantity="other">Gedownload %1$d van de %2$d liedjes, %3$d is gefaald</item>
+    </plurals>
+    <string name="sleep_timer_minutes">%1$d minuut</string>
+    <string name="discord_listen_to_metrolist">Luister naar Metrolist</string>
+    <string name="discord_login_description">Connecteer je Discord account</string>
+    <string name="discord_button1_text_default">Luister op Youtube Music</string>
+    <string name="discord_button2_text_default">Bezoek Metrolist</string>
+    <string name="discord_status_authorizing">Goedkeuren…</string>
+    <string name="discord_status_not_initialized">Niet geïnitialiseerd</string>
+    <string name="discord_status_authorized">Goedgekeurd</string>
+    <string name="discord_error_connection_failed">Kon geen connectie maken met Discord. Metrolist probeert automatisch opnieuw.</string>
+    <string name="discord_button1_label">Knop 1 — Label</string>
+    <string name="discord_button1_url">Knop 1 — URL</string>
+    <string name="discord_button2_label">Knop 2 — Label</string>
+    <string name="discord_button2_url">Knop 2 — URL</string>
+    <string name="user">Gebruiker</string>
+    <string name="favorites">Favorieten</string>
+    <string name="artist_type">Artiest</string>
+    <string name="video_type">Video</string>
+    <string name="playlist_type">Playlist</string>
+    <string name="music_video_type">Muziek video</string>
+    <string name="album_type">Album</string>
+    <string name="video_stats_date">Datum</string>
+    <string name="sleep_timer_start">Start</string>
+    <string name="up_next">Volgend nummer</string>
+    <string name="queue_selected">Geselecteerd</string>
+    <string name="selected">Geselecteerd</string>
 </resources>

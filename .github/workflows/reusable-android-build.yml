@@ -146,7 +146,7 @@ jobs:
           echo "Android release signing credentials are required" >&2
           exit 1
 
-      - name: Build APK
+      - name: Build Android
         shell: bash
         env:
           BUILD_VARIANT: ${{ inputs.variant }}
@@ -163,19 +163,33 @@ jobs:
           set -euo pipefail
           extra_args=()
           if [[ "$BUILD_VARIANT" == "release" ]]; then
-            task=":androidApp:assembleRelease"
+            tasks=(":androidApp:assembleRelease")
             # Matches persist-configuration-cache above: keep credentials out of the entry.
             extra_args=(--no-configuration-cache)
-            # lintVitalRelease and the analyze/report tasks it pulls in cost ~206s of a ~470s
-            # release build. The `lint` job in build-android.yml runs the same task on its own,
-            # in parallel and as a PR gate, so packaging does not pay for it a second time.
+            # Debug verification runs lintDebug in this workflow, so release packaging does not
+            # need to pay for lintVitalRelease's analyze/report tasks again.
             # Excluded here rather than via `lint { checkReleaseBuilds = false }`, which would
-            # unregister the task and leave nothing for that job to run.
+            # unregister the task and leave nothing for verification to run.
             extra_args+=(-x :androidApp:lintVitalRelease)
           else
-            task=":androidApp:assembleDebug"
+            tasks=(
+              ":androidApp:assembleDebug"
+              ":androidApp:lintDebug"
+              ":androidApp:testDebugUnitTest"
+              ":shared:testAndroidHostTest"
+              ":androidApp:ktlintCheck"
+            )
           fi
-          ./gradlew "$task" --no-daemon "${extra_args[@]}"
+          ./gradlew "${tasks[@]}" --no-daemon "${extra_args[@]}"
+
+      - name: Upload lint report
+        if: failure() && inputs.variant == 'debug'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: android-lint-report
+          path: androidApp/build/reports/lint*
+          if-no-files-found: ignore
+          retention-days: 4
 
       - name: Collect APK
         id: apk

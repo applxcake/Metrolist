@@ -22,7 +22,7 @@ Install the Flatpak tools, then install org.gnome.Platform version 48 and org.gn
 
 ## Continuous integration
 
-The workflow .github/workflows/build-flatpak.yml builds the bundle on every push or pull request that touches the relevant paths, uploads it as a workflow artifact, and attaches it to a GitHub release when a release is published. It runs in the ghcr.io/flathub-infra/flatpak-github-actions container tagged gnome-48, which already ships the GNOME 48 SDK and runtime.
+Flatpak builds are local-only and are not run in GitHub Actions.
 
 ## Submitting to Flathub
 

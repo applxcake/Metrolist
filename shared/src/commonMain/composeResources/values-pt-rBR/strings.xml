@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources>
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Início</string>
     <string name="songs">Músicas</string>
     <string name="artists">Artistas</string>
@@ -10,7 +7,7 @@
     <string name="playlists">Playlists</string>
     <plurals name="n_selected">
         <item quantity="one">%1$d selecionado</item>
-        <item quantity="many">%1$d de selecionados</item>
+        <item quantity="many">%1$d selecionados</item>
         <item quantity="other">%1$d selecionados</item>
     </plurals>
     <string name="history">Histórico</string>
@@ -32,7 +29,7 @@
     <string name="filter_community_playlists">Playlists da comunidade</string>
     <string name="filter_featured_playlists">Playlists em destaque</string>
     <string name="other_versions">Outras versões</string>
-    <string name="liked_songs">Músicas favoritas</string>
+    <string name="liked_songs">Músicas curtidas</string>
     <string name="downloaded_songs">Músicas baixadas</string>
     <string name="retry">Tentar novamente</string>
     <string name="shuffle">Aleatório</string>
@@ -128,7 +125,7 @@
     <string name="skip_silence">Pular silêncio</string>
     <string name="audio_normalization">Normalização de áudio</string>
     <string name="auto_skip_next_on_error">Pular automaticamente para a próxima música quando um erro ocorre</string>
-    <string name="auto_skip_next_on_error_desc">Garanta uma experiência de reprodução contínua</string>
+    <string name="auto_skip_next_on_error_desc">Garante uma experiência de reprodução contínua</string>
     <string name="stop_music_on_task_clear">Parar música ao remover dos apps recentes</string>
     <string name="storage">Armazenamento</string>
     <string name="image_cache">Cache de Imagens</string>
@@ -158,7 +155,7 @@
     <string name="appearance_title">Aparência</string>
     <string name="appearance_theme">Tema</string>
     <string name="app_font_system">Padrão do sistema</string>
-    <string name="appearance_player">Tocador</string>
+    <string name="appearance_player">Reprodutor</string>
     <string name="appearance_misc">Outros</string>
     <string name="appearance_default_open_tab">Aba padrão ao abrir o app</string>
     <string name="player_settings_title">Tocador e áudio</string>
@@ -181,4 +178,283 @@
     <string name="remove_from_playlist">Remover da playlist</string>
     <string name="radio">Rádio</string>
     <string name="imported_playlist">Playlist importada</string>
+    <string name="offline_mode">Modo offline</string>
+    <string name="similar_artists">Artistas parecidos</string>
+    <string name="home_footer_greeting">oi da equipe do metrolist :3</string>
+    <string name="jump_back_in">Volte a ouvir</string>
+    <string name="made_for_you">Feito para você</string>
+    <string name="your_youtube_library">Sua biblioteca do YouTube Music</string>
+    <string name="new_releases">Novos lançamentos</string>
+    <string name="podcasts_for_you">Podcasts para você</string>
+    <string name="recap">Recap</string>
+    <plurals name="download_notification_progress">
+        <item quantity="one">Foi baixada %1$d de %2$d música, ocorreram %3$d erros</item>
+        <item quantity="many">Foram baixadas %1$d de %2$d músicas, ocorreram %3$d erros</item>
+        <item quantity="other">Foram baixadas %1$d de %2$d músicas, ocorreram %3$d erros</item>
+    </plurals>
+    <string name="home_unavailable">Início indisponível</string>
+    <string name="most_viewed_videos">Videoclipes mais vistos</string>
+    <string name="search_library">Busque em sua biblioteca</string>
+    <string name="try_again">Tente novamente</string>
+    <string name="mix">Mix</string>
+    <string name="pause">Pausar</string>
+    <string name="download_notification_title">Baixando músicas</string>
+    <string name="download_notification_paused">Downloads pausados</string>
+    <string name="downloads_completed">Downloads concluídos</string>
+    <string name="downloads_finished">Downloads terminados</string>
+    <string name="completed_downloads">Downloads finalizados</string>
+    <string name="download_completion_summary">%1$d baixados, %2$d falhados</string>
+    <string name="download_pause_all">Pausar todos</string>
+    <string name="download_resume_all">Continuar todos</string>
+    <string name="download_cancel_all">Cancelar todos</string>
+    <string name="view_song_info">Ver informações da música</string>
+    <string name="loudness_value">%1$s dB</string>
+    <string name="select_songs">Selecionar músicas</string>
+    <string name="could_not_create_playlist">Não foi possível criar a playlist: %1$s</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_end_current_song">Fim da música atual</string>
+    <string name="sleep_timer_fade_out">Diminuir áudio</string>
+    <string name="sleep_timer_fade_out_enabled">O áudio irá diminuir durante o minuto final.</string>
+    <string name="sleep_timer_remaining">Restante: %1$s</string>
+    <string name="sleep_timer_start">Iniciar</string>
+    <string name="sleep_timer_cancel">Cancelar temporizador</string>
+    <string name="up_next">Próximo</string>
+    <string name="queue_loading">Carregando fila…</string>
+    <string name="calculating">Calculando…</string>
+    <plurals name="queue_track_count_duration">
+        <item quantity="one">%1$d música · %2$s</item>
+        <item quantity="many">%1$d músicas · %2$s</item>
+        <item quantity="other">%1$d músicas · %2$s</item>
+    </plurals>
+    <string name="suggested_tracks">Sugerido</string>
+    <string name="theme_mode">Modo do Tema</string>
+    <string name="lyrics_provided_by">Letras fornecidas por %1$s</string>
+    <string name="lyrics_written_by">Escrito por: %1$s</string>
+    <string name="lyrics_auto_scroll_btn">Rolagem automática</string>
+    <string name="action_not_now">Agora não</string>
+    <string name="youtube_session_expired_title">Você pode ter sido desconectado</string>
+    <string name="youtube_session_expired_message">Conecte novamente para restaurar funções da sua conta YouTube. Você pode continuar usando conteúdo baixado ou em cache offline.</string>
+    <string name="auto_load_more_desc">Automaticamente adicionar músicas parecidas a fila do Rádio e Mix quando estiverem próximas de acabar</string>
+    <string name="music_video_quality" tools:ignore="MissingTranslation">Qualidade do videoclipe</string>
+    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolução padrão usada em videoclipes</string>
+    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Inteligente</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automático (Recomendado)</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolução do vídeo</string>
+    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Mudar a resolução para esse videoclipe</string>
+    <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Reproduzindo</string>
+    <string name="music_video_cache" tools:ignore="MissingTranslation">Cache do videoclipe</string>
+    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Limpar cache de videoclipe</string>
+    <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">Remove resoluções salvas de músicas e vídeos</string>
+    <string name="appearance_play_videos_in_mini_player_desc" tools:ignore="MissingTranslation">Mostrar videoclipes enquanto o mini-reprodutor estiver minimizado</string>
+    <string name="lyrics_provider_zemer_description">Letras para músicas judaicas, correspondidas por ID de vídeo exato.</string>
+    <string name="hide_non_musical_videos">Esconder vídeos não-musicais</string>
+    <string name="hide_non_musical_videos_desc">Mantém videoclipes oficiais porém esconde outros vídeos como vlogs e trailers</string>
+    <string name="enable_music_videos" tools:ignore="MissingTranslation">Videoclipes</string>
+    <string name="enable_music_videos_desc" tools:ignore="MissingTranslation">Mostra o botão videoclipe e toca o vídeo oficial quando disponível</string>
+    <string name="play_music_video" tools:ignore="MissingTranslation">Reproduzir videoclipe</string>
+    <string name="music_video_looking_up" tools:ignore="MissingTranslation">Buscando videoclipe…</string>
+    <string name="clear_music_video_cache_dialog" tools:ignore="MissingTranslation">Tem certeza que quer limpar todas as resoluções de videoclipe em cache?</string>
+    <string name="shortcuts_music_video">Videoclipe</string>
+    <string name="apple_music_artist_videos_title">Vídeos de perfil de artistas no Apple Music</string>
+    <string name="apple_music_artist_videos_description">Reproduz vídeos animados de perfil nas páginas dos artistas quando disponíveis.</string>
+    <string name="apple_music_artist_video_quality_title">Qualidade de vídeo de perfil de artistas</string>
+    <string name="apple_music_artist_video_quality_description">Escolha a resolução máxima para vídeos animados de perfil de artistas.</string>
+    <string name="playback_error_no_music_video">Nenhum videoclipe correspondente foi encontrado.</string>
+    <string name="music_video_type">Videoclipe</string>
+    <string name="playback_notification_channel_name">Playback</string>
+    <string name="clear_all_downloads_dialog">Tem certeza que quer remover todos os arquivos de áudio baixados?</string>
+    <string name="song_cache_location">Localização de cache de música</string>
+    <string name="song_cache_location_internal">Armazenamento interno do aplicativo</string>
+    <string name="song_cache_location_internal_desc">Escondido no armazenamento do aplicativo</string>
+    <string name="song_cache_location_shared_media">Pasta compartilhada de mídias</string>
+    <string name="song_cache_location_shared_media_desc">Visível em Android/media para gerenciadores de arquivos e escaneadores de mídia</string>
+    <string name="song_cache_directory">Diretório de cache de música</string>
+    <string name="storage_in_total">%1$s no total</string>
+    <string name="downloads">Downloads</string>
+    <string name="youtube_playlists">Playlists do YouTube</string>
+    <string name="podcasts">Podcasts</string>
+    <string name="download_location">Localização de download</string>
+    <string name="animated_cover_cache">Cache de Capa Animada</string>
+    <string name="max_animated_cover_cache_size">Tamanho máximo do cache de capa animada</string>
+    <string name="clear_animated_cover_cache">Limpar cache de capa animada</string>
+    <string name="animated_cover_resolution">Qualidade de capa animada</string>
+    <string name="animated_cover_resolution_low">Baixo (360p)</string>
+    <string name="animated_cover_resolution_medium">Médio (720p)</string>
+    <string name="animated_cover_resolution_high">Alto (1080p)</string>
+    <string name="animated_cover_resolution_original">Original</string>
+    <string name="enable_animated_covers">Habilitar capas animadas</string>
+    <string name="enable_animated_covers_desc">Exibir arte animada de álbum do Apple Music quando disponível. Usa mais armazenamento e dados móveis.</string>
+    <string name="queue_youtube_history_when_offline">Salvar histórico do YouTube enquanto offline</string>
+    <string name="queue_youtube_history_when_offline_desc">Quando habilitado, músicas que qualificam para a sincronização do histórico são sincronizadas quando você fica online. A pausa do histórico de reprodução e a duração do histórico ainda se aplicam.</string>
+    <string name="settings_clear_search_history_description">Remove pesquisas salvas desse dispositivo e do YouTube.</string>
+    <string name="settings_clear_search_history_confirm_message">Isso remove todas as pesquisas salvas. Essa ação não pode ser desfeita.</string>
+    <string name="settings_show_secret">Mostrar segredos</string>
+    <string name="settings_hide_secret">Ocultar segredos</string>
+    <string name="block_screenshots">Bloquear capturas de tela</string>
+    <string name="block_screenshots_desc">Bloqueia capturas e gravações de tela. O conteúdo do aplicativo também é escondido da aba Recentes e outras telas não seguras.</string>
+    <string name="hidden_playlists">Itens ocultos da biblioteca</string>
+    <string name="hidden_playlists_desc">Restaura itens que você ocultou da biblioteca</string>
+    <string name="hidden_playlists_count">Ocultos: %1$d</string>
+    <string name="hidden_playlists_empty">Nenhum item oculto na biblioteca</string>
+    <string name="hidden_playlists_empty_desc">Itens que você ocultar da Biblioteca irão aparecer aqui.</string>
+    <string name="hide_from_library">Ocultar da biblioteca</string>
+    <string name="hide_explicit_desc">Oculta músicas explícitas da navegação, pesquisa, e reprodução.</string>
+    <string name="explicit_only">Mostrar apenas músicas explícitas</string>
+    <string name="explicit_only_desc">Ocultar músicas que não estão marcadas como explícitas.</string>
+    <string name="credits_lead_developer">Desenvolvedor Principal</string>
+    <string name="credits_android_lead">Desenvolvedor Android Principal</string>
+    <string name="credits_desktop_lead">Desenvolvedor Desktop Principal</string>
+    <string name="credits_creator">Criador do Metrolist</string>
+    <string name="credits_android_developer">Desenvolvedor Android</string>
+    <string name="credits_desktop_developer">Desenvolvedor Desktop</string>
+    <string name="credits_macos_developer">Desenvolvedor macOS</string>
+    <string name="credits_windows_developer">Desenvolvedor Windows</string>
+    <string name="credits_lyrics_ui_services">Interface de letras e serviços</string>
+    <string name="credits_android_designer">Designer Android</string>
+    <string name="credits_wearos_designer">Designer WearOS</string>
+    <string name="sponsor_android_development">Patrocine o desenvolvimento no Android</string>
+    <string name="open_website">Abrir website</string>
+    <string name="open_github_profile">Abrir perfil do GitHub</string>
+    <string name="sponsor_developer">Patrocinar desenvolvedor</string>
+    <string name="credits_collaborator">Colaborador</string>
+    <string name="credits_view_repo">Ver repositório</string>
+    <string name="credits_license_name">Licença</string>
+    <string name="credits_license_desc">Metrolist é licenciado sob a licença GPL-3.0.</string>
+    <string name="wanna_play_favorite_song">Quer reproduzir uma música favorita?</string>
+    <string name="yeah">Sim!</string>
+    <string name="credits_collaborators_section">Contribuídores</string>
+    <string name="community_and_info">Comunidade &amp; Informações</string>
+    <string name="buy_mo_a_coffee">Compre um café para o Mo</string>
+    <string name="devmode_already_active" translatable="true">Devmode já ativo</string>
+    <string name="authors_contributions">%1$d contribuições</string>
+    <string name="about_tab_team">Equipe</string>
+    <string name="about_tab_info">Informações</string>
+    <string name="discord_enable_rich_presence">Ativar Presença Rica do Discord</string>
+    <string name="discord_listen_to_metrolist">Ouvir Metrolist</string>
+    <string name="discord_login_description">Conecte sua conta do Discord</string>
+    <string name="discord_rich_presence">Presença Rica</string>
+    <string name="discord_state">Estado</string>
+    <string name="discord_button1_text_default">Ouvir no YouTube Music</string>
+    <string name="discord_button2_text_default">Visite Metrolist</string>
+    <string name="discord_status_authorizing">Autorizando…</string>
+    <string name="discord_status_not_initialized">Não inicializado</string>
+    <string name="discord_status_authorized">Autorizado</string>
+    <string name="discord_error_denied">Autorização negada pelo Discord.</string>
+    <string name="discord_error_connection_failed">Não foi possível conectar ao Discord. O Metrolist tentará novamente automaticamente.</string>
+    <string name="discord_error_no_browser">Nenhum aplicativo disponível para abrir a autorização do Discord.</string>
+    <string name="discord_error_token_exchange_failed">Falha na troca de tokens. Por favor, tente novamente.</string>
+    <string name="discord_error_token_refresh_failed">Falha na atualização do token. Por favor, faça login novamente.</string>
+    <string name="discord_error_invalid_scope">Escopo inválido. Por favor, faça login novamente.</string>
+    <string name="discord_error_timeout">A autorização expirou. Por favor, faça login novamente.</string>
+    <string name="discord_error_missing_code">Código de autorização ausente na resposta do Discord.</string>
+    <string name="discord_button1_label">Botão 1 — Rótulo</string>
+    <string name="discord_button1_url">Botão 1 — URL</string>
+    <string name="discord_button2_label">Botão 2 — Rótulo</string>
+    <string name="discord_button2_url">Botão 2 — URL</string>
+    <string name="discord_refresh_rpc">Atualizar RPC</string>
+    <string name="discord_refresh_rpc_description">Reenvia sua presença atual para o Discord</string>
+    <string name="discord_refresh_success">Presença atualizada</string>
+    <string name="discord_refresh_rate_limited">Aguarde um momento antes de atualizar novamente</string>
+    <string name="discord_refresh_error">Falha ao atualizar presença</string>
+    <string name="integrations">Integrações</string>
+    <string name="discord_integration_description">Exibe sua faixa atual no seu perfil do Discord</string>
+    <string name="lastfm_integration_description">Conecte ao Last.fm e envie as faixas tocadas</string>
+    <string name="listenbrainz_integration_description">Conecte ao ListenBrainz e envie as faixas tocadas</string>
+    <string name="listen_together_integration_description">Ouça música com amigos em tempo real</string>
+    <string name="settings_interface">Interface</string>
+    <string name="settings_appearance_description">Mude o estilo do Metrolist</string>
+    <string name="settings_android_auto_description">Mude a interface do Android Auto</string>
+    <string name="settings_playback">Reprodução</string>
+    <string name="settings_player_audio_description">Áudio, transições, fila</string>
+    <string name="track_transition_fade_desc">Diminui o áudio suavemente entre a faixa atual e a próxima</string>
+    <string name="settings_content_description">Idioma, feed, descoberta</string>
+    <string name="settings_lyrics_description">Busca de letras e tradução</string>
+    <string name="settings_privacy_security">Privacidade e Segurança</string>
+    <string name="settings_privacy_description">Histórico, restrições de captura de tela</string>
+    <string name="settings_storage_data">Armazenamento e Dados</string>
+    <string name="settings_storage_description">Gerenciamento de armazenamento e cache</string>
+    <string name="settings_backup_restore_description">Backup e restauração, importar playlists</string>
+    <string name="settings_application_about">Aplicativo e Sobre</string>
+    <string name="settings_open_supported_links_title">Abrir links suportados</string>
+    <string name="settings_open_supported_links_description">Permitir o aplicativo de abrir links suportados</string>
+    <string name="settings_updates_title">Atualizações</string>
+    <string name="settings_updates_available_description">Uma nova atualização do Metrolist está disponível</string>
+    <string name="settings_about_title">Sobre o Metrolist</string>
+    <string name="settings_search_placeholder">Buscar configurações</string>
+    <string name="settings_search_results">Resultados da pesquisa</string>
+    <string name="settings_search_no_results">Nenhuma Configuração foi encontrada</string>
+    <string name="appearance_app_icon">Ícone do Aplicativo</string>
+    <string name="appearance_app_icon_credit">Ícones alternativos criados por Kayé (@thy_k no Discord)</string>
+    <string name="material_you">Material You</string>
+    <string name="material_you_description">Use um esquema de cores Material gerado</string>
+    <string name="song_artwork_colors">Cores da capa da música</string>
+    <string name="song_artwork_colors_description">Substituir cores do aplicativo com as da capa da música atual quando disponível</string>
+    <string name="theme_palette_style">Estilo de Paleta</string>
+    <string name="theme_palette_style_system_description">Controlado pelo Android quando as cores do sistema estão ativos</string>
+    <string name="theme_palette_tonal_spot">Mancha tonal</string>
+    <string name="theme_palette_vibrant">Vibrante</string>
+    <string name="theme_palette_rainbow">Arco-Íris</string>
+    <string name="theme_palette_fruit_salad">Salada de frutas</string>
+    <string name="theme_palette_monochrome">Monocromático</string>
+    <string name="theme_palette_neutral">Neutro</string>
+    <string name="app_icon_original">Original</string>
+    <string name="app_icon_arctic_haze">Névoa do Ártico</string>
+    <string name="app_icon_lavender_leap">Salto de Lavanda</string>
+    <string name="app_icon_metromallow">Metromallow</string>
+    <string name="app_icon_pride_special">Orgulho Especial</string>
+    <string name="app_icon_static">Estático</string>
+    <string name="app_icon_zenith_black">Zenith Preto</string>
+    <string name="app_icon_zenith_white">Zenith Branco</string>
+    <string name="app_font_choose">Escolha o arquivo da fonte</string>
+    <string name="app_font_picker_desc">Selecione um arquivo TTF ou OTF. Metrolist o copiará para o armazenamento privado do aplicativo.</string>
+    <string name="app_font_applied">Usando %1$s</string>
+    <string name="app_font_invalid">Não foi possível usar aquela fonte. Escolha um arquivo TTF ou OFT válido que seja menor que 20MB.</string>
+    <string name="app_font_downloads">Downloads rápidos de fontes</string>
+    <string name="app_font_checking">Checando fonte instalada…</string>
+    <string name="app_font_reset">Resetar fonte</string>
+    <string name="app_font_reset_description">Usa a fonte do sistema de remova a fonte importada</string>
+    <string name="app_font_downloading">Baixando %1$s…</string>
+    <string name="app_font_active">Ativo</string>
+    <string name="app_font_installed">Instalado · Toque para usar</string>
+    <string name="app_font_download_and_use">Toque para baixar e usar</string>
+    <string name="app_font_download_error">Não foi possível baixar %1$s. Cheque sua conexão e tente novamente.</string>
+    <string name="app_font_import_custom">Importe um arquivo TTF ou OTF</string>
+    <string name="appearance_mini_player">Mini reprodutor</string>
+    <string name="appearance_mini_player_type">Tipo do mini reprodutor</string>
+    <string name="appearance_player_style_description">Reprodutor, capa, imagens de fundo, slider, cores dos botões</string>
+    <string name="player_artwork_description">Capas de alta qualidade e animadas</string>
+    <string name="appearance_player_style">Estilo do reprodutor</string>
+    <string name="miniplayer_style_description">Tipo e fundo</string>
+    <string name="layout">Layout</string>
+    <string name="background">Fundo</string>
+    <string name="progress_bar">Barra de progressão</string>
+    <string name="artwork_sources">Fontes das capas</string>
+    <string name="immersive_player">Reprodutor imersivo</string>
+    <string name="immersive_player_description">Esconder barras do sistema enquanto o reprodutor está expandido</string>
+    <string name="navigation">Navegação</string>
+    <string name="song_gestures">Gestos das músicas</string>
+    <string name="appearance_enable_swipe_to_change_track">Deslize as capas para mudar as músicas</string>
+    <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">Toque vídeos no mini reprodutor</string>
+    <string name="appearance_mini_player_swipe_sensitivity">Sensibilidade do deslize</string>
+    <string name="appearance_navigation_tabs">Abas de navegação</string>
+    <string name="appearance_show_home_tab">Mostrar a aba da Página Inicial</string>
+    <string name="appearance_show_search_tab">Mostrar a aba de Pesquisa</string>
+    <string name="appearance_show_library_tab">Mostrar a aba da Biblioteca</string>
+    <string name="mysterious_fourth_tab">A misteriosa quarta aba</string>
+    <string name="mysterious_fourth_tab_description">As outras abas estão escondidas. Abra o menu da conta para alcançar as configurações e as convidar de volta.</string>
+    <string name="appearance_slim_bottom_nav">Barra de navegação inferior estreita</string>
+    <string name="appearance_slim_bottom_nav_description">Remover etiquetas da barra de navegação</string>
+    <string name="appearance_swipe_song_gesture">Gesto de deslizar uma música</string>
+    <string name="appearance_swipe_song_gesture_description">Deslize uma música para a esquerda para adicionar ele á fila, ou para a direita para reproduzir-lo depois</string>
+    <string name="settings_search_no_results_desc">Não foram encontradas correspondência para %1$s</string>
+    <string name="search_no_results">Nenhum resultado foi encontrado</string>
+    <string name="back">Voltar</string>
+    <string name="appearance_style">Estilo</string>
+    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_swipe_song_gesture_playlists">Gestos de deslizar músicas nas listas de reprodução</string>
+    <string name="appearance_swipe_song_gesture_playlists_description">Deslizar em uma música para o remover da lista de reprodução</string>
+    <string name="appearance_enable_haptic_feedback">Feedback háptico</string>
+    <string name="appearance_enable_haptic_feedback_description">Vibrar no toque dos botões e interações</string>
+    <string name="appearance_auto_playlists">Listas de reprodução automáticas</string>
 </resources>

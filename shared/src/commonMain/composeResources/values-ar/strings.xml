@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources>
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">الرئيسية</string>
     <string name="songs">أغاني</string>
     <string name="artists">فنانون</string>
@@ -30,9 +27,9 @@
     <string name="search">ابحث</string>
     <string name="filter_library">مكتبة</string>
     <string name="filter_downloaded">تم تنزيلها</string>
-    <string name="filter_all">جميع</string>
+    <string name="filter_all">الكل</string>
     <string name="filter_videos">فيديوهات</string>
-    <string name="filter_community_playlists">قوائم أغاني من مستخدمين</string>
+    <string name="filter_community_playlists">قوائم تشغيل من المجتمع</string>
     <string name="filter_featured_playlists">قوائم أغاني مميزة</string>
     <string name="other_versions">نسخ اخرى</string>
     <string name="liked_songs">أغاني مفضلة</string>
@@ -48,8 +45,8 @@
     <string name="add_to_queue">ضف إلى قائمة الانتظار</string>
     <string name="remove_from_library">امسح من المكتبة</string>
     <string name="action_download">تنزيل</string>
-    <string name="remove_download">مسح التنزيل</string>
-    <string name="add_to_playlist">ضف إلى قائمة الأغاني</string>
+    <string name="remove_download">حذف التنزيل</string>
+    <string name="add_to_playlist">أضف إلى قائمة الأغاني</string>
     <string name="view_artist">عرض الفنان</string>
     <string name="view_album">عرض الألبوم</string>
     <string name="refetch">أعد الإحضار</string>
@@ -76,21 +73,21 @@
     <string name="song_title">اسم الأغنية</string>
     <string name="song_artists">فنانون الأغنية</string>
     <string name="save">احتفظ</string>
-    <string name="edit_playlist">عدل قائمة الأغاني</string>
-    <string name="create_playlist">أنشأ قائمة أغاني</string>
-    <string name="error_playlist_name_empty">اسم قائمة الأغاني لا يمكن أن تكون فارغًا.</string>
+    <string name="edit_playlist">عدل قائمة التشغيل</string>
+    <string name="create_playlist">أنشئ قائمة تشغيل</string>
+    <string name="error_playlist_name_empty">اسم قائمة الأغاني لا يمكن أن يكون فارغًا.</string>
     <string name="duplicates">نسخ مكررة</string>
     <string name="add_anyway">أضف على أي حال</string>
     <plurals name="n_artist">
-        <item quantity="zero">%1$d فنانون</item>
-        <item quantity="one">فنان</item>
-        <item quantity="two">فنانان</item>
+        <item quantity="zero">%1$d من الفنانون</item>
+        <item quantity="one">الفنان</item>
+        <item quantity="two">الفنانان</item>
         <item quantity="few">%1$d فنانون</item>
         <item quantity="many">%1$d فنان</item>
         <item quantity="other">%1$d فنان</item>
     </plurals>
     <plurals name="n_album">
-        <item quantity="zero">%1$d ألبومات</item>
+        <item quantity="zero">%1$d من الألبومات</item>
         <item quantity="one">ألبوم</item>
         <item quantity="two">ألبومان</item>
         <item quantity="few">%1$d ألبومات</item>
@@ -98,7 +95,7 @@
         <item quantity="other">%1$d ألبوم</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="zero">%1$d أسابيع</item>
+        <item quantity="zero">%1$d من الأسابيع</item>
         <item quantity="one">أسبوع</item>
         <item quantity="two">أسبوعان</item>
         <item quantity="few">%1$d أسابيع</item>
@@ -106,7 +103,7 @@
         <item quantity="other">%1$d أسبوع</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="zero">%1$d شهور</item>
+        <item quantity="zero">%1$d من الشهور</item>
         <item quantity="one">شهر</item>
         <item quantity="two">شهران</item>
         <item quantity="few">%1$d شهور</item>
@@ -147,16 +144,16 @@
     <string name="audio_normalization">تسوية الصوت</string>
     <string name="auto_skip_next_on_error">انتقل تلقائيًا إلى الأغنية التالية عند حدوث خطأ</string>
     <string name="auto_skip_next_on_error_desc">أضمن تجربة التشغيل المستمر الخاصة بك</string>
-    <string name="stop_music_on_task_clear">إيقاف الموسيقى عند إيقاف تطبيقات الخلفية</string>
+    <string name="stop_music_on_task_clear">إيقاف الموسيقى عند إيقاف التطبيق من الخلفية</string>
     <string name="storage">مساحة التخزين</string>
     <string name="image_cache">ذاكرة تخزين الصور المؤقتة</string>
     <string name="song_cache">ذاكرة تخزين الأغاني المؤقتة</string>
     <string name="unlimited">غير محدود</string>
     <string name="clear_all_downloads">مسح كل التنزيلات</string>
-    <string name="max_image_cache_size">أقصى مساحة لذاكرة تخزين الصور المؤقتة</string>
-    <string name="clear_image_cache">مسح ذاكرة تخزين الصور المؤقتة</string>
-    <string name="max_song_cache_size">أقصى مساحة لذاكرة تخزين الأغاني المؤقتة</string>
-    <string name="clear_song_cache">مسح ذاكرة تخزين الأغاني المؤقتة</string>
+    <string name="max_image_cache_size">الحد الأقصى لحجم التخزين المؤقت للصور</string>
+    <string name="clear_image_cache">حذف ذاكرة تخزين الصور المؤقتة</string>
+    <string name="max_song_cache_size">الحد الأقصى لحجم التخزين المؤقت للاغاني</string>
+    <string name="clear_song_cache">حذف ذاكرة تخزين الأغاني المؤقتة</string>
     <string name="size_used">%1$s تم تخزينه</string>
     <string name="pause_listen_history">اوقف تأريخ الاستماع مؤقتًا</string>
     <string name="search_history">سجل البحث</string>
@@ -199,4 +196,75 @@
     <string name="remove_from_playlist">امسح من قائمة الأغاني</string>
     <string name="radio">راديو</string>
     <string name="imported_playlist">قائمة أغاني مستوردة</string>
+    <string name="offline_mode">وضع عدم الاتصال</string>
+    <string name="similar_artists">فنانين مشابهين</string>
+    <string name="home_footer_greeting">فريق ميتروليست يرحب بكم :٤</string>
+    <string name="jump_back_in">القفز إلى الخلف</string>
+    <string name="made_for_you">صنع لأجلك</string>
+    <string name="new_releases">إصدارات جديدة</string>
+    <string name="most_viewed_videos">المقاطع الموسيقية الأكثر إستماعا</string>
+    <string name="search_library">ابحث في مكتبتك</string>
+    <string name="try_again">حاول مرة أخرى</string>
+    <string name="download_resume_all">أكمل الكل</string>
+    <string name="download_cancel_all">إلغاء الكل</string>
+    <string name="view_song_info">إظهار معلومات الأغنية</string>
+    <string name="loudness_value">%1$s dB</string>
+    <string name="select_songs">حدد الأغاني</string>
+    <string name="could_not_create_playlist">تعذر إنشاء قائمة التشغيل: %1$s</string>
+    <string name="your_youtube_library">مكتبة يوتيوب ميوزك الخاصة بك</string>
+    <string name="podcasts_for_you">بودكاست لك</string>
+    <string name="recap">حصاد</string>
+    <string name="home_unavailable">الصفحة الرئيسية غير متوفرة</string>
+    <string name="mix">خليط</string>
+    <string name="pause">إيقاف</string>
+    <string name="download_notification_title">جاري تحميل الأغاني</string>
+    <string name="download_notification_paused">تم ايقاف التنزيل</string>
+    <string name="downloads_completed">أكتمل التنزيل</string>
+    <string name="downloads_finished">انتهى التنزيل</string>
+    <string name="completed_downloads">التنزيلات المكتملة</string>
+    <string name="download_completion_summary">تم تنزيل %1$d، فشل %2$d</string>
+    <string name="download_pause_all">إيقاف الكل</string>
+    <string name="sleep_timer_minutes">%1$d من الدقائق</string>
+    <string name="sleep_timer_end_current_song">نهايه الأغنية الحالية</string>
+    <string name="sleep_timer_fade_out">تخفيت الصوت تدريجياً</string>
+    <string name="sleep_timer_fade_out_enabled">سيتم تخفيت الصوت في الدقيقة الأخيرة</string>
+    <string name="sleep_timer_remaining">تبقى: %1$s</string>
+    <string name="sleep_timer_start">بدء</string>
+    <string name="sleep_timer_cancel">إلغاء مؤقِت النوم</string>
+    <string name="up_next">القادم</string>
+    <string name="queue_loading">جاري تحميل قائمة التشغيل…</string>
+    <string name="calculating">جاري الحساب…</string>
+    <string name="suggested_tracks">ترشيحات</string>
+    <string name="playback_notification_channel_name">التشغيل</string>
+    <string name="theme_mode">نوع المظهر</string>
+    <string name="lyrics_provided_by">تم توفير الكلمات بواسطة %1$s</string>
+    <string name="lyrics_written_by">الكاتب: %1$s</string>
+    <string name="lyrics_auto_scroll_btn">تحريك تلقائي</string>
+    <string name="action_not_now">ليس الآن</string>
+    <string name="youtube_session_expired_title">ربما تم تسجيل خروجك</string>
+    <string name="youtube_session_expired_message">سجل دخول مجددا لاستعادة مزايا حساب يوتيوب. يمكنك الاستمرار في استخدام المحتوى الذي تم تنزيله أو حفظه مؤقتاً دون اتصال.</string>
+    <string name="auto_load_more_desc">إضافة أغاني مشابهة تلقائياً إلى قوائم الراديو والمزيج عند اقترابها من النهاية</string>
+    <string name="music_video_quality" tools:ignore="MissingTranslation">جودة الفيديوهات الموسيقية</string>
+    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">الجودة الافتراضية للفيديوهات الموسيقية</string>
+    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">ذكي</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">تلقائي (موصى به)</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_resolution" tools:ignore="MissingTranslation">جودة الفيديو</string>
+    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">تغير الجودة للفيديو الموسيقي الحالي</string>
+    <string name="music_video_resolution_current" tools:ignore="MissingTranslation">يعرض الآن</string>
+    <string name="music_video_cache" tools:ignore="MissingTranslation">التخزين المؤقت للفيديوهات الموسيقية</string>
+    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">مسح التخزين المؤقت للفيديوهات الموسيقية</string>
+    <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">حذف إعدادات الجودة المؤقتة للفيديوهات</string>
+    <string name="clear_all_downloads_dialog">هل أنت متأكد من رغبتك في إزالة جميع الملفات الموسيقية التي تم تنزيلها؟</string>
+    <string name="song_cache_location">مسار ذاكرة التخزين المؤقت للأغاني</string>
+    <string name="song_cache_location_internal">الذاكرة الداخلية للبرنامج</string>
+    <string name="song_cache_location_internal_desc">مخفي في ذاكره البرنامج</string>
+    <string name="song_cache_location_shared_media">مجلد ملفات مشترك</string>
+    <string name="song_cache_location_shared_media_desc">يظهر داخل ملف Android/media لتطبيقات إدارة الملفات وفحص الوسائط</string>
+    <string name="song_cache_directory">مسار التخزين المؤقت للأغاني</string>
+    <string name="storage_in_total">الإجمالي %1$s</string>
+    <string name="downloads">التنزيلات</string>
+    <string name="youtube_playlists">قوائم تشغيل يوتيوب</string>
+    <string name="podcasts">بودكاست</string>
+    <string name="download_location">مسار التنزيل</string>
 </resources>
