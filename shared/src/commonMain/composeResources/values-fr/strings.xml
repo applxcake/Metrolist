@@ -43,7 +43,7 @@
     <string name="view_album">Voir l\\'album</string>
     <string name="refetch">Récupérer</string>
     <string name="share">Partager</string>
-    <string name="delete">Effacer</string>
+    <string name="delete">Supprimer</string>
     <string name="remove_from_queue">Retirer de la file d\\'attente</string>
     <string name="search_online">Rechercher en ligne</string>
     <string name="sort_by_create_date">Date d\\'ajout</string>
@@ -149,4 +149,77 @@
     <string name="removed_from_library">Supprimé de la bibliothèque</string>
     <string name="similar_artists">Artistes similaires</string>
     <string name="offline_mode">Mode hors-ligne</string>
+    <string name="home_footer_greeting">coucou, l'équipe metrolist :3</string>
+    <string name="jump_back_in">Replonger dans vos écoutes</string>
+    <string name="made_for_you">Pour vous</string>
+    <string name="your_youtube_library">Votre bibliothèque YouTube Music</string>
+    <string name="new_releases">Nouveautés</string>
+    <string name="podcasts_for_you">Podcasts pour vous</string>
+    <string name="recap">Récap</string>
+    <string name="home_unavailable">Accueil inaccessible</string>
+    <string name="most_viewed_videos">Clips les plus vus</string>
+    <string name="search_library">Rechercher dans votre bibliothèque</string>
+    <string name="try_again">Réessayez</string>
+    <string name="mix">Mix</string>
+    <string name="pause">Pause</string>
+    <string name="download_notification_title">Téléchargement des titres</string>
+    <string name="download_notification_paused">Téléchargements en pause</string>
+    <string name="downloads_completed">Téléchargements terminés</string>
+    <string name="downloads_finished">Téléchargements terminés</string>
+    <string name="completed_downloads">Téléchargements terminés</string>
+    <string name="download_completion_summary">%1$d téléchargés, %2$d échoués</string>
+    <plurals name="download_notification_progress">
+        <item quantity="one">%1$d sur %2$d titre(s) téléchargé(s), %3$d échoué(s)</item>
+        <item quantity="many">%1$d sur %2$d titre(s) téléchargé(s), %3$d échoué(s)</item>
+        <item quantity="other">%1$d sur %2$d titre(s) téléchargé(s), %3$d échoué(s)</item>
+    </plurals>
+    <string name="download_pause_all">Tout mettre en pause</string>
+    <string name="download_resume_all">Tout reprendre</string>
+    <string name="download_cancel_all">Tout annuler</string>
+    <string name="view_song_info">Afficher les infos du titre</string>
+    <string name="loudness_value">%1$s dB</string>
+    <string name="select_songs">Sélectionner des titres</string>
+    <string name="could_not_create_playlist">Impossible de créer la playlist : %1$s</string>
+    <plurals name="n_artist">
+        <item quantity="one">%1$d artiste</item>
+        <item quantity="many">%1$d artistes</item>
+        <item quantity="other">%1$d artistes</item>
+    </plurals>
+    <plurals name="n_album">
+        <item quantity="one">%1$d album</item>
+        <item quantity="many">%1$d albums</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="one">%1$d semaine</item>
+        <item quantity="many">%1$d semaines</item>
+        <item quantity="other">%1$d semaines</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="one">%1$d mois</item>
+        <item quantity="many">%1$d mois</item>
+        <item quantity="other">%1$d mois</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="one">%1$d an</item>
+        <item quantity="many">%1$d ans</item>
+        <item quantity="other">%1$d ans</item>
+    </plurals>
+    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_end_current_song">Fin du titre en cours</string>
+    <string name="sleep_timer_fade_out">Fondu de fin</string>
+    <string name="sleep_timer_fade_out_enabled">Baisse progressive du volume pendant la dernière minute.</string>
+    <string name="sleep_timer_remaining">Temps restant : %1$s</string>
+    <string name="sleep_timer_start">Démarrer</string>
+    <string name="sleep_timer_cancel">Annuler la minuterie</string>
+    <string name="up_next">À suivre</string>
+    <string name="queue_loading">Chargement de la liste d'attente…</string>
+    <string name="calculating">Calcul en cours…</string>
+    <plurals name="queue_track_count_duration">
+        <item quantity="one">%1$d piste · %2$s</item>
+        <item quantity="many">%1$d pistes · %2$s</item>
+        <item quantity="other">%1$d pistes · %2$s</item>
+    </plurals>
+    <string name="suggested_tracks">Suggestions</string>
+    <string name="playback_notification_channel_name">Lecture</string>
 </resources>
