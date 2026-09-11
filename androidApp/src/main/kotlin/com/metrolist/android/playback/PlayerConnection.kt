@@ -13,6 +13,7 @@ import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -318,7 +319,7 @@ class PlayerConnection(
         if (index !in currentQueue.indices || index == currentIndex) return
         val targetIndex = if (index < currentIndex) currentIndex else (currentIndex + 1).coerceAtMost(currentQueue.size - 1)
         val song = currentQueue.getOrNull(index) ?: return
-        val isSuggested = song.queueSourceTitle.isRecommendationGeneratedQueueSource() && index > currentIndex
+        val isSuggested = song.queueSourceTitle.isRecommendedQueueSource() && index > currentIndex
         val updatedSong = if (isSuggested) song.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY) else null
         if (index == targetIndex && updatedSong == null) return
         moveQueueItem(index, targetIndex, updatedSong)
@@ -484,12 +485,12 @@ class PlayerConnection(
         val currentIndex = currentQueueIndex() ?: return
         val currentQueue = _queueSongs.value
         val song = currentQueue.getOrNull(index) ?: return
-        val isSuggested = song.queueSourceTitle.isRecommendationGeneratedQueueSource() && index > currentIndex
+        val isSuggested = song.queueSourceTitle.isRecommendedQueueSource() && index > currentIndex
         if (isSuggested) {
             val firstSuggestedIndex =
                 currentQueue.indices.firstOrNull {
                     it > currentIndex &&
-                        currentQueue[it].queueSourceTitle.isRecommendationGeneratedQueueSource()
+                        currentQueue[it].queueSourceTitle.isRecommendedQueueSource()
                 }
                     ?: currentQueue.size
             val updatedSong = song.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY)
@@ -511,7 +512,7 @@ class PlayerConnection(
             currentQueue.indices.firstOrNull { index ->
                 index > currentIndex &&
                     currentQueue[index].id == song.id &&
-                    currentQueue[index].queueSourceTitle.isRecommendationGeneratedQueueSource()
+                    currentQueue[index].queueSourceTitle.isRecommendedQueueSource()
             }
         if (existingIndex != null) {
             if (playNext) {
@@ -530,21 +531,14 @@ class PlayerConnection(
         musicService?.player?.addToQueue(preparedSong, playNext)
     }
 
-    fun removeQueueItems(indices: Set<Int>): List<RemovedQueueItem> {
-        if (AndroidListenTogetherManager.isGuestPlaybackLocked) return emptyList()
-        val list = mutableListOf<RemovedQueueItem>()
-        indices.forEach { index ->
-            _queueSongs.value.getOrNull(index)?.let { song ->
-                list.add(RemovedQueueItem(index, song))
-                musicService?.player?.removeQueueItem(index)
-            }
-        }
-        return list
+    fun removeQueueItems(indices: Set<Int>): QueueRemoval? {
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked) return null
+        return musicService?.player?.removeQueueItems(indices)
     }
 
-    fun restoreQueueItems(items: List<RemovedQueueItem>) {
+    fun restoreQueueItems(removal: QueueRemoval) {
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
-        items.forEach { musicService?.player?.addToQueue(it.song, false) }
+        musicService?.player?.restoreQueueItems(removal)
     }
 
     fun moveQueueItem(

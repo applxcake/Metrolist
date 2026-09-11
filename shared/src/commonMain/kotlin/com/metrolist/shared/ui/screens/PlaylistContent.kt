@@ -85,6 +85,7 @@ fun PlaylistContent(
     selectionControls: @Composable (() -> Unit)? = null,
     emptyContent: @Composable (() -> Unit)? = null,
     reorderMode: Boolean = false,
+    searchEnabled: Boolean = true,
     trackContainer: @Composable (SongItem, Boolean, @Composable () -> Unit) -> Unit = { _, _, content -> content() },
     trackTrailingContent: (@Composable (SongItem, Int) -> Unit)? = null,
     onReorder: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
@@ -203,7 +204,7 @@ fun PlaylistContent(
                             onToggleSearch = toggleSearch,
                             searchQuery = effectiveQuery,
                             onSearchQueryChange = updateQuery,
-                            isSearchAvailable = !reorderMode,
+                            isSearchAvailable = searchEnabled && !reorderMode,
                             onMoreOptions = onMoreOptions,
                         )
                     }
@@ -360,7 +361,7 @@ fun PlaylistContent(
                                 onToggleSearch = toggleSearch,
                                 searchQuery = effectiveQuery,
                                 onSearchQueryChange = updateQuery,
-                                isSearchAvailable = !reorderMode,
+                                isSearchAvailable = searchEnabled && !reorderMode,
                                 onMoreOptions = onMoreOptions,
                             )
                         }
@@ -605,6 +606,7 @@ private fun LazyItemScope.PlaylistSuggestionItemRow(
                 onClick = { onTrackClick(song, offset + index) },
                 onShowMenu = { onTrackMenuClick(song) },
                 onArtistClick = onArtistClick,
+                showThumbnail = true,
             )
         }
     }

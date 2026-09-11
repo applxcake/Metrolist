@@ -120,4 +120,14 @@ class ContentFiltersTest {
         assertEquals(listOf(cleanSong, artistVideo, musicVideo, explicitAlbum), items.filterPodcasts(hidePodcasts = true))
         assertEquals(items, items.filterPodcasts(hidePodcasts = false))
     }
+
+    @Test
+    fun podcastChipFilterUsesBrowseIdentityInsteadOfLocalizedTitle() {
+        val podcastChip = Chip("Localized podcast title", browseId = "FEmusic_podcasts")
+        val moodChip = Chip("Localized mood title", browseId = "FEmusic_home", params = "mood")
+        val chips = listOf(podcastChip, moodChip)
+
+        assertEquals(listOf(moodChip), chips.filterPodcastChips(hidePodcasts = true))
+        assertEquals(chips, chips.filterPodcastChips(hidePodcasts = false))
+    }
 }

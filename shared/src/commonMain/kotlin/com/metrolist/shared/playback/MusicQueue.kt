@@ -15,8 +15,13 @@ class MusicQueue {
     val currentIndex: StateFlow<Int> = _currentIndex.asStateFlow()
 
     private var originalItems = emptyList<SongItem>()
-    var isShuffled = false
-        private set
+    private val _shuffleEnabled = MutableStateFlow(false)
+    val shuffleEnabled: StateFlow<Boolean> = _shuffleEnabled.asStateFlow()
+    var isShuffled: Boolean
+        get() = _shuffleEnabled.value
+        private set(value) {
+            _shuffleEnabled.value = value
+        }
 
     fun snapshot(): MusicQueueSnapshot =
         MusicQueueSnapshot(
@@ -319,7 +324,7 @@ class MusicQueue {
                 else -> previousCurrentIndex - validIndices.count { it < previousCurrentIndex }
             }
         originalItems = if (isShuffled) updatedOriginalItems else _items.value
-        return QueueRemoval(removed, removedOriginalItems, previousCurrentIndex, _currentIndex.value)
+        return QueueRemoval(removed, removedOriginalItems, previousCurrentIndex, _currentIndex.value, isShuffled)
     }
 
     fun removeQueueItem(index: Int) {
@@ -327,17 +332,19 @@ class MusicQueue {
     }
 
     fun restore(removal: QueueRemoval) {
+        val sameShuffleMode = isShuffled == removal.wasShuffled
         val restored = _items.value.toMutableList()
         val currentIndexBeforeRestore = _currentIndex.value
         var shiftedCurrentIndex = currentIndexBeforeRestore
-        removal.items.sortedBy { it.index }.forEach { entry ->
+        val displayedItems = if (!isShuffled && !sameShuffleMode) removal.originalItems else removal.items
+        displayedItems.sortedBy { it.index }.forEach { entry ->
             val insertionIndex = entry.index.coerceIn(0, restored.size)
             restored.add(insertionIndex, entry.song)
             if (insertionIndex <= shiftedCurrentIndex) shiftedCurrentIndex++
         }
         _items.value = restored
         _currentIndex.value =
-            if (currentIndexBeforeRestore == removal.currentIndexAfterRemoval) {
+            if (sameShuffleMode && currentIndexBeforeRestore == removal.currentIndexAfterRemoval) {
                 removal.previousCurrentIndex
             } else {
                 shiftedCurrentIndex
@@ -438,4 +445,5 @@ data class QueueRemoval(
     val originalItems: List<IndexedQueueItem>,
     val previousCurrentIndex: Int,
     val currentIndexAfterRemoval: Int,
+    val wasShuffled: Boolean,
 )

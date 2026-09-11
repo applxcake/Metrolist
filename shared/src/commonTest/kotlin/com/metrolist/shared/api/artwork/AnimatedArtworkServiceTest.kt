@@ -19,6 +19,12 @@ import kotlin.time.Clock
 
 class AnimatedArtworkServiceTest {
     @Test
+    fun albumContainmentRequiresMeaningfulNames() {
+        assertEquals(false, meaningfullyContainsAlbumName("x", "xperiment"))
+        assertEquals(true, meaningfullyContainsAlbumName("mercury", "mercury acts 1 and 2"))
+    }
+
+    @Test
     fun propagatesRequestCancellation(): Unit =
         runBlocking {
             withFreshSettings {
@@ -108,6 +114,26 @@ class AnimatedArtworkServiceTest {
                     val result = service.fetchAnimatedCover("Sharks", "Imagine Dragons", "Mercury - Acts 1 & 2")
                     assertEquals(ALBUM_MP4, result?.url)
                     assertTrue(ampRequests.any { it.endsWith("/albums/$ALBUM_ID") })
+                } finally {
+                    service.dispose()
+                    client.close()
+                }
+            }
+        }
+
+    @Test
+    fun shortAlbumNameDoesNotPartiallyMatchAnotherRelease(): Unit =
+        runBlocking {
+            withFreshSettings {
+                val ampRequests = mutableListOf<String>()
+                val shortAlbumTrack =
+                    """{"trackName":"Xperiment","artistName":"Ken Carson","collectionId":1234,"collectionName":"X","kind":"song","trackId":99}"""
+                val client = buildClient(songSearch(shortAlbumTrack), mapOf(1234L to ALBUM_MP4), ampRequests)
+                val service = AnimatedArtworkService(client)
+
+                try {
+                    assertNull(service.fetchAnimatedCover("Xperiment", "Ken Carson", "Xperiment"))
+                    assertTrue(ampRequests.isEmpty())
                 } finally {
                     service.dispose()
                     client.close()
@@ -444,6 +470,24 @@ class AnimatedArtworkServiceTest {
                     val second = service.fetchAnimatedCover("T2", "A", "B|X")
                     assertEquals(PIPE_ALBUM_MP4, second?.url)
                     assertTrue(ampRequests.any { it.endsWith("/albums/$PIPE_ALBUM_ID") })
+                } finally {
+                    service.dispose()
+                    client.close()
+                }
+            }
+        }
+
+    @Test
+    fun plainTitleDoesNotResolveToSelfTitledSingleWhenAlbumDiffers(): Unit =
+        runBlocking {
+            withFreshSettings {
+                val ampRequests = mutableListOf<String>()
+                val client = buildClient(songSearch(mercurySingleTrack), mapOf(MERCURY_SINGLE_ID to MERCURY_SINGLE_MP4), ampRequests)
+                val service = AnimatedArtworkService(client)
+
+                try {
+                    assertNull(service.fetchAnimatedCover("Mercury", "Imagine Dragons", "Mercury - Acts 1 & 2"))
+                    assertTrue(ampRequests.isEmpty())
                 } finally {
                     service.dispose()
                     client.close()

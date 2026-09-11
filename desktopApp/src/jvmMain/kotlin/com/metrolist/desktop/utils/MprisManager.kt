@@ -7,6 +7,7 @@
 
 package com.metrolist.desktop.utils
 
+import androidx.compose.runtime.snapshotFlow
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
@@ -152,7 +153,11 @@ object MprisManager {
         }
 
         scope.launch {
-            PlayerState.player.currentSong.collectLatest { song ->
+            combine(
+                snapshotFlow { PlayerState.currentTrack },
+                PlayerState.player.duration,
+                ::songWithPlaybackDuration,
+            ).collectLatest { song ->
                 mediaPlayer?.updateMetadata(song)
                 val meta = mediaPlayer?.getMetadata()
                 if (!meta.isNullOrEmpty()) {
@@ -167,6 +172,14 @@ object MprisManager {
             }
         }
     }
+
+    internal fun songWithPlaybackDuration(
+        song: SongItem?,
+        durationMs: Long,
+    ): SongItem? =
+        song?.let {
+            if (it.duration == null && durationMs > 0L) it.copy(duration = durationMs / 1000L) else it
+        }
 
     internal fun mprisTrackPath(songId: String): DBusPath =
         DBusPath(
@@ -237,8 +250,9 @@ object MprisManager {
         ) : DBusSignal(path, Position)
     }
 
-    class MprisMediaPlayer :
-        IMprisMediaPlayer2,
+    class MprisMediaPlayer(
+        private val canUseTransportControls: () -> Boolean = { !PlayerState.isListenTogetherGuest() },
+    ) : IMprisMediaPlayer2,
         IMprisPlayer,
         Properties {
         @Volatile
@@ -347,23 +361,23 @@ object MprisManager {
                             }
 
                             "CanGoNext" -> {
-                                !PlayerState.isListenTogetherGuest()
+                                canUseTransportControls()
                             }
 
                             "CanGoPrevious" -> {
-                                !PlayerState.isListenTogetherGuest()
+                                canUseTransportControls()
                             }
 
                             "CanPlay" -> {
-                                !PlayerState.isListenTogetherGuest()
+                                canUseTransportControls()
                             }
 
                             "CanPause" -> {
-                                !PlayerState.isListenTogetherGuest()
+                                canUseTransportControls()
                             }
 
                             "CanSeek" -> {
-                                !PlayerState.isListenTogetherGuest()
+                                canUseTransportControls()
                             }
 
                             "CanControl" -> {
@@ -442,11 +456,11 @@ object MprisManager {
                     props["Position"] = Variant(position, "x")
                     props["MinimumRate"] = Variant(1.0, "d")
                     props["MaximumRate"] = Variant(1.0, "d")
-                    props["CanGoNext"] = Variant(!PlayerState.isListenTogetherGuest(), "b")
-                    props["CanGoPrevious"] = Variant(!PlayerState.isListenTogetherGuest(), "b")
-                    props["CanPlay"] = Variant(!PlayerState.isListenTogetherGuest(), "b")
-                    props["CanPause"] = Variant(!PlayerState.isListenTogetherGuest(), "b")
-                    props["CanSeek"] = Variant(!PlayerState.isListenTogetherGuest(), "b")
+                    props["CanGoNext"] = Variant(canUseTransportControls(), "b")
+                    props["CanGoPrevious"] = Variant(canUseTransportControls(), "b")
+                    props["CanPlay"] = Variant(canUseTransportControls(), "b")
+                    props["CanPause"] = Variant(canUseTransportControls(), "b")
+                    props["CanSeek"] = Variant(canUseTransportControls(), "b")
                     props["CanControl"] = Variant(true, "b")
                 }
             }

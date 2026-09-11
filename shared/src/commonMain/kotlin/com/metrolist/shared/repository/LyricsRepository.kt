@@ -22,6 +22,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.getSystemLanguage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -31,7 +32,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -46,6 +47,15 @@ import com.metrolist.shared.model.LyricsWithProvider as LyricsWithProviderModel
 const val LOCAL_LYRICS_PROVIDER = "METROLIST_LOCAL"
 
 fun isLocalLyricsProvider(provider: String?): Boolean = provider == LOCAL_LYRICS_PROVIDER || provider == "Local"
+
+internal fun translationSourceLine(entry: LyricsEntry): String {
+    val words = entry.words ?: return entry.text
+    val sourceWords = if (entry.isBackground) words else words.filterNot { it.isBackground }
+    return sourceWords
+        .joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }
+        .trim()
+        .ifBlank { entry.text }
+}
 
 /**
  * Centralized repository for fetching and caching lyrics.
@@ -94,19 +104,13 @@ class LyricsRepository(
         preferredProviders: List<LyricsProvider> = LyricsProvider.userConfigurable + LyricsProvider.afterUserLyricsFallbacks,
         skipCache: Boolean = false,
     ): LyricsWithProviderModel? {
-        val cachedResult =
-            if (skipCache) {
-                null
-            } else {
-                databaseDao
-                    ?.lyrics(videoId)
-                    ?.firstOrNull()
-                    ?.takeIf { entity ->
-                        entity.lyrics.isNotBlank() &&
-                            LyricsUtils.parseLyrics(entity.lyrics).any { it.text.isNotBlank() }
-                    }?.let { entity -> LyricsWithProviderModel(entity.lyrics, entity.provider) }
-            }
-        if (cachedResult != null) return cachedResult
+        val cachedEntity = if (skipCache) null else databaseDao?.lyrics(videoId)?.firstOrNull()
+        if (cachedEntity?.provider == LyricsEntity.LYRICS_NOT_FOUND) return null
+        cachedEntity
+            ?.takeIf { entity ->
+                entity.lyrics.isNotBlank() &&
+                    LyricsUtils.parseLyrics(entity.lyrics).any { it.text.isNotBlank() }
+            }?.let { entity -> return LyricsWithProviderModel(entity.lyrics, entity.provider) }
 
         val upstream =
             preferredProviders
@@ -115,17 +119,19 @@ class LyricsRepository(
                 .distinct()
                 .toList()
 
-        val unavailable = lyricsAvailabilityClient?.unavailableProviders(videoId, upstream).orEmpty()
+        val unavailable = if (skipCache) emptySet() else lyricsAvailabilityClient?.unavailableProviders(videoId, upstream).orEmpty()
         val reports = linkedMapOf<LyricsProvider, Boolean>()
         var finalResult: LyricsWithProviderModel? = null
+        var hadProviderFailure = false
         for (provider in upstream.filterNot { it in unavailable }) {
+            val fetch = fetchProviderLyrics(videoId, title, artist, duration, album, provider)
+            hadProviderFailure = hadProviderFailure || fetch.failed
             val result =
-                fetchProviderLyrics(videoId, title, artist, duration, album, provider)
-                    ?.takeIf { candidate ->
-                        candidate.lyrics.isNotBlank() &&
-                            LyricsUtils.parseLyrics(candidate.lyrics).any { it.text.isNotBlank() }
-                    }
-            reports[provider] = result != null
+                fetch.lyrics?.takeIf { candidate ->
+                    candidate.lyrics.isNotBlank() &&
+                        LyricsUtils.parseLyrics(candidate.lyrics).any { it.text.isNotBlank() }
+                }
+            if (!fetch.failed) reports[provider] = result != null
             if (result != null) {
                 finalResult = result
                 break
@@ -133,15 +139,14 @@ class LyricsRepository(
         }
         lyricsAvailabilityClient?.report(videoId, reports)
 
-        // 3. Save to database if found
-        if (finalResult != null && databaseDao != null) {
+        if (databaseDao != null && (finalResult != null || !hadProviderFailure)) {
             currentCoroutineContext().ensureActive()
             val offsetMs = savedLyricsOffset(videoId)
             databaseDao.upsert(
                 LyricsEntity(
                     id = videoId,
-                    lyrics = finalResult.lyrics,
-                    provider = finalResult.provider,
+                    lyrics = finalResult?.lyrics.orEmpty(),
+                    provider = finalResult?.provider ?: LyricsEntity.LYRICS_NOT_FOUND,
                     offsetMs = offsetMs,
                 ),
             )
@@ -163,10 +168,11 @@ class LyricsRepository(
             val unavailable = lyricsAvailabilityClient?.unavailableProviders(videoId, providers).orEmpty()
             val reports = linkedMapOf<LyricsProvider, Boolean>()
             for (provider in providers.filterNot { it in unavailable }) {
-                val result = fetchProviderLyrics(videoId, title, artist, duration, album, provider)
+                val fetch = fetchProviderLyrics(videoId, title, artist, duration, album, provider)
+                val result = fetch.lyrics
                 val parsed = result?.lyrics?.let(LyricsUtils::parseLyrics).orEmpty()
                 if (result == null || parsed.none { it.text.isNotBlank() }) {
-                    reports[provider] = false
+                    if (!fetch.failed) reports[provider] = false
                     continue
                 }
                 reports[provider] = true
@@ -207,16 +213,26 @@ class LyricsRepository(
         duration: Long?,
         album: String?,
         provider: LyricsProvider,
-    ): LyricsWithProviderModel? =
-        withTimeoutOrNull(PROVIDER_TIMEOUT_MS) {
-            try {
-                lyricsClient.getLyrics(title, artist, duration, album, videoId, provider)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                null
-            }
+    ): ProviderLyricsFetch =
+        try {
+            ProviderLyricsFetch(
+                lyrics =
+                    withTimeout(PROVIDER_TIMEOUT_MS) {
+                        lyricsClient.getLyrics(title, artist, duration, album, videoId, provider)
+                    },
+            )
+        } catch (_: TimeoutCancellationException) {
+            ProviderLyricsFetch(failed = true)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            ProviderLyricsFetch(failed = true)
         }
+
+    private data class ProviderLyricsFetch(
+        val lyrics: LyricsWithProviderModel? = null,
+        val failed: Boolean = false,
+    )
 
     suspend fun selectProviderResult(
         videoId: String,
@@ -381,14 +397,7 @@ class LyricsRepository(
         if (nonEmpty.isEmpty()) return entries
 
         var enriched = entries
-        val sourceLines =
-            nonEmpty.map { (_, entry) ->
-                entry.words
-                    ?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }
-                    ?.trim()
-                    ?.ifBlank { entry.text }
-                    ?: entry.text
-            }
+        val sourceLines = nonEmpty.map { (_, entry) -> translationSourceLine(entry) }
         val targetLanguage = resolveTargetLanguage(Settings.shared.lyricsAiTargetLanguage)
         val translationStyle = Settings.shared.lyricsAiTranslationMode
         val sourceHash = sourceLines.joinToString("\n").hashCode().toString()

@@ -40,6 +40,7 @@ object ArtistState {
     private var artistLoadJob: Job? = null
     private var artistPhotosLoadJob: Job? = null
     private var artistArtworkLoadJob: Job? = null
+    private var artistSubscriptionJob: Job? = null
     private var artistArtworkRequestKey: String? = null
 
     // Custom banner storage — backed by Settings so it survives restarts
@@ -159,7 +160,7 @@ object ArtistState {
             isAppleMusicImageLookupComplete = false
             artistArtworkRequestKey = null
         }
-        artistIsSubscribed = false
+        if (artistChanged) artistIsSubscribed = false
         artistPhotos = emptyList()
         artistGenres = emptyList()
         artistLastFmListeners = null
@@ -175,6 +176,7 @@ object ArtistState {
         artistLoadJob?.cancel()
         artistPhotosLoadJob?.cancel()
         artistArtworkLoadJob?.cancel()
+        if (artistChanged) artistSubscriptionJob?.cancel()
         artistLoadJob =
             AppState.scope.launch {
                 try {
@@ -488,12 +490,15 @@ object ArtistState {
     }
 
     fun toggleArtistSubscription() {
+        if (artistSubscriptionJob?.isActive == true) return
         val artistInfo = artistData["header"]?.firstOrNull() as? ArtistItem ?: return
         val newState = !artistIsSubscribed
-        artistIsSubscribed = newState // optimistic update
-        AppState.scope.launch {
-            GlobalYouTubeRepository.instance.subscribeChannel(artistInfo.id, newState)
-        }
+        artistIsSubscribed = newState
+        artistSubscriptionJob =
+            AppState.scope.launch {
+                val succeeded = GlobalYouTubeRepository.instance.subscribeChannel(artistInfo.id, newState)
+                if (selectedArtistId == artistInfo.id && !succeeded) artistIsSubscribed = !newState
+            }
     }
 
     fun startArtistRadio() {

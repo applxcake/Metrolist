@@ -172,6 +172,7 @@ private suspend fun updateLocalPlaylist(
             lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
         ),
     )
+    database.speedDialDao().updatePlaylistTitle(entity.id, name)
 }
 
 private suspend fun playlistMutation(block: suspend () -> Unit): Result<Unit> =

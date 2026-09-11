@@ -26,6 +26,26 @@ import java.net.URI
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
+internal class CastOperationLock {
+    private val mutex = Mutex()
+
+    @Volatile
+    var remoteStopRequested = false
+        private set
+
+    suspend fun <T> withLock(block: suspend CastOperationLock.() -> T): T = mutex.withLock { block() }
+
+    suspend fun <T> withStopMarker(block: suspend () -> T): T =
+        mutex.withLock {
+            remoteStopRequested = true
+            block()
+        }
+
+    fun markMediaActive() {
+        remoteStopRequested = false
+    }
+}
+
 class JvmCastManager(
     private val scope: CoroutineScope,
     private val mdnsDiscovery: MdnsCastDiscovery,
@@ -34,7 +54,7 @@ class JvmCastManager(
 ) {
     private val devicesById = linkedMapOf<String, CastDevice>()
     private val devicesLock = Any()
-    private val operationLock = Mutex()
+    private val operationLock = CastOperationLock()
     private val _devices = MutableStateFlow<List<CastDevice>>(emptyList())
     val devices: StateFlow<List<CastDevice>> = _devices.asStateFlow()
     private val _state = MutableStateFlow(CastState())
@@ -80,6 +100,7 @@ class JvmCastManager(
     ): Boolean =
         operationLock.withLock {
             disconnectLocked(stopRemote = true)
+            markMediaActive()
             _state.value = CastState(status = CastConnectionStatus.CONNECTING, device = device, volume = volume.coerceIn(0f, 1f))
             if (!isCastable(media)) {
                 _state.value = CastState(error = CastError.UNSUPPORTED_STREAM)
@@ -141,6 +162,7 @@ class JvmCastManager(
                                     positionMs = playback.positionMs,
                                     durationMs = playback.durationMs,
                                     volume = playback.volume,
+                                    hasEnded = acceptedCastPlaybackEnd(playback.hasEnded, operationLock.remoteStopRequested),
                                     error = null,
                                 )
                         }
@@ -152,6 +174,7 @@ class JvmCastManager(
                         isPlaying = autoplay,
                         positionMs = positionMs.coerceAtLeast(0L),
                         durationMs = media.durationMs,
+                        hasEnded = false,
                         error = null,
                     )
                 true
@@ -197,6 +220,7 @@ class JvmCastManager(
                     autoplay = autoplay,
                     volume = volume.coerceIn(0f, 1f),
                 )
+                markMediaActive()
                 val oldProxy = proxy
                 proxy = replacementProxy
                 withContext(Dispatchers.IO) { runCatching { oldProxy?.close() } }
@@ -207,6 +231,7 @@ class JvmCastManager(
                         positionMs = positionMs.coerceAtLeast(0L),
                         durationMs = media.durationMs,
                         volume = volume.coerceIn(0f, 1f),
+                        hasEnded = false,
                         error = null,
                     )
                 true
@@ -225,9 +250,20 @@ class JvmCastManager(
             }
         }
 
-    suspend fun play() = control { it.play() }
+    suspend fun play() =
+        control {
+            it.play()
+            operationLock.markMediaActive()
+        }
 
     suspend fun pause() = control { it.pause() }
+
+    suspend fun stop() {
+        operationLock.withStopMarker {
+            controlLocked { it.stop() }
+            _state.value = _state.value.copy(isPlaying = false, hasEnded = false)
+        }
+    }
 
     suspend fun seekTo(positionMs: Long) = control { it.seekTo(positionMs.coerceAtLeast(0L)) }
 
@@ -260,18 +296,21 @@ class JvmCastManager(
     }
 
     private suspend fun control(block: suspend (CastSession) -> Unit) {
-        operationLock.withLock {
-            val activeSession = session ?: return
-            try {
-                block(activeSession)
-            } catch (_: Exception) {
-                disconnectLocked(stopRemote = false)
-                _state.value = CastState(error = CastError.PLAYBACK_FAILED)
-            }
+        operationLock.withLock { controlLocked(block) }
+    }
+
+    private suspend fun controlLocked(block: suspend (CastSession) -> Unit) {
+        val activeSession = session ?: return
+        try {
+            block(activeSession)
+        } catch (_: Exception) {
+            disconnectLocked(stopRemote = false)
+            _state.value = CastState(error = CastError.PLAYBACK_FAILED)
         }
     }
 
     private suspend fun disconnectLocked(stopRemote: Boolean) {
+        operationLock.markMediaActive()
         val oldSession = session
         val oldProxy = proxy
         session = null

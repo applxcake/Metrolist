@@ -29,6 +29,11 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlin.time.Duration.Companion.milliseconds
 
+internal fun meaningfullyContainsAlbumName(
+    first: String,
+    second: String,
+): Boolean = minOf(first.length, second.length) >= 4 && (first.contains(second) || second.contains(first))
+
 /**
  * Fetches high-quality album artwork from Apple's iTunes Search API.
  *
@@ -538,10 +543,8 @@ class AppleMusicArtworkService(
         // Base name match
         if (collectionBase == targetBase) {
             score += 1000
-        } else if (collectionBase.contains(targetBase)) {
-            score += 500
-        } else if (targetBase.contains(collectionBase)) {
-            score += 400
+        } else if (meaningfullyContainsAlbumName(collectionBase, targetBase)) {
+            score += if (collectionBase.contains(targetBase)) 500 else 400
         } else {
             val collectionWords = collectionBase.split(Regex("""\s+""")).filter { it.length > 2 }.toSet()
             val targetWords = targetBase.split(Regex("""\s+""")).filter { it.length > 2 }.toSet()

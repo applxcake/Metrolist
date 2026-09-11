@@ -103,7 +103,7 @@ class DiscordGateway(
 
     @Volatile private var gatewayUrl: String = DEFAULT_GATEWAY_URL
 
-    @Volatile private var reconnectAttempts: Int = 0
+    private val reconnectBackoff = DiscordReconnectBackoff()
 
     @Volatile private var heartbeatJob: Job? = null
 
@@ -352,14 +352,7 @@ class DiscordGateway(
             }
 
             is ReconnectAction.Resume, is ReconnectAction.ReIdentify -> {
-                if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
-                    Logger.e(TAG, "Max reconnect attempts reached")
-                    _events.emit(GatewayEvent.Disconnected(4000, "max reconnect attempts", remote = false))
-                    return
-                }
-                reconnectAttempts++
-                val delay = if (code == 429) 60000L else reconnectDelayMs(reconnectAttempts)
-                delay(delay.milliseconds)
+                delay(reconnectBackoff.nextDelayMs(rateLimited = code == 429).milliseconds)
                 if (connectionGeneration.isCurrent(generation)) performReconnect(action)
             }
         }
@@ -413,16 +406,14 @@ class DiscordGateway(
             put("d", d)
         }.toString()
 
-    private fun reconnectDelayMs(attempt: Int): Long = (1000L * (1 shl (attempt - 1))).coerceAtMost(64000L)
-
     fun markReady() {
-        reconnectAttempts = 0
+        reconnectBackoff.reset()
     }
 
     fun resetForFreshIdentify() {
         _sessionId = null
         _currentSeq = 0
-        reconnectAttempts = 0
+        reconnectBackoff.reset()
         gatewayUrl = DEFAULT_GATEWAY_URL
     }
 
@@ -430,7 +421,6 @@ class DiscordGateway(
         private const val TAG = "DiscordSvc"
         private const val DEFAULT_GATEWAY_URL = "wss://gateway.discord.gg/?v=10&encoding=json"
         private const val DEFAULT_HEARTBEAT_MS = 41250L
-        private const val MAX_RECONNECT_ATTEMPTS = 7
 
         private const val OP_DISPATCH = 0
         private const val OP_HEARTBEAT = 1

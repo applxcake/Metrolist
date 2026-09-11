@@ -1,11 +1,23 @@
 package com.metrolist.shared.viewmodels
 
 import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.HomeSection
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class HomeCacheSerializationTest {
+    @Test
+    fun selectedChipCacheWinsOverTheAllContentCache() {
+        val chip = Chip(title = "Energy", params = "energy")
+        val current = HomeViewModel.HomeUiState(selectedChip = chip)
+        val all = HomeViewModel.HomeUiState()
+        val selected = current.copy(error = "selected")
+
+        assertEquals(selected, homeContentForCurrentSelection(current, all, selected))
+        assertEquals(current, homeContentForCurrentSelection(current, all, selected.copy(selectedChip = null)))
+    }
+
     @Test
     fun roundTripsAlbumTypeThroughPolymorphicHomeSection() {
         val album =

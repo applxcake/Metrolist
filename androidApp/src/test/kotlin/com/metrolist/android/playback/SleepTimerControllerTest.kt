@@ -65,6 +65,7 @@ class SleepTimerControllerTest {
         controller.onEndOfMediaItem()
 
         assertEquals(SleepTimerState(), controller.state.value)
+        assertTrue(player.paused)
         assertFalse(player.pauseAtEndOfMediaItems)
         assertEquals(1f, player.gain)
     }

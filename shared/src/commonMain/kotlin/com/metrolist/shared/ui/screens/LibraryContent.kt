@@ -432,6 +432,7 @@ private fun LibraryHeader(
                             ToggleButton(
                                 checked = isGridView == grid,
                                 onCheckedChange = { onGridViewChange(grid) },
+                                modifier = Modifier.size(48.dp),
                                 shapes =
                                     if (index ==
                                         0
@@ -498,8 +499,6 @@ private fun AutoPlaylistItem(
     val artworkRadius = if (isGridView) 12.dp else 4.dp
     val prefix = "library_auto_"
     val artworkState = sharedTransitionScope.rememberKey("${prefix}artwork_${playlist.type}")
-    val titleState = sharedTransitionScope.rememberKey("${prefix}title_${playlist.type}")
-    val subtitleState = sharedTransitionScope.rememberKey("${prefix}subtitle_${playlist.type}")
     val iconState = sharedTransitionScope.rememberKey("${prefix}icon_${playlist.type}")
 
     AnimatedContent(
@@ -507,6 +506,8 @@ private fun AutoPlaylistItem(
         transitionSpec = { (fadeIn() togetherWith fadeOut()).using(SizeTransform(clip = true, sizeAnimationSpec = { _, _ -> snap() })) },
         label = "Library auto playlist layout",
     ) { grid ->
+        val titleState = sharedTransitionScope.rememberKey("${prefix}title_${playlist.type}")
+        val subtitleState = sharedTransitionScope.rememberKey("${prefix}subtitle_${playlist.type}")
         val artworkModifier =
             sharedTransitionScope.sharedElementModifier(
                 state = artworkState,
@@ -607,14 +608,14 @@ private fun LibraryItem(
     val isArtist = item is ArtistItem
     val artworkRadius = if (isGridView) 12.dp else 4.dp
     val artworkState = sharedTransitionScope.rememberKey("library_artwork_${item.id}")
-    val titleState = sharedTransitionScope.rememberKey("library_title_${item.id}")
-    val subtitleState = sharedTransitionScope.rememberKey("library_subtitle_${item.id}")
 
     AnimatedContent(
         targetState = isGridView,
         transitionSpec = { (fadeIn() togetherWith fadeOut()).using(SizeTransform(clip = true, sizeAnimationSpec = { _, _ -> snap() })) },
         label = "Library item layout",
     ) { grid ->
+        val titleState = sharedTransitionScope.rememberKey("library_title_${item.id}")
+        val subtitleState = sharedTransitionScope.rememberKey("library_subtitle_${item.id}")
         val artworkModifier =
             sharedTransitionScope.sharedElementModifier(
                 state = artworkState,

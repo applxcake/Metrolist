@@ -130,12 +130,7 @@ fun BrowseScreen(
                 context.startActivitySafely(chooser)
             },
             onGoToAlbum = { song.album?.id?.let(onNavigateToAlbum) },
-            onGoToArtist = {
-                song.artists
-                    .firstOrNull()
-                    ?.id
-                    ?.let(onNavigateToArtist)
-            },
+            onGoToArtist = onNavigateToArtist,
         )
     }
 }

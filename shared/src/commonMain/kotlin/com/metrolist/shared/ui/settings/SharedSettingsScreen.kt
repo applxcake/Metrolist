@@ -906,17 +906,21 @@ fun rememberMetrolistSettingsRegistry(
             val appLayoutChoices =
                 listOf(
                     SettingsChoice(AppLayout.EXPRESS.name, stringResource(Res.string.settings_layout_canvas)),
-                    SettingsChoice(AppLayout.COMFORTABLE.name, stringResource(Res.string.settings_layout_studio)),
                     SettingsChoice(AppLayout.FOCUSED.name, stringResource(Res.string.settings_layout_stage)),
-                    SettingsChoice(AppLayout.DYNAMIC.name, stringResource(Res.string.settings_layout_flow)),
                 )
+            val selectedAppLayout =
+                when (settings.appLayout) {
+                    AppLayout.COMFORTABLE -> AppLayout.EXPRESS
+                    AppLayout.DYNAMIC -> AppLayout.FOCUSED
+                    else -> settings.appLayout
+                }
             group("desktopLayouts", stringResource(Res.string.settings_layouts)) {
                 choice(
                     id = "appLayout",
                     title = stringResource(Res.string.settings_app_layout),
-                    valueLabel = appLayoutChoices.first { it.id == settings.appLayout.name }.label,
+                    valueLabel = appLayoutChoices.first { it.id == selectedAppLayout.name }.label,
                     choices = appLayoutChoices,
-                    selectedChoiceId = settings.appLayout.name,
+                    selectedChoiceId = selectedAppLayout.name,
                 ) { settings.appLayout = AppLayout.valueOf(it) }
                 switch(
                     id = "floatingSearch",
@@ -1493,8 +1497,8 @@ fun rememberMetrolistSettingsRegistry(
                 valueFormatter = { "${it.roundToInt()} s" },
             ) { settings.seekDurationSeconds = it.roundToInt() }
         }
-        group("crossfade", stringResource(Res.string.crossfade)) {
-            if (host.platform == SettingsPlatform.DESKTOP) {
+        if (host.platform == SettingsPlatform.DESKTOP) {
+            group("crossfade", stringResource(Res.string.crossfade)) {
                 val playbackSpeed = host.playbackSpeedOverride ?: settings.playbackSpeed
                 slider(
                     id = "playbackSpeed",
@@ -1511,28 +1515,26 @@ fun rememberMetrolistSettingsRegistry(
                     settings.playbackSpeed = rounded
                     host.onFloatSettingChanged(SettingsChangeEffect.PLAYBACK_SPEED, rounded)
                 }
-            }
-            switch(
-                id = "crossfadeEnabled",
-                title = stringResource(Res.string.crossfade),
-                description = stringResource(Res.string.track_transition_fade_desc),
-                checked = settings.crossfadeEnabled,
-            ) {
-                settings.crossfadeEnabled = it
-                host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
-            }
-            if (settings.crossfadeEnabled) {
-                slider(
-                    id = "crossfadeDuration",
-                    title = stringResource(Res.string.crossfade_duration),
-                    valueLabel = "${settings.crossfadeDuration.roundToInt()} s",
-                    value = settings.crossfadeDuration,
-                    range = 1f..15f,
-                    steps = 13,
-                    valueFormatter = { "${it.roundToInt()} s" },
-                ) { settings.crossfadeDuration = it.roundToInt().toFloat() }
-            }
-            if (host.platform == SettingsPlatform.DESKTOP) {
+                switch(
+                    id = "crossfadeEnabled",
+                    title = stringResource(Res.string.crossfade),
+                    description = stringResource(Res.string.track_transition_fade_desc),
+                    checked = settings.crossfadeEnabled,
+                ) {
+                    settings.crossfadeEnabled = it
+                    host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
+                }
+                if (settings.crossfadeEnabled) {
+                    slider(
+                        id = "crossfadeDuration",
+                        title = stringResource(Res.string.crossfade_duration),
+                        valueLabel = "${settings.crossfadeDuration.roundToInt()} s",
+                        value = settings.crossfadeDuration,
+                        range = 1f..15f,
+                        steps = 13,
+                        valueFormatter = { "${it.roundToInt()} s" },
+                    ) { settings.crossfadeDuration = it.roundToInt().toFloat() }
+                }
                 switch(
                     id = "crossfadeGapless",
                     title = stringResource(Res.string.crossfade_gapless),
@@ -3286,6 +3288,13 @@ private fun SettingsSearchResults(
                             if (!page.custom) {
                                 page.groups.forEach { group ->
                                     group.items.forEach { item ->
+                                        if (
+                                            page.id == SettingsPageId.HIDDEN_LIBRARY_ITEMS ||
+                                            page.id == SettingsPageId.BLOCKED_SONGS ||
+                                            page.id == SettingsPageId.BLOCKED_ARTISTS
+                                        ) {
+                                            return@forEach
+                                        }
                                         val titleMatches = item.title.lowercase().contains(normalized)
                                         val descriptionMatches =
                                             item.description

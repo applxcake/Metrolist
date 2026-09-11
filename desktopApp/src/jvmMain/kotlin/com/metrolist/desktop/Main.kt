@@ -96,8 +96,6 @@ import com.metrolist.desktop.ui.components.MiniplayerWindow
 import com.metrolist.desktop.ui.components.ShortcutsOverlay
 import com.metrolist.desktop.ui.components.TokenLoginDialog
 import com.metrolist.desktop.ui.components.VideoFullscreenOverlay
-import com.metrolist.desktop.ui.layouts.ComfortableLayout
-import com.metrolist.desktop.ui.layouts.DynamicLayout
 import com.metrolist.desktop.ui.layouts.ExpressLayout
 import com.metrolist.desktop.ui.layouts.FocusedLayout
 import com.metrolist.desktop.ui.layouts.LayoutUtils
@@ -394,21 +392,13 @@ private fun WindowScope.AppContent(
                         ) {
                             key(UiState.appRefreshKey) {
                                 when (Settings.shared.appLayout) {
-                                    AppLayout.COMFORTABLE -> {
-                                        ComfortableLayout(onMaximized, toggleWindowFullscreen)
-                                    }
+                                    AppLayout.COMFORTABLE,
+                                    AppLayout.EXPRESS,
+                                    -> ExpressLayout(onMaximized, toggleWindowFullscreen)
 
-                                    AppLayout.FOCUSED -> {
-                                        FocusedLayout(onMaximized, toggleWindowFullscreen)
-                                    }
-
-                                    AppLayout.DYNAMIC -> {
-                                        DynamicLayout(onMaximized, toggleWindowFullscreen)
-                                    }
-
-                                    else -> {
-                                        ExpressLayout(onMaximized, toggleWindowFullscreen)
-                                    }
+                                    AppLayout.DYNAMIC,
+                                    AppLayout.FOCUSED,
+                                    -> FocusedLayout(onMaximized, toggleWindowFullscreen)
                                 }
                             }
                         }

@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -46,9 +47,25 @@ class QueuePlaybackRequestFlowTest {
             assertEquals(listOf(1L, 3L), received.map(QueuePlaybackRequest::requestId))
         }
 
-    private fun request(id: Long) =
-        QueuePlaybackRequest(
-            requestId = id,
-            song = SongItem("song-$id", "Song $id", null, emptyList(), null),
-        )
+    @Test
+    fun queueItemSwitchCarriesRequestedPosition() {
+        assertEquals(42_000L, request(1, positionMs = 42_000L).positionMs)
+    }
+
+    @Test
+    fun stoppedPlayerRequestsRestoredCurrentSongDespiteCachedRequest() {
+        val restored = request(1).song
+
+        assertTrue(shouldRequestQueueCurrent(currentSong = null, queueSong = restored, pendingSong = restored))
+        assertFalse(shouldRequestQueueCurrent(currentSong = restored, queueSong = restored, pendingSong = restored))
+    }
+
+    private fun request(
+        id: Long,
+        positionMs: Long = 0L,
+    ) = QueuePlaybackRequest(
+        requestId = id,
+        song = SongItem("song-$id", "Song $id", null, emptyList(), null),
+        positionMs = positionMs,
+    )
 }

@@ -1101,14 +1101,27 @@ fun StandardBottomPlayer(
                             ) {
                                 IconButton(
                                     onClick = { PlayerState.togglePlay() },
+                                    enabled = !PlayerState.isPlaybackLoading,
                                     modifier = Modifier.fillMaxSize(),
                                 ) {
-                                    Icon(
-                                        if (PlayerState.isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                                        contentDescription = stringResource(Res.string.play_pause),
-                                        tint = colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(20.dp),
-                                    )
+                                    if (PlayerState.isPlaybackLoading) {
+                                        ContainedLoadingIndicator(
+                                            modifier = Modifier.size(28.dp),
+                                            containerColor = Color.Transparent,
+                                            indicatorColor = colorScheme.onPrimaryContainer,
+                                        )
+                                    } else {
+                                        Icon(
+                                            if (PlayerState.isPlaying) {
+                                                MetrolistIcons.Rounded.Pause
+                                            } else {
+                                                MetrolistIcons.Rounded.PlayArrow
+                                            },
+                                            contentDescription = stringResource(Res.string.play_pause),
+                                            tint = colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1358,6 +1371,7 @@ fun StandardBottomPlayer(
                             if (!isListenTogetherGuest) {
                                 PlayerPrimaryControls(
                                     isPlaying = PlayerState.isPlaying,
+                                    isLoading = PlayerState.isPlaybackLoading,
                                     playText = stringResource(Res.string.play),
                                     pauseText = stringResource(Res.string.pause),
                                     onSkipPrevious = { PlayerState.skipPrevious() },

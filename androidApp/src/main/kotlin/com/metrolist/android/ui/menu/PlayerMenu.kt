@@ -104,6 +104,7 @@ fun PlayerMenu(
     onDismiss: () -> Unit,
     onNavigateToAlbum: (String) -> Unit = {},
     onNavigateToArtist: (String) -> Unit = {},
+    onNavigateToListenTogether: () -> Unit = {},
     onShowSongDetails: () -> Unit = onDismiss,
 ) {
     val uiState by playerViewModel.uiState.collectAsState()
@@ -272,10 +273,7 @@ fun PlayerMenu(
                                 MediaMenuHeaderAction(
                                     icon = if (uiState.isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
                                     contentDescription = stringResource(if (uiState.isPlaying) R.string.pause else R.string.play),
-                                    onClick = {
-                                        playerViewModel.togglePlayPause()
-                                        onDismiss()
-                                    },
+                                    onClick = playerViewModel::togglePlayPause,
                                     isPrimary = true,
                                 ),
                             ),
@@ -385,35 +383,43 @@ fun PlayerMenu(
                 item {
                     PlayerMenuActionGroup(
                         actions =
-                            listOfNotNull(
-                                firstArtistId?.let { artistId ->
-                                    PlayerMenuAction(
-                                        icon = MetrolistIcons.Outlined.Person,
-                                        title = stringResource(R.string.view_artist),
-                                        description = artistName,
-                                        onClick = {
-                                            onNavigateToArtist(artistId)
-                                            onDismiss()
-                                        },
-                                    )
-                                },
+                            buildList {
+                                currentSong?.artists?.forEach { artist ->
+                                    artist.id?.let { artistId ->
+                                        add(
+                                            PlayerMenuAction(
+                                                icon = MetrolistIcons.Outlined.Person,
+                                                title = stringResource(R.string.view_artist),
+                                                description = artist.name,
+                                                onClick = {
+                                                    onNavigateToArtist(artistId)
+                                                    onDismiss()
+                                                },
+                                            ),
+                                        )
+                                    }
+                                }
                                 currentSong?.albumId?.let { albumId ->
-                                    PlayerMenuAction(
-                                        icon = MetrolistIcons.Outlined.Album,
-                                        title = stringResource(R.string.view_album),
-                                        description = currentSong.album?.takeIf { it.isNotBlank() },
-                                        onClick = {
-                                            onNavigateToAlbum(albumId)
-                                            onDismiss()
-                                        },
+                                    add(
+                                        PlayerMenuAction(
+                                            icon = MetrolistIcons.Outlined.Album,
+                                            title = stringResource(R.string.view_album),
+                                            description = currentSong.album?.takeIf { it.isNotBlank() },
+                                            onClick = {
+                                                onNavigateToAlbum(albumId)
+                                                onDismiss()
+                                            },
+                                        ),
                                     )
-                                },
-                                PlayerMenuAction(
-                                    icon = MetrolistIcons.Outlined.Info,
-                                    title = stringResource(R.string.song_details),
-                                    onClick = onShowSongDetails,
-                                ),
-                            ),
+                                }
+                                add(
+                                    PlayerMenuAction(
+                                        icon = MetrolistIcons.Outlined.Info,
+                                        title = stringResource(R.string.song_details),
+                                        onClick = onShowSongDetails,
+                                    ),
+                                )
+                            },
                     )
                 }
 
@@ -426,7 +432,7 @@ fun PlayerMenu(
                 val videoModeAvailable =
                     !isInListenTogetherRoom &&
                         canToggle &&
-                        (isCurrentlyVideo || uiState.isVideoAvailable || Settings.shared.enableMusicVideos)
+                        (isCurrentlyVideo || Settings.shared.enableMusicVideos)
                 if (videoModeAvailable) {
                     item {
                         PlayerMenuActionGroup(
@@ -597,6 +603,7 @@ fun PlayerMenu(
                                     title = stringResource(R.string.listen_together),
                                     onClick = {
                                         onDismiss()
+                                        onNavigateToListenTogether()
                                     },
                                 ),
                             ),

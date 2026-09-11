@@ -5,6 +5,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class MprisManagerTest {
     @Test
@@ -31,13 +32,29 @@ class MprisManagerTest {
     }
 
     @Test
+    fun fillsMissingQuickPickDurationFromPlayback() {
+        val song =
+            SongItem(
+                id = "song",
+                title = "Song title",
+                thumbnail = null,
+                artists = listOf(ArtistTiny("artist", "Artist name")),
+                album = null,
+                duration = null,
+            )
+
+        assertEquals(210L, MprisManager.songWithPlaybackDuration(song, 210_999L)?.duration)
+    }
+
+    @Test
     fun reportsControlCapabilities() {
-        val player = MprisManager.MprisMediaPlayer()
+        val player = MprisManager.MprisMediaPlayer { true }
         assertEquals(true, player.Get("org.mpris.MediaPlayer2.Player", "CanControl"))
         assertEquals(true, player.Get("org.mpris.MediaPlayer2.Player", "CanGoNext"))
         assertEquals(true, player.Get("org.mpris.MediaPlayer2.Player", "CanGoPrevious"))
         assertEquals(true, player.Get("org.mpris.MediaPlayer2.Player", "CanPlay"))
         assertEquals(true, player.Get("org.mpris.MediaPlayer2.Player", "CanPause"))
         assertEquals(true, player.Get("org.mpris.MediaPlayer2.Player", "CanSeek"))
+        assertFalse(MprisManager.MprisMediaPlayer { false }.Get("org.mpris.MediaPlayer2.Player", "CanSeek"))
     }
 }

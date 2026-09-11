@@ -465,7 +465,7 @@ class AnimatedArtworkService(
         val cleanAlbum = album?.let { normalizeAlbum(it) }
         val isVariantTitle = isVariantTitle(title, cleanTitle)
         val albumIsVariant = album != null && cleanTitleText(album) != cleanAlbum
-        val useRawTitleMatching = isVariantTitle || albumIsVariant
+        val useRawTitleMatching = isVariantTitle
 
         val seen = mutableSetOf<Long>()
         val allResults = mutableListOf<Pair<AniTunesSearchResult, String>>()
@@ -517,6 +517,10 @@ class AnimatedArtworkService(
                 artistMatches.firstOrNull { (r, _) ->
                     val collectionName = r.collectionName
                     collectionName != null &&
+                        (
+                            stripReleaseSuffixes(normalizeAlbum(collectionName)) != cleanTitle ||
+                                stripReleaseSuffixes(cleanAlbum) == cleanTitle
+                        ) &&
                         albumNamesMatch(collectionName, cleanAlbum, strict = albumIsVariant)
                 }
             if (albumMatch != null) {
@@ -547,10 +551,8 @@ class AnimatedArtworkService(
             }
         val singleMatch = titleMatches.firstOrNull { (r, _) -> isSelfTitledRelease(r, selfTitledTitle) }
         val bestMatch =
-            if (singleMatch != null) {
+            if (singleMatch != null && (cleanAlbum == null || useRawTitleMatching)) {
                 singleMatch
-            } else if (cleanAlbum != null && !useRawTitleMatching) {
-                titleMatches.firstOrNull()
             } else {
                 null
             }
@@ -560,17 +562,6 @@ class AnimatedArtworkService(
                 "Resolved animated artwork via title match",
             )
             return bestMatch.first.collectionId
-        }
-
-        if (cleanAlbum != null && !useRawTitleMatching) {
-            val anyMatch = artistMatches.firstOrNull { (r, _) -> r.collectionId != null }
-            if (anyMatch != null) {
-                YtLogger.d(
-                    TAG,
-                    "Resolved animated artwork via fallback match",
-                )
-                return anyMatch.first.collectionId
-            }
         }
 
         YtLogger.d(TAG, "No animated artwork match (${artistMatches.size} candidate matches)")
@@ -726,14 +717,12 @@ class AnimatedArtworkService(
         if (strict) {
             return stripReleaseSuffixes(a) == stripReleaseSuffixes(b)
         }
-        // "Part 1", "Part 2", "Part 1.5" etc.
-        if (a.startsWith(b) || b.startsWith(a)) return true
-        // Normalize and strip release-type suffixes
+        // Normalize and strip release-type suffixes.
         val aBase = stripReleaseSuffixes(a)
         val bBase = stripReleaseSuffixes(b)
         if (aBase == bBase) return true
-        if (aBase.contains(bBase) || bBase.contains(aBase)) return true
-        return false
+        // Permit album-part variants without treating tiny names such as "X" as every title containing that letter.
+        return meaningfullyContainsAlbumName(aBase, bBase)
     }
 
     private fun isSelfTitledRelease(

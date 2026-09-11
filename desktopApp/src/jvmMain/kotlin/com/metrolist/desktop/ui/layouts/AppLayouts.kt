@@ -191,7 +191,7 @@ private fun DesktopNavigationScaffold(
         containerColor = colorScheme.background,
         itemModifier = {
             if (isNavigationRail) {
-                Modifier.fillMaxWidth().padding(start = 4.dp)
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp)
             } else {
                 Modifier
             }

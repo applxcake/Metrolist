@@ -241,6 +241,7 @@ fun PlayerCoreContent(
                 ) {
                     PlayerPrimaryControls(
                         isPlaying = isPlaying,
+                        isLoading = PlayerState.isPlaybackLoading,
                         playText = stringResource(Res.string.play),
                         pauseText = stringResource(Res.string.pause),
                         onSkipPrevious = { PlayerState.skipPrevious() },

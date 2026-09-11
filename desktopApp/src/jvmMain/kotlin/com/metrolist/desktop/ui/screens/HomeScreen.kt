@@ -66,7 +66,7 @@ fun HomeScreen() {
         showSurpriseMenu = false
     }
 
-    if (uiState.isLoading && uiState.hasNoHomeContent()) {
+    if (uiState.isContentLoading || (uiState.isLoading && uiState.hasNoHomeContent())) {
         LoadingScreen()
         return
     }

@@ -1,5 +1,9 @@
 package com.metrolist.shared.cast
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import java.net.InetAddress
 import java.net.SocketException
 import kotlin.test.Test
@@ -21,6 +25,17 @@ class CastProtocolTest {
             )
 
         assertEquals(expected, decodeCastWireMessage(encodeCastWireMessage(expected)))
+    }
+
+    @Test
+    fun googleCastLoadKeepsObservedReceiverVolume() {
+        val loaded =
+            CastSessionState(volume = 0.35f)
+                .withGoogleCastMedia(durationMs = 12_000L, positionMs = 500L, autoplay = true)
+
+        assertEquals(0.35f, loaded.volume)
+        assertEquals(12_000L, loaded.durationMs)
+        assertTrue(loaded.isPlaying)
     }
 
     @Test
@@ -69,6 +84,38 @@ class CastProtocolTest {
         assertEquals(3_723_000L, parseDlnaTime("01:02:03.500"))
         assertNull(parseDlnaTime("01:99:00"))
     }
+
+    @Test
+    fun stopMarkerIsSetAfterQueuedMediaReplacement() =
+        runBlocking {
+            val operations = CastOperationLock()
+            val replacementStarted = CompletableDeferred<Unit>()
+            val releaseReplacement = CompletableDeferred<Unit>()
+            val replacement =
+                async {
+                    operations.withLock {
+                        replacementStarted.complete(Unit)
+                        releaseReplacement.await()
+                        markMediaActive()
+                    }
+                }
+            replacementStarted.await()
+
+            val stopSent = CompletableDeferred<Unit>()
+            val stop =
+                async {
+                    operations.withStopMarker {
+                        stopSent.complete(Unit)
+                    }
+                }
+            yield()
+            assertFalse(stopSent.isCompleted)
+
+            releaseReplacement.complete(Unit)
+            replacement.await()
+            stop.await()
+            assertTrue(operations.remoteStopRequested)
+        }
 
     @Test
     fun localNetworkAddressClassification() {

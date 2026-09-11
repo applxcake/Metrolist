@@ -140,6 +140,19 @@ private fun readVarint(input: InputStream): Long {
     error("Invalid varint")
 }
 
+internal fun CastSessionState.withGoogleCastMedia(
+    durationMs: Long,
+    positionMs: Long,
+    autoplay: Boolean,
+): CastSessionState =
+    copy(
+        connected = true,
+        isPlaying = autoplay,
+        positionMs = positionMs,
+        durationMs = durationMs,
+        hasEnded = false,
+    )
+
 internal class GoogleCastSession(
     private val scope: CoroutineScope,
     private val address: InetAddress,
@@ -196,16 +209,7 @@ internal class GoogleCastSession(
             receiverSessionId = application["sessionId"]?.jsonPrimitive?.contentOrNull
             sendConnection(requireNotNull(transportId))
         }
-        setVolume(volume)
-
-        _state.value =
-            CastSessionState(
-                connected = true,
-                isPlaying = autoplay,
-                positionMs = positionMs,
-                durationMs = media.durationMs,
-                volume = volume,
-            )
+        _state.value = _state.value.withGoogleCastMedia(media.durationMs, positionMs, autoplay)
         mediaSessionId = null
         val response =
             request(MEDIA_NAMESPACE, requireNotNull(transportId), "LOAD") {
@@ -402,7 +406,8 @@ internal class GoogleCastSession(
         mediaSessionId = status["mediaSessionId"]?.jsonPrimitive?.intOrNull ?: mediaSessionId
         val current = _state.value
         val playerState = status["playerState"]?.jsonPrimitive?.contentOrNull
-        if (playerState == "IDLE" && status["idleReason"]?.jsonPrimitive?.contentOrNull == "ERROR") {
+        val idleReason = status["idleReason"]?.jsonPrimitive?.contentOrNull
+        if (playerState == "IDLE" && idleReason == "ERROR") {
             close()
             return
         }
@@ -422,6 +427,7 @@ internal class GoogleCastSession(
                         ?.times(1000.0)
                         ?.toLong() ?: current.positionMs,
                 durationMs = duration?.times(1000.0)?.toLong() ?: current.durationMs,
+                hasEnded = playerState == "IDLE" && idleReason == "FINISHED",
             )
     }
 

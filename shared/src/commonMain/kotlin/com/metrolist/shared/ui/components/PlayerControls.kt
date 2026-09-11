@@ -78,6 +78,7 @@ data class PlayerControlAction(
 @Composable
 fun PlayerPrimaryControls(
     isPlaying: Boolean,
+    isLoading: Boolean = false,
     playText: String,
     pauseText: String,
     onSkipPrevious: () -> Unit,
@@ -199,6 +200,7 @@ fun PlayerPrimaryControls(
 
         FilledTonalButton(
             onClick = onTogglePlay,
+            enabled = !isLoading,
             shape = playShape,
             interactionSource = playPauseInteractionSource,
             colors =
@@ -220,30 +222,38 @@ fun PlayerPrimaryControls(
                         },
                     ),
         ) {
-            Row(
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                    if (showLabels) {
-                        null
-                    } else if (isPlaying) {
-                        pauseText
-                    } else {
-                        playText
-                    },
-                    modifier = Modifier.size(if (isCompact) 20.dp else 28.dp),
+            if (isLoading) {
+                ContainedLoadingIndicator(
+                    modifier = Modifier.size(if (isCompact) 28.dp else 40.dp),
+                    containerColor = Color.Transparent,
+                    indicatorColor = centerButtonContentColor,
                 )
-                if (showLabels) {
-                    Spacer(Modifier.width(if (isCompact) 6.dp else 10.dp))
-                    Text(
-                        if (isPlaying) pauseText else playText,
-                        style = if (isCompact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+            } else {
+                Row(
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                        if (showLabels) {
+                            null
+                        } else if (isPlaying) {
+                            pauseText
+                        } else {
+                            playText
+                        },
+                        modifier = Modifier.size(if (isCompact) 20.dp else 28.dp),
                     )
+                    if (showLabels) {
+                        Spacer(Modifier.width(if (isCompact) 6.dp else 10.dp))
+                        Text(
+                            if (isPlaying) pauseText else playText,
+                            style = if (isCompact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }

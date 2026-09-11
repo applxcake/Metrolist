@@ -57,7 +57,7 @@ fun SongMenu(
     onShare: (() -> Unit)? = null,
     onDownload: (() -> Unit)? = null,
     onGoToAlbum: (() -> Unit)? = null,
-    onGoToArtist: (() -> Unit)? = null,
+    onGoToArtist: ((String) -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
     removeLabel: String? = null,
     onEdit: ((String, String) -> Unit)? = null,
@@ -77,7 +77,6 @@ fun SongMenu(
     val isInListenTogetherRoom by listenTogetherManager?.isInRoom?.collectAsState()
         ?: remember { mutableStateOf(false) }
     val isGuest = isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
-    val artistName = song.artists.joinToString(", ") { it.name }
     var showPlaylistChooser by remember { mutableStateOf(false) }
     var duplicatePlaylist by remember { mutableStateOf<Playlist?>(null) }
     var showEditDialog by remember { mutableStateOf(false) }
@@ -251,15 +250,10 @@ fun SongMenu(
             onRemove = onRemove,
             removeLabel = removeLabel,
             onEdit = { showEditDialog = true },
+            onGoToArtist = onGoToArtist,
             onGoToAlbum = onGoToAlbum,
             additionalActions =
                 listOfNotNull(
-                    onGoToArtist?.let {
-                        PlayerMenuAction(MetrolistIcons.Outlined.Person, stringResource(R.string.view_artist), artistName) {
-                            it()
-                            onDismiss()
-                        }
-                    },
                     onShowInfo?.let {
                         PlayerMenuAction(MetrolistIcons.Outlined.Info, stringResource(R.string.details)) {
                             it()

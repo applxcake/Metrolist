@@ -37,6 +37,7 @@ import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
 import com.metrolist.shared.playback.QueuePlaybackRequest
+import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.SeekableMediaSource
 import com.metrolist.shared.playback.YouTubePlaybackReporter
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
@@ -95,6 +96,12 @@ internal fun shouldRestartCurrentItem(
     playbackPositionMs: Long,
     currentQueueIndex: Int,
 ): Boolean = playbackPositionMs >= RESTART_CURRENT_ITEM_THRESHOLD_MS || currentQueueIndex <= 0
+
+internal fun shouldRequestQueueCurrent(
+    currentSong: SongItem?,
+    queueSong: SongItem,
+    pendingSong: SongItem?,
+): Boolean = currentSong == null || (currentSong !== queueSong && pendingSong !== queueSong)
 
 internal fun catchUpPlaybackPosition(
     requestedPositionMs: Long,
@@ -160,7 +167,8 @@ class ExoPlaybackPlayer(
                     .setUsage(C.USAGE_MEDIA)
                     .build(),
                 true,
-            ).build()
+            ).setWakeMode(C.WAKE_MODE_NETWORK)
+            .build()
             .apply { setHandleAudioBecomingNoisy(true) }
 
     private val instanceCounter = AtomicLong()
@@ -208,7 +216,7 @@ class ExoPlaybackPlayer(
     override val latestQueuePlaybackRequestId: Long get() = requestCounter
     override val onEOFPlaybackInstance: SharedFlow<Long> = onEOFPlaybackInstanceState
     override val streamFailure: SharedFlow<PlaybackFailure> = streamFailureState
-    override val isShuffleEnabled: Boolean get() = queue.isShuffled
+    override val shuffleEnabled: StateFlow<Boolean> = queue.shuffleEnabled
     override val currentPlaybackInstanceId: Long get() = currentInstance
     override val loadError: StateFlow<String?> = _loadError.asStateFlow()
     override var videoEnabled = false
@@ -498,14 +506,28 @@ class ExoPlaybackPlayer(
     }
 
     override fun removeQueueItem(index: Int) {
-        val removal = queue.removeAt(setOf(index)) ?: return
+        removeQueueItems(setOf(index))
+    }
+
+    override fun removeQueueItems(indices: Set<Int>): QueueRemoval? {
+        val removal = queue.removeAt(indices) ?: return null
+        syncCurrentSong(removal.items.any { it.index == removal.previousCurrentIndex })
+        return removal
+    }
+
+    override fun restoreQueueItems(removal: QueueRemoval) {
+        queue.restore(removal)
+        syncCurrentSong()
+    }
+
+    private fun syncCurrentSong(stopIfEmpty: Boolean = false) {
         val current = queue.currentSong()
         if (current == null) {
-            if (removal.items.any { it.index == removal.previousCurrentIndex }) stop()
+            if (stopIfEmpty) stop()
             return
         }
         val pending = queuePlaybackRequestsState.replayCache.lastOrNull()
-        if (_currentSong.value !== current && pending?.song !== current) request(current)
+        if (shouldRequestQueueCurrent(_currentSong.value, current, pending?.song)) request(current)
     }
 
     override fun moveQueueItem(
@@ -550,8 +572,11 @@ class ExoPlaybackPlayer(
         }
     }
 
-    override fun skipToQueueItem(index: Int) {
-        request(queue.skipTo(index))
+    override fun skipToQueueItem(
+        index: Int,
+        positionMs: Long,
+    ) {
+        request(queue.skipTo(index), positionMs)
     }
 
     override fun toggleShuffle(): Boolean {
@@ -1088,8 +1113,12 @@ class ExoPlaybackPlayer(
         onVideoSourceOpened = onVideoSourceOpened,
     )
 
-    private fun request(song: SongItem?) {
+    private fun request(
+        song: SongItem?,
+        positionMs: Long = 0L,
+    ) {
         song ?: return
+        val startPositionMs = positionMs.coerceAtLeast(0L)
         requestCounter++
         val stoppedInstance = currentInstance
         val stoppedPosition = exo.currentPosition.coerceAtLeast(0L)
@@ -1103,14 +1132,14 @@ class ExoPlaybackPlayer(
         currentSongValue = song
         _currentSong.value = song
         _currentPlaybackResource.value = null
-        _currentPosition.value = 0L
-        lastHardwarePositionMs = 0L
+        _currentPosition.value = startPositionMs
+        lastHardwarePositionMs = startPositionMs
         lastHardwareTimestampNs = 0L
         _duration.value = song.duration?.times(1000L) ?: 0L
         _isPlaying.value = false
         _loadError.value = null
         if (stoppedInstance > 0L) playbackReporter.onPlaybackStopped(stoppedInstance, stoppedPosition)
-        queuePlaybackRequestsState.tryEmit(QueuePlaybackRequest(requestCounter, song))
+        queuePlaybackRequestsState.tryEmit(QueuePlaybackRequest(requestCounter, song, startPositionMs))
     }
 
     private fun resourceFor(

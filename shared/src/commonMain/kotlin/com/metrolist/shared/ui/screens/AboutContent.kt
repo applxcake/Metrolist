@@ -983,6 +983,7 @@ fun AuthorInfoSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = colorScheme.surfaceContainerLow,
+        dragHandle = null,
     ) {
         Column(
             modifier =

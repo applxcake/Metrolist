@@ -436,7 +436,7 @@ internal fun MiniPlayerCard(
         }
     }
     val backgroundColor = if (useSolidBlackMiniPlayer) Color.Black else MaterialTheme.colorScheme.surfaceContainer
-    val contentColor = if (useSolidBlackMiniPlayer) Color.White else MaterialTheme.colorScheme.onSurface
+    val contentColor = if (useSolidBlackMiniPlayer || useGradientMiniPlayer) Color.White else MaterialTheme.colorScheme.onSurface
     val secondaryContentColor = contentColor.copy(alpha = 0.7f)
     val buttonBorderColor = contentColor.copy(alpha = 0.3f)
     val interactionSource = remember { MutableInteractionSource() }

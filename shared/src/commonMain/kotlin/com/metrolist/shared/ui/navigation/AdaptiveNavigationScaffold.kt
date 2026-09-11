@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
@@ -453,6 +454,8 @@ private fun <T> DesktopWideNavigationScaffold(
                                         Text(
                                             item.label,
                                             textAlign = if (isSidebarExpanded) TextAlign.Start else TextAlign.Center,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.fillMaxWidth(),
                                         )
                                     },
@@ -463,7 +466,7 @@ private fun <T> DesktopWideNavigationScaffold(
                                         } else {
                                             NavigationItemIconPosition.Top
                                         },
-                                    modifier = Modifier.padding(vertical = 4.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                 )
                             }
                         }

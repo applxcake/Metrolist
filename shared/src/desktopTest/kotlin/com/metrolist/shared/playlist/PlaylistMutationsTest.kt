@@ -7,6 +7,7 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.db.getDesktopDatabaseBuilder
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.viewmodels.LibraryDeletionTracker
@@ -45,6 +46,32 @@ class PlaylistMutationsTest {
         assertEquals("PL123", remotePlaylistId(playlist, playlist.id))
         assertEquals("PL456", remotePlaylistId(null, "VLPL456"))
     }
+
+    @Test
+    fun renamingLocalPlaylistUpdatesSpeedDialTitle() =
+        withDatabase { database ->
+            val playlist = PlaylistEntity(id = "LP1", name = "Old", isLocal = true)
+            database.dao().insert(playlist)
+            database.speedDialDao().pin(SpeedDialItem(id = playlist.id, title = playlist.name, type = "LOCAL_PLAYLIST"))
+
+            val result =
+                renameStoredPlaylist(
+                    database,
+                    YouTubeRepository(InnerTube(HttpClient(MockEngine { error("Local rename must not use network") }))),
+                    playlist.id,
+                    "New",
+                )
+
+            assertTrue(result.isSuccess)
+            assertEquals(
+                "New",
+                database
+                    .speedDialDao()
+                    .getAllOnce()
+                    .single()
+                    .title,
+            )
+        }
 
     @Test
     fun ownedPlaylistUsesDeleteEndpoint() =

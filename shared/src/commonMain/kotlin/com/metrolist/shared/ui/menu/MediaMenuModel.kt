@@ -233,6 +233,7 @@ fun songMediaMenuModel(
                                     MetrolistIcons.Outlined.Person,
                                     viewArtistLabel,
                                     onDismiss,
+                                    description = artist.name,
                                     onClick = { onGoToArtist(artistId) },
                                 ),
                             )
@@ -332,6 +333,7 @@ fun albumMediaMenuModel(
                                 MetrolistIcons.Outlined.Person,
                                 viewArtistLabel,
                                 onDismiss,
+                                description = artist.name,
                                 onClick = { onGoToArtist(artistId) },
                             )
                         }

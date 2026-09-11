@@ -98,7 +98,6 @@ internal class FcastSession(
                 put("container", mimeType)
                 put("url", mediaUrl)
                 put("time", positionMs / 1000.0)
-                put("volume", volume.toDouble())
                 put("speed", 1.0)
                 put(
                     "metadata",
@@ -169,21 +168,32 @@ internal class FcastSession(
             OPCODE_PLAYBACK_UPDATE -> {
                 val payload = body?.let { json.parseToJsonElement(it).jsonObject } ?: return
                 val current = _state.value
+                val playbackState = payload["state"]?.jsonPrimitive?.intOrNull
+                val isPlaying = playbackState == PLAYBACK_STATE_PLAYING
+                val positionMs =
+                    payload["time"]
+                        ?.jsonPrimitive
+                        ?.doubleOrNull
+                        ?.times(1000.0)
+                        ?.toLong() ?: current.positionMs
+                val durationMs =
+                    payload["duration"]
+                        ?.jsonPrimitive
+                        ?.doubleOrNull
+                        ?.times(1000.0)
+                        ?.toLong() ?: current.durationMs
                 _state.value =
                     current.copy(
-                        isPlaying = payload["state"]?.jsonPrimitive?.intOrNull == 1,
-                        positionMs =
-                            payload["time"]
-                                ?.jsonPrimitive
-                                ?.doubleOrNull
-                                ?.times(1000.0)
-                                ?.toLong() ?: current.positionMs,
-                        durationMs =
-                            payload["duration"]
-                                ?.jsonPrimitive
-                                ?.doubleOrNull
-                                ?.times(1000.0)
-                                ?.toLong() ?: current.durationMs,
+                        isPlaying = isPlaying,
+                        positionMs = positionMs,
+                        durationMs = durationMs,
+                        hasEnded =
+                            castPlaybackEndedNearDuration(
+                                current.isPlaying,
+                                playbackState == PLAYBACK_STATE_IDLE,
+                                positionMs,
+                                durationMs,
+                            ),
                     )
             }
 
@@ -245,6 +255,8 @@ internal class FcastSession(
         const val CONNECT_TIMEOUT_MS = 8_000
         const val READ_TIMEOUT_MS = 30_000
         const val HEARTBEAT_INTERVAL_MS = 10_000L
+        const val PLAYBACK_STATE_IDLE = 0
+        const val PLAYBACK_STATE_PLAYING = 1
         const val OPCODE_PLAY = 1
         const val OPCODE_PAUSE = 2
         const val OPCODE_RESUME = 3

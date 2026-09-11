@@ -148,6 +148,13 @@ class SongCachePolicyTest {
         // At index 3 (last song) -> false
         assertFalse(hasUpcomingQueuedTracks(queueWithSuggested, currentIndex = 3))
 
+        val queueWithAutoMix =
+            listOf(
+                createDummySong("song1"),
+                createDummySong("song2", queueSourceTitle = QUEUE_SOURCE_AUTO_MIX),
+            )
+        assertTrue(hasUpcomingQueuedTracks(queueWithAutoMix, currentIndex = 0))
+
         // Empty queue or out-of-bounds -> false
         assertFalse(hasUpcomingQueuedTracks(emptyList(), currentIndex = 0))
         assertFalse(hasUpcomingQueuedTracks(queueWithSuggested, currentIndex = -1))

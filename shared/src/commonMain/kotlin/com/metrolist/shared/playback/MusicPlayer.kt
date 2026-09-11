@@ -101,4 +101,5 @@ expect class MusicPlayer() {
 data class QueuePlaybackRequest(
     val requestId: Long,
     val song: SongItem,
+    val positionMs: Long = 0L,
 )

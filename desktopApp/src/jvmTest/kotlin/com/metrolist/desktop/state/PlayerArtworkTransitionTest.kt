@@ -61,6 +61,42 @@ class PlayerArtworkTransitionTest {
     }
 
     @Test
+    fun `same song on another release refreshes both artwork sources`() {
+        val retained =
+            retainedArtworkUrls(
+                previousSongId = "song",
+                nextSongId = "song",
+                previousAlbumId = "original",
+                nextAlbumId = "deluxe",
+                appleMusicArtworkUrl = "static",
+                animatedCoverUrl = "animated",
+                appleMusicArtworkEnabled = true,
+                animatedCoversEnabled = true,
+            )
+
+        assertNull(retained.appleMusicArtworkUrl)
+        assertNull(retained.animatedCoverUrl)
+    }
+
+    @Test
+    fun `album metadata enrichment refreshes artwork for the same song`() {
+        val retained =
+            retainedArtworkUrls(
+                previousSongId = "song",
+                nextSongId = "song",
+                previousAlbumId = null,
+                nextAlbumId = "correct-album",
+                appleMusicArtworkUrl = "wrong-static",
+                animatedCoverUrl = "wrong-animated",
+                appleMusicArtworkEnabled = true,
+                animatedCoversEnabled = true,
+            )
+
+        assertNull(retained.appleMusicArtworkUrl)
+        assertNull(retained.animatedCoverUrl)
+    }
+
+    @Test
     fun `disabled sources and unrelated tracks retain nothing`() {
         val disabled =
             retainedArtworkUrls(

@@ -108,7 +108,6 @@ internal class DlnaSession(
                 )}</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>",
             )
         }
-        runCatching { setVolume(volume) }
         if (positionMs > 0L) {
             runCatching { seekTo(positionMs) }
         }
@@ -228,13 +227,21 @@ internal class DlnaSession(
                 ?.div(100f)
                 ?.coerceIn(0f, 1f) ?: volume
         }
+        val isPlaying = transportState == "PLAYING" || transportState == "TRANSITIONING"
         _state.value =
             CastSessionState(
                 connected = true,
-                isPlaying = transportState == "PLAYING" || transportState == "TRANSITIONING",
+                isPlaying = isPlaying,
                 positionMs = positionMs,
                 durationMs = durationMs,
                 volume = volume,
+                hasEnded =
+                    castPlaybackEndedNearDuration(
+                        current.isPlaying,
+                        transportState == "STOPPED",
+                        positionMs,
+                        durationMs,
+                    ),
             )
     }
 

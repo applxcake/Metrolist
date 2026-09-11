@@ -134,6 +134,7 @@ fun AlbumScreen(
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val isTopBarCollapsed = scrollBehavior.state.overlappedFraction > 0.5f
     val isWideLayout = LocalWindowInfo.current.containerSize.width >= with(LocalDensity.current) { 840.dp.roundToPx() }
 
     Scaffold(
@@ -141,7 +142,7 @@ fun AlbumScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    if (scrollBehavior.state.overlappedFraction > 0.5f) {
+                    if (isTopBarCollapsed) {
                         Text(
                             text = albumInfo?.title ?: "",
                             maxLines = 1,
@@ -150,13 +151,13 @@ fun AlbumScreen(
                     }
                 },
                 navigationIcon = {
-                    if (!isWideLayout || scrollBehavior.state.overlappedFraction > 0.5f) {
+                    if (!isWideLayout || isTopBarCollapsed) {
                         FilledTonalIconButton(
                             onClick = onBackClick,
                             colors =
                                 IconButtonDefaults.filledTonalIconButtonColors(
                                     containerColor =
-                                        if (scrollBehavior.state.overlappedFraction > 0.5f) {
+                                        if (isTopBarCollapsed) {
                                             Color.Transparent
                                         } else {
                                             MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f)
@@ -173,7 +174,7 @@ fun AlbumScreen(
                         colors =
                             IconButtonDefaults.filledTonalIconButtonColors(
                                 containerColor =
-                                    if (scrollBehavior.state.overlappedFraction > 0.5f) {
+                                    if (isTopBarCollapsed) {
                                         Color.Transparent
                                     } else {
                                         MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f)
@@ -185,8 +186,8 @@ fun AlbumScreen(
                 },
                 colors =
                     TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
+                        scrolledContainerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
                     ),
                 scrollBehavior = scrollBehavior,
             )
@@ -339,11 +340,7 @@ fun AlbumScreen(
             onLike = { SongLikeState.toggleLike(song) },
             onDownload = { downloadSongs(listOf(song)) },
             onGoToAlbum = song.album?.id?.let { albumId -> { onAlbumClick(albumId) } },
-            onGoToArtist =
-                song.artists
-                    .firstOrNull()
-                    ?.id
-                    ?.let { artistId -> { onArtistClick(artistId) } },
+            onGoToArtist = onArtistClick,
         )
     }
 }

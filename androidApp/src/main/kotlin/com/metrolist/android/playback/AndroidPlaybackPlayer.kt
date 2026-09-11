@@ -5,6 +5,7 @@ import androidx.media3.common.VideoSize
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.QueuePlaybackRequest
+import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.SeekableMediaSource
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.flow.SharedFlow
@@ -27,7 +28,8 @@ interface AndroidPlaybackPlayer {
     val latestQueuePlaybackRequestId: Long
     val onEOFPlaybackInstance: SharedFlow<Long>
     val streamFailure: SharedFlow<PlaybackFailure>
-    val isShuffleEnabled: Boolean
+    val shuffleEnabled: StateFlow<Boolean>
+    val isShuffleEnabled: Boolean get() = shuffleEnabled.value
     val currentPlaybackInstanceId: Long
     val loadError: StateFlow<String?>
     var videoEnabled: Boolean
@@ -70,6 +72,10 @@ interface AndroidPlaybackPlayer {
 
     fun removeQueueItem(index: Int)
 
+    fun removeQueueItems(indices: Set<Int>): QueueRemoval?
+
+    fun restoreQueueItems(removal: QueueRemoval)
+
     fun moveQueueItem(
         fromIndex: Int,
         toIndex: Int,
@@ -84,7 +90,10 @@ interface AndroidPlaybackPlayer {
 
     fun skipToPrevious()
 
-    fun skipToQueueItem(index: Int)
+    fun skipToQueueItem(
+        index: Int,
+        positionMs: Long = 0L,
+    )
 
     fun toggleShuffle(): Boolean
 

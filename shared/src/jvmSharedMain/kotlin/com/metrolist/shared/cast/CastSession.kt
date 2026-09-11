@@ -29,6 +29,7 @@ internal data class CastSessionState(
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val volume: Float = 1f,
+    val hasEnded: Boolean = false,
 )
 
 internal fun InputStream.readUpTo(count: Int): ByteArray {

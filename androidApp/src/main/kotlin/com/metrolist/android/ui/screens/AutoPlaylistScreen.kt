@@ -80,6 +80,7 @@ import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
+import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.components.SongMetadataRow
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.SongMenu
@@ -96,6 +97,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.presentCollection
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.CollectionFilterBar
@@ -531,6 +533,15 @@ fun AutoPlaylistScreen(
                 contentPadding = paddingValues,
                 currentSongId = currentSong?.id,
                 isPlaying = playerConnection?.isPlaying?.value ?: false,
+                searchEnabled = !isStoredCollection,
+                trackContainer = { song, reordering, content ->
+                    SwipeGestureHandler(
+                        onSwipeLeft = { playerConnection?.addToQueue(song) },
+                        onSwipeRight = { playerConnection?.addToQueue(song, playNext = true) },
+                        enabled = Settings.shared.swipeToSong && !reordering && selectedSongIds.isEmpty(),
+                        content = content,
+                    )
+                },
                 header = {
                     DetailArtGallery(
                         items = galleryItems,

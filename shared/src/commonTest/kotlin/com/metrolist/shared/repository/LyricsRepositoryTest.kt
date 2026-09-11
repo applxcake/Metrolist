@@ -23,6 +23,22 @@ import kotlin.test.assertNull
 
 class LyricsRepositoryTest {
     @Test
+    fun translationExcludesInlineBackgroundVocals() {
+        val entry =
+            LyricsEntry(
+                time = 0,
+                text = "Main (background)",
+                words =
+                    listOf(
+                        WordTimestamp("Main", 0.0, 1.0),
+                        WordTimestamp("background", 0.0, 1.0, isBackground = true),
+                    ),
+            )
+
+        assertEquals("Main", translationSourceLine(entry))
+    }
+
+    @Test
     fun automaticSelectionStopsAfterFirstSuccessfulProvider() =
         runBlocking {
             val calls = mutableListOf<LyricsProvider>()

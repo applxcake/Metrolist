@@ -430,6 +430,7 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                 Column {
                                     val values = remember { listOf(0L, 128L, 256L, 512L, 1024L, 2048L, 4096L, 8192L, -1L) }
                                     var maxCache by remember { mutableStateOf(SongCacheManager.getMaxCacheSizeMB()) }
+                                    var cacheSize by remember { mutableStateOf(SongCacheManager.getCacheSizeBytes()) }
                                     val selectedIndex = values.indexOf(maxCache).takeIf { it >= 0 } ?: 0
 
                                     Text(
@@ -468,7 +469,7 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                         text =
                                             stringResource(
                                                 Res.string.current_usage_with_values,
-                                                formatBytes(SongCacheManager.getCacheSizeBytes()),
+                                                formatBytes(cacheSize),
                                                 if (maxCache ==
                                                     -1L
                                                 ) {
@@ -485,7 +486,10 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                     Spacer(Modifier.height(16.dp))
 
                                     Button(
-                                        onClick = { SongCacheManager.clearCache() },
+                                        onClick = {
+                                            SongCacheManager.clearCache()
+                                            cacheSize = SongCacheManager.getCacheSizeBytes()
+                                        },
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
                                         Text(stringResource(Res.string.clear_song_cache))
@@ -510,7 +514,9 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                             title = {
                                 Column {
                                     val imageCacheDir = remember { File(XdgUtils.getXdgCacheHome(), "metrolist/image_cache") }
-                                    val imageFiles = remember { imageCacheDir.listFiles()?.filter { it.isFile } ?: emptyList() }
+                                    var imageFiles by remember {
+                                        mutableStateOf(imageCacheDir.listFiles()?.filter { it.isFile }.orEmpty())
+                                    }
                                     val totalSize = imageFiles.sumOf { it.length() }
                                     val formatBytesLocal = { bytes: Long ->
                                         val mb = bytes / (1024L * 1024L)
@@ -529,6 +535,7 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                                     Button(
                                         onClick = {
                                             imageFiles.forEach { it.delete() }
+                                            imageFiles = imageCacheDir.listFiles()?.filter { it.isFile }.orEmpty()
                                         },
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {

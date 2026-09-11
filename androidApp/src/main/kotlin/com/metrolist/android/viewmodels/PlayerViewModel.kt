@@ -18,8 +18,7 @@ import coil3.request.SuccessResult
 import coil3.toBitmap
 import com.metrolist.android.R
 import com.metrolist.android.playback.PlayerConnection
-import com.metrolist.android.playback.RemovedQueueItem
-import com.metrolist.android.playback.isRecommendationGeneratedQueueSource
+import com.metrolist.android.playback.isRecommendedQueueSource
 import com.metrolist.android.playback.localizedQueueSourceTitle
 import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
@@ -40,6 +39,7 @@ import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isOfficialVideoType
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.repository.LOCAL_LYRICS_PROVIDER
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.AnimatedCoverResolution
@@ -230,7 +230,7 @@ class PlayerViewModel(
             queueIndex to
                 queueSongs.mapIndexed { index, song ->
                     song.toQueueItemUiModel(
-                        isSuggested = song.queueSourceTitle.isRecommendationGeneratedQueueSource() && index > queueIndex,
+                        isSuggested = song.queueSourceTitle.isRecommendedQueueSource() && index > queueIndex,
                     )
                 }
         }.onEach { (queueIndex, queueItems) ->
@@ -799,8 +799,8 @@ class PlayerViewModel(
 
     fun removeQueueItems(indices: Set<Int>) = playerConnection.removeQueueItems(indices)
 
-    fun restoreQueueItems(items: List<RemovedQueueItem>) {
-        playerConnection.restoreQueueItems(items)
+    fun restoreQueueItems(removal: QueueRemoval) {
+        playerConnection.restoreQueueItems(removal)
     }
 
     fun moveQueueItem(

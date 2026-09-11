@@ -183,6 +183,11 @@ data class Chip(
     val browseId: String? = null,
 )
 
+val Chip.isPodcastChip: Boolean
+    get() = browseId == "FEmusic_podcasts"
+
+fun List<Chip>.filterPodcastChips(hidePodcasts: Boolean): List<Chip> = if (hidePodcasts) filterNot { it.isPodcastChip } else this
+
 @Serializable
 data class HomePageData(
     val chips: List<Chip> = emptyList(),

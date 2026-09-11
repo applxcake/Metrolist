@@ -1,5 +1,6 @@
 package com.metrolist.shared.utils
 
+import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
@@ -19,6 +20,7 @@ class ScrobbleManagerTest {
     @BeforeTest
     fun setUp() {
         Settings.replaceSharedForTest(Settings(MapSettings()))
+        ScrobbleSessions.restorePersistedAccounts()
     }
 
     @AfterTest
@@ -50,6 +52,18 @@ class ScrobbleManagerTest {
 
         assertFalse(manager.hasActiveTickerForTest)
         scope.cancel()
+    }
+
+    @Test
+    fun persistedLastFmSessionIsRestoredAfterProcessRestart() {
+        Settings.shared.lastFmUsername = "user"
+        Settings.shared.lastFmSession = "session"
+        LastFM.sessionKey = null
+
+        ScrobbleSessions.restorePersistedAccounts()
+
+        assertEquals("session", LastFM.sessionKey)
+        assertEquals("user", ScrobbleSessions.current(ScrobbleProvider.LAST_FM)?.account)
     }
 
     @Test

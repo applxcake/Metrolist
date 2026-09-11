@@ -35,8 +35,21 @@ data class CastState(
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val volume: Float = 1f,
+    val hasEnded: Boolean = false,
     val error: CastError? = null,
 ) {
     val isConnected: Boolean
         get() = status == CastConnectionStatus.CONNECTED && device != null
 }
+
+internal fun acceptedCastPlaybackEnd(
+    receiverHasEnded: Boolean,
+    remoteStopRequested: Boolean,
+): Boolean = receiverHasEnded && !remoteStopRequested
+
+internal fun castPlaybackEndedNearDuration(
+    wasPlaying: Boolean,
+    isStopped: Boolean,
+    positionMs: Long,
+    durationMs: Long,
+): Boolean = wasPlaying && isStopped && durationMs > 0L && positionMs >= durationMs - 1_500L

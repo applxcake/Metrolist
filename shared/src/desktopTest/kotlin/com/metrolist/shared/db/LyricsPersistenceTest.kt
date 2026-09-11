@@ -195,6 +195,101 @@ class LyricsPersistenceTest {
         }
 
     @Test
+    fun missingLyricsAreCachedUntilExplicitRefresh() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-lyrics-missing", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+            var calls = 0
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider? {
+                        calls++
+                        return null
+                    }
+                }
+            try {
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
+                repeat(2) {
+                    repository.getLyrics(
+                        videoId = "video",
+                        title = "Song",
+                        artist = "Artist",
+                        duration = null,
+                        preferredProviders = listOf(LyricsProvider.YOUTUBE),
+                    )
+                }
+                assertEquals(1, calls)
+                assertEquals(
+                    LyricsEntity.LYRICS_NOT_FOUND,
+                    database
+                        .dao()
+                        .lyrics("video")
+                        .first()
+                        ?.provider,
+                )
+
+                repository.getLyrics(
+                    videoId = "video",
+                    title = "Song",
+                    artist = "Artist",
+                    duration = null,
+                    preferredProviders = listOf(LyricsProvider.YOUTUBE),
+                    skipCache = true,
+                )
+                assertEquals(2, calls)
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun transientProviderFailureIsNotCachedAsMissingLyrics() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-lyrics-failure", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider? = error("Temporary provider failure")
+                }
+            try {
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
+                repository.getLyrics(
+                    videoId = "video",
+                    title = "Song",
+                    artist = "Artist",
+                    duration = null,
+                    preferredProviders = listOf(LyricsProvider.YOUTUBE),
+                )
+
+                assertEquals(null, database.dao().lyrics("video").first())
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
     fun setLyricsOffsetPersistsWithoutPriorLyricsRowAndPreservesOffsetOnFetch() =
         runBlocking {
             val path = Files.createTempFile("metrolist-lyrics-stub-offset", ".db")

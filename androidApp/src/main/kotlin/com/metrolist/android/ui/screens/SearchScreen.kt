@@ -609,12 +609,7 @@ fun SearchScreen(
                 context.startActivitySafely(chooser)
             },
             onGoToAlbum = { song.album?.id?.let { navigator.navigate(Screen.Album(it)) } },
-            onGoToArtist = {
-                song.artists
-                    .firstOrNull()
-                    ?.id
-                    ?.let { navigator.navigate(Screen.Artist(it)) }
-            },
+            onGoToArtist = { navigator.navigate(Screen.Artist(it)) },
         )
     }
 

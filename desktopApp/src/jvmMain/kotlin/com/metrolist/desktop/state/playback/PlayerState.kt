@@ -193,9 +193,10 @@ internal fun retainedArtworkUrls(
 ): RetainedArtworkUrls {
     val sameSong = previousSongId != null && previousSongId == nextSongId
     val sameAlbum = previousAlbumId != null && previousAlbumId == nextAlbumId
+    val sameRelease = sameSong && previousAlbumId == nextAlbumId
     return RetainedArtworkUrls(
-        appleMusicArtworkUrl = appleMusicArtworkUrl.takeIf { appleMusicArtworkEnabled && sameSong },
-        animatedCoverUrl = animatedCoverUrl.takeIf { animatedCoversEnabled && (sameSong || sameAlbum) },
+        appleMusicArtworkUrl = appleMusicArtworkUrl.takeIf { appleMusicArtworkEnabled && sameRelease },
+        animatedCoverUrl = animatedCoverUrl.takeIf { animatedCoversEnabled && (sameRelease || sameAlbum) },
     )
 }
 
@@ -258,6 +259,15 @@ object PlayerState {
     @Volatile
     private var playbackTransitionGeneration = 0L
     private var playbackTransitionJob: Job? = null
+        set(job) {
+            field = job
+            val generation = playbackTransitionGeneration
+            job?.invokeOnCompletion {
+                scope.launch {
+                    if (field === job && isCurrentPlaybackTransition(generation)) isPlaybackLoading = false
+                }
+            }
+        }
     private var automaticCacheJob: Job? = null
     private var automaticCacheAllowedForCurrentTrack = true
     private const val PERSISTENCE_INTERVAL_MS = 5000L
@@ -275,6 +285,8 @@ object PlayerState {
     }
 
     private fun beginPlaybackTransition(allowAutomaticCache: Boolean = true): Long {
+        val generation = ++playbackTransitionGeneration
+        isPlaybackLoading = true
         restoringPersistedPlayback = false
         automaticCacheAllowedForCurrentTrack = allowAutomaticCache
         playbackTransitionJob?.cancel()
@@ -292,10 +304,22 @@ object PlayerState {
         if (castManager.state.value.status != CastConnectionStatus.DISCONNECTED) {
             scope.launch { castManager.disconnect() }
         }
-        return ++playbackTransitionGeneration
+        return generation
     }
 
     private fun isCurrentPlaybackTransition(generation: Long): Boolean = generation == playbackTransitionGeneration
+
+    private suspend fun <T> withTrackedPlaybackTransition(
+        generation: Long,
+        block: suspend () -> T,
+    ): T =
+        try {
+            withContext(Dispatchers.IO) { block() }
+        } finally {
+            scope.launch {
+                if (isCurrentPlaybackTransition(generation)) isPlaybackLoading = false
+            }
+        }
 
     val player = MusicPlayer()
     val queue = MusicQueue()
@@ -321,6 +345,8 @@ object PlayerState {
     private var artworkFetchJob: Job? = null
     private var animatedCoverFetchJob: Job? = null
     var isPlaying by mutableStateOf(false)
+    var isPlaybackLoading by mutableStateOf(false)
+        private set
     var progress by mutableStateOf(0f)
     var bufferedProgress by mutableStateOf(0f)
     val playbackPosition = MutableStateFlow(0L)
@@ -898,25 +924,6 @@ object PlayerState {
         startArtworkFetch: Boolean = true,
     ) {
         val previousTrack = currentTrack
-        if (previousTrack?.id == newTrack?.id) {
-            currentTrack = newTrack
-            if (newTrack != null) {
-                val newAlbumId = newTrack.album?.id
-                if (animatedCoverAlbumId == null && newAlbumId != null) {
-                    animatedCoverAlbumId = newAlbumId
-                }
-                if (startArtworkFetch) {
-                    if (appleMusicArtworkUrl == null && Settings.shared.enableAppleMusicArtwork && artworkFetchJob?.isActive != true) {
-                        fetchAppleMusicArtwork(newTrack)
-                    }
-                    if (animatedCoverUrl == null && Settings.shared.enableAnimatedCovers && animatedCoverFetchJob?.isActive != true) {
-                        fetchAnimatedCover(newTrack)
-                    }
-                }
-            }
-            return
-        }
-
         val retained =
             retainedArtworkUrls(
                 previousSongId = previousTrack?.id,
@@ -1413,6 +1420,7 @@ object PlayerState {
                     }
 
                 updateCurrentTrack(song, startArtworkFetch = true)
+                DiscordRpcState.updateDiscordRpc()
                 markVideoUnavailable()
                 song?.let {
                     isVideoAvailable = it.isVideoSong || player.currentPlaybackResource.value?.hasVideo == true
@@ -1951,15 +1959,16 @@ object PlayerState {
     }
 
     fun setVolumeLevel(level: Float) {
-        volume = level
-        volumeState.value = level
+        val volumeLevel = level.coerceIn(0f, 1f)
+        volume = volumeLevel
+        volumeState.value = volumeLevel
         if (castManager.state.value.isConnected) {
-            scope.launch { castManager.setVolume(level) }
+            scope.launch { castManager.setVolume(volumeLevel) }
         } else if (isVideoActive && videoPlayer.hasOwnAudio) {
-            videoPlayer.setVolume(level)
+            videoPlayer.setVolume(volumeLevel)
             player.setVolume(0)
         } else {
-            player.setVolume((level * 100).toInt())
+            player.setVolume((volumeLevel * 100).toInt())
         }
     }
 
@@ -2504,7 +2513,7 @@ object PlayerState {
         list: List<SongItem>? = null,
     ): Boolean {
         val generation = withContext(Dispatchers.Main) { beginPlaybackTransition(allowAutomaticCache = false) }
-        return withContext(Dispatchers.IO) {
+        return withTrackedPlaybackTransition(generation) {
             val playableTrack =
                 withContext(Dispatchers.Main) {
                     if (!isCurrentPlaybackTransition(generation)) return@withContext null
@@ -2525,7 +2534,7 @@ object PlayerState {
                     } else {
                         track.takeIf { !isSongBlocked(it) }
                     }
-                } ?: return@withContext false
+                } ?: return@withTrackedPlaybackTransition false
 
             val forcedClientId = forcedPlaybackClientId()
             val localPath = if (forcedClientId == null) DownloadManager.getLocalAudioPath(playableTrack.id) else null
@@ -2535,7 +2544,7 @@ object PlayerState {
                 } else {
                     null
                 }
-            if (!isCurrentPlaybackTransition(generation)) return@withContext false
+            if (!isCurrentPlaybackTransition(generation)) return@withTrackedPlaybackTransition false
             val pendingTransitionId =
                 withContext(Dispatchers.Main) {
                     val pendingTransitionId = player.beginPendingPlayback(playableTrack)
@@ -2555,22 +2564,22 @@ object PlayerState {
                     pendingTransitionId
                 }
             if (localPath != null) {
-                if (!isCurrentPlaybackTransition(generation)) return@withContext false
+                if (!isCurrentPlaybackTransition(generation)) return@withTrackedPlaybackTransition false
                 if (!player.playPending(playableTrack, localPath, pendingTransitionId)) {
                     withContext(Dispatchers.Main) {
                         if (isCurrentPlaybackTransition(generation)) isVideoResolving = false
                     }
-                    return@withContext false
+                    return@withTrackedPlaybackTransition false
                 }
                 attachBackgroundVideoResource(playableTrack, generation)
                 Logger.i("PlayerState", "Started local playback (suspend)")
             } else if (cachedPath != null) {
-                if (!isCurrentPlaybackTransition(generation)) return@withContext false
+                if (!isCurrentPlaybackTransition(generation)) return@withTrackedPlaybackTransition false
                 if (!player.playPending(playableTrack, cachedPath, pendingTransitionId)) {
                     withContext(Dispatchers.Main) {
                         if (isCurrentPlaybackTransition(generation)) isVideoResolving = false
                     }
-                    return@withContext false
+                    return@withTrackedPlaybackTransition false
                 }
                 attachBackgroundVideoResource(playableTrack, generation)
                 Logger.i("PlayerState", "Started cached playback (suspend)")
@@ -2581,7 +2590,7 @@ object PlayerState {
                         withContext(Dispatchers.Main) {
                             if (isCurrentPlaybackTransition(generation)) isVideoResolving = false
                         }
-                        return@withContext false
+                        return@withTrackedPlaybackTransition false
                     }
                     if (resource.hasVideo) {
                         withContext(Dispatchers.Main) {
@@ -2605,7 +2614,7 @@ object PlayerState {
                     withContext(Dispatchers.Main) {
                         if (isCurrentPlaybackTransition(generation)) isVideoResolving = false
                     }
-                    return@withContext false
+                    return@withTrackedPlaybackTransition false
                 }
             }
 

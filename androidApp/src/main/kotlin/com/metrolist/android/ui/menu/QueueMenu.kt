@@ -38,6 +38,7 @@ import com.metrolist.android.R
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.Material3CardItem
 import com.metrolist.android.ui.component.Material3CardsGroup
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
@@ -46,6 +47,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 fun QueueMenu(
     songTitle: String,
     artistName: String,
+    artists: List<ArtistTiny>,
     albumName: String?,
     duration: String?,
     thumbnailUrl: String?,
@@ -57,7 +59,7 @@ fun QueueMenu(
     onAddToQueue: (() -> Unit)? = null,
     onDownload: (() -> Unit)? = null,
     onGoToAlbum: (() -> Unit)? = null,
-    onGoToArtist: (() -> Unit)? = null,
+    onGoToArtist: ((String) -> Unit)? = null,
     onLike: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
     onRefetch: (() -> Unit)? = null,
@@ -216,40 +218,45 @@ fun QueueMenu(
             }
 
             // Navigation
-            if (onGoToArtist != null || onGoToAlbum != null) {
+            if ((onGoToArtist != null && artists.any { it.id != null }) || (onGoToAlbum != null && !albumName.isNullOrBlank())) {
                 item {
                     Spacer(modifier = Modifier.height(16.dp))
                     Material3CardsGroup(
                         items =
-                            listOfNotNull(
-                                onGoToArtist?.let { action ->
-                                    Material3CardItem(
-                                        icon = MetrolistIcons.Outlined.Person,
-                                        title = { Text(stringResource(R.string.view_artist)) },
-                                        description =
-                                            artistName.takeIf { it.isNotBlank() }?.let {
-                                                { Text(it) }
-                                            },
-                                        onClick = {
-                                            action()
-                                            onDismiss()
-                                        },
-                                    )
-                                },
+                            buildList {
+                                if (onGoToArtist != null) {
+                                    artists.forEach { artist ->
+                                        artist.id?.let { artistId ->
+                                            add(
+                                                Material3CardItem(
+                                                    icon = MetrolistIcons.Outlined.Person,
+                                                    title = { Text(stringResource(R.string.view_artist)) },
+                                                    description = { Text(artist.name) },
+                                                    onClick = {
+                                                        onGoToArtist(artistId)
+                                                        onDismiss()
+                                                    },
+                                                ),
+                                            )
+                                        }
+                                    }
+                                }
                                 onGoToAlbum?.let { action ->
                                     albumName?.takeIf { it.isNotBlank() }?.let {
-                                        Material3CardItem(
-                                            icon = MetrolistIcons.Outlined.Album,
-                                            title = { Text(stringResource(R.string.view_album)) },
-                                            description = { Text(it) },
-                                            onClick = {
-                                                action()
-                                                onDismiss()
-                                            },
+                                        add(
+                                            Material3CardItem(
+                                                icon = MetrolistIcons.Outlined.Album,
+                                                title = { Text(stringResource(R.string.view_album)) },
+                                                description = { Text(it) },
+                                                onClick = {
+                                                    action()
+                                                    onDismiss()
+                                                },
+                                            ),
                                         )
                                     }
-                                },
-                            ),
+                                }
+                            },
                     )
                 }
             }

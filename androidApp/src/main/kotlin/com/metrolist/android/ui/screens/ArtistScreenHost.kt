@@ -24,6 +24,7 @@ import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.ArtistProfileVideo
 import com.metrolist.android.ui.components.handleItemClick
+import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.ArtistMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.utils.startActivitySafely
@@ -62,6 +63,7 @@ fun ArtistScreenHost(
     val sections = uiState.sections
     val sectionBrowseIds = uiState.sectionBrowseIds
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
+    var selectedMenuAlbum by remember { mutableStateOf<AlbumItem?>(null) }
     var showArtistMenu by remember { mutableStateOf(false) }
     var isSubscribed by remember(info) { mutableStateOf(info?.isSubscribed == true) }
     val artistSongs =
@@ -95,6 +97,19 @@ fun ArtistScreenHost(
 
     fun refresh() = viewModel.refresh {}
 
+    fun withAlbumSongs(
+        album: AlbumItem,
+        action: (List<SongItem>) -> Unit,
+    ) {
+        scope.launch {
+            GlobalYouTubeRepository.instance
+                .getAlbum(album.id)
+                ?.songs
+                ?.takeIf { it.isNotEmpty() }
+                ?.let(action)
+        }
+    }
+
     BackHandler(onBack = onBackClick)
 
     ArtistScreen(
@@ -115,7 +130,13 @@ fun ArtistScreenHost(
                 scope,
             )
         },
-        onItemLongClick = { if (it is SongItem) selectedMenuSong = it },
+        onItemLongClick = { item ->
+            when (item) {
+                is SongItem -> selectedMenuSong = item
+                is AlbumItem -> selectedMenuAlbum = item
+                else -> Unit
+            }
+        },
         onSectionClick = onNavigateToBrowse,
         onPlayItem = { item ->
             if (item is AlbumItem) {
@@ -185,6 +206,45 @@ fun ArtistScreenHost(
                     },
                 )
             }
+            selectedMenuAlbum?.let { album ->
+                AlbumMenu(
+                    album = album,
+                    onDismiss = { selectedMenuAlbum = null },
+                    onPlay = {
+                        withAlbumSongs(album) { playerConnection?.playQueue(it, queueTitle = album.title, finite = true) }
+                    },
+                    onShuffle = {
+                        withAlbumSongs(album) {
+                            playerConnection?.playQueue(it.shuffled(), queueTitle = album.title, finite = true)
+                        }
+                    },
+                    onShare = {
+                        val chooser =
+                            Intent
+                                .createChooser(
+                                    Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/browse/${album.id}")
+                                    },
+                                    resources.getString(R.string.share_album),
+                                ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                        context.startActivitySafely(chooser)
+                    },
+                    onPlayNext = {
+                        withAlbumSongs(album) { songs ->
+                            songs.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) }
+                        }
+                    },
+                    onAddToQueue = {
+                        withAlbumSongs(album) { songs -> songs.forEach { playerConnection?.addToQueue(it) } }
+                    },
+                    onGoToArtist =
+                        album.artists
+                            .firstOrNull()
+                            ?.id
+                            ?.let { id -> { onNavigateToArtist(id) } },
+                )
+            }
             selectedMenuSong?.let { song ->
                 SongMenu(
                     song = song,
@@ -206,12 +266,7 @@ fun ArtistScreenHost(
                         context.startActivitySafely(chooser)
                     },
                     onGoToAlbum = { song.album?.id?.let { onNavigateToAlbum(it, emptyList()) } },
-                    onGoToArtist = {
-                        song.artists
-                            .firstOrNull()
-                            ?.id
-                            ?.let(onNavigateToArtist)
-                    },
+                    onGoToArtist = onNavigateToArtist,
                 )
             }
         },

@@ -1230,11 +1230,12 @@ fun QueueScreen(
     fun removeQueueSongs(indices: Set<Int>) {
         val removed = viewModel.removeQueueItems(indices)
         selectedIndices = emptySet()
-        if (removed.isNotEmpty()) {
+        if (removed != null) {
             coroutineScope.launch {
+                val removedCount = removed.items.size
                 val result =
                     snackbarHostState.showSnackbar(
-                        message = resources.getQuantityString(R.plurals.removed_from_queue, removed.size, removed.size),
+                        message = resources.getQuantityString(R.plurals.removed_from_queue, removedCount, removedCount),
                         actionLabel = resources.getString(R.string.undo),
                         duration = SnackbarDuration.Short,
                     )
@@ -1406,6 +1407,7 @@ fun QueueScreen(
             QueueMenu(
                 songTitle = track.title,
                 artistName = track.artist,
+                artists = song.artists,
                 albumName = song.album?.name,
                 duration = track.duration,
                 thumbnailUrl = track.thumbnailUrl,
@@ -1427,11 +1429,7 @@ fun QueueScreen(
                     viewModel.toggleLikeQueueItem(menuIndex)
                 },
                 onGoToAlbum = song.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
-                onGoToArtist =
-                    song.artists
-                        .firstOrNull()
-                        ?.id
-                        ?.let { artistId -> { onNavigateToArtist(artistId) } },
+                onGoToArtist = onNavigateToArtist,
                 onShare = {
                     viewModel.shareSong(song)
                 },

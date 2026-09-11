@@ -8,6 +8,17 @@ import kotlin.test.assertTrue
 
 class MusicQueueTest {
     @Test
+    fun singleItemShufflePublishesModeChange() {
+        val queue = MusicQueue()
+        queue.setQueue(listOf(song("only")))
+
+        queue.toggleShuffle()
+
+        assertTrue(queue.shuffleEnabled.value)
+        assertEquals(listOf("only"), queue.items.value.map { it.id })
+    }
+
+    @Test
     fun replaceCurrentUpdatesDisplayedAndCanonicalQueues() {
         val queue = MusicQueue()
         val first = song("first")
@@ -88,6 +99,21 @@ class MusicQueueTest {
         queue.toggleShuffle()
 
         assertEquals(original.map { it.id }, queue.items.value.map { it.id })
+    }
+
+    @Test
+    fun restoreAfterShuffleModeChangeKeepsTheCurrentItemAndCanonicalOrder() {
+        val queue = MusicQueue()
+        queue.setQueue(listOf(song("removed"), song("current")), startIndex = 0)
+        queue.toggleShuffle()
+        val removal = queue.removeAt(setOf(0))!!
+
+        queue.toggleShuffle()
+        queue.restore(removal)
+
+        assertFalse(queue.isShuffled)
+        assertEquals(listOf("removed", "current"), queue.items.value.map { it.id })
+        assertEquals("current", queue.currentItem()?.id)
     }
 
     @Test

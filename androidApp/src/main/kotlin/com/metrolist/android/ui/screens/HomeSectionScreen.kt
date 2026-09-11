@@ -241,13 +241,7 @@ fun HomeSectionScreen(
                 song.album?.id?.let { onNavigateToAlbum(it) }
                 selectedMenuSong = null
             },
-            onGoToArtist = {
-                song.artists
-                    .firstOrNull()
-                    ?.id
-                    ?.let { onNavigateToArtist(it) }
-                selectedMenuSong = null
-            },
+            onGoToArtist = onNavigateToArtist,
         )
     }
 }

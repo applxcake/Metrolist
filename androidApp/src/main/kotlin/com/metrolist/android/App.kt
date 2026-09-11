@@ -109,9 +109,7 @@ class App :
 
         // Install the local crash UI before Sentry so Sentry can wrap and flush the handler chain.
         CrashHandler.install(this)
-        if (onboardingManager.isComplete && Settings.shared.sentryEnabled) {
-            SentryManager.initialize(this)
-        }
+        if (onboardingManager.isComplete) SentryManager.initialize(this)
         migrateChuckerStorage()
         val chuckerInterceptor =
             ChuckerInterceptor
@@ -232,7 +230,7 @@ class App :
         Settings.shared.sentryEnabled = sendCrashReports
         onboardingManager.complete()
         setPlaybackServicesEnabled(true)
-        if (sendCrashReports) SentryManager.initialize(this)
+        SentryManager.initialize(this)
         startDatabaseDependentServices()
     }
 

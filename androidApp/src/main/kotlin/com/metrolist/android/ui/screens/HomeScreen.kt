@@ -472,11 +472,7 @@ fun HomeScreen(
                         } else {
                             song.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } }
                         },
-                    onGoToArtist =
-                        song.artists
-                            .firstOrNull()
-                            ?.id
-                            ?.let { artistId -> { onNavigateToArtist(artistId) } },
+                    onGoToArtist = onNavigateToArtist,
                     onShowInfo = { detailsSong = song },
                     onRefetch = {
                         scope.launch {

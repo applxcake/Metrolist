@@ -24,6 +24,8 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
+import com.metrolist.shared.cast.CastState
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.utils.canonicalArtworkUrl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +40,109 @@ import kotlinx.coroutines.launch
  * A Media3 Player implementation that exposes the active Android audio/video backend.
  * Replicates the behavior expected by MediaLibrarySession for persistent notifications.
  */
+private data class QueuePeriodUid(
+    val index: Int,
+    val songId: String,
+)
+
+private fun SongItem.toMediaItem(): MediaItem =
+    MediaItem
+        .Builder()
+        .setMediaId(id)
+        .setMediaMetadata(
+            MediaMetadata
+                .Builder()
+                .setTitle(title)
+                .setArtist(artists.joinToString { it.name })
+                .setAlbumTitle(album?.name)
+                .setArtworkUri(thumbnail?.let(::canonicalArtworkUrl)?.toUri())
+                .build(),
+        ).build()
+
+internal fun mediaSessionTimeline(
+    songs: List<SongItem>,
+    currentIndex: Int,
+    currentDurationMs: Long,
+    isSeekable: Boolean = true,
+): Timeline =
+    object : Timeline() {
+        override fun getWindowCount(): Int = songs.size
+
+        override fun getWindow(
+            windowIndex: Int,
+            window: Window,
+            defaultPositionProjectionUs: Long,
+        ): Window {
+            val song = songs[windowIndex]
+            val durationMs =
+                if (windowIndex == currentIndex && currentDurationMs > 0) {
+                    currentDurationMs
+                } else {
+                    song.duration?.times(1000L) ?: C.TIME_UNSET
+                }
+            return window.set(
+                QueuePeriodUid(windowIndex, song.id),
+                song.toMediaItem(),
+                null,
+                C.TIME_UNSET,
+                C.TIME_UNSET,
+                C.TIME_UNSET,
+                isSeekable,
+                false,
+                null,
+                0,
+                Util.msToUs(durationMs),
+                windowIndex,
+                windowIndex,
+                0,
+            )
+        }
+
+        override fun getPeriodCount(): Int = songs.size
+
+        override fun getPeriod(
+            periodIndex: Int,
+            period: Period,
+            setIdentifiers: Boolean,
+        ): Period {
+            val song = songs[periodIndex]
+            val durationMs =
+                if (periodIndex == currentIndex && currentDurationMs > 0) {
+                    currentDurationMs
+                } else {
+                    song.duration?.times(1000L) ?: C.TIME_UNSET
+                }
+            val uid = QueuePeriodUid(periodIndex, song.id)
+            return period.set(
+                uid.takeIf { setIdentifiers },
+                uid.takeIf { setIdentifiers },
+                periodIndex,
+                Util.msToUs(durationMs),
+                0,
+                AdPlaybackState.NONE,
+                false,
+            )
+        }
+
+        override fun getIndexOfPeriod(uid: Any): Int =
+            (uid as? QueuePeriodUid)?.takeIf { it.index in songs.indices && songs[it.index].id == it.songId }?.index
+                ?: C.INDEX_UNSET
+
+        override fun getUidOfPeriod(periodIndex: Int): Any = QueuePeriodUid(periodIndex, songs[periodIndex].id)
+    }
+
+internal class RemoteVolumeTracker(
+    initialVolume: Float?,
+) {
+    private var lastAudibleVolume = initialVolume?.takeIf { it > 0f } ?: 1f
+
+    fun observe(volume: Float) {
+        if (volume > 0f) lastAudibleVolume = volume
+    }
+
+    fun volumeForMutedState(muted: Boolean): Float = if (muted) 0f else lastAudibleVolume.coerceAtLeast(0.01f)
+}
+
 @UnstableApi
 @Suppress("OVERRIDE_DEPRECATION")
 class MediaSessionPlayer(
@@ -45,14 +150,19 @@ class MediaSessionPlayer(
     private val repeatMode: MutableStateFlow<Int>,
     private val isPlaybackLockedProvider: () -> Boolean = { AndroidListenTogetherManager.isGuestPlaybackLocked },
     private val isPlaybackLockedFlow: StateFlow<Boolean> = AndroidListenTogetherManager.isGuestPlaybackLockedFlow,
+    private val remotePlaybackState: StateFlow<CastState>? = null,
+    private val onRemotePlaybackChange: (Boolean) -> Unit = {},
+    private val onRemoteStop: () -> Unit = {},
+    private val onRemoteSeek: (Long) -> Unit = {},
+    private val onRemoteVolumeChange: (Float) -> Unit = {},
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob()),
 ) : Player {
     companion object {
         const val TAG = "MediaSessionPlayer"
-        private val WINDOW_UID = Any()
     }
 
     private val listeners = mutableListOf<Player.Listener>()
+    private val remoteVolumeTracker = RemoteVolumeTracker(remotePlaybackState?.value?.volume)
 
     init {
         scope.launch {
@@ -82,6 +192,14 @@ class MediaSessionPlayer(
             }
         }
         scope.launch {
+            combine(musicPlayer.songQueue, musicPlayer.currentMediaItemIndex) { queue, index -> queue to index }
+                .collectLatest {
+                    listeners.forEach {
+                        it.onTimelineChanged(getCurrentTimeline(), Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED)
+                    }
+                }
+        }
+        scope.launch {
             musicPlayer.duration.collectLatest { duration ->
                 if (duration > 0) {
                     listeners.forEach {
@@ -95,6 +213,28 @@ class MediaSessionPlayer(
                 listeners.forEach {
                     it.onAvailableCommandsChanged(getAvailableCommands())
                     it.onTimelineChanged(getCurrentTimeline(), Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)
+                }
+            }
+        }
+        remotePlaybackState?.let { state ->
+            scope.launch {
+                var timelineDurationMs: Long? = null
+                state.collectLatest { remoteState ->
+                    remoteVolumeTracker.observe(remoteState.volume)
+                    val nextTimelineDurationMs = remoteState.durationMs.takeIf { remoteState.isConnected && it > 0L }
+                    val timelineDurationChanged = nextTimelineDurationMs != timelineDurationMs
+                    timelineDurationMs = nextTimelineDurationMs
+                    listeners.forEach { listener ->
+                        listener.onDeviceInfoChanged(getDeviceInfo())
+                        listener.onDeviceVolumeChanged(getDeviceVolume(), isDeviceMuted)
+                        listener.onAvailableCommandsChanged(getAvailableCommands())
+                        listener.onIsPlayingChanged(isPlaying)
+                        listener.onPlayWhenReadyChanged(playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+                        listener.onPlaybackStateChanged(playbackState)
+                        if (timelineDurationChanged) {
+                            listener.onTimelineChanged(getCurrentTimeline(), Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)
+                        }
+                    }
                 }
             }
         }
@@ -116,17 +256,21 @@ class MediaSessionPlayer(
 
     override fun play() {
         if (isPlaybackLockedProvider()) return
-        if (!musicPlayer.retryPendingQueuePlayback()) musicPlayer.resume()
+        if (remotePlaybackState?.value?.isConnected == true) {
+            onRemotePlaybackChange(true)
+        } else if (!musicPlayer.retryPendingQueuePlayback()) {
+            musicPlayer.resume()
+        }
     }
 
     override fun pause() {
         if (isPlaybackLockedProvider()) return
-        musicPlayer.pause()
+        if (remotePlaybackState?.value?.isConnected == true) onRemotePlaybackChange(false) else musicPlayer.pause()
     }
 
     override fun stop() {
         if (isPlaybackLockedProvider()) return
-        musicPlayer.stop()
+        if (remotePlaybackState?.value?.isConnected == true) onRemoteStop() else musicPlayer.stop()
     }
 
     override fun release() {
@@ -138,21 +282,36 @@ class MediaSessionPlayer(
         positionMs: Long,
     ) {
         if (isPlaybackLockedProvider()) return
-        musicPlayer.seekTo(positionMs)
+        if (mediaItemIndex != musicPlayer.currentMediaItemIndex.value) {
+            if (mediaItemIndex in musicPlayer.songQueue.value.indices) {
+                musicPlayer.skipToQueueItem(mediaItemIndex, positionMs)
+            }
+        } else if (remotePlaybackState?.value?.isConnected == true) {
+            onRemoteSeek(positionMs)
+        } else {
+            musicPlayer.seekTo(positionMs)
+        }
     }
 
     override fun getPlaybackState(): Int =
         when {
+            remotePlaybackState?.value?.isConnected == true -> Player.STATE_READY
             musicPlayer.currentSong.value == null -> Player.STATE_IDLE
             else -> Player.STATE_READY
         }
 
     override fun setPlayWhenReady(playWhenReady: Boolean) {
         if (isPlaybackLockedProvider()) return
-        if (playWhenReady) musicPlayer.resume() else musicPlayer.pause()
+        if (remotePlaybackState?.value?.isConnected == true) {
+            onRemotePlaybackChange(playWhenReady)
+        } else if (playWhenReady) {
+            musicPlayer.resume()
+        } else {
+            musicPlayer.pause()
+        }
     }
 
-    override fun getPlayWhenReady(): Boolean = musicPlayer.wantsPlayback
+    override fun getPlayWhenReady(): Boolean = remotePlaybackState?.value?.takeIf { it.isConnected }?.isPlaying ?: musicPlayer.wantsPlayback
 
     override fun setRepeatMode(repeatMode: Int) {
         if (isPlaybackLockedProvider()) return
@@ -174,24 +333,24 @@ class MediaSessionPlayer(
 
     override fun isLoading(): Boolean = false
 
-    override fun getDuration(): Long = musicPlayer.duration.value
+    override fun getDuration(): Long = remotePlaybackState?.value?.takeIf { it.isConnected }?.durationMs ?: musicPlayer.duration.value
 
-    override fun getCurrentPosition(): Long = musicPlayer.currentPosition.value
+    override fun getCurrentPosition(): Long =
+        remotePlaybackState?.value?.takeIf { it.isConnected }?.positionMs ?: musicPlayer.currentPosition.value
 
-    override fun getBufferedPosition(): Long = musicPlayer.bufferedPosition.value
+    override fun getBufferedPosition(): Long =
+        remotePlaybackState?.value?.takeIf { it.isConnected }?.positionMs ?: musicPlayer.bufferedPosition.value
 
     override fun getBufferedPercentage(): Int {
-        val dur = musicPlayer.duration.value
+        val dur = duration
         return if (dur > 0L) {
-            ((musicPlayer.bufferedPosition.value.toFloat() / dur.toFloat()) * 100).toInt().coerceIn(0, 100)
+            ((bufferedPosition.toFloat() / dur.toFloat()) * 100).toInt().coerceIn(0, 100)
         } else {
             0
         }
     }
 
-    override fun getTotalBufferedDuration(): Long =
-        (musicPlayer.bufferedPosition.value - musicPlayer.currentPosition.value)
-            .coerceAtLeast(0L)
+    override fun getTotalBufferedDuration(): Long = (bufferedPosition - currentPosition).coerceAtLeast(0L)
 
     override fun getPlaybackParameters(): PlaybackParameters = PlaybackParameters(musicPlayer.playbackSpeed())
 
@@ -200,66 +359,46 @@ class MediaSessionPlayer(
         musicPlayer.setPlaybackSpeed(playbackParameters.speed)
     }
 
-    override fun getCurrentTimeline(): Timeline =
-        object : Timeline() {
-            override fun getWindowCount(): Int = if (musicPlayer.currentSong.value != null) 1 else 0
-
-            override fun getWindow(
-                windowIndex: Int,
-                window: Window,
-                defaultPositionProjectionUs: Long,
-            ): Window {
-                val durationMs = musicPlayer.duration.value
-                window.set(
-                    WINDOW_UID,
-                    getCurrentMediaItem(),
-                    null,
-                    C.TIME_UNSET,
-                    C.TIME_UNSET,
-                    C.TIME_UNSET,
-                    !isPlaybackLockedProvider(), // isSeekable
-                    false, // isDynamic
-                    null, // liveConfiguration
-                    0,
-                    durationMs,
-                    0,
-                    0,
-                    0,
-                )
-                return window
-            }
-
-            override fun getPeriodCount(): Int = if (musicPlayer.currentSong.value != null) 1 else 0
-
-            override fun getPeriod(
-                periodIndex: Int,
-                period: Period,
-                setIdentifiers: Boolean,
-            ): Period {
-                val durationMs = musicPlayer.duration.value
-                period.set(WINDOW_UID, WINDOW_UID, 0, Util.msToUs(durationMs), 0, AdPlaybackState.NONE, false)
-                return period
-            }
-
-            override fun getIndexOfPeriod(uid: Any): Int = if (uid == WINDOW_UID) 0 else C.INDEX_UNSET
-
-            override fun getUidOfPeriod(periodIndex: Int): Any = WINDOW_UID
-        }
-
-    override fun getCurrentMediaItemIndex(): Int = 0
-
-    override fun getMediaItemCount(): Int = if (musicPlayer.currentSong.value != null) 1 else 0
-
-    override fun getMediaItemAt(index: Int): MediaItem = getCurrentMediaItem() ?: MediaItem.EMPTY
-
-    override fun getCurrentMediaItem(): MediaItem? {
-        val song = musicPlayer.currentSong.value ?: return null
-        return MediaItem
-            .Builder()
-            .setMediaId(song.id)
-            .setMediaMetadata(getMediaMetadata())
-            .build()
+    override fun getCurrentTimeline(): Timeline {
+        val currentSong = musicPlayer.currentSong.value
+        val songs = musicPlayer.songQueue.value.ifEmpty { listOfNotNull(currentSong) }
+        val currentIndex = musicPlayer.currentMediaItemIndex.value.takeIf { it in songs.indices } ?: 0
+        return mediaSessionTimeline(
+            songs = songs,
+            currentIndex = currentIndex,
+            currentDurationMs = duration,
+            isSeekable = !isPlaybackLockedProvider(),
+        )
     }
+
+    override fun getCurrentMediaItemIndex(): Int =
+        musicPlayer.currentMediaItemIndex.value.takeIf { it in musicPlayer.songQueue.value.indices } ?: 0
+
+    override fun getMediaItemCount(): Int =
+        musicPlayer.songQueue.value.size.coerceAtLeast(
+            if (musicPlayer.currentSong.value ==
+                null
+            ) {
+                0
+            } else {
+                1
+            },
+        )
+
+    override fun getMediaItemAt(index: Int): MediaItem =
+        musicPlayer.songQueue.value
+            .getOrNull(index)
+            ?.toMediaItem()
+            ?: musicPlayer.currentSong.value
+                ?.takeIf { index == 0 }
+                ?.toMediaItem()
+            ?: MediaItem.EMPTY
+
+    override fun getCurrentMediaItem(): MediaItem? =
+        musicPlayer.songQueue.value
+            .getOrNull(getCurrentMediaItemIndex())
+            ?.toMediaItem()
+            ?: musicPlayer.currentSong.value?.toMediaItem()
 
     override fun getMediaMetadata(): MediaMetadata {
         val song = musicPlayer.currentSong.value ?: return MediaMetadata.EMPTY
@@ -284,21 +423,33 @@ class MediaSessionPlayer(
 
     override fun getCurrentCues(): CueGroup = CueGroup.EMPTY_TIME_ZERO
 
-    override fun getDeviceInfo(): DeviceInfo = DeviceInfo.UNKNOWN
+    override fun getDeviceInfo(): DeviceInfo =
+        if (remotePlaybackState?.value?.isConnected == true) {
+            DeviceInfo(DeviceInfo.PLAYBACK_TYPE_REMOTE, 0, 100)
+        } else {
+            DeviceInfo.UNKNOWN
+        }
 
-    override fun getDeviceVolume(): Int = 0
+    override fun getDeviceVolume(): Int = ((remotePlaybackState?.value?.volume ?: 0f) * 100).toInt().coerceIn(0, 100)
 
-    override fun isDeviceMuted(): Boolean = false
+    override fun isDeviceMuted(): Boolean = remotePlaybackState?.value?.isConnected == true && getDeviceVolume() == 0
 
     override fun setDeviceVolume(
         volume: Int,
         flags: Int,
-    ) { }
+    ) {
+        if (remotePlaybackState?.value?.isConnected != true) return
+        val normalized = volume.coerceIn(0, 100) / 100f
+        remoteVolumeTracker.observe(normalized)
+        onRemoteVolumeChange(normalized)
+    }
 
     override fun setDeviceMuted(
         muted: Boolean,
         flags: Int,
-    ) { }
+    ) {
+        setDeviceVolume((remoteVolumeTracker.volumeForMutedState(muted) * 100).toInt(), flags)
+    }
 
     override fun getAudioAttributes(): AudioAttributes = AudioAttributes.DEFAULT
 
@@ -340,15 +491,31 @@ class MediaSessionPlayer(
         musicPlayer.clearVideoSurface(surface)
     }
 
-    override fun getCurrentPeriodIndex(): Int = 0
+    override fun getCurrentPeriodIndex(): Int = getCurrentMediaItemIndex()
 
-    override fun getNextMediaItemIndex(): Int = -1
+    override fun getNextMediaItemIndex(): Int {
+        val index = getCurrentMediaItemIndex()
+        val lastIndex = musicPlayer.songQueue.value.lastIndex
+        return when {
+            index < lastIndex -> index + 1
+            repeatMode.value == Player.REPEAT_MODE_ALL && lastIndex >= 0 -> 0
+            else -> C.INDEX_UNSET
+        }
+    }
 
-    override fun getPreviousMediaItemIndex(): Int = -1
+    override fun getPreviousMediaItemIndex(): Int {
+        val index = getCurrentMediaItemIndex()
+        val lastIndex = musicPlayer.songQueue.value.lastIndex
+        return when {
+            index > 0 -> index - 1
+            repeatMode.value == Player.REPEAT_MODE_ALL && lastIndex >= 0 -> lastIndex
+            else -> C.INDEX_UNSET
+        }
+    }
 
-    override fun hasNextMediaItem(): Boolean = false
+    override fun hasNextMediaItem(): Boolean = getNextMediaItemIndex() != C.INDEX_UNSET
 
-    override fun hasPreviousMediaItem(): Boolean = false
+    override fun hasPreviousMediaItem(): Boolean = getPreviousMediaItemIndex() != C.INDEX_UNSET
 
     override fun seekToNext() {
         if (isPlaybackLockedProvider()) return
@@ -364,24 +531,24 @@ class MediaSessionPlayer(
 
     override fun seekToPrevious() {
         if (isPlaybackLockedProvider()) return
-        musicPlayer.skipToPrevious()
+        val remoteState = remotePlaybackState?.value?.takeIf { it.isConnected }
+        if (remoteState == null) {
+            musicPlayer.skipToPrevious()
+        } else if (shouldRestartCurrentItem(remoteState.positionMs, musicPlayer.currentMediaItemIndex.value)) {
+            onRemoteSeek(0L)
+        } else {
+            seekToPreviousMediaItem()
+        }
     }
 
     override fun seekToNextMediaItem() {
         if (isPlaybackLockedProvider()) return
-        val mode = repeatMode.value
-        val index = musicPlayer.currentMediaItemIndex.value
-        val lastIndex = musicPlayer.songQueue.value.lastIndex
-        if (mode == Player.REPEAT_MODE_ALL && index == lastIndex && lastIndex >= 0) {
-            musicPlayer.skipToQueueItem(0)
-        } else {
-            musicPlayer.skipToNext()
-        }
+        getNextMediaItemIndex().takeUnless { it == C.INDEX_UNSET }?.let(musicPlayer::skipToQueueItem)
     }
 
     override fun seekToPreviousMediaItem() {
         if (isPlaybackLockedProvider()) return
-        musicPlayer.skipToPrevious()
+        getPreviousMediaItemIndex().takeUnless { it == C.INDEX_UNSET }?.let(musicPlayer::skipToQueueItem)
     }
 
     override fun setPlaybackSpeed(speed: Float) {
@@ -407,7 +574,14 @@ class MediaSessionPlayer(
                     Player.COMMAND_GET_VOLUME,
                     Player.COMMAND_SET_VOLUME,
                     Player.COMMAND_GET_TIMELINE,
+                    Player.COMMAND_GET_DEVICE_VOLUME,
                 )
+        if (remotePlaybackState?.value?.isConnected == true) {
+            builder.addAll(
+                Player.COMMAND_SET_DEVICE_VOLUME,
+                Player.COMMAND_ADJUST_DEVICE_VOLUME,
+            )
+        }
         if (!isPlaybackLockedProvider()) {
             builder.addAll(
                 Player.COMMAND_PLAY_PAUSE,
@@ -418,6 +592,8 @@ class MediaSessionPlayer(
                 Player.COMMAND_SEEK_TO_PREVIOUS,
                 Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
                 Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+                Player.COMMAND_SET_REPEAT_MODE,
+                Player.COMMAND_SET_SHUFFLE_MODE,
             )
         }
         return builder.build()
@@ -445,13 +621,17 @@ class MediaSessionPlayer(
 
     override fun getContentBufferedPosition(): Long = getBufferedPosition()
 
-    override fun setDeviceVolume(volume: Int) { }
+    override fun setDeviceVolume(volume: Int) {
+        setDeviceVolume(volume, 0)
+    }
 
-    override fun setDeviceMuted(muted: Boolean) { }
+    override fun setDeviceMuted(muted: Boolean) {
+        setDeviceMuted(muted, 0)
+    }
 
     override fun seekToDefaultPosition() {
         if (isPlaybackLockedProvider()) return
-        seekTo(0, 0)
+        seekTo(getCurrentMediaItemIndex(), 0)
     }
 
     override fun seekToDefaultPosition(mediaItemIndex: Int) {
@@ -461,7 +641,7 @@ class MediaSessionPlayer(
 
     override fun seekTo(positionMs: Long) {
         if (isPlaybackLockedProvider()) return
-        seekTo(0, positionMs)
+        seekTo(getCurrentMediaItemIndex(), positionMs)
     }
 
     override fun addMediaItem(mediaItem: MediaItem) { }
@@ -544,7 +724,7 @@ class MediaSessionPlayer(
 
     override fun getPlaybackSuppressionReason(): Int = Player.PLAYBACK_SUPPRESSION_REASON_NONE
 
-    override fun isPlaying(): Boolean = musicPlayer.isPlaying.value
+    override fun isPlaying(): Boolean = remotePlaybackState?.value?.takeIf { it.isConnected }?.isPlaying ?: musicPlayer.isPlaying.value
 
     override fun getPlayerError(): PlaybackException? = null
 
@@ -564,11 +744,11 @@ class MediaSessionPlayer(
 
     override fun getCurrentManifest(): Any? = null
 
-    override fun getCurrentWindowIndex(): Int = 0
+    override fun getCurrentWindowIndex(): Int = getCurrentMediaItemIndex()
 
-    override fun getNextWindowIndex(): Int = -1
+    override fun getNextWindowIndex(): Int = getNextMediaItemIndex()
 
-    override fun getPreviousWindowIndex(): Int = -1
+    override fun getPreviousWindowIndex(): Int = getPreviousMediaItemIndex()
 
     override fun isCurrentWindowDynamic(): Boolean = false
 
@@ -586,13 +766,21 @@ class MediaSessionPlayer(
 
     override fun getSurfaceSize(): androidx.media3.common.util.Size = androidx.media3.common.util.Size.UNKNOWN
 
-    override fun increaseDeviceVolume() { }
+    override fun increaseDeviceVolume() {
+        setDeviceVolume(getDeviceVolume() + 5, 0)
+    }
 
-    override fun increaseDeviceVolume(flags: Int) { }
+    override fun increaseDeviceVolume(flags: Int) {
+        setDeviceVolume(getDeviceVolume() + 5, flags)
+    }
 
-    override fun decreaseDeviceVolume() { }
+    override fun decreaseDeviceVolume() {
+        setDeviceVolume(getDeviceVolume() - 5, 0)
+    }
 
-    override fun decreaseDeviceVolume(flags: Int) { }
+    override fun decreaseDeviceVolume(flags: Int) {
+        setDeviceVolume(getDeviceVolume() - 5, flags)
+    }
 
     override fun setAudioAttributes(
         audioAttributes: AudioAttributes,

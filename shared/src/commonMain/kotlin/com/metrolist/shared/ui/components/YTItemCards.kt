@@ -44,11 +44,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
@@ -129,31 +134,40 @@ fun ArtistSubtitle(
     color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     clickable: Boolean = true,
 ) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Start,
-    ) {
-        artists.forEachIndexed { index, artist ->
-            MetadataLink(
-                text = artist.name,
-                id = artist.id,
-                onClick = onArtistClick,
-                style = style,
-                color = color,
-                modifier = Modifier.weight(1f, fill = false),
-                enabled = clickable,
-            )
-
-            if (index < artists.size - 1) {
-                Text(
-                    text = ", ",
-                    style = style,
-                    color = color,
-                )
+    val linkStyles =
+        TextLinkStyles(
+            style = SpanStyle(color = color),
+            focusedStyle = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline),
+            hoveredStyle = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline),
+        )
+    val text =
+        buildAnnotatedString {
+            artists.forEachIndexed { index, artist ->
+                val artistId = artist.id
+                if (clickable && artistId != null && onArtistClick != null) {
+                    withLink(
+                        LinkAnnotation.Clickable(
+                            tag = artistId,
+                            styles = linkStyles,
+                            linkInteractionListener = { onArtistClick(artistId) },
+                        ),
+                    ) {
+                        append(artist.name)
+                    }
+                } else {
+                    append(artist.name)
+                }
+                if (index < artists.lastIndex) append(", ")
             }
         }
-    }
+    Text(
+        text = text,
+        modifier = modifier,
+        style = style,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)

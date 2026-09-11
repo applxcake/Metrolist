@@ -13,6 +13,23 @@ sealed interface ReconnectAction {
     data object SurfaceFatal : ReconnectAction
 }
 
+internal class DiscordReconnectBackoff {
+    private var attempt = 0
+
+    fun nextDelayMs(rateLimited: Boolean): Long {
+        attempt = (attempt + 1).coerceAtMost(MAX_ATTEMPT)
+        return if (rateLimited) 60_000L else (1_000L * (1 shl (attempt - 1))).coerceAtMost(64_000L)
+    }
+
+    fun reset() {
+        attempt = 0
+    }
+
+    private companion object {
+        const val MAX_ATTEMPT = 7
+    }
+}
+
 object DiscordReconnectStrategy {
     fun decide(
         closeCode: Int,

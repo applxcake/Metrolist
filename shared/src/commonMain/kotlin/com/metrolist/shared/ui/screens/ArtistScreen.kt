@@ -3,6 +3,7 @@ package com.metrolist.shared.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -752,8 +753,10 @@ private fun ArtistSectionContent(
                     .fillMaxWidth()
                     .padding(horizontal = horizontalPadding)
                     .clip(RoundedCornerShape(16.dp))
-                    .clickable { onItemClick(release) }
-                    .padding(12.dp),
+                    .combinedClickable(
+                        onClick = { onItemClick(release) },
+                        onLongClick = { onItemLongClick(release) },
+                    ).padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             AsyncImage(

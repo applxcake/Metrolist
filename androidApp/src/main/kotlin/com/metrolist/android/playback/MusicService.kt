@@ -108,6 +108,7 @@ import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 import org.koin.android.ext.android.inject
 import org.koin.core.component.KoinComponent
 import timber.log.Timber
@@ -115,6 +116,9 @@ import java.io.IOException
 import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import com.metrolist.shared.generated.resources.Res as SharedRes
+import com.metrolist.shared.generated.resources.shuffle as sharedShuffle
+import com.metrolist.shared.generated.resources.start_radio as sharedStartRadio
 
 internal const val NEXT_TRACK_PRELOAD_DELAY_MS = 5_000L
 private const val NEXT_TRACK_PRELOAD_SETTLE_DELAY_MS = 500L
@@ -149,7 +153,7 @@ internal fun hasUpcomingQueuedTracks(
 ): Boolean {
     if (queue.isEmpty() || currentIndex !in queue.indices) return false
     for (i in (currentIndex + 1) until queue.size) {
-        if (!queue[i].queueSourceTitle.isRecommendationGeneratedQueueSource()) {
+        if (!queue[i].queueSourceTitle.isRecommendedQueueSource()) {
             return true
         }
     }
@@ -193,8 +197,9 @@ internal fun repeatedQueueIndex(
 
 internal suspend fun <T> cachedAudioResource(
     wantVideo: Boolean,
+    videoResolutionFailed: Boolean = false,
     load: suspend () -> T?,
-): T? = if (wantVideo) null else load()
+): T? = if (wantVideo && !videoResolutionFailed) null else load()
 
 internal fun shouldRequestQueueVideo(
     musicVideosEnabled: Boolean,
@@ -249,6 +254,7 @@ internal fun isGuestRestrictedPlayerCommand(command: Int): Boolean =
 private fun automotivePlayerCommands(): Player.Commands =
     MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
         .buildUpon()
+        .remove(Player.COMMAND_CHANGE_MEDIA_ITEMS)
         .apply { automotiveExtraPlayerCommands.forEach(::add) }
         .build()
 
@@ -391,7 +397,16 @@ class MusicService :
                 appVersion = BuildConfig.APP_VERSION,
             )
         player = ExoPlaybackPlayer(this)
-        media3Player = MediaSessionPlayer(player, _repeatMode)
+        media3Player =
+            MediaSessionPlayer(
+                musicPlayer = player,
+                repeatMode = _repeatMode,
+                remotePlaybackState = castManager.state,
+                onRemotePlaybackChange = ::setCastPlayback,
+                onRemoteStop = ::stopCastPlayback,
+                onRemoteSeek = ::seekCastTo,
+                onRemoteVolumeChange = ::setCastVolume,
+            )
         automotiveLibrary = AutomotiveMediaLibrary(this, database)
         scrobbleManager = ScrobbleManager(serviceScope)
         sleepTimerController = SleepTimerController(serviceScope, MusicSleepTimerPlayer(player))
@@ -428,12 +443,19 @@ class MusicService :
     private fun observeCastState() {
         serviceScope.launch {
             var wasConnected = false
+            var handledEnd = false
             castManager.state.collect { state ->
                 val connectionLost = wasConnected && !state.isConnected && state.error != null
                 wasConnected = state.isConnected
                 if (connectionLost) {
                     player.seekTo(state.positionMs)
                     if (state.isPlaying) player.resume()
+                }
+                if (state.hasEnded && !handledEnd) {
+                    handledEnd = true
+                    handlePlaybackCompletion()
+                } else if (!state.hasEnded) {
+                    handledEnd = false
                 }
             }
         }
@@ -496,10 +518,14 @@ class MusicService :
         }
     }
 
-    fun toggleCastPlayback() {
-        serviceScope.launch {
-            if (castManager.state.value.isPlaying) castManager.pause() else castManager.play()
-        }
+    fun toggleCastPlayback() = setCastPlayback(!castManager.state.value.isPlaying)
+
+    fun setCastPlayback(playing: Boolean) {
+        serviceScope.launch { if (playing) castManager.play() else castManager.pause() }
+    }
+
+    fun stopCastPlayback() {
+        serviceScope.launch { castManager.stop() }
     }
 
     fun seekCastTo(positionMs: Long) {
@@ -559,10 +585,18 @@ class MusicService :
                 .build()
 
         serviceScope.launch {
-            combine(player.currentSong, SongLikeState.likedSongsFlow) { song, _ ->
-                song?.id
+            val shuffleLabel = getString(SharedRes.string.sharedShuffle)
+            val startRadioLabel = getString(SharedRes.string.sharedStartRadio)
+            combine(player.currentSong, SongLikeState.likedSongsFlow, player.shuffleEnabled) { song, _, shuffleEnabled ->
+                Triple(song?.id, song?.id?.let(SongLikeState::isLiked), shuffleEnabled)
             }.distinctUntilChanged().collect {
-                mediaSession?.setMediaButtonPreferences(ImmutableList.of(createLikeButton()))
+                mediaSession?.setMediaButtonPreferences(
+                    ImmutableList.of(
+                        createLikeButton(),
+                        createShuffleButton(shuffleLabel),
+                        createRadioButton(startRadioLabel),
+                    ),
+                )
             }
         }
     }
@@ -621,9 +655,7 @@ class MusicService :
         }
 
         serviceScope.launch {
-            player.onEOFPlaybackInstance.collect { completedPlaybackInstanceId ->
-                advanceQueueAfterCurrent(completedPlaybackInstanceId)
-            }
+            player.onEOFPlaybackInstance.collect(::handlePlaybackCompletion)
         }
         serviceScope.launch {
             combine(
@@ -942,8 +974,8 @@ class MusicService :
                 resource != null &&
                 castManager.replaceMedia(
                     media = CastMedia(request.song.title, request.song.previewThumbnailUrl, resource, player.duration.value),
-                    positionMs = 0L,
-                    autoplay = remoteState.isPlaying,
+                    positionMs = request.positionMs,
+                    autoplay = remoteState.isPlaying || remoteState.hasEnded,
                     volume = remoteState.volume,
                 )
             ) {
@@ -958,7 +990,8 @@ class MusicService :
         }
         val wantVideo = shouldRequestQueueVideo(Settings.shared.enableMusicVideos, request.song.isVideoSong)
         val hints = request.song.toAndroidContentHints(wantVideo = wantVideo)
-        val targetPosition = (pendingRestorePositionMs?.takeIf { request.song.id == restoredSongId } ?: 0L).coerceAtLeast(0L)
+        val targetPosition =
+            (pendingRestorePositionMs?.takeIf { request.song.id == restoredSongId } ?: request.positionMs).coerceAtLeast(0L)
         pendingRestorePositionMs = null
         restoredSongId = null
         var errorReason: String? = null
@@ -1082,6 +1115,22 @@ class MusicService :
             .setEnabled(song != null)
             .build()
     }
+
+    private fun createShuffleButton(label: String): CommandButton =
+        CommandButton
+            .Builder(if (player.isShuffleEnabled) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
+            .setDisplayName(label)
+            .setSessionCommand(MediaSessionConstants.CommandToggleShuffle)
+            .setEnabled(player.currentSong.value != null)
+            .build()
+
+    private fun createRadioButton(label: String): CommandButton =
+        CommandButton
+            .Builder(CommandButton.ICON_RADIO)
+            .setDisplayName(label)
+            .setSessionCommand(MediaSessionConstants.CommandToggleStartRadio)
+            .setEnabled(player.currentSong.value != null)
+            .build()
 
     override fun onStartCommand(
         intent: Intent?,
@@ -1388,14 +1437,31 @@ class MusicService :
                                 GlobalYouTubeRepository.instance.startRadioQueue(seedSongId)
                             }
                         }
-                    applyMixPage(
-                        page = page,
-                        expectedSessionId = sessionId,
-                        expectedRequestGeneration = requestGeneration,
-                        replaceGeneratedSongs = false,
-                        playlistId = "RDAMVM$seedSongId",
-                        params = null,
-                    )
+                    val applied =
+                        applyMixPage(
+                            page = page,
+                            expectedSessionId = sessionId,
+                            expectedRequestGeneration = requestGeneration,
+                            replaceGeneratedSongs = false,
+                            generatedQueueSourceTitle = QUEUE_SOURCE_AUTO_MIX,
+                            playlistId = "RDAMVM$seedSongId",
+                            params = null,
+                        )
+                    val continuation = page.continuation
+                    if (applied && continuation != null) {
+                        val suggestions =
+                            withQueueLoading {
+                                withContext(Dispatchers.IO) {
+                                    GlobalYouTubeRepository.instance.continueRadioQueue(continuation)
+                                }
+                            }
+                        applyMixPage(
+                            page = suggestions,
+                            expectedSessionId = sessionId,
+                            expectedRequestGeneration = requestGeneration,
+                            replaceGeneratedSongs = false,
+                        )
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -1434,6 +1500,7 @@ class MusicService :
                         expectedSessionId = sessionId,
                         expectedRequestGeneration = requestGeneration,
                         replaceGeneratedSongs = true,
+                        generatedQueueSourceTitle = QUEUE_SOURCE_AUTO_MIX,
                         selectedChipId = chip.id,
                         playlistId = chip.playlistId,
                         params = chip.params,
@@ -1454,6 +1521,7 @@ class MusicService :
         expectedSessionId: Long,
         expectedRequestGeneration: Long,
         replaceGeneratedSongs: Boolean,
+        generatedQueueSourceTitle: String = QUEUE_SOURCE_RECOMMENDED,
         selectedChipId: String? = null,
         playlistId: String? = null,
         params: String? = null,
@@ -1486,7 +1554,7 @@ class MusicService :
             buildRadioQueueRecommendations(
                 songs = varyRadioRecommendations(page.songs),
                 queuedSongIds = retainedIds,
-                generatedQueueSourceTitle = QUEUE_SOURCE_RECOMMENDED,
+                generatedQueueSourceTitle = generatedQueueSourceTitle,
                 isBlocked = { song -> isSongBlocked(song.id) },
             )
         val additions = if (limit != null && limit > 0) rawAdditions.take(limit) else rawAdditions
@@ -1682,7 +1750,7 @@ class MusicService :
         // Check for existing suggested tracks in the queue after currentIndex
         val suggestedIndices =
             currentQueue.indices.filter { index ->
-                index > currentIndex && currentQueue[index].queueSourceTitle.isRecommendationGeneratedQueueSource()
+                index > currentIndex && currentQueue[index].queueSourceTitle.isRecommendedQueueSource()
             }
 
         if (suggestedIndices.isNotEmpty()) {
@@ -1827,6 +1895,14 @@ class MusicService :
         savePlaybackState()
 
         return true
+    }
+
+    private suspend fun handlePlaybackCompletion(completedPlaybackInstanceId: Long? = null) {
+        if (sleepTimerController.isStopAfterCurrentSong) {
+            sleepTimerController.onEndOfMediaItem()
+        } else {
+            advanceQueueAfterCurrent(completedPlaybackInstanceId)
+        }
     }
 
     private suspend fun advanceQueueAfterCurrent(completedPlaybackInstanceId: Long? = null) {
@@ -2237,6 +2313,9 @@ class MusicService :
             } catch (e: Exception) {
                 Timber.tag(MUSIC_VIDEO_TAG).w(e, "resource resolve failed videoId=%s wantVideo=%s", song.id, wantVideo)
                 if (wantVideo) {
+                    cachedAudioResource(wantVideo = true, videoResolutionFailed = true) {
+                        audioCacheManager.getCachedPlaybackResource(song.id)
+                    }?.let { return@withContext PlaybackFetchResult(resource = it) }
                     try {
                         Timber.tag(MUSIC_VIDEO_TAG).d("resource audio fallback start videoId=%s", song.id)
                         val audioResource =
@@ -2339,6 +2418,7 @@ class MusicService :
                     .buildUpon()
                     .add(MediaSessionConstants.CommandToggleLike)
                     .add(MediaSessionConstants.CommandToggleShuffle)
+                    .add(MediaSessionConstants.CommandToggleStartRadio)
                     .build()
             return MediaSession.ConnectionResult.accept(
                 sessionCommands,
@@ -2383,6 +2463,13 @@ class MusicService :
                         return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
                     }
                     media3Player?.shuffleModeEnabled = !player.isShuffleEnabled
+                }
+
+                MediaSessionConstants.ACTION_TOGGLE_START_RADIO -> {
+                    if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
+                        return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
+                    }
+                    player.currentSong.value?.let(::playMix)
                 }
 
                 else -> {

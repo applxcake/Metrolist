@@ -26,6 +26,7 @@ object ScrobbleSessions {
 
     fun restorePersistedAccounts() {
         lastFmAccount = loadLastFmAccount()
+        LastFM.sessionKey = lastFmAccount?.credential
         listenBrainzAccount = loadListenBrainzAccount()
     }
 
@@ -86,7 +87,7 @@ object ScrobbleSessions {
         }
 
     private fun loadLastFmAccount(): ScrobbleAccount? {
-        val credential = LastFM.sessionKey.orEmpty()
+        val credential = Settings.shared.lastFmSession
         val account = Settings.shared.lastFmUsername
         return if (credential.isBlank() || account.isBlank()) {
             null

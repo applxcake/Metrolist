@@ -239,6 +239,7 @@ fun PlaylistScreen(
     }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val isTopBarCollapsed = scrollBehavior.state.overlappedFraction > 0.5f
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val isWideLayout = LocalWindowInfo.current.containerSize.width >= with(LocalDensity.current) { 840.dp.roundToPx() }
 
@@ -259,7 +260,7 @@ fun PlaylistScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    if (scrollBehavior.state.overlappedFraction > 0.5f) {
+                    if (isTopBarCollapsed) {
                         Text(
                             text = playlistInfo?.title ?: "",
                             maxLines = 1,
@@ -268,13 +269,13 @@ fun PlaylistScreen(
                     }
                 },
                 navigationIcon = {
-                    if (!isWideLayout || scrollBehavior.state.overlappedFraction > 0.5f) {
+                    if (!isWideLayout || isTopBarCollapsed) {
                         FilledTonalIconButton(
                             onClick = onBackClick,
                             colors =
                                 IconButtonDefaults.filledTonalIconButtonColors(
                                     containerColor =
-                                        if (scrollBehavior.state.overlappedFraction > 0.5f) {
+                                        if (isTopBarCollapsed) {
                                             Color.Transparent
                                         } else {
                                             MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f)
@@ -291,7 +292,7 @@ fun PlaylistScreen(
                         colors =
                             IconButtonDefaults.filledTonalIconButtonColors(
                                 containerColor =
-                                    if (scrollBehavior.state.overlappedFraction > 0.5f) {
+                                    if (isTopBarCollapsed) {
                                         Color.Transparent
                                     } else {
                                         MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f)
@@ -303,8 +304,8 @@ fun PlaylistScreen(
                 },
                 colors =
                     TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
+                        scrolledContainerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
                     ),
                 scrollBehavior = scrollBehavior,
             )
@@ -686,11 +687,7 @@ fun PlaylistScreen(
                 },
                 onDownload = { downloadSongs(listOf(song)) },
                 onGoToAlbum = song.album?.id?.let { albumId -> { onAlbumClick(albumId) } },
-                onGoToArtist =
-                    song.artists
-                        .firstOrNull()
-                        ?.id
-                        ?.let { artistId -> { onArtistClick(artistId) } },
+                onGoToArtist = onArtistClick,
                 onRemove = if (isEditablePlaylist) ({ viewModel.removeSong(song) }) else null,
                 removeLabel = stringResource(R.string.remove_from_playlist),
             )

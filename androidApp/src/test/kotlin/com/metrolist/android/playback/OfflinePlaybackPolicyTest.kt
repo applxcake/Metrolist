@@ -15,5 +15,9 @@ class OfflinePlaybackPolicyTest {
             assertEquals("cached", cachedAudioResource(wantVideo = false) { "cached" })
             assertNull(cachedAudioResource(wantVideo = true) { videoLoaderCalled = true })
             assertFalse(videoLoaderCalled)
+            assertEquals(
+                "cached-after-video-failure",
+                cachedAudioResource(wantVideo = true, videoResolutionFailed = true) { "cached-after-video-failure" },
+            )
         }
 }
