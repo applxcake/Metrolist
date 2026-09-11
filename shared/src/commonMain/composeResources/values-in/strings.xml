@@ -353,4 +353,5 @@
     <string name="side_menu_welcome">Selamat Datang di Metrolist</string>
     <string name="side_menu_sign_in_prompt">Masuk untuk menyinkronkan koleksi Anda</string>
     <string name="side_menu_view_token">Lihat token</string>
+    <string name="hide_podcasts_desc"></string>
 </resources>
