@@ -2417,4 +2417,14 @@
     </plurals>
     <plurals name="n_song">
     </plurals>
+    <string name="home_unavailable">Η αρχική σελίδα δεν είναι διαθέσιμη</string>
+    <string name="podcasts_for_you">Podcast για εσάς</string>
+    <string name="recap">Ανακεφαλαίωση</string>
+    <string name="similar_artists">Παρόμοιοι καλλιτέχνες</string>
+    <string name="home_footer_greeting">γεια από την ομάδα του metrolist :3</string>
+    <string name="jump_back_in">Συνέχιση ακρόασης</string>
+    <string name="made_for_you">Φτιαγμένο για εσάς</string>
+    <string name="your_youtube_library">Η βιβλιοθήκη σας στο YouTube Music</string>
+    <string name="new_releases">Νέες κυκλοφορίες</string>
+    <string name="offline_mode">Λειτουργία εκτός σύνδεσης</string>
 </resources>
