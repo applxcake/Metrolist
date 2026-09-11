@@ -233,4 +233,13 @@
     <string name="lyrics_auto_scroll_btn">Auto scroll</string>
     <string name="action_not_now">Huwag muna</string>
     <string name="ms_unit">ms</string>
+    <string name="subtitles">Mga Subtitle</string>
+    <string name="video_viewer">Video Viewer</string>
+    <string name="startup_error_message">Hindi ma-initialize ng Metrolist ang native runtime o temporary storage nito.\n\nLokasyon: %1$s\nError: %2$s\n\nMagbakante ng disk space o i-adjust ang temporary directory, pagkatapos ay i-restart ang Metrolist.</string>
+    <string name="startup_error_title">Error sa Pagsimula ng Metrolist</string>
+    <string name="import_source_youtube_music">YouTube Music</string>
+    <string name="import_error_generic">Nabigo ang pag-import</string>
+    <string name="import_error_no_library_matches">Walang nahanap na katugmang kanta sa music library</string>
+    <string name="import_error_no_tracks_to_import">Walang track na mai-import</string>
+    <string name="import_source_text_file">Teksto / File</string>
 </resources>
