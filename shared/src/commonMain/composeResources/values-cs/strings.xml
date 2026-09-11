@@ -2433,4 +2433,34 @@
     </plurals>
     <plurals name="n_song">
     </plurals>
+    <string name="show_buttons">Zobrazit tlačítka</string>
+    <string name="show_all">Zobrazit vše</string>
+    <string name="import_paste_apple_music_link">Vložit Apple Music odkaz</string>
+    <string name="show_details">Zobrazit podrobnosti</string>
+    <string name="logout">Odhlásit se</string>
+    <string name="export_action">Exportovat</string>
+    <string name="search_music">Hledat skladby</string>
+    <string name="more_options_for">Více možností pro %1$s</string>
+    <string name="remove_from_search_history">Odstranit %1$s z historie vyhledávání</string>
+    <string name="close_search">Zavřít vyhledávání</string>
+    <string name="keyboard_shortcuts">Klávesové zkratky</string>
+    <string name="or">nebo</string>
+    <string name="no_lyrics_for_this_track">Žádné texty pro tuto skladbu</string>
+    <string name="shortcuts_volume">Hlasitost</string>
+    <string name="shortcut_play_pause">Přehrát / Pozastavit</string>
+    <string name="shortcut_next_track">Další skladba</string>
+    <string name="shortcut_previous_track">Předchozí skladba</string>
+    <string name="fans_also_like">Fanouškům se také líbí</string>
+    <string name="show_less_top_songs">Zobrazit méně</string>
+    <string name="more_uppercase">VÍCE</string>
+    <string name="show_less_uppercase">ZOBRAZIT MÉNĚ</string>
+    <string name="import_connect_apple_music_account">Přihlásit se s Apple Music účtem</string>
+    <string name="import_apple_music_account_playlists">Vybrat z knihovny Apple Music</string>
+    <string name="import_paste_youtube_link">Vložit YouTube Music odkaz</string>
+    <string name="import_paste_deezer_link">Vložit Deezer odkaz</string>
+    <string name="import_paste_amazon_prompt">Vložit Amazon Music odkaz</string>
+    <string name="enable_animated_covers">Povolit animované obálky</string>
+    <string name="stop_downloading">Zastavit stahování</string>
+    <string name="show_all_top_songs">Zobrazit vše</string>
+    <string name="import_paste_tidal_prompt">Vložit Tidal odkaz</string>
 </resources>
