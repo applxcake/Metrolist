@@ -8,6 +8,7 @@ package com.metrolist.android.ui.player
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -44,10 +46,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxDefaults
+import androidx.compose.material3.SwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,6 +70,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -82,7 +90,6 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.R
 import com.metrolist.android.playback.SongDownloadManager
-import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.QueueMenu
 import com.metrolist.android.ui.tv.tvFocusHighlight
@@ -377,10 +384,14 @@ fun QueueScreen(
                                                 },
                                             )
                                         }
-                                    SwipeGestureHandler(
-                                        onSwipeLeft = { if (!isListenTogetherGuest) onEvent(QueueEvent.RemoveTrack(queueIndex)) },
-                                        onSwipeRight = { if (!isListenTogetherGuest) onEvent(QueueEvent.RemoveTrack(queueIndex)) },
-                                        enabled = !hasSelection && !isListenTogetherGuest,
+                                    QueueTrackSwipeToDismissBox(
+                                        trackKey = track.uniqueKey,
+                                        enabled = !hasSelection && !isListenTogetherGuest && !isDragging,
+                                        onDismiss = {
+                                            if (!isListenTogetherGuest) {
+                                                onEvent(QueueEvent.RemoveTrack(queueIndex))
+                                            }
+                                        },
                                     ) {
                                         TrackItem(
                                             track = track,
@@ -435,9 +446,14 @@ fun QueueScreen(
                                 key = { _, item -> item.uniqueKey },
                             ) { index, track ->
                                 Box(modifier = Modifier.padding(horizontal = 8.dp)) {
-                                    SwipeGestureHandler(
-                                        onSwipeLeft = { if (!isListenTogetherGuest) onEvent(QueueEvent.RemoveTrack(track.queueIndex)) },
-                                        onSwipeRight = { if (!isListenTogetherGuest) onEvent(QueueEvent.RemoveTrack(track.queueIndex)) },
+                                    QueueTrackSwipeToDismissBox(
+                                        trackKey = track.uniqueKey,
+                                        enabled = !isListenTogetherGuest,
+                                        onDismiss = {
+                                            if (!isListenTogetherGuest) {
+                                                onEvent(QueueEvent.RemoveTrack(track.queueIndex))
+                                            }
+                                        },
                                     ) {
                                         TrackItem(
                                             track = track,
@@ -735,6 +751,103 @@ private fun PlaylistHeader(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun QueueTrackSwipeToDismissBox(
+    trackKey: String,
+    enabled: Boolean,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val hapticManager = rememberHapticManager()
+    val positionalThreshold = SwipeToDismissBoxDefaults.positionalThreshold
+    val dismissState =
+        remember(trackKey) {
+            SwipeToDismissBoxState(
+                initialValue = SwipeToDismissBoxValue.Settled,
+                positionalThreshold = positionalThreshold,
+            )
+        }
+
+    val isThresholdReached = dismissState.targetValue != SwipeToDismissBoxValue.Settled
+    LaunchedEffect(isThresholdReached) {
+        if (isThresholdReached) {
+            hapticManager.performHapticFeedback(HapticType.SELECTION)
+        }
+    }
+
+    val backgroundColor by animateColorAsState(
+        targetValue =
+            if (isThresholdReached) {
+                MaterialTheme.colorScheme.errorContainer
+            } else {
+                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
+            },
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "swipeBackgroundColor",
+    )
+    val iconColor by animateColorAsState(
+        targetValue =
+            if (isThresholdReached) {
+                MaterialTheme.colorScheme.onErrorContainer
+            } else {
+                MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.7f)
+            },
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "swipeIconColor",
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (isThresholdReached) 1.2f else 0.9f,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "swipeIconScale",
+    )
+
+    val shape = RoundedCornerShape(8.dp)
+
+    SwipeToDismissBox(
+        state = dismissState,
+        modifier = modifier.clip(shape),
+        backgroundContent = {
+            val direction = dismissState.dismissDirection
+            val alignment =
+                when (direction) {
+                    SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
+                    SwipeToDismissBoxValue.EndToStart -> Alignment.CenterEnd
+                    SwipeToDismissBoxValue.Settled -> Alignment.Center
+                }
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(backgroundColor)
+                        .padding(horizontal = 20.dp),
+                contentAlignment = alignment,
+            ) {
+                if (direction != SwipeToDismissBoxValue.Settled) {
+                    Icon(
+                        imageVector = MetrolistIcons.Outlined.Delete,
+                        contentDescription = stringResource(R.string.delete),
+                        tint = iconColor,
+                        modifier =
+                            Modifier.graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                            },
+                    )
+                }
+            }
+        },
+        enableDismissFromStartToEnd = enabled,
+        enableDismissFromEndToStart = enabled,
+        gesturesEnabled = enabled,
+        onDismiss = { _ ->
+            onDismiss()
+        },
+        content = content,
+    )
+}
+
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TrackItem(
@@ -767,9 +880,19 @@ private fun TrackItem(
 
     val backgroundColor =
         when {
-            isSelected -> MaterialTheme.colorScheme.primaryContainer
-            track.isActive -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
-            else -> Color.Transparent
+            isSelected -> {
+                MaterialTheme.colorScheme.primaryContainer
+            }
+
+            track.isActive -> {
+                MaterialTheme.colorScheme.secondaryContainer
+                    .copy(alpha = 0.45f)
+                    .compositeOver(MaterialTheme.colorScheme.surfaceContainerLow)
+            }
+
+            else -> {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            }
         }
 
     Surface(
@@ -1111,8 +1234,9 @@ fun QueueScreen(
             coroutineScope.launch {
                 val result =
                     snackbarHostState.showSnackbar(
-                        resources.getQuantityString(R.plurals.removed_from_queue, removed.size, removed.size),
-                        resources.getString(R.string.undo),
+                        message = resources.getQuantityString(R.plurals.removed_from_queue, removed.size, removed.size),
+                        actionLabel = resources.getString(R.string.undo),
+                        duration = SnackbarDuration.Short,
                     )
                 if (result == SnackbarResult.ActionPerformed) viewModel.restoreQueueItems(removed)
             }
