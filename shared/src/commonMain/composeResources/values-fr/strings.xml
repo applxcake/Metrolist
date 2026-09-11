@@ -222,4 +222,22 @@
     </plurals>
     <string name="suggested_tracks">Suggestions</string>
     <string name="playback_notification_channel_name">Lecture</string>
+    <string name="theme_mode">Mode d'affichage</string>
+    <string name="lyrics_provided_by">Paroles fournies par %1$s</string>
+    <string name="lyrics_written_by">Écrit par : %1$s</string>
+    <string name="lyrics_auto_scroll_btn">Défilement automatique</string>
+    <string name="action_not_now">Pas maintenant</string>
+    <string name="youtube_session_expired_title">Vous semblez avoir été déconnecté·e</string>
+    <string name="youtube_session_expired_message">Veuillez vous reconnecter pour rétablir les fonctionnalités liées à votre compte YouTube. Vous pouvez continuer d'écouter les pistes téléchargées et mises en cache hors connexion.</string>
+    <string name="auto_load_more_desc">Ajoute automatiquement des pistes similaires lorsque vous approchez la fin des radios et des mix</string>
+    <string name="music_video_quality" tools:ignore="MissingTranslation">Qualité vidéo des clips</string>
+    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">La résolution à utiliser par défaut pour les clips</string>
+    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Intelligent</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatique (recommandé)</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_resolution" tools:ignore="MissingTranslation">Résolution vidéo</string>
+    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Change la résolution vidéo de ce clip</string>
+    <string name="music_video_resolution_current" tools:ignore="MissingTranslation">En cours de lecture</string>
+    <string name="music_video_cache" tools:ignore="MissingTranslation">Cache vidéo</string>
+    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Vider le cache vidéo</string>
 </resources>
