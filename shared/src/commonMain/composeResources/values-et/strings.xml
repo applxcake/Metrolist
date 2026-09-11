@@ -177,9 +177,9 @@
     <string name="home_footer_greeting">Tere Metrolisti tiimilt :3</string>
     <string name="jump_back_in">Hüppa tagasi sisse</string>
     <string name="made_for_you">Sinule tehtud</string>
-    <string name="your_youtube_library">Sinu Youtube Music\'u kogu</string>
+    <string name="your_youtube_library">Sinu Youtube Music'u kogu</string>
     <string name="new_releases">Uued väljaanded</string>
-    <string name="podcasts_for_you">Podcast\'id sinule</string>
+    <string name="podcasts_for_you">Podcast'id sinule</string>
     <string name="recap">Recap</string>
     <string name="home_unavailable">Kodu kättesaamatu</string>
     <string name="most_viewed_videos">Enim vaadatud muusikavideod</string>
@@ -194,8 +194,8 @@
     <string name="completed_downloads">Lõpetatud allalaadimised</string>
     <string name="download_completion_summary">%1$d allalaetud, %2$d nurjus</string>
     <plurals name="download_notification_progress">
-        <item quantity="one">Allalaetud %1$d %2$d\'st laulust, %3$d ebaõnnestus</item>
-        <item quantity="other">Allalaetud %1$d %2$d\'st laulust, %3$d ebaõnnestusid</item>
+        <item quantity="one">Allalaetud %1$d %2$d'st laulust, %3$d ebaõnnestus</item>
+        <item quantity="other">Allalaetud %1$d %2$d'st laulust, %3$d ebaõnnestusid</item>
     </plurals>
     <string name="download_pause_all">Pausi kõik</string>
     <string name="download_resume_all">Jätka kõik</string>
@@ -226,7 +226,7 @@
     <string name="lyrics_auto_scroll_btn">Auto-kerimine</string>
     <string name="action_not_now">Mitte praegu</string>
     <string name="youtube_session_expired_title">Sa oled võib olla välja logitud</string>
-    <string name="youtube_session_expired_message">Logi sisse et uuesti kasutada Youtube\'i konto funktioone. Sa saad jätkata allalaetud ning vahemälus hoitud meediat ilma internetitia.</string>
+    <string name="youtube_session_expired_message">Logi sisse et uuesti kasutada Youtube'i konto funktioone. Sa saad jätkata allalaetud ning vahemälus hoitud meediat ilma internetitia.</string>
     <string name="auto_load_more_desc">Automaatselt lisa sarnaseid laule raadio ja miksi loenditesse kui nad on lõppule lähedal</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">Muusikavideo kvaliteet</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Tava-resolutsioon muusikavideotele</string>
@@ -248,7 +248,7 @@
     <string name="song_cache_directory">Laulu vahemälustus asukoht</string>
     <string name="storage_in_total">%1$s täielt</string>
     <string name="downloads">Allalaetud Laulud</string>
-    <string name="youtube_playlists">Youtube\'i esitusloendid</string>
+    <string name="youtube_playlists">Youtube'i esitusloendid</string>
     <string name="podcasts">Taskuhäälingud</string>
     <string name="download_location">Allalaadimiste asukoht</string>
     <string name="animated_cover_cache">Animeeritud albumipildi vahemälu</string>
@@ -260,8 +260,8 @@
     <string name="animated_cover_resolution_high">Kõrge (1080p)</string>
     <string name="animated_cover_resolution_original">Orginaal</string>
     <string name="enable_animated_covers">Luba animeeritud albumikatted</string>
-    <string name="enable_animated_covers_desc">Kuva animeeritud albumi pilt Apple Music\'st kui saadaval. Kasutab rohkem mälu ning mobiilset andmesidet.</string>
-    <string name="queue_youtube_history_when_offline">Rivista Youtube\'i ajalugu võrguühenduseta</string>
+    <string name="enable_animated_covers_desc">Kuva animeeritud albumi pilt Apple Music'st kui saadaval. Kasutab rohkem mälu ning mobiilset andmesidet.</string>
+    <string name="queue_youtube_history_when_offline">Rivista Youtube'i ajalugu võrguühenduseta</string>
     <string name="settings_playback"></string>
     <string name="appearance_app_icon_description"></string>
     <string name="app_icon_original"></string>
