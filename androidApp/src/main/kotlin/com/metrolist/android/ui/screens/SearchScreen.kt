@@ -52,7 +52,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBarDefaults
@@ -74,7 +73,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -98,6 +96,8 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
+import com.metrolist.android.ui.component.Material3MenuGroup
+import com.metrolist.android.ui.component.Material3MenuItemData
 import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.menu.rememberSpeedDialToggle
@@ -684,21 +684,48 @@ private fun AlbumContextMenu(
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 8.dp),
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            MenuAction(stringResource(R.string.play_album), MetrolistIcons.Filled.PlayArrow, onPlayAlbum)
-            MenuAction(stringResource(R.string.add_to_queue), MetrolistIcons.AutoMirrored.Filled.QueueMusic, onAddToQueue)
-            MenuAction(stringResource(R.string.share), MetrolistIcons.Outlined.Share, onShare)
-            speedDialToggle.let { toggle ->
-                MenuAction(
-                    stringResource(if (toggle.isPinned) R.string.remove_from_speed_dial else R.string.pin_to_speed_dial),
-                    MetrolistIcons.Filled.PushPin,
-                ) {
-                    toggle.toggle()
-                    onDismiss()
-                }
-            }
+            Material3MenuGroup(
+                items =
+                    listOf(
+                        Material3MenuItemData(
+                            icon = { Icon(MetrolistIcons.Filled.PlayArrow, contentDescription = null) },
+                            title = { Text(stringResource(R.string.play_album)) },
+                            onClick = onPlayAlbum,
+                        ),
+                        Material3MenuItemData(
+                            icon = { Icon(MetrolistIcons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
+                            title = { Text(stringResource(R.string.add_to_queue)) },
+                            onClick = onAddToQueue,
+                        ),
+                        Material3MenuItemData(
+                            icon = { Icon(MetrolistIcons.Outlined.Share, contentDescription = null) },
+                            title = { Text(stringResource(R.string.share)) },
+                            onClick = onShare,
+                        ),
+                        Material3MenuItemData(
+                            icon = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
+                            title = {
+                                Text(
+                                    stringResource(
+                                        if (speedDialToggle.isPinned) {
+                                            R.string.remove_from_speed_dial
+                                        } else {
+                                            R.string.pin_to_speed_dial
+                                        },
+                                    ),
+                                )
+                            },
+                            onClick = {
+                                speedDialToggle.toggle()
+                                onDismiss()
+                            },
+                        ),
+                    ),
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -722,20 +749,43 @@ private fun ArtistContextMenu(
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 8.dp),
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            MenuAction(stringResource(R.string.shuffle_artist), MetrolistIcons.Filled.Shuffle, onShuffleArtist)
-            MenuAction(stringResource(R.string.share), MetrolistIcons.Outlined.Share, onShare)
-            speedDialToggle.let { toggle ->
-                MenuAction(
-                    stringResource(if (toggle.isPinned) R.string.remove_from_speed_dial else R.string.pin_to_speed_dial),
-                    MetrolistIcons.Filled.PushPin,
-                ) {
-                    toggle.toggle()
-                    onDismiss()
-                }
-            }
+            Material3MenuGroup(
+                items =
+                    listOf(
+                        Material3MenuItemData(
+                            icon = { Icon(MetrolistIcons.Filled.Shuffle, contentDescription = null) },
+                            title = { Text(stringResource(R.string.shuffle_artist)) },
+                            onClick = onShuffleArtist,
+                        ),
+                        Material3MenuItemData(
+                            icon = { Icon(MetrolistIcons.Outlined.Share, contentDescription = null) },
+                            title = { Text(stringResource(R.string.share)) },
+                            onClick = onShare,
+                        ),
+                        Material3MenuItemData(
+                            icon = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
+                            title = {
+                                Text(
+                                    stringResource(
+                                        if (speedDialToggle.isPinned) {
+                                            R.string.remove_from_speed_dial
+                                        } else {
+                                            R.string.pin_to_speed_dial
+                                        },
+                                    ),
+                                )
+                            },
+                            onClick = {
+                                speedDialToggle.toggle()
+                                onDismiss()
+                            },
+                        ),
+                    ),
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -760,38 +810,52 @@ private fun PlaylistContextMenu(
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 8.dp),
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            MenuAction(stringResource(R.string.play_playlist), MetrolistIcons.Filled.PlayArrow, onPlayPlaylist)
-            MenuAction(stringResource(R.string.shuffle_playlist), MetrolistIcons.Filled.Shuffle, onShufflePlaylist)
-            MenuAction(stringResource(R.string.share), MetrolistIcons.Outlined.Share, onShare)
-            speedDialToggle.let { toggle ->
-                MenuAction(
-                    stringResource(if (toggle.isPinned) R.string.remove_from_speed_dial else R.string.pin_to_speed_dial),
-                    MetrolistIcons.Filled.PushPin,
-                ) {
-                    toggle.toggle()
-                    onDismiss()
-                }
-            }
+            Material3MenuGroup(
+                items =
+                    listOf(
+                        Material3MenuItemData(
+                            icon = { Icon(MetrolistIcons.Filled.PlayArrow, contentDescription = null) },
+                            title = { Text(stringResource(R.string.play_playlist)) },
+                            onClick = onPlayPlaylist,
+                        ),
+                        Material3MenuItemData(
+                            icon = { Icon(MetrolistIcons.Filled.Shuffle, contentDescription = null) },
+                            title = { Text(stringResource(R.string.shuffle_playlist)) },
+                            onClick = onShufflePlaylist,
+                        ),
+                        Material3MenuItemData(
+                            icon = { Icon(MetrolistIcons.Outlined.Share, contentDescription = null) },
+                            title = { Text(stringResource(R.string.share)) },
+                            onClick = onShare,
+                        ),
+                        Material3MenuItemData(
+                            icon = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
+                            title = {
+                                Text(
+                                    stringResource(
+                                        if (speedDialToggle.isPinned) {
+                                            R.string.remove_from_speed_dial
+                                        } else {
+                                            R.string.pin_to_speed_dial
+                                        },
+                                    ),
+                                )
+                            },
+                            onClick = {
+                                speedDialToggle.toggle()
+                                onDismiss()
+                            },
+                        ),
+                    ),
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
         }
     }
-}
-
-@Composable
-private fun MenuAction(
-    title: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-) {
-    ListItem(
-        modifier = Modifier.clickable { onClick() },
-        headlineContent = { Text(title) },
-        leadingContent = { Icon(icon, contentDescription = null) },
-    )
 }
 
 private fun Context.copyTextToClipboard(

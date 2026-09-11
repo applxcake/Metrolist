@@ -262,7 +262,12 @@ fun QueueScreen(
     Box(modifier = modifier.fillMaxSize()) {
         Scaffold(
             containerColor = Color.Transparent,
-            snackbarHost = { SnackbarHost(snackbarHostState) },
+            snackbarHost = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.padding(bottom = navigationBarBottomPadding + 84.dp),
+                )
+            },
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             modifier =
                 Modifier
@@ -910,12 +915,17 @@ private fun TrackItem(
             }
 
             if (isSelected) {
-                Icon(
-                    imageVector = MetrolistIcons.Rounded.Favorite,
-                    contentDescription = stringResource(R.string.queue_selected),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
-                )
+                Box(
+                    modifier = Modifier.size(40.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = MetrolistIcons.Rounded.Favorite,
+                        contentDescription = stringResource(R.string.queue_selected),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             } else {
                 IconButton(
                     onClick = {
