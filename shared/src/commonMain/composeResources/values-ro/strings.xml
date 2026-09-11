@@ -8,7 +8,7 @@
     <plurals name="n_selected">
         <item quantity="one">%1$d selectat</item>
         <item quantity="few">%1$d selectate</item>
-        <item quantity="other">%1$d selectate</item>
+        <item quantity="other">%1$d de elemente selectate</item>
     </plurals>
     <string name="history">Istoric</string>
     <string name="mood_and_genres">Stare de spirit și genuri</string>
@@ -27,7 +27,7 @@
     <string name="filter_all">Toate</string>
     <string name="filter_videos">Videoclipuri</string>
     <string name="filter_community_playlists">Playlisturi comunitare</string>
-    <string name="filter_featured_playlists">Playlisturi promovate</string>
+    <string name="filter_featured_playlists">Playlisturi recomandate</string>
     <string name="other_versions">Alte versiuni</string>
     <string name="liked_songs">Melodii apreciate</string>
     <string name="downloaded_songs">Melodii descărcate</string>
@@ -180,7 +180,7 @@
     <string name="imported_playlist">Playlist importat</string>
     <string name="offline_mode">Mod offline</string>
     <string name="similar_artists">Artiști similari</string>
-    <string name="home_footer_greeting">bună de la echipa metrolist :3</string>
+    <string name="home_footer_greeting">salutări din partea echipei metrolist :3</string>
     <string name="made_for_you">Create pentru tine</string>
     <string name="your_youtube_library">Biblioteca ta YouTube Music</string>
     <string name="new_releases">Lansări noi</string>
@@ -205,15 +205,15 @@
     <string name="mix">Mix</string>
     <string name="pause">Pauză</string>
     <string name="download_notification_title">Se descarcă melodiile</string>
-    <string name="download_notification_paused">Descărcările au fost întrerupte</string>
-    <string name="downloads_completed">Descărcările au fost finalizate</string>
-    <string name="downloads_finished">Descărcări finalizate</string>
+    <string name="download_notification_paused">Descărcările sunt puse pe pauză</string>
+    <string name="downloads_completed">Descărcările s-au finalizat</string>
+    <string name="downloads_finished">Descărcările s-au încheiat</string>
     <string name="completed_downloads">Descărcări finalizate</string>
     <string name="download_completion_summary">%1$d descărcate, %2$d eșuate</string>
-    <string name="download_pause_all">Întrerupe-le pe toate</string>
+    <string name="download_pause_all">Pune totul pe pauză</string>
     <string name="download_resume_all">Reia-le pe toate</string>
     <string name="download_cancel_all">Anulează-le pe toate</string>
-    <string name="view_song_info">Vezi informațiile melodiei</string>
+    <string name="view_song_info">Vezi informațiile despre melodie</string>
     <string name="loudness_value">%1$s dB</string>
     <string name="select_songs">Selectează melodiile</string>
     <string name="could_not_create_playlist">Nu s-a putut crea playlistul: %1$s</string>
@@ -222,7 +222,7 @@
     <string name="sleep_timer_fade_out">Estompare audio</string>
     <string name="sleep_timer_fade_out_enabled">Audioul va fi estompat pe durata ultimului minut.</string>
     <string name="sleep_timer_remaining">Rămase: %1$s</string>
-    <string name="sleep_timer_start">Pornire</string>
+    <string name="sleep_timer_start">Pornește</string>
     <string name="sleep_timer_cancel">Anulează temporizatorul</string>
     <string name="up_next">Urmează</string>
     <string name="queue_loading">Se încarcă coada…</string>
@@ -1282,4 +1282,26 @@
     <string name="remove_dislike">Elimină neaprecierea</string>
     <string name="remove_from_device">Elimină de pe dispozitiv</string>
     <string name="remove_from_favorites">Elimină din favorite</string>
+    <string name="spotify_import_error_no_playlists">Nu s-au găsit playlist-uri Spotify.</string>
+    <string name="spotify_import_loading_playlists">Se încarcă playlisturile Spotify</string>
+    <string name="spotify_import_songs_progress">%1$d din %2$d melodii</string>
+    <string name="spotify_import_error_no_matched_songs">Nici o melodie din acest playlist nu a putut fi potrivită.</string>
+    <string name="lastfm_link_text">Profil Last.fm</string>
+    <string name="spotify_import_create_new_playlist">Creează un playlist nou YouTube Music</string>
+    <string name="spotify_import_existing_playlists">Playlisturi existente</string>
+    <string name="spotify_import_playlist_progress">Playlist %1$d din %2$d</string>
+    <string name="spotify_import_matching_songs">Se potrivesc melodiile Spotify</string>
+    <string name="spotify_import_importing_songs">Se importă melodiile</string>
+    <string name="spotify_import_error_sign_in_failed">Autentificarea Spotify a eșuat.</string>
+    <string name="spotify_import_error_load_playlists">Nu s-au putut încărca playlisturile Spotify selectate.</string>
+    <string name="spotify_import_error_import_failed">Importul playlistului Spotify a eșuat.</string>
+    <string name="onboarding_settings_hint">Accesează Setări din meniul din dreapta sus pentru a personaliza Metrolist după preferințele tale.</string>
+    <string name="spotify_import_destination_description">Creează un playlist YouTube Music sincronizat sau adaugă aceste melodii într-unul pe care îl poți edita.</string>
+    <string name="spotify_import_playlist_count">%1$d playlist / %2$d melodii</string>
+    <string name="spotify_import_limit_warning">Importurile Spotify sunt limitate la primele 5.000 de elemente din fiecare playlist.</string>
+    <string name="spotify_import_choose_destination">Alege destinația</string>
+    <string name="spotify_import_import_playlists">Importă playlist-uri</string>
+    <string name="see_all">Vezi toate</string>
+    <string name="spotify_import_playlist_count_plural">%1$d playlisturi / %2$d melodii</string>
+    <string name="spotify_import_loading_library">Se încarcă biblioteca ta Spotify</string>
 </resources>
