@@ -205,4 +205,20 @@
     <string name="home_footer_greeting">Pozdrowienia od ekipy Metrolist :3</string>
     <string name="jump_back_in">Wskocz z powrotem</string>
     <string name="made_for_you">Stworzone dla ciebie</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="view_song_info">Zobacz informacje o utworze</string>
+    <string name="could_not_create_playlist">Nie udało się utworzyć playlisty: %1$s</string>
+    <plurals name="download_notification_progress">
+        <item quantity="one">Pobrano %1$d z %2$d piosenki, %3$d nieudane</item>
+        <item quantity="few">Pobrano %1$d z %2$d piosenek, %3$d nieudane</item>
+        <item quantity="many">Pobrano %1$d z %2$d piosenek, %3$d nieudane</item>
+        <item quantity="other">Pobrano %1$d z %2$d piosenek, %3$d nieudane</item>
+    </plurals>
+    <string name="sleep_timer_end_current_song">Koniec bieżącego utworu</string>
+    <string name="download_resume_all">Wznów wszystkie</string>
+    <string name="download_cancel_all">Anuluj wszystkie</string>
+    <string name="loudness_value">%1$s dB</string>
+    <string name="select_songs">Wybierz utwory</string>
+    <string name="download_pause_all">Wstrzymaj wszystkie</string>
+    <string name="sleep_timer_fade_out">Zanikanie dźwięku</string>
 </resources>
