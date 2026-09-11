@@ -74,7 +74,7 @@
     <string name="lyrics_not_found">Songtext nicht gefunden</string>
     <string name="sleep_timer">Schlaf-Timer</string>
     <string name="error_unknown">Unbekannter Fehler</string>
-    <string name="action_like">Mag ich</string>
+    <string name="action_like">Liken</string>
     <string name="repeat_mode_off">Wiederholungsmodus aus</string>
     <string name="repeat_mode_one">Aktuellen Song wiederholen</string>
     <string name="repeat_mode_all">Warteschlange wiederholen</string>
