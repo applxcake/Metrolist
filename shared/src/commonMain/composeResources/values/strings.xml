@@ -5157,4 +5157,12 @@
     <string name="device_connect_sync_conflict">Leave the current session before syncing.</string>
     <string name="device_connect_sync_stale_queue">The queue changed. Try again.</string>
     <string name="device_connect_sync_too_large">This queue is too large to sync.</string>
+    <string name="device_connect_audio_outputs_title">Play audio on</string>
+    <string name="device_connect_this_device_label">This device</string>
+    <string name="device_connect_final_output_required">At least one device must play audio.</string>
+    <string name="device_connect_reconnecting">Reconnecting…</string>
+    <string name="device_connect_split_conflict">Queues changed on both sides. Connect again to choose one.</string>
+    <string name="device_connect_unshareable_queue">This queue contains local files and cannot be shared.</string>
+    <string name="device_connect_handoff_pending">Listen Together handoff is pending.</string>
+    <string name="device_connect_handoff_failed">Listen Together could not resume. Playback continues locally.</string>
 </resources>

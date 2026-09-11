@@ -66,6 +66,7 @@ class AudioPlayer(
     )
 
     private var currentVolume = 1.0f
+    private var audioOutputEnabled = true
     private var currentPlaybackSpeed = 1f
     private val playbackFailed = AtomicBoolean(false)
     private val closeStarted = AtomicBoolean(false)
@@ -151,6 +152,7 @@ class AudioPlayer(
                         preparingInputStream = null
                         decoder = d
                         renderer = preparedRenderer
+                        preparedRenderer?.setVolume(effectiveVolume())
                         isPaused = startPaused
                         isRunning = false
                         acceptingSeeks = true
@@ -178,20 +180,21 @@ class AudioPlayer(
 
     private fun createRenderer(decoder: AudioDecoder): AudioRenderer =
         AudioRenderer(decoder.sampleRate, decoder.audioChannels).also {
-            it.setVolume(currentVolume)
+            synchronized(preparationLock) { it.setVolume(effectiveVolume()) }
             it.setPlaybackSpeed(currentPlaybackSpeed)
         }
 
-    private fun ensureRenderer(decoder: AudioDecoder): AudioRenderer? {
-        renderer?.let { return it }
-        return try {
-            createRenderer(decoder).also { renderer = it }
-        } catch (error: Exception) {
-            lastPrepareFailure = error
-            reportPlaybackFailure(error, AudioPlayerFailureSource.RENDERER)
-            null
+    private fun ensureRenderer(decoder: AudioDecoder): AudioRenderer? =
+        synchronized(preparationLock) {
+            renderer?.let { return@synchronized it }
+            try {
+                createRenderer(decoder).also { renderer = it }
+            } catch (error: Exception) {
+                lastPrepareFailure = error
+                reportPlaybackFailure(error, AudioPlayerFailureSource.RENDERER)
+                null
+            }
         }
-    }
 
     fun play() {
         if (decodeThread?.isAlive == true || renderThread?.isAlive == true) return
@@ -462,8 +465,18 @@ class AudioPlayer(
     }
 
     fun setVolume(volume: Float) {
-        currentVolume = volume
-        renderer?.setVolume(volume)
+        synchronized(preparationLock) {
+            currentVolume = volume
+            renderer?.setVolume(effectiveVolume())
+        }
+    }
+
+    fun setAudioOutputEnabled(enabled: Boolean) {
+        synchronized(preparationLock) {
+            if (audioOutputEnabled == enabled) return
+            audioOutputEnabled = enabled
+            renderer?.setVolume(effectiveVolume())
+        }
     }
 
     fun setPlaybackSpeed(speed: Float) {
@@ -472,7 +485,9 @@ class AudioPlayer(
         renderer?.setPlaybackSpeed(speed)
     }
 
-    fun getVolume(): Float = renderer?.getVolume() ?: currentVolume
+    fun getVolume(): Float = synchronized(preparationLock) { renderer?.getVolume() ?: effectiveVolume() }
+
+    private fun effectiveVolume(): Float = if (audioOutputEnabled) currentVolume else 0f
 
     fun setPreferredDevice(device: Any?) {
         renderer?.setPreferredDevice(device)

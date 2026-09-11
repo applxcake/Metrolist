@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.metrolist.desktop.state.AppState
+import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackCoordinator
 import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.ui.listentogether.ListenTogetherBlockedUsersScreen
 import com.metrolist.shared.ui.listentogether.ListenTogetherLogsScreen
@@ -22,6 +23,7 @@ private enum class ListenTogetherSettingsPage {
 @Composable
 internal fun ListenTogetherSettingsContent(
     manager: ListenTogetherManager,
+    deviceConnect: DeviceConnectPlaybackCoordinator,
     onNavigateBack: () -> Unit,
 ) {
     var page by remember { mutableStateOf(ListenTogetherSettingsPage.ROOT) }
@@ -31,6 +33,7 @@ internal fun ListenTogetherSettingsContent(
         ListenTogetherSettingsPage.ROOT -> {
             SharedListenTogetherSettingsScreen(
                 manager = manager,
+                deviceConnect = deviceConnect,
                 onNavigateBack = onNavigateBack,
                 onNavigateToServer = { page = ListenTogetherSettingsPage.SERVER },
                 onNavigateToBlockedUsers = { page = ListenTogetherSettingsPage.BLOCKED_USERS },

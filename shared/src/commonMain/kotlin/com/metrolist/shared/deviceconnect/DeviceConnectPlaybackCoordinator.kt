@@ -3,9 +3,11 @@ package com.metrolist.shared.deviceconnect
 import com.metrolist.shared.listentogether.DriftCorrection
 import com.metrolist.shared.listentogether.driftCorrection
 import com.metrolist.shared.listentogether.network.ServerClock
+import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -21,12 +23,42 @@ import kotlinx.coroutines.launch
 import kotlin.random.Random
 import kotlin.time.TimeSource
 
+private data class PendingAdmission(
+    val newcomerId: String,
+    val requiredMembers: Set<String>,
+    val candidate: DcLocalPlaybackState,
+    val candidateReceivedAtMs: Long,
+    val newcomerWins: Boolean,
+    val readyMembers: MutableSet<String>,
+    val epoch: Long,
+)
+
+private data class PendingMerge(
+    val originId: String,
+    val remote: DcPlaybackSnapshot,
+    val remoteReceivedAtMs: Long,
+    val remoteCoordinator: String,
+    val localMembers: Set<String>,
+    val union: Set<String>,
+    val elected: String,
+    val id: String,
+    val epoch: Long,
+    val commonQueueStateId: String?,
+    var explicit: Boolean,
+    var initiatorId: String?,
+    val readyMembers: MutableSet<String> = mutableSetOf(),
+)
+
 /** A session has one writer. Player loading runs outside its ordered command loop. */
 class DeviceConnectPlaybackCoordinator(
     parentScope: CoroutineScope,
     private val localDeviceId: () -> String,
     private val send: suspend (String, DcSyncMessage) -> Boolean,
     private val connect: (String) -> Unit,
+    private val disconnect: (String) -> Unit = {},
+    private val reconnectWindowMs: Long = DEVICE_CONNECT_RECONNECT_WINDOW_MS,
+    private val reconnectIntervalMs: Long = DEVICE_CONNECT_RECONNECT_INTERVAL_MS,
+    private val pairingTimeoutMs: Long = DEVICE_CONNECT_PAIRING_TIMEOUT_MILLIS,
     private val monotonicClockMs: () -> Long =
         run {
             val origin = TimeSource.Monotonic.markNow()
@@ -47,6 +79,12 @@ class DeviceConnectPlaybackCoordinator(
     private val peers = mutableSetOf<String>()
     private val requested = mutableSetOf<String>()
     private val followers = mutableSetOf<String>()
+    private val expectedNewcomers = mutableSetOf<String>()
+    private val lastSharedQueueStateIds = mutableMapOf<String, String>()
+    private val abortedMergeIds = mutableSetOf<String>()
+    private val explicitMergeIds = mutableMapOf<String, String>()
+    private val reconnectDeadlines = mutableMapOf<String, Long>()
+    private val reconnectJobs = mutableMapOf<String, Job>()
 
     @Volatile private var port: DeviceConnectPlaybackPort? = null
     private var room: DeviceConnectRoomBridge? = null
@@ -54,11 +92,22 @@ class DeviceConnectPlaybackCoordinator(
     @Volatile private var canonical: DcPlaybackSnapshot? = null
     private var desiredCoordinator: String? = null
     private var desiredSession: String? = null
+    private var desiredEpoch: Long? = null
     private var introductionPeer: String? = null
+    private var pendingJoinMembers: Set<String> = emptySet()
+    private var pendingJoinSent = false
+    private var pendingJoinAuthorized = false
+    private var awaitingCoordinatorSnapshotFrom: String? = null
     private var applyJob: Job? = null
     private var driftJob: Job? = null
     private var tickJob: Job? = null
     private var extendJob: Job? = null
+    private var admissionJob: Job? = null
+    private var mergeJob: Job? = null
+    private var handoffJob: Job? = null
+    private var pendingAdmission: PendingAdmission? = null
+    private var pendingMerge: PendingMerge? = null
+    private var queueStateCounter = 0L
 
     @Volatile private var applyGeneration = 0L
 
@@ -81,13 +130,16 @@ class DeviceConnectPlaybackCoordinator(
         }
     }
 
-    private fun enqueue(event: suspend () -> Unit) {
-        if (!events.trySend(event).isSuccess) _state.value = _state.value.copy(error = DcSyncError.UNAVAILABLE)
+    private fun enqueue(event: suspend () -> Unit): Boolean =
+        events.trySend(event).isSuccess.also { accepted ->
+            if (!accepted) _state.value = _state.value.copy(error = DcSyncError.UNAVAILABLE)
+        }
+
+    fun reportError(error: DcSyncError) {
+        enqueue { _state.value = _state.value.copy(error = error) }
     }
 
-    fun reportError(error: DcSyncError) = enqueue { _state.value = _state.value.copy(error = error) }
-
-    fun attach(playback: DeviceConnectPlaybackPort) =
+    fun attach(playback: DeviceConnectPlaybackPort) {
         enqueue {
             if (port === playback) return@enqueue
             cancelApply()
@@ -96,6 +148,7 @@ class DeviceConnectPlaybackCoordinator(
             canonical?.let { applyCanonical(it) }
             if (!isActive) peers.forEach { sendHello(it) }
         }
+    }
 
     fun detach(playback: DeviceConnectPlaybackPort) {
         if (port !== playback) return
@@ -108,12 +161,14 @@ class DeviceConnectPlaybackCoordinator(
         }
     }
 
-    fun bindRoom(bridge: DeviceConnectRoomBridge) =
+    fun bindRoom(bridge: DeviceConnectRoomBridge) {
         enqueue {
             room = bridge
             bridge.setParticipationAllowed(!isFollowing)
+            canonical?.let { bridge.applySettings(it.roomSettings) }
             updateRoomRole()
         }
+    }
 
     /** True means the normal player entrypoint must not execute this command locally. */
     fun intercept(
@@ -141,7 +196,7 @@ class DeviceConnectPlaybackCoordinator(
                 val host = state.value.coordinatorId ?: return@enqueue
                 sendChecked(
                     host,
-                    DcSyncMessage(DcSyncMessageType.COMMAND, sessionId = expectedSession, command = command, queueRevision = revision),
+                    activeMessage(DcSyncMessageType.COMMAND, command = command, queueRevision = revision),
                 )
             } else {
                 handleCommand(localDeviceId(), command, revision)
@@ -152,6 +207,88 @@ class DeviceConnectPlaybackCoordinator(
 
     fun suggestTrack(song: SongItem) {
         intercept(DcPlaybackCommand(DcPlaybackAction.SUGGEST, songs = listOf(song)))
+    }
+
+    fun setAudioOutput(
+        deviceId: String,
+        enabled: Boolean,
+    ): Boolean = intercept(DcPlaybackCommand(DcPlaybackAction.SET_AUDIO_OUTPUT, enabled = enabled, deviceId = deviceId))
+
+    fun createRoom(
+        username: String,
+        serverUrl: String,
+    ): Boolean {
+        val normalizedUsername = username.trim()
+        val normalizedServerUrl = serverUrl.trim()
+        if (!validRoomUsername(normalizedUsername) || !validRoomServerUrl(normalizedServerUrl)) return false
+        return intercept(
+            DcPlaybackCommand(
+                action = DcPlaybackAction.CREATE_ROOM,
+                username = normalizedUsername,
+                serverUrl = normalizedServerUrl,
+            ),
+        )
+    }
+
+    fun joinRoom(
+        roomCode: String,
+        username: String,
+        serverUrl: String,
+    ): Boolean {
+        val normalizedCode = roomCode.trim().uppercase()
+        val normalizedUsername = username.trim()
+        val normalizedServerUrl = serverUrl.trim()
+        if (!validRoomCode(normalizedCode) || !validRoomUsername(normalizedUsername) ||
+            !validRoomServerUrl(normalizedServerUrl)
+        ) {
+            return false
+        }
+        return intercept(
+            DcPlaybackCommand(
+                action = DcPlaybackAction.JOIN_ROOM,
+                roomCode = normalizedCode,
+                username = normalizedUsername,
+                serverUrl = normalizedServerUrl,
+            ),
+        )
+    }
+
+    fun leaveRoom(): Boolean = intercept(DcPlaybackCommand(DcPlaybackAction.LEAVE_ROOM))
+
+    fun setRoomSetting(
+        setting: DcRoomSetting,
+        enabled: Boolean,
+    ): Boolean =
+        intercept(
+            DcPlaybackCommand(
+                action = DcPlaybackAction.SET_ROOM_SETTING,
+                enabled = enabled,
+                roomSetting = setting,
+            ),
+        )
+
+    /** Removes one participant from the whole group, rather than tearing down one mesh edge. */
+    fun removeMember(deviceId: String): Boolean {
+        val current = state.value
+        if (current.sessionId == null || deviceId !in current.members) return false
+        return enqueue remove@{
+            if (deviceId !in state.value.members) return@remove
+            if (isFollowing) {
+                sendChecked(
+                    state.value.coordinatorId ?: return@remove,
+                    activeMessage(DcSyncMessageType.LEAVE, peerId = deviceId),
+                )
+            } else {
+                removeCommittedMember(deviceId)
+            }
+        }
+    }
+
+    fun onPeerDiscovered(peerId: String) {
+        enqueue {
+            val deadline = reconnectDeadlines[peerId] ?: return@enqueue
+            if (monotonicClockMs() < deadline && peerId !in peers) connect(peerId)
+        }
     }
 
     fun localStateChanged(trackChanged: Boolean = false) {
@@ -176,7 +313,7 @@ class DeviceConnectPlaybackCoordinator(
             if (isFollowing) {
                 sendChecked(
                     state.value.coordinatorId ?: return@enqueue,
-                    DcSyncMessage(DcSyncMessageType.ENDED, sessionId = current.sessionId, trackRevision = current.trackRevision),
+                    activeMessage(DcSyncMessageType.ENDED, trackRevision = current.trackRevision),
                 )
             } else if (!isFollowing) {
                 advanceNaturally()
@@ -184,52 +321,100 @@ class DeviceConnectPlaybackCoordinator(
         }
     }
 
-    fun onConnectRequested(peerId: String) =
+    fun onConnectRequested(peerId: String) {
         enqueue {
             requested += peerId
+            if (isActive) explicitMergeIds[peerId] = newMergeAttemptId()
             if (peerId in peers) sendHello(peerId)
         }
+    }
 
-    fun onPeerConnected(peerId: String) =
+    fun onPeerConnected(peerId: String) {
         enqueue {
             peers += peerId
+            noteAdmissionLink(peerId)
             sendHello(peerId)
         }
+    }
 
     fun onPeerDisconnected(
         peerId: String,
         intentional: Boolean,
-    ) = enqueue {
-        peers -= peerId
-        if (intentional) requested -= peerId
-        if ((isFollowing && state.value.coordinatorId == peerId) ||
-            (!isActive && desiredCoordinator != null && (peerId == desiredCoordinator || peerId == introductionPeer))
-        ) {
-            endSession()
-        } else if (!isFollowing && followers.remove(peerId)) {
-            updateMembers()
+    ) {
+        enqueue {
+            peers -= peerId
+            if (intentional) {
+                requested -= peerId
+                explicitMergeIds -= peerId
+                cancelReconnect(peerId)
+                if (_state.value.error == DcSyncError.SPLIT_CONFLICT) _state.value = _state.value.copy(error = null)
+            }
+            pendingMerge?.takeIf { peerId in it.union }?.let { merge ->
+                merge.readyMembers -= peerId
+                if (intentional) clearPendingMerge(abort = true) else updatePendingMergeStatus()
+            }
+            if (!isActive && desiredCoordinator != null &&
+                (peerId == desiredCoordinator || peerId == introductionPeer || peerId in pendingJoinMembers)
+            ) {
+                desiredCoordinator?.takeIf { it in peers && it != peerId }?.let {
+                    send(
+                        it,
+                        DcSyncMessage(
+                            type = DcSyncMessageType.ERROR,
+                            sessionId = desiredSession,
+                            coordinatorId = desiredCoordinator,
+                            peerId = localDeviceId(),
+                            error = DcSyncError.UNAVAILABLE,
+                        ),
+                    )
+                }
+                abandonPendingJoin()
+                return@enqueue
+            }
+            if (peerId in expectedNewcomers) {
+                expectedNewcomers -= peerId
+                if (isFollowing) {
+                    send(
+                        state.value.coordinatorId ?: return@enqueue,
+                        activeMessage(DcSyncMessageType.ERROR, peerId = peerId),
+                    )
+                }
+            }
+            if (pendingAdmission?.let { peerId == it.newcomerId || peerId in it.requiredMembers } == true) {
+                rejectAdmission(DcSyncError.UNAVAILABLE)
+            }
+            if (peerId in state.value.members) {
+                if (intentional) {
+                    removeMemberAfterLinkClosed(peerId)
+                } else {
+                    handleUnexpectedMemberLoss(peerId)
+                }
+            }
         }
     }
 
-    fun stop() =
-        enqueue {
-            if (isActive) {
-                if (isFollowing) {
-                    state.value.coordinatorId
-                        ?.takeIf {
-                            it in peers
-                        }?.let { send(it, DcSyncMessage(DcSyncMessageType.LEAVE, sessionId = state.value.sessionId)) }
-                } else {
-                    followers.toList().forEach { send(it, DcSyncMessage(DcSyncMessageType.LEAVE, sessionId = state.value.sessionId)) }
-                }
+    suspend fun stopAndAwait() {
+        val stopped = CompletableDeferred<Unit>()
+        events.send {
+            try {
+                stopNow()
+            } finally {
+                stopped.complete(Unit)
             }
-            endSession()
-            peers.clear()
         }
+        stopped.await()
+    }
+
+    private suspend fun stopNow() {
+        if (isActive) departLocalMember()
+        endSession(pause = true)
+        peers.clear()
+    }
 
     fun close() {
         applyGeneration++
         room?.setParticipationAllowed(true)
+        reconnectJobs.values.forEach(Job::cancel)
         scope.cancel()
         events.close()
     }
@@ -237,119 +422,182 @@ class DeviceConnectPlaybackCoordinator(
     fun onMessage(
         peerId: String,
         message: DcSyncMessage,
-    ) = enqueue {
-        if (peerId !in peers) return@enqueue
-        when (message.type) {
-            DcSyncMessageType.HELLO -> {
-                handleHello(peerId, message)
+    ) {
+        enqueue {
+            if (peerId !in peers) return@enqueue
+            if (isActive &&
+                message.type !in
+                setOf(
+                    DcSyncMessageType.HELLO,
+                    DcSyncMessageType.JOIN,
+                    DcSyncMessageType.INTRODUCE,
+                    DcSyncMessageType.MERGE,
+                    DcSyncMessageType.MERGE_READY,
+                    DcSyncMessageType.ERROR,
+                ) &&
+                message.epoch < state.value.epoch
+            ) {
+                return@enqueue
             }
-
-            DcSyncMessageType.JOIN -> {
-                if (!isFollowing && isActive && message.sessionId == state.value.sessionId) {
-                    addFollower(peerId)
-                } else {
-                    sendError(peerId, DcSyncError.CONFLICT)
+            when (message.type) {
+                DcSyncMessageType.HELLO -> {
+                    handleHello(peerId, message)
                 }
-            }
 
-            DcSyncMessageType.INTRODUCE -> {
-                handleIntroduction(peerId, message)
-            }
-
-            DcSyncMessageType.STATE -> {
-                receiveSnapshot(peerId, message.snapshot ?: return@enqueue)
-            }
-
-            DcSyncMessageType.UPDATE -> {
-                receiveUpdate(peerId, message)
-            }
-
-            DcSyncMessageType.COMMAND -> {
-                if (!isFollowing && peerId in followers && message.sessionId == state.value.sessionId) {
-                    message.command?.let { handleCommand(peerId, it, message.queueRevision) }
+                DcSyncMessageType.JOIN -> {
+                    handleJoin(peerId, message)
                 }
-            }
 
-            DcSyncMessageType.RESYNC -> {
-                if (!isFollowing && peerId in followers &&
-                    message.sessionId == state.value.sessionId
-                ) {
-                    sendSnapshot(peerId)
+                DcSyncMessageType.INTRODUCE -> {
+                    handleIntroduction(peerId, message)
                 }
-            }
 
-            DcSyncMessageType.PING -> {
-                if (!isFollowing && peerId in followers && message.sessionId == state.value.sessionId) {
-                    val received = monotonicClockMs()
-                    send(
-                        peerId,
-                        DcSyncMessage(
-                            DcSyncMessageType.PONG,
-                            sessionId = message.sessionId,
-                            timestampMs = message.timestampMs,
-                            receiveTimeMs = received,
-                            sendTimeMs = monotonicClockMs(),
-                        ),
-                    )
+                DcSyncMessageType.MERGE -> {
+                    handleMergeProposal(peerId, message)
                 }
-            }
 
-            DcSyncMessageType.PONG -> {
-                if (isFollowing && peerId == state.value.coordinatorId && message.sessionId == state.value.sessionId &&
-                    message.timestampMs == lastPingAt
-                ) {
-                    clock.recordSample(message.timestampMs, message.receiveTimeMs, message.sendTimeMs)
+                DcSyncMessageType.MERGE_READY -> {
+                    handleMergeReady(peerId, message)
                 }
-            }
 
-            DcSyncMessageType.LEAVE -> {
-                if (message.sessionId == state.value.sessionId) {
-                    if (isFollowing && peerId == state.value.coordinatorId) {
-                        endSession()
-                    } else if (followers.remove(peerId)) {
-                        updateMembers()
+                DcSyncMessageType.STATE -> {
+                    receiveSnapshot(peerId, message, message.snapshot ?: return@enqueue)
+                }
+
+                DcSyncMessageType.UPDATE -> {
+                    receiveUpdate(peerId, message)
+                }
+
+                DcSyncMessageType.COMMAND -> {
+                    if (!isFollowing && peerId in followers && message.sessionId == state.value.sessionId &&
+                        message.epoch == state.value.epoch
+                    ) {
+                        message.command?.let { handleCommand(peerId, it, message.queueRevision) }
                     }
                 }
-            }
 
-            DcSyncMessageType.ERROR -> {
-                if (!isActive && peerId == desiredCoordinator && (message.sessionId == null || message.sessionId == desiredSession)) {
-                    endSession()
-                    _state.value = _state.value.copy(error = message.error ?: DcSyncError.UNAVAILABLE)
-                    return@enqueue
-                }
-                if (
-                    (
-                        message.sessionId == state.value.sessionId &&
-                            (!isActive || peerId == state.value.coordinatorId || peerId in followers || peerId in requested)
-                    ) ||
-                    (message.sessionId == null && peerId in requested)
-                ) {
-                    _state.value = _state.value.copy(error = message.error ?: DcSyncError.UNAVAILABLE)
-                }
-            }
-
-            DcSyncMessageType.ENDED -> {
-                if (!isFollowing && peerId in followers && message.sessionId == state.value.sessionId) {
-                    val current = canonical ?: return@enqueue
-                    if (message.trackRevision == current.trackRevision && current.playback.playing && current.roomRole != DcRoomRole.GUEST &&
-                        (current.playback.durationMs <= 0 || targetPosition(current) >= current.playback.durationMs - 750L)
+                DcSyncMessageType.RESYNC -> {
+                    if (!isFollowing && peerId in followers &&
+                        message.sessionId == state.value.sessionId && message.epoch == state.value.epoch
                     ) {
-                        advanceNaturally()
+                        sendSnapshot(peerId)
+                    }
+                }
+
+                DcSyncMessageType.PING -> {
+                    if (!isFollowing && peerId in followers && message.sessionId == state.value.sessionId &&
+                        message.epoch == state.value.epoch
+                    ) {
+                        val received = monotonicClockMs()
+                        send(
+                            peerId,
+                            DcSyncMessage(
+                                DcSyncMessageType.PONG,
+                                sessionId = message.sessionId,
+                                timestampMs = message.timestampMs,
+                                receiveTimeMs = received,
+                                sendTimeMs = monotonicClockMs(),
+                                epoch = state.value.epoch,
+                            ),
+                        )
+                    }
+                }
+
+                DcSyncMessageType.PONG -> {
+                    if (isFollowing && peerId == state.value.coordinatorId && message.sessionId == state.value.sessionId &&
+                        message.timestampMs == lastPingAt && message.epoch == state.value.epoch
+                    ) {
+                        clock.recordSample(message.timestampMs, message.receiveTimeMs, message.sendTimeMs)
+                    }
+                }
+
+                DcSyncMessageType.LEAVE -> {
+                    handleLeave(peerId, message)
+                }
+
+                DcSyncMessageType.ERROR -> {
+                    if (pendingMerge?.let { message.mergeId == it.id } == true) {
+                        clearPendingMerge(abort = true)
+                        _state.value = _state.value.copy(error = message.error ?: DcSyncError.UNAVAILABLE)
+                        return@enqueue
+                    }
+                    if (peerId == state.value.coordinatorId && message.sessionId == state.value.sessionId &&
+                        message.peerId?.let(expectedNewcomers::remove) == true
+                    ) {
+                        return@enqueue
+                    }
+                    if (!isFollowing && pendingAdmission?.newcomerId == (message.peerId ?: peerId)) {
+                        rejectAdmission(message.error ?: DcSyncError.UNAVAILABLE)
+                        return@enqueue
+                    }
+                    if (!isActive && peerId == desiredCoordinator && (message.sessionId == null || message.sessionId == desiredSession)) {
+                        endSession(pause = false)
+                        _state.value = _state.value.copy(error = message.error ?: DcSyncError.UNAVAILABLE)
+                        return@enqueue
+                    }
+                    if (
+                        (
+                            message.sessionId == state.value.sessionId &&
+                                (!isActive || peerId == state.value.coordinatorId || peerId in followers || peerId in requested)
+                        ) ||
+                        (message.sessionId == null && peerId in requested) ||
+                        (
+                            message.sessionId == state.value.sessionId && peerId in peers &&
+                                message.error in setOf(DcSyncError.SPLIT_CONFLICT, DcSyncError.UNSHAREABLE_QUEUE)
+                        )
+                    ) {
+                        _state.value = _state.value.copy(error = message.error ?: DcSyncError.UNAVAILABLE)
+                    }
+                }
+
+                DcSyncMessageType.ENDED -> {
+                    if (!isFollowing && peerId in followers && message.sessionId == state.value.sessionId &&
+                        message.epoch == state.value.epoch
+                    ) {
+                        val current = canonical ?: return@enqueue
+                        if (message.trackRevision == current.trackRevision &&
+                            current.playback.playing &&
+                            current.roomRole != DcRoomRole.GUEST &&
+                            (current.playback.durationMs <= 0 || targetPosition(current) >= current.playback.durationMs - 750L)
+                        ) {
+                            advanceNaturally()
+                        }
                     }
                 }
             }
         }
     }
 
-    private suspend fun sendHello(peerId: String) {
+    private suspend fun sendHello(
+        peerId: String,
+        mergeId: String? = explicitMergeIds[peerId].takeIf { peerId in requested },
+    ) {
+        val current = canonical
+        val advertised =
+            current?.copy(
+                playback = current.playback.copy(positionMs = targetPosition(current)),
+                anchorTimeMs = monotonicClockMs(),
+            )
+        val candidate = (advertised?.playback ?: port?.snapshot()?.forWire()) ?: return
+        val shareable = candidate.isShareableDeviceConnectState()
         sendChecked(
             peerId,
             DcSyncMessage(
                 DcSyncMessageType.HELLO,
-                sessionId = state.value.sessionId ?: desiredSession,
-                coordinatorId = state.value.coordinatorId ?: desiredCoordinator,
+                sessionId = advertised?.sessionId,
+                coordinatorId = state.value.coordinatorId.takeIf { advertised != null },
                 initiates = peerId in requested,
+                snapshot = advertised,
+                epoch = advertised?.epoch ?: 0L,
+                members = advertised?.members.orEmpty(),
+                audioOutputIds = advertised?.audioOutputIds.orEmpty(),
+                queueStateId = advertised?.queueStateId.orEmpty(),
+                lastSharedQueueStateId = lastSharedQueueStateIds[peerId],
+                candidate = candidate.takeIf { shareable },
+                candidatePlaying = candidate.playing,
+                candidateShareable = shareable,
+                roomRole = current?.roomRole ?: room?.role ?: DcRoomRole.NONE,
+                mergeId = mergeId,
             ),
         )
     }
@@ -358,165 +606,510 @@ class DeviceConnectPlaybackCoordinator(
         peerId: String,
         message: DcSyncMessage,
     ) {
-        val remoteHost = message.coordinatorId
+        val remoteCandidate = message.candidate?.forWire()
+        if (message.candidateShareable &&
+            (
+                remoteCandidate == null || !validDcPlayback(remoteCandidate) ||
+                    message.candidatePlaying != remoteCandidate.playing || !remoteCandidate.isShareableDeviceConnectState()
+            )
+        ) {
+            sendError(peerId, DcSyncError.INVALID_MESSAGE)
+            return
+        }
+        val advertisedSnapshot = message.snapshot
+        if (advertisedSnapshot != null && !validSnapshotEnvelope(message, advertisedSnapshot, requireLocalMember = false)) {
+            sendError(peerId, DcSyncError.INVALID_MESSAGE)
+            return
+        }
+        val remoteCoordinator = message.coordinatorId
         val remoteSession = message.sessionId
-        if (remoteHost != null && remoteSession != null) {
-            if (isActive && state.value.sessionId != remoteSession) {
-                sendError(peerId, DcSyncError.CONFLICT)
-                return
-            }
-            if (remoteHost == localDeviceId()) {
-                if (state.value.sessionId == remoteSession) addFollower(peerId)
-                return
-            }
-            if (remoteHost == peerId) {
-                if (isActive || message.initiates || peerId in requested ||
-                    (desiredCoordinator == peerId && desiredSession == remoteSession)
-                ) {
-                    joinCoordinator(peerId, remoteSession)
-                }
-            } else if (!isActive && (message.initiates || peerId in requested)) {
-                if (room?.busy == true) {
-                    sendError(peerId, DcSyncError.ROOM_ACTIVE)
-                    return
-                }
-                desiredCoordinator = remoteHost
-                desiredSession = remoteSession
-                introductionPeer = peerId
-                if (remoteHost in peers) sendHello(remoteHost) else connect(remoteHost)
-            }
+        if ((remoteCoordinator == null) != (remoteSession == null) || (remoteSession != null && advertisedSnapshot == null)) {
+            sendError(peerId, DcSyncError.INVALID_MESSAGE)
             return
         }
         if (isActive) {
-            if (!message.initiates && peerId !in requested) return
+            if (remoteCoordinator != null && remoteSession != null) {
+                val explicit = message.initiates || peerId in requested
+                val mergeMessage =
+                    if (explicit) {
+                        val localAttempt = explicitMergeIds[peerId]
+                        when {
+                            localAttempt == null -> {
+                                message
+                            }
+
+                            message.initiates && localDeviceId() < peerId -> {
+                                message.copy(mergeId = localAttempt)
+                            }
+
+                            message.initiates -> {
+                                val remoteAttempt = message.mergeId?.takeIf(::validMergeAttemptId) ?: return
+                                explicitMergeIds[peerId] = remoteAttempt
+                                message
+                            }
+
+                            message.mergeId == localAttempt -> {
+                                message
+                            }
+
+                            else -> {
+                                return
+                            }
+                        }
+                    } else {
+                        message
+                    }
+                if (remoteSession == state.value.sessionId) {
+                    handleRejoinHello(peerId, mergeMessage)
+                } else if (explicit) {
+                    beginMerge(peerId, mergeMessage, explicit = true)
+                }
+                return
+            }
+            if (!message.initiates && peerId !in requested && peerId !in expectedNewcomers) return
             if (!isFollowing) {
-                sendHello(peerId)
+                beginAdmission(peerId, message)
             } else {
-                val host = state.value.coordinatorId ?: return
-                sendChecked(host, DcSyncMessage(DcSyncMessageType.INTRODUCE, sessionId = state.value.sessionId, peerId = peerId))
+                val coordinator = state.value.coordinatorId ?: return
+                sendChecked(
+                    coordinator,
+                    message.copy(
+                        type = DcSyncMessageType.INTRODUCE,
+                        sessionId = state.value.sessionId,
+                        coordinatorId = coordinator,
+                        peerId = peerId,
+                        epoch = state.value.epoch,
+                        members = state.value.members,
+                    ),
+                )
                 sendHello(peerId)
+            }
+            return
+        }
+        if (remoteCoordinator != null && remoteSession != null) {
+            if (message.initiates || peerId in requested ||
+                (desiredCoordinator == remoteCoordinator && desiredSession == remoteSession) ||
+                reconnectDeadlines[peerId]?.let { monotonicClockMs() < it } == true
+            ) {
+                preparePendingJoin(peerId, message)
             }
             return
         }
         if (desiredCoordinator != null) return
-        val initiated = peerId in requested
-        if (!initiated && !message.initiates) return
-        val localWins = if (initiated && message.initiates) localDeviceId() < peerId else initiated
+        val localInitiated = peerId in requested
+        if (!localInitiated && !message.initiates) return
+        val localCandidate = port?.snapshot()?.forWire()
+        if (localCandidate == null || !validDcPlayback(localCandidate)) {
+            sendError(peerId, DcSyncError.UNAVAILABLE)
+            return
+        }
+        val initiatorId =
+            when {
+                localInitiated && message.initiates -> minOf(localDeviceId(), peerId)
+                localInitiated -> localDeviceId()
+                else -> peerId
+            }
+        val localWins =
+            when {
+                localCandidate.playing != message.candidatePlaying -> localCandidate.playing
+                else -> initiatorId == localDeviceId()
+            }
+        val winnerIsShareable = if (localWins) localCandidate.isShareableDeviceConnectState() else message.candidateShareable
+        if (!winnerIsShareable) {
+            requested -= peerId
+            sendError(peerId, DcSyncError.UNSHAREABLE_QUEUE)
+            return
+        }
         if (localWins) {
-            if (port == null) {
-                sendError(peerId, DcSyncError.UNAVAILABLE)
+            startCoordinator(localCandidate)
+            if (isActive) {
+                sendHello(peerId)
+                beginAdmission(peerId, message.copy(initiates = false))
+            } else {
+                sendError(peerId, state.value.error ?: DcSyncError.UNAVAILABLE)
+            }
+        } else {
+            if (remoteCandidate == null) {
+                sendError(peerId, DcSyncError.INVALID_MESSAGE)
                 return
             }
-            startCoordinator()
-            if (isActive) sendHello(peerId) else sendError(peerId, state.value.error ?: DcSyncError.UNAVAILABLE)
-        } else if (message.initiates) {
             sendHello(peerId)
         }
     }
 
-    private suspend fun startCoordinator() {
+    private suspend fun startCoordinator(playback: DcLocalPlaybackState) {
         if (isActive) return
         lastEndedTrack = -1L
-        val playback = port?.snapshot()?.forWire() ?: return
-        if (!validDcPlayback(playback)) {
+        if (!validDcPlayback(playback) || !playback.isShareableDeviceConnectState()) {
             _state.value = _state.value.copy(error = DcSyncError.INVALID_MESSAGE)
             return
         }
         val id = "${localDeviceId()}:${monotonicClockMs()}:${Random.nextLong().toString(16)}"
         val role = room?.role ?: DcRoomRole.NONE
+        val roomBundle = room?.exportResumeBundle()
         val initial =
             DcPlaybackSnapshot(
-                id,
-                1L,
-                1L,
-                1L,
-                if (role == DcRoomRole.NONE) playback else playback.copy(speed = 1f),
-                monotonicClockMs(),
-                role,
+                sessionId = id,
+                revision = 1L,
+                queueRevision = 1L,
+                trackRevision = 1L,
+                playback = if (role == DcRoomRole.NONE) playback else playback.copy(speed = 1f),
+                anchorTimeMs = monotonicClockMs(),
+                roomRole = role,
+                epoch = 1L,
+                members = setOf(localDeviceId()),
+                audioOutputIds = setOf(localDeviceId()),
+                queueStateId = newQueueStateId(),
+                roomResumeBundle = roomBundle,
+                roomConnectionState = room?.connectionState ?: DcRoomConnectionState.DISCONNECTED,
+                roomCode = room?.roomCode ?: roomBundle?.roomCode,
+                roomSettings = room?.settings ?: DcRoomSettings(),
             )
         if (!snapshotFitsTransport(initial)) {
             _state.value = _state.value.copy(error = DcSyncError.TOO_LARGE)
             return
         }
-        _state.value = DcSyncState(sessionId = id, coordinatorId = localDeviceId(), playbackAvailable = true, roomRole = role)
         canonical = initial
-        updateMembers()
+        followers.clear()
+        publishCanonicalState(initial, localDeviceId())
         applyCanonical(canonical ?: return)
         startTicker()
     }
 
-    private suspend fun joinCoordinator(
+    private suspend fun preparePendingJoin(
         peerId: String,
-        sessionId: String,
+        message: DcSyncMessage,
     ) {
-        if (isActive &&
-            (state.value.coordinatorId != peerId || state.value.sessionId != sessionId)
-        ) {
+        val coordinator = message.coordinatorId ?: return
+        val session = message.sessionId ?: return
+        val snapshot = message.snapshot ?: return
+        if (!validSnapshotEnvelope(message, snapshot, requireLocalMember = false) || localDeviceId() in snapshot.members) {
+            sendError(peerId, DcSyncError.INVALID_MESSAGE)
+            return
+        }
+        val roomBridge = room
+        val sameStandbySession =
+            if (roomBridge?.busy == true) {
+                val localBundle = roomBridge.exportResumeBundle()
+                val sharedBundle = snapshot.roomResumeBundle
+                roomBridge.role == DcRoomRole.NONE &&
+                    roomBridge.connectionState in
+                    setOf(DcRoomConnectionState.RECONNECTING, DcRoomConnectionState.ERROR) &&
+                    localBundle != null && sharedBundle != null &&
+                    localBundle.sessionToken == sharedBundle.sessionToken &&
+                    localBundle.roomCode == sharedBundle.roomCode &&
+                    localBundle.serverUrl == sharedBundle.serverUrl
+            } else {
+                false
+            }
+        if (roomBridge?.busy == true && !sameStandbySession) {
+            sendError(peerId, DcSyncError.ROOM_ACTIVE)
+            return
+        }
+        if (!sameStandbySession && roomBridge?.setParticipationAllowed(false) == false) {
+            sendError(peerId, DcSyncError.ROOM_ACTIVE)
+            return
+        }
+        val changed = desiredCoordinator != coordinator || desiredSession != session || desiredEpoch != snapshot.epoch
+        desiredCoordinator = coordinator
+        desiredSession = session
+        desiredEpoch = snapshot.epoch
+        introductionPeer = peerId
+        pendingJoinMembers = (snapshot.members + coordinator).filterTo(mutableSetOf()) { it != localDeviceId() }
+        if (changed) {
+            pendingJoinSent = false
+            pendingJoinAuthorized = false
+            admissionJob?.cancel()
+            admissionJob =
+                scope.launch {
+                    delay(pairingTimeoutMs)
+                    enqueue {
+                        if (!isActive && desiredSession == session && desiredCoordinator == coordinator) {
+                            abandonPendingJoin()
+                            _state.value = _state.value.copy(error = DcSyncError.UNAVAILABLE)
+                        }
+                    }
+                }
+        }
+        if (changed && message.type == DcSyncMessageType.HELLO && message.initiates) sendHello(peerId)
+        if (message.type == DcSyncMessageType.INTRODUCE && peerId == coordinator) pendingJoinAuthorized = true
+        pendingJoinMembers.forEach { member -> if (member !in peers) connect(member) }
+        tryReadyPendingJoin()
+    }
+
+    private suspend fun tryReadyPendingJoin() {
+        val coordinator = desiredCoordinator ?: return
+        val session = desiredSession ?: return
+        val epoch = desiredEpoch ?: return
+        if (!pendingJoinAuthorized || pendingJoinSent || !pendingJoinMembers.all { it in peers }) return
+        val joined =
+            send(
+                coordinator,
+                DcSyncMessage(
+                    type = DcSyncMessageType.JOIN,
+                    sessionId = session,
+                    coordinatorId = coordinator,
+                    peerId = localDeviceId(),
+                    epoch = epoch,
+                    members = pendingJoinMembers + localDeviceId(),
+                ),
+            )
+        if (joined) pendingJoinSent = true else _state.value = _state.value.copy(error = DcSyncError.UNAVAILABLE)
+    }
+
+    private suspend fun handleJoin(
+        peerId: String,
+        message: DcSyncMessage,
+    ) {
+        if (isFollowing || !isActive || message.sessionId != state.value.sessionId || message.epoch != state.value.epoch) {
             sendError(peerId, DcSyncError.CONFLICT)
             return
         }
-        if (!isFollowing && room?.busy == true) {
-            sendError(peerId, DcSyncError.ROOM_ACTIVE)
+        val admission = pendingAdmission
+        if (admission != null && message.epoch == admission.epoch && message.peerId == admission.newcomerId) {
+            val validReady =
+                if (peerId == admission.newcomerId) {
+                    message.members == admission.requiredMembers + admission.newcomerId
+                } else {
+                    peerId in admission.requiredMembers && message.members == admission.requiredMembers
+                }
+            if (!validReady) return
+            admission.readyMembers += peerId
+            commitAdmissionIfReady()
             return
         }
-        if (isFollowing && canonical != null) return
-        if (state.value.sessionId != sessionId) lastEndedTrack = -1L
-        if (room?.setParticipationAllowed(false) == false) {
-            sendError(peerId, DcSyncError.ROOM_ACTIVE)
+        val current = canonical ?: return
+        if (peerId in followers && message.peerId == peerId && message.members == current.members &&
+            message.queueStateId == current.queueStateId
+        ) {
+            lastSharedQueueStateIds[peerId] = current.queueStateId
             return
         }
-        desiredCoordinator = peerId
-        desiredSession = sessionId
-        introductionPeer = null
-        _state.value =
-            _state.value.copy(sessionId = sessionId, coordinatorId = peerId, members = setOf(localDeviceId(), peerId), error = null)
-        sendChecked(peerId, DcSyncMessage(DcSyncMessageType.JOIN, sessionId = sessionId))
-        startTicker()
+        sendError(peerId, DcSyncError.CONFLICT)
     }
 
-    private suspend fun addFollower(peerId: String) {
-        if (isFollowing || canonical == null) return
-        followers += peerId
-        requested -= peerId
-        updateMembers()
-        sendSnapshot(peerId)
+    private suspend fun beginAdmission(
+        newcomerId: String,
+        message: DcSyncMessage,
+    ) {
+        val current = canonical ?: return
+        if (isFollowing || newcomerId in current.members) {
+            sendHello(newcomerId)
+            return
+        }
+        val candidate = message.candidate?.forWire()
+        val newcomerWins =
+            when {
+                current.playback.playing != message.candidatePlaying -> message.candidatePlaying
+                else -> message.initiates
+            }
+        if ((newcomerWins && !message.candidateShareable) || (!newcomerWins && !current.playback.isShareableDeviceConnectState())) {
+            sendError(newcomerId, DcSyncError.UNSHAREABLE_QUEUE)
+            requested -= newcomerId
+            return
+        }
+        val existing = pendingAdmission
+        if (existing != null && existing.newcomerId != newcomerId) {
+            sendError(newcomerId, DcSyncError.CONFLICT)
+            return
+        }
+        if (existing == null) {
+            val required = current.members
+            pendingAdmission =
+                PendingAdmission(
+                    newcomerId = newcomerId,
+                    requiredMembers = required,
+                    candidate = candidate ?: current.playback,
+                    candidateReceivedAtMs = monotonicClockMs(),
+                    newcomerWins = newcomerWins,
+                    readyMembers = mutableSetOf<String>().apply { if (newcomerId in peers) add(localDeviceId()) },
+                    epoch = current.epoch,
+                )
+            expectedNewcomers += newcomerId
+            admissionJob?.cancel()
+            admissionJob =
+                scope.launch {
+                    delay(pairingTimeoutMs)
+                    enqueue {
+                        if (pendingAdmission?.newcomerId == newcomerId) rejectAdmission(DcSyncError.UNAVAILABLE)
+                    }
+                }
+            (required - localDeviceId()).forEach { sendAdmissionIntroduction(it, newcomerId, current) }
+            if (newcomerId in peers) sendAdmissionIntroduction(newcomerId, newcomerId, current) else connect(newcomerId)
+        }
+        commitAdmissionIfReady()
     }
+
+    private suspend fun sendAdmissionIntroduction(
+        targetId: String,
+        newcomerId: String,
+        snapshot: DcPlaybackSnapshot,
+    ) = sendChecked(
+        targetId,
+        DcSyncMessage(
+            type = DcSyncMessageType.INTRODUCE,
+            sessionId = snapshot.sessionId,
+            coordinatorId = localDeviceId(),
+            peerId = newcomerId,
+            snapshot = snapshot,
+            epoch = snapshot.epoch,
+            members = snapshot.members,
+            audioOutputIds = snapshot.audioOutputIds,
+            queueStateId = snapshot.queueStateId,
+        ),
+    )
 
     private suspend fun handleIntroduction(
         peerId: String,
         message: DcSyncMessage,
     ) {
-        if (isFollowing || peerId !in followers || message.sessionId != state.value.sessionId) return
-        val newcomer = message.peerId?.takeIf { it.isNotBlank() && it != localDeviceId() && it != peerId } ?: return
-        requested += newcomer
-        if (newcomer in peers) sendHello(newcomer) else connect(newcomer)
+        val newcomer = message.peerId?.takeIf(String::isNotBlank) ?: return
+        if (!isActive && newcomer == localDeviceId()) {
+            if (peerId == desiredCoordinator && message.coordinatorId == desiredCoordinator &&
+                message.sessionId == desiredSession && message.epoch == desiredEpoch
+            ) {
+                preparePendingJoin(peerId, message)
+            }
+            return
+        }
+        if (newcomer == localDeviceId()) return
+        if (!isFollowing && peerId in followers && message.sessionId == state.value.sessionId && message.epoch == state.value.epoch) {
+            beginAdmission(newcomer, message)
+            return
+        }
+        if (peerId != state.value.coordinatorId && peerId != desiredCoordinator) return
+        if ((isActive && message.epoch != state.value.epoch) || (!isActive && message.epoch != desiredEpoch)) return
+        message.snapshot?.let { snapshot ->
+            if (!validSnapshotEnvelope(message, snapshot, requireLocalMember = isActive)) {
+                sendError(peerId, DcSyncError.INVALID_MESSAGE)
+                return
+            }
+        }
+        expectedNewcomers += newcomer
+        if (!isActive && message.sessionId != null && message.coordinatorId != null) preparePendingJoin(peerId, message)
+        if (newcomer !in peers && newcomer != localDeviceId()) connect(newcomer)
+        noteAdmissionLink(newcomer)
     }
 
-    private fun updateMembers() {
-        _state.value = _state.value.copy(members = followers + localDeviceId())
+    private suspend fun noteAdmissionLink(peerId: String) {
+        val admission = pendingAdmission
+        if (admission != null && peerId == admission.newcomerId) {
+            admission.readyMembers += localDeviceId()
+            sendAdmissionIntroduction(peerId, peerId, canonical ?: return)
+            commitAdmissionIfReady()
+        }
+        if (peerId in expectedNewcomers && isFollowing) {
+            sendChecked(
+                state.value.coordinatorId ?: return,
+                activeMessage(DcSyncMessageType.JOIN, peerId = peerId),
+            )
+        }
+        tryReadyPendingJoin()
+        sendPendingMergeProposal(peerId)
+        tryReadyPendingMerge()
+    }
+
+    private suspend fun commitAdmissionIfReady() {
+        val admission = pendingAdmission ?: return
+        val all = admission.requiredMembers + admission.newcomerId
+        if (!admission.readyMembers.containsAll(all)) return
+        val current = canonical ?: return
+        val playback =
+            if (admission.newcomerWins) {
+                admission.candidate.copy(positionMs = positionAfterReceipt(admission.candidate, admission.candidateReceivedAtMs))
+            } else {
+                current.playback.copy(positionMs = targetPosition(current))
+            }
+        val queueChanged = !sameDcQueue(current.playback.queue, playback.queue)
+        val roomBundle = room?.exportResumeBundle() ?: current.roomResumeBundle
+        val updated =
+            current.copy(
+                revision = current.revision + 1L,
+                queueRevision = current.queueRevision + if (queueChanged) 1L else 0L,
+                trackRevision = current.trackRevision + if (queueChanged) 1L else 0L,
+                playback = playback,
+                anchorTimeMs = monotonicClockMs(),
+                members = all,
+                audioOutputIds = if (admission.newcomerWins) setOf(admission.newcomerId) else current.audioOutputIds,
+                queueStateId = if (queueChanged) newQueueStateId() else current.queueStateId,
+                roomResumeBundle = roomBundle,
+                roomConnectionState = room?.connectionState ?: current.roomConnectionState,
+                roomCode = room?.roomCode ?: roomBundle?.roomCode,
+            )
+        if (!snapshotFitsTransport(updated)) {
+            rejectAdmission(DcSyncError.TOO_LARGE)
+            return
+        }
+        canonical = updated
+        followers.clear()
+        followers += all - localDeviceId()
+        requested -= admission.newcomerId
+        expectedNewcomers -= admission.newcomerId
+        admissionJob?.cancel()
+        admissionJob = null
+        pendingAdmission = null
+        publishCanonicalState(updated, localDeviceId())
+        applyCanonical(updated)
+        broadcastSnapshot()
+    }
+
+    private suspend fun rejectAdmission(error: DcSyncError) {
+        val admission = pendingAdmission ?: return
+        val newcomer = admission.newcomerId
+        pendingAdmission = null
+        admissionJob?.cancel()
+        admissionJob = null
+        expectedNewcomers -= newcomer
+        requested -= newcomer
+        val cancellation = activeMessage(DcSyncMessageType.ERROR, peerId = newcomer).copy(error = error)
+        (admission.requiredMembers - localDeviceId()).forEach { if (it in peers) sendChecked(it, cancellation) }
+        sendError(newcomer, error)
+    }
+
+    private fun clearPendingAdmission() {
+        admissionJob?.cancel()
+        admissionJob = null
+        pendingAdmission = null
+        expectedNewcomers.clear()
     }
 
     private suspend fun receiveSnapshot(
         peerId: String,
+        message: DcSyncMessage,
         snapshot: DcPlaybackSnapshot,
-    ) {
-        if (!isFollowing || peerId != state.value.coordinatorId || snapshot.sessionId != state.value.sessionId) return
+        coordinatorTransition: Boolean = false,
+    ): Boolean {
+        val announcedCoordinator = message.coordinatorId ?: return false
         val current = canonical
-        if (snapshot.revision <= 0 || snapshot.queueRevision <= 0 || snapshot.trackRevision <= 0 || snapshot.anchorTimeMs <= 0 ||
-            !validDcPlayback(snapshot.playback)
-        ) {
+        val reachable = current?.members.orEmpty().filterTo(mutableSetOf()) { it == localDeviceId() || it in peers }
+        val expectedCurrentCoordinator =
+            isActive && peerId == state.value.coordinatorId && announcedCoordinator == state.value.coordinatorId
+        val expectedElection =
+            isActive && current != null && state.value.coordinatorId !in peers && peerId == announcedCoordinator &&
+                peerId == reachable.minOrNull() && snapshot.epoch > current.epoch
+        val expectedTransition = coordinatorTransition && isActive && peerId == state.value.coordinatorId
+        val expectedJoin =
+            !isActive && snapshot.sessionId == desiredSession && announcedCoordinator == desiredCoordinator && peerId == desiredCoordinator
+        val merge = pendingMerge
+        val expectedMerge =
+            merge != null && peerId == merge.elected && announcedCoordinator == merge.elected &&
+                snapshot.members == merge.union && snapshot.epoch == merge.epoch
+        if (!expectedCurrentCoordinator && !expectedElection && !expectedTransition && !expectedJoin && !expectedMerge) return false
+        if (!validSnapshotEnvelope(message, snapshot, requireLocalMember = true)) {
             sendError(peerId, DcSyncError.INVALID_MESSAGE)
-            return
+            return false
         }
+        if (current != null && snapshot.epoch < current.epoch) return false
         if (current != null &&
+            snapshot.epoch == current.epoch &&
             (
                 snapshot.revision < current.revision || snapshot.queueRevision < current.queueRevision ||
                     snapshot.trackRevision < current.trackRevision
             )
         ) {
-            return
+            return false
         }
-        if (current != null && snapshot.queueRevision == current.queueRevision &&
+        if (current != null && snapshot.epoch == current.epoch && snapshot.queueRevision == current.queueRevision &&
             (
                 !sameDcQueue(snapshot.playback.queue, current.playback.queue) ||
                     (
@@ -526,14 +1119,57 @@ class DeviceConnectPlaybackCoordinator(
             )
         ) {
             sendError(peerId, DcSyncError.INVALID_MESSAGE)
-            return
+            return false
         }
-        if (current != null && snapshot.revision == current.revision && snapshot.anchorTimeMs < current.anchorTimeMs) return
-        if (current == snapshot) return
-        canonical = snapshot
-        _state.value = _state.value.copy(roomRole = snapshot.roomRole, error = null)
-        applyCanonical(snapshot)
-        pingCoordinator()
+        val awaitedCoordinatorSnapshot = awaitingCoordinatorSnapshotFrom == peerId && announcedCoordinator == peerId
+        if (!awaitedCoordinatorSnapshot && current != null && snapshot.epoch == current.epoch && snapshot.revision == current.revision &&
+            snapshot.anchorTimeMs < current.anchorTimeMs
+        ) {
+            return false
+        }
+        if (awaitedCoordinatorSnapshot) awaitingCoordinatorSnapshotFrom = null
+        val merged = expectedMerge
+        if (current != snapshot) {
+            canonical = snapshot
+            followers.clear()
+            if (announcedCoordinator == localDeviceId()) followers += snapshot.members - localDeviceId()
+            clearPendingAdmission()
+            desiredCoordinator = null
+            desiredSession = null
+            desiredEpoch = null
+            introductionPeer = null
+            pendingJoinMembers = emptySet()
+            pendingJoinSent = false
+            pendingJoinAuthorized = false
+            expectedNewcomers.clear()
+            snapshot.members.filter { it != localDeviceId() }.forEach { lastSharedQueueStateIds[it] = snapshot.queueStateId }
+            clearPendingMerge(keepConflict = !merged)
+            publishCanonicalState(snapshot, announcedCoordinator, clearConflict = merged)
+            if (announcedCoordinator == localDeviceId()) {
+                room?.setParticipationAllowed(true)
+            } else if (room?.setParticipationAllowed(false) == false) {
+                room?.detachForHandoff()
+                room?.setParticipationAllowed(false)
+            }
+            snapshot.members.forEach(::cancelReconnect)
+            applyCanonical(snapshot)
+            startTicker()
+        }
+        if (announcedCoordinator != localDeviceId()) {
+            if (announcedCoordinator in peers) {
+                sendChecked(
+                    announcedCoordinator,
+                    activeMessage(DcSyncMessageType.JOIN, peerId = localDeviceId()).copy(
+                        members = snapshot.members,
+                        queueStateId = snapshot.queueStateId,
+                    ),
+                )
+                pingCoordinator()
+            }
+        } else {
+            startRoomHandoff(snapshot.roomResumeBundle)
+        }
+        return true
     }
 
     private suspend fun receiveUpdate(
@@ -541,7 +1177,8 @@ class DeviceConnectPlaybackCoordinator(
         message: DcSyncMessage,
     ) {
         if (!isFollowing || peerId != state.value.coordinatorId ||
-            message.sessionId != state.value.sessionId
+            message.sessionId != state.value.sessionId ||
+            message.epoch != state.value.epoch
         ) {
             return
         }
@@ -566,6 +1203,11 @@ class DeviceConnectPlaybackCoordinator(
                 speed = message.speed,
                 repeatMode = message.repeatMode,
             )
+        val hasRoomState = message.roomConnectionState != null
+        if (hasRoomState && !validRoomState(message.roomCode, message.roomResumeBundle)) {
+            sendError(peerId, DcSyncError.INVALID_MESSAGE)
+            return
+        }
         if (message.timestampMs <= 0 || !validDcPlayback(playback)) {
             sendError(peerId, DcSyncError.INVALID_MESSAGE)
             return
@@ -576,11 +1218,22 @@ class DeviceConnectPlaybackCoordinator(
                 playback = playback,
                 anchorTimeMs = message.timestampMs,
                 roomRole = message.roomRole,
+                roomConnectionState = message.roomConnectionState ?: current.roomConnectionState,
+                roomCode = if (hasRoomState) message.roomCode else current.roomCode,
+                roomResumeBundle = if (hasRoomState) message.roomResumeBundle else current.roomResumeBundle,
+                roomSettings = message.roomSettings ?: current.roomSettings,
             )
         canonical = updated
-        _state.value = _state.value.copy(roomRole = updated.roomRole)
+        _state.value =
+            _state.value.copy(
+                roomRole = updated.roomRole,
+                roomConnectionState = updated.roomConnectionState,
+                roomCode = updated.roomCode,
+                roomSettings = updated.roomSettings,
+            )
         if (message.seek || current.playback.playing != playback.playing || current.playback.speed != playback.speed ||
-            current.playback.repeatMode != playback.repeatMode || current.revision != message.revision
+            current.playback.repeatMode != playback.repeatMode || current.revision != message.revision ||
+            room?.settings != updated.roomSettings
         ) {
             applyCanonical(updated, seek = message.seek)
         } else if (applyJob?.isActive != true) {
@@ -588,8 +1241,7 @@ class DeviceConnectPlaybackCoordinator(
         }
     }
 
-    private suspend fun requestSnapshot(peerId: String) =
-        sendChecked(peerId, DcSyncMessage(DcSyncMessageType.RESYNC, sessionId = state.value.sessionId))
+    private suspend fun requestSnapshot(peerId: String) = sendChecked(peerId, activeMessage(DcSyncMessageType.RESYNC))
 
     private suspend fun handleCommand(
         sender: String,
@@ -598,6 +1250,18 @@ class DeviceConnectPlaybackCoordinator(
     ) {
         updateRoomRole()
         val current = canonical ?: return
+        if (command.action == DcPlaybackAction.SET_AUDIO_OUTPUT) {
+            updateAudioOutput(sender, command)
+            return
+        }
+        if (command.action == DcPlaybackAction.SET_ROOM_SETTING) {
+            updateRoomSetting(sender, command, current)
+            return
+        }
+        if (command.action in ROOM_ACTIONS) {
+            handleRoomCommand(sender, command, current)
+            return
+        }
         if (command.action == DcPlaybackAction.SUGGEST) {
             if (current.roomRole == DcRoomRole.GUEST && command.songs.size == 1) {
                 room?.suggest(command.songs.single())
@@ -628,6 +1292,10 @@ class DeviceConnectPlaybackCoordinator(
             commandError(sender, DcSyncError.INVALID_MESSAGE)
             return
         }
+        if (!playback.isShareableDeviceConnectState()) {
+            commandError(sender, DcSyncError.UNSHAREABLE_QUEUE)
+            return
+        }
         // Listen Together has pause and upcoming-queue messages, but no empty-current-track command.
         if (current.roomRole == DcRoomRole.HOST && command.action == DcPlaybackAction.CLEAR) {
             val song = base.queue.displayedItems.getOrNull(base.queue.currentIndex)
@@ -654,13 +1322,14 @@ class DeviceConnectPlaybackCoordinator(
                 trackRevision = current.trackRevision + if (change.trackChanged) 1 else 0,
                 playback = playback,
                 anchorTimeMs = monotonicClockMs(),
+                queueStateId = if (queueChanged) newQueueStateId() else current.queueStateId,
             )
         if (!snapshotFitsTransport(updated)) {
             commandError(sender, DcSyncError.TOO_LARGE)
             return
         }
         canonical = updated
-        _state.value = _state.value.copy(error = null)
+        publishCanonicalState(updated, localDeviceId())
         applyCanonical(
             updated,
             publishToRoom = true,
@@ -674,6 +1343,81 @@ class DeviceConnectPlaybackCoordinator(
         }
     }
 
+    private suspend fun handleRoomCommand(
+        sender: String,
+        command: DcPlaybackCommand,
+        current: DcPlaybackSnapshot,
+    ) {
+        val bridge = room
+        val accepted =
+            when (command.action) {
+                DcPlaybackAction.CREATE_ROOM -> {
+                    val username = command.username?.trim().orEmpty()
+                    val serverUrl = command.serverUrl?.trim().orEmpty()
+                    current.roomRole == DcRoomRole.NONE && bridge?.busy != true && validRoomUsername(username) &&
+                        validRoomServerUrl(serverUrl) && bridge?.createRoom(username, serverUrl) == true
+                }
+
+                DcPlaybackAction.JOIN_ROOM -> {
+                    val code =
+                        command.roomCode
+                            ?.trim()
+                            ?.uppercase()
+                            .orEmpty()
+                    val username = command.username?.trim().orEmpty()
+                    val serverUrl = command.serverUrl?.trim().orEmpty()
+                    current.roomRole == DcRoomRole.NONE && bridge?.busy != true && validRoomCode(code) &&
+                        validRoomUsername(username) && validRoomServerUrl(serverUrl) &&
+                        bridge?.joinRoom(code, username, serverUrl) == true
+                }
+
+                DcPlaybackAction.LEAVE_ROOM -> {
+                    bridge?.busy == true && bridge.leaveRoom()
+                }
+
+                else -> {
+                    false
+                }
+            }
+        if (!accepted) {
+            commandError(
+                sender,
+                if (command.action != DcPlaybackAction.LEAVE_ROOM && (current.roomRole != DcRoomRole.NONE || bridge?.busy == true)) {
+                    DcSyncError.ROOM_ACTIVE
+                } else {
+                    DcSyncError.NOT_ALLOWED
+                },
+            )
+            return
+        }
+        updateRoomRole()
+    }
+
+    private suspend fun updateRoomSetting(
+        sender: String,
+        command: DcPlaybackCommand,
+        current: DcPlaybackSnapshot,
+    ) {
+        val setting = command.roomSetting
+        val enabled = command.enabled
+        if (setting == null || enabled == null) {
+            commandError(sender, DcSyncError.INVALID_MESSAGE)
+            return
+        }
+        val updated =
+            when (setting) {
+                DcRoomSetting.AUTO_APPROVE_JOINS -> current.roomSettings.copy(autoApproveJoins = enabled)
+                DcRoomSetting.AUTO_APPROVE_SUGGESTIONS -> current.roomSettings.copy(autoApproveSuggestions = enabled)
+                DcRoomSetting.SYNC_HOST_VOLUME -> current.roomSettings.copy(syncHostVolume = enabled)
+            }
+        if (updated == current.roomSettings) return
+        if (room?.applySettings(updated) != true) {
+            commandError(sender, DcSyncError.NOT_ALLOWED)
+            return
+        }
+        updateRoomRole()
+    }
+
     private suspend fun commandError(
         sender: String,
         error: DcSyncError,
@@ -681,12 +1425,51 @@ class DeviceConnectPlaybackCoordinator(
         if (sender == localDeviceId()) _state.value = _state.value.copy(error = error) else sendError(sender, error)
     }
 
+    private suspend fun updateAudioOutput(
+        sender: String,
+        command: DcPlaybackCommand,
+    ) {
+        val current = canonical ?: return
+        val target = command.deviceId
+        val enabled = command.enabled
+        if (target == null || enabled == null || target !in current.members) {
+            commandError(sender, DcSyncError.INVALID_MESSAGE)
+            return
+        }
+        val outputs = if (enabled) current.audioOutputIds + target else current.audioOutputIds - target
+        if (outputs.isEmpty()) {
+            commandError(sender, DcSyncError.FINAL_OUTPUT_REQUIRED)
+            return
+        }
+        if (outputs == current.audioOutputIds) return
+        val updated =
+            current.copy(
+                revision = current.revision + 1L,
+                audioOutputIds = outputs,
+                anchorTimeMs = monotonicClockMs(),
+                playback = current.playback.copy(positionMs = targetPosition(current)),
+            )
+        canonical = updated
+        publishCanonicalState(updated, localDeviceId())
+        port?.setAudioOutputEnabled(localDeviceId() in outputs)
+        broadcastSnapshot()
+    }
+
     private suspend fun sendError(
         peerId: String,
         error: DcSyncError,
     ) {
         _state.value = _state.value.copy(error = error)
-        send(peerId, DcSyncMessage(DcSyncMessageType.ERROR, sessionId = state.value.sessionId, error = error))
+        send(
+            peerId,
+            DcSyncMessage(
+                DcSyncMessageType.ERROR,
+                sessionId = state.value.sessionId,
+                coordinatorId = state.value.coordinatorId,
+                epoch = state.value.epoch,
+                error = error,
+            ),
+        )
     }
 
     private fun applyCanonical(
@@ -694,6 +1477,7 @@ class DeviceConnectPlaybackCoordinator(
         publishToRoom: Boolean = false,
         seek: Boolean = false,
     ) {
+        if (room?.settings != snapshot.roomSettings) room?.applySettings(snapshot.roomSettings)
         val playback = port ?: return
         cancelApply()
         val generation = applyGeneration
@@ -701,6 +1485,7 @@ class DeviceConnectPlaybackCoordinator(
         applyJob =
             scope.launch {
                 try {
+                    playback.setAudioOutputEnabled(localDeviceId() in snapshot.audioOutputIds)
                     playback.apply(snapshot, targetPosition(snapshot)) { generation == applyGeneration && port === playback }
                     if (generation != applyGeneration) return@launch
                     if (seek) playback.seekTo(targetPosition(canonical ?: snapshot))
@@ -819,7 +1604,7 @@ class DeviceConnectPlaybackCoordinator(
     private suspend fun pingCoordinator() {
         val host = state.value.coordinatorId ?: return
         lastPingAt = monotonicClockMs()
-        sendChecked(host, DcSyncMessage(DcSyncMessageType.PING, sessionId = state.value.sessionId, timestampMs = lastPingAt))
+        sendChecked(host, activeMessage(DcSyncMessageType.PING, timestampMs = lastPingAt))
     }
 
     private suspend fun observeLocal(forceTrackChanged: Boolean) {
@@ -835,6 +1620,11 @@ class DeviceConnectPlaybackCoordinator(
                 local.queue.displayedItems
                     .getOrNull(local.queue.currentIndex)
                     ?.id
+        if ((queueChanged || trackChanged) && !local.isShareableDeviceConnectState()) {
+            _state.value = _state.value.copy(error = DcSyncError.UNSHAREABLE_QUEUE)
+            applyCanonical(current)
+            return
+        }
         val role = room?.role ?: DcRoomRole.NONE
         // The room supplies its own timing; standalone buffering must not reset the group timeline.
         val externalRoom = role != DcRoomRole.NONE
@@ -856,6 +1646,7 @@ class DeviceConnectPlaybackCoordinator(
             } else {
                 local.copy(positionMs = targetPosition(current), playing = current.playback.playing, speed = current.playback.speed)
             }
+        val roomBundle = room?.exportResumeBundle()
         val updated =
             current.copy(
                 playback = playback,
@@ -866,6 +1657,10 @@ class DeviceConnectPlaybackCoordinator(
                 trackRevision =
                     current.trackRevision + if (trackChanged) 1 else 0,
                 roomRole = role,
+                queueStateId = if (queueChanged) newQueueStateId() else current.queueStateId,
+                roomResumeBundle = roomBundle,
+                roomConnectionState = room?.connectionState ?: DcRoomConnectionState.DISCONNECTED,
+                roomCode = room?.roomCode ?: roomBundle?.roomCode,
             )
         if (!snapshotFitsTransport(updated)) {
             _state.value = _state.value.copy(error = DcSyncError.TOO_LARGE)
@@ -873,6 +1668,7 @@ class DeviceConnectPlaybackCoordinator(
             return
         }
         canonical = updated
+        publishCanonicalState(updated, localDeviceId())
         port?.acknowledge(updated)
         if (queueChanged || trackChanged) {
             broadcastSnapshot()
@@ -882,9 +1678,22 @@ class DeviceConnectPlaybackCoordinator(
     }
 
     private suspend fun updateRoomRole() {
-        if (isFollowing) return
+        if (isFollowing) {
+            canonical?.let { if (room?.settings != it.roomSettings) room?.applySettings(it.roomSettings) }
+            return
+        }
         val role = room?.role ?: DcRoomRole.NONE
-        if (role == state.value.roomRole) return
+        val bundle = room?.exportResumeBundle()
+        val connectionState = room?.connectionState ?: DcRoomConnectionState.DISCONNECTED
+        val roomCode = room?.roomCode ?: bundle?.roomCode
+        val roomSettings = room?.settings ?: DcRoomSettings()
+        if (role == state.value.roomRole &&
+            connectionState == state.value.roomConnectionState && roomCode == state.value.roomCode &&
+            roomSettings == canonical?.roomSettings &&
+            bundle?.copy(sessionAgeMs = 0L) == canonical?.roomResumeBundle?.copy(sessionAgeMs = 0L)
+        ) {
+            return
+        }
         _state.value = _state.value.copy(roomRole = role)
         canonical?.let { current ->
             val speed = if (role == DcRoomRole.NONE) room?.preferredSpeed ?: current.playback.speed else 1f
@@ -895,8 +1704,13 @@ class DeviceConnectPlaybackCoordinator(
                     revision = current.revision + 1,
                     anchorTimeMs = monotonicClockMs(),
                     playback = current.playback.copy(positionMs = position, speed = speed),
+                    roomResumeBundle = bundle,
+                    roomConnectionState = connectionState,
+                    roomCode = roomCode,
+                    roomSettings = roomSettings,
                 )
             canonical = updated
+            publishCanonicalState(updated, localDeviceId())
             port?.acknowledge(updated)
             port?.setSpeed(speed)
         }
@@ -946,17 +1760,78 @@ class DeviceConnectPlaybackCoordinator(
 
     private suspend fun sendSnapshot(peerId: String) {
         val current = canonical ?: return
-        sendChecked(peerId, DcSyncMessage(DcSyncMessageType.STATE, sessionId = current.sessionId, snapshot = current))
+        sendChecked(
+            peerId,
+            DcSyncMessage(
+                type = DcSyncMessageType.STATE,
+                sessionId = current.sessionId,
+                coordinatorId = state.value.coordinatorId,
+                snapshot = current,
+                epoch = current.epoch,
+                members = current.members,
+                audioOutputIds = current.audioOutputIds,
+                queueStateId = current.queueStateId,
+            ),
+        )
     }
 
-    private fun snapshotFitsTransport(snapshot: DcPlaybackSnapshot): Boolean =
-        DcJson
-            .encodeToString(DcSyncMessage(DcSyncMessageType.STATE, sessionId = snapshot.sessionId, snapshot = snapshot))
-            .encodeToByteArray()
+    private fun snapshotFitsTransport(snapshot: DcPlaybackSnapshot): Boolean {
+        val coordinator =
+            state.value.coordinatorId?.takeIf { it in snapshot.members } ?: localDeviceId().takeIf { it in snapshot.members }
+                ?: snapshot.members.minOrNull()
+        return DcJson
+            .encodeToString(
+                DcSyncMessage(
+                    DcSyncMessageType.STATE,
+                    sessionId = snapshot.sessionId,
+                    coordinatorId = coordinator,
+                    snapshot = snapshot,
+                    epoch = snapshot.epoch,
+                    members = snapshot.members,
+                    audioOutputIds = snapshot.audioOutputIds,
+                    queueStateId = snapshot.queueStateId,
+                ),
+            ).encodeToByteArray()
             .size <= DEVICE_CONNECT_MAX_PLAYBACK_BYTES
+    }
+
+    private fun validSnapshotEnvelope(
+        message: DcSyncMessage,
+        snapshot: DcPlaybackSnapshot,
+        requireLocalMember: Boolean,
+    ): Boolean {
+        val coordinator = message.coordinatorId ?: return false
+        val bundle = snapshot.roomResumeBundle
+        return message.sessionId == snapshot.sessionId && message.epoch == snapshot.epoch &&
+            message.members == snapshot.members && message.audioOutputIds == snapshot.audioOutputIds &&
+            message.queueStateId == snapshot.queueStateId && snapshot.sessionId.isNotBlank() &&
+            snapshot.revision > 0 && snapshot.queueRevision > 0 && snapshot.trackRevision > 0 && snapshot.anchorTimeMs > 0 &&
+            snapshot.epoch > 0 && snapshot.queueStateId.isNotBlank() && snapshot.members.isNotEmpty() &&
+            snapshot.members.all(String::isNotBlank) && (!requireLocalMember || localDeviceId() in snapshot.members) &&
+            coordinator in snapshot.members && snapshot.audioOutputIds.isNotEmpty() &&
+            snapshot.members.containsAll(snapshot.audioOutputIds) && validDcPlayback(snapshot.playback) &&
+            snapshot.playback.isShareableDeviceConnectState() &&
+            validRoomState(snapshot.roomCode, bundle)
+    }
+
+    private fun validRoomState(
+        roomCode: String?,
+        bundle: DcRoomResumeBundle?,
+    ): Boolean =
+        roomCode?.isNotBlank() != false &&
+            (
+                bundle == null || (
+                    roomCode == bundle.roomCode && bundle.sessionToken.isNotBlank() && bundle.roomCode.isNotBlank() &&
+                        bundle.username.isNotBlank() && bundle.serverUrl.isNotBlank() && bundle.sessionAgeMs >= 0L
+                )
+            )
 
     private suspend fun broadcastSnapshot() {
-        followers.toList().forEach { if (it in peers) sendSnapshot(it) }
+        followers.toList().forEach {
+            if (it in peers) {
+                sendSnapshot(it)
+            }
+        }
     }
 
     private suspend fun broadcastUpdate(seek: Boolean = false) {
@@ -977,8 +1852,777 @@ class DeviceConnectPlaybackCoordinator(
                 seek = seek,
                 timestampMs = current.anchorTimeMs,
                 roomRole = current.roomRole,
+                roomConnectionState = current.roomConnectionState,
+                roomCode = current.roomCode,
+                roomResumeBundle = current.roomResumeBundle,
+                roomSettings = current.roomSettings,
+                epoch = current.epoch,
+                members = current.members,
+                audioOutputIds = current.audioOutputIds,
+                queueStateId = current.queueStateId,
             )
         followers.toList().forEach { if (it in peers) sendChecked(it, message) }
+    }
+
+    private fun activeMessage(
+        type: DcSyncMessageType,
+        peerId: String? = null,
+        command: DcPlaybackCommand? = null,
+        queueRevision: Long = canonical?.queueRevision ?: 0L,
+        trackRevision: Long = 0L,
+        timestampMs: Long = 0L,
+    ): DcSyncMessage =
+        DcSyncMessage(
+            type = type,
+            sessionId = state.value.sessionId,
+            coordinatorId = state.value.coordinatorId,
+            peerId = peerId,
+            command = command,
+            revision = canonical?.revision ?: 0L,
+            queueRevision = queueRevision,
+            trackRevision = trackRevision,
+            epoch = state.value.epoch,
+            members = state.value.members,
+            audioOutputIds = state.value.audioOutputIds,
+            queueStateId = canonical?.queueStateId.orEmpty(),
+            timestampMs = timestampMs,
+        )
+
+    private fun publishCanonicalState(
+        snapshot: DcPlaybackSnapshot,
+        coordinatorId: String,
+        clearConflict: Boolean = false,
+    ) {
+        val previous = _state.value
+        if (previous.coordinatorId != coordinatorId || previous.epoch != snapshot.epoch) clock.reset()
+        _state.value =
+            previous.copy(
+                sessionId = snapshot.sessionId,
+                coordinatorId = coordinatorId,
+                members = snapshot.members,
+                audioOutputIds = snapshot.audioOutputIds,
+                epoch = snapshot.epoch,
+                reconnectingMembers = reconnectDeadlines.keys.toSet(),
+                playbackAvailable = port != null,
+                roomRole = snapshot.roomRole,
+                roomConnectionState = snapshot.roomConnectionState,
+                roomCode = snapshot.roomCode,
+                roomSettings = snapshot.roomSettings,
+                error = previous.error.takeIf { !clearConflict && it == DcSyncError.SPLIT_CONFLICT },
+            )
+    }
+
+    private fun newQueueStateId(): String =
+        "${localDeviceId()}:${monotonicClockMs()}:${++queueStateCounter}:${Random.nextLong().toString(16)}"
+
+    private fun cancelReconnect(peerId: String) {
+        reconnectDeadlines.remove(peerId)
+        reconnectJobs.remove(peerId)?.cancel()
+        _state.value = _state.value.copy(reconnectingMembers = reconnectDeadlines.keys.toSet())
+    }
+
+    private fun startReconnect(peerId: String) {
+        if (reconnectWindowMs <= 0L || peerId in reconnectDeadlines) return
+        val deadline = monotonicClockMs() + reconnectWindowMs
+        reconnectDeadlines[peerId] = deadline
+        _state.value = _state.value.copy(reconnectingMembers = state.value.reconnectingMembers + peerId)
+        reconnectJobs.remove(peerId)?.cancel()
+        connect(peerId)
+        reconnectJobs[peerId] =
+            scope.launch {
+                while (true) {
+                    delay(reconnectIntervalMs.coerceAtLeast(1L))
+                    enqueue {
+                        if (reconnectDeadlines[peerId] != deadline) return@enqueue
+                        if (monotonicClockMs() >= deadline) {
+                            cancelReconnect(peerId)
+                        } else if (peerId !in peers) {
+                            connect(peerId)
+                        }
+                    }
+                }
+            }
+    }
+
+    private suspend fun handleUnexpectedMemberLoss(peerId: String) {
+        val current = canonical ?: return
+        startReconnect(peerId)
+        val reachable =
+            (current.members - peerId)
+                .filterTo(mutableSetOf()) { it == localDeviceId() || it in peers }
+                .ifEmpty { mutableSetOf(localDeviceId()) }
+        if (peerId == state.value.coordinatorId) {
+            transitionAfterCoordinatorLoss(current, reachable)
+        } else if (!isFollowing) {
+            val outputs = current.audioOutputIds.intersect(reachable).ifEmpty { setOf(reachable.minOrNull() ?: localDeviceId()) }
+            val roomBundle = room?.exportResumeBundle() ?: current.roomResumeBundle
+            val updated =
+                current.copy(
+                    revision = current.revision + 1L,
+                    playback = current.playback.copy(positionMs = targetPosition(current)),
+                    anchorTimeMs = monotonicClockMs(),
+                    members = reachable,
+                    audioOutputIds = outputs,
+                    roomResumeBundle = roomBundle,
+                    roomConnectionState = room?.connectionState ?: current.roomConnectionState,
+                    roomCode = room?.roomCode ?: roomBundle?.roomCode,
+                )
+            canonical = updated
+            followers.clear()
+            followers += reachable - localDeviceId()
+            publishCanonicalState(updated, localDeviceId())
+            applyCanonical(updated)
+            broadcastSnapshot()
+        }
+    }
+
+    private suspend fun transitionAfterCoordinatorLoss(
+        current: DcPlaybackSnapshot,
+        reachable: Set<String>,
+    ) {
+        clearPendingAdmission()
+        clearPendingMerge(abort = true)
+        val nextCoordinator = reachable.minOrNull() ?: localDeviceId()
+        val outputs = current.audioOutputIds.intersect(reachable).ifEmpty { setOf(nextCoordinator) }
+        val roomHandoffPending = nextCoordinator == localDeviceId() && current.roomResumeBundle != null
+        val roomHandoffUnavailable =
+            nextCoordinator == localDeviceId() && current.roomRole != DcRoomRole.NONE && current.roomResumeBundle == null
+        val updated =
+            current.copy(
+                revision = current.revision + 1L,
+                playback =
+                    current.playback.copy(
+                        positionMs = targetPosition(current),
+                        speed = if (roomHandoffUnavailable) room?.preferredSpeed ?: current.playback.speed else current.playback.speed,
+                    ),
+                anchorTimeMs = monotonicClockMs(),
+                epoch = current.epoch + 1L,
+                members = reachable,
+                audioOutputIds = outputs,
+                roomRole = if (roomHandoffPending || roomHandoffUnavailable) DcRoomRole.NONE else current.roomRole,
+                roomResumeBundle = current.roomResumeBundle.takeUnless { roomHandoffUnavailable },
+                roomConnectionState =
+                    when {
+                        roomHandoffPending -> DcRoomConnectionState.RECONNECTING
+                        roomHandoffUnavailable -> DcRoomConnectionState.ERROR
+                        else -> current.roomConnectionState
+                    },
+                roomCode = current.roomCode.takeUnless { roomHandoffUnavailable },
+            )
+        canonical = updated
+        followers.clear()
+        if (nextCoordinator == localDeviceId()) followers += reachable - localDeviceId()
+        awaitingCoordinatorSnapshotFrom = nextCoordinator.takeIf { it != localDeviceId() }
+        publishCanonicalState(updated, nextCoordinator)
+        room?.setParticipationAllowed(nextCoordinator == localDeviceId())
+        applyCanonical(updated)
+        if (nextCoordinator == localDeviceId()) {
+            broadcastSnapshot()
+            startRoomHandoff(updated.roomResumeBundle)
+        } else if (nextCoordinator in peers) {
+            sendHello(nextCoordinator)
+        }
+    }
+
+    private fun startRoomHandoff(bundle: DcRoomResumeBundle?) {
+        if (bundle == null || state.value.coordinatorId != localDeviceId()) return
+        handoffJob?.cancel()
+        val pendingApply = applyJob
+        val sessionId = state.value.sessionId
+        val epoch = state.value.epoch
+        _state.value = _state.value.copy(handoffPending = true, handoffFailed = false)
+        handoffJob =
+            scope.launch {
+                pendingApply?.join()
+                if (state.value.sessionId != sessionId || state.value.epoch != epoch ||
+                    state.value.coordinatorId != localDeviceId()
+                ) {
+                    return@launch
+                }
+                val resumed = room?.resumeFromHandoff(bundle) == true
+                enqueue {
+                    if (state.value.sessionId != sessionId || state.value.epoch != epoch || state.value.coordinatorId != localDeviceId()) {
+                        return@enqueue
+                    }
+                    if (resumed) {
+                        _state.value = _state.value.copy(handoffPending = false, handoffFailed = false, error = null)
+                        updateRoomRole()
+                    } else {
+                        val current = canonical
+                        if (current != null && state.value.coordinatorId == localDeviceId()) {
+                            val speed = room?.preferredSpeed ?: current.playback.speed
+                            val localOnly =
+                                current.copy(
+                                    revision = current.revision + 1L,
+                                    roomRole = DcRoomRole.NONE,
+                                    roomResumeBundle = null,
+                                    roomConnectionState = room?.connectionState ?: DcRoomConnectionState.ERROR,
+                                    roomCode = null,
+                                    playback = current.playback.copy(speed = speed),
+                                    anchorTimeMs = monotonicClockMs(),
+                                )
+                            canonical = localOnly
+                            publishCanonicalState(localOnly, localDeviceId())
+                            _state.value =
+                                _state.value.copy(
+                                    handoffPending = false,
+                                    handoffFailed = true,
+                                    error = DcSyncError.UNAVAILABLE,
+                                )
+                            port?.setSpeed(speed)
+                            broadcastSnapshot()
+                        }
+                    }
+                }
+            }
+    }
+
+    private suspend fun handleRejoinHello(
+        peerId: String,
+        message: DcSyncMessage,
+    ) {
+        val current = canonical ?: return
+        val remote = message.snapshot
+        if (peerId in current.members && message.members == current.members) {
+            cancelReconnect(peerId)
+            if (message.epoch > current.epoch && remote != null && message.coordinatorId == peerId) {
+                receiveSnapshot(peerId, message.copy(type = DcSyncMessageType.STATE), remote)
+            } else if (!isFollowing) {
+                followers += peerId
+                sendSnapshot(peerId)
+            } else if (message.coordinatorId != null && message.coordinatorId != state.value.coordinatorId) {
+                message.coordinatorId.takeIf { it !in peers }?.let(connect)
+            }
+            return
+        }
+        val automatic =
+            reconnectDeadlines[peerId]?.let { monotonicClockMs() < it } == true ||
+                message.lastSharedQueueStateId?.let { it == lastSharedQueueStateIds[peerId] } == true
+        val explicitlyRequested = message.initiates || peerId in requested
+        if (automatic || explicitlyRequested) beginMerge(peerId, message, explicit = explicitlyRequested)
+    }
+
+    private suspend fun beginMerge(
+        peerId: String,
+        message: DcSyncMessage,
+        explicit: Boolean,
+    ) {
+        val local = canonical ?: return
+        val remote = message.snapshot ?: return
+        val remoteCoordinator = message.coordinatorId ?: return
+        if (!validSnapshotEnvelope(message, remote, requireLocalMember = false) || localDeviceId() in remote.members ||
+            local.members.intersect(remote.members).isNotEmpty()
+        ) {
+            sendError(peerId, DcSyncError.INVALID_MESSAGE)
+            return
+        }
+        val union = local.members + remote.members
+        val elected = union.minOrNull() ?: return
+        val automaticId = mergeId(local, remote)
+        if (message.mergeId != null && !validMergeAttemptId(message.mergeId)) {
+            sendError(peerId, DcSyncError.INVALID_MESSAGE)
+            return
+        }
+        val id = message.mergeId.takeIf { explicit } ?: automaticId
+        if (id in abortedMergeIds) return
+        val epoch = maxOf(local.epoch, remote.epoch) + 1L
+        val localInitiated = peerId in requested
+        val initiator =
+            message.initiatorId ?: if (explicit) {
+                when {
+                    localInitiated && message.initiates -> minOf(localDeviceId(), peerId)
+                    localInitiated -> localDeviceId()
+                    message.initiates -> peerId
+                    else -> null
+                }
+            } else {
+                null
+            }
+        val origin = message.peerId?.takeIf { it in union } ?: peerId
+        val common =
+            message.lastSharedQueueStateId?.takeIf { shared ->
+                shared == lastSharedQueueStateIds[origin] ||
+                    shared == local.queueStateId ||
+                    shared == remote.queueStateId
+            }
+        if (explicit && message.initiates && !localInitiated) sendHello(peerId, id)
+        installPendingMerge(
+            PendingMerge(
+                originId = origin,
+                remote = remote,
+                remoteReceivedAtMs = monotonicClockMs(),
+                remoteCoordinator = remoteCoordinator,
+                localMembers = local.members,
+                union = union,
+                elected = elected,
+                id = id,
+                epoch = epoch,
+                commonQueueStateId = common,
+                explicit = explicit,
+                initiatorId = initiator,
+            ),
+        )
+    }
+
+    private suspend fun handleMergeProposal(
+        peerId: String,
+        message: DcSyncMessage,
+    ) {
+        val local = canonical ?: return
+        val remote = message.snapshot ?: return
+        val remoteCoordinator = message.coordinatorId ?: return
+        val origin = message.peerId ?: return
+        if (peerId !in local.members || !validSnapshotEnvelope(message, remote, requireLocalMember = false) ||
+            localDeviceId() in remote.members || local.members.intersect(remote.members).isNotEmpty()
+        ) {
+            sendError(peerId, DcSyncError.INVALID_MESSAGE)
+            return
+        }
+        val union = local.members + remote.members
+        val elected = union.minOrNull() ?: return
+        val automaticId = mergeId(local, remote)
+        val id = message.mergeId?.takeIf(::validMergeAttemptId) ?: return
+        val epoch = maxOf(local.epoch, remote.epoch) + 1L
+        if ((!message.initiates && id != automaticId) || message.mergeEpoch != epoch || message.mergeMembers != union || origin !in union ||
+            message.initiatorId?.let { it !in union } == true
+        ) {
+            sendError(peerId, DcSyncError.INVALID_MESSAGE)
+            return
+        }
+        if (id in abortedMergeIds) return
+        installPendingMerge(
+            PendingMerge(
+                originId = origin,
+                remote = remote,
+                remoteReceivedAtMs = monotonicClockMs(),
+                remoteCoordinator = remoteCoordinator,
+                localMembers = local.members,
+                union = union,
+                elected = elected,
+                id = id,
+                epoch = epoch,
+                commonQueueStateId = message.lastSharedQueueStateId,
+                explicit = message.initiates,
+                initiatorId = message.initiatorId,
+            ),
+        )
+    }
+
+    private suspend fun installPendingMerge(proposed: PendingMerge) {
+        val existing = pendingMerge
+        if (existing != null) {
+            if (existing.id != proposed.id) {
+                sendMergeError(proposed, DcSyncError.CONFLICT)
+                return
+            }
+            existing.explicit = existing.explicit || proposed.explicit
+            existing.initiatorId = existing.initiatorId ?: proposed.initiatorId
+        } else {
+            pendingMerge = proposed
+            mergeJob?.cancel()
+            mergeJob =
+                scope.launch {
+                    delay(pairingTimeoutMs)
+                    enqueue {
+                        val pending = pendingMerge
+                        if (pending?.id == proposed.id) {
+                            sendMergeError(pending, DcSyncError.UNAVAILABLE)
+                            clearPendingMerge(abort = true)
+                            _state.value = _state.value.copy(error = DcSyncError.UNAVAILABLE)
+                        }
+                    }
+                }
+        }
+        val pending = pendingMerge ?: return
+        pending.localMembers.filter { it != localDeviceId() && it in peers }.forEach { sendPendingMergeProposal(it) }
+        pending.union.filter { it != localDeviceId() && it !in peers }.forEach(connect)
+        updatePendingMergeStatus()
+        tryReadyPendingMerge()
+    }
+
+    private suspend fun sendPendingMergeProposal(target: String) {
+        val pending = pendingMerge ?: return
+        if (target !in pending.localMembers || target !in peers) return
+        val remote = pending.remote
+        sendChecked(
+            target,
+            DcSyncMessage(
+                type = DcSyncMessageType.MERGE,
+                sessionId = remote.sessionId,
+                coordinatorId = pending.remoteCoordinator,
+                initiates = pending.explicit,
+                peerId = pending.originId,
+                snapshot = remote,
+                epoch = remote.epoch,
+                members = remote.members,
+                audioOutputIds = remote.audioOutputIds,
+                queueStateId = remote.queueStateId,
+                lastSharedQueueStateId = pending.commonQueueStateId,
+                mergeId = pending.id,
+                mergeEpoch = pending.epoch,
+                mergeMembers = pending.union,
+                initiatorId = pending.initiatorId,
+            ),
+        )
+    }
+
+    private suspend fun tryReadyPendingMerge() {
+        val pending = pendingMerge ?: return
+        if (!pending.union.all { it == localDeviceId() || it in peers }) {
+            updatePendingMergeStatus()
+            return
+        }
+        if (localDeviceId() == pending.elected) {
+            pending.readyMembers += localDeviceId()
+            commitMergeIfReady()
+        } else {
+            sendChecked(
+                pending.elected,
+                DcSyncMessage(
+                    type = DcSyncMessageType.MERGE_READY,
+                    sessionId = state.value.sessionId,
+                    coordinatorId = pending.elected,
+                    peerId = localDeviceId(),
+                    epoch = state.value.epoch,
+                    members = state.value.members,
+                    audioOutputIds = state.value.audioOutputIds,
+                    queueStateId = canonical?.queueStateId.orEmpty(),
+                    mergeId = pending.id,
+                    mergeEpoch = pending.epoch,
+                    mergeMembers = pending.union,
+                    initiatorId = pending.initiatorId,
+                ),
+            )
+        }
+        updatePendingMergeStatus()
+    }
+
+    private suspend fun handleMergeReady(
+        peerId: String,
+        message: DcSyncMessage,
+    ) {
+        val pending = pendingMerge ?: return
+        if (localDeviceId() != pending.elected || peerId !in pending.union || message.peerId != peerId ||
+            message.mergeId != pending.id || message.mergeEpoch != pending.epoch || message.mergeMembers != pending.union
+        ) {
+            return
+        }
+        pending.readyMembers += peerId
+        commitMergeIfReady()
+    }
+
+    private suspend fun commitMergeIfReady() {
+        val pending = pendingMerge ?: return
+        if (localDeviceId() != pending.elected || !pending.readyMembers.containsAll(pending.union)) return
+        val local = canonical ?: return
+        val remote = pending.remote
+        val sameQueue = sameDcQueue(local.playback.queue, remote.playback.queue)
+        val common = pending.commonQueueStateId
+        val localChanged = common != null && local.queueStateId != common
+        val remoteChanged = common != null && remote.queueStateId != common
+        if (!pending.explicit && !sameQueue && (common == null || (localChanged && remoteChanged))) {
+            _state.value = _state.value.copy(error = DcSyncError.SPLIT_CONFLICT)
+            sendMergeError(pending, DcSyncError.SPLIT_CONFLICT)
+            clearPendingMerge(keepConflict = true, abort = true)
+            return
+        }
+        val chooseLocal =
+            if (pending.explicit) {
+                when {
+                    local.playback.playing != remote.playback.playing -> local.playback.playing
+                    else -> pending.initiatorId in local.members
+                }
+            } else {
+                when {
+                    sameQueue -> pending.elected in local.members
+                    localChanged -> true
+                    remoteChanged -> false
+                    else -> pending.elected in local.members
+                }
+            }
+        val selected = if (chooseLocal) local else remote
+        if (!selected.playback.isShareableDeviceConnectState()) {
+            sendMergeError(pending, DcSyncError.UNSHAREABLE_QUEUE)
+            clearPendingMerge(abort = true)
+            _state.value = _state.value.copy(error = DcSyncError.UNSHAREABLE_QUEUE)
+            return
+        }
+        val selectedPosition =
+            if (chooseLocal) targetPosition(local) else positionAfterReceipt(remote.playback, pending.remoteReceivedAtMs)
+        val outputs = selected.audioOutputIds.intersect(pending.union).ifEmpty { setOf(pending.elected) }
+        val localRoomRole = room?.role?.takeIf { it != DcRoomRole.NONE }
+        val localRoomBundle = room?.exportResumeBundle()
+        val roomBundle = localRoomBundle ?: selected.roomResumeBundle
+        val useLocalRoom = localRoomRole != null || localRoomBundle != null || room?.busy == true
+        val updated =
+            selected.copy(
+                sessionId = if (pending.explicit) selected.sessionId else local.sessionId,
+                revision = maxOf(local.revision, remote.revision) + 1L,
+                queueRevision = maxOf(local.queueRevision, remote.queueRevision) + if (sameQueue) 0L else 1L,
+                trackRevision = maxOf(local.trackRevision, remote.trackRevision) + if (sameQueue) 0L else 1L,
+                playback = selected.playback.copy(positionMs = selectedPosition),
+                anchorTimeMs = monotonicClockMs(),
+                epoch = pending.epoch,
+                members = pending.union,
+                audioOutputIds = outputs,
+                roomRole = localRoomRole ?: selected.roomRole,
+                roomResumeBundle = roomBundle,
+                roomConnectionState =
+                    if (useLocalRoom) {
+                        room?.connectionState ?: selected.roomConnectionState
+                    } else {
+                        selected.roomConnectionState
+                    },
+                roomCode = room?.roomCode ?: roomBundle?.roomCode,
+                roomSettings = if (useLocalRoom) room?.settings ?: selected.roomSettings else selected.roomSettings,
+            )
+        if (!snapshotFitsTransport(updated)) {
+            sendMergeError(pending, DcSyncError.TOO_LARGE)
+            clearPendingMerge(abort = true)
+            _state.value = _state.value.copy(error = DcSyncError.TOO_LARGE)
+            return
+        }
+        canonical = updated
+        followers.clear()
+        followers += pending.union - localDeviceId()
+        pending.union.forEach(::cancelReconnect)
+        requested.clear()
+        clearPendingMerge()
+        publishCanonicalState(updated, pending.elected, clearConflict = true)
+        room?.setParticipationAllowed(true)
+        applyCanonical(updated)
+        broadcastSnapshot()
+        startRoomHandoff(updated.roomResumeBundle)
+    }
+
+    private suspend fun sendMergeError(
+        pending: PendingMerge,
+        error: DcSyncError,
+    ) {
+        _state.value = _state.value.copy(error = error)
+        pending.union.filter { it != localDeviceId() && it in peers }.forEach { target ->
+            send(
+                target,
+                DcSyncMessage(
+                    type = DcSyncMessageType.ERROR,
+                    sessionId = state.value.sessionId,
+                    coordinatorId = state.value.coordinatorId,
+                    epoch = state.value.epoch,
+                    error = error,
+                    mergeId = pending.id,
+                    mergeEpoch = pending.epoch,
+                    mergeMembers = pending.union,
+                ),
+            )
+        }
+    }
+
+    private fun updatePendingMergeStatus() {
+        val missing = pendingMerge?.union.orEmpty().filterTo(mutableSetOf()) { it != localDeviceId() && it !in peers }
+        _state.value = _state.value.copy(reconnectingMembers = reconnectDeadlines.keys + missing)
+    }
+
+    private fun clearPendingMerge(
+        keepConflict: Boolean = false,
+        abort: Boolean = false,
+    ) {
+        val pending = pendingMerge
+        mergeJob?.cancel()
+        mergeJob = null
+        pendingMerge = null
+        if (pending != null) {
+            requested.removeAll(pending.union)
+            pending.union.forEach(explicitMergeIds::remove)
+            if (abort) abortedMergeIds += pending.id
+        }
+        _state.value =
+            _state.value.copy(
+                reconnectingMembers = reconnectDeadlines.keys.toSet(),
+                error = _state.value.error.takeIf { keepConflict && it == DcSyncError.SPLIT_CONFLICT },
+            )
+    }
+
+    private fun mergeId(
+        left: DcPlaybackSnapshot,
+        right: DcPlaybackSnapshot,
+    ): String = listOf(componentId(left), componentId(right)).sorted().joinToString("|")
+
+    private fun componentId(snapshot: DcPlaybackSnapshot): String =
+        "${snapshot.sessionId.length}:${snapshot.sessionId}:${snapshot.epoch}:" +
+            snapshot.members.sorted().joinToString(",") { "${it.length}:$it" }
+
+    private fun newMergeAttemptId(): String = "${monotonicClockMs()}:${Random.nextLong().toString(16)}"
+
+    private fun validMergeAttemptId(id: String): Boolean = id.isNotBlank() && id.length <= 256
+
+    private suspend fun handleLeave(
+        peerId: String,
+        message: DcSyncMessage,
+    ) {
+        if (message.sessionId != state.value.sessionId ||
+            (message.epoch != state.value.epoch && message.snapshot == null)
+        ) {
+            return
+        }
+        val removed = message.peerId ?: peerId
+        val current = canonical ?: return
+        if (removed !in current.members) return
+        val transition = message.snapshot
+        if (transition == null) {
+            if (!isFollowing && peerId in followers && message.epoch == current.epoch) removeCommittedMember(removed)
+            return
+        }
+        if (peerId != state.value.coordinatorId || !validLeaveTransition(message, transition, removed)) {
+            if (peerId == state.value.coordinatorId) sendError(peerId, DcSyncError.INVALID_MESSAGE)
+            return
+        }
+        cancelReconnect(removed)
+        if (removed == localDeviceId()) {
+            leaveAsRemoved()
+        } else if (receiveSnapshot(peerId, message.copy(type = DcSyncMessageType.STATE), transition, coordinatorTransition = true)) {
+            disconnect(removed)
+        }
+    }
+
+    private fun validLeaveTransition(
+        message: DcSyncMessage,
+        snapshot: DcPlaybackSnapshot,
+        removed: String,
+    ): Boolean {
+        val current = canonical ?: return false
+        val survivors = current.members - removed
+        if (survivors.isEmpty() || !validSnapshotEnvelope(message, snapshot, requireLocalMember = false)) return false
+        val expectedCoordinator =
+            if (removed == state.value.coordinatorId) survivors.minOrNull() ?: return false else state.value.coordinatorId
+        val expectedEpoch = current.epoch + if (removed == state.value.coordinatorId) 1L else 0L
+        return snapshot.sessionId == current.sessionId && snapshot.members == survivors && message.coordinatorId == expectedCoordinator &&
+            snapshot.epoch == expectedEpoch && snapshot.revision > current.revision &&
+            snapshot.queueRevision == current.queueRevision && snapshot.trackRevision == current.trackRevision &&
+            snapshot.queueStateId == current.queueStateId && sameDcQueue(snapshot.playback.queue, current.playback.queue)
+    }
+
+    private suspend fun removeCommittedMember(deviceId: String) {
+        val current = canonical ?: return
+        if (deviceId !in current.members) return
+        if (deviceId == localDeviceId()) {
+            leaveAsRemoved()
+            return
+        }
+        val survivors = current.members - deviceId
+        if (survivors.isEmpty()) return
+        val coordinator =
+            if (deviceId ==
+                state.value.coordinatorId
+            ) {
+                survivors.minOrNull() ?: localDeviceId()
+            } else {
+                state.value.coordinatorId ?: localDeviceId()
+            }
+        val outputs = current.audioOutputIds.intersect(survivors).ifEmpty { setOf(coordinator) }
+        val updated =
+            current.copy(
+                revision = current.revision + 1L,
+                playback = current.playback.copy(positionMs = targetPosition(current)),
+                anchorTimeMs = monotonicClockMs(),
+                epoch = current.epoch + if (deviceId == state.value.coordinatorId) 1L else 0L,
+                members = survivors,
+                audioOutputIds = outputs,
+            )
+        val notice =
+            DcSyncMessage(
+                type = DcSyncMessageType.LEAVE,
+                sessionId = current.sessionId,
+                coordinatorId = coordinator,
+                peerId = deviceId,
+                snapshot = updated,
+                epoch = updated.epoch,
+                members = updated.members,
+                audioOutputIds = updated.audioOutputIds,
+                queueStateId = updated.queueStateId,
+            )
+        current.members.filter { it != localDeviceId() && it in peers }.forEach { sendChecked(it, notice) }
+        canonical = updated
+        followers.clear()
+        if (coordinator == localDeviceId()) followers += survivors - localDeviceId()
+        publishCanonicalState(updated, coordinator)
+        applyCanonical(updated)
+        disconnect(deviceId)
+    }
+
+    private suspend fun removeMemberAfterLinkClosed(peerId: String) {
+        if (peerId !in state.value.members) return
+        if (peerId == state.value.coordinatorId) {
+            val current = canonical ?: return
+            transitionAfterCoordinatorLoss(current, current.members - peerId)
+        } else if (!isFollowing) {
+            removeCommittedMember(peerId)
+        }
+    }
+
+    private suspend fun departLocalMember() {
+        val current = canonical ?: return
+        val survivors = current.members - localDeviceId()
+        if (survivors.isEmpty()) return
+        if (isFollowing) {
+            state.value.coordinatorId?.takeIf { it in peers }?.let {
+                sendChecked(it, activeMessage(DcSyncMessageType.LEAVE, peerId = localDeviceId()))
+            }
+            return
+        }
+        val successor = survivors.minOrNull() ?: return
+        val localBundle = room?.exportResumeBundle()
+        val bundle = localBundle ?: current.roomResumeBundle
+        if (bundle != null) room?.detachForHandoff()
+        val outputs = current.audioOutputIds.intersect(survivors).ifEmpty { setOf(successor) }
+        val updated =
+            current.copy(
+                revision = current.revision + 1L,
+                playback = current.playback.copy(positionMs = targetPosition(current)),
+                anchorTimeMs = monotonicClockMs(),
+                epoch = current.epoch + 1L,
+                members = survivors,
+                audioOutputIds = outputs,
+                roomResumeBundle = bundle,
+                roomConnectionState =
+                    if (bundle != null) DcRoomConnectionState.RECONNECTING else DcRoomConnectionState.DISCONNECTED,
+                roomCode = bundle?.roomCode,
+            )
+        val notice =
+            DcSyncMessage(
+                type = DcSyncMessageType.LEAVE,
+                sessionId = current.sessionId,
+                coordinatorId = successor,
+                peerId = localDeviceId(),
+                snapshot = updated,
+                epoch = updated.epoch,
+                members = survivors,
+                audioOutputIds = outputs,
+                queueStateId = updated.queueStateId,
+            )
+        survivors.filter { it in peers }.forEach { sendChecked(it, notice) }
+    }
+
+    private suspend fun leaveAsRemoved() {
+        if (!isFollowing) departLocalMember()
+        val linkedMembers = state.value.members - localDeviceId()
+        linkedMembers.forEach(disconnect)
+        endSession(pause = true)
+    }
+
+    private fun abandonPendingJoin() {
+        introductionPeer?.let(requested::remove)
+        desiredCoordinator = null
+        desiredSession = null
+        desiredEpoch = null
+        introductionPeer = null
+        pendingJoinMembers = emptySet()
+        pendingJoinSent = false
+        pendingJoinAuthorized = false
+        expectedNewcomers.clear()
+        admissionJob?.cancel()
+        admissionJob = null
+        room?.setParticipationAllowed(true)
+        _state.value = _state.value.copy(error = null)
     }
 
     private suspend fun sendChecked(
@@ -988,27 +2632,77 @@ class DeviceConnectPlaybackCoordinator(
         if (!send(peerId, message)) _state.value = _state.value.copy(error = DcSyncError.UNAVAILABLE)
     }
 
-    private suspend fun endSession() {
-        val wasFollowing = isFollowing
+    private suspend fun endSession(pause: Boolean) {
         cancelApply()
         tickJob?.cancel()
         tickJob = null
         extendJob?.cancel()
         extendJob = null
+        admissionJob?.cancel()
+        admissionJob = null
+        mergeJob?.cancel()
+        mergeJob = null
+        handoffJob?.cancel()
+        handoffJob = null
+        reconnectJobs.values.forEach(Job::cancel)
+        reconnectJobs.clear()
+        reconnectDeadlines.clear()
         try {
-            if (wasFollowing) port?.setPlaying(false)
+            if (pause) port?.setPlaying(false)
+            port?.setAudioOutputEnabled(true)
             canonical?.let { port?.setSpeed(it.playback.speed) }
         } finally {
             canonical = null
             lastEndedTrack = -1L
             desiredCoordinator = null
             desiredSession = null
+            desiredEpoch = null
             introductionPeer = null
+            pendingJoinMembers = emptySet()
+            pendingJoinSent = false
+            pendingJoinAuthorized = false
+            awaitingCoordinatorSnapshotFrom = null
+            pendingAdmission = null
+            pendingMerge = null
+            abortedMergeIds.clear()
+            expectedNewcomers.clear()
             followers.clear()
             requested.clear()
+            explicitMergeIds.clear()
             clock.reset()
             _state.value = DcSyncState(playbackAvailable = port != null)
             room?.setParticipationAllowed(true)
         }
     }
+
+    private fun positionAfterReceipt(
+        playback: DcLocalPlaybackState,
+        receivedAtMs: Long,
+    ): Long {
+        val elapsed = if (playback.playing) (monotonicClockMs() - receivedAtMs).coerceAtLeast(0L) else 0L
+        return (playback.positionMs + (elapsed * playback.speed).toLong()).coerceIn(
+            0L,
+            playback.durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE,
+        )
+    }
 }
+
+private const val DEVICE_CONNECT_RECONNECT_WINDOW_MS = 60_000L
+private const val DEVICE_CONNECT_RECONNECT_INTERVAL_MS = 5_000L
+private const val DEVICE_CONNECT_MAX_ROOM_USERNAME_LENGTH = 256
+private const val DEVICE_CONNECT_MAX_ROOM_SERVER_URL_LENGTH = 2_048
+private val ROOM_ACTIONS =
+    setOf(
+        DcPlaybackAction.CREATE_ROOM,
+        DcPlaybackAction.JOIN_ROOM,
+        DcPlaybackAction.LEAVE_ROOM,
+    )
+
+private fun validRoomCode(value: String): Boolean = value.length == 8 && value.all { it in 'A'..'Z' || it in '0'..'9' }
+
+private fun validRoomUsername(value: String): Boolean =
+    value.length in 1..DEVICE_CONNECT_MAX_ROOM_USERNAME_LENGTH && value.none { it.code < 0x20 || it.code == 0x7f }
+
+private fun validRoomServerUrl(value: String): Boolean =
+    value.length <= DEVICE_CONNECT_MAX_ROOM_SERVER_URL_LENGTH && value.none { it.code < 0x20 || it.code == 0x7f } &&
+        isAllowedListenTogetherServerUrl(value)

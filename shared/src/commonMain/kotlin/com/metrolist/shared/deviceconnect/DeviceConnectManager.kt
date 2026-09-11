@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -69,8 +70,14 @@ class DeviceConnectManager
         private val localInfoProvider: () -> DeviceInfoPayload,
         private val advertisedPlaybackVersion: Int = DEVICE_CONNECT_PLAYBACK_VERSION,
         private val supportsCodePairing: Boolean = true,
+        private val requestedServerPort: Int = 0,
     ) {
-        constructor() : this(Settings.shared, AccountIdentity::snapshot, ::buildLocalDeviceInfo)
+        constructor(serverPort: Int = 0) : this(
+            Settings.shared,
+            AccountIdentity::snapshot,
+            ::buildLocalDeviceInfo,
+            requestedServerPort = serverPort,
+        )
 
         enum class PeerState {
             DISCOVERED,
@@ -176,6 +183,7 @@ class DeviceConnectManager
                 localDeviceId = { localInfo?.deviceId ?: localInfoProvider().deviceId },
                 send = ::sendPlayback,
                 connect = ::reconnectPlaybackPeer,
+                disconnect = ::closePlaybackPeer,
             )
 
         // Guarded by stateMutex; duplicate sockets represent one playback participant.
@@ -219,9 +227,7 @@ class DeviceConnectManager
                 }
                 val local = localInfoProvider()
                 this.localInfo = local
-                // Always bind a fresh port (0 = OS picks) to avoid colliding with a lingering
-                // socket from a previous session that may still be in TIME_WAIT.
-                val actualPort = startServer(0)
+                val actualPort = startServer(requestedServerPort)
                 if (actualPort <= 0) {
                     logError("Failed to start local server.")
                     return@withLock
@@ -265,7 +271,7 @@ class DeviceConnectManager
 
         /** Caller must hold [lifecycleMutex]. */
         private suspend fun disposeLocked() {
-            playbackSync.stop()
+            playbackSync.stopAndAwait()
             heartbeatJob?.cancel()
             heartbeatJob = null
             val sessions =
@@ -336,7 +342,10 @@ class DeviceConnectManager
         }
 
         fun disconnect(deviceId: String) {
-            playbackSync.onPeerDisconnected(deviceId, intentional = true)
+            if (!playbackSync.removeMember(deviceId)) closePlaybackPeer(deviceId)
+        }
+
+        private fun closePlaybackPeer(deviceId: String) {
             scope.launch {
                 // A peer may be keyed by its mDNS service id (discovered) or its handshake
                 // device id (connected); match either, and fall back to host:port.
@@ -391,7 +400,12 @@ class DeviceConnectManager
         /** Remove every local grant for this device; the remote copy cannot authorize it here. */
         suspend fun forget(deviceId: String) =
             withContext(NonCancellable) {
-                playbackSync.onPeerDisconnected(deviceId, intentional = true)
+                if (playbackSync.removeMember(deviceId)) {
+                    withTimeoutOrNull(2_000L) {
+                        playbackSync.state.first { deviceId !in it.members }
+                    }
+                    if (deviceId in playbackSync.state.value.members) playbackSync.stopAndAwait()
+                }
                 // Delete in the realm that produced the visible row, even if the account changed
                 // before a settings surface had a chance to refresh its state.
                 val identity = stateMutex.withLock { accountIdentity ?: identityProvider() }
@@ -573,6 +587,7 @@ class DeviceConnectManager
                     name
                 }
             logInfo("Discovered $safeName @ ${device.host}:${device.port}")
+            playbackSync.onPeerDiscovered(device.deviceId)
         }
 
         private suspend fun onDeviceLost(
@@ -2160,7 +2175,7 @@ class DeviceConnectManager
                     rebuildPeers()
                     connections.values.toList()
                 }
-            if (changed) playbackSync.stop()
+            if (changed) playbackSync.stopAndAwait()
             sessions.forEach { it.close(intentional = true, sendBye = false) }
             if (sessions.isNotEmpty()) {
                 logInfo("Account identity changed; prior Device Connect links were suspended.")

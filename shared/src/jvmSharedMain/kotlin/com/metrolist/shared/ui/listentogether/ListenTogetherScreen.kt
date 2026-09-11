@@ -66,6 +66,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.metrolist.shared.deviceconnect.DcRoomConnectionState
+import com.metrolist.shared.deviceconnect.DcRoomRole
+import com.metrolist.shared.deviceconnect.DcRoomSetting
+import com.metrolist.shared.deviceconnect.DcSyncState
+import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackCoordinator
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.about
 import com.metrolist.shared.generated.resources.account
@@ -76,6 +81,8 @@ import com.metrolist.shared.generated.resources.block
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.copy_logs
+import com.metrolist.shared.generated.resources.device_connect_sync_active
+import com.metrolist.shared.generated.resources.device_connect_title
 import com.metrolist.shared.generated.resources.general
 import com.metrolist.shared.generated.resources.invalid_room_code
 import com.metrolist.shared.generated.resources.kick_user
@@ -90,10 +97,12 @@ import com.metrolist.shared.generated.resources.listen_together_auto_approval_su
 import com.metrolist.shared.generated.resources.listen_together_blocked_by_host
 import com.metrolist.shared.generated.resources.listen_together_blocked_users
 import com.metrolist.shared.generated.resources.listen_together_blocked_users_count
+import com.metrolist.shared.generated.resources.listen_together_connected
 import com.metrolist.shared.generated.resources.listen_together_connected_users
 import com.metrolist.shared.generated.resources.listen_together_copy_code
 import com.metrolist.shared.generated.resources.listen_together_copy_link
 import com.metrolist.shared.generated.resources.listen_together_create_room_title
+import com.metrolist.shared.generated.resources.listen_together_disconnected
 import com.metrolist.shared.generated.resources.listen_together_end_session
 import com.metrolist.shared.generated.resources.listen_together_entry_subtitle
 import com.metrolist.shared.generated.resources.listen_together_error
@@ -179,6 +188,7 @@ private val ListenTogetherScreenPadding = 16.dp
 @Composable
 fun ListenTogetherScreen(
     manager: ListenTogetherManager?,
+    deviceConnect: DeviceConnectPlaybackCoordinator,
     onNavigateBack: (() -> Unit)?,
     onNavigateToSettings: () -> Unit,
     onCopyText: (label: String, text: String) -> Unit,
@@ -194,6 +204,7 @@ fun ListenTogetherScreen(
     val roomState by manager.roomState.collectAsState()
     val role by manager.role.collectAsState()
     val username by manager.username.collectAsState()
+    val serverUrl by manager.serverUrl.collectAsState()
     val connectionState by manager.connectionState.collectAsState()
     val joinRequestPending by manager.joinRequestPending.collectAsState()
     val pendingJoinRequests by manager.pendingJoinRequests.collectAsState()
@@ -205,9 +216,33 @@ fun ListenTogetherScreen(
     val usernameRequired = stringResource(Res.string.listen_together_username_required)
     val invalidRoomCode = stringResource(Res.string.invalid_room_code)
 
-    ListenTogetherEvents(manager, onEventMessage)
+    val deviceConnectState by deviceConnect.state.collectAsState()
+    val isDeviceConnectFollower = deviceConnect.isFollowing
+    val activeDeviceConnectGroup = deviceConnectState.takeIf { it.sessionId != null }
+    val deviceConnectGroup = activeDeviceConnectGroup?.takeIf { isDeviceConnectFollower }
+    val groupRoomState =
+        activeDeviceConnectGroup?.takeIf {
+            (isDeviceConnectFollower || !isInRoom) &&
+                (
+                    it.roomRole != DcRoomRole.NONE || it.roomCode != null ||
+                        (
+                            it.roomConnectionState != DcRoomConnectionState.DISCONNECTED &&
+                                it.roomConnectionState != DcRoomConnectionState.ERROR
+                        )
+                )
+        }
+    if (!isDeviceConnectFollower) ListenTogetherEvents(manager, onEventMessage)
 
-    if (isInRoom && roomState != null) {
+    if (groupRoomState != null) {
+        DeviceConnectListenTogetherScreen(
+            state = groupRoomState,
+            onNavigateBack = onNavigateBack,
+            onNavigateToSettings = onNavigateToSettings,
+            onCopyText = onCopyText,
+            onLeaveRoom = { deviceConnect.leaveRoom() },
+            bottomInset = bottomInset,
+        )
+    } else if (isInRoom && roomState != null) {
         ListenTogetherRoomScreen(
             manager = manager,
             roomState = roomState!!,
@@ -217,13 +252,19 @@ fun ListenTogetherScreen(
             onNavigateBack = onNavigateBack,
             onNavigateToSettings = onNavigateToSettings,
             onCopyText = onCopyText,
+            onLeaveRoom =
+                if (activeDeviceConnectGroup == null) {
+                    null
+                } else {
+                    { deviceConnect.leaveRoom() }
+                },
             bottomInset = bottomInset,
         )
     } else {
         ListenTogetherCreateJoinScreen(
             username = username,
             roomCode = roomCode,
-            connectionState = connectionState,
+            connectionState = deviceConnectGroup?.roomConnectionState ?: connectionState,
             joinRequestPending = joinRequestPending,
             usernameError = usernameError,
             roomCodeError = roomCodeError,
@@ -238,6 +279,8 @@ fun ListenTogetherScreen(
             onCreateRoom = {
                 if (username.isBlank()) {
                     usernameError = usernameRequired
+                } else if (activeDeviceConnectGroup != null) {
+                    deviceConnect.createRoom(username, serverUrl)
                 } else {
                     manager.createRoom()
                 }
@@ -246,7 +289,11 @@ fun ListenTogetherScreen(
                 if (username.isBlank()) {
                     usernameError = usernameRequired
                 } else if (roomCode.length == 8) {
-                    manager.joinRoom(roomCode)
+                    if (activeDeviceConnectGroup != null) {
+                        deviceConnect.joinRoom(roomCode, username, serverUrl)
+                    } else {
+                        manager.joinRoom(roomCode)
+                    }
                 } else {
                     roomCodeError = invalidRoomCode
                 }
@@ -257,7 +304,7 @@ fun ListenTogetherScreen(
         )
     }
 
-    if (isInRoom && pendingQueueImport != null) {
+    if (deviceConnectGroup == null && isInRoom && pendingQueueImport != null) {
         val pending = pendingQueueImport!!
         val isHost = role == ListenTogetherRoomRole.HOST
         AlertDialog(
@@ -299,8 +346,88 @@ fun ListenTogetherScreen(
 }
 
 @Composable
+private fun DeviceConnectListenTogetherScreen(
+    state: DcSyncState,
+    onNavigateBack: () -> Unit,
+    onNavigateToSettings: () -> Unit,
+    onCopyText: (label: String, text: String) -> Unit,
+    onLeaveRoom: () -> Unit,
+    bottomInset: Dp,
+) {
+    val copyCodeLabel = stringResource(Res.string.listen_together_copy_code)
+    val status =
+        when (state.roomConnectionState) {
+            DcRoomConnectionState.CONNECTING -> stringResource(Res.string.scrobble_connecting)
+            DcRoomConnectionState.CONNECTED -> stringResource(Res.string.listen_together_connected)
+            DcRoomConnectionState.RECONNECTING -> stringResource(Res.string.listen_together_reconnecting)
+            DcRoomConnectionState.ERROR -> stringResource(Res.string.listen_together_error)
+            DcRoomConnectionState.DISCONNECTED -> stringResource(Res.string.listen_together_disconnected)
+        }
+
+    ListenTogetherScaffold(onNavigateBack = onNavigateBack) { paddingValues ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(paddingValues),
+            contentPadding =
+                PaddingValues(
+                    start = ListenTogetherScreenPadding,
+                    end = ListenTogetherScreenPadding,
+                    top = 88.dp,
+                    bottom = 24.dp + bottomInset,
+                ),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item {
+                ListenTogetherHero(
+                    title = stringResource(Res.string.listen_together),
+                    subtitle = stringResource(Res.string.device_connect_title),
+                )
+            }
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoomCodeCardRadius,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(stringResource(Res.string.device_connect_sync_active), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = status,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+                }
+            }
+            state.roomCode?.let { roomCode ->
+                item {
+                    RoomCodeCard(
+                        roomCode = roomCode,
+                        onCopyLink = null,
+                        onCopyCode = { onCopyText(copyCodeLabel, roomCode) },
+                    )
+                }
+            }
+            item {
+                LeaveRoomButton(
+                    isHost = state.roomRole == DcRoomRole.HOST,
+                    onClick = onLeaveRoom,
+                )
+            }
+            item {
+                SettingsNavigationCard(onClick = onNavigateToSettings)
+            }
+        }
+    }
+}
+
+@Composable
 fun ListenTogetherSettingsScreen(
     manager: ListenTogetherManager?,
+    deviceConnect: DeviceConnectPlaybackCoordinator,
     onNavigateBack: () -> Unit,
     onNavigateToServer: () -> Unit,
     onNavigateToBlockedUsers: () -> Unit,
@@ -319,6 +446,8 @@ fun ListenTogetherSettingsScreen(
     val autoApproveJoinRequests by manager.autoApproveJoinRequests.collectAsState()
     val autoApproveSongSuggestions by manager.autoApproveSongSuggestions.collectAsState()
     val syncHostVolume by manager.syncHostVolume.collectAsState()
+    val deviceConnectState by deviceConnect.state.collectAsState()
+    val groupSettings = deviceConnectState.takeIf { it.sessionId != null }?.roomSettings
     var showUsernameDialog by remember { mutableStateOf(false) }
 
     SettingsSubScreen(
@@ -358,20 +487,38 @@ fun ListenTogetherSettingsScreen(
                     SwitchSettingsItem(
                         title = stringResource(Res.string.listen_together_auto_approval_joins),
                         description = stringResource(Res.string.listen_together_auto_approval_joins_desc),
-                        checked = autoApproveJoinRequests,
-                        onCheckedChange = manager::setAutoApproveJoinRequests,
+                        checked = groupSettings?.autoApproveJoins ?: autoApproveJoinRequests,
+                        onCheckedChange = { enabled ->
+                            if (groupSettings == null) {
+                                manager.setAutoApproveJoinRequests(enabled)
+                            } else {
+                                deviceConnect.setRoomSetting(DcRoomSetting.AUTO_APPROVE_JOINS, enabled)
+                            }
+                        },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(Res.string.listen_together_auto_approval_suggestions),
                         description = stringResource(Res.string.listen_together_auto_approval_suggestions_desc),
-                        checked = autoApproveSongSuggestions,
-                        onCheckedChange = manager::setAutoApproveSongSuggestions,
+                        checked = groupSettings?.autoApproveSuggestions ?: autoApproveSongSuggestions,
+                        onCheckedChange = { enabled ->
+                            if (groupSettings == null) {
+                                manager.setAutoApproveSongSuggestions(enabled)
+                            } else {
+                                deviceConnect.setRoomSetting(DcRoomSetting.AUTO_APPROVE_SUGGESTIONS, enabled)
+                            }
+                        },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(Res.string.listen_together_sync_volume),
                         description = stringResource(Res.string.listen_together_sync_volume_desc),
-                        checked = syncHostVolume,
-                        onCheckedChange = manager::setSyncHostVolume,
+                        checked = groupSettings?.syncHostVolume ?: syncHostVolume,
+                        onCheckedChange = { enabled ->
+                            if (groupSettings == null) {
+                                manager.setSyncHostVolume(enabled)
+                            } else {
+                                deviceConnect.setRoomSetting(DcRoomSetting.SYNC_HOST_VOLUME, enabled)
+                            }
+                        },
                     ),
                 ),
         )
@@ -849,6 +996,7 @@ private fun ListenTogetherRoomScreen(
     onNavigateBack: (() -> Unit)?,
     onNavigateToSettings: () -> Unit,
     onCopyText: (label: String, text: String) -> Unit,
+    onLeaveRoom: (() -> Unit)?,
     bottomInset: Dp,
 ) {
     val isHost = role == ListenTogetherRoomRole.HOST
@@ -934,30 +1082,41 @@ private fun ListenTogetherRoomScreen(
                 }
             }
             item {
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Button(
-                        onClick = manager::leaveRoom,
-                        modifier = Modifier.widthIn(max = 320.dp).height(56.dp).padding(top = 8.dp),
-                        shape = ButtonRadius,
-                        colors =
-                            ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.error,
-                                contentColor = MaterialTheme.colorScheme.onError,
-                            ),
-                    ) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.Logout, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(if (isHost) Res.string.listen_together_end_session else Res.string.listen_together_leave),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                LeaveRoomButton(
+                    isHost = isHost,
+                    onClick = onLeaveRoom ?: manager::leaveRoom,
+                )
             }
             item {
                 SettingsNavigationCard(onClick = onNavigateToSettings)
             }
+        }
+    }
+}
+
+@Composable
+private fun LeaveRoomButton(
+    isHost: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Button(
+            onClick = onClick,
+            modifier = Modifier.widthIn(max = 320.dp).height(56.dp).padding(top = 8.dp),
+            shape = ButtonRadius,
+            colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+        ) {
+            Icon(MetrolistIcons.AutoMirrored.Filled.Logout, contentDescription = null)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(if (isHost) Res.string.listen_together_end_session else Res.string.listen_together_leave),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -1012,7 +1171,7 @@ private fun SettingsNavigationCard(onClick: () -> Unit) {
 @Composable
 private fun RoomCodeCard(
     roomCode: String,
-    onCopyLink: () -> Unit,
+    onCopyLink: (() -> Unit)?,
     onCopyCode: () -> Unit,
 ) {
     Surface(
@@ -1037,15 +1196,17 @@ private fun RoomCodeCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Button(
-                    onClick = onCopyLink,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    shape = ButtonRadius,
-                    contentPadding = PaddingValues(horizontal = 12.dp),
-                ) {
-                    Icon(MetrolistIcons.Default.Link, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(Res.string.listen_together_copy_link), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                onCopyLink?.let {
+                    Button(
+                        onClick = it,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        shape = ButtonRadius,
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                    ) {
+                        Icon(MetrolistIcons.Default.Link, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(Res.string.listen_together_copy_link), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 Button(
                     onClick = onCopyCode,

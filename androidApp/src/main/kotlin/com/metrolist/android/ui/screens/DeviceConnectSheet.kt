@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
+import com.metrolist.shared.deviceconnect.DeviceConnectAudioOutputs
 import com.metrolist.shared.deviceconnect.DeviceConnectManager
 import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackStatus
 import com.metrolist.shared.deviceconnect.LogLevel
@@ -143,6 +144,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
             Spacer(Modifier.height(12.dp))
 
             DeviceConnectPlaybackStatus(playbackState)
+            DeviceConnectAudioOutputs(playbackState, state, manager.playbackSync::setAudioOutput)
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -246,6 +248,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                     DeviceConnectPeerRow(
                         peer = peer,
                         isPaired = peer.id in pairedIds,
+                        isGroupMember = peer.id in playbackState.members,
                         pairingRequest = pairingRequest,
                         onConnect = { manager.connectToDiscovered(peer.id) },
                         onDisconnect = { manager.disconnect(peer.id) },
@@ -364,6 +367,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
 private fun DeviceConnectPeerRow(
     peer: DeviceConnectManager.PeerDevice,
     isPaired: Boolean,
+    isGroupMember: Boolean,
     pairingRequest: DeviceConnectManager.PairingRequest?,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
@@ -379,8 +383,12 @@ private fun DeviceConnectPeerRow(
                 stringResource(R.string.device_connect_waiting_peer)
             }
 
-            peer.state == DeviceConnectManager.PeerState.CONNECTED -> {
+            peer.state == DeviceConnectManager.PeerState.CONNECTED && isGroupMember -> {
                 stringResource(R.string.listen_together_connected)
+            }
+
+            peer.state == DeviceConnectManager.PeerState.CONNECTED -> {
+                stringResource(R.string.device_connect_paired)
             }
 
             peer.state == DeviceConnectManager.PeerState.CONNECTING -> {
@@ -436,7 +444,7 @@ private fun DeviceConnectPeerRow(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             when {
-                peer.state == DeviceConnectManager.PeerState.CONNECTED -> {
+                peer.state == DeviceConnectManager.PeerState.CONNECTED && isGroupMember -> {
                     OutlinedButton(onClick = onDisconnect) {
                         Text(stringResource(R.string.device_connect_disconnect))
                     }

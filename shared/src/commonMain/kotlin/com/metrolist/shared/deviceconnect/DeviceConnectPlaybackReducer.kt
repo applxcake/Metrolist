@@ -29,6 +29,10 @@ internal fun validDcPlayback(state: DcLocalPlaybackState): Boolean {
 
 internal fun DcLocalPlaybackState.forWire(): DcLocalPlaybackState = copy(queue = queue.forDeviceConnect())
 
+internal fun DcLocalPlaybackState.isShareableDeviceConnectState(): Boolean =
+    queue.displayedItems.none { it.isLocal || it.id.startsWith("local_") } &&
+        queue.originalItems.none { it.isLocal || it.id.startsWith("local_") }
+
 internal fun MusicQueueSnapshot.forDeviceConnect(): MusicQueueSnapshot =
     copy(
         displayedItems = displayedItems.map(SongItem::forDeviceConnect),
@@ -199,6 +203,15 @@ internal fun reduceDcPlayback(
             return null
         }
 
+        DcPlaybackAction.SET_AUDIO_OUTPUT,
+        DcPlaybackAction.CREATE_ROOM,
+        DcPlaybackAction.JOIN_ROOM,
+        DcPlaybackAction.LEAVE_ROOM,
+        DcPlaybackAction.SET_ROOM_SETTING,
+        -> {
+            return null
+        }
+
         DcPlaybackAction.RESTORE_QUEUE -> {
             val restored = command.queue ?: return null
             if (!validDcPlayback(state.copy(queue = restored)) ||
@@ -222,4 +235,9 @@ internal fun sameDcQueue(
     right: MusicQueueSnapshot,
 ): Boolean =
     left.displayedItems == right.displayedItems && left.originalItems == right.originalItems && left.isShuffled == right.isShuffled &&
-        left.originalIndices == right.originalIndices
+        normalizedOriginalIndices(left) == normalizedOriginalIndices(right)
+
+private fun normalizedOriginalIndices(queue: MusicQueueSnapshot): List<Int> =
+    queue.originalIndices.ifEmpty {
+        if (!queue.isShuffled && queue.displayedItems == queue.originalItems) queue.displayedItems.indices.toList() else emptyList()
+    }

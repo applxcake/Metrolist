@@ -10,6 +10,51 @@ import kotlin.test.assertTrue
 
 class DeviceConnectPlaybackChunksTest {
     @Test
+    fun listenTogetherResumeBundleRoundTripsOnlyInsideEncryptedPlaybackPayload() {
+        val token = "private-resume-token"
+        val message =
+            DcSyncMessage(
+                type = DcSyncMessageType.STATE,
+                sessionId = "group",
+                snapshot =
+                    DcPlaybackSnapshot(
+                        sessionId = "group",
+                        revision = 1L,
+                        queueRevision = 1L,
+                        trackRevision = 1L,
+                        playback = DcLocalPlaybackState(),
+                        anchorTimeMs = 1L,
+                        epoch = 1L,
+                        members = setOf("a"),
+                        audioOutputIds = setOf("a"),
+                        queueStateId = "queue",
+                        roomResumeBundle =
+                            DcRoomResumeBundle(token, "ROOM", "User", "wss://example.com/ws", 1L, DcRoomRole.HOST),
+                        roomConnectionState = DcRoomConnectionState.CONNECTED,
+                        roomCode = "ROOM",
+                    ),
+            )
+        val cleartext = DcJson.encodeToString(message).encodeToByteArray()
+        val chunk = chunkDeviceConnectPlayback(cleartext).single()
+        val key = DeviceCrypto.secureRandomBytes(32)
+        val encrypted =
+            DeviceCrypto.aesGcmEncrypt(
+                key,
+                DcJson.encodeToString(chunk).encodeToByteArray(),
+                deviceConnectAad(DcMessageTypes.PLAYBACK, 1L),
+            )
+        val wire = DcWire(DcMessageTypes.PLAYBACK, encrypted.toBase64(), DEVICE_CONNECT_PROTOCOL_VERSION, true, 1L)
+
+        assertFalse(DcJson.encodeToString(wire).contains(token))
+        val decrypted = DeviceCrypto.aesGcmDecrypt(key, encrypted, deviceConnectAad(DcMessageTypes.PLAYBACK, 1L))
+        val decodedChunk = DcJson.decodeFromString<PlaybackChunkPayload>(decrypted.decodeToString())
+        val decoded = DcJson.decodeFromString<DcSyncMessage>(decodedChunk.data.fromBase64().decodeToString())
+        assertEquals(token, decoded.snapshot?.roomResumeBundle?.sessionToken)
+        assertEquals(DcRoomConnectionState.CONNECTED, decoded.snapshot?.roomConnectionState)
+        assertEquals("ROOM", decoded.snapshot?.roomCode)
+    }
+
+    @Test
     fun chunksRoundTripAtomicallyAndFitEncryptedWireLimit() {
         val bytes = ByteArray(DEVICE_CONNECT_MAX_PLAYBACK_BYTES) { (it % 251).toByte() }
         val assembler = DeviceConnectPlaybackAssembler()

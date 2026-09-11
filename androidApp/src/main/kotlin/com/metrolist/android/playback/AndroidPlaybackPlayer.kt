@@ -68,6 +68,8 @@ interface AndroidPlaybackPlayer {
 
     fun isPreloadedPlaybackActive(token: PlaybackPreloadToken): Boolean
 
+    fun setAudioOutputEnabled(enabled: Boolean)
+
     fun playbackSpeed(): Float
 
     fun setPlaybackSpeed(speed: Float)

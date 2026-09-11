@@ -20,8 +20,7 @@ class DeviceConnectPlaybackCoordinatorTest {
     @Test
     fun cancelledSocketDoesNotKillProcessorAndLocalControlsReturnAfterCoordinatorLoss() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val host = graph.node("a", playback().copy(playing = true))
                 val follower = graph.node("b", playback(emptyList()))
                 val room = PlaybackRoom(DcRoomRole.NONE)
@@ -39,67 +38,57 @@ class DeviceConnectPlaybackCoordinatorTest {
                     false
                 }
                 assertTrue(follower.core.intercept(DcPlaybackCommand(DcPlaybackAction.NEXT)))
-                eventually { !follower.core.isActive }
-                assertFalse(follower.port.value.playing)
+                eventually {
+                    follower.core.isActive && follower.core.state.value.coordinatorId == follower.id &&
+                        follower.core.state.value.members == setOf(follower.id)
+                }
+                assertTrue(follower.port.value.playing)
                 assertTrue(follower.core.canControl)
                 assertTrue(room.allowed)
                 assertEquals(retainedQueue, follower.port.value.queue)
-                assertFalse(follower.core.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY)))
-                follower.port.setPlaying(true)
-                assertTrue(follower.port.value.playing)
-                assertFalse(follower.core.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE)))
-                follower.port.setPlaying(false)
+                assertTrue(follower.core.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE)))
+                eventually { !follower.port.value.playing }
+                assertTrue(follower.core.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY)))
+                eventually { follower.port.value.playing }
                 graph.hold = null
                 val newcomer = graph.node("c", playback(emptyList()))
                 graph.link(follower.id, newcomer.id, initiator = follower.id)
                 eventually { newcomer.core.isFollowing && newcomer.port.value.queue == retainedQueue }
                 follower.core.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY))
                 eventually { follower.port.value.playing && newcomer.port.value.playing }
-            } finally {
-                graph.close()
             }
         }
 
     @Test
-    fun departureClearsMembershipEvenWhenPlayerCleanupThrows() =
+    fun coordinatorLossKeepsTheSurvivorPlayingAndControllable() =
         runBlocking {
-            for (failPause in listOf(true, false)) {
-                val graph = PlaybackGraph(this)
-                try {
-                    val host = graph.node("a", playback().copy(playing = true))
-                    val follower = graph.node("b", playback(emptyList()))
-                    val room = PlaybackRoom(DcRoomRole.NONE)
-                    follower.core.bindRoom(room)
-                    graph.link(host.id, follower.id, initiator = host.id)
-                    eventually { follower.core.isFollowing && follower.port.value.playing }
-                    val queue = follower.port.value.queue
-                    if (failPause) {
-                        follower.port.pauseFailure = IllegalStateException("player released")
-                    } else {
-                        follower.port.speedFailure = CancellationException("player operation cancelled")
-                    }
-                    graph.autoConnect = false
-                    graph.drop(host.id, follower.id, intentional = false)
-                    eventually { !follower.core.isActive }
-                    assertTrue(follower.core.canControl)
-                    assertTrue(room.allowed)
-                    assertEquals(queue, follower.port.value.queue)
-                    assertFalse(follower.core.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY)))
-                    follower.port.pauseFailure = null
-                    follower.port.speedFailure = null
-                    follower.core.reportError(DcSyncError.STALE_QUEUE)
-                    eventually { follower.core.state.value.error == DcSyncError.STALE_QUEUE }
-                } finally {
-                    graph.close()
+            PlaybackGraph(this).use { graph ->
+                val first = graph.node("a", playback().copy(playing = true))
+                val survivor = graph.node("b", playback(emptyList()))
+                val room = PlaybackRoom(DcRoomRole.NONE)
+                survivor.core.bindRoom(room)
+                graph.link(first.id, survivor.id, initiator = first.id)
+                eventually { survivor.core.isFollowing && survivor.port.value.playing }
+                val queue = survivor.port.value.queue
+                graph.autoConnect = false
+                graph.drop(first.id, survivor.id, intentional = false)
+                eventually {
+                    survivor.core.isActive && survivor.core.state.value.coordinatorId == survivor.id &&
+                        survivor.core.state.value.members == setOf(survivor.id)
                 }
+                assertTrue(survivor.core.canControl)
+                assertTrue(room.allowed)
+                assertTrue(survivor.port.value.playing)
+                assertEquals(queue, survivor.port.value.queue)
+                survivor.core.reportError(DcSyncError.STALE_QUEUE)
+                eventually { survivor.core.state.value.error == DcSyncError.STALE_QUEUE }
             }
         }
 
     @Test
     fun followerReplacesOnlyCurrentOccurrenceAndKeepsMappedPositionPaused() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val duplicate = song("audio")
                 val replacement = song("video").copy(duration = 240)
                 val queue =
@@ -151,16 +140,13 @@ class DeviceConnectPlaybackCoordinatorTest {
                 assertEquals(1, graph.packets.count { it.message.type == DcSyncMessageType.COMMAND })
                 assertFalse(after.playback.ready)
                 assertFalse(follower.port.value.playing)
-            } finally {
-                graph.close()
             }
         }
 
     @Test
     fun replacementRejectsStaleTrackQueueAndResolverSessionWithoutLocalFallback() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val host = graph.node("a", playback())
                 val follower = graph.node("b", playback(emptyList()))
                 graph.link(host.id, follower.id, initiator = host.id)
@@ -199,8 +185,10 @@ class DeviceConnectPlaybackCoordinatorTest {
                     )
                 }
 
-                host.core.stop()
-                eventually { !host.core.isActive && !follower.core.isActive }
+                assertTrue(host.core.removeMember(follower.id))
+                eventually { !follower.core.isActive && host.core.state.value.members == setOf(host.id) }
+                host.core.stopAndAwait()
+                eventually { !host.core.isActive }
                 settle()
                 val beforeStoppedResult = graph.packets.size
                 assertTrue(follower.core.intercept(resolved, originalQueueRevision, originalSession))
@@ -225,16 +213,207 @@ class DeviceConnectPlaybackCoordinatorTest {
                     host.port.value.queue.displayedItems[0]
                         .id,
                 )
-            } finally {
-                graph.close()
+            }
+        }
+
+    @Test
+    fun roomLifecycleAndCodeAreCanonicalForEveryMember() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val coordinator = graph.node("a", playback())
+                val follower = graph.node("b", playback(emptyList()))
+                val room =
+                    PlaybackRoom(DcRoomRole.NONE).apply {
+                        connectionState = DcRoomConnectionState.CONNECTING
+                    }
+                coordinator.core.bindRoom(room)
+                graph.link(coordinator.id, follower.id, initiator = coordinator.id)
+                eventually {
+                    follower.core.state.value.roomConnectionState == DcRoomConnectionState.CONNECTING
+                }
+                assertEquals(null, follower.core.state.value.roomCode)
+
+                room.role = DcRoomRole.HOST
+                room.connectionState = DcRoomConnectionState.CONNECTED
+                room.resumeBundle = roomBundle(sessionAgeMs = 1_000L, roleHint = DcRoomRole.HOST)
+                coordinator.core.bindRoom(room)
+                eventually {
+                    follower.core.state.value.roomRole == DcRoomRole.HOST &&
+                        follower.core.state.value.roomConnectionState == DcRoomConnectionState.CONNECTED &&
+                        follower.core.state.value.roomCode == "room"
+                }
+
+                room.connectionState = DcRoomConnectionState.RECONNECTING
+                coordinator.core.bindRoom(room)
+                eventually {
+                    follower.core.state.value.roomConnectionState == DcRoomConnectionState.RECONNECTING &&
+                        follower.core.state.value.roomCode == "room"
+                }
+
+                room.role = DcRoomRole.NONE
+                room.connectionState = DcRoomConnectionState.DISCONNECTED
+                room.resumeBundle = null
+                coordinator.core.bindRoom(room)
+                eventually {
+                    follower.core.state.value.roomRole == DcRoomRole.NONE &&
+                        follower.core.state.value.roomConnectionState == DcRoomConnectionState.DISCONNECTED &&
+                        follower.core.state.value.roomCode == null
+                }
+            }
+        }
+
+    @Test
+    fun periodicUpdateRepairsAMissedRecreatedRoomSnapshot() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val coordinator = graph.node("a", playback())
+                val follower = graph.node("b", playback(emptyList()))
+                val followerRoom = PlaybackRoom(DcRoomRole.NONE)
+                val room =
+                    PlaybackRoom(DcRoomRole.HOST).apply {
+                        connectionState = DcRoomConnectionState.RECONNECTING
+                        resumeBundle = roomBundle(sessionAgeMs = 1_000L, roleHint = DcRoomRole.HOST)
+                    }
+                coordinator.core.bindRoom(room)
+                follower.core.bindRoom(followerRoom)
+                graph.link(coordinator.id, follower.id, initiator = coordinator.id)
+                eventually {
+                    follower.core.state.value.roomConnectionState == DcRoomConnectionState.RECONNECTING &&
+                        follower.core.state.value.roomCode == "room"
+                }
+
+                graph.hold = { packet ->
+                    packet.from == coordinator.id && packet.to == follower.id && packet.message.type == DcSyncMessageType.STATE
+                }
+                room.connectionState = DcRoomConnectionState.CONNECTED
+                room.resumeBundle =
+                    roomBundle(sessionAgeMs = 0L, roleHint = DcRoomRole.HOST).copy(
+                        sessionToken = "new-token",
+                        roomCode = "NEWROOM1",
+                    )
+                val recreatedSettings =
+                    DcRoomSettings(
+                        autoApproveJoins = true,
+                        autoApproveSuggestions = true,
+                        syncHostVolume = false,
+                    )
+                room.settings = recreatedSettings
+
+                eventually {
+                    graph.held.any {
+                        it.message.snapshot?.let { snapshot ->
+                            snapshot.roomCode == "NEWROOM1" && snapshot.roomSettings == recreatedSettings
+                        } == true
+                    }
+                }
+                eventually {
+                    follower.core.state.value.roomConnectionState == DcRoomConnectionState.CONNECTED &&
+                        follower.core.state.value.roomCode == "NEWROOM1" &&
+                        follower.core.state.value.roomSettings == recreatedSettings &&
+                        followerRoom.settings == recreatedSettings
+                }
+            }
+        }
+
+    @Test
+    fun followerRoomActionsUseOnlyTheCoordinatorConnection() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val coordinator = graph.node("a", playback())
+                val follower = graph.node("b", playback(emptyList()))
+                val coordinatorRoom = PlaybackRoom(DcRoomRole.NONE)
+                val followerRoom = PlaybackRoom(DcRoomRole.NONE)
+                coordinator.core.bindRoom(coordinatorRoom)
+                follower.core.bindRoom(followerRoom)
+                graph.link(coordinator.id, follower.id, initiator = coordinator.id)
+                eventually { follower.core.isFollowing && !followerRoom.allowed }
+
+                assertFalse(follower.core.createRoom("bad\nname", "wss://example.test"))
+                assertFalse(follower.core.joinRoom("ROOM１２３４", "Group guest", "wss://example.test"))
+                assertTrue(follower.core.createRoom("Group name", "wss://example.test"))
+                eventually {
+                    coordinatorRoom.createdRooms == listOf("Group name" to "wss://example.test") &&
+                        follower.core.state.value.roomConnectionState == DcRoomConnectionState.CONNECTING
+                }
+                assertTrue(followerRoom.createdRooms.isEmpty())
+                assertTrue(follower.core.createRoom("Duplicate", "wss://example.test"))
+                eventually { follower.core.state.value.error == DcSyncError.ROOM_ACTIVE }
+                assertEquals(1, coordinatorRoom.createdRooms.size)
+
+                coordinatorRoom.role = DcRoomRole.HOST
+                coordinatorRoom.connectionState = DcRoomConnectionState.CONNECTED
+                coordinatorRoom.resumeBundle = roomBundle(sessionAgeMs = 0L, roleHint = DcRoomRole.HOST)
+                coordinator.core.bindRoom(coordinatorRoom)
+                eventually { follower.core.state.value.roomCode == "room" }
+
+                assertTrue(follower.core.leaveRoom())
+                eventually {
+                    coordinatorRoom.leaveCount == 1 &&
+                        follower.core.state.value.roomConnectionState == DcRoomConnectionState.DISCONNECTED
+                }
+                assertEquals(0, followerRoom.leaveCount)
+
+                assertTrue(follower.core.joinRoom("ABCD1234", "Group guest", "wss://example.test"))
+                eventually {
+                    coordinatorRoom.joinedRooms ==
+                        listOf(Triple("ABCD1234", "Group guest", "wss://example.test")) &&
+                        follower.core.state.value.roomCode == "ABCD1234"
+                }
+                assertTrue(followerRoom.joinedRooms.isEmpty())
+            }
+        }
+
+    @Test
+    fun followerRoomSettingsConvergeAndSurviveCoordinatorElection() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val coordinator = graph.node("a", playback().copy(playing = true))
+                val follower = graph.node("b", playback(emptyList()))
+                val survivor = graph.node("c", playback(emptyList()))
+                val coordinatorRoom = PlaybackRoom(DcRoomRole.NONE)
+                val followerRoom = PlaybackRoom(DcRoomRole.NONE)
+                val survivorRoom = PlaybackRoom(DcRoomRole.NONE)
+                coordinator.core.bindRoom(coordinatorRoom)
+                follower.core.bindRoom(followerRoom)
+                survivor.core.bindRoom(survivorRoom)
+                graph.link(coordinator.id, follower.id, initiator = coordinator.id)
+                eventually { follower.core.isFollowing }
+                graph.link(survivor.id, follower.id, initiator = survivor.id)
+                eventually { graph.nodes.values.all { it.core.state.value.members == setOf("a", "b", "c") } }
+
+                assertTrue(follower.core.setRoomSetting(DcRoomSetting.AUTO_APPROVE_JOINS, true))
+                assertTrue(follower.core.setRoomSetting(DcRoomSetting.AUTO_APPROVE_SUGGESTIONS, true))
+                assertTrue(follower.core.setRoomSetting(DcRoomSetting.SYNC_HOST_VOLUME, false))
+                val expected =
+                    DcRoomSettings(
+                        autoApproveJoins = true,
+                        autoApproveSuggestions = true,
+                        syncHostVolume = false,
+                    )
+                eventually {
+                    graph.nodes.values.all { it.core.state.value.roomSettings == expected } &&
+                        listOf(coordinatorRoom, followerRoom, survivorRoom).all { it.settings == expected }
+                }
+
+                graph.autoConnect = false
+                graph.drop(coordinator.id, follower.id, intentional = false)
+                graph.drop(coordinator.id, survivor.id, intentional = false)
+                eventually {
+                    follower.core.state.value.coordinatorId == follower.id &&
+                        follower.core.state.value.members == setOf(follower.id, survivor.id) &&
+                        survivor.core.state.value.coordinatorId == follower.id
+                }
+                assertEquals(expected, follower.core.state.value.roomSettings)
+                assertEquals(expected, survivor.core.state.value.roomSettings)
+                assertEquals(expected, followerRoom.settings)
+                assertEquals(expected, survivorRoom.settings)
             }
         }
 
     @Test
     fun roomHostPublishesCounterpartReplacementOnceAndGuestRejectsIt() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val host = graph.node("a", playback())
                 val follower = graph.node("b", playback(emptyList()))
                 val room = PlaybackRoom(DcRoomRole.HOST)
@@ -274,16 +453,13 @@ class DeviceConnectPlaybackCoordinatorTest {
                 assertEquals(before, host.port.value)
                 assertEquals(before, follower.port.value)
                 assertEquals(1, room.published.size)
-            } finally {
-                graph.close()
             }
         }
 
     @Test
     fun leavingRoomRestoresPreferredSpeedAndKeepsItAcrossPlaybackTicks() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val host = graph.node("a", playback().copy(playing = true, positionMs = 10_000L, speed = 1.5f))
                 val follower = graph.node("b", playback(emptyList()))
                 val room = PlaybackRoom(DcRoomRole.HOST, preferredSpeed = 1.5f)
@@ -315,16 +491,13 @@ class DeviceConnectPlaybackCoordinatorTest {
                 assertEquals(1.5f, follower.port.value.speed)
                 assertEquals(18_000L, host.port.value.positionMs)
                 assertEquals(18_000L, follower.port.value.positionMs)
-            } finally {
-                graph.close()
             }
         }
 
     @Test
     fun updateCarriesRepeatModeAndShortPlayingSeekIsAppliedExactly() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val host = graph.node("a", playback().copy(playing = true, positionMs = 10_000L))
                 val follower = graph.node("b", playback(emptyList()))
                 graph.link(host.id, follower.id, initiator = host.id)
@@ -349,16 +522,13 @@ class DeviceConnectPlaybackCoordinatorTest {
                         .message.seek,
                 )
                 assertEquals(DcRepeatMode.ALL, follower.port.value.repeatMode)
-            } finally {
-                graph.close()
             }
         }
 
     @Test
     fun oversizedInitialAndNativeSnapshotsNeverReplaceSharedState() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val initial = playback().copy(title = "Original queue")
                 val oversizedTitle = "x".repeat(DEVICE_CONNECT_MAX_PLAYBACK_BYTES)
                 val host = graph.node("a", initial.copy(title = oversizedTitle))
@@ -394,16 +564,13 @@ class DeviceConnectPlaybackCoordinatorTest {
                 assertEquals(initial, host.port.value)
                 assertEquals(initial, follower.port.value)
                 assertEquals(queueRevision, host.core.queueRevision)
-            } finally {
-                graph.close()
             }
         }
 
     @Test
     fun multiRemoveAndRestorationAreAtomicAndPreserveCurrentTrackRevision() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val initial =
                     playback(
                         List(5) { song("song-$it") },
@@ -434,16 +601,13 @@ class DeviceConnectPlaybackCoordinatorTest {
                 eventually { follower.core.state.value.error == DcSyncError.INVALID_MESSAGE }
                 assertEquals(initial.queue, host.port.value.queue)
                 assertEquals(initial.queue, follower.port.value.queue)
-            } finally {
-                graph.close()
             }
         }
 
     @Test
     fun shuffleRoundTripKeepsSelectedDuplicateAndDoesNotRestartTrack() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val duplicate = song("duplicate")
                 val initial =
                     playback(listOf(duplicate, song("middle"), duplicate, song("last"))).let {
@@ -477,16 +641,13 @@ class DeviceConnectPlaybackCoordinatorTest {
                 )
                 assertEquals(20_000L, follower.port.value.positionMs)
                 assertFalse(follower.port.value.playing)
-            } finally {
-                graph.close()
             }
         }
 
     @Test
     fun repeatRestartsSameOccurrenceAndDuplicateEndEventsAdvanceOnlyOnce() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val initial = playback().copy(playing = true, repeatMode = DcRepeatMode.ONE, positionMs = 300_000L)
                 val host = graph.node("a", initial)
                 val follower = graph.node("b", playback(emptyList()))
@@ -520,16 +681,13 @@ class DeviceConnectPlaybackCoordinatorTest {
                 assertEquals(restarted.trackRevision + 1L, advanced.trackRevision)
                 assertEquals(first.queueRevision, advanced.queueRevision)
                 assertTrue(follower.port.committed.none { it.playback.queue.currentIndex == 2 })
-            } finally {
-                graph.close()
             }
         }
 
     @Test
     fun malformedCommandsAndStaleOrUnrelatedSessionMessagesCannotMutatePlayback() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val host = graph.node("a", playback())
                 val follower = graph.node("b", playback(emptyList()))
                 graph.node("stranger", playback())
@@ -558,6 +716,7 @@ class DeviceConnectPlaybackCoordinatorTest {
                                 DcSyncMessageType.COMMAND,
                                 sessionId = current.sessionId,
                                 queueRevision = current.queueRevision,
+                                epoch = current.epoch,
                                 command = command,
                             ),
                         ),
@@ -570,9 +729,9 @@ class DeviceConnectPlaybackCoordinatorTest {
                     PlaybackPacket(
                         host.id,
                         follower.id,
-                        DcSyncMessage(
-                            DcSyncMessageType.STATE,
-                            snapshot = current.copy(revision = current.revision + 1L, playback = current.playback.copy(speed = Float.NaN)),
+                        stateMessage(
+                            current.copy(revision = current.revision + 1L, playback = current.playback.copy(speed = Float.NaN)),
+                            host.id,
                         ),
                     ),
                 )
@@ -583,10 +742,7 @@ class DeviceConnectPlaybackCoordinatorTest {
                     PlaybackPacket(
                         host.id,
                         follower.id,
-                        DcSyncMessage(
-                            DcSyncMessageType.STATE,
-                            snapshot = current.copy(revision = current.revision + 1L, playback = wrongPlayback),
-                        ),
+                        stateMessage(current.copy(revision = current.revision + 1L, playback = wrongPlayback), host.id),
                     ),
                 )
                 eventually { graph.packets.count { it.message.type == DcSyncMessageType.ERROR } == invalidCommands.size + 2 }
@@ -594,10 +750,7 @@ class DeviceConnectPlaybackCoordinatorTest {
                     PlaybackPacket(
                         host.id,
                         follower.id,
-                        DcSyncMessage(
-                            DcSyncMessageType.STATE,
-                            snapshot = current.copy(revision = current.revision - 1L, playback = wrongPlayback),
-                        ),
+                        stateMessage(current.copy(revision = current.revision - 1L, playback = wrongPlayback), host.id),
                     ),
                 )
                 graph.deliver(
@@ -615,6 +768,7 @@ class DeviceConnectPlaybackCoordinatorTest {
                             durationMs = current.playback.durationMs,
                             speed = current.playback.speed,
                             timestampMs = current.anchorTimeMs - 1L,
+                            epoch = current.epoch,
                         ),
                     ),
                 )
@@ -622,9 +776,9 @@ class DeviceConnectPlaybackCoordinatorTest {
                     PlaybackPacket(
                         host.id,
                         follower.id,
-                        DcSyncMessage(
-                            DcSyncMessageType.STATE,
-                            snapshot = current.copy(sessionId = "old-session", revision = current.revision + 1L, playback = wrongPlayback),
+                        stateMessage(
+                            current.copy(sessionId = "old-session", revision = current.revision + 1L, playback = wrongPlayback),
+                            host.id,
                         ),
                     ),
                 )
@@ -690,16 +844,13 @@ class DeviceConnectPlaybackCoordinatorTest {
                 assertEquals(current.sessionId, follower.core.state.value.sessionId)
                 assertEquals(hostError, host.core.state.value.error)
                 assertEquals(followerError, follower.core.state.value.error)
-            } finally {
-                graph.close()
             }
         }
 
     @Test
     fun initiatorWinsAndSharesCompleteQueueIncludingIdenticalDuplicatesWithoutEchoes() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val duplicate = song("duplicate").copy(libraryAddToken = "private-add", libraryRemoveToken = "private-remove")
                 val original = listOf(duplicate, song("middle"), duplicate)
                 val initial =
@@ -735,16 +886,13 @@ class DeviceConnectPlaybackCoordinatorTest {
                 assertEquals(initialApplications, follower.port.committed.size)
                 assertEquals(initialStates, graph.packets.count { it.message.type == DcSyncMessageType.STATE })
                 assertTrue(graph.packets.none { it.message.type == DcSyncMessageType.COMMAND })
-            } finally {
-                graph.close()
             }
         }
 
     @Test
     fun memberJoiningThroughFollowerConnectsToExistingCoordinator() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val host = graph.node("a", playback())
                 val follower = graph.node("b", playback(listOf(song("b-local"))))
                 val newcomer = graph.node("c", playback(listOf(song("c-local"))))
@@ -753,7 +901,10 @@ class DeviceConnectPlaybackCoordinatorTest {
                 val session = host.core.state.value.sessionId
 
                 graph.link(newcomer.id, follower.id, initiator = newcomer.id)
-                eventually { host.core.state.value.members == setOf("a", "b", "c") && newcomer.port.value.queue == host.port.value.queue }
+                eventually {
+                    host.core.state.value.members == setOf("a", "b", "c") &&
+                        newcomer.core.state.value.sessionId == session && newcomer.port.value.queue == host.port.value.queue
+                }
                 assertEquals(session, newcomer.core.state.value.sessionId)
                 assertEquals(host.id, newcomer.core.state.value.coordinatorId)
                 assertTrue(graph.isLinked(host.id, newcomer.id))
@@ -763,16 +914,52 @@ class DeviceConnectPlaybackCoordinatorTest {
                 eventually { host.core.state.value.members == setOf("a", "b") }
                 assertEquals(session, follower.core.state.value.sessionId)
                 assertTrue(follower.core.isFollowing)
-            } finally {
-                graph.close()
+            }
+        }
+
+    @Test
+    fun playingNewcomerKeepsAdvancingWhileFullMeshAdmissionFinishes() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val coordinator = graph.node("a", playback(listOf(song("group"))))
+                val follower = graph.node("b", playback(emptyList()))
+                val newcomer =
+                    graph.node(
+                        "c",
+                        playback(listOf(song("newcomer"))).copy(playing = true, positionMs = 1_000L),
+                    )
+                graph.link(coordinator.id, follower.id, initiator = coordinator.id)
+                eventually { follower.core.isFollowing }
+                graph.hold = {
+                    it.from == newcomer.id && it.to == coordinator.id && it.message.type == DcSyncMessageType.JOIN
+                }
+
+                graph.link(newcomer.id, follower.id, initiator = newcomer.id)
+                eventually { graph.held.any { it.message.type == DcSyncMessageType.JOIN } }
+                graph.nowMs += 5_000L
+                graph.flushHeld()
+
+                eventually {
+                    coordinator.core.state.value.members == setOf("a", "b", "c") &&
+                        coordinator.port.value.queue.displayedItems
+                            .singleOrNull()
+                            ?.id == "newcomer" &&
+                        coordinator.port.value.positionMs == 6_000L
+                }
+                assertEquals(
+                    "newcomer",
+                    coordinator.port.value.queue.displayedItems
+                        .single()
+                        .id,
+                )
+                assertEquals(6_000L, coordinator.port.value.positionMs)
             }
         }
 
     @Test
     fun staleIndexEditIsRejectedAndFollowerReceivesCurrentQueue() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val host = graph.node("a", playback())
                 val follower = graph.node("b", playback(emptyList()))
                 graph.link(host.id, follower.id, initiator = host.id)
@@ -787,16 +974,13 @@ class DeviceConnectPlaybackCoordinatorTest {
                 assertEquals(authoritative, host.port.value.queue)
                 graph.flushHeld()
                 eventually { follower.port.value.queue == authoritative }
-            } finally {
-                graph.close()
             }
         }
 
     @Test
     fun displayedQueueEditsStayStaleAfterReceivingAndApplyingANewerSnapshot() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val host = graph.node("a", playback())
                 val follower = graph.node("b", playback(emptyList()))
                 graph.link(host.id, follower.id, initiator = host.id)
@@ -835,16 +1019,13 @@ class DeviceConnectPlaybackCoordinatorTest {
                     host.port.value.queue.displayedItems[1]
                         .id,
                 )
-            } finally {
-                graph.close()
             }
         }
 
     @Test
     fun followerSeekWhilePausedAppliesOnceOnEveryPlayer() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val host = graph.node("a", playback().copy(positionMs = 1_000L))
                 val follower = graph.node("b", playback(emptyList()))
                 graph.link(host.id, follower.id, initiator = host.id)
@@ -857,16 +1038,13 @@ class DeviceConnectPlaybackCoordinatorTest {
                 assertEquals(1, graph.packets.count { it.message.type == DcSyncMessageType.COMMAND })
                 assertEquals(1, host.port.committed.count { it.playback.positionMs == 25_000L })
                 assertEquals(1, follower.port.committed.count { it.playback.positionMs == 25_000L })
-            } finally {
-                graph.close()
             }
         }
 
     @Test
     fun supersededTrackLoadCannotCommitAfterNewerTrack() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val host = graph.node("a", playback())
                 val follower = graph.node("b", playback(emptyList()))
                 graph.link(host.id, follower.id, initiator = host.id)
@@ -880,16 +1058,13 @@ class DeviceConnectPlaybackCoordinatorTest {
                 eventually { follower.port.discardedLoads == 1 }
                 assertEquals(2, follower.port.value.queue.currentIndex)
                 assertTrue(follower.port.committed.none { it.playback.queue.currentIndex == 1 })
-            } finally {
-                graph.close()
             }
         }
 
     @Test
     fun bufferedFollowerCatchesUpWhenLoadingCompletes() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val host = graph.node("a", playback().copy(playing = true, positionMs = 10_000L))
                 val follower = graph.node("b", playback(emptyList()))
                 val gate = follower.port.blockNextApply()
@@ -902,16 +1077,13 @@ class DeviceConnectPlaybackCoordinatorTest {
                 eventually { follower.port.value.positionMs == 15_000L && follower.port.value.playing }
                 assertEquals(listOf(15_000L), follower.port.seeks)
                 assertEquals(host.port.value.queue, follower.port.value.queue)
-            } finally {
-                graph.close()
             }
         }
 
     @Test
     fun coordinatorLossImmediatelyReleasesGuestRestrictionsAndLocalPlayback() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val host = graph.node("a", playback().copy(playing = true))
                 val follower = graph.node("b", playback(emptyList()))
                 val hostRoom = PlaybackRoom(DcRoomRole.GUEST)
@@ -923,36 +1095,36 @@ class DeviceConnectPlaybackCoordinatorTest {
                 val session = follower.core.state.value.sessionId
                 val queue = follower.port.value.queue
                 assertFalse(follower.core.canControl)
+                graph.autoConnect = false
                 graph.drop(host.id, follower.id, intentional = false)
-                eventually { !follower.core.isActive }
-                assertFalse(follower.port.value.playing)
+                eventually {
+                    follower.core.isActive && follower.core.state.value.coordinatorId == follower.id &&
+                        follower.core.state.value.members == setOf(follower.id)
+                }
+                assertTrue(follower.port.value.playing)
                 assertTrue(follower.core.canControl)
                 assertEquals(DcRoomRole.NONE, follower.core.state.value.roomRole)
                 assertTrue(followerRoom.allowed)
                 assertEquals(queue, follower.port.value.queue)
                 assertEquals(100_000L, graph.nowMs)
-                assertFalse(follower.core.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY)))
-                follower.port.setPlaying(true)
-                assertFalse(follower.core.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE)))
-                follower.port.setPlaying(false)
-                assertTrue(graph.connectionAttempts.isEmpty())
+                assertTrue(follower.core.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE)))
+                eventually { !follower.port.value.playing }
+                assertTrue(follower.core.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY)))
+                eventually { follower.port.value.playing }
+                assertTrue(graph.connectionAttempts.isNotEmpty())
 
                 graph.link(host.id, follower.id, initiator = follower.id)
                 eventually { follower.core.isFollowing && follower.port.value.playing }
                 assertEquals(session, follower.core.state.value.sessionId)
                 assertEquals(host.id, follower.core.state.value.coordinatorId)
                 assertEquals(0, follower.port.value.queue.currentIndex)
-                assertTrue(graph.packets.none { it.message.type == DcSyncMessageType.COMMAND })
-            } finally {
-                graph.close()
             }
         }
 
     @Test
-    fun peerReturnAndDelayedLoadsCannotOverwriteLocalPlaybackWithoutExplicitConnect() =
+    fun delayedLoadsCannotOverwritePlaybackAndOneSidedQueueChangesAutoRejoin() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val host = graph.node("a", playback().copy(playing = true))
                 val follower = graph.node("b", playback(emptyList()))
                 graph.link(host.id, follower.id, initiator = host.id)
@@ -963,36 +1135,30 @@ class DeviceConnectPlaybackCoordinatorTest {
                 val stale = graph.latestSnapshot(host.id, follower.id)
                 graph.autoConnect = false
                 graph.drop(host.id, follower.id, intentional = false)
-                eventually { !follower.core.isActive }
-                assertFalse(follower.port.value.playing)
+                eventually { follower.core.isActive && follower.core.state.value.coordinatorId == follower.id }
+                assertTrue(follower.port.value.playing)
                 val local = playback(listOf(song("local-choice"))).copy(playing = true)
-                assertFalse(
+                assertTrue(
                     follower.core.intercept(
                         DcPlaybackCommand(DcPlaybackAction.REPLACE_QUEUE, songs = local.queue.displayedItems, index = 0),
                     ),
                 )
-                follower.port.value = local
+                eventually { follower.port.value.queue == local.queue }
                 gate.release.complete(Unit)
                 eventually { follower.port.discardedLoads > 0 }
-                assertTrue(graph.connectionAttempts.isEmpty())
                 graph.link(host.id, follower.id)
                 graph.deliver(stale)
-                settle()
-                assertFalse(follower.core.isActive)
-                assertEquals(local, follower.port.value)
-
-                graph.link(host.id, follower.id, initiator = follower.id)
-                eventually { follower.core.isFollowing && follower.port.value.queue == host.port.value.queue }
-            } finally {
-                graph.close()
+                eventually {
+                    host.core.state.value.members == setOf(host.id, follower.id) &&
+                        host.port.value.queue == local.queue && follower.port.value.queue == local.queue
+                }
             }
         }
 
     @Test
     fun roomHostPublishesFollowerControlsAndGuestAllowsOnlySuggestions() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val host = graph.node("a", playback().copy(speed = 1.5f))
                 val follower = graph.node("b", playback(emptyList()))
                 val room = PlaybackRoom(DcRoomRole.HOST)
@@ -1033,40 +1199,97 @@ class DeviceConnectPlaybackCoordinatorTest {
                 assertEquals(host.port.value.queue, follower.port.value.queue)
                 assertFalse(follower.port.value.playing)
 
-                graph.drop(host.id, follower.id, intentional = true)
+                assertTrue(host.core.removeMember(follower.id))
                 eventually { !follower.core.isActive }
                 assertTrue(followerRoom.allowed)
-            } finally {
-                graph.close()
             }
         }
 
     @Test
-    fun activeFollowerRoomRejectsGroupWithoutReplacingPlayback() =
+    fun activeRoomPlaybackWinsTheGroupAndKeepsItsExternalRole() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val host = graph.node("a", playback())
                 val followerInitial = playback(listOf(song("room-track"))).copy(playing = true)
                 val follower = graph.node("b", followerInitial)
                 val room = PlaybackRoom(DcRoomRole.GUEST)
                 follower.core.bindRoom(room)
                 graph.link(host.id, follower.id, initiator = host.id)
-                eventually { follower.core.state.value.error == DcSyncError.ROOM_ACTIVE }
-                assertFalse(follower.core.isActive)
+                eventually {
+                    follower.core.isActive && follower.core.state.value.coordinatorId == follower.id &&
+                        host.core.isFollowing && host.port.value.queue == followerInitial.queue
+                }
                 assertEquals(followerInitial, follower.port.value)
                 assertTrue(room.allowed)
-                assertEquals(setOf(host.id), host.core.state.value.members)
-            } finally {
-                graph.close()
+                assertFalse(follower.core.canControl)
+                assertEquals(DcRoomRole.GUEST, host.core.state.value.roomRole)
+                assertEquals(setOf(host.id, follower.id), host.core.state.value.members)
+            }
+        }
+
+    @Test
+    fun matchingStandbyRoomDoesNotBlockGroupAdmission() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val coordinator = graph.node("a", playback().copy(playing = true))
+                val follower = graph.node("b", playback(emptyList()))
+                val sharedBundle = roomBundle(sessionAgeMs = 1_000L, roleHint = DcRoomRole.HOST)
+                val coordinatorRoom =
+                    PlaybackRoom(DcRoomRole.HOST).apply {
+                        connectionState = DcRoomConnectionState.CONNECTED
+                        resumeBundle = sharedBundle
+                    }
+                val followerRoom =
+                    PlaybackRoom(DcRoomRole.NONE).apply {
+                        connectionState = DcRoomConnectionState.RECONNECTING
+                        resumeBundle = sharedBundle.copy(sessionAgeMs = 2_000L, roleHint = DcRoomRole.NONE)
+                    }
+                coordinator.core.bindRoom(coordinatorRoom)
+                follower.core.bindRoom(followerRoom)
+
+                graph.link(coordinator.id, follower.id, initiator = coordinator.id)
+
+                eventually { follower.core.isFollowing }
+                assertEquals(setOf(coordinator.id, follower.id), follower.core.state.value.members)
+                assertEquals(1, followerRoom.detachCount)
+                assertFalse(followerRoom.allowed)
+            }
+        }
+
+    @Test
+    fun failedAdmissionKeepsMatchingStandbyRoom() =
+        runBlocking {
+            PlaybackGraph(this, pairingTimeoutMs = 25L).use { graph ->
+                val coordinator = graph.node("a", playback().copy(playing = true))
+                val follower = graph.node("b", playback(emptyList()))
+                val sharedBundle = roomBundle(sessionAgeMs = 1_000L, roleHint = DcRoomRole.HOST)
+                coordinator.core.bindRoom(
+                    PlaybackRoom(DcRoomRole.HOST).apply {
+                        connectionState = DcRoomConnectionState.CONNECTED
+                        resumeBundle = sharedBundle
+                    },
+                )
+                val followerRoom =
+                    PlaybackRoom(DcRoomRole.NONE).apply {
+                        connectionState = DcRoomConnectionState.RECONNECTING
+                        resumeBundle = sharedBundle.copy(sessionAgeMs = 2_000L, roleHint = DcRoomRole.NONE)
+                    }
+                follower.core.bindRoom(followerRoom)
+                graph.hold = { it.from == follower.id && it.message.type == DcSyncMessageType.JOIN }
+
+                graph.link(coordinator.id, follower.id, initiator = coordinator.id)
+
+                eventually { follower.core.state.value.error == DcSyncError.UNAVAILABLE }
+                assertEquals(0, followerRoom.detachCount)
+                assertEquals(sharedBundle.sessionToken, followerRoom.resumeBundle?.sessionToken)
+                assertTrue(followerRoom.allowed)
             }
         }
 
     @Test
     fun roomPermissionRefusalDoesNotLeaveStaleJoinIntent() =
         runBlocking {
-            val graph = PlaybackGraph(this)
-            try {
+            PlaybackGraph(this).use { graph ->
                 val host = graph.node("a", playback())
                 val refused = graph.node("b", playback(listOf(song("b-local"))))
                 val newcomer = graph.node("c", playback(listOf(song("c-local"))))
@@ -1082,8 +1305,6 @@ class DeviceConnectPlaybackCoordinatorTest {
                         newcomer.port.value.queue == refused.port.value.queue
                 }
                 assertEquals(refused.port.value.queue, newcomer.port.value.queue)
-            } finally {
-                graph.close()
             }
         }
 
@@ -1091,8 +1312,7 @@ class DeviceConnectPlaybackCoordinatorTest {
     fun failedOrCancelledIntroductionAllowsStartingAnUnrelatedGroup() =
         runBlocking {
             for (failure in listOf("failed", "cancelled", "introducer-disconnected")) {
-                val graph = PlaybackGraph(this)
-                try {
+                PlaybackGraph(this).use { graph ->
                     val host = graph.node("a", playback())
                     val follower = graph.node("b", playback(emptyList()))
                     val newcomer = graph.node("c", playback(listOf(song("local-choice"))))
@@ -1122,20 +1342,690 @@ class DeviceConnectPlaybackCoordinatorTest {
                     )
                     assertEquals(host.id, follower.core.state.value.coordinatorId)
                     assertEquals(setOf(host.id, follower.id), host.core.state.value.members)
-                } finally {
-                    graph.close()
                 }
+            }
+        }
+
+    @Test
+    fun playingPeerWinsItsQueueAndStartsAsTheOnlyAudioOutput() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val initiator = graph.node("a", playback(listOf(song("paused"))))
+                val active = graph.node("b", playback(listOf(song("playing"))).copy(playing = true))
+
+                graph.link(initiator.id, active.id, initiator = initiator.id)
+
+                eventually {
+                    initiator.port.value.queue.displayedItems
+                        .single()
+                        .id == "playing" &&
+                        initiator.core.state.value.audioOutputIds == setOf(active.id)
+                }
+                assertEquals(active.id, initiator.core.state.value.coordinatorId)
+                assertFalse(initiator.port.audioOutputEnabled)
+                assertTrue(active.port.audioOutputEnabled)
+            }
+        }
+
+    @Test
+    fun localFileWinningQueueRejectsConnectionAtomically() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val local = song("local-track").copy(isLocal = true)
+                val active = playback(listOf(local)).copy(playing = true)
+                val initiator = graph.node("a", active)
+                val peerInitial = playback(listOf(song("peer")))
+                val peer = graph.node("b", peerInitial)
+
+                graph.link(initiator.id, peer.id, initiator = initiator.id)
+
+                eventually {
+                    initiator.core.state.value.error == DcSyncError.UNSHAREABLE_QUEUE ||
+                        peer.core.state.value.error == DcSyncError.UNSHAREABLE_QUEUE
+                }
+                assertFalse(initiator.core.isActive)
+                assertFalse(peer.core.isActive)
+                assertEquals(active, initiator.port.value)
+                assertEquals(peerInitial, peer.port.value)
+            }
+        }
+
+    @Test
+    fun audioOutputSelectionIsSharedAndTheFinalOutputIsProtected() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val first = graph.node("a", playback().copy(playing = true))
+                val second = graph.node("b", playback(emptyList()))
+                graph.link(first.id, second.id, initiator = first.id)
+                eventually { second.core.isFollowing && !second.port.audioOutputEnabled }
+
+                assertTrue(second.core.setAudioOutput(second.id, true))
+                eventually {
+                    first.core.state.value.audioOutputIds == setOf(first.id, second.id) && second.port.audioOutputEnabled
+                }
+                assertTrue(first.core.setAudioOutput(first.id, false))
+                eventually {
+                    first.core.state.value.audioOutputIds == setOf(second.id) && !first.port.audioOutputEnabled
+                }
+                assertTrue(second.core.setAudioOutput(second.id, false))
+                eventually { second.core.state.value.error == DcSyncError.FINAL_OUTPUT_REQUIRED }
+                assertEquals(setOf(second.id), first.core.state.value.audioOutputIds)
+                assertTrue(second.port.audioOutputEnabled)
+            }
+        }
+
+    @Test
+    fun threeDeviceMeshElectsLowestReachableSurvivorAndRejectsTheOldEpoch() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val first = graph.node("a", playback().copy(playing = true))
+                val second = graph.node("b", playback(emptyList()))
+                val third = graph.node("c", playback(emptyList()))
+                graph.link(first.id, second.id, initiator = first.id)
+                eventually { second.core.isFollowing }
+                graph.link(third.id, second.id, initiator = third.id)
+                eventually {
+                    first.core.state.value.members == setOf("a", "b", "c") && second.port.value.playing && third.port.value.playing
+                }
+                assertTrue(graph.isLinked("a", "b"))
+                assertTrue(graph.isLinked("a", "c"))
+                assertTrue(graph.isLinked("b", "c"))
+                val oldEpoch = first.core.state.value.epoch
+
+                graph.autoConnect = false
+                graph.drop("a", "b", intentional = false)
+                graph.drop("a", "c", intentional = false)
+                eventually {
+                    second.core.state.value.coordinatorId == "b" &&
+                        second.core.state.value.members == setOf("b", "c") &&
+                        third.core.state.value.coordinatorId == "b"
+                }
+                assertTrue(second.port.value.playing)
+                assertTrue(third.port.value.playing)
+                assertTrue(second.core.state.value.epoch > oldEpoch)
+                val before = second.port.value
+                graph.deliver(
+                    PlaybackPacket(
+                        third.id,
+                        second.id,
+                        DcSyncMessage(
+                            type = DcSyncMessageType.UPDATE,
+                            sessionId = second.core.state.value.sessionId,
+                            coordinatorId = third.id,
+                            revision = Long.MAX_VALUE,
+                            queueRevision = second.core.queueRevision ?: 0L,
+                            trackRevision = second.core.trackRevision ?: 0L,
+                            index = before.queue.currentIndex,
+                            positionMs = 0L,
+                            durationMs = before.durationMs,
+                            playing = false,
+                            speed = before.speed,
+                            timestampMs = graph.nowMs,
+                            epoch = oldEpoch,
+                        ),
+                    ),
+                )
+                settle()
+                assertEquals(before, second.port.value)
+            }
+        }
+
+    @Test
+    fun intentionalRemovalPausesOnlyTheRemovedDeviceAndKeepsSurvivorsPlaying() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val first = graph.node("a", playback().copy(playing = true))
+                val removed = graph.node("b", playback(emptyList()))
+                val survivor = graph.node("c", playback(emptyList()))
+                graph.link(first.id, removed.id, initiator = first.id)
+                eventually { removed.core.isFollowing }
+                graph.link(survivor.id, removed.id, initiator = survivor.id)
+                eventually {
+                    first.core.state.value.members == setOf("a", "b", "c") &&
+                        removed.port.value.queue == first.port.value.queue && survivor.port.value.queue == first.port.value.queue
+                }
+                val retained = removed.port.value.queue
+
+                assertTrue(first.core.removeMember(removed.id))
+
+                eventually {
+                    !removed.core.isActive && !removed.port.value.playing &&
+                        first.core.state.value.members == setOf("a", "c") && survivor.port.value.playing
+                }
+                assertEquals(retained, removed.port.value.queue)
+                assertTrue(removed.port.audioOutputEnabled)
+                assertTrue(first.port.value.playing)
+            }
+        }
+
+    @Test
+    fun rejoinAdoptsOneSidedQueueChangeAndReportsDivergentQueuesUntilExplicitConnect() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val first = graph.node("a", playback().copy(playing = true))
+                val second = graph.node("b", playback(emptyList()))
+                graph.link(first.id, second.id, initiator = first.id)
+                eventually { second.core.isFollowing }
+                graph.autoConnect = false
+                graph.drop(first.id, second.id, intentional = false)
+                eventually { first.core.isActive && second.core.isActive && second.core.state.value.coordinatorId == second.id }
+
+                val changed = song("changed-on-b")
+                second.core.intercept(DcPlaybackCommand(DcPlaybackAction.REPLACE_QUEUE, songs = listOf(changed), index = 0))
+                eventually {
+                    second.port.value.queue.displayedItems
+                        .singleOrNull()
+                        ?.id == changed.id
+                }
+                graph.link(first.id, second.id)
+                eventually {
+                    first.core.state.value.members == setOf(first.id, second.id) &&
+                        first.port.value.queue.displayedItems
+                            .singleOrNull()
+                            ?.id == changed.id &&
+                        second.port.value.queue == first.port.value.queue
+                }
+
+                graph.drop(first.id, second.id, intentional = false)
+                eventually { first.core.state.value.members == setOf(first.id) && second.core.state.value.members == setOf(second.id) }
+                first.core.intercept(
+                    DcPlaybackCommand(DcPlaybackAction.REPLACE_QUEUE, songs = listOf(song("first-change")), index = 0),
+                )
+                second.core.intercept(
+                    DcPlaybackCommand(DcPlaybackAction.REPLACE_QUEUE, songs = listOf(song("second-change")), index = 0),
+                )
+                eventually {
+                    first.port.value.queue.displayedItems
+                        .singleOrNull()
+                        ?.id == "first-change" &&
+                        second.port.value.queue.displayedItems
+                            .singleOrNull()
+                            ?.id == "second-change"
+                }
+                graph.link(first.id, second.id)
+                eventually {
+                    first.core.state.value.error == DcSyncError.SPLIT_CONFLICT &&
+                        second.core.state.value.error == DcSyncError.SPLIT_CONFLICT
+                }
+                assertTrue(first.port.value.playing)
+                assertTrue(second.port.value.playing)
+
+                graph.link(first.id, second.id, initiator = first.id)
+                eventually {
+                    first.port.value.queue == second.port.value.queue &&
+                        first.port.value.queue.displayedItems
+                            .singleOrNull()
+                            ?.id == "first-change"
+                }
+            }
+        }
+
+    @Test
+    fun remoteQueueWinnerKeepsAdvancingWhileMergeFinishes() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val first = graph.node("a", playback().copy(playing = true))
+                val second = graph.node("b", playback(emptyList()))
+                graph.link(first.id, second.id, initiator = first.id)
+                eventually { second.core.isFollowing }
+                graph.autoConnect = false
+                graph.drop(first.id, second.id, intentional = false)
+                eventually { first.core.state.value.members == setOf("a") && second.core.state.value.members == setOf("b") }
+                first.core.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE))
+                second.core.intercept(
+                    DcPlaybackCommand(
+                        DcPlaybackAction.REPLACE_QUEUE,
+                        songs = listOf(song("remote")),
+                        index = 0,
+                        positionMs = 2_000L,
+                    ),
+                )
+                eventually {
+                    !first.port.value.playing && second.port.value.queue.displayedItems
+                        .singleOrNull()
+                        ?.id == "remote"
+                }
+                graph.hold = {
+                    it.from == second.id && it.to == first.id && it.message.type == DcSyncMessageType.MERGE_READY
+                }
+
+                graph.link(first.id, second.id)
+                eventually { graph.held.any { it.message.type == DcSyncMessageType.MERGE_READY } }
+                graph.nowMs += 4_000L
+                graph.flushHeld()
+
+                eventually {
+                    first.core.state.value.members == setOf("a", "b") &&
+                        first.port.value.queue.displayedItems
+                            .singleOrNull()
+                            ?.id == "remote" &&
+                        first.port.value.positionMs == 6_000L
+                }
+                assertEquals(
+                    "remote",
+                    first.port.value.queue.displayedItems
+                        .single()
+                        .id,
+                )
+                assertEquals(6_000L, first.port.value.positionMs)
+            }
+        }
+
+    @Test
+    fun forgedStateFromReachableMemberCannotReplaceTheCoordinatorSnapshot() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val coordinator = graph.node("a", playback().copy(playing = true))
+                val follower = graph.node("b", playback(emptyList()))
+                val forger = graph.node("c", playback(emptyList()))
+                graph.link(coordinator.id, follower.id, initiator = coordinator.id)
+                eventually { follower.core.isFollowing }
+                graph.link(forger.id, follower.id, initiator = forger.id)
+                eventually { coordinator.core.state.value.members == setOf("a", "b", "c") }
+                val current = graph.latestSnapshot(coordinator.id, follower.id).message.snapshot!!
+                val original = follower.port.value
+                val forgedPlayback = playback(listOf(song("forged"))).copy(playing = true)
+                val forged =
+                    current.copy(
+                        revision = current.revision + 1L,
+                        queueRevision = current.queueRevision + 1L,
+                        trackRevision = current.trackRevision + 1L,
+                        playback = forgedPlayback,
+                        anchorTimeMs = current.anchorTimeMs + 1L,
+                        epoch = current.epoch + 1L,
+                        audioOutputIds = setOf(forger.id),
+                        queueStateId = "forged-state",
+                    )
+
+                graph.deliver(PlaybackPacket(forger.id, follower.id, stateMessage(forged, forger.id)))
+                settle()
+
+                assertEquals(coordinator.id, follower.core.state.value.coordinatorId)
+                assertEquals(current.epoch, follower.core.state.value.epoch)
+                assertEquals(current.audioOutputIds, follower.core.state.value.audioOutputIds)
+                assertEquals(original, follower.port.value)
+            }
+        }
+
+    @Test
+    fun forgedAndStaleLeaveMessagesCannotRemoveMembersOrCloseLinks() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val coordinator = graph.node("a", playback().copy(playing = true))
+                val target = graph.node("b", playback(emptyList()))
+                val forger = graph.node("c", playback(emptyList()))
+                graph.link(coordinator.id, target.id, initiator = coordinator.id)
+                eventually { target.core.isFollowing }
+                graph.link(forger.id, target.id, initiator = forger.id)
+                eventually { coordinator.core.state.value.members == setOf("a", "b", "c") }
+                val current = graph.latestSnapshot(coordinator.id, target.id).message.snapshot!!
+                val withoutTarget =
+                    current.copy(
+                        revision = current.revision + 1L,
+                        anchorTimeMs = current.anchorTimeMs + 1L,
+                        members = current.members - target.id,
+                        audioOutputIds = current.audioOutputIds - target.id,
+                    )
+                graph.deliver(
+                    PlaybackPacket(
+                        forger.id,
+                        coordinator.id,
+                        stateMessage(withoutTarget, coordinator.id, DcSyncMessageType.LEAVE, target.id),
+                    ),
+                )
+                val stale =
+                    current.copy(
+                        revision = current.revision + 1L,
+                        anchorTimeMs = current.anchorTimeMs + 1L,
+                        epoch = current.epoch - 1L,
+                        members = current.members - forger.id,
+                        audioOutputIds = current.audioOutputIds - forger.id,
+                    )
+                graph.deliver(
+                    PlaybackPacket(
+                        coordinator.id,
+                        target.id,
+                        stateMessage(stale, coordinator.id, DcSyncMessageType.LEAVE, forger.id),
+                    ),
+                )
+                settle()
+
+                assertEquals(setOf("a", "b", "c"), coordinator.core.state.value.members)
+                assertEquals(setOf("a", "b", "c"), target.core.state.value.members)
+                assertTrue(graph.isLinked(coordinator.id, target.id))
+                assertTrue(graph.isLinked(coordinator.id, forger.id))
+                assertTrue(graph.isLinked(target.id, forger.id))
+                assertTrue(graph.disconnectAttempts.isEmpty())
+            }
+        }
+
+    @Test
+    fun unsolicitedAndStaleJoinMessagesCannotChangeMembership() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val coordinator = graph.node("a", playback().copy(playing = true))
+                val follower = graph.node("b", playback(emptyList()))
+                val outsider = graph.node("c", playback(emptyList()))
+                graph.link(coordinator.id, follower.id, initiator = coordinator.id)
+                eventually { follower.core.isFollowing }
+                graph.link(coordinator.id, outsider.id)
+                settle()
+                val current = graph.latestSnapshot(coordinator.id, follower.id).message.snapshot!!
+
+                graph.deliver(
+                    PlaybackPacket(
+                        outsider.id,
+                        coordinator.id,
+                        DcSyncMessage(
+                            type = DcSyncMessageType.JOIN,
+                            sessionId = current.sessionId,
+                            coordinatorId = coordinator.id,
+                            peerId = outsider.id,
+                            epoch = current.epoch,
+                            members = current.members + outsider.id,
+                            queueStateId = current.queueStateId,
+                        ),
+                    ),
+                )
+                graph.deliver(
+                    PlaybackPacket(
+                        follower.id,
+                        coordinator.id,
+                        DcSyncMessage(
+                            type = DcSyncMessageType.JOIN,
+                            sessionId = current.sessionId,
+                            coordinatorId = coordinator.id,
+                            peerId = outsider.id,
+                            epoch = current.epoch - 1L,
+                            members = current.members,
+                            queueStateId = current.queueStateId,
+                        ),
+                    ),
+                )
+                settle()
+
+                assertEquals(setOf(coordinator.id, follower.id), coordinator.core.state.value.members)
+                assertFalse(outsider.core.isActive)
+            }
+        }
+
+    @Test
+    fun twoByTwoGroupMergeWaitsForEveryCrossComponentLink() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val first = graph.node("a", playback(listOf(song("left"))).copy(playing = true))
+                val second = graph.node("b", playback(emptyList()))
+                val third = graph.node("c", playback(listOf(song("right"))).copy(playing = true))
+                val fourth = graph.node("d", playback(emptyList()))
+                graph.link(first.id, second.id, initiator = first.id)
+                graph.link(third.id, fourth.id, initiator = third.id)
+                eventually {
+                    second.core.isFollowing && fourth.core.isFollowing &&
+                        first.core.state.value.members == setOf("a", "b") && third.core.state.value.members == setOf("c", "d")
+                }
+                graph.autoConnect = false
+                graph.link(first.id, third.id, initiator = first.id)
+                eventually { graph.connectionAttempts.any { setOf(it.first, it.second) == setOf("b", "d") } }
+                graph.link(first.id, fourth.id)
+                graph.link(second.id, third.id)
+                settle()
+
+                assertFalse(graph.isLinked(second.id, fourth.id))
+                assertEquals(setOf("a", "b"), first.core.state.value.members)
+                assertEquals(setOf("c", "d"), third.core.state.value.members)
+
+                graph.link(second.id, fourth.id)
+                eventually {
+                    graph.nodes.values.all {
+                        it.core.state.value.members == setOf("a", "b", "c", "d") &&
+                            it.port.value.queue.displayedItems
+                                .singleOrNull()
+                                ?.id == "left"
+                    }
+                }
+            }
+        }
+
+    @Test
+    fun mergeTimeoutKeepsBothComponentsUnchangedAndAllowsAFreshExplicitRetry() =
+        runBlocking {
+            PlaybackGraph(this, pairingTimeoutMs = 250L).use { graph ->
+                val first = graph.node("a", playback(listOf(song("left"))))
+                val second = graph.node("b", playback(emptyList()))
+                val third = graph.node("c", playback(listOf(song("right"))))
+                val fourth = graph.node("d", playback(emptyList()))
+                graph.link(first.id, second.id, initiator = first.id)
+                graph.link(third.id, fourth.id, initiator = third.id)
+                eventually { second.core.isFollowing && fourth.core.isFollowing }
+                val leftSession = first.core.state.value.sessionId
+                val rightSession = third.core.state.value.sessionId
+                val leftPlayback = first.port.value
+                val rightPlayback = third.port.value
+                graph.autoConnect = false
+
+                graph.link(first.id, third.id, initiator = first.id)
+                eventually {
+                    first.core.state.value.reconnectingMembers
+                        .isNotEmpty() ||
+                        third.core.state.value.reconnectingMembers
+                            .isNotEmpty()
+                }
+                eventually {
+                    first.core.state.value.error == DcSyncError.UNAVAILABLE &&
+                        third.core.state.value.error == DcSyncError.UNAVAILABLE
+                }
+
+                assertEquals(leftSession, first.core.state.value.sessionId)
+                assertEquals(rightSession, third.core.state.value.sessionId)
+                assertEquals(setOf("a", "b"), first.core.state.value.members)
+                assertEquals(setOf("c", "d"), third.core.state.value.members)
+                assertEquals(leftPlayback, first.port.value)
+                assertEquals(rightPlayback, third.port.value)
+                assertTrue(
+                    first.core.state.value.reconnectingMembers
+                        .isEmpty(),
+                )
+                assertTrue(
+                    third.core.state.value.reconnectingMembers
+                        .isEmpty(),
+                )
+
+                graph.autoConnect = true
+                graph.link(first.id, third.id, initiator = first.id)
+                eventually {
+                    graph.nodes.values.all {
+                        it.core.state.value.members == setOf("a", "b", "c", "d") &&
+                            it.port.value.queue.displayedItems
+                                .singleOrNull()
+                                ?.id == "left"
+                    }
+                }
+            }
+        }
+
+    @Test
+    fun splitConflictSurvivesPlaybackAndOutputChanges() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val first = graph.node("a", playback().copy(playing = true))
+                val second = graph.node("b", playback(emptyList()))
+                val third = graph.node("c", playback(emptyList()))
+                graph.link(first.id, second.id, initiator = first.id)
+                eventually { second.core.isFollowing }
+                graph.link(third.id, second.id, initiator = third.id)
+                eventually { first.core.state.value.members == setOf("a", "b", "c") }
+                graph.autoConnect = false
+                graph.hold = { it.from == first.id && it.to == third.id && it.message.type == DcSyncMessageType.STATE }
+                graph.drop(first.id, second.id, intentional = false)
+                graph.drop(first.id, third.id, intentional = false)
+                eventually {
+                    first.core.state.value.members == setOf(first.id) &&
+                        second.core.state.value.members == setOf(second.id, third.id)
+                }
+                first.core.intercept(
+                    DcPlaybackCommand(DcPlaybackAction.REPLACE_QUEUE, songs = listOf(song("left-change")), index = 0),
+                )
+                second.core.intercept(
+                    DcPlaybackCommand(DcPlaybackAction.REPLACE_QUEUE, songs = listOf(song("right-change")), index = 0),
+                )
+                eventually {
+                    first.port.value.queue.displayedItems
+                        .singleOrNull()
+                        ?.id == "left-change" &&
+                        second.port.value.queue.displayedItems
+                            .singleOrNull()
+                            ?.id == "right-change"
+                }
+                graph.hold = null
+                graph.link(first.id, second.id)
+                graph.link(first.id, third.id)
+                eventually { graph.nodes.values.all { it.core.state.value.error == DcSyncError.SPLIT_CONFLICT } }
+
+                first.core.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE))
+                assertTrue(second.core.setAudioOutput(third.id, true))
+                eventually { !first.port.value.playing && third.id in second.core.state.value.audioOutputIds }
+
+                assertTrue(graph.nodes.values.all { it.core.state.value.error == DcSyncError.SPLIT_CONFLICT })
+            }
+        }
+
+    @Test
+    fun coordinatorChangeDropsThePreviousClockMappingBeforeApplyingItsAnchor() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val first = graph.node("a", playback().copy(playing = true, positionMs = 10_000L), clockOffsetMs = 900_000L)
+                val successor = graph.node("b", playback(emptyList()))
+                val follower = graph.node("c", playback(emptyList()), clockOffsetMs = 500_000L)
+                graph.link(first.id, successor.id, initiator = first.id)
+                eventually { successor.core.isFollowing }
+                graph.link(follower.id, successor.id, initiator = follower.id)
+                eventually {
+                    follower.core.isFollowing && follower.core.state.value.coordinatorId == first.id &&
+                        graph.packets.any {
+                            it.from == first.id && it.to == follower.id && it.message.type == DcSyncMessageType.PONG
+                        }
+                }
+                settle()
+                graph.autoConnect = false
+                graph.hold = {
+                    (it.from == first.id && it.to == follower.id && it.message.type == DcSyncMessageType.STATE) ||
+                        (it.from == successor.id && it.to == follower.id && it.message.type == DcSyncMessageType.PONG)
+                }
+
+                graph.drop(first.id, successor.id, intentional = false)
+                graph.drop(first.id, follower.id, intentional = false)
+                eventually {
+                    follower.core.state.value.coordinatorId == successor.id &&
+                        follower.core.state.value.members == setOf(successor.id, follower.id) &&
+                        follower.port.committed
+                            .lastOrNull()
+                            ?.epoch == follower.core.state.value.epoch
+                }
+                eventually {
+                    val epoch = successor.core.state.value.epoch
+                    follower.port.committed
+                        .lastOrNull { it.epoch == epoch }
+                        ?.anchorTimeMs ==
+                        successor.port.committed
+                            .lastOrNull { it.epoch == epoch }
+                            ?.anchorTimeMs
+                }
+
+                assertEquals(10_000L, follower.port.value.positionMs)
+                assertTrue(follower.port.value.playing)
+            }
+        }
+
+    @Test
+    fun automaticReconnectAttemptsStopAtTheConfiguredDeadline() =
+        runBlocking {
+            PlaybackGraph(this, reconnectWindowMs = 25L, reconnectIntervalMs = 5L).use { graph ->
+                val first = graph.node("a", playback().copy(playing = true))
+                val second = graph.node("b", playback(emptyList()))
+                graph.link(first.id, second.id, initiator = first.id)
+                eventually { second.core.isFollowing }
+                graph.autoConnect = false
+                graph.drop(first.id, second.id, intentional = false)
+                eventually {
+                    second.id in first.core.state.value.reconnectingMembers &&
+                        first.id in second.core.state.value.reconnectingMembers
+                }
+                graph.nowMs += 30L
+                eventually {
+                    first.core.state.value.reconnectingMembers
+                        .isEmpty() &&
+                        second.core.state.value.reconnectingMembers
+                            .isEmpty()
+                }
+                val attempts = graph.connectionAttempts.size
+                delay(20L)
+                assertEquals(attempts, graph.connectionAttempts.size)
+            }
+        }
+
+    @Test
+    fun repeatedFailedMeshReconnectDoesNotExtendTheConfiguredDeadline() =
+        runBlocking {
+            PlaybackGraph(this, reconnectWindowMs = 25L, reconnectIntervalMs = 5L).use { graph ->
+                val coordinator = graph.node("a", playback().copy(playing = true))
+                val firstFollower = graph.node("b", playback(emptyList()))
+                val secondFollower = graph.node("c", playback(emptyList()))
+                graph.link(coordinator.id, firstFollower.id, initiator = coordinator.id)
+                eventually { firstFollower.core.isFollowing }
+                graph.link(secondFollower.id, firstFollower.id, initiator = secondFollower.id)
+                eventually { coordinator.core.state.value.members == setOf("a", "b", "c") }
+                graph.autoConnect = false
+                graph.drop(firstFollower.id, secondFollower.id, intentional = false)
+                eventually {
+                    secondFollower.id in firstFollower.core.state.value.reconnectingMembers &&
+                        firstFollower.id in secondFollower.core.state.value.reconnectingMembers
+                }
+
+                graph.nowMs += 20L
+                firstFollower.core.onPeerDisconnected(secondFollower.id, intentional = false)
+                secondFollower.core.onPeerDisconnected(firstFollower.id, intentional = false)
+                graph.nowMs += 10L
+
+                eventually {
+                    secondFollower.id !in firstFollower.core.state.value.reconnectingMembers &&
+                        firstFollower.id !in secondFollower.core.state.value.reconnectingMembers
+                }
+            }
+        }
+
+    @Test
+    fun handoffBundleAgeDoesNotChurnSnapshotsAndNoneRoleHintIsAccepted() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val coordinator = graph.node("a", playback())
+                val follower = graph.node("b", playback(emptyList()))
+                val room = PlaybackRoom(DcRoomRole.NONE)
+                room.resumeBundle = roomBundle(sessionAgeMs = 1_000L, roleHint = DcRoomRole.NONE)
+                coordinator.core.bindRoom(room)
+                graph.link(coordinator.id, follower.id, initiator = coordinator.id)
+                eventually { follower.core.isFollowing }
+                val snapshots = graph.packets.count { it.from == coordinator.id && it.message.type == DcSyncMessageType.STATE }
+
+                room.resumeBundle = room.resumeBundle?.copy(sessionAgeMs = 2_000L)
+                coordinator.core.bindRoom(room)
+                settle()
+
+                assertEquals(snapshots, graph.packets.count { it.from == coordinator.id && it.message.type == DcSyncMessageType.STATE })
             }
         }
 }
 
 private class PlaybackGraph(
     private val scope: CoroutineScope,
-) {
+    private val reconnectWindowMs: Long = 60_000L,
+    private val reconnectIntervalMs: Long = 5_000L,
+    private val pairingTimeoutMs: Long = DEVICE_CONNECT_PAIRING_TIMEOUT_MILLIS,
+) : AutoCloseable {
     val nodes = linkedMapOf<String, PlaybackNode>()
     val packets = mutableListOf<PlaybackPacket>()
     val held = mutableListOf<PlaybackPacket>()
     val connectionAttempts = mutableListOf<Pair<String, String>>()
+    val disconnectAttempts = mutableListOf<Pair<String, String>>()
     var hold: ((PlaybackPacket) -> Boolean)? = null
     var autoConnect = true
     var nowMs = 100_000L
@@ -1144,6 +2034,7 @@ private class PlaybackGraph(
     fun node(
         id: String,
         initial: DcLocalPlaybackState,
+        clockOffsetMs: Long = 0L,
     ): PlaybackNode {
         val port = TestPlaybackPort(initial)
         val core =
@@ -1164,7 +2055,11 @@ private class PlaybackGraph(
                     connectionAttempts += id to target
                     if (autoConnect) link(id, target)
                 },
-                monotonicClockMs = { nowMs },
+                disconnect = { target -> disconnectAttempts += id to target },
+                reconnectWindowMs = reconnectWindowMs,
+                reconnectIntervalMs = reconnectIntervalMs,
+                pairingTimeoutMs = pairingTimeoutMs,
+                monotonicClockMs = { nowMs + clockOffsetMs },
             )
         return PlaybackNode(id, core, port).also {
             nodes[id] = it
@@ -1213,7 +2108,7 @@ private class PlaybackGraph(
         to: String,
     ): PlaybackPacket = packets.last { it.from == from && it.to == to && it.message.type == DcSyncMessageType.STATE }
 
-    fun close() {
+    override fun close() {
         nodes.values.forEach { it.core.close() }
         nodes.values.forEach { node -> node.port.gates.forEach { it.release.complete(Unit) } }
     }
@@ -1231,6 +2126,24 @@ private data class PlaybackPacket(
     val message: DcSyncMessage,
 )
 
+private fun stateMessage(
+    snapshot: DcPlaybackSnapshot,
+    coordinatorId: String,
+    type: DcSyncMessageType = DcSyncMessageType.STATE,
+    peerId: String? = null,
+): DcSyncMessage =
+    DcSyncMessage(
+        type = type,
+        sessionId = snapshot.sessionId,
+        coordinatorId = coordinatorId,
+        peerId = peerId,
+        snapshot = snapshot,
+        epoch = snapshot.epoch,
+        members = snapshot.members,
+        audioOutputIds = snapshot.audioOutputIds,
+        queueStateId = snapshot.queueStateId,
+    )
+
 private class TestPlaybackPort(
     var value: DcLocalPlaybackState,
 ) : DeviceConnectPlaybackPort {
@@ -1239,8 +2152,7 @@ private class TestPlaybackPort(
     val gates = mutableListOf<PlaybackLoadGate>()
     var onApplied: (Boolean) -> Unit = {}
     var discardedLoads = 0
-    var pauseFailure: Exception? = null
-    var speedFailure: Exception? = null
+    var audioOutputEnabled = true
     private var pendingGate: PlaybackLoadGate? = null
 
     fun blockNextApply(): PlaybackLoadGate =
@@ -1280,7 +2192,6 @@ private class TestPlaybackPort(
     }
 
     override suspend fun setPlaying(playing: Boolean) {
-        if (!playing) pauseFailure?.let { throw it }
         value = value.copy(playing = playing)
     }
 
@@ -1290,8 +2201,11 @@ private class TestPlaybackPort(
     }
 
     override suspend fun setSpeed(speed: Float) {
-        speedFailure?.let { throw it }
         value = value.copy(speed = speed)
+    }
+
+    override suspend fun setAudioOutputEnabled(enabled: Boolean) {
+        audioOutputEnabled = enabled
     }
 }
 
@@ -1304,15 +2218,69 @@ private class PlaybackRoom(
     override var role: DcRoomRole,
     override val preferredSpeed: Float = 1f,
 ) : DeviceConnectRoomBridge {
-    override val busy: Boolean get() = role != DcRoomRole.NONE
+    override val busy: Boolean
+        get() = role != DcRoomRole.NONE || connectionState in setOf(DcRoomConnectionState.CONNECTING, DcRoomConnectionState.RECONNECTING)
+    override var connectionState = DcRoomConnectionState.DISCONNECTED
+    override val roomCode: String? get() = pendingRoomCode ?: resumeBundle?.roomCode
+    override var settings = DcRoomSettings()
     var allowed = true
     var refuseFollowing = false
+    var resumeBundle: DcRoomResumeBundle? = null
+    var pendingRoomCode: String? = null
     val suggestions = mutableListOf<SongItem>()
     val published = mutableListOf<Pair<Boolean, Long?>>()
+    val createdRooms = mutableListOf<Pair<String, String>>()
+    val joinedRooms = mutableListOf<Triple<String, String, String>>()
+    var leaveCount = 0
+    var detachCount = 0
 
     override fun setParticipationAllowed(allowed: Boolean): Boolean {
         if (!allowed && (busy || refuseFollowing)) return false
         this.allowed = allowed
+        return true
+    }
+
+    override fun createRoom(
+        username: String,
+        serverUrl: String,
+    ): Boolean {
+        createdRooms += username to serverUrl
+        connectionState = DcRoomConnectionState.CONNECTING
+        return true
+    }
+
+    override fun joinRoom(
+        roomCode: String,
+        username: String,
+        serverUrl: String,
+    ): Boolean {
+        joinedRooms += Triple(roomCode, username, serverUrl)
+        pendingRoomCode = roomCode
+        connectionState = DcRoomConnectionState.CONNECTING
+        return true
+    }
+
+    override suspend fun leaveRoom(): Boolean {
+        leaveCount++
+        role = DcRoomRole.NONE
+        connectionState = DcRoomConnectionState.DISCONNECTED
+        resumeBundle = null
+        pendingRoomCode = null
+        return true
+    }
+
+    override suspend fun detachForHandoff(): Boolean {
+        if (resumeBundle == null) return false
+        detachCount++
+        role = DcRoomRole.NONE
+        connectionState = DcRoomConnectionState.DISCONNECTED
+        resumeBundle = null
+        pendingRoomCode = null
+        return true
+    }
+
+    override fun applySettings(settings: DcRoomSettings): Boolean {
+        this.settings = settings
         return true
     }
 
@@ -1326,7 +2294,22 @@ private class PlaybackRoom(
     ) {
         published += trackChanged to seekPositionMs
     }
+
+    override fun exportResumeBundle(): DcRoomResumeBundle? = resumeBundle
 }
+
+private fun roomBundle(
+    sessionAgeMs: Long,
+    roleHint: DcRoomRole,
+): DcRoomResumeBundle =
+    DcRoomResumeBundle(
+        sessionToken = "token",
+        roomCode = "room",
+        username = "name",
+        serverUrl = "wss://example.test",
+        sessionAgeMs = sessionAgeMs,
+        roleHint = roleHint,
+    )
 
 private fun song(id: String): SongItem = SongItem(id, "Title $id", null, emptyList(), null, duration = 300)
 

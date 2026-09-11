@@ -321,6 +321,70 @@ class LargeQueuePlaybackTest {
         }
 
     @Test
+    fun audioOutputGateMutesRendererWithoutChangingPlaybackIntentOrUserVolume() =
+        runBlocking {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val audioFile = context.cacheDir.resolve("android-audio-output-gate.wav")
+            val song = song(0)
+            val rendererVolumes = mutableListOf<Float>()
+            val listener =
+                object : Player.Listener {
+                    override fun onVolumeChanged(volume: Float) {
+                        rendererVolumes += volume
+                    }
+                }
+            var player: ExoPlaybackPlayer? = null
+            audioFile.writeBytes(silentWav())
+
+            try {
+                val prepared =
+                    withContext(Dispatchers.Main) {
+                        ExoPlaybackPlayer(context)
+                            .also {
+                                player = it
+                                it.addPlayerListener(listener)
+                            }.prepareAndPlay(
+                                song = song,
+                                resource =
+                                    PlaybackResource(
+                                        song.id,
+                                        audioFile.toURI().toString(),
+                                        emptyMap(),
+                                        null,
+                                        null,
+                                    ),
+                                resumePlayback = true,
+                            )
+                    }
+                assertTrue(prepared)
+
+                withContext(Dispatchers.Main) {
+                    val activePlayer = requireNotNull(player)
+                    activePlayer.setVolume(35)
+                    assertEquals(0.35f, rendererVolumes.last(), 0f)
+
+                    activePlayer.setAudioOutputEnabled(false)
+                    assertTrue(activePlayer.wantsPlayback)
+                    assertEquals(0.35f, activePlayer.volume.value, 0f)
+                    assertEquals(0f, rendererVolumes.last(), 0f)
+
+                    activePlayer.setVolume(72)
+                    assertTrue(activePlayer.wantsPlayback)
+                    assertEquals(0.72f, activePlayer.volume.value, 0f)
+                    assertEquals(0f, rendererVolumes.last(), 0f)
+
+                    activePlayer.setAudioOutputEnabled(true)
+                    assertTrue(activePlayer.wantsPlayback)
+                    assertEquals(0.72f, activePlayer.volume.value, 0f)
+                    assertEquals(0.72f, rendererVolumes.last(), 0f)
+                }
+            } finally {
+                withContext(Dispatchers.Main) { player?.release() }
+                audioFile.delete()
+            }
+        }
+
+    @Test
     fun playbackBenchmarkUsesMedia3() =
         runBlocking {
             val context = InstrumentationRegistry.getInstrumentation().targetContext

@@ -3,6 +3,7 @@ package com.metrolist.shared.listentogether
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.Serializable
 
 enum class PlaybackReadiness {
     IDLE,
@@ -92,8 +93,10 @@ data class ListenTogetherLogEntry(
     val message: String,
 )
 
+@Serializable
 enum class ListenTogetherConnectionState { DISCONNECTED, CONNECTING, CONNECTED, RECONNECTING, ERROR }
 
+@Serializable
 enum class ListenTogetherRoomRole { HOST, GUEST, NONE }
 
 data class ListenTogetherServer(

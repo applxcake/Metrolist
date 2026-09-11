@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalResources
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
+import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.ui.listentogether.ListenTogetherBlockedUsersScreen as SharedListenTogetherBlockedUsersScreen
 import com.metrolist.shared.ui.listentogether.ListenTogetherLogsScreen as SharedListenTogetherLogsScreen
@@ -24,8 +25,10 @@ fun ListenTogetherScreen(
     onNavigateToSettings: () -> Unit,
 ) {
     val context = LocalContext.current
+    val deviceConnect = AndroidDeviceConnect.manager.playbackSync
     SharedListenTogetherScreen(
         manager = LocalListenTogetherManager.current,
+        deviceConnect = deviceConnect,
         onNavigateBack = onNavigateBack,
         onNavigateToSettings = onNavigateToSettings,
         onCopyText = context::copyToClipboard,
@@ -43,8 +46,10 @@ fun ListenTogetherSettingsScreen(
     onNavigateToBlockedUsers: () -> Unit,
     onNavigateToLogs: () -> Unit,
 ) {
+    val deviceConnect = AndroidDeviceConnect.manager.playbackSync
     SharedListenTogetherSettingsScreen(
         manager = LocalListenTogetherManager.current,
+        deviceConnect = deviceConnect,
         onNavigateBack = onNavigateBack,
         onNavigateToServer = onNavigateToServer,
         onNavigateToBlockedUsers = onNavigateToBlockedUsers,

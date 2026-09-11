@@ -154,6 +154,24 @@ class MusicPlayerRestoreTest {
         }
 
     @Test
+    fun audioOutputGateDoesNotOverwriteTheRequestedVolume() {
+        val player = MusicPlayer()
+        try {
+            player.setVolume(70)
+            player.setAudioOutputEnabled(false)
+            assertEquals(0.7f, player.volume.value)
+
+            player.setVolume(45)
+            assertEquals(0.45f, player.volume.value)
+
+            player.setAudioOutputEnabled(true)
+            assertEquals(0.45f, player.volume.value)
+        } finally {
+            player.release()
+        }
+    }
+
+    @Test
     fun queueTransitionRequestsResolutionWithoutOpeningAnEmptySource() =
         runBlocking {
             val player = MusicPlayer()

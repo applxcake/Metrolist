@@ -373,6 +373,7 @@ object PlayerState {
     private var deviceConnectDesiredPlaying = false
     private var deviceConnectBaseSpeed = Settings.shared.playbackSpeed
     private var deviceConnectReady = false
+    private var deviceConnectAudioOutputEnabled = true
     private var queueTitle: String? = null
     private var queueFinite = false
     private var deviceConnectCanControl by mutableStateOf(true)
@@ -427,6 +428,12 @@ object PlayerState {
             override suspend fun setSpeed(speed: Float) =
                 withContext(Dispatchers.Main) {
                     applyPlaybackSpeed(speed)
+                }
+
+            override suspend fun setAudioOutputEnabled(enabled: Boolean) =
+                withContext(Dispatchers.Main) {
+                    deviceConnectAudioOutputEnabled = enabled
+                    updateVideoAudioRouting()
                 }
 
             override suspend fun extendQueue(shouldCommit: () -> Boolean): DcLocalPlaybackState? {
@@ -999,14 +1006,11 @@ object PlayerState {
         AppState.copyToClipboard(sb.toString())
     }
 
-    private fun updateVideoAudioRouting() {
-        if (isVideoActive && videoPlayer.hasOwnAudio) {
-            player.setVolume(0)
-            videoPlayer.setVolume(volume)
-        } else {
-            videoPlayer.setVolume(volume)
-            player.setVolume((volume * 100).toInt())
-        }
+    private fun updateVideoAudioRouting(level: Float = volume) {
+        val videoOwnsAudio = isVideoActive && videoPlayer.hasOwnAudio
+        player.setAudioOutputEnabled(deviceConnectAudioOutputEnabled && !videoOwnsAudio)
+        player.setVolume((level * 100).toInt())
+        videoPlayer.setVolume(if (deviceConnectAudioOutputEnabled) level else 0f)
     }
 
     private suspend fun onTrackPlaybackStarted(
@@ -1361,7 +1365,7 @@ object PlayerState {
                 .onFailure { AppLogger.warning("PlayerState", "Failed to clear legacy queued scrobbles", it) }
         }
         // Apply initial volume to player
-        player.setVolume((volume * 100).toInt())
+        updateVideoAudioRouting()
         val playbackSpeed = Settings.shared.playbackSpeed.coerceIn(0.5f, 2f)
         player.setPlaybackSpeed(playbackSpeed)
         videoPlayer.setPlaybackSpeed(playbackSpeed)
@@ -2418,11 +2422,8 @@ object PlayerState {
         volumeState.value = volumeLevel
         if (castManager.state.value.isConnected) {
             scope.launch { castManager.setVolume(volumeLevel) }
-        } else if (isVideoActive && videoPlayer.hasOwnAudio) {
-            videoPlayer.setVolume(volumeLevel)
-            player.setVolume(0)
         } else {
-            player.setVolume((volumeLevel * 100).toInt())
+            updateVideoAudioRouting(volumeLevel)
         }
     }
 
@@ -2744,7 +2745,7 @@ object PlayerState {
         crossfadeOriginalSong = null
         crossfadeOriginalResource = null
         crossfadeOriginalPlaybackInstanceId = 0L
-        player.setVolume((volume * 100).toInt())
+        updateVideoAudioRouting()
     }
 
     private fun consumePendingEOF() {
@@ -3543,11 +3544,11 @@ object PlayerState {
                     // Fade out in last 60 seconds
                     if (fadeOut && sleepTimerTimeLeftMs in 1L..60_000L) {
                         val fadeFraction = sleepTimerTimeLeftMs.toFloat() / 60_000f
-                        player.setVolume((preSleepVolume * 100f * fadeFraction).toInt().coerceAtLeast(0))
+                        updateVideoAudioRouting(preSleepVolume * fadeFraction)
                     }
                 }
                 setPlaybackPlaying(false)
-                if (fadeOut) player.setVolume((preSleepVolume * 100f).toInt())
+                if (fadeOut) updateVideoAudioRouting(preSleepVolume)
                 clearSleepTimer()
             }
     }
@@ -3558,7 +3559,7 @@ object PlayerState {
         sleepTimerEnabled = false
         sleepTimerTimeLeftMs = 0L
         sleepTimerStopAfterCurrentSong = false
-        player.setVolume((volume * 100f).toInt())
+        updateVideoAudioRouting()
     }
 
     fun refreshHistory() {

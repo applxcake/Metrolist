@@ -1,7 +1,10 @@
 package com.metrolist.shared.listentogether
 
 import com.metrolist.listentogether.codec.MessageCodec
+import com.metrolist.shared.deviceconnect.DcRoomResumeBundle
+import com.metrolist.shared.deviceconnect.DcRoomRole
 import com.metrolist.shared.listentogether.network.ErrorPayload
+import com.metrolist.shared.listentogether.network.JoinRejectedPayload
 import com.metrolist.shared.listentogether.network.MessageTypes
 import com.metrolist.shared.listentogether.network.PlaybackActionPayload
 import com.metrolist.shared.listentogether.network.PlaybackActions
@@ -10,6 +13,7 @@ import com.metrolist.shared.listentogether.network.RoomCreatedPayload
 import com.metrolist.shared.listentogether.network.RoomState
 import com.metrolist.shared.listentogether.network.ServerCapabilities
 import com.metrolist.shared.listentogether.network.TrackInfo
+import com.metrolist.shared.listentogether.network.UserInfo
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
@@ -22,18 +26,24 @@ import io.ktor.http.URLProtocol
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.routing.routing
+import io.ktor.server.websocket.DefaultWebSocketServerSession
 import io.ktor.server.websocket.webSocket
 import io.ktor.websocket.Frame
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -71,14 +81,17 @@ class ListenTogetherManagerLifecycleTest {
                 sessionPersistenceEnabled = false,
             )
         try {
+            manager.setUsername("kept")
             assertTrue(manager.setPlaybackParticipationAllowed(false))
-            manager.createRoom("listener")
-            manager.joinRoom("ROOM123", "listener")
+            assertFalse(manager.createRoom("ignored-create"))
+            assertFalse(manager.joinRoom("ROOM123", "ignored-join"))
+            assertEquals("kept", manager.username.value)
             manager.connect()
             assertFalse(manager.hasActiveOrPendingRoom)
             assertTrue(manager.connectionState.value == ListenTogetherConnectionState.DISCONNECTED)
             assertTrue(manager.setPlaybackParticipationAllowed(true))
-            manager.createRoom("listener")
+            assertTrue(manager.createRoom("listener"))
+            assertEquals("listener", manager.username.value)
             assertTrue(manager.hasActiveOrPendingRoom)
             assertFalse(manager.setPlaybackParticipationAllowed(false))
         } finally {
@@ -439,6 +452,558 @@ class ListenTogetherManagerLifecycleTest {
                 Settings.shared.listenTogetherUsername = previousUsername
             }
         }
+
+    @Test
+    fun `room handoff waits for old socket and trusts the server guest role`() =
+        runBlocking {
+            val server = HandoffTestServer(reconnectAsHost = false)
+            val client = loopbackClient(server.port())
+            val callerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val oldManager = handoffManager(callerScope, client, sessionPersistenceEnabled = true)
+            val successor = handoffManager(callerScope, client, sessionPersistenceEnabled = false)
+            try {
+                oldManager.setServerUrl("wss://127.0.0.1:${server.port()}/ws")
+                oldManager.createRoom("Listener")
+                withTimeout(8_000L) { oldManager.isInRoom.first { it } }
+
+                val bundle = requireNotNull(oldManager.exportResumeBundle())
+                assertEquals("handoff-session", bundle.sessionToken)
+                assertEquals("ROOM123", bundle.roomCode)
+                assertEquals("Listener", bundle.username)
+                assertEquals(DcRoomRole.HOST, bundle.roleHint)
+                assertTrue(bundle.sessionAgeMs >= 0L)
+
+                val resumed = async { successor.resumeFromHandoff(bundle) }
+                withTimeout(5_000L) { server.reconnectRequests.first { it == 1 } }
+                withTimeout(5_000L) {
+                    successor.connectionState.first { it == ListenTogetherConnectionState.RECONNECTING }
+                }
+                assertFalse(resumed.isCompleted)
+                assertFalse(successor.isInRoom.value)
+
+                assertTrue(withTimeout(5_000L) { oldManager.detachForHandoff() })
+                assertFalse(oldManager.hasActiveOrPendingRoom)
+                assertEquals(null, oldManager.exportResumeBundle())
+                assertEquals(ListenTogetherConnectionState.DISCONNECTED, oldManager.connectionState.value)
+                assertEquals("", Settings.shared.listenTogetherDesktopSession)
+
+                assertTrue(withTimeout(8_000L) { resumed.await() })
+                assertTrue(successor.isInRoom.value)
+                assertEquals(ListenTogetherRoomRole.GUEST, successor.role.value)
+                assertTrue(successor.resumeFromHandoff(bundle))
+                assertEquals(2, server.reconnectRequests.value)
+                assertEquals(0, server.leaveRequests.get())
+            } finally {
+                oldManager.close()
+                successor.close()
+                client.close()
+                callerScope.cancel()
+                server.stop()
+            }
+        }
+
+    @Test
+    fun `unexpected handoff imports the bundle and trusts the server host role`() =
+        runBlocking {
+            val reconnectGate = CompletableDeferred<Unit>()
+            val server = HandoffTestServer(reconnectAsHost = true, reconnectGate = reconnectGate)
+            val client = loopbackClient(server.port())
+            val callerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val oldManager = handoffManager(callerScope, client, sessionPersistenceEnabled = false)
+            val successor = handoffManager(callerScope, client, sessionPersistenceEnabled = true)
+            try {
+                oldManager.setServerUrl("wss://127.0.0.1:${server.port()}/ws")
+                oldManager.createRoom("Listener")
+                withTimeout(8_000L) { oldManager.isInRoom.first { it } }
+                val bundle = requireNotNull(oldManager.exportResumeBundle()).copy(roleHint = DcRoomRole.GUEST)
+
+                oldManager.close()
+                withTimeout(5_000L) { server.sessionDisconnects.first { it >= 1 } }
+                val resumed = async { successor.resumeFromHandoff(bundle) }
+                withTimeout(5_000L) { server.reconnectRequests.first { it == 1 } }
+                val duplicateResume = async { successor.resumeFromHandoff(bundle) }
+
+                assertFalse(resumed.isCompleted)
+                assertFalse(duplicateResume.isCompleted)
+                assertEquals(1, server.reconnectRequests.value)
+                assertEquals("", Settings.shared.listenTogetherDesktopSession)
+                reconnectGate.complete(Unit)
+
+                assertTrue(withTimeout(5_000L) { resumed.await() })
+                assertTrue(withTimeout(5_000L) { duplicateResume.await() })
+                assertEquals(ListenTogetherRoomRole.HOST, successor.role.value)
+                assertTrue(Settings.shared.listenTogetherDesktopSession.isNotBlank())
+                assertEquals(0, server.leaveRequests.get())
+            } finally {
+                reconnectGate.complete(Unit)
+                oldManager.close()
+                successor.close()
+                client.close()
+                callerScope.cancel()
+                server.stop()
+            }
+        }
+
+    @Test
+    fun `restored disconnected session reconnects before handoff succeeds`() =
+        runBlocking {
+            val reconnectGate = CompletableDeferred<Unit>()
+            val server = HandoffTestServer(reconnectAsHost = true, reconnectGate = reconnectGate)
+            val client = loopbackClient(server.port())
+            val callerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val oldManager = handoffManager(callerScope, client, sessionPersistenceEnabled = true)
+            var successor: ListenTogetherManager? = null
+            try {
+                oldManager.setServerUrl("wss://127.0.0.1:${server.port()}/ws")
+                oldManager.createRoom("Listener")
+                withTimeout(8_000L) { oldManager.isInRoom.first { it } }
+                val bundle = requireNotNull(oldManager.exportResumeBundle())
+
+                oldManager.close()
+                withTimeout(5_000L) { server.sessionDisconnects.first { it >= 1 } }
+                val restoredManager = handoffManager(callerScope, client, sessionPersistenceEnabled = true)
+                successor = restoredManager
+
+                val resumed = async { restoredManager.resumeFromHandoff(bundle) }
+                withTimeout(5_000L) { server.reconnectRequests.first { it == 1 } }
+                assertFalse(resumed.isCompleted)
+                assertFalse(restoredManager.isInRoom.value)
+
+                reconnectGate.complete(Unit)
+                assertTrue(withTimeout(5_000L) { resumed.await() })
+                assertTrue(restoredManager.isInRoom.value)
+                assertEquals(ListenTogetherRoomRole.HOST, restoredManager.role.value)
+            } finally {
+                reconnectGate.complete(Unit)
+                oldManager.close()
+                successor?.close()
+                client.close()
+                callerScope.cancel()
+                server.stop()
+            }
+        }
+
+    @Test
+    fun `room handoff returns false after fifteen reconnect retries`() =
+        runBlocking {
+            val server = HandoffTestServer(alwaysPending = true)
+            val port = server.port()
+            val client = loopbackClient(port)
+            val callerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val manager =
+                handoffManager(
+                    callerScope,
+                    client,
+                    sessionPersistenceEnabled = true,
+                    reconnectDelayMillis = 10L,
+                    handoffResponseTimeoutMs = 250L,
+                )
+            val bundle =
+                DcRoomResumeBundle(
+                    sessionToken = "handoff-session",
+                    roomCode = "ROOM123",
+                    username = "Listener",
+                    serverUrl = "wss://127.0.0.1:$port/ws",
+                    sessionAgeMs = 1L,
+                    roleHint = DcRoomRole.HOST,
+                )
+            try {
+                val finalRetry =
+                    async {
+                        manager.events.first { it is ListenTogetherEvent.Reconnecting && it.attempt == 15 }
+                    }
+                assertFalse(withTimeout(10_000L) { manager.resumeFromHandoff(bundle) })
+                withTimeout(1_000L) { finalRetry.await() }
+                assertTrue(server.reconnectRequests.value in 1..16)
+                assertFalse(manager.hasActiveOrPendingRoom)
+                assertFalse(manager.isInRoom.value)
+                assertEquals("", Settings.shared.listenTogetherDesktopSession)
+            } finally {
+                manager.close()
+                client.close()
+                callerScope.cancel()
+                server.stop()
+            }
+        }
+
+    @Test
+    fun `restored session clears persisted state after fifteen server rejections`() =
+        runBlocking {
+            val server = HandoffTestServer()
+            val client = loopbackClient(server.port())
+            val callerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val oldManager = handoffManager(callerScope, client, sessionPersistenceEnabled = true)
+            var restoredManager: ListenTogetherManager? = null
+            try {
+                oldManager.setServerUrl("wss://127.0.0.1:${server.port()}/ws")
+                oldManager.createRoom("Listener")
+                withTimeout(8_000L) { oldManager.isInRoom.first { it } }
+                withTimeout(1_000L) {
+                    while (Settings.shared.listenTogetherDesktopSession.isBlank()) delay(10L)
+                }
+
+                val restored =
+                    handoffManager(
+                        callerScope,
+                        client,
+                        sessionPersistenceEnabled = true,
+                        reconnectDelayMillis = 10L,
+                    )
+                restoredManager = restored
+                withTimeout(10_000L) { server.reconnectRequests.first { it >= 15 } }
+                withTimeout(5_000L) {
+                    while (restored.hasActiveOrPendingRoom) delay(10L)
+                }
+
+                assertTrue(oldManager.isInRoom.value)
+                assertFalse(restored.isInRoom.value)
+                assertEquals(ListenTogetherConnectionState.ERROR, restored.connectionState.value)
+                assertEquals("", Settings.shared.listenTogetherDesktopSession)
+            } finally {
+                oldManager.close()
+                restoredManager?.close()
+                client.close()
+                callerScope.cancel()
+                server.stop()
+            }
+        }
+
+    @Test
+    fun `restored session keeps persisted state after transport retry exhaustion`() =
+        runBlocking {
+            val server = HandoffTestServer()
+            val client = loopbackClient(server.port())
+            val callerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val oldManager = handoffManager(callerScope, client, sessionPersistenceEnabled = true)
+            var restoredManager: ListenTogetherManager? = null
+            try {
+                oldManager.setServerUrl("wss://127.0.0.1:${server.port()}/ws")
+                oldManager.createRoom("Listener")
+                withTimeout(8_000L) { oldManager.isInRoom.first { it } }
+                val persistedSession = Settings.shared.listenTogetherDesktopSession
+                oldManager.close()
+                server.stop()
+
+                val restored =
+                    handoffManager(
+                        callerScope,
+                        client,
+                        sessionPersistenceEnabled = true,
+                        reconnectDelayMillis = 10L,
+                    )
+                restoredManager = restored
+                val finalRetry =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        restored.events.first {
+                            it is ListenTogetherEvent.Reconnecting && it.attempt == 15
+                        }
+                    }
+                withTimeout(10_000L) { finalRetry.await() }
+                withTimeout(5_000L) {
+                    while (restored.connectionState.value != ListenTogetherConnectionState.ERROR) delay(10L)
+                }
+
+                assertTrue(restored.hasPersistedSession)
+                assertEquals(persistedSession, Settings.shared.listenTogetherDesktopSession)
+            } finally {
+                oldManager.close()
+                restoredManager?.close()
+                client.close()
+                callerScope.cancel()
+                runCatching { server.stop() }
+            }
+        }
+
+    @Test
+    fun `leaving resets reconnect attempts before creating another room`() =
+        runBlocking {
+            val client = HttpClient(MockEngine { error("Offline") })
+            val callerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val manager =
+                handoffManager(
+                    callerScope,
+                    client,
+                    sessionPersistenceEnabled = false,
+                    reconnectDelayMillis = 60_000L,
+                )
+            try {
+                val firstRetry =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        manager.events.first { it is ListenTogetherEvent.Reconnecting }
+                            as ListenTogetherEvent.Reconnecting
+                    }
+                manager.createRoom("Listener")
+                assertEquals(1, withTimeout(5_000L) { firstRetry.await() }.attempt)
+
+                manager.leaveRoomAndWait()
+
+                val newRoomRetry =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        manager.events.first { it is ListenTogetherEvent.Reconnecting }
+                            as ListenTogetherEvent.Reconnecting
+                    }
+                manager.createRoom("Listener")
+                assertEquals(1, withTimeout(5_000L) { newRoomRetry.await() }.attempt)
+            } finally {
+                manager.close()
+                client.close()
+                callerScope.cancel()
+            }
+        }
+
+    @Test
+    fun `room request remains busy until the server responds`() =
+        runBlocking {
+            val codec = MessageCodec()
+            val requests = AtomicInteger(0)
+            val firstRequest = CompletableDeferred<Unit>()
+            val rejectRequest = CompletableDeferred<Unit>()
+            val server =
+                embeddedServer(ServerCIO, host = "127.0.0.1", port = 0, watchPaths = emptyList()) {
+                    install(ServerWebSockets)
+                    routing {
+                        webSocket("/ws") {
+                            for (frame in incoming) {
+                                if (frame !is Frame.Binary) continue
+                                val (type, _) = codec.decode(frame.data)
+                                when (type) {
+                                    MessageTypes.CLIENT_CAPABILITIES -> {
+                                        send(
+                                            Frame.Binary(
+                                                true,
+                                                codec.encode(
+                                                    MessageTypes.SERVER_CAPABILITIES,
+                                                    ServerCapabilities(true, false, "test"),
+                                                ),
+                                            ),
+                                        )
+                                    }
+
+                                    MessageTypes.JOIN_ROOM -> {
+                                        if (requests.incrementAndGet() == 1) {
+                                            firstRequest.complete(Unit)
+                                            rejectRequest.await()
+                                            send(
+                                                Frame.Binary(
+                                                    true,
+                                                    codec.encode(MessageTypes.JOIN_REJECTED, JoinRejectedPayload("rejected")),
+                                                ),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }.start(wait = false)
+            val port =
+                server.engine
+                    .resolvedConnectors()
+                    .single()
+                    .port
+            val client = loopbackClient(port)
+            val callerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val manager =
+                handoffManager(
+                    callerScope,
+                    client,
+                    sessionPersistenceEnabled = false,
+                    roomRequestTimeoutMs = 1_000L,
+                )
+            try {
+                manager.setServerUrl("wss://127.0.0.1:$port/ws")
+                manager.joinRoom("ROOM1234", "Listener")
+                withTimeout(5_000L) { firstRequest.await() }
+                assertTrue(manager.hasPendingRoomRequest)
+                assertEquals("ROOM1234", manager.pendingRoomCode)
+
+                manager.joinRoom("OTHER567", "Other")
+                delay(250L)
+                assertEquals(1, requests.get())
+                assertEquals("ROOM1234", manager.pendingRoomCode)
+
+                rejectRequest.complete(Unit)
+                withTimeout(5_000L) {
+                    while (manager.hasPendingRoomRequest) delay(10L)
+                }
+                assertFalse(manager.hasActiveOrPendingRoom)
+
+                manager.joinRoom("OTHER567", "Other")
+                withTimeout(5_000L) {
+                    while (requests.get() != 2) delay(10L)
+                }
+                withTimeout(5_000L) {
+                    while (manager.hasPendingRoomRequest) delay(10L)
+                }
+                assertEquals(ListenTogetherConnectionState.ERROR, manager.connectionState.value)
+
+                manager.leaveRoomAndWait()
+                assertFalse(manager.hasActiveOrPendingRoom)
+            } finally {
+                manager.close()
+                client.close()
+                callerScope.cancel()
+                server.stop(0L, 1_000L)
+            }
+        }
+
+    private fun loopbackClient(port: Int): HttpClient =
+        HttpClient(CIO) { install(WebSockets) }.also { client ->
+            // Only the injected test client uses cleartext loopback; production URL policy stays intact.
+            client.requestPipeline.intercept(HttpRequestPipeline.Before) {
+                check(context.url.host == "127.0.0.1" && context.url.port == port)
+                context.url.protocol = URLProtocol.WS
+            }
+        }
+
+    private fun handoffManager(
+        callerScope: CoroutineScope,
+        client: HttpClient,
+        sessionPersistenceEnabled: Boolean,
+        reconnectDelayMillis: Long = 1_000L,
+        roomRequestTimeoutMs: Long = 5 * 60_000L,
+        handoffResponseTimeoutMs: Long = 15_000L,
+    ) = ListenTogetherManager(
+        callerScope = callerScope,
+        httpClient = client,
+        playback = FakePlayback(),
+        resolver = ListenTogetherTrackResolver { null },
+        monotonicClockMs = { System.nanoTime() / 1_000_000L },
+        wallClockMs = System::currentTimeMillis,
+        timestampFormatter = { it.toString() },
+        sessionPersistenceEnabled = sessionPersistenceEnabled,
+        reconnectDelayMillis = { reconnectDelayMillis },
+        roomRequestTimeoutMs = roomRequestTimeoutMs,
+        handoffResponseTimeoutMs = handoffResponseTimeoutMs,
+    )
+
+    private class HandoffTestServer(
+        private val reconnectAsHost: Boolean = false,
+        private val reconnectGate: CompletableDeferred<Unit>? = null,
+        private val alwaysPending: Boolean = false,
+    ) {
+        private val activeSession = AtomicBoolean(false)
+        private val resumableSession = AtomicBoolean(false)
+        val reconnectRequests = MutableStateFlow(0)
+        val sessionDisconnects = MutableStateFlow(0)
+        val leaveRequests = AtomicInteger(0)
+        private val server =
+            embeddedServer(ServerCIO, host = "127.0.0.1", port = 0, watchPaths = emptyList()) {
+                install(ServerWebSockets)
+                routing {
+                    webSocket("/ws") {
+                        handleSession(this)
+                    }
+                }
+            }.start(wait = false)
+
+        suspend fun port(): Int =
+            server.engine
+                .resolvedConnectors()
+                .single()
+                .port
+
+        fun stop() {
+            server.stop(0L, 1_000L)
+        }
+
+        private suspend fun handleSession(session: DefaultWebSocketServerSession) {
+            val codec = MessageCodec()
+            var ownsSession = false
+            try {
+                for (frame in session.incoming) {
+                    if (frame !is Frame.Binary) continue
+                    val type = codec.decode(frame.data).first
+                    when (type) {
+                        MessageTypes.CLIENT_CAPABILITIES -> {
+                            session.sendProtocol(
+                                codec,
+                                MessageTypes.SERVER_CAPABILITIES,
+                                ServerCapabilities(
+                                    supportsProtobuf = true,
+                                    supportsCompression = false,
+                                    serverVersion = "test",
+                                ),
+                            )
+                        }
+
+                        MessageTypes.CREATE_ROOM -> {
+                            check(activeSession.compareAndSet(false, true))
+                            resumableSession.set(false)
+                            ownsSession = true
+                            session.sendProtocol(
+                                codec,
+                                MessageTypes.ROOM_CREATED,
+                                RoomCreatedPayload("ROOM123", "room-user", "handoff-session"),
+                            )
+                        }
+
+                        MessageTypes.RECONNECT -> {
+                            reconnectRequests.value += 1
+                            if (alwaysPending) continue
+                            val accepted =
+                                resumableSession.compareAndSet(true, false) &&
+                                    activeSession.compareAndSet(false, true)
+                            if (!accepted) {
+                                session.sendProtocol(
+                                    codec,
+                                    MessageTypes.ERROR,
+                                    ErrorPayload("session_not_found", "Session is still active"),
+                                )
+                            } else {
+                                ownsSession = true
+                                reconnectGate?.await()
+                                session.sendProtocol(
+                                    codec,
+                                    MessageTypes.RECONNECTED,
+                                    ReconnectedPayload("ROOM123", "room-user", roomState(), reconnectAsHost),
+                                )
+                            }
+                        }
+
+                        MessageTypes.LEAVE_ROOM -> {
+                            leaveRequests.incrementAndGet()
+                        }
+                    }
+                }
+            } finally {
+                if (ownsSession) {
+                    activeSession.set(false)
+                    resumableSession.set(true)
+                    sessionDisconnects.value += 1
+                }
+            }
+        }
+
+        private fun roomState(): RoomState {
+            val hostId = if (reconnectAsHost) "room-user" else "server-host"
+            val users =
+                if (reconnectAsHost) {
+                    listOf(UserInfo("room-user", "Listener", true))
+                } else {
+                    listOf(
+                        UserInfo("server-host", "Server host", true),
+                        UserInfo("room-user", "Listener", false),
+                    )
+                }
+            return RoomState(
+                roomCode = "ROOM123",
+                hostId = hostId,
+                users = users,
+                isPlaying = false,
+                position = 0L,
+                lastUpdate = 1L,
+            )
+        }
+
+        private suspend fun DefaultWebSocketServerSession.sendProtocol(
+            codec: MessageCodec,
+            type: String,
+            payload: Any,
+        ) {
+            send(Frame.Binary(true, codec.encode(type, payload)))
+        }
+    }
 
     private class FakePlayback : ListenTogetherPlayback {
         override val connected = MutableStateFlow(false)

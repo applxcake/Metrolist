@@ -187,6 +187,11 @@ internal fun cancelSecondaryPlayback(
     releasePlayer()
 }
 
+internal fun effectivePlaybackVolume(
+    userVolume: Float,
+    audioOutputEnabled: Boolean,
+): Float = if (audioOutputEnabled) userVolume else 0f
+
 /** Media3 audio backend for Android. */
 @OptIn(ExperimentalSabrApi::class)
 class ExoPlaybackPlayer(
@@ -208,6 +213,7 @@ class ExoPlaybackPlayer(
     private val eventLogger = EventLogger(MUSIC_VIDEO_TAG)
     private val forwardedPlayerListeners = linkedSetOf<Player.Listener>()
     private var preferredAudioDevice: AudioDeviceInfo? = null
+    private var audioOutputEnabled = true
 
     private fun createPlayer(
         bufferForPlaybackMs: Int = 2_000,
@@ -514,6 +520,11 @@ class ExoPlaybackPlayer(
 
     override fun setSleepTimerGain(gain: Float) {
         sleepTimerGain = gain.coerceIn(0f, 1f)
+        applyPlaybackGains()
+    }
+
+    override fun setAudioOutputEnabled(enabled: Boolean) {
+        audioOutputEnabled = enabled
         applyPlaybackGains()
     }
 
@@ -1035,8 +1046,8 @@ class ExoPlaybackPlayer(
     }
 
     private fun applyPlaybackGains() {
-        exo.volume = playbackOutputGain(_volume.value, sleepTimerGain, transitionGain)
-        nextPlayer?.volume = playbackOutputGain(_volume.value, sleepTimerGain, nextTransitionGain)
+        exo.volume = playbackOutputGain(effectivePlaybackVolume(_volume.value, audioOutputEnabled), sleepTimerGain, transitionGain)
+        nextPlayer?.volume = playbackOutputGain(effectivePlaybackVolume(_volume.value, audioOutputEnabled), sleepTimerGain, nextTransitionGain)
     }
 
     override fun startNextPlayback(): Boolean {
@@ -1531,7 +1542,7 @@ class ExoPlaybackPlayer(
                     )
                     applyVideoSurface(candidate, surface)
                     previousPlayer.volume = 0f
-                    candidate.volume = playbackOutputGain(_volume.value, sleepTimerGain, transitionGain)
+                    candidate.volume = playbackOutputGain(effectivePlaybackVolume(_volume.value, audioOutputEnabled), sleepTimerGain, transitionGain)
                     transferPlaybackAudioFocus(
                         retirePrimary = {
                             previousPlayer.playWhenReady = false

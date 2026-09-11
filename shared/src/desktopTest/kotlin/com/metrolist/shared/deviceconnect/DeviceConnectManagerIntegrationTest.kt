@@ -51,12 +51,36 @@ class DeviceConnectManagerIntegrationTest {
                     val link = connect(left, right)
                     left.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
                     val request = right.awaitPairingRequest(LEFT_ID, requiresApproval = true)
+                    val advertisedSnapshot =
+                        DcPlaybackSnapshot(
+                            sessionId = "existing-group",
+                            revision = 1L,
+                            queueRevision = 1L,
+                            trackRevision = 1L,
+                            playback = initial,
+                            anchorTimeMs = 1L,
+                            epoch = 1L,
+                            members = setOf(RIGHT_ID),
+                            audioOutputIds = setOf(RIGHT_ID),
+                            queueStateId = "existing-queue",
+                        )
                     // The direct coordinator socket is still awaiting normal authorization.
                     left.playbackSync.onPeerConnected("introducer")
                     left.playbackSync.onConnectRequested("introducer")
                     left.playbackSync.onMessage(
                         "introducer",
-                        DcSyncMessage(DcSyncMessageType.HELLO, sessionId = "existing-group", coordinatorId = RIGHT_ID),
+                        DcSyncMessage(
+                            DcSyncMessageType.HELLO,
+                            sessionId = "existing-group",
+                            coordinatorId = RIGHT_ID,
+                            snapshot = advertisedSnapshot,
+                            candidate = initial,
+                            candidatePlaying = initial.playing,
+                            members = setOf(RIGHT_ID),
+                            audioOutputIds = setOf(RIGHT_ID),
+                            queueStateId = "existing-queue",
+                            epoch = 1L,
+                        ),
                     )
                     left.playbackSync.reportError(DcSyncError.STALE_QUEUE)
                     withTimeout(TEST_TIMEOUT_MS) { left.playbackSync.state.first { it.error == DcSyncError.STALE_QUEUE } }
@@ -157,7 +181,7 @@ class DeviceConnectManagerIntegrationTest {
         }
 
     @Test
-    fun cancelledSocketSendEndsMembershipAndExplicitSavedPairReconnectWorks() =
+    fun cancelledSocketSendKeepsPlaybackAndSavedPairAutomaticallyRejoins() =
         runBlocking<Unit> {
             val song = SongItem("song", "Song", null, emptyList(), null, duration = 300)
             val initial =
@@ -200,19 +224,21 @@ class DeviceConnectManagerIntegrationTest {
                 assertTrue(currentCoroutineContext().isActive)
                 link.awaitClosed()
                 withTimeout(TEST_TIMEOUT_MS) {
-                    right.playbackSync.state.first { it.sessionId == null }
-                    rightPort.state.first { !it.playing }
+                    right.playbackSync.state.first {
+                        it.sessionId != null && it.coordinatorId == RIGHT_ID && it.members == setOf(RIGHT_ID)
+                    }
                 }
                 left.awaitState { !it.isConnectedTo(RIGHT_ID) }
-                assertFalse(rightPort.state.value.playing)
+                assertTrue(rightPort.state.value.playing)
                 assertTrue(right.playbackSync.canControl)
                 assertTrue(
                     right.state.value.pairedDevices
                         .any { it.deviceId == LEFT_ID },
                 )
-                assertFalse(right.playbackSync.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY)))
-                rightPort.setPlaying(true)
-                assertTrue(rightPort.state.value.playing)
+                assertTrue(right.playbackSync.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE)))
+                withTimeout(TEST_TIMEOUT_MS) { rightPort.state.first { !it.playing } }
+                assertTrue(right.playbackSync.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY)))
+                withTimeout(TEST_TIMEOUT_MS) { rightPort.state.first { it.playing } }
 
                 // Reuse both manager instances and their saved grant after the failed socket.
                 connect(left, right)
@@ -222,8 +248,9 @@ class DeviceConnectManagerIntegrationTest {
                     right.state.value.pairingRequests
                         .isEmpty(),
                 )
-                right.connectToDiscovered(LEFT_ID)
-                withTimeout(TEST_TIMEOUT_MS) { right.playbackSync.state.first { it.sessionId != null } }
+                withTimeout(TEST_TIMEOUT_MS) {
+                    right.playbackSync.state.first { it.members == setOf(LEFT_ID, RIGHT_ID) }
+                }
                 withTimeout(TEST_TIMEOUT_MS) { rightPort.state.first { it.queue == initial.queue } }
                 assertTrue(right.playbackSync.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE)))
                 withTimeout(TEST_TIMEOUT_MS) {
@@ -279,7 +306,7 @@ class DeviceConnectManagerIntegrationTest {
         }
 
     @Test
-    fun coordinatorSocketLossImmediatelyRestoresLocalControlsWithoutAutomaticRejoin() =
+    fun coordinatorSocketLossKeepsPlaybackAndOneSidedQueueChangeWinsAutomaticRejoin() =
         runBlocking {
             val song = SongItem("song", "Song", null, emptyList(), null, duration = 300)
             val initial =
@@ -291,9 +318,10 @@ class DeviceConnectManagerIntegrationTest {
                 )
             val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)
             val right = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO)
+            val leftPort = MemoryPlaybackPort(initial)
             val rightPort = MemoryPlaybackPort(DcLocalPlaybackState())
             try {
-                left.playbackSync.attach(MemoryPlaybackPort(initial))
+                left.playbackSync.attach(leftPort)
                 right.playbackSync.attach(rightPort)
                 val link = connect(left, right)
                 val leftRequest = left.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
@@ -307,35 +335,40 @@ class DeviceConnectManagerIntegrationTest {
 
                 link.left.close()
                 withTimeout(TEST_TIMEOUT_MS) {
-                    right.playbackSync.state.first { it.sessionId == null }
-                    rightPort.state.first { !it.playing }
+                    right.playbackSync.state.first {
+                        it.sessionId != null && it.coordinatorId == RIGHT_ID && it.members == setOf(RIGHT_ID)
+                    }
                 }
                 left.awaitState { !it.isConnectedTo(RIGHT_ID) }
-                assertFalse(rightPort.state.value.playing)
+                assertTrue(rightPort.state.value.playing)
                 assertTrue(right.playbackSync.canControl)
                 assertTrue(
                     right.state.value.pairedDevices
                         .any { it.deviceId == LEFT_ID },
                 )
                 val localSong = song.copy(id = "local-choice")
-                val localQueue = MusicQueueSnapshot(listOf(localSong), listOf(localSong), 0)
-                assertFalse(
+                val localQueue = MusicQueueSnapshot(listOf(localSong), listOf(localSong), 0, originalIndices = listOf(0))
+                assertTrue(
                     right.playbackSync.intercept(DcPlaybackCommand(DcPlaybackAction.REPLACE_QUEUE, songs = listOf(localSong), index = 0)),
                 )
-                rightPort.state.value = initial.copy(queue = localQueue)
-                assertFalse(right.playbackSync.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE)))
-                rightPort.setPlaying(false)
-                assertFalse(right.playbackSync.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY)))
-                rightPort.setPlaying(true)
+                withTimeout(TEST_TIMEOUT_MS) { rightPort.state.first { it.queue == localQueue } }
+                assertTrue(right.playbackSync.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE)))
+                withTimeout(TEST_TIMEOUT_MS) { rightPort.state.first { !it.playing } }
+                assertTrue(right.playbackSync.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY)))
+                withTimeout(TEST_TIMEOUT_MS) { rightPort.state.first { it.playing } }
 
-                // A late authorized socket is paired transport, not a new playback join request.
+                // The paired transport automatically reconciles from the recorded common queue state.
                 connect(left, right)
                 left.awaitConnectedAndPaired(RIGHT_ID)
                 right.awaitConnectedAndPaired(LEFT_ID)
-                delay(1_050L)
-                assertFalse(right.playbackSync.isActive)
+                withTimeout(TEST_TIMEOUT_MS) {
+                    right.playbackSync.state.first { it.members == setOf(LEFT_ID, RIGHT_ID) }
+                    leftPort.state.first { it.queue == localQueue }
+                }
+                assertTrue(right.playbackSync.isActive)
                 assertTrue(right.playbackSync.canControl)
                 assertEquals(localQueue, rightPort.state.value.queue)
+                assertEquals(localQueue, leftPort.state.value.queue)
                 assertTrue(rightPort.state.value.playing)
             } finally {
                 release(left, right)
@@ -389,7 +422,7 @@ class DeviceConnectManagerIntegrationTest {
         }
 
     @Test
-    fun legacyPeerNeverReceivesPlaybackFrames() =
+    fun versionOnePeerStaysPairedButNeverReceivesVersionTwoPlaybackFrames() =
         runBlocking {
             val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)
             val right =
@@ -397,7 +430,7 @@ class DeviceConnectManagerIntegrationTest {
                     settings = Settings(MapSettings()),
                     identityProvider = ::anonymousIdentity,
                     localInfoProvider = { RIGHT_INFO },
-                    advertisedPlaybackVersion = 0,
+                    advertisedPlaybackVersion = 1,
                 )
             try {
                 val link = connect(left, right)
@@ -726,6 +759,131 @@ class DeviceConnectManagerIntegrationTest {
                 assertEquals(leftRequest.sas, rightRequest.sas)
             } finally {
                 release(restoredLeft, restoredRight)
+            }
+        }
+
+    @Test
+    fun forgettingCoordinatorRemovesItFromWholeGroupBeforeRevokingGrant() =
+        runBlocking {
+            val identity = anonymousIdentity()
+            val rightBacking = ObservingPairSettings()
+            val leftSettings = Settings(MapSettings())
+            val rightSettings = Settings(rightBacking)
+            val thirdSettings = Settings(MapSettings())
+
+            fun savePair(
+                settings: Settings,
+                peer: DeviceInfoPayload,
+                marker: Int,
+            ) {
+                DevicePairStore(settings).save(
+                    peer.deviceId,
+                    peer.deviceName,
+                    peer.model,
+                    identity,
+                    ByteArray(DEVICE_CONNECT_PAIR_SECRET_BYTES) { marker.toByte() },
+                )
+            }
+
+            savePair(leftSettings, RIGHT_INFO, 1)
+            savePair(rightSettings, LEFT_INFO, 1)
+            savePair(leftSettings, THIRD_INFO, 2)
+            savePair(thirdSettings, LEFT_INFO, 2)
+            savePair(rightSettings, THIRD_INFO, 3)
+            savePair(thirdSettings, RIGHT_INFO, 3)
+
+            val song = SongItem("song", "Song", null, emptyList(), null, duration = 300)
+            val initial =
+                DcLocalPlaybackState(
+                    queue = MusicQueueSnapshot(listOf(song), listOf(song), 0, originalIndices = listOf(0)),
+                    playing = true,
+                    durationMs = 300_000L,
+                    ready = true,
+                )
+            val left = manager(leftSettings, { identity }, LEFT_INFO)
+            val right = manager(rightSettings, { identity }, RIGHT_INFO)
+            val third = manager(thirdSettings, { identity }, THIRD_INFO)
+            val leftPort = MemoryPlaybackPort(initial)
+            val rightPort = MemoryPlaybackPort(DcLocalPlaybackState())
+            val thirdPort = MemoryPlaybackPort(DcLocalPlaybackState())
+            try {
+                left.playbackSync.attach(leftPort)
+                right.playbackSync.attach(rightPort)
+                third.playbackSync.attach(thirdPort)
+                val leftRight = connect(left, right)
+                val leftThird =
+                    connect(
+                        left,
+                        third,
+                        link = MemoryLink(leftRemoteHost = "memory-third", rightRemoteHost = "memory-left"),
+                        expectedPeerId = THIRD_ID,
+                    )
+                val rightThird =
+                    connect(
+                        right,
+                        third,
+                        link = MemoryLink(leftRemoteHost = "memory-third", rightRemoteHost = "memory-right"),
+                        expectedPeerId = THIRD_ID,
+                    )
+                left.awaitConnectedAndPaired(RIGHT_ID)
+                right.awaitConnectedAndPaired(LEFT_ID)
+                left.awaitConnectedAndPaired(THIRD_ID)
+                third.awaitConnectedAndPaired(LEFT_ID)
+                right.awaitConnectedAndPaired(THIRD_ID)
+                third.awaitConnectedAndPaired(RIGHT_ID)
+
+                left.connectToDiscovered(RIGHT_ID)
+                withTimeout(TEST_TIMEOUT_MS) {
+                    right.playbackSync.state.first { it.members == setOf(LEFT_ID, RIGHT_ID) }
+                }
+                left.connectToDiscovered(THIRD_ID)
+                withTimeout(TEST_TIMEOUT_MS) {
+                    left.playbackSync.state.first { it.members == setOf(LEFT_ID, RIGHT_ID, THIRD_ID) }
+                    right.playbackSync.state.first { it.members == setOf(LEFT_ID, RIGHT_ID, THIRD_ID) }
+                    third.playbackSync.state.first { it.members == setOf(LEFT_ID, RIGHT_ID, THIRD_ID) }
+                }
+
+                val survivorFramesBeforeForget = leftThird.sentFrames.count { it.type == DcMessageTypes.PLAYBACK }
+                val removalPrecededRevocation = ConcurrentLinkedQueue<Boolean>()
+                rightBacking.onPairWrite = {
+                    removalPrecededRevocation +=
+                        LEFT_ID !in right.playbackSync.state.value.members &&
+                        leftThird.sentFrames.count { it.type == DcMessageTypes.PLAYBACK } > survivorFramesBeforeForget
+                }
+
+                right.forget(LEFT_ID)
+
+                leftRight.awaitClosed()
+                leftThird.awaitClosed()
+                withTimeout(TEST_TIMEOUT_MS) {
+                    right.playbackSync.state.first {
+                        it.members == setOf(RIGHT_ID, THIRD_ID) && it.coordinatorId == RIGHT_ID
+                    }
+                    third.playbackSync.state.first {
+                        it.members == setOf(RIGHT_ID, THIRD_ID) && it.sessionId == right.playbackSync.state.value.sessionId
+                    }
+                    left.playbackSync.state.first { it.sessionId == null }
+                }
+                assertTrue(removalPrecededRevocation.first())
+                assertFalse(rightThird.isClosed)
+                assertTrue(right.isConnectedTo(THIRD_ID))
+                assertTrue(third.isConnectedTo(RIGHT_ID))
+                assertFalse(right.isConnectedTo(LEFT_ID))
+                assertFalse(left.isConnectedTo(RIGHT_ID))
+                assertFalse(left.isConnectedTo(THIRD_ID))
+                assertTrue(rightPort.state.value.playing)
+                assertTrue(thirdPort.state.value.playing)
+                assertFalse(leftPort.state.value.playing)
+                assertTrue(
+                    right.state.value.pairedDevices
+                        .none { it.deviceId == LEFT_ID },
+                )
+                assertTrue(
+                    right.state.value.pairedDevices
+                        .any { it.deviceId == THIRD_ID },
+                )
+            } finally {
+                release(left, right, third)
             }
         }
 
@@ -1124,9 +1282,10 @@ private suspend fun connect(
     left: DeviceConnectManager,
     right: DeviceConnectManager,
     link: MemoryLink = MemoryLink(),
+    expectedPeerId: String = RIGHT_ID,
 ): MemoryLink =
     link.also {
-        left.attachChannelForTest(link.left, isIncoming = false, expectedPeerId = RIGHT_ID)
+        left.attachChannelForTest(link.left, isIncoming = false, expectedPeerId = expectedPeerId)
         right.attachChannelForTest(link.right, isIncoming = true)
     }
 
@@ -1177,6 +1336,8 @@ private fun signedIdentity(secret: String) =
 private class MemoryLink(
     private val gateRightPairProof: Boolean = false,
     private val gateLeftPairApprovalAfterSend: Boolean = false,
+    leftRemoteHost: String = "memory-right",
+    rightRemoteHost: String = "memory-left",
 ) {
     val sentFrames = ConcurrentLinkedQueue<DcWire>()
     val sentFrameSizes = ConcurrentLinkedQueue<Int>()
@@ -1187,12 +1348,13 @@ private class MemoryLink(
     private val rightPairProofRelease = CompletableDeferred<Unit>()
     private val leftPairApprovalBlocked = CompletableDeferred<Unit>()
     private val leftPairApprovalRelease = CompletableDeferred<Unit>()
+    val isClosed: Boolean get() = closed.isCompleted
 
     val left: DeviceChannel =
         Endpoint(
             leftInbox,
             rightInbox,
-            "memory-right",
+            leftRemoteHost,
             gatePairProof = false,
             gatePairApprovalAfterSend = gateLeftPairApprovalAfterSend,
         )
@@ -1200,7 +1362,7 @@ private class MemoryLink(
         Endpoint(
             rightInbox,
             leftInbox,
-            "memory-left",
+            rightRemoteHost,
             gatePairProof = gateRightPairProof,
             gatePairApprovalAfterSend = false,
         )
@@ -1300,6 +1462,8 @@ private class MemoryPlaybackPort(
     override suspend fun setSpeed(speed: Float) {
         state.value = state.value.copy(speed = speed)
     }
+
+    override suspend fun setAudioOutputEnabled(enabled: Boolean) = Unit
 }
 
 private class ProbeChannel : DeviceChannel {
@@ -1343,10 +1507,26 @@ private class FailingPairSettings(
     }
 }
 
+private class ObservingPairSettings(
+    private val delegate: KmpSettings = MapSettings(),
+) : KmpSettings by delegate {
+    @Volatile var onPairWrite: (() -> Unit)? = null
+
+    override fun putString(
+        key: String,
+        value: String,
+    ) {
+        if (key == PAIR_STORE_KEY) onPairWrite?.invoke()
+        delegate.putString(key, value)
+    }
+}
+
 private const val LEFT_ID = "left-device"
 private const val RIGHT_ID = "right-device"
+private const val THIRD_ID = "third-device"
 private const val PAIR_STORE_KEY = "deviceConnectPairedDevices"
 private const val TEST_TIMEOUT_MS = 5_000L
 private val SAS_PATTERN = Regex("\\d{6}")
 private val LEFT_INFO = DeviceInfoPayload(LEFT_ID, "Left", "Test")
 private val RIGHT_INFO = DeviceInfoPayload(RIGHT_ID, "Right", "Test")
+private val THIRD_INFO = DeviceInfoPayload(THIRD_ID, "Third", "Test")

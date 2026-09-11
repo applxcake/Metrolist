@@ -78,6 +78,9 @@ actual class MusicPlayer actual constructor() {
     private var nextPlaybackInstanceId = 0L
     private var currentVolume = 1f
 
+    @Volatile
+    private var audioOutputEnabled = true
+
     actual var videoFrameListener: ((Any) -> Unit)? = null
         @Suppress("UNCHECKED_CAST")
         set(value) {
@@ -514,6 +517,7 @@ actual class MusicPlayer actual constructor() {
                 if (recoveryPlaybackInstanceId == null) {
                     stoppedPlayback = currentPlaybackInstanceId.takeIf { it > 0L }?.let { it to old.getCurrentPosition() }
                 }
+                candidate.setAudioOutputEnabled(audioOutputEnabled)
                 audioPlayer = candidate
                 _currentPlaybackResource.value = preparedResource
                 val nextPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()
@@ -676,13 +680,24 @@ actual class MusicPlayer actual constructor() {
     }
 
     actual fun setVolume(level: Int) {
-        currentVolume = level / 100f
-        _volume.value = currentVolume
-        audioPlayer.setVolume(currentVolume)
+        synchronized(playerLock) {
+            currentVolume = level / 100f
+            _volume.value = currentVolume
+            audioPlayer.setVolume(currentVolume)
+        }
     }
 
     fun setTransitionVolume(level: Int) {
-        audioPlayer.setVolume(level.coerceIn(0, 100) / 100f)
+        synchronized(playerLock) { audioPlayer.setVolume(level.coerceIn(0, 100) / 100f) }
+    }
+
+    fun setAudioOutputEnabled(enabled: Boolean) {
+        synchronized(playerLock) {
+            if (audioOutputEnabled == enabled) return
+            audioOutputEnabled = enabled
+            audioPlayer.setAudioOutputEnabled(enabled)
+            nextPlayer?.setAudioOutputEnabled(enabled)
+        }
     }
 
     actual fun playbackSpeed(): Float = _playbackSpeed.value
@@ -845,6 +860,8 @@ actual class MusicPlayer actual constructor() {
                 previousPlayer = nextPlayer
                 previousReporter = nextPlaybackReporter
                 previousPlaybackInstanceId = nextPlaybackInstanceId
+
+                preloadPlayer.setAudioOutputEnabled(audioOutputEnabled)
                 nextPlayer = preloadPlayer
                 nextVideoId = resource.videoId
                 nextPlaybackResource = resource
@@ -967,6 +984,8 @@ actual class MusicPlayer actual constructor() {
             stoppedPlayback = currentPlaybackInstanceId.takeIf { it > 0L }?.let { it to audioPlayer.getCurrentPosition() }
             previousPlayer = audioPlayer
             previousReporter = playbackReporter
+
+            next.setAudioOutputEnabled(audioOutputEnabled)
             audioPlayer = next
             playbackReporter = promotedReporter
             promotedPlayer = next
@@ -984,6 +1003,7 @@ actual class MusicPlayer actual constructor() {
             recoveryReportingFloor = null
             nextPlaybackInstanceId = 0L
             reportedNextPlayerFailure = false
+            next.setVolume(currentVolume)
         }
         previousPlayer?.closeAsync()
         isCrossfading = false
@@ -993,7 +1013,6 @@ actual class MusicPlayer actual constructor() {
                 retirePlaybackReporter(reporter)
             }
         }
-        promotedPlayer?.setVolume(currentVolume)
         beforeResume()
         if (resumePromotedPlayer) promotedPlayer?.resume()
         return true
@@ -1317,7 +1336,10 @@ actual class MusicPlayer actual constructor() {
                     }
                 }
             },
-        ).also { it.setPlaybackSpeed(_playbackSpeed.value) }
+        ).also {
+            it.setPlaybackSpeed(_playbackSpeed.value)
+            it.setAudioOutputEnabled(audioOutputEnabled)
+        }
 
     private fun replacePrimaryPlayer(
         videoId: String,

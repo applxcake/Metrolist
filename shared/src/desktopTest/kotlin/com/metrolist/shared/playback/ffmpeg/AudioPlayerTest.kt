@@ -82,6 +82,34 @@ class AudioPlayerTest {
     }
 
     @Test
+    fun audioOutputGateMutesTheRendererWithoutChangingPlaybackIntentOrDesiredVolume() {
+        val file = Files.createTempFile("metrolist-audio-output-gate", ".wav")
+        val player = AudioPlayer()
+        try {
+            Files.write(file, silentWav(sampleRate = 8_000, samples = 40_000))
+            assumeAudioOutputAvailable()
+            player.setVolume(0.35f)
+            player.setAudioOutputEnabled(false)
+            assertTrue(player.prepareFile(file.toString(), startPaused = true))
+            player.play()
+
+            assertTrue(player.wantsPlayback)
+            assertEquals(0f, player.getVolume(), 0f)
+
+            player.setVolume(0.72f)
+            assertTrue(player.wantsPlayback)
+            assertEquals(0f, player.getVolume(), 0f)
+
+            player.setAudioOutputEnabled(true)
+            assertTrue(player.wantsPlayback)
+            assertEquals(0.72f, player.getVolume(), 0f)
+        } finally {
+            player.close()
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
     fun failedPreparationLeavesNoPreparedPlayerOrWorkers() {
         val player = AudioPlayer()
 

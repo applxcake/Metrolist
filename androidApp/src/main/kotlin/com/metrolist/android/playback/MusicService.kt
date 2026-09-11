@@ -719,6 +719,11 @@ class MusicService :
                     }
                 }
 
+            override suspend fun setAudioOutputEnabled(enabled: Boolean) =
+                withContext(Dispatchers.Main.immediate) {
+                    if (!playbackReleased) player.setAudioOutputEnabled(enabled)
+                }
+
             override suspend fun seekTo(positionMs: Long) =
                 withContext(Dispatchers.Main.immediate) {
                     if (!playbackReleased) player.seekTo(positionMs)
