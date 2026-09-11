@@ -214,4 +214,88 @@
     <string name="sleep_timer_start">Iniciar</string>
     <string name="sleep_timer_cancel">Cancelar temporizador</string>
     <string name="home_unavailable">Inició no disponible</string>
+    <string name="loudness_value">%1$s dB</string>
+    <string name="sleep_timer_fade_out">Desvanecer audio</string>
+    <string name="up_next">A continuació</string>
+    <string name="queue_loading">Cargando cola…</string>
+    <string name="calculating">Calculando…</string>
+    <plurals name="queue_track_count_duration">
+        <item quantity="one">%1$d Cancion · %2$s</item>
+        <item quantity="many">%1$d Canciones · %2$s</item>
+        <item quantity="other">%1$d Canciones · %2$s</item>
+    </plurals>
+    <string name="suggested_tracks">Sugerencias</string>
+    <string name="playback_notification_channel_name">Reproducción</string>
+    <string name="theme_mode">Tema</string>
+    <string name="lyrics_provided_by">Letras proporcionadas por: %1$s</string>
+    <string name="lyrics_written_by">Escrito por: %1$s</string>
+    <string name="lyrics_auto_scroll_btn">Auto-desplazamiento</string>
+    <string name="action_not_now">Ahora no</string>
+    <string name="youtube_session_expired_title">Es posible que hayas cerrado sesión</string>
+    <string name="youtube_session_expired_message">Inicia sesión para restablecer las funciones de tu cuenta de YouTube. Puedes continuar usando las canciones descargadas y el cache sin conexión.</string>
+    <string name="auto_load_more_desc">Automáticamente añade canciones similares a la radio y a las colas de reproducción cuando estén por terminar</string>
+    <string name="music_video_quality" tools:ignore="MissingTranslation">Calidad del video musical</string>
+    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolución predeterminada para los videos musicales</string>
+    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Inteligente</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automático(Recomendado)</string>
+    <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolución del video</string>
+    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Cambia la resolución para este video musical</string>
+    <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Resolución actual</string>
+    <string name="music_video_cache" tools:ignore="MissingTranslation">Cache de videos musicales</string>
+    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Eliminar el cache de videos musicales</string>
+    <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">Eliminar coincidencias de resolución de canción a video almacenadas en caché</string>
+    <string name="clear_all_downloads_dialog">Estas seguro de que quieres eliminar todos los archivos de audio descargados?</string>
+    <string name="song_cache_location">Ubicación de caché de canciones</string>
+    <string name="song_cache_location_internal">Almacenamiento interno de la app</string>
+    <string name="song_cache_location_internal_desc">Oculto en el almacenamiento de la app</string>
+    <string name="song_cache_location_shared_media">Carpeta de archivos multimedia compartidos</string>
+    <string name="song_cache_location_shared_media_desc">Visible en Android/media para administradores de archivos y escáneres de medios</string>
+    <string name="song_cache_directory">Directorio de caché de canciones</string>
+    <string name="storage_in_total">%1$s en total</string>
+    <string name="downloads">Descargas</string>
+    <string name="youtube_playlists">Listas de reproducción de YouTube</string>
+    <string name="podcasts">Podcasts</string>
+    <string name="download_location">Ubicación de las descargas</string>
+    <string name="animated_cover_cache">Caché de carátulas animadas</string>
+    <string name="max_animated_cover_cache_size">Tamaño máximo de caché de carátulas animadas</string>
+    <string name="clear_animated_cover_cache">Borrar caché de las carátulas animadas</string>
+    <string name="animated_cover_resolution">Calidad de las carátulas animadas</string>
+    <string name="animated_cover_resolution_low">Baja (360p)</string>
+    <string name="animated_cover_resolution_medium">Medio (720p)</string>
+    <string name="animated_cover_resolution_high">Alto (1080p)</string>
+    <string name="animated_cover_resolution_original">Original</string>
+    <string name="enable_animated_covers">Activar carátulas animadas</string>
+    <string name="enable_animated_covers_desc">Mostrar arte animado del álbum por Apple Music cuando este disponible. Usa mucha memoria y datos móviles.</string>
+    <string name="queue_youtube_history_when_offline">Poner en cola el historial de YouTube cuando no haya conexión</string>
+    <string name="queue_youtube_history_when_offline_desc">Si se activa, las canciones que cumplan los requisitos para la sincronización del historial se volverán a intentar una vez que recuperes la conexión. Pausar el historial de reproducción y su duración aún se aplican.</string>
+    <string name="settings_clear_search_history_description">Elimina el historial de búsqueda de este dispositivo y de YouTube.</string>
+    <string name="settings_clear_search_history_confirm_message">Esto elimina todo el historial de búsqueda. Esta acción no se puede deshacer.</string>
+    <string name="settings_show_secret">Enseñar secreto</string>
+    <string name="settings_hide_secret">Esconder secreto</string>
+    <string name="block_screenshots">Bloquear capturas de pantalla</string>
+    <string name="block_screenshots_desc">Bloquea capturas de pantalla y grabaciones de pantalla. El contenido de la App tambien se oculta en la pantalla de recientes y otras pantallas insegura.</string>
+    <string name="hidden_playlists">Elementos ocultos de la biblioteca</string>
+    <string name="hidden_playlists_desc">Restaurar elementos ocultos de tu biblioteca</string>
+    <string name="hidden_playlists_count">Oculto: %1$d</string>
+    <string name="hidden_playlists_empty">No hay elementos ocultos en la biblioteca</string>
+    <string name="hidden_playlists_empty_desc">Elementos ocultos de la biblioteca aparecerán aquí.</string>
+    <string name="hide_from_library">Ocultar de la biblioteca</string>
+    <string name="hide_explicit_desc">Ocultar canciones explícitas al navegar, buscar y reproducir.</string>
+    <string name="explicit_only">Mostrar solo canciones explícitas</string>
+    <string name="explicit_only_desc">Ocultar canciones que no estan marcadas como explícitas.</string>
+    <string name="backup_create_failed">No se ha podido crear la copia de seguridad</string>
+    <string name="credits_lead_developer">Desarrollador principal</string>
+    <string name="credits_android_lead">Desarrollador principal de Android</string>
+    <string name="credits_desktop_lead">Desarrollador principal de escritorio</string>
+    <string name="credits_creator">Creador de Metrolist</string>
+    <string name="credits_android_developer">Desarrollador de Android</string>
+    <string name="credits_desktop_developer">Desarrollador de escritorio</string>
+    <string name="credits_macos_developer">Desarrollador de macOS</string>
+    <string name="credits_windows_developer">Desarrollador de Windows</string>
+    <string name="credits_lyrics_ui_services">Letras, UI y servicios</string>
+    <string name="credits_android_designer">Diseñador de Android</string>
+    <string name="credits_wearos_designer">Diseñador de WearOS</string>
+    <string name="sponsor_android_development">Sponsor Android development</string>
+    <string name="open_website">Abrir sitio web</string>
+    <string name="open_github_profile">Abrir perfil de GitHub</string>
 </resources>
