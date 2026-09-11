@@ -253,4 +253,10 @@ class SongCachePolicyTest {
         assertTrue(upcomingPreCacheTracks(queue, currentIndex = 0, limit = 0).isEmpty())
         assertTrue(upcomingPreCacheTracks(queue, currentIndex = 0, limit = -1).isEmpty())
     }
+
+    @Test
+    fun queueAutoLoadLimitMatchesPreCacheLimit() {
+        assertEquals(2, QUEUE_AUTO_LOAD_LIMIT)
+        assertEquals(2, QUEUE_PRE_CACHE_LIMIT)
+    }
 }

@@ -108,7 +108,7 @@ class AudioCacheManager(
         song: SongItem,
         resource: PlaybackResource? = null,
     ) = withContext(Dispatchers.IO) {
-        if (!Settings.shared.songCacheEnabled || Settings.shared.maxSongCacheSize == 0) return@withContext
+        if (!Settings.shared.autoLoadMore || Settings.shared.maxSongCacheSize == 0) return@withContext
         if (resource?.url?.startsWith("file:") == true || resource?.profileId == "cached-audio") return@withContext
         val mvId = resource?.musicVideoId
         val targetSong =
@@ -146,7 +146,7 @@ class AudioCacheManager(
         song: SongItem,
         resource: PlaybackResource? = null,
     ) {
-        if (!Settings.shared.songCacheEnabled || Settings.shared.maxSongCacheSize == 0) return
+        if (!Settings.shared.autoLoadMore || Settings.shared.maxSongCacheSize == 0) return
         scope.launch(Dispatchers.IO) {
             cacheSong(song, resource)
         }
@@ -322,9 +322,15 @@ class AudioCacheManager(
         val tempFile = File(tempDir, "$safeId.tmp")
 
         try {
-            val mimeType =
-                downloadWithRanges(resource, tempFile, control, onProgress)
-                    ?: downloadSingleStream(resource, tempFile, control, onProgress)
+            val rangeMimeType =
+                if (kind == KIND_DOWNLOAD || resource.useRangeChunks) {
+                    runCatching { downloadWithRanges(resource, tempFile, control, onProgress) }
+                        .onFailure { Timber.tag(TAG).w(it, "range download failed, falling back to single stream") }
+                        .getOrNull()
+                } else {
+                    null
+                }
+            val mimeType = rangeMimeType ?: downloadSingleStream(resource, tempFile, control, onProgress)
 
             if (tempFile.length() < MIN_AUDIO_BYTES) {
                 tempFile.delete()
@@ -459,7 +465,9 @@ class AudioCacheManager(
                         if (control?.isCancelled == true) error("Download cancelled")
                         val read = input.read(buffer)
                         if (read == -1) break
-                        check(downloadedBytes + read <= (contentLength ?: MAX_AUDIO_BYTES)) {
+                        val maxAllowedBytes =
+                            (contentLength ?: totalBytes)?.let { it + 512 * 1024L }?.coerceAtMost(MAX_AUDIO_BYTES) ?: MAX_AUDIO_BYTES
+                        check(downloadedBytes + read <= maxAllowedBytes) {
                             "Audio download exceeded the expected size"
                         }
                         check(tempFile.parentFile?.usableSpace ?: 0L > read + MIN_FREE_SPACE_BYTES) {

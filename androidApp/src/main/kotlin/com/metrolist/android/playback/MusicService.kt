@@ -118,7 +118,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 internal const val NEXT_TRACK_PRELOAD_DELAY_MS = 5_000L
 private const val NEXT_TRACK_PRELOAD_SETTLE_DELAY_MS = 500L
-internal const val QUEUE_AUTO_LOAD_LIMIT = 6
+internal const val QUEUE_AUTO_LOAD_LIMIT = 2
 internal const val QUEUE_PRE_CACHE_LIMIT = 2
 private const val AUTOMATIC_CACHE_THRESHOLD_MS = 10_000L
 private const val PLAYBACK_PERSISTENCE_INTERVAL_MS = 30_000L
@@ -625,7 +625,7 @@ class MusicService :
             player.onEOFPlaybackInstance.collect { completedPlaybackInstanceId ->
                 val song = player.currentSong.value
                 val resource = player.currentPlaybackResource.value
-                if (song != null && resource != null && Settings.shared.songCacheEnabled && Settings.shared.maxSongCacheSize != 0) {
+                if (song != null && resource != null && Settings.shared.autoLoadMore && Settings.shared.maxSongCacheSize != 0) {
                     audioCacheManager.cacheInBackground(song, resource)
                 }
                 advanceQueueAfterCurrent(completedPlaybackInstanceId)
@@ -723,7 +723,7 @@ class MusicService :
                     resource != null &&
                     song != null &&
                     requestId !in cachedQueueRequestIds &&
-                    Settings.shared.songCacheEnabled &&
+                    Settings.shared.autoLoadMore &&
                     Settings.shared.maxSongCacheSize != 0
                 ) {
                     cachedQueueRequestIds += requestId
@@ -1593,7 +1593,7 @@ class MusicService :
         currentIndex: Int,
         sessionId: Long,
     ) {
-        if (!Settings.shared.songCacheEnabled || Settings.shared.maxSongCacheSize == 0) return
+        if (!Settings.shared.autoLoadMore || Settings.shared.maxSongCacheSize == 0) return
         val songsToCache = upcomingPreCacheTracks(queue, currentIndex, QUEUE_PRE_CACHE_LIMIT)
         if (songsToCache.isEmpty()) return
         queuePreCacheJob?.cancel()
@@ -1674,7 +1674,7 @@ class MusicService :
             savePlaybackState()
 
             // Pre-cache the next promoted tracks (up to 2)
-            if (Settings.shared.songCacheEnabled && Settings.shared.maxSongCacheSize != 0) {
+            if (Settings.shared.autoLoadMore && Settings.shared.maxSongCacheSize != 0) {
                 val songsToCache = updates.values.take(QUEUE_PRE_CACHE_LIMIT)
                 queuePreCacheJob?.cancel()
                 queuePreCacheJob =
@@ -1816,7 +1816,7 @@ class MusicService :
         isFiniteQueue = false
         savePlaybackState()
 
-        if (toQueue.isNotEmpty() && Settings.shared.songCacheEnabled && Settings.shared.maxSongCacheSize != 0) {
+        if (toQueue.isNotEmpty() && Settings.shared.autoLoadMore && Settings.shared.maxSongCacheSize != 0) {
             val songsToCache = toQueue.take(QUEUE_PRE_CACHE_LIMIT)
             queuePreCacheJob?.cancel()
             queuePreCacheJob =
