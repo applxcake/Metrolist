@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources>
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources>
     <string name="home">Domov</string>
     <string name="songs">Piesne</string>
     <string name="artists">Umelci</string>
@@ -15,7 +12,7 @@
         <item quantity="other">%1$d vybrané</item>
     </plurals>
     <string name="history">História</string>
-    <string name="mood_and_genres">Nálada a žánre</string>
+    <string name="mood_and_genres">Nálady a žánre</string>
     <string name="account">Účet</string>
     <string name="quick_picks">Rýchle výbery</string>
     <string name="forgotten_favorites">Zabudnuté obľúbené</string>
@@ -25,14 +22,14 @@
     <string name="yesterday">Včera</string>
     <string name="this_week">Tento týždeň</string>
     <string name="last_week">Minulý týždeň</string>
-    <string name="search">Hľadať</string>
+    <string name="search">Vyhľadať</string>
     <string name="filter_library">Knižnica</string>
     <string name="filter_downloaded">Stiahnuté</string>
     <string name="filter_all">Všetko</string>
     <string name="filter_videos">Videá</string>
     <string name="filter_community_playlists">Zdieľané playlisty</string>
     <string name="filter_featured_playlists">Odporúčané playlisty</string>
-    <string name="other_versions">Ďalšie verzie</string>
+    <string name="other_versions">Iné verzie</string>
     <string name="liked_songs">Obľúbené skladby</string>
     <string name="downloaded_songs">Stiahnuté skladby</string>
     <string name="retry">Skúsiť znova</string>
@@ -187,4 +184,18 @@
     <string name="remove_from_playlist">Odstrániť z playlistu</string>
     <string name="radio">Rádio</string>
     <string name="imported_playlist">Importovaný zoznam skladieb</string>
+    <string name="podcasts_for_you">Podcasty pre teba</string>
+    <string name="made_for_you">Vytvorené pre teba</string>
+    <string name="jump_back_in">Vráť sa k počúvaniu</string>
+    <string name="your_youtube_library">Tvoja YouTube Music knižnica</string>
+    <string name="pause">Pauza</string>
+    <string name="new_releases">Nove vydania</string>
+    <string name="most_viewed_videos">Najsledovanejšie Hudobné videa</string>
+    <string name="search_library">Hľadaj v tvojej knižnici</string>
+    <string name="try_again">Skus znova</string>
+    <string name="mix">Mix</string>
+    <string name="offline_mode">Režim Offline</string>
+    <string name="similar_artists">Podobný interpret</string>
+    <string name="home_footer_greeting">Ahoj! od tímu metrolist :3</string>
+    <string name="recap">Naskočiť späť</string>
 </resources>
