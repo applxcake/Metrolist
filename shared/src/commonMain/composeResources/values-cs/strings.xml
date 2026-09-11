@@ -296,7 +296,7 @@
     <string name="appearance_app_icon_description">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Alternativní ikony od Kayé (@thy_k na Discordu)</string>
     <string name="theme_palette_style">Styl palety</string>
-    <string name="app_icon_original">Originál</string>
+    <string name="app_icon_original">Originální</string>
     <string name="app_font_choose">Vybrat soubor písma</string>
     <string name="app_font_picker_desc">Vybrat TTF nebo OTF soubor. Metrolist ho zkopíruje do soukromého úložiště aplikace.</string>
     <string name="app_font_invalid">Nedařilo se použít toto písmo. Vyber platný TTf nebo OTF soubor menší než 20 MB.</string>
@@ -536,4 +536,38 @@
     <string name="material_you_description">Použít vygenerované barevné schéma Material</string>
     <string name="song_artwork_colors">Barvy z obalu skladby</string>
     <string name="song_artwork_colors_description">Přepíše barvy aplikace podle obalu aktuální skladby, pokud je k dispozici</string>
+    <string name="theme_palette_tonal_spot">Tónový akcent</string>
+    <string name="theme_palette_vibrant">Živý</string>
+    <string name="theme_palette_rainbow">Duhový</string>
+    <string name="theme_palette_fruit_salad">Ovocný salát</string>
+    <string name="theme_palette_monochrome">Monochromatický</string>
+    <string name="theme_palette_neutral">Neutrální</string>
+    <string name="app_icon_arctic_haze">Arktická mlha</string>
+    <string name="app_icon_lavender_leap">Levandulový skok</string>
+    <string name="app_icon_metromallow">Metromallow</string>
+    <string name="app_icon_pride_special">Pride speciál</string>
+    <string name="app_icon_static">Statický</string>
+    <string name="app_icon_zenith_black">Zenitová černá</string>
+    <string name="app_icon_zenith_white">Zenitová bílá</string>
+    <string name="app_font_applied">Používá se %1$s</string>
+    <string name="app_font_checking">Kontrola nainstalovaného písma…</string>
+    <string name="appearance_player_style_description">Přehrávač, obal skladby, pozadí, posuvník, barvy tlačítek</string>
+    <string name="player_artwork_description">Obaly ve vysokém rozlišení a animované obaly</string>
+    <string name="miniplayer_style_description">Typ a pozadí</string>
+    <string name="layout">Rozvržení</string>
+    <string name="progress_bar">Ukazatel průběhu</string>
+    <string name="artwork_sources">Zdroje obalů</string>
+    <string name="immersive_player">Imerzivní přehrávač</string>
+    <string name="immersive_player_description">Skrýt systémové lišty, když je přehrávač rozbalený</string>
+    <string name="song_gestures">Gesta skladby</string>
+    <string name="appearance_enable_swipe_to_change_track">Přepínat skladby přejetím po obalu</string>
+    <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">Přehrávat videa v mini přehrávači</string>
+    <string name="appearance_play_videos_in_mini_player_desc" tools:ignore="MissingTranslation">Zobrazit hudební videa, i když je mini přehrávač sbalený</string>
+    <string name="appearance_mini_player_swipe_sensitivity">Citlivost přejetí</string>
+    <string name="appearance_navigation_tabs">Navigační karty</string>
+    <string name="appearance_show_home_tab">Zobrazit kartu Domů</string>
+    <string name="appearance_show_search_tab">Zobrazit kartu Vyhledávat</string>
+    <string name="appearance_show_library_tab">Zobrazit kartu Knihovna</string>
+    <string name="mysterious_fourth_tab">Tajemná čvrtá karta</string>
+    <string name="mysterious_fourth_tab_description">Ostatní karty jsou skryté. Otevři menu účtu, přejdi do Nastavení a pozvi je zpět.</string>
 </resources>
