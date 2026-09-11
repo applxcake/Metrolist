@@ -340,4 +340,16 @@
     <string name="settings_updates_title">Actualizaciones</string>
     <string name="settings_updates_available_description">Hay una nueva actualización de Metrolist</string>
     <string name="settings_about_title">Acerca de Metrolist</string>
+    <string name="settings_search_placeholder">Buscar en la configuración</string>
+    <string name="settings_search_results">Resultados de búsqueda</string>
+    <string name="settings_search_no_results">No se encontraron configuraciones</string>
+    <string name="settings_search_no_results_desc">No se encontraron coincidencias para %1$s</string>
+    <string name="search_no_results">No se encontraron resultados</string>
+    <string name="back">Atrás</string>
+    <string name="appearance_style">Estilo</string>
+    <string name="appearance_app_icon">Ícono de aplicación</string>
+    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_credit">Íconos alternativos por Kayé (@thy_k en Discord)</string>
+    <string name="material_you">Material You</string>
+    <string name="material_you_description">Utilice la paleta de colores dinámica Material You</string>
 </resources>
