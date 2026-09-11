@@ -2216,10 +2216,10 @@
     <string name="expand_sidebar">Kenar çubuğunu genişlet</string>
     <string name="imported_playlist">Çalma listesi içe aktarıldı</string>
     <string name="song_type">Şarkı</string>
-    <string name="see_all"></string>
+    <string name="see_all">Tümünü gör</string>
     <string name="app_name" translatable="false"></string>
     <string name="singles" translatable="false"></string>
-    <string name="search_library"></string>
+    <string name="search_library">Kütüphaneni ara</string>
     <string name="devtools_playback_benchmark_title" translatable="false"></string>
     <string name="devtools_playback_benchmark_description" translatable="false"></string>
     <string name="devtools_playback_benchmark_open" translatable="false"></string>
@@ -2260,7 +2260,7 @@
     <string name="devtools_playback_benchmark_assert_nonce" translatable="false"></string>
     <string name="devtools_playback_benchmark_assert_watchtime" translatable="false"></string>
     <string name="devtools_playback_benchmark_assert_final" translatable="false"></string>
-    <string name="lyrics_written_by"></string>
+    <string name="lyrics_written_by">%1$s tarafından yazıldı</string>
     <string name="discord_rpc_title" translatable="false"></string>
     <string name="brand_discord" translatable="false"></string>
     <string name="brand_telegram" translatable="false"></string>
@@ -2306,11 +2306,11 @@
     <string name="sentry_error_reporting" translatable="false"></string>
     <string name="sentry_error_reporting_desc" translatable="false"></string>
     <string name="android_auto_title" translatable="false"></string>
-    <string name="listen_together_guest_choice_title"></string>
-    <string name="listen_together_guest_choice_message"></string>
-    <string name="listen_together_guest_queue"></string>
-    <string name="listen_together_guest_solo"></string>
-    <string name="listen_together_waiting_for_approval"></string>
+    <string name="listen_together_guest_choice_title">Beraber dinle</string>
+    <string name="listen_together_guest_choice_message">Bu müziği oda kuyruğuna eklemek mi, yoksa “Birlikte Dinle” özelliğinden çıkıp tek başına dinlemek mi?</string>
+    <string name="listen_together_guest_queue">Oda kuyruğuna ekle</string>
+    <string name="listen_together_guest_solo">Bırak ve kendin dinle</string>
+    <string name="listen_together_waiting_for_approval">Oda sahibinin talebinizi onaylamasını bekliyorsunuz...</string>
     <string name="crash_upload_disclosure" translatable="false"></string>
     <string name="crash_uploading" translatable="false"></string>
     <string name="crash_uploaded" translatable="false"></string>
@@ -2345,8 +2345,8 @@
     <string name="music_video_not_found" translatable="false"></string>
     <string name="music_video_unavailable" translatable="false"></string>
     <string name="music_track_unavailable" translatable="false"></string>
-    <string name="song"></string>
-    <string name="video"></string>
+    <string name="song">Şarkı</string>
+    <string name="video">Video</string>
     <string name="youtube_music" translatable="false"></string>
     <string name="fcast" translatable="false"></string>
     <string name="google_cast" translatable="false"></string>
@@ -2368,7 +2368,7 @@
     <string name="settings_artist_source_itunes" translatable="false"></string>
     <string name="settings_artist_source_lastfm" translatable="false"></string>
     <string name="playlist_imports_title"></string>
-    <string name="playlist_imports_description"></string>
+    <string name="playlist_imports_description">Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube ve dosyalardan çalma listelerini içe aktar</string>
     <string name="import_provider_spotify"></string>
     <string name="import_provider_spotify_desc"></string>
     <string name="import_provider_apple_music"></string>
