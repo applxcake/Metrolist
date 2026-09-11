@@ -221,4 +221,121 @@
     <string name="select_songs">Wybierz utwory</string>
     <string name="download_pause_all">Wstrzymaj wszystkie</string>
     <string name="sleep_timer_fade_out">Zanikanie dźwięku</string>
+    <string name="sleep_timer_fade_out_enabled">Dźwięk będzie stopniowo wyciszany w ciągu ostatniej minuty.</string>
+    <string name="sleep_timer_remaining">Pozostało: %1$s</string>
+    <string name="sleep_timer_start">Start</string>
+    <string name="sleep_timer_cancel">Anuluj minutnik</string>
+    <string name="up_next">Następnie</string>
+    <string name="queue_loading">Wczytuję kolejkę…</string>
+    <string name="calculating">Obliczam…</string>
+    <plurals name="queue_track_count_duration">
+        <item quantity="one">%1$d utwór · %2$s</item>
+        <item quantity="few">%1$d utwory · %2$s</item>
+        <item quantity="many">%1$d utworów · %2$s</item>
+        <item quantity="other">%1$d utworów · %2$s</item>
+    </plurals>
+    <string name="suggested_tracks">Sugerowane</string>
+    <string name="playback_notification_channel_name">Odtwarzanie</string>
+    <string name="theme_mode">Tryb motywu</string>
+    <string name="lyrics_provided_by">Tekst utworu dostarczony przez %1$s</string>
+    <string name="lyrics_written_by">Autor tekstu: %1$s</string>
+    <string name="lyrics_auto_scroll_btn">Automatyczne przewijanie</string>
+    <string name="action_not_now">Później</string>
+    <string name="youtube_session_expired_title">Prawdopodobnie nastąpiło wylogowanie</string>
+    <string name="youtube_session_expired_message">Zaloguj się ponownie, aby przywrócić funkcje konta YouTube. Nadal możesz korzystać z pobranych i zapisanych w pamięci podręcznej treści w trybie offline.</string>
+    <string name="auto_load_more_desc">Automatycznie dodawaj podobne utwory do radia i kolejek składanek, gdy dobiegają końca</string>
+    <string name="music_video_quality" tools:ignore="MissingTranslation">Jakość teledysków</string>
+    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Domyślna rozdzielczość teledysków</string>
+    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Automatyczna</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatyczna (Rekomendowana)</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_resolution" tools:ignore="MissingTranslation">Jakość wideo</string>
+    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Zmień rozdzielczość tego teledysku</string>
+    <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Aktualnie odtwarzane</string>
+    <string name="music_video_cache" tools:ignore="MissingTranslation">Pamięć podręczna teledysków</string>
+    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Wyczyść pamięć podręczną teledysków</string>
+    <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">Usuń zapamiętane dopasowania rozdzielczości teledysków do utworów</string>
+    <string name="clear_all_downloads_dialog">Czy chcesz usunąć wszystkie pobrane utwory?</string>
+    <string name="song_cache_location">Lokalizacja pamięci podręcznej utworów</string>
+    <string name="song_cache_location_internal">Pamięć wewnętrzna aplikacji</string>
+    <string name="song_cache_location_internal_desc">Ukryte w pamięci aplikacji</string>
+    <string name="song_cache_location_shared_media">Wspólny folder multimediów</string>
+    <string name="song_cache_location_shared_media_desc">Widoczny w katalogu Android/media dla menedżerów plików i skanerów mediów</string>
+    <string name="song_cache_directory">Lokalizacja pamięci podręcznej utworów</string>
+    <string name="storage_in_total">Całkowity rozmiar: %1$s</string>
+    <string name="downloads">Pobrane</string>
+    <string name="youtube_playlists">Playlisty YouTube</string>
+    <string name="podcasts">Podcasty</string>
+    <string name="download_location">Lokalizacja pobrania</string>
+    <string name="animated_cover_cache">Pamięć podręczna animowanych okładek</string>
+    <string name="max_animated_cover_cache_size">Maksymalna pojemność pamięci podręcznej animowanych okładek</string>
+    <string name="clear_animated_cover_cache">Wyczyść pamięć podręczną animowanych okładek</string>
+    <string name="animated_cover_resolution">Jakość animowanych okładek</string>
+    <string name="animated_cover_resolution_low">Niska (360p)</string>
+    <string name="animated_cover_resolution_medium">Średnia (720p)</string>
+    <string name="animated_cover_resolution_high">Wysoka (1080p)</string>
+    <string name="animated_cover_resolution_original">Oryginalna</string>
+    <string name="enable_animated_covers">Włącz animowane okładki</string>
+    <string name="enable_animated_covers_desc">Wyświetlaj animowaną grafikę albumu z Apple Music, gdy jest dostępna. (Zużywa więcej pamięci i danych komórkowych).</string>
+    <string name="queue_youtube_history_when_offline">Dodaj historię z YouTube do kolejki w trybie offline</string>
+    <string name="queue_youtube_history_when_offline_desc">Po włączeniu utwory kwalifikujące się do synchronizacji historii są wysyłane ponownie po odzyskaniu połączenia z internetem. Zasady wstrzymywania historii oraz jej długości nadal obowiązują.</string>
+    <string name="settings_clear_search_history_description">Usuń zapisane zapytania z tego urządzenia i YouTube.</string>
+    <string name="settings_clear_search_history_confirm_message">To usunie wszystkie zapisane zapytania. Tej czynności nie można cofnąć.</string>
+    <string name="settings_show_secret">Pokaż sekret</string>
+    <string name="settings_hide_secret">Ukryj sekret</string>
+    <string name="block_screenshots">Zablokuj zrzuty ekranu</string>
+    <string name="block_screenshots_desc">Blokuje zrzuty ekranu i nagrywanie ekranu. Zawartość aplikacji jest również ukrywana na ekranie ostatnich aplikacji oraz na innych niebezpiecznych wyświetlaczach.</string>
+    <string name="hidden_playlists">Ukryte elementy biblioteki</string>
+    <string name="hidden_playlists_desc">Przywróć ukryte elementy w bibliotece</string>
+    <string name="hidden_playlists_count">Ukryte: %1$d</string>
+    <string name="hidden_playlists_empty">Brak ukrytych elementów w bibliotece</string>
+    <string name="hidden_playlists_empty_desc">Elementy, które ukryjesz na ekranie biblioteki, pojawią się tutaj.</string>
+    <string name="hide_from_library">Ukryj w bibliotece</string>
+    <string name="hide_explicit_desc">Ukrywaj utwory z treściami wulgarnymi podczas przeglądania, wyszukiwania i odtwarzania.</string>
+    <string name="explicit_only">Pokazuj tylko utwory z treściami wulgarnymi</string>
+    <string name="explicit_only_desc">Ukryj utwory, które nie zostały oznaczone jako wulgarne.</string>
+    <string name="credits_lead_developer">Główny programista</string>
+    <string name="credits_android_lead">Główny programista aplikacji dla systemu Android</string>
+    <string name="credits_desktop_lead">Główny programista wersji na komputery</string>
+    <string name="credits_creator">Twórca Metrolist</string>
+    <string name="credits_android_developer">Programista wersji dla systemu Android</string>
+    <string name="credits_desktop_developer">Programista wersji na komputery</string>
+    <string name="credits_macos_developer">Programista wersji dla systemu macOS</string>
+    <string name="credits_windows_developer">Programista wersji dla systemu Windows</string>
+    <string name="credits_lyrics_ui_services">Interfejs i usługi tekstów piosenek</string>
+    <string name="credits_android_designer">Projektant wersji dla systemu Android</string>
+    <string name="credits_wearos_designer">Projektant wersji dla systemu WearOS</string>
+    <string name="sponsor_android_development">Wsparcie rozwoju wersji dla systemu Android</string>
+    <string name="open_website">Otwórz stronę internetową</string>
+    <string name="open_github_profile">Otwórz profil GitHub</string>
+    <string name="sponsor_developer">Wesprzyj programistę</string>
+    <string name="credits_collaborator">Współtwórca</string>
+    <string name="credits_view_repo">Wyświetl repozytorium</string>
+    <string name="credits_license_name">Licencja</string>
+    <string name="credits_license_desc">Aplikacja Metrolist jest dostępna na licencji GPL-3.0.</string>
+    <string name="wanna_play_favorite_song">Czy chcesz odtworzyć ulubiony utwór?</string>
+    <string name="yeah">Jasne!</string>
+    <string name="credits_collaborators_section">Współtwórcy</string>
+    <string name="community_and_info">Społeczność i informacje</string>
+    <string name="buy_mo_a_coffee">Kup Mo kawę</string>
+    <string name="devmode_already_active" translatable="true">Tryb programisty jest już aktywny</string>
+    <string name="authors_contributions">Liczba kontrybucji: %1$d</string>
+    <string name="about_tab_team">Zespół</string>
+    <string name="about_tab_info">Informacje</string>
+    <string name="discord_enable_rich_presence">Włącz Discord Rich Presence</string>
+    <string name="discord_listen_to_metrolist">Słuchaj Metrolist</string>
+    <string name="discord_login_description">Połącz konto Discord</string>
+    <string name="discord_rich_presence">Rich Presence</string>
+    <string name="discord_state">Stan</string>
+    <string name="discord_button1_text_default">Słuchaj w YouTube Music</string>
+    <string name="discord_button2_text_default">Odwiedź Metrolist</string>
+    <string name="discord_status_authorizing">Autoryzuję…</string>
+    <string name="discord_status_not_initialized">Niezainicjowany</string>
+    <string name="discord_status_authorized">Autoryzowano</string>
+    <string name="discord_error_denied">Autoryzacja odrzucona przez Discord.</string>
+    <string name="discord_error_connection_failed">Błąd połączenia z Discordem. Metrolist ponowi próbę automatycznie.</string>
+    <string name="discord_error_no_browser">Brak aplikacji dostępnej do otwarcia autoryzacji Discorda.</string>
+    <string name="discord_error_token_exchange_failed">Błąd wymiany tokena. Spróbuj ponownie.</string>
+    <string name="discord_error_token_refresh_failed">Błąd odświeżenia tokena. Zaloguj się ponownie.</string>
+    <string name="discord_error_invalid_scope">Niepoprawny zakres uprawnień. Zaloguj się ponownie.</string>
 </resources>
