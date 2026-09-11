@@ -309,4 +309,11 @@
     <string name="detail_none">Geen</string>
     <string name="detail_explicit">Expliciet</string>
     <string name="tray_settings">Instellingen</string>
+    <string name="lyrics_provided_by">Songtekst geleverd door %1$s</string>
+    <string name="lyrics_auto_scroll_btn">Automatisch scrollen</string>
+    <string name="youtube_session_expired_title">Je bent misschien uitgelogt</string>
+    <string name="auto_load_more_desc">Automatisch gelijkaardige liedjes toevoegen aan radio en gemengde wachtrij wanneer ze aan hun einde komen</string>
+    <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Nu aan het afspelen</string>
+    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Cache van muziek video’s wissen</string>
+    <string name="recognition">Herkenning</string>
 </resources>
