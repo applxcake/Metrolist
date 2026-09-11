@@ -2,6 +2,7 @@ package com.metrolist.android
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -16,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.google.android.play.core.splitcompat.SplitCompat
+import com.metrolist.android.LocalIsInPipMode
 import com.metrolist.android.onboarding.OnboardingDestination
 import com.metrolist.android.onboarding.OnboardingScreen
 import com.metrolist.android.ui.MetrolistApp
@@ -41,11 +43,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private val incomingIntentState = mutableStateOf<Intent?>(null)
+    private val isInPipModeState = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         incomingIntentState.value = intent
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            isInPipModeState.value = isInPictureInPictureMode
+        }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
@@ -54,40 +60,50 @@ class MainActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         setContent {
-            val app = application as App
-            var onboardingComplete by remember { mutableStateOf(app.onboardingManager.isComplete) }
-            if (onboardingComplete) {
-                MetrolistApp(
-                    incomingIntent = incomingIntentState.value,
-                    onExitApp = ::finish,
-                    onIncomingIntentConsumed = { consumed ->
-                        if (incomingIntentState.value === consumed) {
-                            incomingIntentState.value = null
+            CompositionLocalProvider(LocalIsInPipMode provides isInPipModeState.value) {
+                val app = application as App
+                var onboardingComplete by remember { mutableStateOf(app.onboardingManager.isComplete) }
+                if (onboardingComplete) {
+                    MetrolistApp(
+                        incomingIntent = incomingIntentState.value,
+                        onExitApp = ::finish,
+                        onIncomingIntentConsumed = { consumed ->
+                            if (incomingIntentState.value === consumed) {
+                                incomingIntentState.value = null
+                            }
+                        },
+                    )
+                } else {
+                    val tvDevice = remember { isAndroidTv() }
+                    CompositionLocalProvider(LocalIsTv provides tvDevice) {
+                        MetrolistTheme {
+                            OnboardingScreen(
+                                migration = app.legacyInstallMigration,
+                                hasLegacyInstallationOverride = app.hadLegacyInstallationAtStartup,
+                                onComplete = { sendCrashReports, destination ->
+                                    app.completeOnboarding(sendCrashReports)
+                                    incomingIntentState.value =
+                                        when (destination) {
+                                            OnboardingDestination.HOME -> incomingIntentState.value
+                                            OnboardingDestination.LOGIN -> Intent(ACTION_LOGIN)
+                                            OnboardingDestination.BACKUP_RESTORE -> Intent(ACTION_BACKUP_RESTORE)
+                                        }
+                                    onboardingComplete = true
+                                },
+                            )
                         }
-                    },
-                )
-            } else {
-                val tvDevice = remember { isAndroidTv() }
-                CompositionLocalProvider(LocalIsTv provides tvDevice) {
-                    MetrolistTheme {
-                        OnboardingScreen(
-                            migration = app.legacyInstallMigration,
-                            hasLegacyInstallationOverride = app.hadLegacyInstallationAtStartup,
-                            onComplete = { sendCrashReports, destination ->
-                                app.completeOnboarding(sendCrashReports)
-                                incomingIntentState.value =
-                                    when (destination) {
-                                        OnboardingDestination.HOME -> incomingIntentState.value
-                                        OnboardingDestination.LOGIN -> Intent(ACTION_LOGIN)
-                                        OnboardingDestination.BACKUP_RESTORE -> Intent(ACTION_BACKUP_RESTORE)
-                                    }
-                                onboardingComplete = true
-                            },
-                        )
                     }
                 }
             }
         }
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration,
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        isInPipModeState.value = isInPictureInPictureMode
     }
 
     override fun onNewIntent(intent: Intent) {

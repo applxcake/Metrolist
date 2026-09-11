@@ -33,3 +33,8 @@ val LocalIsTv: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false 
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 val LocalSharedTransitionScope: ProvidableCompositionLocal<SharedTransitionScope?> = compositionLocalOf { null }
+
+/**
+ * Whether the app is currently displaying in Android Picture-in-Picture mode.
+ */
+val LocalIsInPipMode: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }

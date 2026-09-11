@@ -421,7 +421,7 @@ fun PlayerMenu(
                 // Hidden in Listen Together rooms, since swapping the host's queue item would
                 // desync the shared playback for every participant.
                 val currentSongItem = currentSong?.toSongItem()
-                val isCurrentlyVideo = uiState.isVideoModeActive || currentSongItem?.isVideoSong == true
+                val isCurrentlyVideo = uiState.isVideoModeActive
                 val canToggle = currentSongItem?.canToggleMusicVideo == true
                 val videoModeAvailable =
                     !isInListenTogetherRoom &&

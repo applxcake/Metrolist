@@ -57,6 +57,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -180,6 +181,18 @@ fun SearchScreen(
     var predictiveBackInProgress by remember { mutableStateOf(false) }
     var suppressNextContentTransition by remember { mutableStateOf(false) }
     var showFloatingAction by remember { mutableStateOf(true) }
+
+    val dismissKeyboardAndFocus = {
+        keyboardController?.hide()
+        focusManager.clearFocus(force = true)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            dismissKeyboardAndFocus()
+        }
+    }
+
     val fabNestedScrollConnection =
         remember {
             object : NestedScrollConnection {
@@ -199,6 +212,7 @@ fun SearchScreen(
         }
 
     val returnToMainSearch = {
+        dismissKeyboardAndFocus()
         selectedFilterState?.let { searchViewModel.clearFilter() }
         searchViewModel.resetSearch()
     }
@@ -208,6 +222,7 @@ fun SearchScreen(
     }
 
     val routeYouTubeUrl: (String) -> Boolean = { text ->
+        dismissKeyboardAndFocus()
         when (val parsed = parseYouTubeUrl(text)) {
             null -> {
                 false
@@ -382,6 +397,7 @@ fun SearchScreen(
                             ),
                         text = sharedText,
                         onItemClick = { item ->
+                            dismissKeyboardAndFocus()
                             when (item) {
                                 is SongItem -> playSong(item, playerConnection, scope)
                                 is AlbumItem -> navigator.navigate(Screen.Album(item.id))
@@ -399,7 +415,10 @@ fun SearchScreen(
                                 else -> Unit
                             }
                         },
-                        onHistoryItemClick = searchViewModel::searchFromHistory,
+                        onHistoryItemClick = { historyItem ->
+                            dismissKeyboardAndFocus()
+                            searchViewModel.searchFromHistory(historyItem)
+                        },
                         onHistoryItemInsert = { historyItem ->
                             searchViewModel.onQueryChange(historyItem)
                             focusRequester.requestFocus()
@@ -414,8 +433,14 @@ fun SearchScreen(
                         currentSongId = playerUiState.currentSong?.id,
                         isPlaying = playerUiState.isPlaying,
                         contentPadding = PaddingValues(bottom = bottomOverlayInset),
-                        onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
-                        onAlbumClick = { albumId -> navigator.navigate(Screen.Album(albumId)) },
+                        onArtistClick = { artistId ->
+                            dismissKeyboardAndFocus()
+                            navigator.navigate(Screen.Artist(artistId))
+                        },
+                        onAlbumClick = { albumId ->
+                            dismissKeyboardAndFocus()
+                            navigator.navigate(Screen.Album(albumId))
+                        },
                         itemContainer = itemContainer,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -445,6 +470,7 @@ fun SearchScreen(
                     onSearch = submitSearch,
                     onBack = returnToMainSearch,
                     onItemClick = { item ->
+                        dismissKeyboardAndFocus()
                         when (item) {
                             is SongItem -> {
                                 searchViewModel.addPlayedSearchSong(item)
@@ -500,9 +526,16 @@ fun SearchScreen(
                     currentSongId = playerUiState.currentSong?.id,
                     isPlaying = playerUiState.isPlaying,
                     contentPadding = PaddingValues(bottom = bottomOverlayInset + 24.dp),
-                    onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
-                    onAlbumClick = { albumId -> navigator.navigate(Screen.Album(albumId)) },
+                    onArtistClick = { artistId ->
+                        dismissKeyboardAndFocus()
+                        navigator.navigate(Screen.Artist(artistId))
+                    },
+                    onAlbumClick = { albumId ->
+                        dismissKeyboardAndFocus()
+                        navigator.navigate(Screen.Album(albumId))
+                    },
                     onShuffleClick = { item ->
+                        dismissKeyboardAndFocus()
                         if (item is ArtistItem) {
                             scope.launch {
                                 GlobalYouTubeRepository.instance.getArtistSongs(item.id).shuffled().takeIf { it.isNotEmpty() }?.let {
@@ -512,6 +545,7 @@ fun SearchScreen(
                         }
                     },
                     onMixClick = { item ->
+                        dismissKeyboardAndFocus()
                         if (item is ArtistItem) {
                             scope.launch {
                                 GlobalYouTubeRepository.instance.startArtistRadio(item.id).takeIf { it.isNotEmpty() }?.let {

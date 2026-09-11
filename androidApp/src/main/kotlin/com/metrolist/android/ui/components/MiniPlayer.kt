@@ -16,7 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -190,8 +190,6 @@ fun MiniPlayer(
     // 73% → 1.0x (current behaviour), 100% → 0.73x (easier), 0% → 1.73x (harder).
     val sensitivityFactor = (173f - Settings.shared.swipeSensitivity) / 100f
     val swipeThreshold = 100f * sensitivityFactor
-    val verticalThresholdPx = with(density) { (64.dp * sensitivityFactor).toPx() }
-    val dismissDistancePx = verticalThresholdPx * 2f
 
     val arcAlpha by animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0.5f,
@@ -215,14 +213,8 @@ fun MiniPlayer(
                     },
                     onResetDragOffset = ::resetDragOffset,
                     swipeThreshold = swipeThreshold,
-                    verticalThresholdPx = verticalThresholdPx,
                     canSkipNext = canSkipNext,
                     canSkipPrevious = canSkipPrevious,
-                    onExpand = {
-                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                        onExpand()
-                    },
-                    onDismiss = onDismiss,
                     onSkipNext = { playerConnection.skipToNext() },
                     onSkipPrevious = { playerConnection.skipToPrevious() },
                 ),
@@ -236,7 +228,6 @@ fun MiniPlayer(
             bufferedProgress = bufferedProgress,
             arcAlpha = arcAlpha,
             dragOffset = dragOffset,
-            dismissDistancePx = dismissDistancePx,
             reduceVisualEffects = reduceVisualEffects,
             onExpand = {
                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
@@ -300,76 +291,50 @@ private fun Modifier.miniPlayerGestures(
     onDragStart: () -> Unit,
     onResetDragOffset: () -> Unit,
     swipeThreshold: Float,
-    verticalThresholdPx: Float,
     canSkipNext: Boolean,
     canSkipPrevious: Boolean,
-    onExpand: () -> Unit,
-    onDismiss: (() -> Unit)?,
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
-) = pointerInput(layoutDirection, swipeThreshold, verticalThresholdPx, canSkipNext, canSkipPrevious, onDismiss != null) {
+) = pointerInput(layoutDirection, swipeThreshold, canSkipNext, canSkipPrevious) {
     var accumulatedX = 0f
-    var accumulatedY = 0f
-    var directionLocked = 0
 
-    detectDragGestures(
+    detectHorizontalDragGestures(
         onDragStart = {
             accumulatedX = 0f
-            accumulatedY = 0f
-            directionLocked = 0
             onDragStart()
         },
-        onDrag = { change, dragAmount ->
-            accumulatedX += dragAmount.x
-            accumulatedY += dragAmount.y
-
-            if (directionLocked == 0) {
-                directionLocked = if (abs(accumulatedY) > abs(accumulatedX)) 1 else 2
-            }
-
-            dragOffset.value =
-                if (directionLocked == 1) {
-                    Offset(0f, accumulatedY)
-                } else {
-                    Offset(if (layoutDirection == LayoutDirection.Rtl) -accumulatedX else accumulatedX, 0f)
-                }
-            change.consume()
-        },
         onDragCancel = {
-            directionLocked = 0
             onResetDragOffset()
         },
-        onDragEnd = {
-            if (directionLocked == 1) {
-                when (resolveMiniPlayerVerticalDrag(accumulatedY, verticalThresholdPx, onDismiss != null)) {
-                    MiniPlayerVerticalDragAction.EXPAND -> {
-                        onResetDragOffset()
-                        onExpand()
-                    }
+        onHorizontalDrag = { change, dragAmount ->
+            val adjustedDragAmount =
+                if (layoutDirection == LayoutDirection.Rtl) -dragAmount else dragAmount
+            val tryingToSwipeRight = adjustedDragAmount > 0
+            val tryingToSwipeLeft = adjustedDragAmount < 0
+            val allowLeft = tryingToSwipeLeft && canSkipNext
+            val allowRight = tryingToSwipeRight && canSkipPrevious
 
-                    MiniPlayerVerticalDragAction.DISMISS -> {
-                        Timber.tag("Haptics").d("Trigger MiniPlayer swipe down close")
-                        hapticManager.performHapticFeedback(HapticType.MEDIUM)
-                        onDismiss?.invoke()
-                    }
+            val canReturnToCenter =
+                (tryingToSwipeRight && !canSkipPrevious && dragOffset.value.x < 0) ||
+                    (tryingToSwipeLeft && !canSkipNext && dragOffset.value.x > 0)
 
-                    MiniPlayerVerticalDragAction.RESET -> {
-                        onResetDragOffset()
-                    }
-                }
-            } else {
-                onHorizontalDragEnd(
-                    currentOffset = dragOffset.value.x,
-                    swipeThreshold = swipeThreshold,
-                    hapticManager = hapticManager,
-                    canSkipNext = canSkipNext,
-                    canSkipPrevious = canSkipPrevious,
-                    onSkipNext = onSkipNext,
-                    onSkipPrevious = onSkipPrevious,
-                )
-                onResetDragOffset()
+            if (allowLeft || allowRight || canReturnToCenter) {
+                accumulatedX += adjustedDragAmount
+                dragOffset.value = Offset(accumulatedX, 0f)
+                change.consume()
             }
-            directionLocked = 0
+        },
+        onDragEnd = {
+            onHorizontalDragEnd(
+                currentOffset = dragOffset.value.x,
+                swipeThreshold = swipeThreshold,
+                hapticManager = hapticManager,
+                canSkipNext = canSkipNext,
+                canSkipPrevious = canSkipPrevious,
+                onSkipNext = onSkipNext,
+                onSkipPrevious = onSkipPrevious,
+            )
+            onResetDragOffset()
         },
     )
 }
@@ -407,7 +372,6 @@ internal fun MiniPlayerCard(
     bufferedProgress: Float = 0f,
     arcAlpha: Float,
     dragOffset: State<Offset>,
-    dismissDistancePx: Float,
     reduceVisualEffects: Boolean,
     onExpand: () -> Unit,
     onDpadExpand: () -> Unit,
@@ -497,8 +461,6 @@ internal fun MiniPlayerCard(
                 .height(64.dp)
                 .graphicsLayer {
                     translationX = dragOffset.value.x
-                    translationY = dragOffset.value.y
-                    alpha = (1f - (dragOffset.value.y / dismissDistancePx)).coerceIn(0f, 1f)
                     scaleX = animatedScale
                     scaleY = animatedScale
                 }.clip(RoundedCornerShape(cornerRadius))

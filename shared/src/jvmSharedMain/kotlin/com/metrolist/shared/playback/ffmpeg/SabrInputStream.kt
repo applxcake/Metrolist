@@ -17,6 +17,7 @@ import java.io.InputStream
 import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
 import java.nio.ByteBuffer
+import java.nio.channels.ClosedChannelException
 import java.nio.channels.FileChannel
 import java.nio.file.StandardOpenOption.DELETE_ON_CLOSE
 import java.nio.file.StandardOpenOption.READ
@@ -215,10 +216,17 @@ class SabrInputStream(
         }
 
         synchronized(cacheLock) {
+            if (closed || !cacheChannel.isOpen) return -1
             val target = ByteBuffer.wrap(buffer, offset, count)
             var filePosition = position
             while (target.hasRemaining()) {
-                val bytesRead = cacheChannel.read(target, filePosition)
+                if (closed || !cacheChannel.isOpen) return -1
+                val bytesRead =
+                    try {
+                        cacheChannel.read(target, filePosition)
+                    } catch (_: ClosedChannelException) {
+                        return -1
+                    }
                 if (bytesRead < 0) throw IOException("SABR cache ended before its available byte range")
                 filePosition += bytesRead
             }
@@ -297,13 +305,20 @@ class SabrInputStream(
             throw IOException("SABR stream exceeded its declared media size")
         }
         synchronized(cacheLock) {
+            if (closed || !cacheChannel.isOpen) return
             val source = ByteBuffer.wrap(chunk.data)
             var filePosition = chunk.startRange
             while (source.hasRemaining()) {
-                if (closed || synchronized(stateLock) { producerGeneration != generation }) {
+                if (closed || !cacheChannel.isOpen || synchronized(stateLock) { producerGeneration != generation }) {
                     throw CancellationException("SABR stream generation changed")
                 }
-                filePosition += cacheChannel.write(source, filePosition)
+                val written =
+                    try {
+                        cacheChannel.write(source, filePosition)
+                    } catch (_: ClosedChannelException) {
+                        return
+                    }
+                filePosition += written
             }
         }
         synchronized(stateLock) {

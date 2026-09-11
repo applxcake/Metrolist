@@ -1,8 +1,11 @@
 import groovy.json.JsonOutput
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.bundling.Jar
 import org.gradle.api.tasks.bundling.Zip
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 import java.io.File
 import java.io.OutputStream
 import java.nio.file.Files
@@ -132,7 +135,9 @@ kotlin {
                 implementation(libs.datastore)
                 implementation(libs.jna)
                 implementation(libs.jna.platform)
-                implementation("io.github.kdroidfilter:composewebview:1.0.0-beta-02")
+                implementation("io.github.kdroidfilter:composewebview:1.0.0-beta-02") {
+                    exclude(group = "org.jetbrains.skiko")
+                }
                 implementation(libs.slf4j.simple)
                 implementation(libs.sentry)
 
@@ -566,6 +571,7 @@ compose.desktop {
             modules(
                 "java.instrument",
                 "java.management",
+                "java.naming",
                 "java.prefs",
                 "java.sql",
                 "java.xml",
@@ -621,6 +627,125 @@ compose.desktop {
                 dockName = "Metrolist"
             }
         }
+    }
+}
+
+abstract class PatchDmgVolumeIconTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val iconFile: RegularFileProperty
+
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val dmgDirectory: DirectoryProperty
+
+    @TaskAction
+    fun patch() {
+        val os =
+            org.gradle.internal.os.OperatingSystem
+                .current()
+        if (!os.isMacOsX) return
+
+        val icon = iconFile.get().asFile
+        val dmgDir = dmgDirectory.get().asFile
+        if (!icon.isFile || !dmgDir.isDirectory) return
+
+        dmgDir
+            .walkTopDown()
+            .filter { it.isFile && it.extension.equals("dmg", ignoreCase = true) }
+            .forEach { dmgFile ->
+                patchDmg(dmgFile, icon)
+            }
+    }
+
+    private fun patchDmg(
+        dmgFile: File,
+        iconFile: File,
+    ) {
+        val rwDmg = File(dmgFile.parentFile, "${dmgFile.nameWithoutExtension}-patch-rw.dmg")
+        if (rwDmg.exists()) rwDmg.delete()
+
+        val convertToRw =
+            ProcessBuilder("hdiutil", "convert", dmgFile.absolutePath, "-format", "UDRW", "-o", rwDmg.absolutePath)
+                .redirectErrorStream(true)
+                .start()
+        if (convertToRw.waitFor() != 0) return
+
+        val mountDir = Files.createTempDirectory("metrolist-dmg-mount").toFile()
+        val attach =
+            ProcessBuilder("hdiutil", "attach", rwDmg.absolutePath, "-mountpoint", mountDir.absolutePath, "-nobrowse")
+                .redirectErrorStream(true)
+                .start()
+        if (attach.waitFor() != 0) {
+            rwDmg.delete()
+            mountDir.delete()
+            return
+        }
+
+        try {
+            val volumeIcon = File(mountDir, ".VolumeIcon.icns")
+            volumeIcon.setWritable(true)
+            iconFile.copyTo(volumeIcon, overwrite = true)
+            val setFileBin = if (File("/usr/bin/SetFile").exists()) "/usr/bin/SetFile" else "SetFile"
+            ProcessBuilder(setFileBin, "-c", "icnC", volumeIcon.absolutePath).start().waitFor()
+            ProcessBuilder(setFileBin, "-a", "C", mountDir.absolutePath).start().waitFor()
+            volumeIcon.setWritable(false)
+        } finally {
+            for (attempt in 1..5) {
+                val detach = ProcessBuilder("hdiutil", "detach", mountDir.absolutePath, "-force").start()
+                if (detach.waitFor() == 0) break
+                Thread.sleep(1000)
+            }
+            mountDir.delete()
+        }
+
+        val convertToRo =
+            ProcessBuilder(
+                "hdiutil",
+                "convert",
+                rwDmg.absolutePath,
+                "-format",
+                "ULMO",
+                "-o",
+                dmgFile.absolutePath,
+                "-ov",
+            ).redirectErrorStream(true).start()
+        convertToRo.waitFor()
+        rwDmg.delete()
+
+        val script =
+            """
+            import Cocoa
+            if let image = NSImage(contentsOfFile: "${iconFile.absolutePath}") {
+                NSWorkspace.shared.setIcon(image, forFile: "${dmgFile.absolutePath}")
+            }
+            """.trimIndent()
+        runCatching {
+            ProcessBuilder("swift", "-e", script)
+                .redirectErrorStream(true)
+                .start()
+                .waitFor()
+        }
+    }
+}
+
+if (platform == "mac") {
+    val patchPackageDmgVolumeIcon =
+        tasks.register<PatchDmgVolumeIconTask>("patchPackageDmgVolumeIcon") {
+            iconFile.set(layout.projectDirectory.file("src/jvmMain/resources/logo.icns"))
+            dmgDirectory.set(layout.buildDirectory.dir("compose/binaries/main/dmg"))
+        }
+    tasks.matching { it.name == "packageDmg" }.configureEach {
+        finalizedBy(patchPackageDmgVolumeIcon)
+    }
+
+    val patchPackageReleaseDmgVolumeIcon =
+        tasks.register<PatchDmgVolumeIconTask>("patchPackageReleaseDmgVolumeIcon") {
+            iconFile.set(layout.projectDirectory.file("src/jvmMain/resources/logo.icns"))
+            dmgDirectory.set(layout.buildDirectory.dir("compose/binaries/main-release/dmg"))
+        }
+    tasks.matching { it.name == "packageReleaseDmg" }.configureEach {
+        finalizedBy(patchPackageReleaseDmgVolumeIcon)
     }
 }
 

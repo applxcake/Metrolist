@@ -96,6 +96,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -109,6 +110,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -3008,8 +3010,23 @@ private fun SettingsItemRow(
     }
     val interactive = item.enabled && item.control != SettingsControl.CUSTOM
     var choiceMenuExpanded by remember(item.id) { mutableStateOf(false) }
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val choiceTextStyle = MaterialTheme.typography.labelLarge
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val choiceMenuWidth = minOf(maxWidth, 240.dp)
+        val choiceMenuWidth =
+            remember(item.choices, maxWidth, density, choiceTextStyle) {
+                if (item.control != SettingsControl.CHOICE || item.choices.isEmpty()) {
+                    minOf(maxWidth, 240.dp)
+                } else {
+                    val maxTextWidthPx =
+                        item.choices.maxOfOrNull { choice ->
+                            textMeasurer.measure(choice.label, style = choiceTextStyle).size.width
+                        } ?: 0
+                    val maxTextWidthDp = with(density) { maxTextWidthPx.toDp() }
+                    (maxTextWidthDp + 80.dp).coerceIn(132.dp, minOf(maxWidth, 280.dp))
+                }
+            }
         Row(
             modifier =
                 Modifier

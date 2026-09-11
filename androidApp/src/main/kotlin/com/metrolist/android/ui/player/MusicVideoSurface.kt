@@ -45,6 +45,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.metrolist.android.LocalIsInPipMode
 import com.metrolist.android.R
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -65,14 +66,19 @@ fun MusicVideoSurface(
     fillContainer: Boolean = false,
     useSurfaceView: Boolean = false,
     showControls: Boolean = true,
+    isPip: Boolean = false,
     onFullscreenClick: (() -> Unit)? = null,
     onPiPClick: (() -> Unit)? = null,
     onPlayerError: ((PlaybackException) -> Unit)? = null,
 ) {
-    var hasFrame by remember(player) {
-        mutableStateOf(player?.videoSize?.let { it.width > 0 && it.height > 0 } ?: false)
+    val isInPipMode = LocalIsInPipMode.current
+    val isSurfaceActive = if (isPip) isInPipMode else !isInPipMode
+    val effectivePlayer = player.takeIf { isSurfaceActive }
+
+    var hasFrame by remember(effectivePlayer) {
+        mutableStateOf(effectivePlayer?.videoSize?.let { it.width > 0 && it.height > 0 } ?: false)
     }
-    var videoAspectRatio by remember(player) { mutableStateOf(player?.videoSize?.aspectRatioOrNull()) }
+    var videoAspectRatio by remember(effectivePlayer) { mutableStateOf(effectivePlayer?.videoSize?.aspectRatioOrNull()) }
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
     val currentOnPlayerError by rememberUpdatedState(onPlayerError)
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -87,41 +93,44 @@ fun MusicVideoSurface(
         } else {
             AspectRatioFrameLayout.RESIZE_MODE_FIT
         }
-    val isVideoReady = hasFrame || (player?.videoSize?.let { it.width > 0 && it.height > 0 } == true)
+    val isVideoReady = hasFrame || (effectivePlayer?.videoSize?.let { it.width > 0 && it.height > 0 } == true)
     val videoAlpha by animateFloatAsState(
         targetValue = if (isVideoReady) 1f else 0f,
         animationSpec = tween(durationMillis = 150),
         label = "musicVideoFade",
     )
 
-    DisposableEffect(player, lifecycleOwner) {
+    DisposableEffect(effectivePlayer, lifecycleOwner) {
         Timber.tag(MUSIC_VIDEO_TAG).d(
-            "surface effect start player=%s mediaId=%s lifecycle=%s",
-            player.logId(),
-            player?.currentMediaItem?.mediaId,
+            "surface effect start player=%s mediaId=%s lifecycle=%s isPip=%s",
+            effectivePlayer.logId(),
+            effectivePlayer?.currentMediaItem?.mediaId,
             lifecycleOwner.lifecycle.currentState,
+            isPip,
         )
         val listener =
             object : Player.Listener {
                 override fun onRenderedFirstFrame() {
                     Timber.tag(MUSIC_VIDEO_TAG).d(
-                        "surface first frame player=%s mediaId=%s positionMs=%d view=%s",
-                        player.logId(),
-                        player?.currentMediaItem?.mediaId,
-                        player?.currentPosition ?: 0L,
+                        "surface first frame player=%s mediaId=%s positionMs=%d view=%s isPip=%s",
+                        effectivePlayer.logId(),
+                        effectivePlayer?.currentMediaItem?.mediaId,
+                        effectivePlayer?.currentPosition ?: 0L,
                         playerView.logId(),
+                        isPip,
                     )
                     hasFrame = true
                 }
 
                 override fun onVideoSizeChanged(videoSize: VideoSize) {
                     Timber.tag(MUSIC_VIDEO_TAG).d(
-                        "surface video size player=%s mediaId=%s width=%d height=%d pixelRatio=%s",
-                        player.logId(),
-                        player?.currentMediaItem?.mediaId,
+                        "surface video size player=%s mediaId=%s width=%d height=%d pixelRatio=%s isPip=%s",
+                        effectivePlayer.logId(),
+                        effectivePlayer?.currentMediaItem?.mediaId,
                         videoSize.width,
                         videoSize.height,
                         videoSize.pixelWidthHeightRatio,
+                        isPip,
                     )
                     videoAspectRatio = videoSize.aspectRatioOrNull()
                     if (videoSize.width > 0 && videoSize.height > 0) {
@@ -134,10 +143,11 @@ fun MusicVideoSurface(
                     reason: Int,
                 ) {
                     Timber.tag(MUSIC_VIDEO_TAG).d(
-                        "surface media transition player=%s mediaId=%s reason=%d",
-                        player.logId(),
+                        "surface media transition player=%s mediaId=%s reason=%d isPip=%s",
+                        effectivePlayer.logId(),
                         mediaItem?.mediaId,
                         reason,
+                        isPip,
                     )
                     hasFrame = false
                     videoAspectRatio = null
@@ -146,11 +156,12 @@ fun MusicVideoSurface(
                 override fun onPlayerError(error: PlaybackException) {
                     Timber.tag(MUSIC_VIDEO_TAG).e(
                         error,
-                        "surface player error player=%s mediaId=%s code=%d positionMs=%d",
-                        player.logId(),
-                        player?.currentMediaItem?.mediaId,
+                        "surface player error player=%s mediaId=%s code=%d positionMs=%d isPip=%s",
+                        effectivePlayer.logId(),
+                        effectivePlayer?.currentMediaItem?.mediaId,
                         error.errorCode,
-                        player?.currentPosition ?: 0L,
+                        effectivePlayer?.currentPosition ?: 0L,
+                        isPip,
                     )
                     currentOnPlayerError?.invoke(error)
                 }
@@ -160,20 +171,22 @@ fun MusicVideoSurface(
                 when (event) {
                     Lifecycle.Event.ON_START -> {
                         Timber.tag(MUSIC_VIDEO_TAG).d(
-                            "surface lifecycle attach player=%s view=%s event=%s",
-                            player.logId(),
+                            "surface lifecycle attach player=%s view=%s event=%s isPip=%s",
+                            effectivePlayer.logId(),
                             playerView.logId(),
                             event,
+                            isPip,
                         )
-                        playerView?.player = player
+                        playerView?.player = effectivePlayer
                     }
 
                     Lifecycle.Event.ON_STOP, Lifecycle.Event.ON_DESTROY -> {
                         Timber.tag(MUSIC_VIDEO_TAG).d(
-                            "surface lifecycle detach player=%s view=%s event=%s",
-                            player.logId(),
+                            "surface lifecycle detach player=%s view=%s event=%s isPip=%s",
+                            effectivePlayer.logId(),
                             playerView.logId(),
                             event,
+                            isPip,
                         )
                         playerView?.player = null
                     }
@@ -181,23 +194,24 @@ fun MusicVideoSurface(
                     else -> {}
                 }
             }
-        player?.addListener(listener)
+        effectivePlayer?.addListener(listener)
         lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
 
         onDispose {
             Timber.tag(MUSIC_VIDEO_TAG).d(
-                "surface effect dispose player=%s mediaId=%s view=%s",
-                player.logId(),
-                player?.currentMediaItem?.mediaId,
+                "surface effect dispose player=%s mediaId=%s view=%s isPip=%s",
+                effectivePlayer.logId(),
+                effectivePlayer?.currentMediaItem?.mediaId,
                 playerView.logId(),
+                isPip,
             )
-            player?.removeListener(listener)
+            effectivePlayer?.removeListener(listener)
             lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
             playerView?.player = null
         }
     }
 
-    if (player == null) return
+    if (effectivePlayer == null) return
 
     val shape = if (useSurfaceView) null else RoundedCornerShape(cornerRadius)
     val targetLayoutId =
@@ -223,12 +237,13 @@ fun MusicVideoSurface(
                     .also {
                         playerView = it
                         Timber.tag(MUSIC_VIDEO_TAG).d(
-                            "PlayerView created view=%s player=%s layout=%s surfaceType=%s fill=%s",
+                            "PlayerView created view=%s player=%s layout=%s surfaceType=%s fill=%s isPip=%s",
                             it.logId(),
-                            player.logId(),
+                            effectivePlayer.logId(),
                             if (useSurfaceView) "fullscreen" else "embedded",
                             if (useSurfaceView) "surface" else "texture",
                             fillContainer,
+                            isPip,
                         )
                     }
             },
@@ -246,24 +261,26 @@ fun MusicVideoSurface(
                     view.outlineProvider = null
                     view.clipToOutline = false
                 }
-                val visiblePlayer = player.takeIf { lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }
+                val visiblePlayer = effectivePlayer.takeIf { lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }
                 if (view.player !== visiblePlayer) {
                     Timber.tag(MUSIC_VIDEO_TAG).d(
-                        "PlayerView player changed view=%s oldPlayer=%s newPlayer=%s lifecycle=%s",
+                        "PlayerView player changed view=%s oldPlayer=%s newPlayer=%s lifecycle=%s isPip=%s",
                         view.logId(),
                         view.player.logId(),
                         visiblePlayer.logId(),
                         lifecycleOwner.lifecycle.currentState,
+                        isPip,
                     )
                     view.player = visiblePlayer
                 }
             },
             onRelease = { view ->
                 Timber.tag(MUSIC_VIDEO_TAG).d(
-                    "PlayerView released view=%s player=%s mediaId=%s",
+                    "PlayerView released view=%s player=%s mediaId=%s isPip=%s",
                     view.logId(),
-                    player.logId(),
-                    player.currentMediaItem?.mediaId,
+                    effectivePlayer.logId(),
+                    effectivePlayer.currentMediaItem?.mediaId,
+                    isPip,
                 )
                 view.player = null
                 if (playerView === view) playerView = null

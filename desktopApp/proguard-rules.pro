@@ -5,7 +5,13 @@
 # JNI and reflection-backed libraries.
 -keep class com.dokar.quickjs.** { *; }
 -keep class com.sun.jna.** { *; }
--keep class io.github.kdroidfilter.webview.** { *; }
+-keep class * implements com.sun.jna.Callback { *; }
+-keep class * implements com.sun.jna.Structure { *; }
+-keep class * implements com.sun.jna.Library { *; }
+-keep class io.github.kdroidfilter.** { *; }
+-keep interface io.github.kdroidfilter.** { *; }
+-keep class uniffi.** { *; }
+-keep interface uniffi.** { *; }
 -keep class io.sentry.** { *; }
 -keep class com.google.protobuf.** { *; }
 -keep class org.bytedeco.** { *; }
@@ -38,5 +44,7 @@
 -dontwarn okhttp3.internal.platform.**
 -dontwarn org.bytedeco.javacpp.**
 -dontwarn org.bytedeco.javacv.**
+-dontwarn io.github.kdroidfilter.**
+-dontwarn uniffi.**
 
 -keepattributes Exceptions,InnerClasses,Signature,EnclosingMethod,*Annotation*

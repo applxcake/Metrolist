@@ -54,6 +54,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,9 +72,12 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -90,12 +94,14 @@ import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import com.metrolist.android.App
 import com.metrolist.android.BuildConfig
+import com.metrolist.android.LocalIsInPipMode
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
+import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.AndroidPlaybackController
 import com.metrolist.android.playback.ListenTogetherPlaybackRequest
@@ -111,6 +117,8 @@ import com.metrolist.android.ui.component.rememberBottomSheetState
 import com.metrolist.android.ui.components.AccountMenu
 import com.metrolist.android.ui.components.MiniPlayer
 import com.metrolist.android.ui.components.PinnableAppItem
+import com.metrolist.android.ui.player.MusicVideoSurface
+import com.metrolist.android.ui.player.PictureInPictureHelper
 import com.metrolist.android.ui.player.PlayerScreen
 import com.metrolist.android.ui.screens.AlbumScreen
 import com.metrolist.android.ui.screens.ArtistScreenHost
@@ -150,8 +158,10 @@ import com.metrolist.android.ui.utils.resetHeightOffset
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.update.AppUpdateState
 import com.metrolist.android.update.GitHubRelease
+import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.isAndroidAutomotive
 import com.metrolist.android.utils.isAndroidTv
+import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.FriendsViewModel
 import com.metrolist.android.viewmodels.LibraryViewModel
@@ -621,6 +631,34 @@ fun MetrolistApp(
                     var pendingOpenPlayer by rememberSaveable { mutableStateOf(false) }
                     val miniPlayerFocusRequester = remember { FocusRequester() }
                     val youtubeMusicLabel = stringResource(R.string.youtube_music)
+                    val focusManager = LocalFocusManager.current
+                    val keyboardController = LocalSoftwareKeyboardController.current
+                    val hapticManager = rememberHapticManager()
+
+                    val isPlayerExpandedOrExpanding by remember {
+                        derivedStateOf {
+                            playerBottomSheetState.isExpanded || playerBottomSheetState.progress > 0f
+                        }
+                    }
+
+                    LaunchedEffect(isPlayerExpandedOrExpanding) {
+                        if (isPlayerExpandedOrExpanding) {
+                            focusManager.clearFocus(force = true)
+                            keyboardController?.hide()
+                        }
+                    }
+
+                    DisposableEffect(lifecycleOwner, isPlayerExpandedOrExpanding) {
+                        val observer =
+                            LifecycleEventObserver { _, event ->
+                                if (event == Lifecycle.Event.ON_RESUME && isPlayerExpandedOrExpanding) {
+                                    focusManager.clearFocus(force = true)
+                                    keyboardController?.hide()
+                                }
+                            }
+                        lifecycleOwner.lifecycle.addObserver(observer)
+                        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                    }
 
                     LaunchedEffect(Unit) {
                         playerBottomSheetState.snapTo(0.dp)
@@ -766,6 +804,25 @@ fun MetrolistApp(
                         }
                     }
 
+                    val isInPipMode = LocalIsInPipMode.current
+                    val isPlayerConnected by playerConnection.isConnected.collectAsState()
+                    val videoPlayer = if (isPlayerConnected) playerConnection.videoPlayer else null
+                    val playbackResource by playerConnection.currentPlaybackResource.collectAsState()
+                    val activity = remember(context) { context.findActivity() }
+                    val videoSize = videoPlayer?.videoSize
+                    val hasVideo = playbackResource?.hasVideo == true
+
+                    LaunchedEffect(isInPipMode, isPlaying, videoSize, hasVideo) {
+                        if (activity != null) {
+                            PictureInPictureHelper.updatePictureInPictureParams(
+                                activity = activity,
+                                isPlaying = isPlaying,
+                                videoSize = videoSize,
+                                hasVideo = hasVideo,
+                            )
+                        }
+                    }
+
                     Box(Modifier.fillMaxSize()) {
                         MetrolistNavigationScaffold(
                             navigator = navigator,
@@ -783,7 +840,7 @@ fun MetrolistApp(
                                     FocusRequester.Default
                                 },
                             onScrollToTop = ::requestScrollToTop,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (isInPipMode) 0f else 1f },
                         ) {
                             Box(Modifier.fillMaxSize()) {
                                 Scaffold(
@@ -1135,39 +1192,6 @@ fun MetrolistApp(
                                         }
                                     }
                                 }
-
-                                if (
-                                    shouldShowMiniPlayer &&
-                                    !playerBottomSheetState.isDismissed &&
-                                    !playerBottomSheetState.isExpanded
-                                ) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxSize()
-                                                .zIndex(2f)
-                                                .padding(bottom = miniPlayerContentBottomOffset)
-                                                .graphicsLayer { alpha = 1f - playerBottomSheetState.progress },
-                                    ) {
-                                        MiniPlayer(
-                                            onExpand = {
-                                                focusPlayPauseOnPlayerExpand = false
-                                                playerBottomSheetState.expandSoft()
-                                            },
-                                            onDpadExpand = {
-                                                focusPlayPauseOnPlayerExpand = true
-                                                playerBottomSheetState.expandSoft()
-                                            },
-                                            onDismiss = {
-                                                playerConnection.stop()
-                                                playerBottomSheetState.dismiss()
-                                            },
-                                            modifier = Modifier.align(Alignment.BottomCenter),
-                                            bottomSheetState = playerBottomSheetState,
-                                            cardFocusRequester = miniPlayerFocusRequester,
-                                        )
-                                    }
-                                }
                             }
                         }
 
@@ -1177,14 +1201,13 @@ fun MetrolistApp(
                                 Modifier
                                     .fillMaxSize()
                                     .zIndex(
-                                        if (playerBottomSheetState.isCollapsed ||
-                                            playerBottomSheetState.progress <= 0.05f
-                                        ) {
+                                        if (playerBottomSheetState.isDismissed || !shouldShowMiniPlayer) {
                                             -1f
                                         } else {
                                             1f
                                         },
                                     ),
+                            collapsedHeaderHeight = MiniPlayerHeight,
                             background = {
                                 if (hasMedia && !playerBottomSheetState.isCollapsed) {
                                     Box(
@@ -1195,11 +1218,40 @@ fun MetrolistApp(
                                     )
                                 }
                             },
-                            onDismiss = null,
+                            onDismiss = {
+                                hapticManager.performHapticFeedback(HapticType.MEDIUM)
+                                playerConnection.stop()
+                                playerBottomSheetState.dismiss()
+                            },
                             isCollapsedContentClickable = false,
-                            isExpandable = !playerBottomSheetState.isCollapsed,
+                            isExpandable = true,
+                            isDraggableWhenCollapsed = true,
                             preserveContentWhenCollapsed = true,
-                            collapsedContent = {},
+                            collapsedContent = {
+                                if (shouldShowMiniPlayer) {
+                                    MiniPlayer(
+                                        onExpand = {
+                                            focusManager.clearFocus(force = true)
+                                            keyboardController?.hide()
+                                            focusPlayPauseOnPlayerExpand = false
+                                            playerBottomSheetState.expandSoft()
+                                        },
+                                        onDpadExpand = {
+                                            focusManager.clearFocus(force = true)
+                                            keyboardController?.hide()
+                                            focusPlayPauseOnPlayerExpand = true
+                                            playerBottomSheetState.expandSoft()
+                                        },
+                                        onDismiss = {
+                                            hapticManager.performHapticFeedback(HapticType.MEDIUM)
+                                            playerConnection.stop()
+                                            playerBottomSheetState.dismiss()
+                                        },
+                                        bottomSheetState = playerBottomSheetState,
+                                        cardFocusRequester = miniPlayerFocusRequester,
+                                    )
+                                }
+                            },
                         ) {
                             PlayerScreen(
                                 bottomSheetState = playerBottomSheetState,
@@ -1232,7 +1284,12 @@ fun MetrolistApp(
 
                     SnackbarHost(
                         hostState = snackbarHostState,
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = miniPlayerCollapsedBound + 16.dp).zIndex(100f),
+                        modifier =
+                            Modifier
+                                .align(
+                                    Alignment.BottomCenter,
+                                ).padding(bottom = miniPlayerCollapsedBound + 16.dp)
+                                .zIndex(100f),
                     )
 
                     if (showContinuePlaybackPrompt) {
@@ -1277,6 +1334,36 @@ fun MetrolistApp(
                     }
 
                     BottomSheetMenu(state = menuState)
+
+                    if (isInPipMode) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .zIndex(999f)
+                                    .background(Color.Black),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (hasVideo && videoPlayer != null) {
+                                MusicVideoSurface(
+                                    player = videoPlayer,
+                                    modifier = Modifier.fillMaxSize(),
+                                    fillContainer = true,
+                                    useSurfaceView = true,
+                                    showControls = false,
+                                    isPip = true,
+                                    cornerRadius = 0.dp,
+                                )
+                            } else {
+                                AsyncImage(
+                                    url = currentSong?.thumbnail,
+                                    contentDescription = currentSong?.title,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

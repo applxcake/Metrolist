@@ -77,7 +77,7 @@ private const val PREPARATION_TIMEOUT_MS = 15_000L
 private const val RELEASE_STATS_TIMEOUT_MS = 2_000L
 private const val MUSIC_VIDEO_TAG = "MusicVideo"
 private const val RESTART_CURRENT_ITEM_THRESHOLD_MS = 5_000L
-private const val SWITCH_READY_BUFFER_MS = 1_000L
+private const val SWITCH_READY_BUFFER_MS = 500L
 private const val SWITCH_RETARGET_THRESHOLD_MS = 100L
 private const val FAST_POLL_INTERVAL_MS = 25L
 private const val STATE_UPDATE_INTERVAL_MS = 100L
@@ -773,6 +773,7 @@ class ExoPlaybackPlayer(
                         logger = MetrolistInnerTubeLogger,
                     ).chunks()
                 },
+                tempDirectory = context.cacheDir,
             ).also { activeVideoSource = it }
         }
     }
@@ -899,16 +900,19 @@ class ExoPlaybackPlayer(
                                 }
 
                                 MediaPreparationResult.Ready -> {
+                                    var retargeted = false
                                     while (shouldCommit() && exo === previousPlayer) {
                                         val liveTargetPosition = currentTargetPosition()
                                         val needsRetarget =
-                                            shouldRetargetWarmedReplacement(
-                                                targetPositionMs = liveTargetPosition,
-                                                replacementPositionMs = candidate.currentPosition,
-                                                isPlaying = previousPlayer.playWhenReady,
-                                            )
+                                            !retargeted &&
+                                                shouldRetargetWarmedReplacement(
+                                                    targetPositionMs = liveTargetPosition,
+                                                    replacementPositionMs = candidate.currentPosition,
+                                                    isPlaying = previousPlayer.playWhenReady,
+                                                )
                                         // Let a pending seek settle before correcting against the live audio clock again.
                                         if (needsRetarget && candidate.playbackState == Player.STATE_READY) {
+                                            retargeted = true
                                             Timber.tag(MUSIC_VIDEO_TAG).d(
                                                 "replacement retarget videoId=%s fromMs=%d toMs=%d bufferedMs=%d",
                                                 preparedResource.videoId,
@@ -925,11 +929,11 @@ class ExoPlaybackPlayer(
                                             return@withTimeoutOrNull MediaPreparationResult.Failed(it)
                                         }
                                         if (
-                                            !needsRetarget && candidate.playbackState == Player.STATE_READY &&
+                                            candidate.playbackState == Player.STATE_READY &&
                                             (!previousPlayer.playWhenReady || candidate.isPlaying) &&
                                             hasSwitchBuffer(
                                                 bufferedPositionMs = candidate.bufferedPosition,
-                                                targetPositionMs = liveTargetPosition,
+                                                targetPositionMs = candidate.currentPosition,
                                                 durationMs = candidate.duration,
                                             )
                                         ) {
@@ -1370,6 +1374,7 @@ private fun buildAudioMediaSource(
                             logger = MetrolistInnerTubeLogger,
                         ).chunks()
                     },
+                    tempDirectory = context.cacheDir,
                 ).also(onAudioSourceOpened)
             DataSource.Factory { SeekableMediaDataSource(source) }
         } else {
@@ -1407,6 +1412,7 @@ private fun buildVideoMediaSource(
                             logger = MetrolistInnerTubeLogger,
                         ).chunks()
                     },
+                    tempDirectory = context.cacheDir,
                 ).also(onVideoSourceOpened)
             DataSource.Factory { SeekableMediaDataSource(source) }
         } else if (resource.hasDirectVideo) {

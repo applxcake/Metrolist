@@ -86,9 +86,12 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.Player
+import com.metrolist.android.LocalIsInPipMode
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.R
 import com.metrolist.android.extensions.findActivity
+import com.metrolist.android.ui.player.PictureInPictureHelper
 import com.metrolist.android.ui.utils.nativeBlurCompat
 import com.metrolist.android.utils.formatQueueTime
 import com.metrolist.android.viewmodels.PlayerViewModel
@@ -273,29 +276,34 @@ fun FullscreenPlayerContent(
             )
         }
 
+        val isInPipMode = LocalIsInPipMode.current
+
         // Overlay Controls
-        FullscreenControlsOverlay(
-            currentSong = currentSong,
-            isPlaying = isPlaying,
-            duration = duration,
-            isLiked = isLiked,
-            uiState = uiState,
-            onTogglePlay = viewModel::togglePlayPause,
-            onSkipNext = viewModel::next,
-            onSkipPrevious = viewModel::previous,
-            onToggleLike = onToggleLike,
-            onShareSong = onShareSong,
-            onToggleFullscreen = onToggleFullscreen,
-            onToggleLyrics = { viewModel.setLyricsVisible(!uiState.isLyricsVisible) },
-            onToggleQueue = { viewModel.setQueueVisible(!uiState.isQueueVisible) },
-            onToggleShuffle = viewModel::toggleShuffle,
-            onToggleRepeat = viewModel::toggleRepeat,
-            onShowPlayerMenu = onShowPlayerMenu,
-            onToggleSubtitle = { viewModel.setSubtitleActive(!uiState.isSubtitleActive) },
-            visible = controlsVisible,
-            onVisibilityChange = { controlsVisible = it },
-            viewModel = viewModel,
-        )
+        if (!isInPipMode) {
+            FullscreenControlsOverlay(
+                currentSong = currentSong,
+                isPlaying = isPlaying,
+                duration = duration,
+                isLiked = isLiked,
+                uiState = uiState,
+                videoPlayer = videoPlayer,
+                onTogglePlay = viewModel::togglePlayPause,
+                onSkipNext = viewModel::next,
+                onSkipPrevious = viewModel::previous,
+                onToggleLike = onToggleLike,
+                onShareSong = onShareSong,
+                onToggleFullscreen = onToggleFullscreen,
+                onToggleLyrics = { viewModel.setLyricsVisible(!uiState.isLyricsVisible) },
+                onToggleQueue = { viewModel.setQueueVisible(!uiState.isQueueVisible) },
+                onToggleShuffle = viewModel::toggleShuffle,
+                onToggleRepeat = viewModel::toggleRepeat,
+                onShowPlayerMenu = onShowPlayerMenu,
+                onToggleSubtitle = { viewModel.setSubtitleActive(!uiState.isSubtitleActive) },
+                visible = controlsVisible,
+                onVisibilityChange = { controlsVisible = it },
+                viewModel = viewModel,
+            )
+        }
     }
 }
 
@@ -307,6 +315,7 @@ private fun FullscreenControlsOverlay(
     duration: Long,
     isLiked: Boolean,
     uiState: PlayerViewModel.PlayerUiState,
+    videoPlayer: Player?,
     onTogglePlay: () -> Unit,
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
@@ -487,16 +496,12 @@ private fun FullscreenControlsOverlay(
                             ) {
                                 IconButton(
                                     onClick = {
-                                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                                            try {
-                                                activity?.enterPictureInPictureMode(
-                                                    android.app.PictureInPictureParams
-                                                        .Builder()
-                                                        .build(),
-                                                )
-                                            } catch (e: Exception) {
-                                                // Handle PiP failure
-                                            }
+                                        if (activity != null) {
+                                            PictureInPictureHelper.enterPictureInPicture(
+                                                activity = activity,
+                                                isPlaying = isPlaying,
+                                                videoSize = videoPlayer?.videoSize,
+                                            )
                                         }
                                     },
                                     modifier = Modifier.size(40.dp, 32.dp),
