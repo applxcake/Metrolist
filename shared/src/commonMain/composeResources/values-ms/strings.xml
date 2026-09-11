@@ -363,8 +363,6 @@
     <string name="app_font_checking">Memeriksa fon yang dipasang…</string>
     <string name="app_font_reset">Tetapkan semula fon</string>
     <string name="app_font_reset_description">Gunakan fon sistem dan alih keluar fon yang diimport</string>
-    <plurals name="download_notification_progress">
-    </plurals>
     <string name="material_you">Material You</string>
     <string name="app_font_downloading">Memuat turun %1$s…</string>
     <string name="app_font_active">Aktif</string>
