@@ -2112,12 +2112,12 @@
     <string name="import_connect_apple_music_account">Autentifica-te folosind contul Apple Music</string>
     <string name="import_apple_music_account_playlists">Alege din biblioteca Apple Music</string>
     <string name="import_paste_apple_music_link">Lipește linkul Apple Music</string>
-    <string name="import_paste_youtube_link">Lipește link-ul YouTube Music</string>
+    <string name="import_paste_youtube_link">Lipește linkul YouTube Music</string>
     <string name="import_paste_deezer_link">Lipește linkul Deezer</string>
-    <string name="import_paste_tidal_prompt">Lipește link-ul Tidal</string>
-    <string name="import_paste_amazon_prompt">Lipește link-ul Amazon Music</string>
+    <string name="import_paste_tidal_prompt">Lipește linkul Tidal</string>
+    <string name="import_paste_amazon_prompt">Lipește linkul Amazon Music</string>
     <string name="apple_music_sign_in">Autentificare Apple Music</string>
-    <string name="apple_music_login_failed">Autentificarea în Apple Music a eșuat.</string>
+    <string name="apple_music_login_failed">Autentificarea la Apple Music a eșuat.</string>
     <string name="apple_music_login_ready">Gata pentru deschiderea autentificării Apple Music.</string>
     <string name="apple_music_login_waiting">Se așteaptă autentificarea în Apple Music…</string>
     <string name="apple_music_login_button">Deschide autentificarea Apple Music</string>
@@ -2130,7 +2130,7 @@
     <string name="import_deezer_picker_title">Alege din biblioteca Deezer</string>
     <string name="import_deezer_picker_description">Selectează playlisturile pe care vrei să le imporți</string>
     <string name="import_deezer_selected_count">%1$d selectate</string>
-    <string name="deezer_login_failed">Autentificarea în Deezer a eșuat.</string>
+    <string name="deezer_login_failed">Autentificarea la Deezer a eșuat.</string>
     <string name="import_connect_tidal_account">Autentifică-te folosind contul Tidal</string>
     <string name="import_tidal_account_playlists">Alege din biblioteca Tidal</string>
     <string name="import_tidal_session_sign_in">Autentifică-te folosind contul tău Tidal în fereastra de mai sus pentru a continua.</string>
@@ -2144,10 +2144,10 @@
     <string name="import_amazon_picker_title">Alege din biblioteca Amazon Music</string>
     <string name="import_amazon_picker_description">Selectează playlisturile pe care vrei să le imporți</string>
     <string name="import_amazon_selected_count">%1$d selectate</string>
-    <string name="amazon_music_login_failed">Autentificarea în Amazon Music a eșuat.</string>
+    <string name="amazon_music_login_failed">Autentificarea în Amazon Music a eșuat</string>
     <string name="import_notifier_title">Se importă playlistul</string>
     <string name="import_status_fetching_metadata">Se preiau metadatele playlistului…</string>
-    <string name="import_status_fetching_tracks">Se încarcă piese: %1$d / %2$s…</string>
+    <string name="import_status_fetching_tracks">Se încarcă piesele: %1$d / %2$s…</string>
     <string name="import_status_matching_tracks">Se potrivește melodia %1$d din %2$d: %3$s…</string>
     <string name="import_status_matching_tracks_short">Se potrivesc %1$d din %2$d…</string>
     <string name="import_status_saving_tracks">Se salvează în bibliotecă: %1$d / %2$d…</string>
@@ -2202,9 +2202,9 @@
     <string name="lastfm_not_logged_in">Nu ești autentificat</string>
     <string name="lastfm_changes_save_automatically">Modificări salvate automat.</string>
     <string name="lastfm_login_session_invalid">Răspuns sesiune nevalid</string>
-    <string name="import_error_youtube_dedicated_flow">Pentru playlisturile YouTube, folosește opțiunea dedicată de import YouTube.</string>
+    <string name="import_error_youtube_dedicated_flow">Pentru playlisturile YouTube, folosește opțiunea dedicată de import YouTube</string>
     <string name="import_error_invalid_youtube_url">Adresa URL a playlistului YouTube nu este validă</string>
-    <string name="import_error_no_tracks_recognized">Nu au fost recunoscute melodii în textul sau linkul furnizat.</string>
+    <string name="import_error_no_tracks_recognized">Nu au fost recunoscute melodii în textul sau linkul furnizat</string>
     <string name="import_source_text_file">Text / Fișier</string>
     <string name="import_error_no_tracks_to_import">Nu există melodii de importat</string>
     <string name="import_error_no_library_matches">Nu s-a putut găsi nicio potrivire pentru melodii în biblioteca muzicală</string>
@@ -2264,4 +2264,49 @@
     <string name="keyboard_shortcuts_sheet">Foaie cu comenzi rapide de la tastatură</string>
     <string name="sync_host_volume">Sincronizează volimul gazdei</string>
     <string name="auto_approve_suggestions">Aprobă automat sugestiile de melodii</string>
+    <string name="shortcuts_navigation_interface">Navigare și interfață</string>
+    <string name="shortcut_play_pause">Redare / Pauză</string>
+    <string name="also_delete_from_youtube">Șterge de asemenea și de pe YouTube</string>
+    <string name="more_options_for">Mai multe opțiuni pentru %1$s</string>
+    <plurals name="n_song">
+        <item quantity="one">O melodie</item>
+        <item quantity="few">%1$d melodii</item>
+        <item quantity="other">%1$d de melodii</item>
+    </plurals>
+    <string name="privacy_policy">Citeșre-ne politica de confidențialitate</string>
+    <string name="min_track_duration">Durată minimă a unei piese: %1$ds</string>
+    <string name="stopping_after_current_song">Se oprește după melodia curentă</string>
+    <string name="shortcut_toggle_captions">Comută subtitrările</string>
+    <string name="logs_copied_to_clipboard">Jurnale copiate în clipboard</string>
+    <string name="remove_from_saved_podcasts">Eliminat din podcasturile salvate</string>
+    <string name="no_media_information_available">Nu există informații despre media disponibile</string>
+    <string name="lastfm_logged_in_as">Autentificat ca %1$s</string>
+    <string name="server_logs_desc">Jurnale pentru depanare și conexiune</string>
+    <string name="manual_translate_this_track">Manual: tradu această piesă</string>
+    <string name="no_lyrics_for_this_track">Niciun vers pentru această piesă</string>
+    <string name="remove_from_search_history">Elimină %1$s din istoricul căutărilor</string>
+    <string name="shortcut_seek_backward_forward">Derulează înapoi / înainte 5s</string>
+    <string name="shortcut_jump_percent" formatted="false">Sari la 0% – 90%</string>
+    <string name="action_cannot_undone">Această acțiune nu poate fi anulată.</string>
+    <string name="listenbrainz_scrobbling_desc">Trimite piesele ascultate către ListenBrainz</string>
+    <plurals name="removed_downloads">
+        <item quantity="one">S-a eliminat %1$d descărcare</item>
+        <item quantity="few">S-au eliminat %1$d descărcări</item>
+        <item quantity="other">S-au eliminat %1$d de descărcări</item>
+    </plurals>
+    <plurals name="removed_from_queue">
+        <item quantity="one">S-a eliminat %1$d melodie din coadă</item>
+        <item quantity="few">S-au eliminat %1$d melodii din coadă</item>
+        <item quantity="other">S-au eliminat %1$d de melodii din coadă</item>
+    </plurals>
+    <plurals name="removed_songs_from_playlist">
+        <item quantity="one">S-a eliminat %1$d melodie din playlist</item>
+        <item quantity="few">S-au eliminat %1$d melodii din playlist</item>
+        <item quantity="other">S-au eliminat %1$d de melodii din playlist</item>
+    </plurals>
+    <plurals name="stored_remove_selected_title">
+        <item quantity="one">Elimini %1$d melodie de pe acest dispozitiv?</item>
+        <item quantity="few">Elimini %1$d melodii de pe acest dispozitiv?</item>
+        <item quantity="other">Elimini %1$d de melodii de pe acest dispozitiv?</item>
+    </plurals>
 </resources>
