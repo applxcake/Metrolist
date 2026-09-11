@@ -166,7 +166,8 @@
     <string name="download_completion_summary">%1$d descargados, %2$d con error</string>
     <plurals name="download_notification_progress">
         <item quantity="one">Descargado %1$d de %2$d canciones, %3$d con error</item>
-        <item quantity="many">Descagadas %1$d de %2$d canciones, %3$d con error</item>
+        <item quantity="many">Descagadas %1$d de %2$d canciones, %3$d con errores</item>
+        <item quantity="other">Descagadas %1$d de %2$d canciones, %3$d con errores</item>
     </plurals>
     <string name="view_song_info">Ver la información de la canción</string>
     <string name="select_songs">Seleccionar canciones</string>
@@ -2392,4 +2393,47 @@
     </plurals>
     <plurals name="n_song">
     </plurals>
+    <plurals name="n_selected">
+        <item quantity="one">Seleccionado</item>
+        <item quantity="many">Seleccionados</item>
+        <item quantity="other">Seleccionados</item>
+    </plurals>
+    <string name="mix">Mezcla</string>
+    <string name="search_library">Buscar en tu librería</string>
+    <plurals name="n_artist">
+        <item quantity="one">%1$dArtista</item>
+        <item quantity="many">%1$dArtistas</item>
+        <item quantity="other">%1$dArtistas</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="one">%1$dMes</item>
+        <item quantity="many">%1$dMeses</item>
+        <item quantity="other">%1$dMeses</item>
+    </plurals>
+    <string name="download_pause_all">Pausar todo</string>
+    <string name="download_resume_all">Reanudar todo</string>
+    <string name="download_cancel_all">Cancelar todo</string>
+    <string name="could_not_create_playlist">No se ha podido crear la playlist:%1$s</string>
+    <plurals name="n_album">
+        <item quantity="one">%1$dAlbum</item>
+        <item quantity="many">%1$dÁlbumes</item>
+        <item quantity="other">%1$dÁlbumes</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="one">%1$dSemana</item>
+        <item quantity="many">%1$dSemanas</item>
+        <item quantity="other">%1$dSemanas</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="one">%1$dAño</item>
+        <item quantity="many">%1$dAños</item>
+        <item quantity="other">%1$dAños</item>
+    </plurals>
+    <string name="sleep_timer_minutes">%1$dMin</string>
+    <string name="sleep_timer_end_current_song">Fin de la cancion actual</string>
+    <string name="sleep_timer_fade_out_enabled">El audio se desvancera durante el último minuto.</string>
+    <string name="sleep_timer_remaining">Restante: %1$d</string>
+    <string name="sleep_timer_start">Iniciar</string>
+    <string name="sleep_timer_cancel">Cancelar temporizador</string>
+    <string name="home_unavailable">Inició no disponible</string>
 </resources>
