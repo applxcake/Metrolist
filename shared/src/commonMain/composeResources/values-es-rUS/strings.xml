@@ -487,4 +487,23 @@
     <string name="listenbrainz_connect_token">Conectarse con un token de usuario de ListenBrainz</string>
     <string name="listenbrainz_enable_description">Enviar canciones reproducidas a ListenBrainz</string>
     <string name="listenbrainz_now_playing_description">Mostrar la canción que se está reproduciendo actualmente en ListenBrainz</string>
+    <string name="downloads">Descargas</string>
+    <string name="youtube_playlists">Listas de reproducción de Youtube</string>
+    <string name="podcasts">Podcasts</string>
+    <string name="download_location">Ubicación de descarga</string>
+    <string name="animated_cover_resolution_low">Baja (360p)</string>
+    <string name="animated_cover_resolution_medium">Media (720p)</string>
+    <string name="animated_cover_resolution_high">Alta (1080p)</string>
+    <string name="settings_clear_search_history_description">Eliminar el historial de busqueda de este dispositivo y de Youtube.</string>
+    <string name="settings_clear_search_history_confirm_message">Esto eliminará el historial de busqueda completo. Esta acción no puede deshacerse.</string>
+    <string name="settings_show_secret">Mostrar secreto</string>
+    <string name="settings_hide_secret">Ocultar secreto</string>
+    <string name="block_screenshots">Bloquear capturas de pantalla</string>
+    <string name="block_screenshots_desc">Bloquea la captura y la grabación de pantalla. El contenido de la aplicación tambien se ocultará en la pestaña de aplicaciones recientes y en otras pantallas no seguras.</string>
+    <string name="hidden_playlists">Elementos ocultos de la biblioteca</string>
+    <string name="hidden_playlists_desc">Restaura los elementos ocultos de la biblioteca</string>
+    <string name="animated_cover_cache">Caché de portadas animadas</string>
+    <string name="max_animated_cover_cache_size">Tamaño máximo del caché de portadas animadas</string>
+    <string name="clear_animated_cover_cache">Borrar caché de portadas animadas</string>
+    <string name="animated_cover_resolution">Calidad de las portadas animadas</string>
 </resources>
