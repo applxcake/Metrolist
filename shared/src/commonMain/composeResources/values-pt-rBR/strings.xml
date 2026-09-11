@@ -158,7 +158,7 @@
     <string name="appearance_player">Reprodutor</string>
     <string name="appearance_misc">Outros</string>
     <string name="appearance_default_open_tab">Aba padrão ao abrir o app</string>
-    <string name="player_settings_title">Tocador e áudio</string>
+    <string name="player_settings_title">Reprodutor e áudio</string>
     <string name="lyrics_text_position_left">Esquerda</string>
     <string name="lyrics_text_position_center">Centro</string>
     <string name="lyrics_text_position_right">Direita</string>
@@ -457,4 +457,22 @@
     <string name="appearance_enable_haptic_feedback">Feedback háptico</string>
     <string name="appearance_enable_haptic_feedback_description">Vibrar no toque dos botões e interações</string>
     <string name="appearance_auto_playlists">Listas de reprodução automáticas</string>
+    <string name="lyrics_source_preference">Preferência da fonte das letras</string>
+    <string name="lyrics_behavior">Comportamento das Letras</string>
+    <string name="lyrics_respect_agent_positioning">Respeitar a posição do agente</string>
+    <string name="lyrics_hide_status_bar_fullscreen">Esconder controle de mídia em tela cheia</string>
+    <string name="appearance_show_liked_playlist">Mostrar a lista de reprodução Favoritos</string>
+    <string name="appearance_show_downloaded_playlist">Mostrar a lista de reprodução Baixados</string>
+    <string name="appearance_show_top_playlist">Mostrar a lista de reprodução Meu Top 100</string>
+    <string name="appearance_show_uploaded_playlist">Mostrar a lista de reprodução Carregados</string>
+    <string name="sources">Fontes</string>
+    <string name="appearance_show_cached_playlist">Mostrar a lista de reprodução Em Cache</string>
+    <string name="lyrics_upstream_providers">Fontes das Letras</string>
+    <string name="lyrics_upstream_providers_desc">Configure a prioridade das fontes com os botões de seta. Alterne cada fonte entre ligado ou desligado. O aplicativo irá tentar as fontes ligadas nessa ordem.</string>
+    <string name="lyrics_provider_unknown_description">Fonte de letras adicional.</string>
+    <string name="lyrics_respect_agent_positioning_desc">Alinhar as letras baseado na função do agente (ex. vocais de fundo).</string>
+    <string name="lyrics_alignment">Alinhamento das letras</string>
+    <string name="lyrics_hide_status_bar_fullscreen_desc">Esconder o controle de mídia enquanto o modo de tela cheia com letras está ativo.</string>
+    <string name="lyrics_change_on_tap">Mudar as letras no toque</string>
+    <string name="lyrics_settings_title">Letras</string>
 </resources>
