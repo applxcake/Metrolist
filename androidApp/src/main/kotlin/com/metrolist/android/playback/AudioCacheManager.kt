@@ -76,6 +76,12 @@ class AudioCacheManager(
             entry.kind == KIND_DOWNLOAD && audioSize(entry.filePath) >= MIN_AUDIO_BYTES
         }
 
+    suspend fun isCached(songId: String): Boolean =
+        withContext(Dispatchers.IO) {
+            val entry = database.dao().cachedAudio(songId) ?: return@withContext false
+            audioSize(entry.filePath) >= MIN_AUDIO_BYTES
+        }
+
     suspend fun getCachedPlaybackResource(songId: String): PlaybackResource? =
         withContext(Dispatchers.IO) {
             val entry = database.dao().cachedAudio(songId) ?: return@withContext null
