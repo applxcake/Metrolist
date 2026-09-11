@@ -624,7 +624,6 @@
     <string name="scrobble_connecting">Подключаемся…</string>
     <string name="lastfm_connect_title">Подключить Last.fm</string>
     <string name="spotify_batch_import_success">Импортировано %1$d плейлистов с %2$s</string>
-    <string name="app_icon_arctic_haze"></string>
     <string name="restore_stage_reading_settings">читаем устаревшие настройки</string>
     <string name="restore_stage_validating_database">проверяем базу данных бэкапа</string>
     <string name="restore_stage_converting_database">конвертируем устаревшую базу данных</string>
