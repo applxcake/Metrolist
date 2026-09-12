@@ -419,7 +419,6 @@
     <string name="home_load_item_failed">Tidak dapat memuat %1$s</string>
     <string name="home_similar_to_artist">Mirip dengan %1$s</string>
     <string name="keep_microphone_close">Dekatkan mikrofon ke sumber musik.</string>
-    <string name="language_arabic"></string>
     <string name="invalid_room_code">Kode ruang tidak valid</string>
     <string name="leave_room">Keluar dari ruang</string>
     <string name="connect">Hubungkan</string>
