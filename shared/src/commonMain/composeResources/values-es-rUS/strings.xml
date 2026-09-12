@@ -219,9 +219,9 @@
     <string name="queue_loading">Cargando cola…</string>
     <string name="calculating">Calculando…</string>
     <plurals name="queue_track_count_duration">
-        <item quantity="one">%1$d pista · %2$s</item>
-        <item quantity="many">%1$d pistas · %2$s</item>
-        <item quantity="other">%1$d pistas · %2$s</item>
+        <item quantity="one">%1$d canción · %2$s</item>
+        <item quantity="many">%1$d canciones · %2$s</item>
+        <item quantity="other">%1$d canciones · %2$s</item>
     </plurals>
     <string name="suggested_tracks">Sugerencias</string>
     <string name="playback_notification_channel_name">Playback</string>
@@ -317,16 +317,16 @@
     <string name="discord_refresh_rate_limited">Espera un momento antes de actualizar de nuevo</string>
     <string name="discord_refresh_error">Error al actualizar estatus</string>
     <string name="integrations">Integraciones</string>
-    <string name="discord_integration_description">Mostrar tu pista actual en tu perfil de Discord</string>
-    <string name="lastfm_integration_description">Conectar a Last.fm y enviar las pistas reproducidas</string>
-    <string name="listenbrainz_integration_description">Conectar a ListenBrainz y enviar las pistas reproducidas</string>
+    <string name="discord_integration_description">Mostrar tu canción actual en tu perfil de Discord</string>
+    <string name="lastfm_integration_description">Conectar a Last.fm y enviar las canciones reproducidas</string>
+    <string name="listenbrainz_integration_description">Conectar a ListenBrainz y enviar las canciones reproducidas</string>
     <string name="listen_together_integration_description">Escucha música con amigos en tiempo real</string>
     <string name="settings_interface">Interfaz</string>
     <string name="settings_appearance_description">Cambiar el estilo de Metrolist</string>
     <string name="settings_android_auto_description">Cambiar la interfaz de Android Auto</string>
     <string name="settings_playback">Reproducción</string>
     <string name="settings_player_audio_description">Audio, transiciones, lista</string>
-    <string name="track_transition_fade_desc">Desvanecimiento suave entre la pista actual y la siguiente</string>
+    <string name="track_transition_fade_desc">Desvanecimiento suave entre la canción actual y la siguiente</string>
     <string name="settings_content_description">Idioma, feed, descubrimiento</string>
     <string name="settings_lyrics_description">Búsqueda y traducción de letras</string>
     <string name="settings_privacy_security">Privacidad &amp; Seguridad</string>
@@ -394,10 +394,10 @@
     <string name="voice_search_setting_desc">Use el botón del micrófono para buscar por voz. Mantenga presionada la opción de navegación Buscar para reconocer música que se reproduce cerca.</string>
     <string name="backup_restore_title">Respaldo e importación</string>
     <string name="import_csv_playlist">Importar lista de reproducción desde CSV</string>
-    <string name="import_csv_playlist_description">Resolver pistas CSV y crear una lista de reproducción local o de YouTube Music</string>
+    <string name="import_csv_playlist_description">Identificar las canciones del CSV y crear una lista de reproducción local o en YouTube Music</string>
     <string name="import_youtube_playlist">Importar lista de reproducción de YouTube</string>
     <string name="import_youtube_playlist_description">Copiar una lista de reproducción pública en una lista nueva o existente</string>
-    <string name="import_spotify_playlist_description">Inicia sesión en Spotify, elige una o más listas de reproducción, previsualiza sus pistas y asigna coincidencias con canciones de YouTube Music correspondientes</string>
+    <string name="import_spotify_playlist_description">Inicia sesión en Spotify, elige una o más listas de reproducción, previsualiza sus canciones y asigna coincidencias con canciones de YouTube Music correspondientes</string>
     <string name="spotify_sign_in">Iniciar sesión en Spotify</string>
     <string name="spotify_sign_in_again">Iniciar sesión de nuevo</string>
     <string name="spotify_choose_playlists_supporting">Selecciona las listas de reproducción que quieres importar a Metrolist.</string>
@@ -416,20 +416,20 @@
     <string name="spotify_import_multiple_description">Cada lista de reproducción de Spotify se importará como una lista de reproducción separada con su nombre actual.</string>
     <string name="spotify_loading_title">Cargando listas de reproducción</string>
     <string name="spotify_matching_title">Canciones coincidentes</string>
-    <string name="spotify_track_limit_warning">Las importaciones de Spotify están limitadas a las primeras 5.000 pistas en cada lista de reproducción.</string>
+    <string name="spotify_track_limit_warning">Las importaciones de Spotify están limitadas a las primeras 5.000 canciones en cada lista de reproducción.</string>
     <string name="spotify_batch_import_success">Importadas %1$d listas de reproducción con %2$s</string>
     <string name="spotify_batch_import_partial">Importadas %1$d de %2$d listas de reproducción con %3$s. %4$d fallaron.</string>
     <string name="spotify_batch_import_failed">No se pudo importar ninguna de las listas de reproducción de Spotify seleccionadas.</string>
     <string name="spotify_import_cancelled">Importación de Spotify cancelada. Puedes volver a intentarlo cuando estés listo.</string>
     <plurals name="spotify_playlist_track_count">
-        <item quantity="one">%1$d pista</item>
-        <item quantity="many">%1$d pistas</item>
-        <item quantity="other">%1$d pistas</item>
+        <item quantity="one">%1$d canción</item>
+        <item quantity="many">%1$d canciones</item>
+        <item quantity="other">%1$d canciones</item>
     </plurals>
     <plurals name="spotify_playlist_load_skipped">
-        <item quantity="one">Se omitió %1$d lista de reproducción porque sus pistas no se pudieron cargar.</item>
-        <item quantity="many">Se omitieron %1$d listas de reproducción porque sus pistas no pudieron ser cargadas.</item>
-        <item quantity="other">Se omitieron %1$d listas de reproducción porque sus pistas no pudieron ser cargadas.</item>
+        <item quantity="one">Se omitió %1$d lista de reproducción porque sus canciones no se pudieron cargar.</item>
+        <item quantity="many">Se omitieron %1$d listas de reproducción porque sus canciones no pudieron ser cargadas.</item>
+        <item quantity="other">Se omitieron %1$d listas de reproducción porque sus canciones no pudieron ser cargadas.</item>
     </plurals>
     <string name="spotify_import_skipped_details">No se pudieron cargar las siguientes listas de reproducción:\n%1$s</string>
     <string name="spotify_login_failed">Error al iniciar sesión en Spotify: %1$s</string>
@@ -467,12 +467,12 @@
     <string name="scrobble_delay">Retraso de Scrobble</string>
     <string name="scrobble_delay_description">Porcentaje de duración de la canción que se debe esperar antes de hacer scrobbling</string>
     <string name="scrobble_min_duration">Duración mínima de la canción</string>
-    <string name="scrobble_min_duration_description">Duración mínima de la pista en segundos para hacer scrobbling</string>
+    <string name="scrobble_min_duration_description">Duración mínima de la canción en segundos para hacer scrobbling</string>
     <string name="scrobble_max_delay">Retraso máximo</string>
     <string name="scrobble_max_delay_description">Segundos máximos antes de un scrobble forzado</string>
     <string name="lastfm_connect_account">Conecta tu cuenta de Last.fm</string>
-    <string name="lastfm_enable_description">Registra las pistas reproducidas en tu cuenta de Last.fm</string>
-    <string name="lastfm_now_playing_description">Mostrar la pista que se está reproduciendo en Last.fm</string>
+    <string name="lastfm_enable_description">Registra las canciones reproducidas en tu cuenta de Last.fm</string>
+    <string name="lastfm_now_playing_description">Mostrar la canción que se está reproduciendo en Last.fm</string>
     <string name="lastfm_connect_title">Conecta Last.fm</string>
     <string name="lastfm_connect_description">Ingresa tus credenciales de Last.fm para habilitar el scrobbling</string>
     <string name="lastfm_home_title">Tus scrobbles de Last.fm</string>
@@ -513,4 +513,28 @@
     <string name="queue_source_added_to_mix">Añadir al mix</string>
     <string name="recent_searches">Búsquedas recientes</string>
     <string name="recognition_microphone_permission_not_granted">Necesita permiso para usar el micrófono</string>
+    <string name="listenbrainz_connect_title">Conectar con ListenBrainz</string>
+    <string name="listenbrainz_user_token">Token de usuario</string>
+    <string name="restore_database_incompatible">Esta copia de seguridad usa la versión de la base de datos %1$d, pero esta aplicación admite hasta la versión %2$d. Actualiza Metrolist y vuelve a intentarlo.</string>
+    <string name="restore_failed_detail">No se pudo restaurar la copia de seguridad mientras %1$s.\n\nMotivo: %2$s</string>
+    <string name="restore_error_unknown">No hay detalles adicionales disponibles.</string>
+    <string name="restore_stage_reading_backup">leyendo el archivo de copia de seguridad</string>
+    <string name="restore_stage_reading_settings">leyendo la configuración heredada</string>
+    <string name="restore_stage_validating_database">verificando la base de datos de copia de seguridad</string>
+    <string name="restore_stage_converting_database">convirtiendo la base de datos heredada</string>
+    <string name="restore_stage_stopping_app">preparando la aplicación para restaurar</string>
+    <string name="restore_stage_installing_database">instalando la base de datos restaurada</string>
+    <string name="restore_stage_verifying_database">abriendo la base de datos restaurada</string>
+    <string name="restore_stage_applying_settings">aplicando la configuración restaurada</string>
+    <string name="restore_stage_restarting_app">reiniciando la aplicación</string>
+    <string name="widget_playlists_description">Accesos directos de listas de reproducción con controles del miniplayer</string>
+    <string name="choose_something_below">Elige algo a continuación</string>
+    <string name="content_filters_title">Filtros de contenido</string>
+    <string name="content_filters_filtering">Filtrando</string>
+    <string name="hide_video_songs">Ocultar videos musicales</string>
+    <string name="hide_video_songs_desc">Ocultar versiones en video de canciones en búsquedas y listas de reproducción</string>
+    <string name="hide_non_musical_videos">Ocultar videos no musicales</string>
+    <string name="hide_non_musical_videos_desc">Mantén los videos musicales oficiales pero oculta otro contenido de video como vlogs y tráilers</string>
+    <string name="enable_music_videos" tools:ignore="MissingTranslation">Videos musicales</string>
+    <string name="enable_music_videos_desc" tools:ignore="MissingTranslation">Mostrar el botón de video musical y reproducir el video oficial cuando esté disponible</string>
 </resources>
