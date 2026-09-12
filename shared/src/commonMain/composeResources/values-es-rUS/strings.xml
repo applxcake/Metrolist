@@ -83,7 +83,7 @@
     <string name="squiggly">Ondulado</string>
     <string name="action_logout">Cerrar sesión</string>
     <string name="action_login">Iniciar sesión</string>
-    <string name="login">Inicio</string>
+    <string name="login">Iniciar de sesión</string>
     <string name="audio_quality">Calidad de audio</string>
     <string name="audio_quality_auto">Automático</string>
     <string name="audio_quality_high">Alto</string>
@@ -118,7 +118,7 @@
     <string name="restore_failed">No se pudo restaurar la copia de seguridad</string>
     <string name="dismiss">Descartar</string>
     <string name="preview">Vista previa</string>
-    <string name="about">Sobre</string>
+    <string name="about">Acerca de</string>
     <string name="app_version">Versión de la aplicación</string>
     <string name="settings_content_title">Contenido</string>
     <string name="appearance_title">Apariencia</string>
@@ -177,8 +177,8 @@
         <item quantity="other">Descargadas %1$d de %2$d canciones, %3$d fallaron</item>
     </plurals>
     <string name="download_pause_all">Pausar descargas</string>
-    <string name="download_resume_all">Continuar descargas</string>
-    <string name="download_cancel_all">Cancelar descargas</string>
+    <string name="download_resume_all">Continuar todas</string>
+    <string name="download_cancel_all">Cancelar todas</string>
     <string name="view_song_info">Ver información de la canción</string>
     <string name="loudness_value">%1$s dB</string>
     <string name="select_songs">Seleccionar canciones</string>
@@ -261,7 +261,7 @@
     <string name="explicit_only">Mostrar solo canciones con contenido explícito</string>
     <string name="explicit_only_desc">Ocultar canciones no marcadas como explícitas.</string>
     <string name="backup_create_failed">No se pudo crear la copia de seguridad</string>
-    <string name="credits_lead_developer">Líder de Desarrollo</string>
+    <string name="credits_lead_developer">Desarrollador Líder</string>
     <string name="credits_android_lead">Líder Desarrollador en Android</string>
     <string name="credits_desktop_lead">Líder Desarrollador de escritorio</string>
     <string name="credits_creator">Creador de Metrolist</string>
@@ -289,10 +289,10 @@
     <string name="authors_contributions">%1$d contribuciones</string>
     <string name="about_tab_team">Equipo</string>
     <string name="about_tab_info">Información</string>
-    <string name="discord_enable_rich_presence">Activar integración con Discord</string>
+    <string name="discord_enable_rich_presence">Activar Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Escuchando Metrolist</string>
     <string name="discord_login_description">Conecta tu cuenta de Discord</string>
-    <string name="discord_rich_presence">Presencia enriquecida</string>
+    <string name="discord_rich_presence">Rich Presence</string>
     <string name="discord_state">Estado</string>
     <string name="discord_button1_text_default">Escuchar en YouTube Music</string>
     <string name="discord_button2_text_default">Visita Metrolista</string>
@@ -491,9 +491,9 @@
     <string name="youtube_playlists">Listas de reproducción de Youtube</string>
     <string name="podcasts">Podcasts</string>
     <string name="download_location">Ubicación de descarga</string>
-    <string name="animated_cover_resolution_low">Baja (360p)</string>
-    <string name="animated_cover_resolution_medium">Media (720p)</string>
-    <string name="animated_cover_resolution_high">Alta (1080p)</string>
+    <string name="animated_cover_resolution_low">Baja (360p)</string>
+    <string name="animated_cover_resolution_medium">Media (720p)</string>
+    <string name="animated_cover_resolution_high">Alta (1080p)</string>
     <string name="settings_clear_search_history_description">Eliminar el historial de busqueda de este dispositivo y de Youtube.</string>
     <string name="settings_clear_search_history_confirm_message">Esto eliminará el historial de busqueda completo. Esta acción no puede deshacerse.</string>
     <string name="settings_show_secret">Mostrar secreto</string>
