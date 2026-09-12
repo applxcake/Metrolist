@@ -244,4 +244,24 @@
     <string name="animated_cover_cache">Cache de Capas Animadas</string>
     <string name="max_animated_cover_cache_size">Tamanho máximo de cache de capas animadas</string>
     <string name="clear_animated_cover_cache">Limpar cache de capas animadas</string>
+    <string name="animated_cover_resolution">Qualidade da capa animada</string>
+    <string name="animated_cover_resolution_low">Baixo (360p)</string>
+    <string name="animated_cover_resolution_medium">Médio (720p)</string>
+    <string name="animated_cover_resolution_high">Alto (1080p)</string>
+    <string name="animated_cover_resolution_original">Original</string>
+    <string name="enable_animated_covers">Ativar capas animadas</string>
+    <string name="enable_animated_covers_desc">Mostrar capas de álbuns animadas do Apple Music quando disponível. Usa mais armazenamento e dados-móveis.</string>
+    <string name="settings_clear_search_history_description">Remover as pesquisas guardadas deste dispositivo e do YouTube.</string>
+    <string name="settings_clear_search_history_confirm_message">Isto vai remover todas as pesquisas guardadas. Esta ação não é reversível.</string>
+    <string name="block_screenshots">Bloquear capturas de ecrã</string>
+    <string name="block_screenshots_desc">Bloqueia capturas de ecrã e a gravação do ecrã. Conteúdos da app também estão ocultados do ecrã dos recentes e outros sítios não seguros.</string>
+    <string name="hidden_playlists">Itens da biblioteca ocultados</string>
+    <string name="hidden_playlists_count">Ocultados: %1$d</string>
+    <string name="hidden_playlists_empty">Sem itens da biblioteca ocultados</string>
+    <string name="hidden_playlists_empty_desc">Itens que ocultas da Biblioteca irão aparecer aqui.</string>
+    <string name="hide_from_library">Ocultar da biblioteca</string>
+    <string name="hide_explicit_desc">Ocultar músicas explicitas da navegação, pesquisa e reprodução.</string>
+    <string name="explicit_only">Mostrar apenas músicas explicitas</string>
+    <string name="explicit_only_desc">Ocultar músicas que não estão marcadas como explicitas.</string>
+    <string name="credits_lead_developer">Desenvolvedor Líder</string>
 </resources>
