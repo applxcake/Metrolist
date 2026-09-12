@@ -570,4 +570,11 @@
     <string name="appearance_show_library_tab">Zobrazit kartu Knihovna</string>
     <string name="mysterious_fourth_tab">Tajemná čvrtá karta</string>
     <string name="mysterious_fourth_tab_description">Ostatní karty jsou skryté. Otevři menu účtu, přejdi do Nastavení a pozvi je zpět.</string>
+    <plurals name="blocked_artists_count">
+        <item quantity="one">%1$d umělec zablokován</item>
+        <item quantity="few">%1$d umělci zablokování</item>
+        <item quantity="many">%1$d umělců zablokováno</item>
+        <item quantity="other">%1$d umělců zablokováno</item>
+    </plurals>
+    <string name="android_auto_play_in_order">Přehrát v pořadí</string>
 </resources>
