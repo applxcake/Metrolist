@@ -2051,7 +2051,7 @@
     <string name="unknown_error">Desconocido</string>
     <string name="backup_filename">metrolist-backup</string>
     <string name="create_backup_countdown">Crear copia de seguridad (%1$d)</string>
-    <string name="paired_devices">Dispositivos emparejados</string>
+    <string name="paired_devices">Dispositivos vinculados</string>
     <string name="listen_together_title">Escuchar juntos</string>
     <string name="username_to_block_hint">No hay usuarios bloqueados</string>
     <string name="blocked_user_count">%1$d bloqueados</string>
