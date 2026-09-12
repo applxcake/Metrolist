@@ -405,4 +405,7 @@
     <string name="appearance_show_library_tab">Library ki tab dikhaye</string>
     <string name="mysterious_fourth_tab">Gupt chautha tab</string>
     <string name="mysterious_fourth_tab_description">Baki tabs chup chuke hain. Settings kholne aur unhe vapas bulane ke liye khata menu khole.</string>
+    <string name="lyrics_timing_unsynced">Bina sync ke lyrics</string>
+    <string name="lyrics_timing_line_synced">Line se sync kiye lyrics</string>
+    <string name="lyrics_timing_word_synced">Har shabd se sync kiye lyrics</string>
 </resources>
