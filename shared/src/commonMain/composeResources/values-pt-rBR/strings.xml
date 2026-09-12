@@ -515,4 +515,55 @@
     <string name="android_auto_pinned_playlist_mode_desc">Escolha como as listas de reprodução da conduta irão começar.</string>
     <string name="android_auto_play_in_order">Tocar na ordem</string>
     <string name="android_auto_no_playlists">Nenhuma lista de reprodução está disponível.</string>
+    <string name="android_auto_local_playlist">Lista de reproduções salvas</string>
+    <string name="android_auto_youtube_playlist">Lista de reprodução do YouTube</string>
+    <string name="my_top_100">Meu top 100</string>
+    <string name="uploaded_playlist_name">Carregado</string>
+    <string name="prompt_continue_playback">Pergunte antes de continuar a reprodução</string>
+    <string name="prompt_continue_playback_desc">Restaure a reprodução anterior e pergunte antes a reprodução continuar quando o aplicativo abrir.</string>
+    <string name="continue_playback_title">Continuar a reprodução?</string>
+    <string name="continue_playback_message">Continuar a reprodução de "%1$s"?</string>
+    <string name="yes">Sim</string>
+    <string name="no">Não</string>
+    <string name="voice_search">Pesquisa de voz</string>
+    <string name="voice_search_prompt">O que você deseja escutar?</string>
+    <string name="voice_search_unavailable">Pesquisa de voz não está disponível nesse dispositivo.</string>
+    <string name="voice_search_setting_desc">Use o botão do microfone para pesquisar usando a voz. Segure o item de "Pesquisar" para reconhecer e reproduzir a música das proximidades.</string>
+    <string name="import_csv_playlist">Importar a lista de reprodução de um CSV</string>
+    <string name="import_csv_playlist_description">Resolver as músicas do CSV e criar uma lista de reprodução local ou do YouTube Music</string>
+    <string name="import_youtube_playlist">Importar uma playlist do YouTube</string>
+    <string name="import_youtube_playlist_description">Copiar uma lista de reprodução em uma lista de reprodução nova ou existente</string>
+    <string name="import_spotify_playlist_description">Entre no Spotify, escolha um ou mais listas de reprodução, ouvir excertos das músicas, e achar semelhantes para reproduzir no YouTube Music</string>
+    <string name="spotify_sign_in">Logue no Spotify</string>
+    <string name="spotify_sign_in_again">Logue novamente</string>
+    <string name="spotify_choose_playlists_supporting">Selecione as listas de reprodução que você deseja trazer ao Metrolist.</string>
+    <plurals name="spotify_selected_playlist_count">
+        <item quantity="one">%1$d lista de reprodução selecionada</item>
+        <item quantity="many">%1$d listas de reprodução selecionadas</item>
+        <item quantity="other">%1$d listas de reprodução selecionadas</item>
+    </plurals>
+    <plurals name="spotify_playlist_count">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="many">%1$d playlists</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
+    <string name="spotify_import_multiple_title">Importe listas de reprodução do Spotify</string>
+    <string name="spotify_import_multiple_description">Cada lista de reprodução do Spotify será importada como uma playlist separada com seu nome atual.</string>
+    <string name="spotify_loading_title">Carregando listas de reprodução</string>
+    <string name="spotify_matching_title">Músicas correspondentes</string>
+    <string name="spotify_track_limit_warning">Importações do Spotify são limitadas ás primeiras 5,000 músicas em cada lista de reprodução.</string>
+    <string name="spotify_batch_import_success">Foi importado %1$d listas de reprodução com %2$s música(s)</string>
+    <string name="spotify_batch_import_partial">Foi importado %1$d de %2$d listas de reprodução com %3$s música(s). %4$d falhou, no entanto.</string>
+    <string name="spotify_batch_import_failed">Não foi possível importar nenhuma das listas de reprodução do Spotify selecionadas.</string>
+    <string name="spotify_import_cancelled">Importação do Spotify foi cancelada. Você pode tentar novamente quando estiver pronto.</string>
+    <plurals name="spotify_playlist_track_count">
+        <item quantity="one">%1$d música</item>
+        <item quantity="many">%1$d músicas</item>
+        <item quantity="other">%1$d músicas</item>
+    </plurals>
+    <plurals name="spotify_playlist_load_skipped">
+        <item quantity="one">Foi pulado uma %1$d lista de reprodução porque suas músicas não poderam ser carregadas.</item>
+        <item quantity="many">Foi pulado uma %1$d listas de reproduções porque suas músicas não poderam ser carregadas.</item>
+        <item quantity="other">Foi pulado uma %1$d listas de reproduções porque suas músicas não poderam ser carregadas.</item>
+    </plurals>
 </resources>
