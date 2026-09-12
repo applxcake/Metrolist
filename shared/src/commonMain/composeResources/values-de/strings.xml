@@ -950,7 +950,7 @@
     <string name="listen_together_auto_join_paired_room">Gekoppeltem Raum automatisch beitreten</string>
     <string name="listen_together_pair_this_room">Diesen Raum koppeln</string>
     <string name="listen_together_server">Server</string>
-    <string name="listen_together_servers">Servers</string>
+    <string name="listen_together_servers">Server</string>
     <string name="listen_together_users">Benutzer</string>
     <string name="listen_together_android_user">Android-Benutzer</string>
     <string name="listen_together_blocked_by_host">Durch Host blockiert</string>
@@ -962,7 +962,7 @@
     <string name="listen_together_log_join_rejected">Beitritt abgelehnt</string>
     <string name="listen_together_log_join_request_received">Beitrittsanfrage erhalten</string>
     <string name="listen_together_log_joined_room">Raum beigetreten</string>
-    <string name="listen_together_log_kicked_from_room">Aus Raum herausgeworfen</string>
+    <string name="listen_together_log_kicked_from_room">Aus Raum rausgeworfen</string>
     <string name="listen_together_log_reconnected_to_room">Mit Raum neuverbunden</string>
     <string name="listen_together_log_rejected_blocked_join">Blockierte Beitrittsanfrage abgelehnt</string>
     <string name="listen_together_log_room_created">Raum erstellt</string>
@@ -971,7 +971,7 @@
     <string name="listen_together_log_suggestion_received">Songvorschlag erhalten</string>
     <string name="listen_together_log_suggestion_rejected">Songvorschlag abgelehnt</string>
     <string name="listen_together_log_user_disconnected">Benutzer getrennt</string>
-    <string name="listen_together_log_user_joined">Nutzer beigetreten</string>
+    <string name="listen_together_log_user_joined">Benutzer beigetreten</string>
     <string name="listen_together_log_user_left">Nutzer verlassen</string>
     <string name="listen_together_log_user_reconnected">Nutzer neuverbunden</string>
     <string name="listen_together_log_waiting_for_buffers">Warte auf Wiedergabe-Puffer</string>
@@ -1112,11 +1112,11 @@
     <string name="song_updated">Song aktualisiert</string>
     <string name="sort_value">Sortieren: %1$s</string>
     <string name="source">Quelle</string>
-    <string name="start_typing_to_search_music">Tippe, um zu suchen</string>
+    <string name="start_typing_to_search_music">Tippe, um Musik zu suchen</string>
     <string name="statistics_activity">Aktivität</string>
     <string name="statistics_detailed">Detailliert</string>
-    <string name="statistics_duration_hours_minutes">%1$dh %2$dm</string>
-    <string name="statistics_duration_minutes">%1$dm</string>
+    <string name="statistics_duration_hours_minutes">%1$dStd. %2$dMin.</string>
+    <string name="statistics_duration_minutes">%1$dMin.</string>
     <string name="statistics_hour_track_count">%1$s · %2$s</string>
     <string name="statistics_lifetime">Lebenszeit</string>
     <string name="statistics_listening_habits">Hörgewohnheiten</string>
@@ -1144,7 +1144,23 @@
     <string name="title">Titel</string>
     <string name="token_login">Token-Login</string>
     <string name="top_results">Top-Ergebnisse</string>
-    <string name="total_listening"></string>
+    <string name="total_listening">Gesamthörzeit</string>
     <string name="track">Song</string>
     <string name="tracks">Songs</string>
+    <string name="listen_together_title">Gemeinsam Hören</string>
+    <string name="listen_together_log_title">Gemeinsam Hören-Protokolle</string>
+    <string name="listen_together_how_it_works">Wie es funktioniert</string>
+    <string name="listen_together_how_it_works_body">Gemeinsam Hören ermöglicht es dir mit deinen synchronisiert Musik zu hören. Der Host kontrolliert die Wiedergabe und Gäste hören automatisch das selbe.</string>
+    <string name="listen_together_how_it_works_bullets">• Erstelle einen Raum um Host zu werden\n• Teile deinen Raumcode mit Freunden\n• Gäste können mit dem Raumcode beitreten\n• Nur der Host kann die Wiedergabe steuern</string>
+    <string name="listen_together_share_logs">Gemeinsam Hören-Protokolle teilen</string>
+    <string name="no_lyrics_provider_results">Keine Anbieterergebnisse gefunden</string>
+    <string name="queued_song">In Warteschlange%1$s</string>
+    <string name="start_listening">Starte Anhören</string>
+    <string name="total_time_listening">Gesamthörzeit</string>
+    <string name="tv_sign_in_warning">Google-Anmeldeseiten könnten mit einer Fernbedienung schwer zu benutzen sein. Verbinde eine Tastatur oder Maus, falls die Steuerkreuznavigation ein Feld nicht erreicht.</string>
+    <string name="unable_to_load_podcast">Podcast kann nicht geladen werden</string>
+    <string name="unable_to_update_podcast">Podcast kann nicht aktualisiert werden</string>
+    <string name="unavailable">Nicht verfügbar</string>
+    <string name="unknown_artist">Unbekannter Künstler</string>
+    <string name="unknown_track">Unbekannter Song</string>
 </resources>
