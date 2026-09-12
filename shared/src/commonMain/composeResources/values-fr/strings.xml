@@ -177,7 +177,7 @@
     <string name="download_resume_all">Tout reprendre</string>
     <string name="download_cancel_all">Tout annuler</string>
     <string name="view_song_info">Afficher les infos du titre</string>
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="select_songs">Sélectionner des titres</string>
     <string name="could_not_create_playlist">Impossible de créer la playlist : %1$s</string>
     <plurals name="n_artist">
@@ -240,4 +240,27 @@
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">En cours de lecture</string>
     <string name="music_video_cache" tools:ignore="MissingTranslation">Cache vidéo</string>
     <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Vider le cache vidéo</string>
+    <string name="offset_ms">%1$d ms</string>
+    <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">Supprimer les résolutions vidéo enregistrées pour chaque clip</string>
+    <string name="clear_all_downloads_dialog">Êtes-vous certain·e de vouloir supprimer tous les fichiers audio téléchargés?</string>
+    <string name="song_cache_location">Emplacement du cache des titres</string>
+    <string name="song_cache_location_internal">Stockage interne de l\\'application</string>
+    <string name="song_cache_location_internal_desc">Masqué dans le stockage de l'application</string>
+    <string name="song_cache_location_shared_media">Dossier multimédia partagé</string>
+    <string name="song_cache_directory">Dossier du cache des titres</string>
+    <string name="storage_in_total">%1$s au total</string>
+    <string name="downloads">Téléchargements</string>
+    <string name="youtube_playlists">Playlists YouTube</string>
+    <string name="podcasts">Podcasts</string>
+    <string name="download_location">Emplacement des téléchargements</string>
+    <string name="animated_cover_cache">Cache des pochettes animées</string>
+    <string name="max_animated_cover_cache_size">Taille maximum du cache des pochettes animées</string>
+    <string name="clear_animated_cover_cache">Vider le cache des pochettes animées</string>
+    <string name="animated_cover_resolution">Qualité des pochettes animées</string>
+    <string name="animated_cover_resolution_low">Basse (360p)</string>
+    <string name="animated_cover_resolution_medium">Moyenne (720p)</string>
+    <string name="animated_cover_resolution_high">Élevée (1080p)</string>
+    <string name="animated_cover_resolution_original">Originale</string>
+    <string name="enable_animated_covers">Activer les pochettes animées</string>
+    <string name="enable_animated_covers_desc">Afficher les pochettes animées d'Apple Music lorsqu'elles sont disponibles. Consomme plus d'espace de stockage et de données mobiles.</string>
 </resources>
