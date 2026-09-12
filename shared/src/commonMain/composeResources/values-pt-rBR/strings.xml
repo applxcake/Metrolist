@@ -508,4 +508,11 @@
         <item quantity="other">%1$d artistas bloqueados</item>
     </plurals>
     <string name="android_auto_pinned_playlists">Listas de reprodução de condução fixadas</string>
+    <string name="android_auto_pinned_playlists_desc">Escolha até 6 listas de reprodução para mostrar primeiro na tela do carro para uma reprodução de apenas um toque. As ordens de seleção originais são preservadas.</string>
+    <string name="android_auto_pinned_playlists_count">Fixado: %1$d de %2$d</string>
+    <string name="android_auto_choose_pinned_playlists">Escolher a lista de reprodução para conduzir</string>
+    <string name="android_auto_pinned_playlist_mode">Reprodução da lista de reprodução</string>
+    <string name="android_auto_pinned_playlist_mode_desc">Escolha como as listas de reprodução da conduta irão começar.</string>
+    <string name="android_auto_play_in_order">Tocar na ordem</string>
+    <string name="android_auto_no_playlists">Nenhuma lista de reprodução está disponível.</string>
 </resources>
