@@ -90,7 +90,7 @@ data class TokenLoginText(
     val parsedCookieMissingAuthError: String,
     val emptyCookieError: String,
     val missingAuthCookieError: String,
-    val loginFailed: (String) -> String,
+    val loginFailed: String,
     val sensitiveWarningTitle: String,
     val sensitiveWarning: String,
     val description: String,
@@ -408,8 +408,8 @@ fun TokenLoginScreen(
                                     SongLikeState.refreshLikesFromRemoteAsync()
                                     isSaving = false
                                     onNavigateBack()
-                                } catch (e: Exception) {
-                                    errorMessage = text.loginFailed(e.message ?: e::class.simpleName.orEmpty())
+                                } catch (_: Exception) {
+                                    errorMessage = text.loginFailed
                                     isSaving = false
                                 }
                             }

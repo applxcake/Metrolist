@@ -5,7 +5,6 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 
 class MprisManagerTest {
     @Test
@@ -47,14 +46,15 @@ class MprisManagerTest {
     }
 
     @Test
-    fun reportsControlCapabilities() {
-        val player = MprisManager.MprisMediaPlayer { true }
-        assertEquals(true, player.Get("org.mpris.MediaPlayer2.Player", "CanControl"))
-        assertEquals(true, player.Get("org.mpris.MediaPlayer2.Player", "CanGoNext"))
-        assertEquals(true, player.Get("org.mpris.MediaPlayer2.Player", "CanGoPrevious"))
-        assertEquals(true, player.Get("org.mpris.MediaPlayer2.Player", "CanPlay"))
-        assertEquals(true, player.Get("org.mpris.MediaPlayer2.Player", "CanPause"))
-        assertEquals(true, player.Get("org.mpris.MediaPlayer2.Player", "CanSeek"))
-        assertFalse(MprisManager.MprisMediaPlayer { false }.Get("org.mpris.MediaPlayer2.Player", "CanSeek"))
+    fun reportsControlCapabilitiesAsGuestLockChanges() {
+        var guestLocked = false
+        val player = MprisManager.MprisMediaPlayer { guestLocked }
+        listOf(false, true, false).forEach { locked ->
+            guestLocked = locked
+            assertEquals(true, player.Get("org.mpris.MediaPlayer2.Player", "CanControl"))
+            listOf("CanGoNext", "CanGoPrevious", "CanPlay", "CanPause", "CanSeek").forEach { capability ->
+                assertEquals(!locked, player.Get("org.mpris.MediaPlayer2.Player", capability), capability)
+            }
+        }
     }
 }

@@ -19,6 +19,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -100,6 +101,16 @@ class HomePageParsingTest {
         }
 
     @Test
+    fun homeContinuationPropagatesFailures() =
+        runBlocking {
+            assertFails { repository("{").getHomeSectionsContinuation("page-1") }
+            for (status in listOf(HttpStatusCode.Unauthorized, HttpStatusCode.TooManyRequests, HttpStatusCode.InternalServerError)) {
+                assertFails { repository("{}", status).getHomeSectionsContinuation("page-1") }
+            }
+            Unit
+        }
+
+    @Test
     fun browseContinuationMarksListShelvesAsPersonalOnlyWhenRequested() =
         runBlocking {
             val repository = repository(LIST_CONTINUATION_RESPONSE)
@@ -133,20 +144,23 @@ class HomePageParsingTest {
             assertFalse(page.sections.last().isPersonal)
         }
 
-    private fun repository(response: String): YouTubeRepository {
+    private fun repository(
+        response: String,
+        status: HttpStatusCode = HttpStatusCode.OK,
+    ): YouTubeRepository {
         val client =
             HttpClient(
                 MockEngine {
                     respond(
                         content = response,
-                        status = HttpStatusCode.OK,
+                        status = status,
                         headers = headersOf(HttpHeaders.ContentType, "application/json"),
                     )
                 },
             ) {
                 install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
             }
-        return YouTubeRepository(InnerTube(client))
+        return YouTubeRepository(InnerTube(client, retryDelay = {}))
     }
 
     private companion object {

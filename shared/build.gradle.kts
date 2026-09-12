@@ -1,12 +1,15 @@
 @file:Suppress("UnstableApiUsage")
 
 import org.gradle.api.tasks.testing.Test
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.jvm.tasks.Jar
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JavaToolchainService
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 import java.io.OutputStream
 import java.net.URI
 import java.util.Base64
+import java.util.Locale
 import java.util.Properties
 import java.util.zip.ZipFile
 
@@ -21,7 +24,25 @@ plugins {
 
 val appVersion = providers.gradleProperty("appVersion").get()
 val innerTubeXVersion = providers.gradleProperty("innerTubeXVersion").get()
-val enableIosTarget = providers.gradleProperty("enableIosTarget").map { it.toBoolean() }.getOrElse(false)
+val bundledLanguageTags =
+    file("src/commonMain/composeResources")
+        .listFiles()
+        .orEmpty()
+        .asSequence()
+        .filter { it.isDirectory && it.name.startsWith("values-") && it.name != "values-xml" }
+        .map { directory ->
+            val qualifier = directory.name.removePrefix("values-")
+            val languageTag =
+                if (qualifier.startsWith("b+")) {
+                    qualifier.removePrefix("b+").replace('+', '-')
+                } else {
+                    qualifier.replace(Regex("-r(?=[A-Z]{2}(?:$|-))"), "-")
+                }
+            Locale.forLanguageTag(languageTag).toLanguageTag()
+        }.filter { it.isNotBlank() && it != "und" }
+        .distinct()
+        .sorted()
+        .toList()
 
 kotlin {
     // Standard KMP configuration for Android
@@ -35,15 +56,13 @@ kotlin {
 
     jvm("desktop")
 
-    if (enableIosTarget) {
-        listOf(
-            iosArm64(),
-            iosSimulatorArm64(),
-        ).forEach { iosTarget ->
-            iosTarget.binaries.framework {
-                baseName = "Shared"
-                isStatic = true
-            }
+    listOf(
+        iosArm64(),
+        iosSimulatorArm64(),
+    ).forEach { iosTarget ->
+        iosTarget.binaries.framework {
+            baseName = "Shared"
+            isStatic = true
         }
     }
 
@@ -61,6 +80,7 @@ kotlin {
                 // Explicit compose dependencies (replacing deprecated shorthand properties)
                 api(libs.runtime)
                 api(libs.foundation)
+                api(libs.ui.backhandler)
                 api(libs.material)
                 api(libs.material3)
                 api(libs.material3.adaptive)
@@ -105,6 +125,7 @@ kotlin {
         getByName("commonTest") {
             dependencies {
                 implementation(kotlin("test"))
+                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinxCoroutines.get()}")
                 implementation(libs.ktor.client.mock)
                 implementation(libs.multiplatform.settings.test)
             }
@@ -183,12 +204,13 @@ kotlin {
                 implementation(libs.ktor.client.cio)
             }
         }
-        if (enableIosTarget) {
-            getByName("iosMain") {
-                dependencies {
-                    implementation(libs.ktor.client.darwin)
-                    implementation(libs.sqlite.bundled)
+        getByName("iosMain") {
+            dependencies {
+                implementation("io.coil-kt.coil3:coil-network-ktor3:${libs.versions.coil.get()}") {
+                    exclude(group = "org.jetbrains.skiko", module = "skiko")
                 }
+                implementation(libs.ktor.client.darwin)
+                implementation(libs.sqlite.bundled)
             }
         }
     }
@@ -284,6 +306,7 @@ val generateBuildConfig =
         inputs.property("lyprioBaseUrl", lyprioBaseUrl)
         inputs.property("lyprioHmacKey", lyprioHmacKey)
         inputs.property("appVersion", appVersion)
+        inputs.property("bundledLanguageTags", bundledLanguageTags.joinToString(","))
 
         val isReleaseTask =
             gradle.startParameter.taskNames.any { name ->
@@ -296,7 +319,12 @@ val generateBuildConfig =
                 .gradleProperty("metrolist.debug")
                 .orNull
                 ?.toBooleanStrictOrNull()
-        val debugValue: Boolean = metrolistDebugProp ?: !isReleaseTask
+        val xcodeDebug =
+            providers
+                .environmentVariable("CONFIGURATION")
+                .orNull
+                ?.let { !it.equals("Release", ignoreCase = true) }
+        val debugValue: Boolean = metrolistDebugProp ?: xcodeDebug ?: !isReleaseTask
         inputs.property("debug", debugValue)
 
         outputs.dir(outputDir)
@@ -309,12 +337,18 @@ val generateBuildConfig =
                 """
                 package com.metrolist.shared
 
+                import kotlin.experimental.ExperimentalObjCRefinement
+                import kotlin.native.HiddenFromObjC
+
+                @OptIn(ExperimentalObjCRefinement::class)
+                @HiddenFromObjC
                 object BuildConfig {
                     const val LASTFM_API_KEY = "${inputs.properties["lastFmKey"]}"
                     const val LASTFM_SECRET = "${inputs.properties["lastFmSecret"]}"
                     const val LYPRIO_BASE_URL = "${inputs.properties["lyprioBaseUrl"]}"
                     const val LYPRIO_HMAC_KEY = "${inputs.properties["lyprioHmacKey"]}"
                     const val APP_VERSION = "${inputs.properties["appVersion"]}"
+                    const val BUNDLED_LANGUAGE_TAGS = "${inputs.properties["bundledLanguageTags"]}"
                     const val DEBUG = ${inputs.properties["debug"]}
                 }
                 """.trimIndent(),
@@ -334,10 +368,8 @@ dependencies {
     add("androidRuntimeClasspath", libs.ui.tooling)
     add("kspAndroid", libs.room.compiler)
     add("kspDesktop", libs.room.compiler)
-    if (enableIosTarget) {
-        add("kspIosArm64", libs.room.compiler)
-        add("kspIosSimulatorArm64", libs.room.compiler)
-    }
+    add("kspIosArm64", libs.room.compiler)
+    add("kspIosSimulatorArm64", libs.room.compiler)
 }
 
 ksp {
@@ -512,6 +544,12 @@ val signedOutProbeVideoId =
         .orElse("")
 
 val javaToolchainService = extensions.getByType<JavaToolchainService>()
+
+tasks.withType<KotlinNativeSimulatorTest>().configureEach {
+    // AVFoundation needs the media services of a booted simulator.
+    standalone.set(false)
+    testLogging.exceptionFormat = TestExceptionFormat.FULL
+}
 
 tasks.withType<Test>().configureEach {
     javaLauncher.set(

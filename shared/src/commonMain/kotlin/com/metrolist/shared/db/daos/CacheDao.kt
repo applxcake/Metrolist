@@ -27,6 +27,23 @@ interface CacheDao {
     @Query("SELECT * FROM lyrics WHERE id = :id")
     fun lyrics(id: String?): Flow<LyricsEntity?>
 
+    @Query("SELECT * FROM lyrics WHERE id = :id")
+    suspend fun cachedLyrics(id: String): LyricsEntity?
+
+    @Transaction
+    suspend fun cacheLyricsIfUnchanged(
+        lyrics: LyricsEntity,
+        expected: LyricsEntity?,
+    ): LyricsEntity? {
+        val current = cachedLyrics(lyrics.id)
+        // An offset-only row may appear while the first lyrics fetch is in flight.
+        val previous = expected ?: LyricsEntity(id = lyrics.id, lyrics = "")
+        if (current != expected && (current?.lyrics != previous.lyrics || current?.provider != previous.provider)) return current
+        val updated = lyrics.copy(offsetMs = current?.offsetMs ?: lyrics.offsetMs)
+        upsert(updated)
+        return updated
+    }
+
     @Query("SELECT offsetMs FROM lyrics WHERE id = :id")
     suspend fun lyricsOffset(id: String): Int?
 
@@ -38,6 +55,22 @@ interface CacheDao {
         id: String,
         offsetMs: Int,
     ): Int
+
+    @Transaction
+    suspend fun saveLyrics(lyrics: LyricsEntity) {
+        val offsetMs = lyricsOffset(lyrics.id) ?: legacyLyricsOffset(lyrics.id) ?: lyrics.offsetMs
+        upsert(lyrics.copy(offsetMs = offsetMs))
+    }
+
+    @Transaction
+    suspend fun setLyricsOffset(
+        id: String,
+        offsetMs: Int,
+    ) {
+        if (updateLyricsOffset(id, offsetMs) == 0) {
+            upsert(LyricsEntity(id = id, lyrics = "", offsetMs = offsetMs))
+        }
+    }
 
     @Transaction
     @Query("SELECT * FROM cached_audio WHERE songId = :songId")

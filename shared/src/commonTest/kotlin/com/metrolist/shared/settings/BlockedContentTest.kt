@@ -1,5 +1,9 @@
 package com.metrolist.shared.settings
 
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.AlbumPage
+import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.ArtistPageResult
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.HomeSection
@@ -96,6 +100,38 @@ class BlockedContentTest {
         assertTrue(snapshot.isBlocked(song("clean", artistId = "blocked-artist")))
         assertTrue(snapshot.isBlocked(song("ai-song", artistName = "AI-Artist")))
         assertFalse(snapshot.isBlocked(song("newly-blocked")))
+    }
+
+    @Test
+    fun refilteringLoadedPagesRemovesBlockedItemsAndRestoresThemAfterUnblocking() {
+        val songs = listOf(song("first"), song("second", artistId = "other-artist"))
+        val album = AlbumItem("album", "Album", null, emptyList())
+        val blockedAlbum = album.copy(id = "other-album", artists = songs.last().artists)
+        val page = AlbumPage(album, songs, otherVersions = listOf(blockedAlbum), artistAlbums = listOf(blockedAlbum))
+        val header = ArtistItem("artist", "Artist", null)
+        val artistPage = ArtistPageResult(mapOf("header" to listOf(header), "tracks" to songs))
+        val sections = listOf(HomeSection("Tracks", songs))
+        val version = BlockedContent.version.value
+
+        BlockedContent.rememberDislikedSong(songs.first())
+        BlockedContent.blockArtist("other-artist", "Other artist")
+        assertTrue(BlockedContent.version.value > version)
+        assertEquals(emptyList(), BlockedContent.filterSongs(songs))
+        val filteredAlbum = BlockedContent.filterAlbumPage(page)
+        assertEquals(emptyList(), filteredAlbum.songs)
+        assertEquals(emptyList(), filteredAlbum.otherVersions)
+        assertEquals(emptyList(), filteredAlbum.artistAlbums)
+        assertEquals(mapOf("header" to listOf(header)), BlockedContent.filterArtistPage(artistPage).sections)
+        assertEquals(emptyList(), BlockedContent.filterSections(sections))
+        assertEquals(songs, sections.single().items)
+        assertEquals(songs, page.songs)
+
+        BlockedContent.unblockSong(songs.first().id)
+        BlockedContent.unblockArtist("other-artist")
+        assertEquals(songs, BlockedContent.filterSongs(songs))
+        assertEquals(page, BlockedContent.filterAlbumPage(page))
+        assertEquals(artistPage, BlockedContent.filterArtistPage(artistPage))
+        assertEquals(sections, BlockedContent.filterSections(sections))
     }
 
     private fun song(

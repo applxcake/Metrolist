@@ -10,6 +10,7 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemePaletteStyle
+import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.FontMgr
 import org.jetbrains.skia.FontStyle
 import platform.Foundation.NSLocale
@@ -69,12 +70,17 @@ private fun resolveLocaleAwareSystemFontFamily(languageTag: String): FontFamily 
 }
 
 actual class ThemeColorExtractor {
-    actual fun extractSeedColor(image: Any): Color = DefaultThemeColor
+    actual fun extractSeedColor(image: Any): Color = (image as? Bitmap)?.argbPixels()?.let(::selectArtworkSeedColor) ?: DefaultThemeColor
 
     actual fun extractGradientColors(
         image: Any,
         fallback: Color,
-    ): List<Color> = getGradientColors(fallback)
+    ): List<Color> = getGradientColors((image as? Bitmap)?.argbPixels()?.let(::selectArtworkSeedColor) ?: fallback)
 
-    actual fun isArtworkBright(image: Any): Boolean = false
+    actual fun isArtworkBright(image: Any): Boolean = (image as? Bitmap)?.argbPixels()?.let(::isArtworkBright) ?: false
 }
+
+private fun Bitmap.argbPixels(): List<Int> =
+    List(width * height) { index ->
+        getColor(index % width, index / width)
+    }

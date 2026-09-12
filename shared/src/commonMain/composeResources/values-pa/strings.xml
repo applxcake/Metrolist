@@ -61,7 +61,7 @@
     <string name="volume">ਆਵਾਜ਼</string>
     <string name="file_size">ਫਾਈਲ ਆਕਾਰ</string>
     <string name="unknown">ਅਗਿਆਤ</string>
-    <string name="copied">ਕਲਿੱਪਬੋਰਡ \\'ਤੇ ਕਾਪੀ ਕੀਤਾ ਗਿਆ</string>
+    <string name="copied">ਕਲਿੱਪਬੋਰਡ \'ਤੇ ਕਾਪੀ ਕੀਤਾ ਗਿਆ</string>
     <string name="edit_lyrics">ਬੋਲਾਂ ਨੂੰ ਸੰਪਾਦਿਤ ਕਰੋ</string>
     <string name="search_lyrics">ਬੋਲ ਖੋਜੋ</string>
     <string name="edit_song">ਗੀਤ ਸੰਪਾਦਿਤ ਕਰੋ</string>
@@ -142,6 +142,9 @@
     <string name="import_playlist">ਪਲੇਲਿਸਟ ਅਯਾਤ ਕਰੋ</string>
     <string name="playlist_name">ਪਲੇਲਿਸਟ ਦਾ ਨਾਮ</string>
     <string name="equalizer">ਈਕੋਲਾਈਜ਼ਰ</string>
+    <string name="lyrics_timing_unsynced">ਸਮੇਂ ਨਾਲ ਨਾ ਮਿਲਾਏ ਗਏ ਬੋਲ</string>
+    <string name="lyrics_timing_line_synced">ਹਰ ਲਾਈਨ ਅਨੁਸਾਰ ਸਮੇਂ ਨਾਲ ਮਿਲਾਏ ਬੋਲ</string>
+    <string name="lyrics_timing_word_synced">ਹਰ ਸ਼ਬਦ ਅਨੁਸਾਰ ਸਮੇਂ ਨਾਲ ਮਿਲਾਏ ਬੋਲ</string>
     <string name="artist">ਕਲਾਕਾਰ</string>
     <string name="settings_storage_used">%1$s ਵਰਤਿਆ ਗਿਆ</string>
     <string name="liked">ਪਸੰਦ ਕੀਤੇ</string>

@@ -145,8 +145,8 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                     PlayerState.playTrack(song, displayedSongs)
                 }
             },
-            onTrackMenuClick = {
-                menuSong = it
+            onTrackMenuClick = { song, _ ->
+                menuSong = song
                 playlistMenu.open()
             },
             listState = listState,

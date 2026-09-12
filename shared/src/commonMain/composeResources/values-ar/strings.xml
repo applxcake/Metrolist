@@ -186,6 +186,9 @@
     <string name="playlist_name">اسم قائمة الأغاني</string>
     <string name="scrobble_login_failed">فشل تسجيل الدخول</string>
     <string name="equalizer">موازن الصوت</string>
+    <string name="lyrics_timing_unsynced">كلمات غير متزامنة</string>
+    <string name="lyrics_timing_line_synced">كلمات متزامنة حسب السطر</string>
+    <string name="lyrics_timing_word_synced">كلمات متزامنة حسب الكلمة</string>
     <string name="artist">الفنان</string>
     <string name="settings_storage_used">%1$s تم تخزينه</string>
     <string name="liked">أعجبك</string>
@@ -208,9 +211,9 @@
     <string name="download_resume_all">أكمل الكل</string>
     <string name="download_cancel_all">إلغاء الكل</string>
     <string name="view_song_info">إظهار معلومات الأغنية</string>
-    <string name="loudness_value">dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="select_songs">حدد الأغاني</string>
-    <string name="could_not_create_playlist">تعذر إنشاء قائمة التشغيل:</string>
+    <string name="could_not_create_playlist">تعذر إنشاء قائمة التشغيل: %1$s</string>
     <string name="your_youtube_library">مكتبة يوتيوب ميوزك الخاصة بك</string>
     <string name="podcasts_for_you">بودكاست لك</string>
     <string name="recap">حصاد</string>

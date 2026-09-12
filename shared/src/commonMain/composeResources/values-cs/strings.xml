@@ -174,6 +174,9 @@
     <string name="playlist_name">Název playlistu</string>
     <string name="scrobble_login_failed">Přihlášení selhalo</string>
     <string name="equalizer">Ekvalizér</string>
+    <string name="lyrics_timing_unsynced">Nesynchronizovaný text</string>
+    <string name="lyrics_timing_line_synced">Text synchronizovaný po řádcích</string>
+    <string name="lyrics_timing_word_synced">Text synchronizovaný po slovech</string>
     <string name="artist">Umělec</string>
     <string name="settings_storage_used">Využito %1$s</string>
     <string name="liked">Oblíbené</string>
@@ -586,7 +589,7 @@
     <string name="prompt_continue_playback">Zeptat se před pokračováním přehrávání</string>
     <string name="prompt_continue_playback_desc">Obnovit předchozí frontu, jak byla pozastavena, a zeptat se před pokračováním přehrávání při spuštění aplikace.</string>
     <string name="continue_playback_title">Pokračovat v přehrávání?</string>
-    <string name="continue_playback_message">Pokračovat v přehrávání "%1$s"?</string>
+    <string name="continue_playback_message">Pokračovat v přehrávání \"%1$s\"?</string>
     <string name="import_csv_playlist_description">Vyřešit CSV skladby a vytvořit lokální playlist nebo YouTube Music playlist</string>
     <string name="listen_together_username_required">Uživatelské jméno je povinné</string>
     <string name="listen_together_lobby_code">Kód lobby</string>

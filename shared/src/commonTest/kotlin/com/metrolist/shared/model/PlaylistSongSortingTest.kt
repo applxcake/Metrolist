@@ -45,6 +45,15 @@ class PlaylistSongSortingTest {
     }
 
     @Test
+    fun playlistSearchPreservesSourceIndicesForIdenticalOccurrences() {
+        val duplicates = listOf(songs[2], songs[0], songs[0].copy(), songs[1])
+        assertEquals(listOf(1, 2), duplicates.playlistSearchIndices(" beta "))
+        assertEquals(listOf(3), duplicates.playlistSearchIndices("first"))
+        assertEquals(duplicates.indices.toList(), duplicates.playlistSearchIndices(" "))
+        assertEquals(emptyList<Int>(), duplicates.playlistSearchIndices("absent"))
+    }
+
+    @Test
     fun lazyItemKeysDisambiguateDuplicatePlaylistOccurrences() {
         val duplicate = songs.first().copy(playlistSetVideoId = "set-video-id")
 

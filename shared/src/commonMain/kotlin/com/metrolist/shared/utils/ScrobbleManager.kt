@@ -43,7 +43,7 @@ class ScrobbleManager internal constructor(
 
     init {
         if (startRetryLoop) {
-            scope.launch(Dispatchers.IO) {
+            scope.launch(Dispatchers.Default) {
                 delay(5_000.milliseconds)
                 while (isActive) {
                     try {
@@ -157,7 +157,7 @@ class ScrobbleManager internal constructor(
         val submissionId = "$timestamp:$generation:${clock()}"
 
         try {
-            scope.launch(Dispatchers.IO) {
+            scope.launch(Dispatchers.Default) {
                 var shouldMarkScrobbled = false
                 try {
                     accounts.forEach { account ->
@@ -196,7 +196,7 @@ class ScrobbleManager internal constructor(
     private fun updateNowPlaying(song: SongItem) {
         val artist = song.artists.joinToString { it.name }
         currentAccounts(nowPlaying = true).forEach { account ->
-            scope.launch(Dispatchers.IO) {
+            scope.launch(Dispatchers.Default) {
                 val result =
                     when (account.provider) {
                         ScrobbleProvider.LAST_FM -> {

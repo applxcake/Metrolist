@@ -84,19 +84,19 @@
     <string name="action_logout">Esci</string>
     <string name="action_login">Accedi</string>
     <string name="login">Accesso</string>
-    <string name="audio_quality">Qualità dell\\'audio</string>
+    <string name="audio_quality">Qualità dell\'audio</string>
     <string name="audio_quality_auto">Automatica</string>
     <string name="audio_quality_high">Alta</string>
     <string name="audio_quality_low">Bassa</string>
     <string name="queue">Coda</string>
     <string name="persistent_queue">Coda persistente</string>
-    <string name="persistent_queue_desc">Ripristina l\\'ultima coda all\\'apertura dell\\'app</string>
+    <string name="persistent_queue_desc">Ripristina l\'ultima coda all\'apertura dell\'app</string>
     <string name="auto_load_more">Carica automaticamente più canzoni</string>
     <string name="skip_silence">Salta il silenzio</string>
-    <string name="audio_normalization">Normalizzazione dell\\'audio</string>
+    <string name="audio_normalization">Normalizzazione dell\'audio</string>
     <string name="auto_skip_next_on_error">Salta alla prossima canzone quando si verifica un errore</string>
     <string name="auto_skip_next_on_error_desc">Garantisci la tua esperienza di riproduzione continua</string>
-    <string name="stop_music_on_task_clear">Interrompi la musica quando l\\'attività è interrotta</string>
+    <string name="stop_music_on_task_clear">Interrompi la musica quando l\'attività è interrotta</string>
     <string name="storage">Archiviazione</string>
     <string name="image_cache">Cache delle immagini</string>
     <string name="song_cache">Cache dei brani</string>
@@ -119,7 +119,7 @@
     <string name="dismiss">Ignorare</string>
     <string name="preview">Anteprima</string>
     <string name="about">Informazioni</string>
-    <string name="app_version">Versione dell\\'app</string>
+    <string name="app_version">Versione dell\'app</string>
     <string name="settings_content_title">Contenuti</string>
     <string name="appearance_title">Aspetto</string>
     <string name="appearance_theme">Tema</string>
@@ -146,4 +146,7 @@
     <string name="remove_from_playlist">Rimuovi da playlist</string>
     <string name="radio">Radio</string>
     <string name="imported_playlist">Playlist importata</string>
+    <string name="lyrics_timing_unsynced">Testo non sincronizzato</string>
+    <string name="lyrics_timing_line_synced">Testo sincronizzato per riga</string>
+    <string name="lyrics_timing_word_synced">Testo sincronizzato per parola</string>
 </resources>

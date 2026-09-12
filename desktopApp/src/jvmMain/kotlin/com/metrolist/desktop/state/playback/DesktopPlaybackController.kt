@@ -1,6 +1,9 @@
 package com.metrolist.desktop.state.playback
 
+import androidx.compose.runtime.snapshotFlow
 import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.UiState
+import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.PlaybackUiState
@@ -25,8 +28,21 @@ class DesktopPlaybackController(
         }
 
     override val state: StateFlow<PlaybackUiState> =
-        combine(baseState, PlayerState.queue.currentIndex) { state, index ->
-            state.copy(currentQueueIndex = index)
+        combine(
+            baseState,
+            PlayerState.queue.currentIndex,
+            PlayerState.castManager.state,
+            PlayerState.castManager.devices,
+            snapshotFlow { Triple(UiState.showVideoViewer, PlayerState.isVideoAvailable, PlayerState.isVideoResolving) },
+        ) { state, index, castState, castDevices, videoState ->
+            state.copy(
+                currentQueueIndex = index,
+                castState = castState,
+                castDevices = castDevices,
+                isVideoModeActive = videoState.first,
+                isVideoAvailable = videoState.second,
+                isVideoResolving = videoState.third,
+            )
         }.stateIn(scope, SharingStarted.Eagerly, PlaybackUiState())
 
     override fun play(
@@ -38,9 +54,27 @@ class DesktopPlaybackController(
 
     override fun seekTo(positionMs: Long) = PlayerState.seekToPosition(positionMs)
 
+    override fun skipToNext() {
+        PlayerState.skipNext()
+    }
+
+    override fun skipToPrevious() = PlayerState.skipPrevious()
+
+    override fun setPlaybackSpeed(speed: Float) = PlayerState.setPlaybackSpeed(speed)
+
     override fun startRadio(song: SongItem) = PlayerState.startRadio(song)
 
     override fun playNext(songs: List<SongItem>) = PlayerState.playNext(songs)
 
     override fun addToQueue(songs: List<SongItem>) = PlayerState.addToQueue(songs)
+
+    override fun toggleVideoMode() = PlayerState.requestVideoMode()
+
+    override fun startCastDiscovery() = PlayerState.startCastDiscovery()
+
+    override fun stopCastDiscovery() = PlayerState.stopCastDiscovery()
+
+    override fun castTo(device: CastDevice) = PlayerState.castTo(device)
+
+    override fun disconnectCast() = PlayerState.disconnectCast()
 }

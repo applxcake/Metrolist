@@ -168,6 +168,9 @@
     <string name="playlist_name">Nome da lista de reprodução</string>
     <string name="scrobble_login_failed">Ocorreu algum problema ao conectar-se</string>
     <string name="equalizer">Equalizador</string>
+    <string name="lyrics_timing_unsynced">Letra não sincronizada</string>
+    <string name="lyrics_timing_line_synced">Letra sincronizada por linha</string>
+    <string name="lyrics_timing_word_synced">Letra sincronizada por palavra</string>
     <string name="artist">Artista</string>
     <string name="settings_storage_used">%1$s usados</string>
     <string name="liked">Favoritos</string>
@@ -493,14 +496,14 @@
     <string name="blocked_songs_desc">Músicas puladas e ocultadas das filas, recomendações e estatísticas</string>
     <string name="blocked_artists">Artistas bloqueados</string>
     <string name="blocked_artists_desc">Artistas bloqueados das filas, recomendações e estatísticas</string>
-    <string name="blocked_songs_empty">Sem nenhuma música marcada como "Não Gostei"</string>
-    <string name="blocked_songs_empty_desc">Marcar uma música como "Não Gostei" para o manter fora da reprodução e recomendações.</string>
+    <string name="blocked_songs_empty">Sem nenhuma música marcada como \"Não Gostei\"</string>
+    <string name="blocked_songs_empty_desc">Marcar uma música como \"Não Gostei\" para o manter fora da reprodução e recomendações.</string>
     <string name="blocked_artists_empty">Sem artistas bloqueados</string>
     <string name="blocked_artists_empty_desc">Bloquear um artista do menu do reprodutor para não os incluir na reprodução e recomendações.</string>
     <plurals name="blocked_songs_count">
-        <item quantity="one">%1$d música marcada como "Não Gostei"</item>
-        <item quantity="many">%1$d de músicas marcadas como "Não Gostei"</item>
-        <item quantity="other">%1$d músicas marcadas como "Não Gostei"</item>
+        <item quantity="one">%1$d música marcada como \"Não Gostei\"</item>
+        <item quantity="many">%1$d de músicas marcadas como \"Não Gostei\"</item>
+        <item quantity="other">%1$d músicas marcadas como \"Não Gostei\"</item>
     </plurals>
     <plurals name="blocked_artists_count">
         <item quantity="one">%1$d artista bloqueado</item>
@@ -522,13 +525,13 @@
     <string name="prompt_continue_playback">Pergunte antes de continuar a reprodução</string>
     <string name="prompt_continue_playback_desc">Restaure a reprodução anterior e pergunte antes a reprodução continuar quando o aplicativo abrir.</string>
     <string name="continue_playback_title">Continuar a reprodução?</string>
-    <string name="continue_playback_message">Continuar a reprodução de "%1$s"?</string>
+    <string name="continue_playback_message">Continuar a reprodução de \"%1$s\"?</string>
     <string name="yes">Sim</string>
     <string name="no">Não</string>
     <string name="voice_search">Pesquisa de voz</string>
     <string name="voice_search_prompt">O que você deseja escutar?</string>
     <string name="voice_search_unavailable">Pesquisa de voz não está disponível nesse dispositivo.</string>
-    <string name="voice_search_setting_desc">Use o botão do microfone para pesquisar usando a voz. Segure o item de "Pesquisar" para reconhecer e reproduzir a música das proximidades.</string>
+    <string name="voice_search_setting_desc">Use o botão do microfone para pesquisar usando a voz. Segure o item de \"Pesquisar\" para reconhecer e reproduzir a música das proximidades.</string>
     <string name="import_csv_playlist">Importar a lista de reprodução de um CSV</string>
     <string name="import_csv_playlist_description">Resolver as músicas do CSV e criar uma lista de reprodução local ou do YouTube Music</string>
     <string name="import_youtube_playlist">Importar uma playlist do YouTube</string>

@@ -5,8 +5,10 @@
 
 package com.metrolist.shared.db
 
+import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.RoomDatabaseConstructor
 import androidx.room.TypeConverters
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.daos.SpeedDialDao
@@ -141,10 +143,16 @@ internal val MIGRATION_46_47_SQL =
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
+@ConstructedBy(MusicDatabaseConstructor::class)
 abstract class MusicDatabase : RoomDatabase() {
     abstract fun dao(): DatabaseDao
 
     abstract fun speedDialDao(): SpeedDialDao
+}
+
+@Suppress("KotlinNoActualForExpect")
+expect object MusicDatabaseConstructor : RoomDatabaseConstructor<MusicDatabase> {
+    override fun initialize(): MusicDatabase
 }
 
 // Expect factory for the database

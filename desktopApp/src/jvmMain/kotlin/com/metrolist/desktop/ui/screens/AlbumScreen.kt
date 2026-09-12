@@ -32,7 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,9 +72,7 @@ fun AlbumScreen(
     albumId: String,
     colorScheme: ColorScheme,
 ) {
-    LaunchedEffect(albumId) {
-        AlbumLikeState.syncAlbumLikedState(albumId)
-    }
+    val isFavorite by remember(albumId) { AlbumLikeState.albumLiked(albumId) }.collectAsState(false)
 
     if (PlaylistAlbumState.isAlbumLoading || PlaylistAlbumState.albumPageData == null) {
         LoadingScreen()
@@ -85,7 +83,6 @@ fun AlbumScreen(
     val album = page.album
     val songs = page.songs
     val listState = HomeState.rememberListState("album_$albumId")
-    val isFavorite = AlbumLikeState.isAlbumLiked(album.id)
     val songMenu = rememberCursorContextMenuState()
     var menuSong by remember { mutableStateOf<SongItem?>(null) }
     var searchQuery by remember(album.id) { mutableStateOf("") }

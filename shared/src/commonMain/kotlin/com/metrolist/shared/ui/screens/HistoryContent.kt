@@ -26,6 +26,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -46,6 +47,7 @@ import com.metrolist.shared.generated.resources.action_cannot_be_undone
 import com.metrolist.shared.generated.resources.album
 import com.metrolist.shared.generated.resources.artist
 import com.metrolist.shared.generated.resources.artists
+import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.collection_sort_newest
 import com.metrolist.shared.generated.resources.collection_sort_oldest
@@ -120,8 +122,10 @@ fun HistoryContent(
     onDelete: (HistoryEntryUi, Boolean) -> Unit,
     onDeleteSelected: (Set<String>, Boolean) -> Unit,
     formatMonth: (Long) -> String,
+    onNavigateBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    canRefresh: Boolean = true,
 ) {
     var editingEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
     var deletingEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
@@ -156,12 +160,26 @@ fun HistoryContent(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (onNavigateBack != null) {
+                IconButton(onClick = onNavigateBack) {
+                    Icon(
+                        MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(Res.string.back),
+                    )
+                }
+            }
             Text(
                 stringResource(Res.string.history),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
             )
+        }
+        if (error != null && entries.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+                TextButton(onClick = onRefresh) { Text(stringResource(Res.string.retry)) }
+            }
         }
         val historyBodyContent = @Composable {
             when {
@@ -187,7 +205,7 @@ fun HistoryContent(
                 }
 
                 entries.isEmpty() -> {
-                    EmptyHistory(onRefresh)
+                    EmptyHistory(if (canRefresh) onRefresh else null)
                 }
 
                 else -> {
@@ -291,7 +309,7 @@ fun HistoryContent(
             }
         }
 
-        if (isPullToRefreshSupported) {
+        if (isPullToRefreshSupported && canRefresh) {
             PullToRefreshBox(
                 isRefreshing = isLoading,
                 onRefresh = onRefresh,
@@ -355,7 +373,7 @@ fun HistoryContent(
 }
 
 @Composable
-private fun EmptyHistory(onRefresh: () -> Unit) {
+private fun EmptyHistory(onRefresh: (() -> Unit)?) {
     Column(
         Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -373,9 +391,11 @@ private fun EmptyHistory(onRefresh: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.titleMedium,
         )
-        Spacer(Modifier.height(MdSpacing.xs))
-        FilledTonalIconButton(onClick = onRefresh) {
-            Icon(MetrolistIcons.Outlined.Refresh, stringResource(Res.string.history_refresh))
+        if (onRefresh != null) {
+            Spacer(Modifier.height(MdSpacing.xs))
+            FilledTonalIconButton(onClick = onRefresh) {
+                Icon(MetrolistIcons.Outlined.Refresh, stringResource(Res.string.history_refresh))
+            }
         }
     }
 }

@@ -162,6 +162,9 @@
     <string name="playlist_name">പ്ലേലിസ്റ്റ് പേര്</string>
     <string name="scrobble_login_failed">Login പരാജയപ്പെട്ടു</string>
     <string name="equalizer">ഇക്വലൈസർ</string>
+    <string name="lyrics_timing_unsynced">സമന്വയിപ്പിക്കാത്ത വരികൾ</string>
+    <string name="lyrics_timing_line_synced">വരി അടിസ്ഥാനത്തിൽ സമന്വയിപ്പിച്ച വരികൾ</string>
+    <string name="lyrics_timing_word_synced">വാക്ക് അടിസ്ഥാനത്തിൽ സമന്വയിപ്പിച്ച വരികൾ</string>
     <string name="artist">ആർട്ടിസ്റ്റ്</string>
     <string name="settings_storage_used">%1$s ഉപയോഗിച്ചു</string>
     <string name="liked">ഇഷ്ടപ്പെട്ടത്</string>

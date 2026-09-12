@@ -1,3 +1,5 @@
 package com.metrolist.shared.deviceconnect
 
-actual fun getDeviceModelString(): String = "iOS"
+import platform.UIKit.UIDevice
+
+actual fun getDeviceModelString(): String = "Apple ${UIDevice.currentDevice.model}"

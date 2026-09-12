@@ -195,7 +195,7 @@ object LastFM {
         }
 
     private fun generateSignature(params: Map<String, String>): String {
-        val signature = params.toSortedMap().entries.joinToString("") { it.key + it.value } + secret
+        val signature = params.entries.sortedBy { it.key }.joinToString("") { it.key + it.value } + secret
         return md5Hex(signature)
     }
 

@@ -104,13 +104,15 @@ class LyricsRepository(
         preferredProviders: List<LyricsProvider> = LyricsProvider.userConfigurable + LyricsProvider.afterUserLyricsFallbacks,
         skipCache: Boolean = false,
     ): LyricsWithProviderModel? {
-        val cachedEntity = if (skipCache) null else databaseDao?.lyrics(videoId)?.firstOrNull()
-        if (cachedEntity?.provider == LyricsEntity.LYRICS_NOT_FOUND) return null
-        cachedEntity
-            ?.takeIf { entity ->
-                entity.lyrics.isNotBlank() &&
-                    LyricsUtils.parseLyrics(entity.lyrics).any { it.text.isNotBlank() }
-            }?.let { entity -> return LyricsWithProviderModel(entity.lyrics, entity.provider) }
+        val cachedLyrics = databaseDao?.cachedLyrics(videoId)
+        if (!skipCache && cachedLyrics?.provider == LyricsEntity.LYRICS_NOT_FOUND) return null
+        if (!skipCache) {
+            cachedLyrics
+                ?.takeIf { entity ->
+                    entity.lyrics.isNotBlank() &&
+                        LyricsUtils.parseLyrics(entity.lyrics).any { it.text.isNotBlank() }
+                }?.let { entity -> return LyricsWithProviderModel(entity.lyrics, entity.provider) }
+        }
 
         val upstream =
             preferredProviders
@@ -142,14 +144,18 @@ class LyricsRepository(
         if (databaseDao != null && (finalResult != null || !hadProviderFailure)) {
             currentCoroutineContext().ensureActive()
             val offsetMs = savedLyricsOffset(videoId)
-            databaseDao.upsert(
-                LyricsEntity(
-                    id = videoId,
-                    lyrics = finalResult?.lyrics.orEmpty(),
-                    provider = finalResult?.provider ?: LyricsEntity.LYRICS_NOT_FOUND,
-                    offsetMs = offsetMs,
-                ),
-            )
+            return databaseDao
+                .cacheLyricsIfUnchanged(
+                    LyricsEntity(
+                        id = videoId,
+                        lyrics = finalResult?.lyrics.orEmpty(),
+                        provider = finalResult?.provider ?: LyricsEntity.LYRICS_NOT_FOUND,
+                        offsetMs = offsetMs,
+                    ),
+                    expected = cachedLyrics,
+                )?.takeUnless { it.provider == LyricsEntity.LYRICS_NOT_FOUND }
+                ?.takeIf { it.lyrics.isNotBlank() && LyricsUtils.parseLyrics(it.lyrics).any { entry -> entry.text.isNotBlank() } }
+                ?.let { LyricsWithProviderModel(it.lyrics, it.provider) }
         }
 
         return finalResult
@@ -238,13 +244,11 @@ class LyricsRepository(
         videoId: String,
         result: LyricsProviderResult,
     ) {
-        val offsetMs = savedLyricsOffset(videoId)
-        databaseDao?.upsert(
+        databaseDao?.saveLyrics(
             LyricsEntity(
                 id = videoId,
                 lyrics = result.lyrics,
                 provider = result.providerName,
-                offsetMs = offsetMs,
             ),
         )
     }
@@ -256,15 +260,7 @@ class LyricsRepository(
         offsetMs: Int,
     ): Boolean {
         val dao = databaseDao ?: return false
-        val clamped = offsetMs.coerceIn(-3000, 3000)
-        if (dao.updateLyricsOffset(videoId, clamped) == 1) return true
-        dao.upsert(
-            LyricsEntity(
-                id = videoId,
-                lyrics = "",
-                offsetMs = clamped,
-            ),
-        )
+        dao.setLyricsOffset(videoId, offsetMs.coerceIn(-3000, 3000))
         return true
     }
 
@@ -668,7 +664,7 @@ class LyricsRepository(
                         }
                     }.toString()
             }
-        databaseDao.upsert(
+        databaseDao.cacheLyricsIfUnchanged(
             current.copy(
                 translatedLyrics = serialized,
                 translationLanguage = targetLanguage,
@@ -677,6 +673,7 @@ class LyricsRepository(
                 translationConfigKey = configKey,
                 translationNotNeeded = notNeeded,
             ),
+            expected = current,
         )
     }
 
@@ -731,8 +728,7 @@ class LyricsRepository(
         videoId: String,
         lyricsText: String,
     ) {
-        val offsetMs = savedLyricsOffset(videoId)
-        databaseDao?.upsert(
+        databaseDao?.saveLyrics(
             LyricsEntity(
                 id = videoId,
                 lyrics = lyricsText,
@@ -745,7 +741,6 @@ class LyricsRepository(
                 translationSourceHash = "",
                 translationConfigKey = "",
                 translationNotNeeded = false,
-                offsetMs = offsetMs,
             ),
         )
     }

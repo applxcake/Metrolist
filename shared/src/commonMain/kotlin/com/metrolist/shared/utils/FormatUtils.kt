@@ -1,16 +1,15 @@
 package com.metrolist.shared.utils
 
-import java.util.Locale
 import kotlin.math.absoluteValue
 import kotlin.math.roundToLong
 
 fun formatPlaybackSpeed(speed: Float): String = formatPlaybackSpeed(speed.toDouble())
 
-fun formatPlaybackSpeed(speed: Double): String = String.format(Locale.getDefault(), "%.2f", speed)
+fun formatPlaybackSpeed(speed: Double): String = speed.formatFixed(2)
 
 fun formatLoudness(loudness: Float): String = formatLoudness(loudness.toDouble())
 
-fun formatLoudness(loudness: Double): String = String.format(Locale.getDefault(), "%.2f", loudness)
+fun formatLoudness(loudness: Double): String = loudness.formatFixed(2)
 
 fun formatFileSize(bytes: Long): String {
     if (bytes < 0) return "-${formatFileSize(-bytes)}"
@@ -20,6 +19,20 @@ fun formatFileSize(bytes: Long): String {
         bytes < 1024L * 1024 * 1024 -> "${(bytes.toDouble() / (1024.0 * 1024.0)).format(1)} MB"
         bytes < 1024L * 1024 * 1024 * 1024 -> "${(bytes.toDouble() / (1024.0 * 1024.0 * 1024.0)).format(1)} GB"
         else -> "${(bytes.toDouble() / (1024.0 * 1024.0 * 1024.0 * 1024.0)).format(1)} TB"
+    }
+}
+
+private fun Double.formatFixed(digits: Int): String {
+    if (!isFinite()) return toString()
+    if (digits <= 0) return roundToLong().toString()
+    val factor = (1..digits).fold(1L) { acc, _ -> acc * 10L }
+    val scaled = (this * factor).roundToLong()
+    val absolute = scaled.absoluteValue
+    return buildString {
+        if (scaled < 0) append('-')
+        append(absolute / factor)
+        append(localeDecimalSeparator())
+        append((absolute % factor).toString().padStart(digits, '0'))
     }
 }
 
@@ -62,5 +75,5 @@ private fun Double.format(digits: Int): String {
             .toString()
             .padStart(digits, '0')
             .trimEnd('0')
-    return if (fraction.isEmpty()) whole.toString() else "$whole.$fraction"
+    return if (fraction.isEmpty()) whole.toString() else "$whole${localeDecimalSeparator()}$fraction"
 }

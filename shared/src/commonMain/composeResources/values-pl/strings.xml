@@ -174,6 +174,9 @@
     <string name="playlist_name">Nazwa playlisty</string>
     <string name="scrobble_login_failed">Błąd logowania</string>
     <string name="equalizer">Korektor</string>
+    <string name="lyrics_timing_unsynced">Niezsynchronizowany tekst</string>
+    <string name="lyrics_timing_line_synced">Tekst zsynchronizowany wierszami</string>
+    <string name="lyrics_timing_word_synced">Tekst zsynchronizowany słowami</string>
     <string name="artist">Wykonawca</string>
     <string name="settings_storage_used">%1$s w użyciu</string>
     <string name="liked">Polubione</string>
@@ -519,7 +522,7 @@
     <string name="prompt_continue_playback">Pytaj przed wznowieniem odtwarzania</string>
     <string name="prompt_continue_playback_desc">Przywróć poprzednią wstrzymaną kolejkę i zapytaj przed kontynuowaniem odtwarzania po otwarciu aplikacji.</string>
     <string name="continue_playback_title">Wznowić odtwarzanie?</string>
-    <string name="continue_playback_message">Wznowić odtwarzanie "%1$s"?</string>
+    <string name="continue_playback_message">Wznowić odtwarzanie \"%1$s\"?</string>
     <string name="yes">Tak</string>
     <string name="no">Nie</string>
     <string name="voice_search">Wyszukiwanie głosowe</string>

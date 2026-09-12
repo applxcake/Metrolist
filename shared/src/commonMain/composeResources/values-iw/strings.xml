@@ -11,7 +11,7 @@
         <item quantity="other">%1$d נבחרו</item>
     </plurals>
     <string name="history">היסטוריה</string>
-    <string name="mood_and_genres">מצב רוח וז\\'אנרים</string>
+    <string name="mood_and_genres">מצב רוח וז\'אנרים</string>
     <string name="account">חשבון</string>
     <string name="quick_picks">בחירות מהירות</string>
     <string name="forgotten_favorites">מועדפים שנשכחו</string>
@@ -168,6 +168,9 @@
     <string name="playlist_name">שם פלייליסט</string>
     <string name="scrobble_login_failed">ההתחברות נכשלה</string>
     <string name="equalizer">אקלוייזר</string>
+    <string name="lyrics_timing_unsynced">מילים לא מסונכרנות</string>
+    <string name="lyrics_timing_line_synced">מילים מסונכרנות לפי שורה</string>
+    <string name="lyrics_timing_word_synced">מילים מסונכרנות לפי מילה</string>
     <string name="artist">אמן</string>
     <string name="settings_storage_used">%1$s בשימוש</string>
     <string name="liked">אהבתי</string>

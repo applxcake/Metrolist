@@ -11,7 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import java.security.MessageDigest
 
-/** Reports only whether the default network has validated internet access. */
+/** Reports whether the default network is able to carry internet traffic. */
 class GlobalPlaybackNetworkMonitor(
     context: Context,
     private val onNetworkChanged: () -> Unit = {},
@@ -63,7 +63,7 @@ class GlobalPlaybackNetworkMonitor(
     private fun publishCurrentNetwork() {
         val network = connectivityManager.activeNetwork
         val capabilities = network?.let(connectivityManager::getNetworkCapabilities)
-        val connected = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+        val connected = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
         val scope =
             if (network == null) {
                 "offline"

@@ -94,12 +94,13 @@ val MIGRATION_36_37 =
 @OptIn(ExperimentalForeignApi::class)
 actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase> {
     val paths = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, true)
-    val appSupportDir = paths.firstOrNull() as? String ?: ""
+    val appSupportDir = requireNotNull(paths.firstOrNull() as? String)
     val metrolistDir = "$appSupportDir/metrolist"
     val fileManager = NSFileManager.defaultManager
-    if (!fileManager.fileExistsAtPath(metrolistDir)) {
-        fileManager.createDirectoryAtPath(metrolistDir, withIntermediateDirectories = true, attributes = null, error = null)
-    }
+    check(
+        fileManager.fileExistsAtPath(metrolistDir) ||
+            fileManager.createDirectoryAtPath(metrolistDir, withIntermediateDirectories = true, attributes = null, error = null),
+    )
     val dbFilePath = "$metrolistDir/metrolist.db"
 
     return Room

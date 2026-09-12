@@ -690,7 +690,7 @@ class HomeViewModel(
         if (continuation == null || paginationInProgress) return
         val generation = contentLoadGeneration
         paginationInProgress = true
-        _uiState.update { it.copy(isLoadingMore = true) }
+        _uiState.update { it.copy(isLoadingMore = true, loadMoreError = false) }
 
         paginationJob =
             scope.launch {
@@ -716,7 +716,7 @@ class HomeViewModel(
                     throw error
                 } catch (_: Exception) {
                     if (generation == contentLoadGeneration) {
-                        _uiState.update { it.copy(isLoadingMore = false) }
+                        _uiState.update { it.copy(isLoadingMore = false, loadMoreError = true) }
                     }
                 } finally {
                     if (generation == contentLoadGeneration) {
@@ -1266,6 +1266,7 @@ class HomeViewModel(
         val isRefreshing: Boolean = false,
         val isContentLoading: Boolean = false,
         val isLoadingMore: Boolean = false,
+        val loadMoreError: Boolean = false,
         val error: String? = null,
         val selectedFilter: String? = null,
         val selectedChip: Chip? = null,

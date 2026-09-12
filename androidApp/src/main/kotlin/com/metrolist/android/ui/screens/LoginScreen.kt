@@ -61,8 +61,12 @@ import com.metrolist.shared.ui.components.AccountPickerList
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.BlockScreenshots
+import com.metrolist.shared.utils.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -98,6 +102,7 @@ fun LoginScreen(
     var loginStage by remember { mutableStateOf(LoginStage.Authenticating) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    val loginError = stringResource(R.string.login_failed_with_error, stringResource(R.string.error))
     val isTv = LocalIsTv.current
     var tvWarningAccepted by remember { mutableStateOf(!isTv) }
 
@@ -153,6 +158,7 @@ fun LoginScreen(
     }
 
     suspend fun finalizeLogin(authData: AuthData) {
+        currentCoroutineContext().ensureActive()
         try {
             authManager.saveCredentials(
                 cookie = authData.cookie,
@@ -182,8 +188,11 @@ fun LoginScreen(
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                     }?.let(context::startActivitySafely)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            errorMessage = resources.getString(R.string.login_failed_with_error, e.message)
+            Logger.w("LoginScreen", "Login failed type=${e::class.simpleName}")
+            errorMessage = loginError
             loginStage = LoginStage.Authenticating
         }
     }
@@ -200,6 +209,8 @@ fun LoginScreen(
                 ) {
                     GlobalYouTubeRepository.instance.getAccountsList()
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 emptyList()
             }

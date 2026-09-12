@@ -14,8 +14,6 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.youtube.strategy.ClientHealthTracker
 
-private const val MAX_STACK_LINES = 24
-
 internal fun presenceLabel(value: String?): String =
     if (value.isNullOrBlank()) {
         "missing"
@@ -264,14 +262,6 @@ fun throwableDiagnostics(error: Throwable?): Map<String, String> {
                 current::class.simpleName ?: current::class.qualifiedName ?: "Throwable"
             },
         )
-        val stack =
-            error
-                .stackTrace
-                .asSequence()
-                .take(MAX_STACK_LINES)
-                .map { "at $it" }
-                .joinToString("\n")
-        if (stack.isNotBlank()) put("exceptionStack", stack)
         if (error.suppressedExceptions.isNotEmpty()) {
             put(
                 "suppressed",

@@ -23,6 +23,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.account_sign_in
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.login_failed_with_error
 import com.metrolist.shared.generated.resources.save_changes
 import com.metrolist.shared.generated.resources.token_adv_login_description
@@ -165,11 +166,8 @@ fun TokenLoginDialog(
                                     authUser = sanitizeAuthUser(authUser),
                                 )
                                 onSaved()
-                            } catch (e: Exception) {
-                                errorMessage =
-                                    tokenLoginText.loginFailed(
-                                        e.message ?: e.javaClass.simpleName,
-                                    )
+                            } catch (_: Exception) {
+                                errorMessage = tokenLoginText.loginFailed
                                 isSaving = false
                             }
                         }
@@ -190,15 +188,14 @@ fun TokenLoginDialog(
 }
 
 @Composable
-private fun desktopTokenLoginText(): TokenLoginText {
-    val loginFailedTemplate = stringResource(Res.string.login_failed_with_error)
-    return TokenLoginText(
+private fun desktopTokenLoginText(): TokenLoginText =
+    TokenLoginText(
         title = stringResource(Res.string.token_login_title),
         back = stringResource(Res.string.back),
         parsedCookieMissingAuthError = stringResource(Res.string.token_login_error_parsed_missing_auth),
         emptyCookieError = stringResource(Res.string.token_login_error_empty_cookie),
         missingAuthCookieError = stringResource(Res.string.token_login_error_missing_auth_cookie),
-        loginFailed = { reason -> String.format(loginFailedTemplate, reason) },
+        loginFailed = stringResource(Res.string.login_failed_with_error, stringResource(Res.string.error)),
         sensitiveWarningTitle = stringResource(Res.string.token_login_sensitive_warning_title),
         sensitiveWarning = stringResource(Res.string.token_login_sensitive_warning),
         description = stringResource(Res.string.token_adv_login_description),
@@ -209,4 +206,3 @@ private fun desktopTokenLoginText(): TokenLoginText {
         signIn = stringResource(Res.string.account_sign_in),
         saveChanges = stringResource(Res.string.save_changes),
     )
-}

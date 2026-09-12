@@ -9,10 +9,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.model.BrowsePageData
+import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.youtube.logging.YtLogger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
@@ -68,32 +70,17 @@ object BrowseState {
                 try {
                     val pageData =
                         withContext(Dispatchers.IO) {
-                            val result = GlobalYouTubeRepository.instance.getBrowsePageData(browseId, params, title)
-                            val allSections = result.sections.take(MAX_BROWSE_SECTIONS).toMutableList()
-                            val seenContinuations = mutableSetOf<String>()
-                            var continuation = result.continuation
-                            var pageCount = 1
-                            while (
-                                continuation != null &&
-                                seenContinuations.add(continuation) &&
-                                pageCount++ < MAX_BROWSE_PAGES &&
-                                allSections.size < MAX_BROWSE_SECTIONS
-                            ) {
-                                val (moreSections, nextToken) =
-                                    GlobalYouTubeRepository.instance.getHomeSectionsContinuation(
-                                        continuation,
-                                        isPersonal = true,
-                                    )
-                                allSections.addAll(moreSections.take(MAX_BROWSE_SECTIONS - allSections.size))
-                                continuation = nextToken
+                            loadBrowsePages(GlobalYouTubeRepository.instance.getBrowsePageData(browseId, params, title)) { continuation ->
+                                GlobalYouTubeRepository.instance.getHomeSectionsContinuation(continuation, isPersonal = true)
                             }
-                            result.copy(sections = allSections, continuation = null)
                         }
                     if (activeBrowseRequest == requestKey) {
                         unfilteredBrowsePageData = pageData
                         browsePageData = unfilteredBrowsePageData.withoutBlockedContent()
                         selectedBrowseTitle = browsePageData.title ?: title
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     YtLogger.e("BrowseState", "fetchBrowseData failed for $browseId: ${e.message}", e)
                 } finally {
@@ -113,8 +100,36 @@ object BrowseState {
         isBrowseLoading = false
     }
 
-    private const val MAX_BROWSE_PAGES = 50
-    private const val MAX_BROWSE_SECTIONS = 1_000
-
     private fun BrowsePageData.withoutBlockedContent(): BrowsePageData = copy(sections = BlockedContent.filterSections(sections))
+}
+
+private const val MAX_BROWSE_PAGES = 50
+private const val MAX_BROWSE_SECTIONS = 1_000
+
+internal suspend fun loadBrowsePages(
+    initial: BrowsePageData,
+    loadContinuation: suspend (String) -> Pair<List<HomeSection>, String?>,
+): BrowsePageData {
+    val sections = initial.sections.take(MAX_BROWSE_SECTIONS).toMutableList()
+    val seenContinuations = mutableSetOf<String>()
+    var continuation = initial.continuation
+    var pageCount = 1
+    while (
+        continuation != null &&
+        seenContinuations.add(continuation) &&
+        pageCount++ < MAX_BROWSE_PAGES &&
+        sections.size < MAX_BROWSE_SECTIONS
+    ) {
+        val (moreSections, nextToken) =
+            try {
+                loadContinuation(continuation)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                break
+            }
+        sections.addAll(moreSections.take(MAX_BROWSE_SECTIONS - sections.size))
+        continuation = nextToken
+    }
+    return initial.copy(sections = sections, continuation = null)
 }

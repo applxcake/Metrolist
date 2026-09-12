@@ -162,6 +162,9 @@
     <string name="playlist_name">Soittolistan nimi</string>
     <string name="scrobble_login_failed">Kirjautuminen epäonnistui</string>
     <string name="equalizer">Taajuuskorjain</string>
+    <string name="lyrics_timing_unsynced">Synkronoimattomat sanoitukset</string>
+    <string name="lyrics_timing_line_synced">Rivikohtaisesti synkronoidut sanoitukset</string>
+    <string name="lyrics_timing_word_synced">Sanakohtaisesti synkronoidut sanoitukset</string>
     <string name="artist">Artisti</string>
     <string name="settings_storage_used">%1$s käytetty</string>
     <string name="liked">Tykätty</string>
@@ -360,7 +363,7 @@
     <string name="settings_search_placeholder">Hae asetuksista</string>
     <string name="settings_search_results">Hakutulokset</string>
     <string name="settings_search_no_results">Asetuksia ei löytynyt</string>
-    <string name="settings_search_no_results_desc">Haulla "%1$s" ei löytynyt mitään</string>
+    <string name="settings_search_no_results_desc">Haulla \"%1$s\" ei löytynyt mitään</string>
     <string name="search_no_results">Mitään ei löytynyt</string>
     <string name="back">Takaisin</string>
     <string name="appearance_style">Tyyli</string>
@@ -399,7 +402,7 @@
     <string name="app_font_active">Aktiivinen</string>
     <string name="app_font_installed">Asennettu · Klikkaa käyttääksesi sitä</string>
     <string name="app_font_download_and_use">Klikkaa ladataksesi ja ottaaksesi käyttöön</string>
-    <string name="app_font_download_error">Fonttia "%1$s" ei voitu ladata. Tarkista verkkoyhteytesi ja yritä uudelleen.</string>
+    <string name="app_font_download_error">Fonttia \"%1$s\" ei voitu ladata. Tarkista verkkoyhteytesi ja yritä uudelleen.</string>
     <string name="app_font_import_custom">Tuo TTF- tai OTF-tiedosto</string>
     <string name="appearance_mini_player">Minisoitin</string>
     <string name="appearance_mini_player_type">Minisoittimen tyyppi</string>
@@ -499,7 +502,7 @@
     <string name="prompt_continue_playback">Kysy ennen toiston jatkamista</string>
     <string name="prompt_continue_playback_desc">Palauta edellinen keskeytetty jono ja kysy ennen sen jatkamista sovelluksen avautuessa.</string>
     <string name="continue_playback_title">Jatketaanko toistoa?</string>
-    <string name="continue_playback_message">Toistetaanko "%1$s"?</string>
+    <string name="continue_playback_message">Toistetaanko \"%1$s\"?</string>
     <string name="yes">Kyllä</string>
     <string name="no">Ei</string>
     <string name="voice_search">Äänihaku</string>
@@ -563,8 +566,8 @@
     <string name="restore_in_progress">Palautetaan varmuuskopiota...\nMetrolist käynnistyy automaattisesti uudelleen.</string>
     <string name="scrobble_section">Scrobblaaminen</string>
     <string name="scrobble_not_connected">Ei yhdistetty</string>
-    <string name="scrobble_signed_in_as">Kirjauduttu sisään profiililla "%1$s"</string>
-    <string name="scrobble_connected_as">Yhdistetty profiililla "%1$s"</string>
+    <string name="scrobble_signed_in_as">Kirjauduttu sisään profiililla \"%1$s\"</string>
+    <string name="scrobble_connected_as">Yhdistetty profiililla \"%1$s\"</string>
     <string name="scrobble_tap_to_disconnect">Klikkaa katkaistaksesi yhteyden</string>
     <string name="scrobble_enable">Ota scrobblaaminen käyttöön</string>
     <string name="scrobble_now_playing">Nyt kuunnellaan -päivitykset</string>

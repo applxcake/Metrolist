@@ -15,6 +15,7 @@ data class HistoryEntryUi(
     val thumbnailUrl: String?,
     val playedAt: Long,
     val remoteFeedbackToken: String?,
+    val playTimeMs: Long = 0L,
 )
 
 enum class HistoryDateBucket {

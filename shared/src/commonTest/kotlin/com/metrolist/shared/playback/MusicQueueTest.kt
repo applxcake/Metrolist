@@ -1,6 +1,7 @@
 package com.metrolist.shared.playback
 
 import com.metrolist.shared.model.SongItem
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -46,6 +47,31 @@ class MusicQueueTest {
     }
 
     @Test
+    fun accumulatedMovesMatchEveryHopAndPreserveTheCurrentTrack() {
+        val original = listOf(song("a"), song("b"), song("c"), song("d"))
+        val drags =
+            listOf(
+                listOf(0 to 1, 1 to 2, 2 to 3),
+                listOf(3 to 2, 2 to 1, 1 to 0),
+                listOf(0 to 1, 1 to 2, 2 to 1),
+                listOf(0 to 1, 1 to 2, 2 to 1, 1 to 0),
+            )
+        for (moves in drags) {
+            val queue = MusicQueue().apply { setQueue(original, startIndex = 1) }
+            val expected = MusicQueue().apply { setQueue(original, startIndex = 1) }
+            var pending: Pair<Int, Int>? = null
+            moves.forEach { (from, to) ->
+                expected.move(from, to)
+                pending = accumulateQueueMove(pending, from, to)
+            }
+            val (from, to) = pending!!
+            queue.move(from, to)
+            assertEquals(expected.snapshot(), queue.snapshot())
+            assertEquals("b", queue.currentSong()?.id)
+        }
+    }
+
+    @Test
     fun moveReordersWithoutChangingTheCurrentOccurrence() {
         val current = song("same").copy(title = "current")
         val duplicate = song("same").copy(title = "duplicate")
@@ -62,15 +88,31 @@ class MusicQueueTest {
     @Test
     fun removeAndRestorePreservesDuplicateOccurrencesAndCurrentIndex() {
         val queue = MusicQueue()
-        queue.setQueue(listOf(song("a"), song("same"), song("same"), song("b")), startIndex = 2)
-        val removal = queue.removeAt(setOf(0, 2))!!
+        val duplicate = song("same")
+        val original = listOf(song("a"), duplicate, song("b"), duplicate, song("c"), song("d"))
+        queue.setQueue(original, startIndex = 3)
+        val removal = queue.removeAt(setOf(0, 3))!!
 
-        assertEquals(listOf("same", "b"), queue.items.value.map { it.id })
-        assertEquals(1, queue.currentIndex.value)
+        assertEquals(listOf("same", "b", "c", "d"), queue.items.value.map { it.id })
+        assertEquals(2, queue.currentIndex.value)
 
         queue.restore(removal)
-        assertEquals(listOf("a", "same", "same", "b"), queue.items.value.map { it.id })
-        assertEquals(2, queue.currentIndex.value)
+        assertEquals(original, queue.items.value)
+        assertEquals(3, queue.currentIndex.value)
+    }
+
+    @Test
+    fun combinedUndoRestoresSuccessiveRemovals() {
+        for (shuffled in listOf(false, true)) {
+            val queue = MusicQueue()
+            queue.setQueue(listOf(song("a"), song("b"), song("c"), song("d"), song("e")), startIndex = 2)
+            if (shuffled) queue.toggleShuffle()
+            val before = queue.snapshot()
+            val first = queue.removeAt(setOf(0))!!
+            val second = queue.removeAt(setOf(1))!!
+            queue.restore(listOf(first, second))
+            assertEquals(before, queue.snapshot())
+        }
     }
 
     @Test
@@ -90,15 +132,21 @@ class MusicQueueTest {
     @Test
     fun removeAndRestoreWhileShuffledPreservesCanonicalOrder() {
         val queue = MusicQueue()
-        val original = listOf(song("a"), song("b"), song("c"), song("d"))
-        queue.setQueue(original, startIndex = 1)
-        queue.toggleShuffle()
-
-        val removal = queue.removeAt(setOf(queue.items.value.lastIndex))!!
-        queue.restore(removal)
-        queue.toggleShuffle()
-
-        assertEquals(original.map { it.id }, queue.items.value.map { it.id })
+        val original = listOf(song("a"), song("b"), song("c"), song("d"), song("e"))
+        val displayed = listOf(original[2], original[0], original[4], original[1], original[3])
+        for (unshuffleBeforeUndo in listOf(false, true)) {
+            queue.restore(MusicQueueSnapshot(displayed, original, currentIndex = 0, isShuffled = true))
+            val removal = queue.removeAt(setOf(1, 4))!!
+            assertEquals(listOf(0, 3), removal.originalItems.map { it.index })
+            if (unshuffleBeforeUndo) queue.toggleShuffle()
+            queue.restore(removal)
+            if (!unshuffleBeforeUndo) {
+                assertEquals(displayed, queue.items.value)
+                queue.toggleShuffle()
+            }
+            assertEquals(original, queue.items.value)
+            assertEquals(original[2], queue.currentSong())
+        }
     }
 
     @Test
@@ -131,6 +179,32 @@ class MusicQueueTest {
         assertEquals(queue.currentIndex.value, restored.currentIndex.value)
         assertEquals(queue.snapshot().originalItems, restored.snapshot().originalItems)
         assertTrue(restored.isShuffled)
+    }
+
+    @Test
+    fun serializedShufflePreservesEqualOccurrencesAcrossRestoreAndEdits() {
+        val duplicate = song("same")
+        val original = listOf(duplicate, song("b"), duplicate, song("c"))
+        val queue =
+            MusicQueue().apply {
+                setQueue(original, startIndex = 2)
+                toggleShuffle()
+            }
+        val saved = Json.decodeFromString<MusicQueueSnapshot>(Json.encodeToString(queue.snapshot()))
+        assertEquals(2, saved.forRestore(rememberShuffle = false).currentIndex)
+        queue.restore(saved)
+        queue.move(0, queue.items.value.lastIndex)
+        val beforeRemoval = queue.snapshot()
+        val removal = queue.removeAt(setOf(queue.items.value.indexOf(original[1])))!!
+        queue.restore(removal)
+        assertEquals(beforeRemoval, queue.snapshot())
+        queue.playNext(song("next"))
+        queue.updateCurrentDuration(183L)
+        queue.toggleShuffle()
+        assertEquals(listOf("same", "b", "same", "next", "c"), queue.items.value.map { it.id })
+        assertEquals(2, queue.currentIndex.value)
+        assertEquals(null, queue.items.value[0].duration)
+        assertEquals(183L, queue.items.value[2].duration)
     }
 
     @Test
@@ -197,6 +271,47 @@ class MusicQueueTest {
     }
 
     @Test
+    fun restoreRejectsInvalidCanonicalOccurrenceMappings() {
+        val original = listOf(song("a"), song("b"))
+        for (indices in listOf(listOf(0, 0), listOf(0, 1), listOf(-1, 0), listOf(2, 0), listOf(1))) {
+            val restored =
+                MusicQueueSnapshot(
+                    displayedItems = original.reversed(),
+                    originalItems = original,
+                    currentIndex = 0,
+                    isShuffled = true,
+                    originalIndices = indices,
+                ).forRestore(rememberShuffle = false)
+            assertEquals(original, restored.displayedItems)
+            assertEquals(1, restored.currentIndex)
+        }
+    }
+
+    @Test
+    fun batchedPlayNextKeepsRequestedOrderInDisplayedAndCanonicalQueues() {
+        val original = listOf(song("a"), song("b"))
+        val batch = listOf(song("x"), song("y"))
+        for (shuffled in listOf(false, true)) {
+            for (singleAdds in listOf(false, true)) {
+                for (startIndex in original.indices) {
+                    val queue = MusicQueue().apply { setQueue(original, startIndex) }
+                    if (shuffled) queue.toggleShuffle()
+                    if (singleAdds) batch.asReversed().forEach { queue.playNext(it) } else queue.playNext(batch)
+                    assertEquals(
+                        batch,
+                        queue.items.value
+                            .drop(queue.currentIndex.value + 1)
+                            .take(batch.size),
+                    )
+                    assertEquals(original[startIndex], queue.currentSong())
+                    if (shuffled) queue.toggleShuffle()
+                    assertEquals(original.toMutableList().apply { addAll(startIndex + 1, batch) }, queue.items.value)
+                }
+            }
+        }
+    }
+
+    @Test
     fun playNextKeepsCanonicalOrderWhenShuffleIsToggled() {
         val queue = MusicQueue()
         queue.setQueue(listOf(song("a"), song("b")), startIndex = 0)
@@ -237,9 +352,10 @@ class MusicQueueTest {
     }
 
     @Test
-    fun learnedDurationRemainsOnPriorQueueSong() {
+    fun learnedDurationSurvivesEquivalentRestoresAndTrackChanges() {
         val queue = MusicQueue()
         queue.setQueue(listOf(song("first"), song("second")), startIndex = 0)
+        queue.restore(Json.decodeFromString<MusicQueueSnapshot>(Json.encodeToString(queue.snapshot())))
 
         queue.updateCurrentDuration(183L)
         queue.getNext()

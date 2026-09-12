@@ -9,6 +9,8 @@
     <!-- Bottom navigation -->
     <!-- Translators: Label for app name in the multiple app screens. -->
     <string name="app_name" translatable="false">Metrolist</string>
+    <!-- Translators: Apple mobile platform name displayed in application information. -->
+    <string name="platform_ios" translatable="false">iOS</string>
     <!-- Translators: Navigation label for home in the multiple app screens. -->
     <string name="home">Home</string>
     <!-- Translators: Label for offline mode in the app-wide dialogs. -->
@@ -1535,6 +1537,12 @@
     <string name="queue_current_playing">Current track, playing</string>
     <!-- Translators: Label for current paused in the playback queue. -->
     <string name="queue_current_paused">Current track, paused</string>
+    <!-- Translators: Lyrics-provider timing type for lyrics without playback-synchronized timestamps. -->
+    <string name="lyrics_timing_unsynced">Unsynced lyrics</string>
+    <!-- Translators: Lyrics-provider timing type for timestamps synchronized to each line. -->
+    <string name="lyrics_timing_line_synced">Line-synced lyrics</string>
+    <!-- Translators: Lyrics-provider timing type for timestamps synchronized to each word. -->
+    <string name="lyrics_timing_word_synced">Word-synced lyrics</string>
     <!-- Translators: Progress or status message for providers loading in the lyrics. -->
     <string name="lyrics_providers_loading">Searching lyrics providers…</string>
     <!-- Translators: Imperative action label for use rounded rect play button in the settings. -->

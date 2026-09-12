@@ -6,13 +6,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.metrolist.shared.api.YouTubeHistoryEntry
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.DatabaseDao
-import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.Event
-import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.db.updateHistorySong
+import com.metrolist.shared.db.upsertHistorySong
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.isPodcast
-import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +25,6 @@ import java.util.Locale
 import kotlin.time.Instant
 
 private const val HISTORY_LOG_TAG = "PlayHistory"
-private const val LEGACY_UNKNOWN_ARTIST_ID = "unknown"
 
 data class HistoryEntry(
     val id: Long,
@@ -79,66 +76,6 @@ data class SongListeningStats(
     val totalListening: Int,
     val totalTimeMs: Long,
 )
-
-internal fun mergeHistorySong(
-    existing: SongEntity?,
-    played: SongItem,
-): SongEntity {
-    val base = existing ?: SongEntity(id = played.id, title = played.title)
-    return base.copy(
-        title = base.title.ifBlank { played.title },
-        duration = base.duration.takeIf { it > 0 } ?: played.duration?.toInt()?.takeIf { it > 0 } ?: -1,
-        thumbnailUrl = base.thumbnailUrl?.takeIf { it.isNotBlank() } ?: played.thumbnail,
-        albumId = base.albumId ?: played.album?.id,
-        albumName = base.albumName?.takeIf { it.isNotBlank() } ?: played.album?.name,
-        explicit = base.explicit || played.isExplicit,
-        year = base.year ?: played.year,
-        libraryAddToken = base.libraryAddToken ?: played.libraryAddToken,
-        libraryRemoveToken = base.libraryRemoveToken ?: played.libraryRemoveToken,
-        isLocal = base.isLocal || played.isLocal,
-        isUploaded = base.isUploaded || played.isUploaded,
-        isVideo = base.isVideo || played.isVideoSong,
-        isEpisode = base.isEpisode || played.isPodcast,
-        uploadEntityId = base.uploadEntityId ?: played.uploadEntityId,
-    )
-}
-
-internal fun historyArtistId(
-    songId: String,
-    position: Int,
-    artistId: String?,
-): String = artistId?.takeIf { it.isNotBlank() } ?: "LH:$songId:$position"
-
-internal fun resolveHistoryArtistId(
-    songId: String,
-    position: Int,
-    incomingId: String?,
-    incomingName: String,
-    existingMaps: List<SongArtistMap>,
-    existingArtists: Map<String, ArtistEntity>,
-): String {
-    incomingId?.takeIf { it.isNotBlank() }?.let { return it }
-    val syntheticPrefix = "LH:$songId:"
-    return existingMaps
-        .filter { it.position == position && it.artistId != LEGACY_UNKNOWN_ARTIST_ID }
-        .mapNotNull { existingArtists[it.artistId] }
-        .filter { incomingName.isNotBlank() && it.name.trim().equals(incomingName.trim(), ignoreCase = true) }
-        .minByOrNull { if (it.id.startsWith(syntheticPrefix)) 1 else 0 }
-        ?.id ?: historyArtistId(songId, position, null)
-}
-
-internal fun obsoleteHistoryArtistMaps(
-    songId: String,
-    replacementIds: Set<String>,
-    existingMaps: List<SongArtistMap>,
-): List<SongArtistMap> {
-    if (replacementIds.isEmpty()) return emptyList()
-    val syntheticPrefix = "LH:$songId:"
-    return existingMaps.filter { map ->
-        map.artistId == LEGACY_UNKNOWN_ARTIST_ID ||
-            (map.artistId.startsWith(syntheticPrefix) && map.artistId !in replacementIds)
-    }
-}
 
 class PlayHistoryRepository(
     private val database: MusicDatabase,
@@ -350,7 +287,7 @@ class PlayHistoryRepository(
     ) = withContext(Dispatchers.IO) {
         if (song.id.isBlank()) return@withContext
         database.withTransaction {
-            upsertHistorySong(song)
+            dao.upsertHistorySong(song)
             dao.incrementTotalPlayTime(song.id, playTimeMs)
             dao.insert(
                 Event(
@@ -417,18 +354,7 @@ class PlayHistoryRepository(
             query("SELECT songId FROM event WHERE id = ?", arrayOf(id)) { cursor ->
                 if (cursor.moveToFirst()) cursor.getString(0) else null
             } ?: return@withContext
-        database.withTransaction {
-            db().execSQL(
-                "UPDATE song SET title = ?, albumName = ? WHERE id = ?",
-                arrayOf<Any?>(title, album, songId),
-            )
-            dao.songArtistMap(songId).forEach { dao.delete(it) }
-            artists.trim().takeIf(String::isNotEmpty)?.let { artistName ->
-                val artistId = "LH:$songId"
-                dao.upsert(ArtistEntity(id = artistId, name = artistName, isLocal = true))
-                dao.upsert(SongArtistMap(songId = songId, artistId = artistId, position = 0))
-            }
-        }
+        database.updateHistorySong(songId, title, artists, album)
     }
 
     suspend fun syncFromYouTubeHistory() =
@@ -499,7 +425,7 @@ class PlayHistoryRepository(
         if (hasImportedEntry(song.id, entry.feedbackToken, playedAtMs)) return
 
         database.withTransaction {
-            upsertHistorySong(song)
+            dao.upsertHistorySong(song)
             dao.insert(
                 Event(
                     songId = song.id,
@@ -517,45 +443,6 @@ class PlayHistoryRepository(
             playedAtMs,
             song.artists.size,
         )
-    }
-
-    private suspend fun upsertHistorySong(song: SongItem) {
-        val existing = dao.getSongById(song.id)
-        dao.upsert(mergeHistorySong(existing?.song, song))
-        val existingMaps = existing?.artistMaps.orEmpty()
-        val existingArtists = existing?.artists.orEmpty().associateBy { it.id }
-        val resolvedArtistIds =
-            song.artists.mapIndexed { index, artist ->
-                resolveHistoryArtistId(
-                    songId = song.id,
-                    position = index,
-                    incomingId = artist.id,
-                    incomingName = artist.name,
-                    existingMaps = existingMaps,
-                    existingArtists = existingArtists,
-                )
-            }
-        obsoleteHistoryArtistMaps(
-            songId = song.id,
-            replacementIds = resolvedArtistIds.toSet(),
-            existingMaps = existingMaps,
-        ).forEach { dao.delete(it) }
-        song.artists.forEachIndexed { artistIndex, artist ->
-            val artistId = resolvedArtistIds[artistIndex]
-            val stored = dao.getArtistById(artistId)
-            dao.upsert(
-                stored?.copy(
-                    name = artist.name.ifBlank { stored.name },
-                    thumbnailUrl = artist.thumbnail ?: stored.thumbnailUrl,
-                ) ?: ArtistEntity(
-                    id = artistId,
-                    name = artist.name,
-                    thumbnailUrl = artist.thumbnail,
-                    isLocal = artist.id.isNullOrBlank(),
-                ),
-            )
-            dao.upsert(SongArtistMap(songId = song.id, artistId = artistId, position = artistIndex))
-        }
     }
 
     private fun hasImportedEntry(

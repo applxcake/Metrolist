@@ -1,12 +1,18 @@
 package com.metrolist.shared.playlist
 
+import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
+import com.metrolist.shared.db.entities.PlaylistSongMap
+import com.metrolist.shared.db.upsertHistorySong
+import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.viewmodels.LibraryDeletionTracker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
@@ -75,6 +81,30 @@ suspend fun removeSongsFromStoredPlaylist(
             } else {
                 database.dao().updatePlaylistLastUpdated(targetLocalId)
             }
+        }
+    }
+
+suspend fun removeSongFromLocalPlaylist(
+    database: MusicDatabase,
+    mapping: PlaylistSongMap,
+): Result<Unit> =
+    playlistMutation {
+        database.withDatabaseTransaction {
+            val dao = database.dao()
+            val entity = checkNotNull(dao.findPlaylistEntity(mapping.playlistId))
+            check(entity.browseId == null && entity.isEditable)
+            val current =
+                dao.playlistSongMaps(mapping.songId).firstOrNull {
+                    it.id == mapping.id && it.playlistId == entity.id
+                } ?: return@withDatabaseTransaction
+            dao.delete(current)
+            dao.decrementPositionsAfter(entity.id, current.position)
+            dao.update(
+                entity.copy(
+                    remoteSongCount = dao.playlistSongMaps(entity.id, 0).size,
+                    lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
+                ),
+            )
         }
     }
 
@@ -175,10 +205,71 @@ private suspend fun updateLocalPlaylist(
     database.speedDialDao().updatePlaylistTitle(entity.id, name)
 }
 
-private suspend fun playlistMutation(block: suspend () -> Unit): Result<Unit> =
+// ponytail: serialize membership checks and additions; use per-playlist locks if parallel imports need this path.
+private val playlistAddMutex = Mutex()
+
+suspend fun addSongToStoredPlaylist(
+    database: MusicDatabase,
+    repository: YouTubeRepository,
+    playlistId: String,
+    song: SongItem,
+    allowDuplicate: Boolean = false,
+): Result<Unit> =
+    playlistMutation {
+        playlistAddMutex.withLock {
+            val entity =
+                database.dao().findPlaylistEntity(playlistId)
+                    ?: database.dao().findPlaylistEntity(playlistId.removePrefix("VL"))
+            val remoteId = remotePlaylistId(entity, playlistId)
+            checkNotNull(entity)
+            check(entity.isEditable)
+            val targetLocalId = entity.id
+            check(remoteId == null || repository.canManagePlaylists())
+            if (!allowDuplicate && database.dao().checkInPlaylist(targetLocalId, song.id) > 0) {
+                throw PlaylistSongAlreadyPresentException()
+            }
+            if (remoteId != null) {
+                repository.addToPlaylist(remoteId, song.id, allowDuplicate = allowDuplicate).getOrThrow()
+            }
+
+            database.withDatabaseTransaction {
+                val dao = database.dao()
+                dao.upsertHistorySong(song)
+                val currentEntity = checkNotNull(dao.findPlaylistEntity(targetLocalId))
+                val existingSongs = dao.playlistSongs(targetLocalId).first()
+                val nextPosition = existingSongs.size
+                dao.insert(
+                    PlaylistSongMap(
+                        playlistId = targetLocalId,
+                        songId = song.id,
+                        position = nextPosition,
+                    ),
+                )
+                dao.update(
+                    currentEntity.copy(
+                        remoteSongCount = (currentEntity.remoteSongCount ?: nextPosition) + 1,
+                        lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
+                    ),
+                )
+            }
+        }
+    }
+
+suspend fun createStoredLocalPlaylist(
+    database: MusicDatabase,
+    name: String,
+): Result<PlaylistEntity> =
+    playlistMutation {
+        val normalizedName = name.trim()
+        require(normalizedName.isNotEmpty())
+        val entity = PlaylistEntity(name = normalizedName, isLocal = true)
+        database.dao().insert(entity)
+        entity
+    }
+
+private suspend fun <T> playlistMutation(block: suspend () -> T): Result<T> =
     try {
-        block()
-        Result.success(Unit)
+        Result.success(block())
     } catch (error: CancellationException) {
         throw error
     } catch (error: Exception) {

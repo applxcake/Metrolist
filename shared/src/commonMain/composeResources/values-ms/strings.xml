@@ -44,6 +44,9 @@
     <string name="sort_by_name">Nama</string>
     <string name="sort_by_year">Tahun</string>
     <string name="import_playlist">Import senarai lagu</string>
+    <string name="lyrics_timing_unsynced">Lirik tidak disegerakkan</string>
+    <string name="lyrics_timing_line_synced">Lirik disegerakkan mengikut baris</string>
+    <string name="lyrics_timing_word_synced">Lirik disegerakkan mengikut perkataan</string>
     <string name="artist">Artis</string>
     <string name="liked">Suka</string>
     <string name="downloading">Memuat turun</string>

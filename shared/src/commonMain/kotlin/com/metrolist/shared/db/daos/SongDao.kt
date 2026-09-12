@@ -34,7 +34,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlin.time.Clock
 
 @Dao
-@SuppressWarnings(RoomWarnings.QUERY_MISMATCH)
+@Suppress(RoomWarnings.QUERY_MISMATCH)
 interface SongDao {
     // ==================== SONG QUERIES ====================
 

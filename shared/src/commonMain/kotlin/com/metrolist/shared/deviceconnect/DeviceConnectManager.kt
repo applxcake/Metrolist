@@ -38,6 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.milliseconds
 
 /** Log severity for [LogEntry]; DEBUG is wire-level frame/ping tracing. */
@@ -869,7 +870,8 @@ private fun formatTimestampMs(epochMs: Long): String {
     val seconds = (totalSeconds % 60).toInt()
     val minutes = ((totalSeconds / 60) % 60).toInt()
     val hours = ((totalSeconds / 3600) % 24).toInt()
-    return "%02d:%02d:%02d.%03d".format(hours, minutes, seconds, ms)
+    return listOf(hours, minutes, seconds).joinToString(":") { it.toString().padStart(2, '0') } +
+        ".${ms.toString().padStart(3, '0')}"
 }
 
 internal fun sanitizeDeviceName(value: String): String =

@@ -88,7 +88,6 @@ import com.metrolist.shared.generated.resources.search_library
 import com.metrolist.shared.generated.resources.search_no_results
 import com.metrolist.shared.generated.resources.search_songs_artists_podcasts
 import com.metrolist.shared.generated.resources.select_all
-import com.metrolist.shared.generated.resources.settings_search_no_results
 import com.metrolist.shared.generated.resources.show_less
 import com.metrolist.shared.generated.resources.show_more
 import com.metrolist.shared.generated.resources.shuffle
@@ -305,7 +304,7 @@ fun searchContentText() =
         clearHistory = stringResource(Res.string.clear_search_history),
         useSearchText = stringResource(Res.string.use_search_text),
         startTypingToSearch = stringResource(Res.string.start_typing_to_search_music),
-        noResultsFound = stringResource(Res.string.settings_search_no_results),
+        noResultsFound = stringResource(Res.string.search_no_results),
         filterAll = stringResource(Res.string.filter_all),
         filterSongs = stringResource(Res.string.tracks),
         filterAlbums = stringResource(Res.string.albums),

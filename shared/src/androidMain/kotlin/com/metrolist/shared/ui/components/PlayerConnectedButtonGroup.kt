@@ -48,7 +48,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 actual fun PlayerConnectedButtonGroup(
     onQueueClick: () -> Unit,
-    onLyricsClick: () -> Unit,
+    onLyricsClick: (() -> Unit)?,
     isLyricsActive: Boolean,
     isQueueActive: Boolean,
     modifier: Modifier,
@@ -104,12 +104,14 @@ actual fun PlayerConnectedButtonGroup(
                     checked = isShuffled,
                 )
             },
-            PlayerControlAction(
-                icon = MetrolistIcons.Default.Lyrics,
-                contentDescription = stringResource(Res.string.lyrics),
-                onClick = onLyricsClick,
-                checked = isLyricsActive,
-            ),
+            onLyricsClick?.let {
+                PlayerControlAction(
+                    icon = MetrolistIcons.Default.Lyrics,
+                    contentDescription = stringResource(Res.string.lyrics),
+                    onClick = it,
+                    checked = isLyricsActive,
+                )
+            },
             onRepeatClick?.let {
                 PlayerControlAction(
                     icon = if (repeatMode == RepeatMode.ONE) MetrolistIcons.Default.RepeatOne else MetrolistIcons.Default.Repeat,

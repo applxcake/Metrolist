@@ -156,6 +156,9 @@
     <string name="playlist_name">Tên danh sách phát</string>
     <string name="scrobble_login_failed">Đăng nhập không thành công</string>
     <string name="equalizer">Bộ chỉnh âm</string>
+    <string name="lyrics_timing_unsynced">Lời bài hát chưa đồng bộ</string>
+    <string name="lyrics_timing_line_synced">Lời bài hát đồng bộ theo dòng</string>
+    <string name="lyrics_timing_word_synced">Lời bài hát đồng bộ theo từ</string>
     <string name="artist">Nghệ sĩ</string>
     <string name="settings_storage_used">Đã sử dụng %1$s</string>
     <string name="liked">Đã thích</string>

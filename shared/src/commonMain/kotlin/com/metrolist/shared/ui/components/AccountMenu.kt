@@ -109,6 +109,9 @@ fun AccountMenu(
     onNavigateToSettings: () -> Unit,
     onLogout: (onSuccess: () -> Unit) -> Unit,
     isLoggingOut: Boolean = false,
+    showHistory: Boolean = true,
+    showStatistics: Boolean = true,
+    showIntegrations: Boolean = true,
     alignToAnchorEnd: Boolean = false,
     modal: Boolean = false,
     menuMaxWidth: Dp = 360.dp,
@@ -252,6 +255,9 @@ fun AccountMenu(
                     },
                     onLogout = { onLogout(animateDismiss) },
                     isLoggingOut = isLoggingOut,
+                    showHistory = showHistory,
+                    showStatistics = showStatistics,
+                    showIntegrations = showIntegrations,
                     modifier = Modifier.padding(14.dp),
                     initialFocusRequester = initialFocusRequester,
                     focusModifier = focusModifier,
@@ -311,6 +317,9 @@ private fun AccountMenuContent(
     onNavigateToSettings: () -> Unit,
     onLogout: () -> Unit,
     isLoggingOut: Boolean = false,
+    showHistory: Boolean = true,
+    showStatistics: Boolean = true,
+    showIntegrations: Boolean = true,
     modifier: Modifier = Modifier,
     initialFocusRequester: FocusRequester? = null,
     focusModifier: @Composable (Shape) -> Modifier = { Modifier },
@@ -472,27 +481,33 @@ private fun AccountMenuContent(
 
         Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
             Column {
-                AccountMenuRow(
-                    icon = MetrolistIcons.Filled.History,
-                    label = stringResource(Res.string.history),
-                    onClick = onNavigateToHistory,
-                    focusModifier = focusModifier,
-                )
-                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
-                AccountMenuRow(
-                    icon = MetrolistIcons.Filled.BarChart4Bars,
-                    label = stringResource(Res.string.stats_title),
-                    onClick = onNavigateToStatistics,
-                    focusModifier = focusModifier,
-                )
-                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
-                AccountMenuRow(
-                    icon = MetrolistIcons.Outlined.Extension,
-                    label = stringResource(Res.string.integrations),
-                    onClick = onNavigateToIntegrations,
-                    focusModifier = focusModifier,
-                )
-                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
+                if (showHistory) {
+                    AccountMenuRow(
+                        icon = MetrolistIcons.Filled.History,
+                        label = stringResource(Res.string.history),
+                        onClick = onNavigateToHistory,
+                        focusModifier = focusModifier,
+                    )
+                    HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
+                }
+                if (showStatistics) {
+                    AccountMenuRow(
+                        icon = MetrolistIcons.Filled.BarChart4Bars,
+                        label = stringResource(Res.string.stats_title),
+                        onClick = onNavigateToStatistics,
+                        focusModifier = focusModifier,
+                    )
+                    HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
+                }
+                if (showIntegrations) {
+                    AccountMenuRow(
+                        icon = MetrolistIcons.Outlined.Extension,
+                        label = stringResource(Res.string.integrations),
+                        onClick = onNavigateToIntegrations,
+                        focusModifier = focusModifier,
+                    )
+                    HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
+                }
                 AccountMenuRow(
                     icon = MetrolistIcons.Outlined.Settings,
                     label = stringResource(Res.string.settings),

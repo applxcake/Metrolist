@@ -92,7 +92,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @Composable
 actual fun PlayerConnectedButtonGroup(
     onQueueClick: () -> Unit,
-    onLyricsClick: () -> Unit,
+    onLyricsClick: (() -> Unit)?,
     isLyricsActive: Boolean,
     isQueueActive: Boolean,
     modifier: Modifier,
@@ -169,7 +169,9 @@ actual fun PlayerConnectedButtonGroup(
                 onQueueClick,
                 isQueueActive,
             ),
-            PlayerControlAction(MetrolistIcons.Default.Lyrics, stringResource(Res.string.lyrics), onLyricsClick, isLyricsActive),
+            onLyricsClick?.let {
+                PlayerControlAction(MetrolistIcons.Default.Lyrics, stringResource(Res.string.lyrics), it, isLyricsActive)
+            },
             onCastClick?.let { PlayerControlAction(MetrolistIcons.Outlined.Cast, stringResource(Res.string.cast), it, isCasting) },
             onVideoClick?.let {
                 PlayerControlAction(MovieIcon, stringResource(Res.string.video_viewer), it, isVideoActive)

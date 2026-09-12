@@ -162,6 +162,9 @@
     <string name="playlist_name">প্লেলিস্টের নাম</string>
     <string name="scrobble_login_failed">লগইন ব্যর্থ হয়েছে</string>
     <string name="equalizer">অডিও টিউনার</string>
+    <string name="lyrics_timing_unsynced">সময়চিহ্ন ছাড়া গানের কথা</string>
+    <string name="lyrics_timing_line_synced">লাইন অনুযায়ী সমলয় গানের কথা</string>
+    <string name="lyrics_timing_word_synced">শব্দ অনুযায়ী সমলয় গানের কথা</string>
     <string name="artist">আর্টিস্ট</string>
     <string name="settings_storage_used">%1$s ব্যবহৃত</string>
     <string name="liked">লাইকড</string>

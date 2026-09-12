@@ -162,6 +162,9 @@
     <string name="playlist_name">Име на плейлист</string>
     <string name="scrobble_login_failed">Неуспешно влизане</string>
     <string name="equalizer">Еквалайзер</string>
+    <string name="lyrics_timing_unsynced">Несинхронизиран текст</string>
+    <string name="lyrics_timing_line_synced">Текст, синхронизиран по редове</string>
+    <string name="lyrics_timing_word_synced">Текст, синхронизиран по думи</string>
     <string name="artist">Изпълнител</string>
     <string name="settings_storage_used">%1$s използвани</string>
     <string name="liked">Харесвани</string>

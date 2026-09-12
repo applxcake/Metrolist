@@ -84,10 +84,11 @@ class PlaybackStatePersistenceTest {
         val second = song("second")
         persistence.persist(
             MusicQueueSnapshot(
-                displayedItems = listOf(second, first),
-                originalItems = listOf(first, second),
+                displayedItems = listOf(first, second, first),
+                originalItems = listOf(first, second, first),
                 currentIndex = 0,
                 isShuffled = true,
+                originalIndices = listOf(2, 1, 0),
             ),
             positionMs = 1234L,
             repeatMode = RepeatMode.ALL,
@@ -96,8 +97,8 @@ class PlaybackStatePersistenceTest {
         val restored = persistence.restore()!!
 
         assertFalse(restored.queue.isShuffled)
-        assertEquals(listOf("first", "second"), restored.queue.displayedItems.map { it.id })
-        assertEquals("second", restored.queue.displayedItems[restored.queue.currentIndex].id)
+        assertEquals(listOf("first", "second", "first"), restored.queue.displayedItems.map { it.id })
+        assertEquals(2, restored.queue.currentIndex)
         assertEquals(RepeatMode.OFF, restored.repeatMode)
         assertEquals(1234L, restored.positionMs)
     }

@@ -12,6 +12,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
+import kotlin.concurrent.Volatile
 
 @Serializable
 data class DiscordUser(
@@ -32,9 +33,9 @@ object DiscordRpcManager {
 
     @Volatile private var initialized: Boolean = false
 
-    @Volatile private var _ready: Boolean = false
+    @Volatile private var ready: Boolean = false
 
-    @Volatile private var _authorized: Boolean = false
+    @Volatile private var authorized: Boolean = false
 
     @Volatile private var accessToken: String? = null
 
@@ -95,11 +96,11 @@ object DiscordRpcManager {
         currentIsPlaying = false
     }
 
-    fun isReady(): Boolean = _ready
+    fun isReady(): Boolean = ready
 
     fun isInitialized(): Boolean = initialized
 
-    fun isAuthorized(): Boolean = _authorized
+    fun isAuthorized(): Boolean = authorized
 
     fun getAccessToken(): String? = accessToken
 
@@ -166,17 +167,17 @@ object DiscordRpcManager {
 
     private suspend fun performConnection(token: String) {
         _connectionStatus.value = Status.Authorizing
-        _ready = false
-        _authorized = false
+        ready = false
+        authorized = false
         try {
             gateway?.close(4000, "re-authorizing")
             gateway?.connect()
             gateway?.identify("Bearer $token")
-            _authorized = true
+            authorized = true
         } catch (e: Throwable) {
             Logger.e(TAG, "Failed to connect", e)
             _connectionStatus.value = Status.Disconnected
-            _ready = false
+            ready = false
             setError("discord_error_connection_failed", e.message)
         }
     }
@@ -216,7 +217,7 @@ object DiscordRpcManager {
             return
         }
         pendingActivity = PendingActivity(activity, songId, isPlaying, status)
-        if (!_ready) return
+        if (!ready) return
 
         val stateChanged =
             songId != currentSongId || isPlaying != currentIsPlaying ||
@@ -332,7 +333,7 @@ object DiscordRpcManager {
         currentIsPlaying = false
         lastActivity = null
         needsPresenceResend = false
-        if (_ready) {
+        if (ready) {
             val json = DiscordPresence.buildPresenceUpdate(PresenceStatus.Online, activities = emptyList())
             gateway?.presenceUpdate(json)
         }
@@ -390,7 +391,7 @@ object DiscordRpcManager {
         songId: String? = null,
         isPlaying: Boolean = true,
     ): RefreshResult {
-        if (!_ready) return RefreshResult.NotReady
+        if (!ready) return RefreshResult.NotReady
         setActivity(activity, songId, isPlaying)
         return RefreshResult.Success
     }
@@ -399,8 +400,8 @@ object DiscordRpcManager {
         when (event) {
             is GatewayEvent.Ready, is GatewayEvent.Resumed -> {
                 gateway?.markReady()
-                _ready = true
-                _authorized = true
+                ready = true
+                authorized = true
                 _connectionStatus.value = Status.Connected
                 lastFailedToken = null
                 pendingActivity?.let { setActivity(it.activity, it.songId, it.isPlaying, it.status) }
@@ -412,7 +413,7 @@ object DiscordRpcManager {
 
             is GatewayEvent.Disconnected -> {
                 Logger.w(TAG, "Gateway disconnected (code=${event.code})")
-                _ready = false
+                ready = false
                 needsPresenceResend = pendingActivity != null
                 _connectionStatus.value = Status.Disconnected
                 if (event.code == 4004) {
@@ -452,8 +453,8 @@ object DiscordRpcManager {
         _currentUser.value = null
         DiscordTokenStore.clear()
         _connectionStatus.value = Status.Disconnected
-        _ready = false
-        _authorized = false
+        ready = false
+        authorized = false
         pendingActivity = null
         lastActivity = null
     }

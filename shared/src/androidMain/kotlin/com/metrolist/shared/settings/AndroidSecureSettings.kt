@@ -35,16 +35,16 @@ internal class AndroidSecureSettings(
 
     override fun remove(key: String) {
         delegate.remove(key)
-        if (key in SECRET_KEYS) preferences.edit().remove(key).commit()
+        if (key in secureSettingsKeys) preferences.edit().remove(key).commit()
     }
 
-    override fun hasKey(key: String): Boolean = if (key in SECRET_KEYS) preferences.contains(key) else delegate.hasKey(key)
+    override fun hasKey(key: String): Boolean = if (key in secureSettingsKeys) preferences.contains(key) else delegate.hasKey(key)
 
     override fun putString(
         key: String,
         value: String,
     ) {
-        if (key !in SECRET_KEYS) {
+        if (key !in secureSettingsKeys) {
             delegate.putString(key, value)
             return
         }
@@ -61,14 +61,14 @@ internal class AndroidSecureSettings(
     ): String = getStringOrNull(key) ?: defaultValue
 
     override fun getStringOrNull(key: String): String? =
-        if (key in SECRET_KEYS) {
+        if (key in secureSettingsKeys) {
             preferences.getString(key, null)?.let { decrypt(key, it) }
         } else {
             delegate.getStringOrNull(key)
         }
 
     private fun migratePlaintextSecrets() {
-        for (secretKey in SECRET_KEYS) {
+        for (secretKey in secureSettingsKeys) {
             try {
                 if (!preferences.contains(secretKey)) {
                     delegate.getStringOrNull(secretKey)?.let { putSecret(secretKey, it) }
@@ -144,26 +144,5 @@ internal class AndroidSecureSettings(
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val GCM_NONCE_BYTES = 12
         const val GCM_TAG_BITS = 128
-
-        val SECRET_KEYS =
-            setOf(
-                "innerTubeCookie",
-                "visitorData",
-                "dataSyncId",
-                "innerTubeAuthUser",
-                "lastFmSession",
-                "listenBrainzToken",
-                "lyricsAiApiKey",
-                "lyricsDeepLApiKey",
-                "accountName",
-                "accountEmail",
-                "accountChannelHandle",
-                "accountThumbnail",
-                "discordAccessToken",
-                "discordRefreshToken",
-                "listenTogetherDesktopSession",
-                // Retain routing until Settings deletes this removed feature's legacy secret.
-                "listenTogetherPairedRoomCode",
-            )
     }
 }

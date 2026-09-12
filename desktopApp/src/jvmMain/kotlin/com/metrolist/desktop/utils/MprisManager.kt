@@ -1,4 +1,4 @@
-/**
+/*
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -251,7 +251,7 @@ object MprisManager {
     }
 
     class MprisMediaPlayer(
-        private val canUseTransportControls: () -> Boolean = { !PlayerState.isListenTogetherGuest() },
+        private val isGuestPlaybackLocked: () -> Boolean = { PlayerState.isListenTogetherGuest() },
     ) : IMprisMediaPlayer2,
         IMprisPlayer,
         Properties {
@@ -360,24 +360,8 @@ object MprisManager {
                                 1.0
                             }
 
-                            "CanGoNext" -> {
-                                canUseTransportControls()
-                            }
-
-                            "CanGoPrevious" -> {
-                                canUseTransportControls()
-                            }
-
-                            "CanPlay" -> {
-                                canUseTransportControls()
-                            }
-
-                            "CanPause" -> {
-                                canUseTransportControls()
-                            }
-
-                            "CanSeek" -> {
-                                canUseTransportControls()
+                            "CanGoNext", "CanGoPrevious", "CanPlay", "CanPause", "CanSeek" -> {
+                                !isGuestPlaybackLocked()
                             }
 
                             "CanControl" -> {
@@ -456,11 +440,11 @@ object MprisManager {
                     props["Position"] = Variant(position, "x")
                     props["MinimumRate"] = Variant(1.0, "d")
                     props["MaximumRate"] = Variant(1.0, "d")
-                    props["CanGoNext"] = Variant(canUseTransportControls(), "b")
-                    props["CanGoPrevious"] = Variant(canUseTransportControls(), "b")
-                    props["CanPlay"] = Variant(canUseTransportControls(), "b")
-                    props["CanPause"] = Variant(canUseTransportControls(), "b")
-                    props["CanSeek"] = Variant(canUseTransportControls(), "b")
+                    props["CanGoNext"] = Variant(!isGuestPlaybackLocked(), "b")
+                    props["CanGoPrevious"] = Variant(!isGuestPlaybackLocked(), "b")
+                    props["CanPlay"] = Variant(!isGuestPlaybackLocked(), "b")
+                    props["CanPause"] = Variant(!isGuestPlaybackLocked(), "b")
+                    props["CanSeek"] = Variant(!isGuestPlaybackLocked(), "b")
                     props["CanControl"] = Variant(true, "b")
                 }
             }
@@ -490,7 +474,7 @@ object MprisManager {
         }
 
         override fun Seek(Offset: Long) {
-            if (PlayerState.isListenTogetherGuest()) return
+            if (isGuestPlaybackLocked()) return
             val dur = PlayerState.player.duration.value
             if (dur > 0) {
                 val currentPos = PlayerState.player.currentPosition.value
@@ -504,7 +488,7 @@ object MprisManager {
             TrackId: DBusPath,
             Position: Long,
         ) {
-            if (PlayerState.isListenTogetherGuest()) return
+            if (isGuestPlaybackLocked()) return
             val currentTrackId = getMetadata()["mpris:trackid"]?.value as? DBusPath
             if (TrackId != currentTrackId) return
             val dur = PlayerState.player.duration.value

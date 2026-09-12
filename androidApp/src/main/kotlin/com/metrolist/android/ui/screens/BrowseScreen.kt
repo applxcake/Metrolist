@@ -24,6 +24,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.screens.BrowseContent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
@@ -41,7 +42,8 @@ fun BrowseScreen(
     var page by remember(browseId, params, title) { mutableStateOf(BrowsePageData(title = title)) }
     var isLoading by remember(browseId, params) { mutableStateOf(true) }
     var isLoadingMore by remember(browseId, params) { mutableStateOf(false) }
-    var error by remember(browseId, params) { mutableStateOf<String?>(null) }
+    var loadMoreFailed by remember(browseId, params) { mutableStateOf(false) }
+    var loadFailed by remember(browseId, params) { mutableStateOf(false) }
     var reloadKey by remember { mutableIntStateOf(0) }
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
     val playerConnection = LocalPlayerConnection.current
@@ -49,14 +51,40 @@ fun BrowseScreen(
 
     LaunchedEffect(browseId, params, title, reloadKey) {
         isLoading = true
-        error = null
+        loadFailed = false
         try {
             val loaded = GlobalYouTubeRepository.instance.getBrowsePageData(browseId, params, title)
             page = loaded.copy(sections = BlockedContent.filterSections(loaded.sections))
-        } catch (throwable: Throwable) {
-            error = throwable.message
+        } catch (throwable: CancellationException) {
+            throw throwable
+        } catch (_: Exception) {
+            loadFailed = true
         } finally {
             isLoading = false
+        }
+    }
+
+    val loadMore = {
+        val continuation = page.continuation
+        if (continuation != null && !isLoadingMore) {
+            isLoadingMore = true
+            loadMoreFailed = false
+            scope.launch {
+                try {
+                    val (sections, next) =
+                        GlobalYouTubeRepository.instance.getHomeSectionsContinuation(
+                            continuation,
+                            isPersonal = true,
+                        )
+                    page = page.copy(sections = page.sections + BlockedContent.filterSections(sections), continuation = next)
+                } catch (throwable: CancellationException) {
+                    throw throwable
+                } catch (_: Exception) {
+                    loadMoreFailed = true
+                } finally {
+                    isLoadingMore = false
+                }
+            }
         }
     }
 
@@ -65,7 +93,7 @@ fun BrowseScreen(
         title = page.title ?: title,
         isLoading = isLoading,
         isLoadingMore = isLoadingMore,
-        error = error,
+        error = stringResource(R.string.error).takeIf { loadFailed },
         onRetry = { reloadKey++ },
         onBackClick = onBackClick,
         onItemClick = { item, _ ->
@@ -84,27 +112,9 @@ fun BrowseScreen(
         onSectionClick = { section ->
             section.browseId?.let { onNavigateToBrowse(it, section.params, section.title) }
         },
-        onLoadMore = {
-            val continuation = page.continuation
-            if (continuation != null && !isLoadingMore) {
-                isLoadingMore = true
-                scope.launch {
-                    try {
-                        val (sections, next) =
-                            GlobalYouTubeRepository.instance.getHomeSectionsContinuation(
-                                continuation,
-                                isPersonal = true,
-                            )
-                        page = page.copy(sections = page.sections + BlockedContent.filterSections(sections), continuation = next)
-                    } catch (throwable: Throwable) {
-                        error = throwable.message
-                        page = page.copy(continuation = null)
-                    } finally {
-                        isLoadingMore = false
-                    }
-                }
-            }
-        },
+        loadMoreError = stringResource(R.string.error).takeIf { loadMoreFailed },
+        onLoadMore = loadMore,
+        onLoadMoreRetry = loadMore,
         contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
     )
 

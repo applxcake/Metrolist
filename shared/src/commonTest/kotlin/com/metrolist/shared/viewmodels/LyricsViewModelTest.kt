@@ -1,0 +1,162 @@
+package com.metrolist.shared.viewmodels
+
+import com.metrolist.shared.api.lyrics.LyricsFetcher
+import com.metrolist.shared.api.lyrics.LyricsTranslationClient
+import com.metrolist.shared.api.lyrics.MlxBuilder
+import com.metrolist.shared.model.LyricsProvider
+import com.metrolist.shared.model.LyricsProviderResult
+import com.metrolist.shared.model.LyricsTimingKind
+import com.metrolist.shared.model.LyricsWithProvider
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.repository.LyricsRepository
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respondOk
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LyricsViewModelTest {
+    private val clients = mutableListOf<HttpClient>()
+
+    @BeforeTest
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+        Settings.shared.lyricsRomanizationEnabled = false
+        Settings.shared.lyricsAiTranslationEnabled = false
+    }
+
+    @AfterTest
+    fun tearDown() {
+        clients.forEach(HttpClient::close)
+        Settings.replaceSharedForTest(null)
+    }
+
+    private val testSong =
+        SongItem(
+            id = "test_song_1",
+            title = "Test Song",
+            thumbnail = null,
+            artists = emptyList(),
+            album = null,
+            duration = 180,
+        )
+
+    private fun createRepository(
+        lrcContent: String =
+            MlxBuilder()
+                .meta("TestProvider")
+                .line(5000L, "Hello world")
+                .line(10000L, "Second line")
+                .build(),
+    ): LyricsRepository {
+        val fetcher =
+            object : LyricsFetcher {
+                override suspend fun getLyrics(
+                    title: String,
+                    artist: String,
+                    duration: Long?,
+                    album: String?,
+                    videoId: String?,
+                    provider: LyricsProvider,
+                ): LyricsWithProvider = LyricsWithProvider(lrcContent, provider.name)
+            }
+        val client = HttpClient(MockEngine { respondOk() }).also { clients += it }
+        return LyricsRepository(fetcher, LyricsTranslationClient(client))
+    }
+
+    @Test
+    fun loadLyricsKeepsLoadingWhenAnotherSongIsEdited() =
+        runTest {
+            val repository = createRepository()
+            val viewModel = LyricsViewModel(repository, backgroundScope, StandardTestDispatcher(testScheduler))
+
+            viewModel.loadLyrics(testSong)
+            viewModel.saveCustomLyrics("previous_song", "Previous lyrics")
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertEquals("test_song_1", state.songId)
+            assertFalse(state.isLoading)
+            assertEquals(2, state.lyrics.size)
+            assertEquals("Hello world", state.lyrics[0].text)
+            assertEquals(5000L, state.lyrics[0].time)
+            assertEquals("Second line", state.lyrics[1].text)
+            assertEquals(10000L, state.lyrics[1].time)
+        }
+
+    @Test
+    fun updateLyricsOffset_updatesStateAndClamps() =
+        runTest {
+            val repository = createRepository()
+            val viewModel = LyricsViewModel(repository, backgroundScope, StandardTestDispatcher(testScheduler))
+
+            viewModel.loadLyrics(testSong)
+            viewModel.updateLyricsOffset("test_song_1", 250)
+            runCurrent()
+            assertEquals(250, viewModel.uiState.value.timingOffsetMs)
+
+            viewModel.updateLyricsOffset("test_song_1", 9999)
+            assertEquals(3000, viewModel.uiState.value.timingOffsetMs)
+
+            viewModel.updateLyricsOffset("test_song_1", -5000)
+            assertEquals(-3000, viewModel.uiState.value.timingOffsetMs)
+        }
+
+    @Test
+    fun selectProviderResult_updatesStateWithSelectedProvider() =
+        runTest {
+            val repository = createRepository()
+            val viewModel = LyricsViewModel(repository, backgroundScope, StandardTestDispatcher(testScheduler))
+
+            val providerResult =
+                LyricsProviderResult(
+                    provider = LyricsProvider.LRCLIB,
+                    providerName = "LRCLIB",
+                    lyrics =
+                        MlxBuilder()
+                            .meta("LRCLIB")
+                            .line(2000L, "Alternative lyrics line")
+                            .build(),
+                    timingKind = LyricsTimingKind.LINE_SYNCED,
+                )
+
+            viewModel.selectProviderResult(testSong, providerResult)
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertFalse(state.isLoading)
+            assertEquals("LRCLIB", state.provider)
+            assertEquals(1, state.lyrics.size)
+            assertEquals("Alternative lyrics line", state.lyrics[0].text)
+            assertEquals(2000L, state.lyrics[0].time)
+        }
+
+    @Test
+    fun clear_resetsState() =
+        runTest {
+            val repository = createRepository()
+            val viewModel = LyricsViewModel(repository, backgroundScope, StandardTestDispatcher(testScheduler))
+
+            viewModel.loadLyrics(testSong)
+            runCurrent()
+
+            viewModel.clear()
+            val state = viewModel.uiState.value
+            assertNull(state.songId)
+            assertTrue(state.lyrics.isEmpty())
+            assertNull(state.rawLyrics)
+            assertFalse(state.isLoading)
+        }
+}

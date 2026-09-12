@@ -144,6 +144,9 @@
     <string name="import_playlist">واردکردن فهرست‌ پخش</string>
     <string name="playlist_name">نام فهرست‌پخش</string>
     <string name="equalizer">میزان‌گر</string>
+    <string name="lyrics_timing_unsynced">متن ترانه بدون همگام‌سازی</string>
+    <string name="lyrics_timing_line_synced">متن ترانه همگام‌شده خط‌به‌خط</string>
+    <string name="lyrics_timing_word_synced">متن ترانه همگام‌شده واژه‌به‌واژه</string>
     <string name="artist">هنرمند</string>
     <string name="settings_storage_used">%1$s استفاده‌شده‌است</string>
     <string name="liked">پسندشده</string>

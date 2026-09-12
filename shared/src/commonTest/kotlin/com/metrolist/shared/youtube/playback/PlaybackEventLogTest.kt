@@ -146,7 +146,11 @@ class PlaybackEventLogTest {
     @Test
     fun exportExcludesRawThrowableMessagesAndSuppressedMessages() {
         val secret = "private-title-and-token"
-        val error = IllegalStateException("https://example.test/media?pot=$secret")
+        val error =
+            IllegalStateException(
+                "https://example.test/media?pot=$secret\n    at $secret",
+                UnsupportedOperationException(secret),
+            )
         error.addSuppressed(IllegalArgumentException(secret))
 
         PlaybackEventLog.error(PlaybackEventKind.PLAYER, "Playback failed.", error = error)
@@ -154,6 +158,8 @@ class PlaybackEventLogTest {
         val exported = PlaybackEventLog.exportText()
         assertContains(exported, "IllegalStateException")
         assertContains(exported, "IllegalArgumentException")
+        assertContains(exported, "UnsupportedOperationException")
+        assertFalse(exported.contains("exceptionStack="))
         assertFalse(exported.contains(secret))
         assertFalse(exported.contains("https://example.test"))
     }

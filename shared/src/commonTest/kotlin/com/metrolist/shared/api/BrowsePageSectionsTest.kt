@@ -18,6 +18,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class BrowsePageSectionsTest {
@@ -62,6 +63,30 @@ class BrowsePageSectionsTest {
             assertEquals("Tracks", pageData.sections[0].title)
             assertTrue(pageData.sections[0].isListStyle)
             assertEquals(listOf("track"), pageData.sections[0].items.map { it.id })
+            client.close()
+        }
+
+    @Test
+    fun browsePagePropagatesRequestFailure() =
+        runBlocking {
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            content = "{}",
+                            status = HttpStatusCode.InternalServerError,
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) {
+                        json(Json { ignoreUnknownKeys = true })
+                    }
+                }
+
+            assertFailsWith<IllegalStateException> {
+                YouTubeRepository(InnerTube(client, retryDelay = {})).getBrowsePageData("RDAMPLmoodmix")
+            }
             client.close()
         }
 

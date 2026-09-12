@@ -800,7 +800,7 @@
         <item quantity="other">%1$d artis diblokir</item>
     </plurals>
     <string name="continue_playback_title">Lanjutkan pemutaran?</string>
-    <string name="continue_playback_message">Lanjutkan pemutaran "%1$s"?</string>
+    <string name="continue_playback_message">Lanjutkan pemutaran \"%1$s\"?</string>
     <string name="my_top_100">100 teratas Saya</string>
     <string name="uploaded_playlist_name">Diunggah</string>
     <string name="prompt_continue_playback">Tanya sebelum melanjutkan pemutaran</string>
@@ -1152,4 +1152,7 @@
     <string name="token_login_sensitive_warning">Token ini dapat mengakses akun YouTube anda. Jaga kerahasiaannya. Screenshots diblokir ketika token sedang ditampilkan.</string>
     <string name="token_login_error_empty_cookie">Cookie tidak boleh kosong</string>
     <string name="save_changes">Simpan perubahan</string>
+    <string name="lyrics_timing_unsynced">Lirik tanpa sinkronisasi</string>
+    <string name="lyrics_timing_line_synced">Lirik tersinkron per baris</string>
+    <string name="lyrics_timing_word_synced">Lirik tersinkron per kata</string>
 </resources>

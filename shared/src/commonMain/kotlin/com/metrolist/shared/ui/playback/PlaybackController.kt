@@ -1,8 +1,18 @@
 package com.metrolist.shared.ui.playback
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.metrolist.shared.cast.CastDevice
+import com.metrolist.shared.cast.CastState
+import com.metrolist.shared.model.RadioQueueChip
+import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.QueueRemoval
+import com.metrolist.shared.playback.SleepTimerState
 import kotlinx.coroutines.flow.StateFlow
+
+enum class PlaybackError {
+    STREAM_UNAVAILABLE,
+}
 
 data class PlaybackUiState(
     val currentSong: SongItem? = null,
@@ -11,25 +21,128 @@ data class PlaybackUiState(
     val durationMs: Long = 0,
     val queue: List<SongItem> = emptyList(),
     val currentQueueIndex: Int = -1,
-)
+    val isShuffled: Boolean = false,
+    val repeatMode: RepeatMode = RepeatMode.OFF,
+    val isLoading: Boolean = false,
+    val error: PlaybackError? = null,
+    val queueTitle: String? = null,
+    val queueChips: List<RadioQueueChip> = emptyList(),
+    val isQueueLoading: Boolean = false,
+    val suggestedTracks: List<SongItem> = emptyList(),
+    val sleepTimerState: SleepTimerState = SleepTimerState(),
+    val isVideoModeActive: Boolean = false,
+    val isVideoAvailable: Boolean = false,
+    val isVideoResolving: Boolean = false,
+    val castState: CastState = CastState(),
+    val castDevices: List<CastDevice> = emptyList(),
+) {
+    fun canSkipNext(allowSuggestions: Boolean = true): Boolean =
+        currentQueueIndex in queue.indices &&
+            (currentQueueIndex < queue.lastIndex || repeatMode == RepeatMode.ALL || (allowSuggestions && suggestedTracks.isNotEmpty()))
+
+    val canSkipPrevious: Boolean
+        get() =
+            currentQueueIndex in queue.indices &&
+                (currentQueueIndex > 0 || positionMs > 3000L || repeatMode == RepeatMode.ALL)
+}
 
 interface PlaybackController {
     val state: StateFlow<PlaybackUiState>
+    val canSkipNext: Boolean get() = state.value.canSkipNext()
+    val canSkipPrevious: Boolean get() = state.value.canSkipPrevious
+    val supportsVideoPlayback: Boolean get() = true
+    val supportsCasting: Boolean get() = true
 
     fun play(
         song: SongItem,
         queue: List<SongItem> = listOf(song),
     )
 
+    fun playQueue(
+        songs: List<SongItem>,
+        startIndex: Int = 0,
+        queueTitle: String? = null,
+    ) {
+        val song = songs.getOrNull(startIndex) ?: return
+        play(song, songs)
+    }
+
     fun togglePlayPause()
 
     fun seekTo(positionMs: Long)
+
+    fun skipToNext()
+
+    fun skipToPrevious()
+
+    fun setPlaybackSpeed(speed: Float)
 
     fun startRadio(song: SongItem)
 
     fun playNext(songs: List<SongItem>)
 
     fun addToQueue(songs: List<SongItem>)
+
+    fun playQueueIndex(index: Int) {
+        val snapshot = state.value
+        snapshot.queue.getOrNull(index)?.let { play(it, snapshot.queue) }
+    }
+
+    fun playSuggestedTrack(song: SongItem) {
+        play(song, state.value.queue + song)
+    }
+
+    fun removeQueueItem(index: Int) = Unit
+
+    fun removeQueueItems(indices: Set<Int>): QueueRemoval? = null
+
+    fun restoreQueueItems(removals: List<QueueRemoval>) = Unit
+
+    fun moveQueueItem(
+        from: Int,
+        to: Int,
+    ) = Unit
+
+    fun selectQueueChip(chipId: String) = Unit
+
+    fun toggleShuffle() = Unit
+
+    fun toggleRepeat() = Unit
+
+    fun startSleepTimer(
+        durationMs: Long,
+        fadeOut: Boolean,
+    ) = Unit
+
+    fun stopSleepTimerAfterCurrentSong(fadeOut: Boolean) = Unit
+
+    fun cancelSleepTimer() = Unit
+
+    fun toggleVideoMode() = Unit
+
+    fun startCastDiscovery() = Unit
+
+    fun stopCastDiscovery() = Unit
+
+    fun castTo(device: CastDevice) = Unit
+
+    fun disconnectCast() = Unit
 }
+
+internal fun preferredPlaybackDurationMs(
+    metadataSeconds: Long?,
+    nativeDurationMs: Long,
+): Long = metadataSeconds?.takeIf { it > 0L }?.times(1_000L) ?: nativeDurationMs.coerceAtLeast(0L)
+
+internal fun playbackPositionReachedSeekTarget(
+    positionMs: Long,
+    targetMs: Long?,
+): Boolean = targetMs == null || positionMs in (targetMs - 1_000L)..(targetMs + 1_000L)
+
+internal fun isQualifiedLocalPlay(
+    playTimeMs: Long,
+    thresholdSeconds: Float,
+    historyPaused: Boolean,
+): Boolean = !historyPaused && playTimeMs >= (thresholdSeconds.coerceAtLeast(0f) * 1_000f).toLong()
 
 val LocalPlaybackController = staticCompositionLocalOf<PlaybackController> { error("No PlaybackController provided") }

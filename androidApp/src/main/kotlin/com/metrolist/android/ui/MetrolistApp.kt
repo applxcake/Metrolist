@@ -76,7 +76,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLocale
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -1809,7 +1808,6 @@ fun getEntryProvider(
         }
 
         entry<Screen.TokenLogin>(metadata = navTabMetadata) {
-            val resources = LocalResources.current
             val miniPlayerInset = LocalMiniPlayerBottomInset.current
             TokenLoginScreen(
                 text =
@@ -1819,7 +1817,7 @@ fun getEntryProvider(
                         parsedCookieMissingAuthError = stringResource(R.string.token_login_error_parsed_missing_auth),
                         emptyCookieError = stringResource(R.string.token_login_error_empty_cookie),
                         missingAuthCookieError = stringResource(R.string.token_login_error_missing_auth_cookie),
-                        loginFailed = { reason -> resources.getString(R.string.login_failed_with_error, reason) },
+                        loginFailed = stringResource(R.string.login_failed_with_error, stringResource(R.string.error)),
                         sensitiveWarningTitle = stringResource(R.string.token_login_sensitive_warning_title),
                         sensitiveWarning = stringResource(R.string.token_login_sensitive_warning),
                         description = stringResource(R.string.token_adv_login_description),

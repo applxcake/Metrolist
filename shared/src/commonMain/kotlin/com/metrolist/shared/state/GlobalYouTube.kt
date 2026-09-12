@@ -14,8 +14,8 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import org.koin.core.context.GlobalContext
 import org.koin.dsl.module
+import org.koin.mp.KoinPlatform
 
 val coreModule =
     module {
@@ -95,8 +95,8 @@ object GlobalYouTube {
 
     suspend fun close() {
         currentStreamResolver()?.close()
-        runCatching { GlobalContext.getOrNull()?.getOrNull<YouTubeCipherService>()?.dispose() }
-        runCatching { GlobalContext.getOrNull()?.getOrNull<TokenProvider>()?.close() }
+        runCatching { KoinPlatform.getKoinOrNull()?.getOrNull<YouTubeCipherService>()?.dispose() }
+        runCatching { KoinPlatform.getKoinOrNull()?.getOrNull<TokenProvider>()?.close() }
         innerTube.close()
         client.close()
     }
@@ -104,7 +104,7 @@ object GlobalYouTube {
 
 private fun currentStreamResolver(): StreamResolver? =
     try {
-        GlobalContext.getOrNull()?.getOrNull()
+        KoinPlatform.getKoinOrNull()?.getOrNull()
     } catch (e: Exception) {
         Logger.w("GlobalYouTube", "Failed to resolve StreamResolver: ${e.message}")
         null

@@ -101,6 +101,13 @@ data class EpisodeItem(
     val playlistSetVideoId: String? = null,
 ) : YTItem()
 
+internal fun YTItem.isAvailableOffline(cachedSongIds: Set<String>): Boolean =
+    when (this) {
+        is SongItem -> isLocal || id in cachedSongIds
+        is EpisodeItem -> id in cachedSongIds
+        else -> true
+    }
+
 fun EpisodeItem.toSongItem(podcastTitle: String? = null): SongItem =
     SongItem(
         id = id,

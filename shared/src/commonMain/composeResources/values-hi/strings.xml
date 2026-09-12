@@ -506,4 +506,7 @@
     <string name="recent_from_searches">हालिया सर्च</string>
     <string name="recent_searches">हालिया सर्च</string>
     <string name="remove_recent_search_description">%1$s को हालिया सर्च से हटाएं?</string>
+    <string name="lyrics_timing_unsynced">बिना समन्वय वाले बोल</string>
+    <string name="lyrics_timing_line_synced">पंक्ति के अनुसार समन्वित बोल</string>
+    <string name="lyrics_timing_word_synced">शब्द के अनुसार समन्वित बोल</string>
 </resources>

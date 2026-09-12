@@ -1,0 +1,1343 @@
+@file:OptIn(ExperimentalCoroutinesApi::class, ExperimentalForeignApi::class)
+
+package com.metrolist.shared.playback
+
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.room.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.extraction.AudioQuality
+import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.playback.PlaybackError
+import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.metrolist.shared.youtube.playback.StreamResolver
+import com.russhwolf.settings.MapSettings
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.put
+import platform.Foundation.NSError
+import platform.Foundation.NSLocalizedDescriptionKey
+import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.NSUUID
+import platform.Foundation.NSUnderlyingErrorKey
+import platform.MediaPlayer.MPRemoteCommandCenter
+import platform.MediaPlayer.MPRemoteCommandHandlerStatusCommandFailed
+import platform.MediaPlayer.MPRemoteCommandHandlerStatusSuccess
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
+
+class IosPlaybackControllerTest {
+    @BeforeTest
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Dispatchers.resetMain()
+        Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun durationMetadataKeepsTheNativePlaybackInstance() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val player = MusicPlayer()
+            val song = song("unknown-duration").copy(duration = null)
+            val url = "file://${NSTemporaryDirectory()}${NSUUID().UUIDString}.wav"
+            try {
+                player.setQueue(listOf(song), startPlaying = false)
+                player.play(song, url)
+                val instanceId = assertNotNull(player.playbackInstance.value).first
+                player.updatePlaybackDuration(183_000L)
+                val updated = assertNotNull(player.playbackInstance.value)
+                assertEquals(instanceId, updated.first)
+                assertEquals(183L, updated.second.duration)
+                assertEquals(updated.second, player.currentSong.value)
+                assertEquals(updated.second, player.songQueue.value.single())
+                player.play(updated.second, url)
+                assertNotEquals(instanceId, assertNotNull(player.playbackInstance.value).first)
+                player.notifyPlaybackEnded()
+                assertNull(player.playbackInstance.value)
+                player.play(updated.second, url)
+                player.stop()
+                assertNull(player.playbackInstance.value)
+            } finally {
+                player.release()
+            }
+        }
+
+    @Test
+    fun metadataChangesAndPausesDoNotSplitPlaybackHistory() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            Settings.shared.historyDuration = 30f
+            Settings.shared.pauseListenHistory = false
+            val timeSource = TestTimeSource()
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            try {
+                val controller = IosPlaybackController(player, fileResolver, database, backgroundScope, timeSource = timeSource)
+                runCurrent()
+                val song = song("history").copy(duration = null)
+                val updated = song.copy(duration = 180L)
+                controller.updateListeningPlayback(1L to song, playing = true)
+                timeSource += 20.seconds
+                controller.updateListeningPlayback(1L to updated, playing = true)
+                timeSource += 40.seconds
+                controller.updateListeningPlayback(1L to updated.copy(duration = 181L), playing = false)
+                runCurrent()
+                assertTrue(
+                    database
+                        .dao()
+                        .events()
+                        .first()
+                        .isEmpty(),
+                )
+                timeSource += 100.seconds
+                controller.updateListeningPlayback(1L to updated, playing = true)
+                timeSource += 10.seconds
+                controller.updateListeningPlayback(2L to updated, playing = true)
+                timeSource += 35.seconds
+                controller.updateListeningPlayback(null, playing = false)
+                val events = database.dao().events().first { it.size >= 2 }
+                assertEquals(listOf(35_000L, 70_000L), events.map { it.event.playTime }.sorted())
+            } finally {
+                backgroundScope.cancel()
+                player.release()
+                database.close()
+            }
+        }
+
+    @Test
+    fun remoteSkipCommandsFollowQueueRepeatAndPositionCapabilities() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            Settings.shared.autoLoadMore = false
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            val commands = MPRemoteCommandCenter.sharedCommandCenter()
+            try {
+                val controller = IosPlaybackController(player, fileResolver, database, backgroundScope)
+                runCurrent()
+                assertFalse(commands.nextTrackCommand.enabled)
+                assertFalse(commands.previousTrackCommand.enabled)
+                assertEquals(MPRemoteCommandHandlerStatusCommandFailed, player.handleRemoteSkip(next = true))
+                val songs = listOf(song("first"), song("last"))
+                player.setQueue(songs, startIndex = 1, startPlaying = false)
+                runCurrent()
+                assertFalse(commands.nextTrackCommand.enabled)
+                assertTrue(commands.previousTrackCommand.enabled)
+                assertEquals(MPRemoteCommandHandlerStatusSuccess, player.handleRemoteSkip(next = false))
+                runCurrent()
+                assertEquals(0, controller.state.value.currentQueueIndex)
+                assertTrue(commands.nextTrackCommand.enabled)
+                assertFalse(commands.previousTrackCommand.enabled)
+                assertEquals(MPRemoteCommandHandlerStatusCommandFailed, player.handleRemoteSkip(next = false))
+                controller.toggleRepeat()
+                runCurrent()
+                assertTrue(commands.previousTrackCommand.enabled)
+                assertEquals(MPRemoteCommandHandlerStatusSuccess, player.handleRemoteSkip(next = false))
+                runCurrent()
+                assertEquals(1, controller.state.value.currentQueueIndex)
+                assertTrue(commands.nextTrackCommand.enabled)
+                controller.toggleRepeat()
+                runCurrent()
+                assertFalse(commands.nextTrackCommand.enabled)
+                assertEquals(MPRemoteCommandHandlerStatusCommandFailed, player.handleRemoteSkip(next = true))
+                controller.playQueueIndex(0)
+                runCurrent()
+                assertFalse(commands.previousTrackCommand.enabled)
+                player.seekTo(4_000L)
+                runCurrent()
+                assertTrue(commands.previousTrackCommand.enabled)
+                assertEquals(MPRemoteCommandHandlerStatusSuccess, player.handleRemoteSkip(next = false))
+                runCurrent()
+                assertEquals(0L, player.currentPosition.value)
+                assertEquals(0, controller.state.value.currentQueueIndex)
+                assertFalse(commands.previousTrackCommand.enabled)
+            } finally {
+                backgroundScope.cancel()
+                player.release()
+                database.close()
+            }
+        }
+
+    @Test
+    fun pendingSeeksAndPreviousSurviveResolutionAndRetry() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            Settings.shared.autoLoadMore = false
+            Settings.shared.persistentQueue = true
+            val songs = listOf(song("first"), song("resumed"))
+            Settings.shared.persistentPlaybackState =
+                Json.encodeToString(
+                    IosPersistedPlaybackState(
+                        MusicQueueSnapshot(songs, songs, 1, isShuffled = false),
+                        positionMs = 12_000L,
+                    ),
+                )
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            var resolution = CompletableDeferred<PlaybackResource>()
+            val resolver =
+                object : StreamResolver {
+                    override suspend fun resolve(
+                        videoId: String,
+                        hints: ContentHints,
+                        audioQuality: AudioQuality,
+                        sourceSong: SongItem?,
+                    ): PlaybackResource = resolution.await()
+
+                    override suspend fun refresh(
+                        videoId: String,
+                        hints: ContentHints,
+                        audioQuality: AudioQuality,
+                        sourceSong: SongItem?,
+                    ): PlaybackResource = resolve(videoId, hints, audioQuality, sourceSong)
+                }
+
+            fun persistedPosition() = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState).positionMs
+            try {
+                val controller = IosPlaybackController(player, resolver, database, backgroundScope)
+                val resource = fileResolver.resolve(songs[1].id, ContentHints(), AudioQuality.MP4, songs[1])
+                runCurrent()
+                controller.skipToPrevious()
+                assertEquals(0L, persistedPosition())
+                controller.seekTo(12_000L)
+                assertEquals(12_000L, persistedPosition())
+                controller.togglePlayPause()
+                runCurrent()
+                assertTrue(controller.state.value.isLoading)
+                controller.seekTo(18_000L)
+                runCurrent()
+                assertEquals(18_000L, controller.state.value.positionMs)
+                assertEquals(18_000L, persistedPosition())
+                assertEquals(12_000L, player.currentPosition.value)
+                player.requestSeek(15_000L, relative = true)
+                runCurrent()
+                assertEquals(33_000L, controller.state.value.positionMs)
+                player.requestSeek(Long.MAX_VALUE, relative = true)
+                runCurrent()
+                assertEquals(180_000L, controller.state.value.positionMs)
+                player.requestSeek(7_000L)
+                runCurrent()
+                assertEquals(7_000L, controller.state.value.positionMs)
+                player.requestSeek(-15_000L, relative = true)
+                runCurrent()
+                assertEquals(0L, controller.state.value.positionMs)
+                controller.seekTo(33_000L)
+                resolution.complete(resource)
+                runCurrent()
+                assertEquals(33_000L, player.currentPosition.value)
+                assertFalse(controller.state.value.isLoading)
+
+                player.handlePlaybackFailed()
+                runCurrent()
+                resolution = CompletableDeferred()
+                controller.togglePlayPause()
+                runCurrent()
+                assertEquals(33_000L, controller.state.value.positionMs)
+                controller.skipToPrevious()
+                runCurrent()
+                assertEquals(0L, controller.state.value.positionMs)
+                assertEquals(1, controller.state.value.currentQueueIndex)
+                resolution.completeExceptionally(IllegalStateException("Test stream unavailable"))
+                runCurrent()
+                assertEquals(PlaybackError.STREAM_UNAVAILABLE, controller.state.value.error)
+                assertEquals(0L, persistedPosition())
+                controller.seekTo(42_000L)
+                runCurrent()
+                assertEquals(42_000L, persistedPosition())
+                resolution = CompletableDeferred()
+                controller.togglePlayPause()
+                runCurrent()
+                assertEquals(MPRemoteCommandHandlerStatusSuccess, player.handleRemoteSkip(next = false))
+                runCurrent()
+                assertEquals(0L, controller.state.value.positionMs)
+                resolution.complete(resource)
+                runCurrent()
+                assertNull(controller.state.value.error)
+                assertFalse(controller.state.value.isLoading)
+                assertEquals(songs[1], player.currentSong.value)
+                assertEquals(0L, player.currentPosition.value)
+                assertEquals(0L, persistedPosition())
+                controller.seekTo(6_000L)
+                assertEquals(6_000L, player.currentPosition.value)
+            } finally {
+                backgroundScope.cancel()
+                player.release()
+                runCurrent()
+                database.close()
+            }
+        }
+
+    @Test
+    fun undoPreservesDisplayedAndCanonicalOrderWithoutRemovingTheActiveSong() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val player = MusicPlayer()
+            val songs = (0..4).map { song("song-$it") }
+            try {
+                for (shuffled in listOf(false, true)) {
+                    for (indices in listOf(setOf(2), setOf(1, 3), setOf(0, 2))) {
+                        player.setQueue(songs, 0, startPlaying = false)
+                        if (shuffled) player.toggleShuffle()
+                        val displayed = player.songQueue.value
+                        player.removeQueueItem(0)
+                        assertEquals(displayed, player.songQueue.value)
+                        val removal = assertNotNull(player.removeQueueItems(indices))
+                        val removedIndices = indices - 0
+                        assertEquals(removedIndices.sorted(), removal.items.map { it.index })
+                        assertEquals(displayed.filterIndexed { index, _ -> index !in removedIndices }, player.songQueue.value)
+                        assertEquals(songs.first(), player.currentSong.value)
+                        player.restoreQueueItems(listOf(removal))
+                        assertEquals(displayed, player.songQueue.value)
+                        assertEquals(0, player.currentMediaItemIndex.value)
+                        val tail = song("tail")
+                        player.syncQueue(displayed + tail, 0)
+                        if (shuffled) player.toggleShuffle()
+                        assertEquals(songs + tail, player.songQueue.value)
+                    }
+                }
+            } finally {
+                player.release()
+            }
+        }
+
+    @Test
+    fun replacementQueueRespectsPersistentShuffleAndPreservesTheRequestedSong() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val player = MusicPlayer()
+            val replacement = listOf(song("first"), song("second"), song("third"), song("fourth"))
+            try {
+                for (persistentShuffle in listOf(false, true)) {
+                    Settings.shared.persistentShuffleAcrossQueues = persistentShuffle
+                    player.setQueue(listOf(song("old-first"), song("old-last")), 0, startPlaying = false)
+                    player.toggleShuffle()
+                    player.syncQueue(replacement, 2)
+                    val snapshot = player.queueSnapshot()
+                    assertEquals(persistentShuffle, snapshot.isShuffled)
+                    assertEquals(if (persistentShuffle) 0 else 2, snapshot.currentIndex)
+                    assertTrue(snapshot.displayedItems[snapshot.currentIndex] === replacement[2])
+                    assertEquals(replacement, snapshot.originalItems)
+                    assertEquals(replacement.toSet(), snapshot.displayedItems.toSet())
+                    Settings.shared.persistentShuffleAcrossQueues = false
+                    player.syncQueue(snapshot.displayedItems, snapshot.currentIndex)
+                    assertEquals(snapshot, player.queueSnapshot())
+                    if (persistentShuffle) player.toggleShuffle()
+                    assertEquals(replacement, player.songQueue.value)
+                    assertEquals(2, player.currentMediaItemIndex.value)
+                }
+            } finally {
+                player.release()
+            }
+        }
+
+    @Test
+    fun queueEditsRespectDuplicatePreferenceAcrossPendingResolutionRetryAndUnshuffle() {
+        for (shuffled in listOf(false, true)) {
+            for (preventDuplicates in listOf(false, true)) {
+                exercisePendingQueueEdits(shuffled, preventDuplicates)
+            }
+        }
+    }
+
+    private fun exercisePendingQueueEdits(
+        shuffled: Boolean,
+        preventDuplicates: Boolean,
+    ) = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        Settings.shared.persistentQueue = true
+        Settings.shared.persistentPlaybackState = ""
+        Settings.shared.persistentShuffleAcrossQueues = shuffled
+        Settings.shared.preventDuplicateTracksInQueue = preventDuplicates
+        val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+        val player = MusicPlayer()
+        var resolution = CompletableDeferred<PlaybackResource>()
+        val resolver =
+            object : StreamResolver {
+                override suspend fun resolve(
+                    videoId: String,
+                    hints: ContentHints,
+                    audioQuality: AudioQuality,
+                    sourceSong: SongItem?,
+                ): PlaybackResource = resolution.await().copy(videoId = videoId)
+
+                override suspend fun refresh(
+                    videoId: String,
+                    hints: ContentHints,
+                    audioQuality: AudioQuality,
+                    sourceSong: SongItem?,
+                ): PlaybackResource = resolve(videoId, hints, audioQuality, sourceSong)
+            }
+        val songs = listOf(song("a"), song("b"), song("c"), song("d"))
+        val tail = song("tail")
+        val additions = listOf(tail, songs.last(), tail, songs[1])
+        val batch = listOf(song("x"), song("y"), song("x"))
+        val expectedBatch = if (preventDuplicates) batch.distinctBy(SongItem::id) else batch
+        val resource =
+            PlaybackResource(
+                videoId = songs[1].id,
+                url = "file://${NSTemporaryDirectory()}${NSUUID().UUIDString}.wav",
+                headers = emptyMap(),
+                loudnessDb = null,
+                expiresAt = null,
+                requireBoundedRange = false,
+            )
+
+        fun persistedQueue() = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState).queue
+        try {
+            player.setQueue(listOf(song("old-a"), song("old-b")), startPlaying = false)
+            if (shuffled) player.toggleShuffle()
+            val previous = player.queueSnapshot()
+            val controller = IosPlaybackController(player, resolver, database, backgroundScope)
+            runCurrent()
+            controller.play(songs[1], songs)
+            runCurrent()
+            assertTrue(controller.state.value.isLoading)
+            assertEquals(songs[1], controller.state.value.currentSong)
+            assertEquals(songs, persistedQueue().originalItems)
+            val expected = MusicQueue().apply { restore(persistedQueue()) }
+
+            controller.addToQueue(additions)
+            expected.addToQueue(additions, preventDuplicates)
+            controller.playNext(batch)
+            expected.playNext(batch, preventDuplicates)
+            val removedIndex = expected.items.value.indexOf(songs[0])
+            val removal = assertNotNull(controller.removeQueueItems(setOf(removedIndex)))
+            assertEquals(expected.removeAt(setOf(removedIndex)), removal)
+            val tailIndex = expected.items.value.indexOf(tail)
+            controller.moveQueueItem(tailIndex, 0)
+            expected.move(tailIndex, 0)
+            controller.restoreQueueItems(listOf(removal))
+            expected.restore(removal)
+            runCurrent()
+            assertEquals(expected.items.value, controller.state.value.queue)
+            assertEquals(expected.currentIndex.value, controller.state.value.currentQueueIndex)
+            assertEquals(expected.snapshot(), persistedQueue())
+            assertEquals(previous, player.queueSnapshot())
+
+            resolution.complete(resource)
+            runCurrent()
+            assertFalse(controller.state.value.isLoading)
+            assertEquals(expected.snapshot(), player.queueSnapshot())
+            if (shuffled) controller.toggleShuffle()
+            runCurrent()
+            assertEquals(expected.snapshot().originalItems, player.songQueue.value)
+            assertEquals(expectedBatch, player.songQueue.value.filter { it.id in setOf("x", "y") })
+            assertEquals(songs[1], player.currentSong.value)
+
+            expected.restore(player.queueSnapshot())
+            controller.addToQueue(additions)
+            expected.addToQueue(additions, preventDuplicates)
+            controller.playNext(batch)
+            expected.playNext(batch, preventDuplicates)
+            runCurrent()
+            assertEquals(expected.snapshot(), player.queueSnapshot())
+
+            val beforeFailure = player.queueSnapshot()
+            val failedSong = song("failed")
+            resolution = CompletableDeferred()
+            controller.play(failedSong, listOf(failedSong, song("other")))
+            runCurrent()
+            controller.togglePlayPause()
+            player.resume()
+            runCurrent()
+            assertTrue(controller.state.value.isLoading)
+            assertFalse(player.isPlaying.value)
+            assertEquals(failedSong, controller.state.value.currentSong)
+            controller.addToQueue(listOf(tail))
+            resolution.completeExceptionally(IllegalStateException("Test stream unavailable"))
+            runCurrent()
+            assertEquals(PlaybackError.STREAM_UNAVAILABLE, controller.state.value.error)
+            assertEquals(beforeFailure, player.queueSnapshot())
+            player.resume()
+            assertFalse(player.isPlaying.value)
+            controller.playNext(batch)
+            controller.toggleShuffle()
+            runCurrent()
+            assertTrue(controller.state.value.isShuffled)
+            assertEquals(failedSong, controller.state.value.queue[controller.state.value.currentQueueIndex])
+            val retryQueue = persistedQueue()
+            assertEquals(listOf(failedSong) + expectedBatch + listOf(song("other"), tail), retryQueue.originalItems)
+            resolution = CompletableDeferred()
+            controller.togglePlayPause()
+            runCurrent()
+            resolution.complete(resource)
+            runCurrent()
+            assertNull(controller.state.value.error)
+            assertEquals(retryQueue, player.queueSnapshot())
+            assertEquals(failedSong, player.currentSong.value)
+            player.pause()
+            player.resume()
+            assertTrue(player.isPlaying.value)
+        } finally {
+            backgroundScope.cancel()
+            player.release()
+            runCurrent()
+            database.close()
+        }
+    }
+
+    @Test
+    fun roundTripsShuffledQueueAndProcessesPlaybackEvents() {
+        exercisePlayback(rememberModes = false)
+        exercisePlayback(rememberModes = true)
+    }
+
+    private fun exercisePlayback(rememberModes: Boolean) =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val settings = Settings.shared
+            val songs = listOf(song("first"), song("second"), song("third"), song("fourth"))
+            settings.persistentQueue = true
+            settings.rememberShuffleAndRepeat = rememberModes
+            settings.promptContinuePlayback = rememberModes
+            settings.pendingContinuePlayback = true
+            settings.persistentPlaybackState =
+                buildJsonObject {
+                    put("queue", Json.encodeToJsonElement(songs))
+                    put("currentIndex", 1)
+                    put("positionMs", 12_000L)
+                }.toString()
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            val resolved = CompletableDeferred<PlaybackResource>()
+            var resolutions = 0
+            var failResolution = false
+            var rejectResource = false
+            var invalidations = 0
+            val resolver =
+                object : StreamResolver {
+                    override suspend fun resolve(
+                        videoId: String,
+                        hints: ContentHints,
+                        audioQuality: AudioQuality,
+                        sourceSong: SongItem?,
+                    ): PlaybackResource {
+                        resolutions++
+                        check(!failResolution) { "Test stream unavailable" }
+                        val resource = resolved.await()
+                        return if (rejectResource) resource.copy(url = "${resource.url}.missing") else resource
+                    }
+
+                    override suspend fun reportPlaybackFailure(
+                        videoId: String,
+                        clientName: String?,
+                        responseCode: Int?,
+                        profileId: String?,
+                        hints: ContentHints,
+                        category: PlaybackFailureCategory,
+                    ) {
+                        assertEquals(songs[1].id, videoId)
+                        invalidations++
+                        rejectResource = false
+                    }
+
+                    override suspend fun refresh(
+                        videoId: String,
+                        hints: ContentHints,
+                        audioQuality: AudioQuality,
+                        sourceSong: SongItem?,
+                    ): PlaybackResource {
+                        invalidations++
+                        rejectResource = false
+                        return resolve(videoId, hints, audioQuality, sourceSong)
+                    }
+                }
+            val mediaPath = "${NSTemporaryDirectory()}${NSUUID().UUIDString}.wav"
+            try {
+                val savingJob =
+                    backgroundScope.launch {
+                        IosPlaybackController(player, resolver, database, this).apply {
+                            toggleShuffle()
+                            toggleRepeat()
+                            toggleRepeat()
+                        }
+                    }
+                runCurrent()
+                val savedQueue = player.queueSnapshot()
+                assertEquals(songs, savedQueue.originalItems)
+                assertTrue(savedQueue.isShuffled)
+                assertFalse(savedQueue.displayedItems == savedQueue.originalItems)
+                advanceTimeBy(300L)
+                runCurrent()
+                val persisted = Json.decodeFromString<IosPersistedPlaybackState>(settings.persistentPlaybackState)
+                assertEquals(savedQueue, persisted.queue)
+                assertEquals(RepeatMode.ONE, persisted.repeatMode)
+                assertEquals(12_000L, persisted.positionMs)
+                assertEquals(rememberModes, settings.pendingContinuePlayback)
+                savingJob.cancel()
+                runCurrent()
+                player.setQueue(songs.reversed(), 0, startPlaying = false)
+                player.seekTo(0L)
+
+                val controller = IosPlaybackController(player, resolver, database, backgroundScope)
+                runCurrent()
+                assertEquals(savedQueue.forRestore(rememberModes), player.queueSnapshot())
+                assertEquals(12_000L, player.currentPosition.value)
+                assertEquals(rememberModes, player.isShuffleEnabled)
+                assertEquals(rememberModes, controller.state.value.isShuffled)
+                assertEquals(if (rememberModes) RepeatMode.ONE else RepeatMode.OFF, controller.state.value.repeatMode)
+                assertEquals(rememberModes, settings.pendingContinuePlayback)
+                if (rememberModes) controller.toggleRepeat()
+                assertFalse(player.isPlaying.value)
+                assertNull(player.currentPlaybackResource.value)
+
+                controller.togglePlayPause()
+                runCurrent()
+                assertTrue(controller.state.value.isLoading)
+                assertEquals(12_000L, controller.state.value.positionMs)
+                resolved.complete(
+                    PlaybackResource(
+                        videoId = songs[1].id,
+                        url = "file://$mediaPath",
+                        headers = emptyMap(),
+                        loudnessDb = null,
+                        expiresAt = null,
+                        requireBoundedRange = false,
+                    ),
+                )
+                runCurrent()
+                assertEquals(12_000L, player.currentPosition.value)
+                assertEquals(songs[1], player.currentSong.value)
+                assertEquals(rememberModes, player.isShuffleEnabled)
+                if (rememberModes) controller.toggleShuffle()
+                assertFalse(player.isShuffleEnabled)
+                assertEquals(songs, player.songQueue.value)
+
+                val removal = assertNotNull(controller.removeQueueItems(setOf(0, 1)))
+                assertEquals(listOf(IndexedQueueItem(0, songs[0])), removal.items)
+                val secondRemoval = assertNotNull(controller.removeQueueItems(setOf(1)))
+                assertEquals(listOf(songs[1], songs[3]), player.songQueue.value)
+                assertEquals(songs[1], player.currentSong.value)
+                controller.restoreQueueItems(listOf(removal, secondRemoval))
+                assertEquals(songs, player.songQueue.value)
+                assertEquals(1, player.currentMediaItemIndex.value)
+
+                // Backend events are controlled here; real decoder timing requires an audio-capable device/simulator.
+                controller.toggleRepeat()
+                controller.toggleRepeat()
+                runCurrent()
+                val previousResolutions = resolutions
+                player.notifyPlaybackEnded()
+                runCurrent()
+                assertEquals(previousResolutions + 1, resolutions, "Repeat one did not resolve a new playback instance")
+                assertTrue(player.isPlaying.value)
+
+                rejectResource = true
+                controller.play(songs[1], songs)
+                runCurrent()
+                player.handlePlaybackFailed(
+                    NSError(
+                        domain = "native-test",
+                        code = -1,
+                        userInfo =
+                            mapOf(
+                                NSLocalizedDescriptionKey to mediaPath,
+                                NSUnderlyingErrorKey to
+                                    NSError(
+                                        domain = "underlying-test",
+                                        code = -2,
+                                        userInfo = mapOf(NSLocalizedDescriptionKey to mediaPath),
+                                    ),
+                            ),
+                    ),
+                )
+                runCurrent()
+                assertEquals("playback-failed native-test:-1 underlying-test:-2", player.loadError.value)
+                assertEquals(PlaybackError.STREAM_UNAVAILABLE, controller.state.value.error)
+                controller.togglePlayPause()
+                runCurrent()
+                assertEquals(1, invalidations, "Retry did not invalidate the failed resource")
+                assertEquals(resolved.await(), player.currentPlaybackResource.value)
+                assertNull(player.loadError.value)
+
+                failResolution = true
+                val failedSong = song("failed")
+                controller.play(failedSong, songs + failedSong)
+                runCurrent()
+                assertEquals(
+                    "failed",
+                    controller.state.value.currentSong
+                        ?.id,
+                )
+                assertEquals(PlaybackError.STREAM_UNAVAILABLE, controller.state.value.error)
+                assertFalse(controller.state.value.isPlaying)
+                assertFalse(player.isPlaying.value)
+            } finally {
+                backgroundScope.cancel()
+                player.release()
+                runCurrent()
+                database.close()
+            }
+        }
+
+    @Test
+    fun persistenceChangesApplyToPausedAndDisabledStartupQueues() {
+        for (initiallyEnabled in listOf(false, true)) {
+            runTest {
+                Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+                val settings = Settings.shared
+                val duplicate = song("saved")
+                val songs = listOf(duplicate, song("middle"), duplicate)
+                val saved =
+                    IosPersistedPlaybackState(
+                        MusicQueue()
+                            .apply {
+                                setQueue(songs, startIndex = 2)
+                                toggleShuffle()
+                            }.snapshot(),
+                    )
+                settings.rememberShuffleAndRepeat = false
+                settings.persistentQueue = initiallyEnabled
+                settings.persistentPlaybackState = Json.encodeToString(saved)
+                val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+                val player = MusicPlayer()
+                try {
+                    val controller = IosPlaybackController(player, fileResolver, database, backgroundScope)
+                    runCurrent()
+                    assertFalse(player.isPlaying.value)
+                    assertEquals(if (initiallyEnabled) songs else emptyList(), controller.state.value.queue)
+                    if (initiallyEnabled) {
+                        Snapshot.withMutableSnapshot { settings.persistentQueue = false }
+                        runCurrent()
+                    }
+                    assertEquals("", settings.persistentPlaybackState)
+                    Snapshot.withMutableSnapshot { settings.persistentQueue = true }
+                    runCurrent()
+                    if (initiallyEnabled) {
+                        assertEquals(
+                            saved.queue.forRestore(rememberShuffle = false),
+                            Json.decodeFromString<IosPersistedPlaybackState>(settings.persistentPlaybackState).queue,
+                        )
+                    } else {
+                        assertEquals("", settings.persistentPlaybackState)
+                        assertTrue(
+                            controller.state.value.queue
+                                .isEmpty(),
+                        )
+                    }
+                } finally {
+                    backgroundScope.cancel()
+                    player.release()
+                    runCurrent()
+                    database.close()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun videoLookupCannotOverrideNewPlaybackOrSurviveCancellation() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            Settings.shared.autoLoadMore = false
+            var lookupStarted = CompletableDeferred<Unit>()
+            var lookupReply = CompletableDeferred<Unit>()
+            var metadataAvailable = true
+            val client =
+                HttpClient(
+                    MockEngine.create {
+                        this.dispatcher = dispatcher
+                        addHandler {
+                            lookupStarted.complete(Unit)
+                            withContext(NonCancellable) { lookupReply.await() }
+                            respond(
+                                if (metadataAvailable) {
+                                    """{"queueDatas":[{"content":{"playlistPanelVideoRenderer":{
+                                        "videoId":"linked-video","title":{"runs":[{"text":"Linked song"}]},
+                                        "longBylineText":{"runs":[{"text":"Artist","navigationEndpoint":{"browseEndpoint":{"browseId":"UCartist"}}}]},
+                                        "lengthText":{"runs":[{"text":"3:20"}]}
+                                    }}}]}"""
+                                } else {
+                                    "{}"
+                                },
+                                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                        }
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val repository = YouTubeRepository(InnerTube(client))
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            try {
+                val controller = IosPlaybackController(player, fileResolver, database, backgroundScope) { repository }
+                for (available in listOf(false, true)) {
+                    for (action in listOf(null, "play", "cancel")) {
+                        metadataAvailable = available
+                        lookupStarted = CompletableDeferred()
+                        lookupReply = CompletableDeferred()
+                        controller.play(song("current"))
+                        runCurrent()
+                        var result: Boolean? = null
+                        val lookup = launch { result = controller.resolveAndPlayVideo("linked-video") }
+                        runCurrent()
+                        assertTrue(lookupStarted.isCompleted)
+                        when (action) {
+                            "play" -> controller.play(song("replacement"))
+                            "cancel" -> lookup.cancel()
+                        }
+                        lookupReply.complete(Unit)
+                        runCurrent()
+                        assertTrue(lookup.isCompleted)
+                        if (action == null) {
+                            assertEquals(available, result)
+                        } else {
+                            assertTrue(lookup.isCancelled)
+                            assertNull(result)
+                        }
+                        val expectedId =
+                            when {
+                                action == "play" -> "replacement"
+                                action == null && available -> "linked-video"
+                                else -> "current"
+                            }
+                        assertEquals(
+                            expectedId,
+                            controller.state.value.currentSong
+                                ?.id,
+                        )
+                    }
+                }
+            } finally {
+                lookupReply.complete(Unit)
+                backgroundScope.cancel()
+                player.release()
+                client.close()
+                runCurrent()
+                database.close()
+            }
+        }
+
+    @Test
+    fun radioSkipsFilteredPagesAndStopsContinuationCycles() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            Settings.shared.setSongBlocked("blocked", true)
+            val responses = ArrayDeque<String>()
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine.create {
+                        this.dispatcher = dispatcher
+                        addHandler {
+                            requests++
+                            respond(responses.removeFirst(), headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                        }
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val repository = YouTubeRepository(InnerTube(client))
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            try {
+                val controller = IosPlaybackController(player, fileResolver, database, backgroundScope) { repository }
+                for (autoLoad in listOf(false, true)) {
+                    Settings.shared.autoLoadMore = autoLoad
+                    requests = 0
+                    responses.clear()
+                    responses.addAll(
+                        listOf(
+                            radioResponse(listOf("seed", "blocked"), "first-page"),
+                            radioResponse(listOf("blocked"), "second-page"),
+                            radioResponse(listOf("first", "first"), "third-page"),
+                            radioResponse(listOf("seed", "first", "blocked"), "fourth-page"),
+                            radioResponse(emptyList(), "fifth-page"),
+                            radioResponse(listOf("last"), null),
+                        ),
+                    )
+                    controller.startRadio(song("seed"))
+                    runCurrent()
+                    assertEquals(3, requests)
+                    assertEquals(
+                        listOf("first"),
+                        controller.state.value.suggestedTracks
+                            .map { it.id },
+                    )
+                    assertTrue(
+                        controller.state.value.queueChips
+                            .isNotEmpty(),
+                    )
+                    assertFalse(controller.state.value.isQueueLoading)
+                    assertTrue(controller.canSkipNext)
+                    controller.playSuggestedTrack(song("first"))
+                    runCurrent()
+                    assertEquals(if (autoLoad) 6 else 3, requests)
+                    assertEquals(
+                        if (autoLoad) listOf("last") else emptyList(),
+                        controller.state.value.suggestedTracks
+                            .map { it.id },
+                    )
+                    assertFalse(controller.state.value.isQueueLoading)
+                }
+
+                requests = 0
+                responses.addAll(
+                    listOf(
+                        radioResponse(listOf("seed"), "first-page"),
+                        radioResponse(listOf("blocked"), "second-page"),
+                        radioResponse(listOf("seed"), "first-page"),
+                    ),
+                )
+                controller.startRadio(song("seed"))
+                runCurrent()
+                assertEquals(3, requests)
+                assertTrue(responses.isEmpty())
+                assertTrue(
+                    controller.state.value.suggestedTracks
+                        .isEmpty(),
+                )
+                assertFalse(controller.state.value.isQueueLoading)
+                assertFalse(controller.canSkipNext)
+            } finally {
+                backgroundScope.cancel()
+                player.release()
+                client.close()
+                runCurrent()
+                database.close()
+            }
+        }
+
+    @Test
+    fun radioRetriesAndStationChangesRespectAutoLoadPreferences() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            Settings.shared.persistentQueue = true
+            val continuationStarted = CompletableDeferred<Unit>()
+            val continuationReply = CompletableDeferred<Unit>()
+            val chipReply = CompletableDeferred<Unit>()
+            val policyContinuationReply = CompletableDeferred<Unit>()
+            var requests = 0
+            val engine =
+                MockEngine.create {
+                    this.dispatcher = dispatcher
+                    addHandler {
+                        val request = ++requests
+                        if (request == 3) {
+                            continuationStarted.complete(Unit)
+                            withContext(NonCancellable) { continuationReply.await() }
+                        }
+                        if (request == 5) chipReply.await()
+                        if (request == 8) withContext(NonCancellable) { policyContinuationReply.await() }
+                        if (request == 2 || request == 5) {
+                            respond("{}", HttpStatusCode.BadRequest, headersOf(HttpHeaders.ContentType, "application/json"))
+                        } else {
+                            respond(
+                                radioResponse(
+                                    if (request == 1 ||
+                                        request == 4
+                                    ) {
+                                        listOf("seed", "suggestion", "remaining", "picked")
+                                    } else if (request == 8) {
+                                        listOf("late-policy")
+                                    } else {
+                                        listOf("stale")
+                                    },
+                                    continuation = "next-page".takeIf { request <= 9 },
+                                ),
+                                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                        }
+                    }
+                }
+            val client =
+                HttpClient(engine) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val repository = YouTubeRepository(InnerTube(client))
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            try {
+                val controller = IosPlaybackController(player, fileResolver, database, backgroundScope) { repository }
+                controller.playQueue(listOf(song("seed")), 0, "station")
+                runCurrent()
+                assertEquals(
+                    listOf("suggestion", "remaining", "picked"),
+                    controller.state.value.suggestedTracks
+                        .map { it.id },
+                )
+                assertTrue(
+                    controller.state.value.queueChips
+                        .isNotEmpty(),
+                )
+                assertTrue(controller.canSkipNext)
+                assertTrue(MPRemoteCommandCenter.sharedCommandCenter().nextTrackCommand.enabled)
+                player.notifyPlaybackEnded()
+                runCurrent()
+                assertEquals("suggestion", player.currentSong.value?.id)
+                assertEquals(listOf("seed", "suggestion"), player.songQueue.value.map { it.id })
+                assertEquals(2, requests)
+                assertTrue(Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState).radioQueueFinite)
+                Snapshot.withMutableSnapshot { Settings.shared.autoLoadMore = false }
+                runCurrent()
+                assertFalse(controller.canSkipNext)
+                assertFalse(MPRemoteCommandCenter.sharedCommandCenter().nextTrackCommand.enabled)
+                player.notifyPlaybackEnded()
+                runCurrent()
+                assertEquals(MPRemoteCommandHandlerStatusCommandFailed, player.handleRemoteSkip(next = true))
+                runCurrent()
+                assertEquals("suggestion", player.currentSong.value?.id)
+                assertEquals(listOf("seed", "suggestion"), player.songQueue.value.map { it.id })
+                assertEquals(
+                    listOf("remaining", "picked"),
+                    controller.state.value.suggestedTracks
+                        .map { it.id },
+                )
+                assertEquals(2, requests)
+                Snapshot.withMutableSnapshot { Settings.shared.autoLoadMore = true }
+                val chips = controller.state.value.queueChips
+                controller.playSuggestedTrack(song("picked"))
+                runCurrent()
+                assertEquals("picked", player.currentSong.value?.id)
+                assertEquals(listOf("seed", "suggestion", "picked"), player.songQueue.value.map { it.id })
+                assertTrue(Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState).radioQueueFinite)
+                assertEquals(
+                    listOf("remaining"),
+                    controller.state.value.suggestedTracks
+                        .map { it.id },
+                )
+                assertEquals("station", controller.state.value.queueTitle)
+                assertEquals(chips, controller.state.value.queueChips)
+                assertEquals(3, requests)
+                assertTrue(continuationStarted.isCompleted)
+                controller.playSuggestedTrack(song("not-suggested"))
+                runCurrent()
+                assertEquals("picked", player.currentSong.value?.id)
+                assertTrue(MPRemoteCommandCenter.sharedCommandCenter().nextTrackCommand.enabled)
+                assertEquals(MPRemoteCommandHandlerStatusSuccess, player.handleRemoteSkip(next = true))
+                runCurrent()
+                assertEquals("remaining", player.currentSong.value?.id)
+                assertEquals(listOf("seed", "suggestion", "picked", "remaining"), player.songQueue.value.map { it.id })
+                assertEquals(3, requests)
+
+                val album = (0..3).map { song("album-$it") }
+                controller.play(album.first(), album)
+                runCurrent()
+                continuationReply.complete(Unit)
+                runCurrent()
+                assertEquals(album, player.songQueue.value)
+                assertNull(controller.state.value.queueTitle)
+                assertTrue(
+                    controller.state.value.suggestedTracks
+                        .isEmpty(),
+                )
+                assertTrue(
+                    controller.state.value.queueChips
+                        .isEmpty(),
+                )
+                assertFalse(controller.state.value.isQueueLoading)
+                val saved = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState)
+                assertNull(saved.radioSeedSongId)
+                assertNull(saved.radioPlaylistId)
+                assertNull(saved.radioParams)
+                controller.playQueueIndex(album.lastIndex)
+                runCurrent()
+                player.notifyPlaybackEnded()
+                runCurrent()
+                assertEquals(album.last(), player.currentSong.value)
+                assertEquals(album, player.songQueue.value)
+                assertEquals(3, requests)
+
+                controller.playQueue(listOf(song("seed")), 0, "station")
+                runCurrent()
+                assertEquals(4, requests)
+                assertTrue(
+                    controller.state.value.suggestedTracks
+                        .isNotEmpty(),
+                )
+                val previousStation = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState)
+                controller.selectQueueChip("other")
+                runCurrent()
+                assertTrue(controller.state.value.isQueueLoading)
+                assertEquals(chips, controller.state.value.queueChips)
+                assertEquals(
+                    listOf("suggestion", "remaining", "picked"),
+                    controller.state.value.suggestedTracks
+                        .map { it.id },
+                )
+                player.notifyPlaybackEnded()
+                runCurrent()
+                assertEquals("suggestion", player.currentSong.value?.id)
+                chipReply.complete(Unit)
+                runCurrent()
+                assertFalse(controller.state.value.isQueueLoading)
+                assertEquals(chips, controller.state.value.queueChips)
+                assertEquals(
+                    listOf("remaining", "picked"),
+                    controller.state.value.suggestedTracks
+                        .map { it.id },
+                )
+                val retainedStation = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState)
+                assertEquals(previousStation.radioPlaylistId, retainedStation.radioPlaylistId)
+                assertEquals(previousStation.radioParams, retainedStation.radioParams)
+                assertTrue(retainedStation.radioQueueFinite)
+                assertEquals(5, requests)
+                controller.selectQueueChip("other")
+                runCurrent()
+                assertEquals(6, requests)
+                assertEquals(
+                    "other",
+                    controller.state.value.queueChips
+                        .single { it.isSelected }
+                        .id,
+                )
+                assertEquals(
+                    listOf("stale"),
+                    controller.state.value.suggestedTracks
+                        .map { it.id },
+                )
+                val newStation = Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState)
+                assertEquals(chips.single { it.id == "other" }.playlistId, newStation.radioPlaylistId)
+                assertFalse(newStation.radioQueueFinite)
+
+                for (finiteQueue in listOf(album, album.take(1))) {
+                    for (mode in listOf(RepeatMode.OFF, RepeatMode.ALL, RepeatMode.ONE)) {
+                        Settings.shared.autoLoadMore = mode != RepeatMode.OFF
+                        Settings.shared.disableLoadMoreWhenRepeatAll = true
+                        controller.setRepeatMode(mode)
+                        controller.playQueue(finiteQueue, 0, "finite")
+                        runCurrent()
+                        assertTrue(
+                            controller.state.value.suggestedTracks
+                                .isEmpty(),
+                        )
+                        assertTrue(
+                            Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState).radioQueueFinite,
+                        )
+                        controller.playQueueIndex(finiteQueue.lastIndex)
+                        runCurrent()
+                        assertEquals(mode == RepeatMode.ALL, controller.canSkipNext)
+                        player.notifyPlaybackEnded()
+                        runCurrent()
+                        assertEquals(if (mode == RepeatMode.ALL) finiteQueue.first() else finiteQueue.last(), player.currentSong.value)
+                        assertEquals(finiteQueue, player.songQueue.value)
+                        assertEquals(6, requests)
+                    }
+                }
+
+                Settings.shared.autoLoadMore = true
+                Settings.shared.disableLoadMoreWhenRepeatAll = false
+                controller.setRepeatMode(RepeatMode.ALL)
+                controller.playQueue(album, 0, "finite")
+                runCurrent()
+                assertEquals(7, requests)
+                assertEquals(
+                    listOf("stale"),
+                    controller.state.value.suggestedTracks
+                        .map { it.id },
+                )
+                controller.toggleRepeat()
+                controller.toggleRepeat()
+                Settings.shared.autoLoadMore = false
+                controller.playQueueIndex(album.lastIndex)
+                runCurrent()
+                player.notifyPlaybackEnded()
+                runCurrent()
+                assertEquals(album.last(), player.currentSong.value)
+                assertEquals(album, player.songQueue.value)
+                assertEquals(7, requests)
+
+                controller.playQueueIndex(0)
+                runCurrent()
+                Settings.shared.autoLoadMore = true
+                controller.playQueueIndex(album.lastIndex)
+                runCurrent()
+                assertEquals(8, requests)
+                assertTrue(controller.state.value.isQueueLoading)
+                Settings.shared.autoLoadMore = false
+                policyContinuationReply.complete(Unit)
+                runCurrent()
+                assertEquals(
+                    listOf("stale"),
+                    controller.state.value.suggestedTracks
+                        .map { it.id },
+                )
+                assertFalse(controller.state.value.isQueueLoading)
+
+                controller.startRadio(song("seed"))
+                runCurrent()
+                assertTrue(controller.canSkipNext)
+                player.notifyPlaybackEnded()
+                runCurrent()
+                assertEquals(listOf("seed", "stale"), player.songQueue.value.map { it.id })
+                assertEquals(9, requests)
+                assertFalse(Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState).radioQueueFinite)
+
+                for ((mode, enableViaSettings) in listOf(
+                    RepeatMode.ONE to false,
+                    RepeatMode.ALL to false,
+                    RepeatMode.ALL to true,
+                    RepeatMode.OFF to true,
+                )) {
+                    val previousRequests = requests
+                    Snapshot.withMutableSnapshot {
+                        Settings.shared.autoLoadMore = mode != RepeatMode.OFF
+                        Settings.shared.disableLoadMoreWhenRepeatAll = true
+                    }
+                    controller.setRepeatMode(mode)
+                    controller.playQueue(album, 0, "finite")
+                    runCurrent()
+                    assertEquals(previousRequests, requests)
+                    assertTrue(
+                        controller.state.value.suggestedTracks
+                            .isEmpty(),
+                    )
+                    assertEquals(
+                        album.first().id,
+                        Json.decodeFromString<IosPersistedPlaybackState>(Settings.shared.persistentPlaybackState).radioSeedSongId,
+                    )
+                    if (enableViaSettings) {
+                        Snapshot.withMutableSnapshot {
+                            if (mode == RepeatMode.ALL) {
+                                Settings.shared.disableLoadMoreWhenRepeatAll = false
+                            } else {
+                                Settings.shared.autoLoadMore = true
+                            }
+                        }
+                    } else {
+                        controller.setRepeatMode(RepeatMode.OFF)
+                    }
+                    runCurrent()
+                    assertEquals(previousRequests + 1, requests)
+                    assertEquals(
+                        listOf("stale"),
+                        controller.state.value.suggestedTracks
+                            .map { it.id },
+                    )
+                    assertEquals(album, player.songQueue.value)
+
+                    Snapshot.withMutableSnapshot { Settings.shared.autoLoadMore = false }
+                    runCurrent()
+                    Snapshot.withMutableSnapshot { Settings.shared.autoLoadMore = true }
+                    runCurrent()
+                    assertEquals(previousRequests + 1, requests)
+                    controller.setRepeatMode(RepeatMode.OFF)
+                    controller.playQueueIndex(album.lastIndex)
+                    runCurrent()
+                    player.notifyPlaybackEnded()
+                    runCurrent()
+                    assertEquals("stale", player.currentSong.value?.id)
+                    assertEquals(album.map { it.id } + "stale", player.songQueue.value.map { it.id })
+                    assertEquals(previousRequests + 1, requests)
+                }
+            } finally {
+                continuationReply.complete(Unit)
+                chipReply.complete(Unit)
+                policyContinuationReply.complete(Unit)
+                backgroundScope.cancel()
+                player.release()
+                client.close()
+                runCurrent()
+                database.close()
+            }
+        }
+
+    private fun IosPlaybackController.setRepeatMode(mode: RepeatMode) {
+        // Intermediate modes must not dispatch radio requests before the next queue is installed.
+        repeat((mode.ordinal - state.value.repeatMode.ordinal + RepeatMode.entries.size) % RepeatMode.entries.size) {
+            toggleRepeat()
+        }
+    }
+
+    private fun radioResponse(
+        ids: List<String>,
+        continuation: String? = "next-page",
+    ): String {
+        val songs =
+            buildList {
+                ids.mapTo(this) {
+                    """{"playlistPanelVideoRenderer":{"videoId":"$it","title":{"runs":[{"text":"$it"}]}}}"""
+                }
+                if (continuation != null) {
+                    add("""{"continuationItemRenderer":{"continuationEndpoint":{"continuationCommand":{"token":"$continuation"}}}}""")
+                }
+            }.joinToString(",")
+        return """
+            {"contents":{"singleColumnMusicWatchNextResultsRenderer":{"tabbedRenderer":{
+              "watchNextTabbedResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"musicQueueRenderer":{
+                "content":{"playlistPanelRenderer":{"contents":[$songs]}},
+                "subHeaderChipCloud":{"chipCloudRenderer":{"chips":[{"chipCloudChipRenderer":{
+                  "uniqueId":"chip", "text":{"runs":[{"text":"Station"}]}, "isSelected":true,
+                  "navigationEndpoint":{"queueUpdateCommand":{"fetchContentsCommand":{"watchEndpoint":{"playlistId":"RDseed"}}}}
+                }},{"chipCloudChipRenderer":{
+                  "uniqueId":"other", "text":{"runs":[{"text":"Other station"}]},
+                  "navigationEndpoint":{"queueUpdateCommand":{"fetchContentsCommand":{"watchEndpoint":{"playlistId":"RDother"}}}}
+                }}]}}
+              }}}}]}
+            }}}}
+            """.trimIndent()
+    }
+
+    private val fileResolver =
+        object : StreamResolver {
+            override suspend fun resolve(
+                videoId: String,
+                hints: ContentHints,
+                audioQuality: AudioQuality,
+                sourceSong: SongItem?,
+            ) = PlaybackResource(
+                videoId,
+                "file://${NSTemporaryDirectory()}$videoId.wav",
+                emptyMap(),
+                null,
+                null,
+                requireBoundedRange = false,
+            )
+
+            override suspend fun refresh(
+                videoId: String,
+                hints: ContentHints,
+                audioQuality: AudioQuality,
+                sourceSong: SongItem?,
+            ) = resolve(videoId, hints, audioQuality, sourceSong)
+        }
+
+    private fun song(id: String) = SongItem(id = id, title = id, thumbnail = null, artists = emptyList(), album = null, duration = 180L)
+}

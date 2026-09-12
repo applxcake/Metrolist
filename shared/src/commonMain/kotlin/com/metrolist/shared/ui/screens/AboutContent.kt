@@ -97,6 +97,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -136,7 +137,7 @@ private suspend fun fetchRepoContributions(
  * MetrolistGroup/Metrolist-KMP (current), returning a map of lowercase GitHub handle
  * to total contribution count. Merges on top of [baselineContributionCounts]. */
 internal suspend fun fetchGitHubContributionCounts(): Map<String, Int> =
-    withContext(Dispatchers.IO) {
+    withContext(Dispatchers.Default) {
         val result = baselineContributionCounts.toMutableMap()
         runCatching {
             val client = createHttpClient()
@@ -588,7 +589,7 @@ private fun GalaxyOrbitSystem(
 
             orbitContributors.forEachIndexed { indexInOrbit, contributor ->
                 val contributorAngle = angle + phaseOffset + indexInOrbit * angleStep
-                val rad = Math.toRadians(contributorAngle.toDouble())
+                val rad = contributorAngle * PI / 180.0
                 val radiusPx = layout.radiiPx[orbitIndex]
 
                 ContributorAvatar(
@@ -698,7 +699,7 @@ private fun computeOrbitLayout(
     fun sameRingChord(
         radius: Float,
         count: Int,
-    ): Float = 2f * radius * sin(Math.PI.toFloat() / count)
+    ): Float = 2f * radius * sin(PI.toFloat() / count)
 
     fun radiiFor(diameter: Float): FloatArray {
         val initialRadius = logoHalfPx + clearancePx + diameter / 2f

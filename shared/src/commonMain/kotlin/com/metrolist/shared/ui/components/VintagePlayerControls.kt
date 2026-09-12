@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -61,9 +62,9 @@ fun VintagePlayerControls(
     isPlaying: Boolean,
     isShuffled: Boolean,
     onShuffleClick: () -> Unit,
-    onSkipPrevious: () -> Unit,
+    onSkipPrevious: (() -> Unit)?,
     onTogglePlay: () -> Unit,
-    onSkipNext: () -> Unit,
+    onSkipNext: (() -> Unit)?,
     repeatMode: RepeatMode,
     onRepeatClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -142,15 +143,15 @@ fun VintagePlayerControls(
 
             // Previous button
             IconButton(
-                onClick = { onSkipPrevious() },
-                enabled = enabled,
+                onClick = { onSkipPrevious?.invoke() },
+                enabled = enabled && onSkipPrevious != null,
+                colors = IconButtonDefaults.iconButtonColors(contentColor = sideButtonColor),
                 modifier = Modifier.size(72.dp),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Rounded.SkipPrevious,
                     contentDescription = text.previous,
                     modifier = Modifier.size(54.dp),
-                    tint = sideButtonColor,
                 )
             }
 
@@ -177,15 +178,15 @@ fun VintagePlayerControls(
 
             // Next button
             IconButton(
-                onClick = { onSkipNext() },
-                enabled = enabled,
+                onClick = { onSkipNext?.invoke() },
+                enabled = enabled && onSkipNext != null,
+                colors = IconButtonDefaults.iconButtonColors(contentColor = sideButtonColor),
                 modifier = Modifier.size(72.dp),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Rounded.SkipNext,
                     contentDescription = text.next,
                     modifier = Modifier.size(54.dp),
-                    tint = sideButtonColor,
                 )
             }
 
