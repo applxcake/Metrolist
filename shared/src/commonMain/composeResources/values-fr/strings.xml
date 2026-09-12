@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources>
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Accueil</string>
     <string name="songs">Titres</string>
     <string name="artists">Artistes</string>
@@ -43,7 +43,7 @@
     <string name="view_album">Voir l\'album</string>
     <string name="refetch">Récupérer</string>
     <string name="share">Partager</string>
-    <string name="delete">Effacer</string>
+    <string name="delete">Supprimer</string>
     <string name="remove_from_queue">Retirer de la file d\'attente</string>
     <string name="search_online">Rechercher en ligne</string>
     <string name="sort_by_create_date">Date d\'ajout</string>
@@ -123,10 +123,10 @@
     <string name="settings_content_title">Contenu</string>
     <string name="appearance_title">Apparence</string>
     <string name="appearance_theme">Thème</string>
-    <string name="app_font_system">Système par défaut</string>
+    <string name="app_font_system">Police par défaut</string>
     <string name="appearance_player">Lecteur</string>
     <string name="appearance_misc">Divers</string>
-    <string name="appearance_default_open_tab">Menu ouvert par défaut</string>
+    <string name="appearance_default_open_tab">Onglet ouvert par défaut</string>
     <string name="player_settings_title">Lecteur et Audio</string>
     <string name="lyrics_text_position_left">Gauche</string>
     <string name="lyrics_text_position_center">Centre</string>
@@ -138,15 +138,131 @@
     <string name="equalizer">Égaliseur</string>
     <string name="artist">Artiste</string>
     <string name="settings_storage_used">%1$s utilisé</string>
-    <string name="liked">Favoris</string>
-    <string name="widget_music_player">Lecteur de musique</string>
+    <string name="liked">Titres \"J\'aime\"</string>
+    <string name="widget_music_player">Lecteur audio</string>
     <string name="ai_deepl_formality_default">Par défaut</string>
-    <string name="backup_restore">Sauvegarder et Restaurer</string>
+    <string name="backup_restore">Sauvegarde et restauration</string>
     <string name="downloading">Téléchargement</string>
     <string name="remove_from_playlist">Retirer de la playlist</string>
     <string name="radio">Radio</string>
     <string name="imported_playlist">Playlist importée</string>
     <string name="removed_from_library">Supprimé de la bibliothèque</string>
+    <string name="similar_artists">Artistes similaires</string>
+    <string name="offline_mode">Mode hors-ligne</string>
+    <string name="home_footer_greeting">coucou, l\'équipe metrolist :3</string>
+    <string name="jump_back_in">Replonger dans vos écoutes</string>
+    <string name="made_for_you">Pour vous</string>
+    <string name="your_youtube_library">Votre bibliothèque YouTube Music</string>
+    <string name="new_releases">Nouveautés</string>
+    <string name="podcasts_for_you">Podcasts pour vous</string>
+    <string name="recap">Récap</string>
+    <string name="home_unavailable">Accueil inaccessible</string>
+    <string name="most_viewed_videos">Clips les plus vus</string>
+    <string name="search_library">Rechercher dans votre bibliothèque</string>
+    <string name="try_again">Réessayez</string>
+    <string name="mix">Mix</string>
+    <string name="pause">Pause</string>
+    <string name="download_notification_title">Téléchargement des titres</string>
+    <string name="download_notification_paused">Téléchargements en pause</string>
+    <string name="downloads_completed">Téléchargements terminés</string>
+    <string name="downloads_finished">Téléchargements terminés</string>
+    <string name="completed_downloads">Téléchargements terminés</string>
+    <string name="download_completion_summary">%1$d téléchargés, %2$d échoués</string>
+    <plurals name="download_notification_progress">
+        <item quantity="one">%1$d sur %2$d titre(s) téléchargé(s), %3$d échoué(s)</item>
+        <item quantity="many">%1$d sur %2$d titre(s) téléchargé(s), %3$d échoué(s)</item>
+        <item quantity="other">%1$d sur %2$d titre(s) téléchargé(s), %3$d échoué(s)</item>
+    </plurals>
+    <string name="download_pause_all">Tout mettre en pause</string>
+    <string name="download_resume_all">Tout reprendre</string>
+    <string name="download_cancel_all">Tout annuler</string>
+    <string name="view_song_info">Afficher les infos du titre</string>
+    <string name="loudness_value">%1$s dB</string>
+    <string name="select_songs">Sélectionner des titres</string>
+    <string name="could_not_create_playlist">Impossible de créer la playlist : %1$s</string>
+    <plurals name="n_artist">
+        <item quantity="one">%1$d artiste</item>
+        <item quantity="many">%1$d artistes</item>
+        <item quantity="other">%1$d artistes</item>
+    </plurals>
+    <plurals name="n_album">
+        <item quantity="one">%1$d album</item>
+        <item quantity="many">%1$d albums</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="one">%1$d semaine</item>
+        <item quantity="many">%1$d semaines</item>
+        <item quantity="other">%1$d semaines</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="one">%1$d mois</item>
+        <item quantity="many">%1$d mois</item>
+        <item quantity="other">%1$d mois</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="one">%1$d an</item>
+        <item quantity="many">%1$d ans</item>
+        <item quantity="other">%1$d ans</item>
+    </plurals>
+    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_end_current_song">Fin du titre en cours</string>
+    <string name="sleep_timer_fade_out">Fondu de fin</string>
+    <string name="sleep_timer_fade_out_enabled">Baisse progressive du volume pendant la dernière minute.</string>
+    <string name="sleep_timer_remaining">Temps restant : %1$s</string>
+    <string name="sleep_timer_start">Démarrer</string>
+    <string name="sleep_timer_cancel">Annuler la minuterie</string>
+    <string name="up_next">À suivre</string>
+    <string name="queue_loading">Chargement de la liste d\'attente…</string>
+    <string name="calculating">Calcul en cours…</string>
+    <plurals name="queue_track_count_duration">
+        <item quantity="one">%1$d piste · %2$s</item>
+        <item quantity="many">%1$d pistes · %2$s</item>
+        <item quantity="other">%1$d pistes · %2$s</item>
+    </plurals>
+    <string name="suggested_tracks">Suggestions</string>
+    <string name="playback_notification_channel_name">Lecture</string>
+    <string name="theme_mode">Mode d\'affichage</string>
+    <string name="lyrics_provided_by">Paroles fournies par %1$s</string>
+    <string name="lyrics_written_by">Écrit par : %1$s</string>
+    <string name="lyrics_auto_scroll_btn">Défilement automatique</string>
+    <string name="action_not_now">Pas maintenant</string>
+    <string name="youtube_session_expired_title">Vous semblez avoir été déconnecté·e</string>
+    <string name="youtube_session_expired_message">Veuillez vous reconnecter pour rétablir les fonctionnalités liées à votre compte YouTube. Vous pouvez continuer d\'écouter les pistes téléchargées et mises en cache hors connexion.</string>
+    <string name="auto_load_more_desc">Ajoute automatiquement des pistes similaires lorsque vous approchez la fin des radios et des mix</string>
+    <string name="music_video_quality" tools:ignore="MissingTranslation">Qualité vidéo des clips</string>
+    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">La résolution à utiliser par défaut pour les clips</string>
+    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Intelligent</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatique (recommandé)</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_resolution" tools:ignore="MissingTranslation">Résolution vidéo</string>
+    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Change la résolution vidéo de ce clip</string>
+    <string name="music_video_resolution_current" tools:ignore="MissingTranslation">En cours de lecture</string>
+    <string name="music_video_cache" tools:ignore="MissingTranslation">Cache vidéo</string>
+    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Vider le cache vidéo</string>
+    <string name="offset_ms">%1$d ms</string>
+    <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">Supprimer les résolutions vidéo enregistrées pour chaque clip</string>
+    <string name="clear_all_downloads_dialog">Êtes-vous certain·e de vouloir supprimer tous les fichiers audio téléchargés?</string>
+    <string name="song_cache_location">Emplacement du cache des titres</string>
+    <string name="song_cache_location_internal">Stockage interne de l\'application</string>
+    <string name="song_cache_location_internal_desc">Masqué dans le stockage de l\'application</string>
+    <string name="song_cache_location_shared_media">Dossier multimédia partagé</string>
+    <string name="song_cache_directory">Dossier du cache des titres</string>
+    <string name="storage_in_total">%1$s au total</string>
+    <string name="downloads">Téléchargements</string>
+    <string name="youtube_playlists">Playlists YouTube</string>
+    <string name="podcasts">Podcasts</string>
+    <string name="download_location">Emplacement des téléchargements</string>
+    <string name="animated_cover_cache">Cache des pochettes animées</string>
+    <string name="max_animated_cover_cache_size">Taille maximum du cache des pochettes animées</string>
+    <string name="clear_animated_cover_cache">Vider le cache des pochettes animées</string>
+    <string name="animated_cover_resolution">Qualité des pochettes animées</string>
+    <string name="animated_cover_resolution_low">Basse (360p)</string>
+    <string name="animated_cover_resolution_medium">Moyenne (720p)</string>
+    <string name="animated_cover_resolution_high">Élevée (1080p)</string>
+    <string name="animated_cover_resolution_original">Originale</string>
+    <string name="enable_animated_covers">Activer les pochettes animées</string>
+    <string name="enable_animated_covers_desc">Afficher les pochettes animées d\'Apple Music lorsqu\'elles sont disponibles. Consomme plus d\'espace de stockage et de données mobiles.</string>
     <string name="lyrics_timing_unsynced">Paroles non synchronisées</string>
     <string name="lyrics_timing_line_synced">Paroles synchronisées par ligne</string>
     <string name="lyrics_timing_word_synced">Paroles synchronisées par mot</string>

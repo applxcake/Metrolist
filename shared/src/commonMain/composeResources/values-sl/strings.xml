@@ -90,7 +90,7 @@
     <string name="your_youtube_library">Vaša Youtube Music knjižnica</string>
     <string name="new_releases">Nove izdaje</string>
     <string name="podcasts_for_you">Podkasti za vas</string>
-    <string name="recap">Povzetek</string>
+    <string name="recap">Recap</string>
     <string name="home_unavailable">Domača stran je nedosegljiva</string>
     <string name="most_viewed_videos">Najbolj ogledani glasbeni videoposnetki</string>
     <string name="search_library">Iskanje v knjižnici</string>
@@ -207,4 +207,56 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Privzeta ločljivost, uporabljena za glasbene videoposnetke</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Pametno</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Samodejno (priporočljivo)</string>
+    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Spremeni ločljivost za ta glasbeni videospot</string>
+    <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Trenutno predvajanje</string>
+    <string name="unlimited">Neomejeno</string>
+    <string name="music_video_cache" tools:ignore="MissingTranslation">Predpomnilnik glasbenega videoposnetka</string>
+    <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">Odstrani shranjena ujemanja ločljivosti med skladbami in videoposnetki</string>
+    <string name="song_cache_location_internal">Notranji pomnilnik aplikacije</string>
+    <string name="clear_all_downloads_dialog">Ali ste prepričani, da želite izbrisati vse prenesene zvočne datoteke?</string>
+    <string name="song_cache_location_shared_media_desc">Vidno v mapi Android/media za upravitelje datotek in skenerje predstavnostnih vsebin</string>
+    <string name="animated_cover_resolution_low">Nizka (360p)</string>
+    <string name="clear_song_cache">Počisti predpomnilnik skladb</string>
+    <string name="downloads">Prenosi</string>
+    <string name="animated_cover_resolution_high">Visoka (1080p)</string>
+    <string name="download_location">Lokacija prenosov</string>
+    <string name="max_animated_cover_cache_size">Največja velikost predpomnilnika za animirane naslovnice</string>
+    <string name="animated_cover_resolution_medium">Srednja (720p)</string>
+    <string name="enable_animated_covers">Omogoči animirane naslovnice</string>
+    <string name="enable_animated_covers_desc">Prikaži animirane slike albumov iz storitve Apple Music, ko so na voljo. Porabi več prostora za shranjevanje in mobilnih podatkov.</string>
+    <string name="song_cache">Predpomnilnik skladb</string>
+    <string name="clear_all_downloads">Izbriši vse prenose</string>
+    <string name="max_image_cache_size">Največja velikost predpomnilnika slik</string>
+    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Izbriši predpomnilnik glasbenega videoposnetka</string>
+    <string name="image_cache">Predpomnilnik slik</string>
+    <string name="clear_image_cache">Počisti predpomnilnik slik</string>
+    <string name="max_song_cache_size">Največja velikost predpomnilnik skladb</string>
+    <string name="song_cache_location">Lokacija predpomnilnika skladb</string>
+    <string name="song_cache_location_internal_desc">Skrito v shrambi aplikacije</string>
+    <string name="song_cache_location_shared_media">Mapa s skupnimi mediji</string>
+    <string name="song_cache_directory">Mapa s predpomnilnikom skladb</string>
+    <string name="size_used">%1$s uporabljeno</string>
+    <string name="storage_in_total">%1$s skupaj</string>
+    <string name="youtube_playlists">Youtube seznami predvajanja</string>
+    <string name="podcasts">Podkasti</string>
+    <string name="animated_cover_cache">Predpomnilnik animiranih naslovnic</string>
+    <string name="clear_animated_cover_cache">Počisti predpomnilnik animiranih naslovnic</string>
+    <string name="animated_cover_resolution">Kvaliteta animiranih naslovnic</string>
+    <string name="animated_cover_resolution_original">Original</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_resolution" tools:ignore="MissingTranslation">Ločljivost videa</string>
+    <string name="pause_listen_history">Začasno ustavi zgodovino poslušanja</string>
+    <string name="search_history">Zgodovina iskanja</string>
+    <string name="pause_search_history">Ustavi zgodovino iskanja</string>
+    <string name="clear_search_history">Počisti zgodovino iskanja</string>
+    <string name="settings_clear_search_history_description">Odstranite shranjena iskanja s te naprave in iz YouTuba.</string>
+    <string name="settings_clear_search_history_confirm_message">S tem se izbrišejo vse shranjene iskalne poizvedbe. Tega dejanja ni mogoče razveljaviti.</string>
+    <string name="settings_show_secret">Pokaži skrivnost</string>
+    <string name="settings_hide_secret">Skrij skrivnost</string>
+    <string name="block_screenshots">Blokiraj posnetke zaslona</string>
+    <string name="block_screenshots_desc">Preprečuje zajem zaslona in snemanje zaslona. Vsebina aplikacije je prav tako skrita na zaslonu nedavnih aplikacij in drugih nevarnih prikazih.</string>
+    <string name="hidden_playlists">Skriti elementi knjižnice</string>
+    <string name="hidden_playlists_desc">Obnovite elemente, ki ste jih skrili iz svoje knjižnice</string>
+    <string name="hidden_playlists_count">Skrito: %1$d</string>
+    <string name="hidden_playlists_empty">Nobenih skritih elementov knjižnice</string>
 </resources>

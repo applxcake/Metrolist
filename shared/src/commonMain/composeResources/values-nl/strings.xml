@@ -269,4 +269,60 @@
     <string name="up_next">Volgend nummer</string>
     <string name="queue_selected">Geselecteerd</string>
     <string name="selected">Geselecteerd</string>
+    <string name="sleep_timer_fade_out">Verzacht de muziek</string>
+    <string name="sleep_timer_fade_out_enabled">Geluid wil vervagen tijdens de laatste minuut.</string>
+    <string name="sleep_timer_cancel">Annuleer wekker</string>
+    <string name="queue_loading">Wachtrij aan het laden…</string>
+    <plurals name="queue_track_count_duration">
+        <item quantity="one">%1$d nummer %2$s</item>
+        <item quantity="other">%1$d nummers %2$s</item>
+    </plurals>
+    <string name="playback_notification_channel_name">Terugspelen</string>
+    <string name="credits_collaborator">Mede ontwikkelaar</string>
+    <string name="refresh">Herladen</string>
+    <string name="recognize">Herkennen</string>
+    <string name="playback_speed_value">%1$sx</string>
+    <string name="yeah">Ja!</string>
+    <string name="profiles">Profielen</string>
+    <string name="profile">Profiel</string>
+    <string name="ok">Oke</string>
+    <string name="more">Meer</string>
+    <string name="mode">Modus</string>
+    <string name="matching">Herkenning</string>
+    <string name="artwork">Kunstwerk</string>
+    <string name="loading">Laaden…</string>
+    <string name="listen_together_user">Gebruiker</string>
+    <string name="connect">Verbinden</string>
+    <string name="listen_together_connected">Verbonden</string>
+    <string name="error_title">Foutmelding</string>
+    <string name="sleep_timer_custom">Willekeurig</string>
+    <string name="disable">Uitzetten</string>
+    <string name="updates_changelogs">Veranderingenlijst</string>
+    <string name="statistics">Statistieken</string>
+    <string name="unknown_error">Onbekend</string>
+    <string name="tracks">Banen</string>
+    <string name="about_tab_team">Groep</string>
+    <string name="about_tab_info">Informatie</string>
+    <string name="updates_date">Datum</string>
+    <string name="updates_changelog">Veranderingenlijst</string>
+    <string name="updates_install">Installeer</string>
+    <string name="detail_title">Naam</string>
+    <string name="title">Naam</string>
+    <string name="subscribers">Volgers</string>
+    <string name="detail_none">Geen</string>
+    <string name="detail_explicit">Expliciet</string>
+    <string name="tray_settings">Instellingen</string>
+    <string name="lyrics_provided_by">Songtekst geleverd door %1$s</string>
+    <string name="lyrics_auto_scroll_btn">Automatisch scrollen</string>
+    <string name="youtube_session_expired_title">Je bent misschien uitgelogt</string>
+    <string name="auto_load_more_desc">Automatisch gelijkaardige liedjes toevoegen aan radio en gemengde wachtrij wanneer ze aan hun einde komen</string>
+    <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Nu aan het afspelen</string>
+    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Cache van muziek video’s wissen</string>
+    <string name="recognition">Herkenning</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="youtube_playlists">YouTube afspeellijsten</string>
+    <string name="podcasts">Podcasts</string>
+    <string name="animated_cover_resolution_medium">Gemiddeld (720p)</string>
+    <string name="enable_animated_covers_desc">Laat geanimeerd albumkunstwerk van Apple Music zien waar mogelijk. Gebruikt meer opslag en mobiele data.</string>
+    <string name="queue_youtube_history_when_offline">Sla YouTube geschiedenis op terwijl offline.</string>
 </resources>

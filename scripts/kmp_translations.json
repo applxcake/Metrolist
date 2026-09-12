@@ -22,6 +22,7 @@
     "values-fil": ["Lirikong walang tiyempo", "Lirikong may tiyempo bawat linya", "Lirikong may tiyempo bawat salita"],
     "values-fr": ["Paroles non synchronisées", "Paroles synchronisées par ligne", "Paroles synchronisées par mot"],
     "values-hi": ["बिना समन्वय वाले बोल", "पंक्ति के अनुसार समन्वित बोल", "शब्द के अनुसार समन्वित बोल"],
+    "values-hin": ["Bina sync ke lyrics", "Line se sync kiye lyrics", "Har shabd se sync kiye lyrics"],
     "values-hr": ["Nesinkronizirani stihovi", "Stihovi sinkronizirani po retcima", "Stihovi sinkronizirani po riječima"],
     "values-hu": ["Nem szinkronizált dalszöveg", "Soronként szinkronizált dalszöveg", "Szavanként szinkronizált dalszöveg"],
     "values-in": ["Lirik tanpa sinkronisasi", "Lirik tersinkron per baris", "Lirik tersinkron per kata"],

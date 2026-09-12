@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources>
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Ibabang nabigasyon</string>
     <string name="songs">Kanta</string>
     <string name="artists">Mga artista</string>
@@ -23,7 +23,7 @@
     <string name="filter_videos">Video</string>
     <string name="filter_community_playlists">Playlist ng mga komunidad</string>
     <string name="filter_featured_playlists">Itinampok na playlist</string>
-    <string name="other_versions">Ibang bersyon</string>
+    <string name="other_versions">Ibang mga bersyon</string>
     <string name="liked_songs">Mga ni-like na kanta</string>
     <string name="downloaded_songs">Mga na-download na kanta</string>
     <string name="retry">Subukan muli</string>
@@ -222,4 +222,70 @@
         <item quantity="other">%1$d kanta · %2$s</item>
     </plurals>
     <string name="suggested_tracks">Suggested na mga kanta</string>
+    <string name="playback_notification_channel_name">Playback</string>
+    <string name="lyrics_written_by">Isinulat ni/nina: %1$s</string>
+    <string name="theme_mode">Mode ng tema</string>
+    <string name="lyrics_provided_by">Pinagkunan ng lyrics: %1$s</string>
+    <string name="youtube_session_expired_title">Maaaring na-sign out ka</string>
+    <string name="youtube_session_expired_message">Mag-sign in muli upang maibalik ang mga feature ng iyong YouTube account. Pwede mo pa ring pakinggan ang mga na-download at naka-cache na content kahit offline.</string>
+    <string name="user">User</string>
+    <string name="playlist_type">Playlist</string>
+    <string name="video_type">Video</string>
+    <string name="artist_type">Artista</string>
+    <string name="favorites">Nga Paborito</string>
+    <string name="lyrics_auto_scroll_btn">Auto scroll</string>
+    <string name="action_not_now">Huwag muna</string>
+    <string name="ms_unit">ms</string>
+    <string name="subtitles">Mga Subtitle</string>
+    <string name="video_viewer">Video Viewer</string>
+    <string name="startup_error_message">Hindi ma-initialize ng Metrolist ang native runtime o temporary storage nito.\n\nLokasyon: %1$s\nError: %2$s\n\nMagbakante ng disk space o i-adjust ang temporary directory, pagkatapos ay i-restart ang Metrolist.</string>
+    <string name="startup_error_title">Error sa Pagsimula ng Metrolist</string>
+    <string name="import_source_youtube_music">YouTube Music</string>
+    <string name="import_error_generic">Nabigo ang pag-import</string>
+    <string name="import_error_no_library_matches">Walang nahanap na katugmang kanta sa music library</string>
+    <string name="import_error_no_tracks_to_import">Walang track na mai-import</string>
+    <string name="import_source_text_file">Teksto / File</string>
+    <string name="auto_load_more_desc">Kusang magdagdag ng mga katulad na kanta sa radio at mix queue kapag malapit nang matapos</string>
+    <string name="music_video_quality" tools:ignore="MissingTranslation">Kalidad ng music video</string>
+    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Default resolution na ginagamit para sa mga music video</string>
+    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Smart</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Auto (Inirerekomenda)</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolution ng Video</string>
+    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Baguhin ang resolution ng music video na ito</string>
+    <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Kasalukuyang pinalalabas</string>
+    <string name="music_video_cache" tools:ignore="MissingTranslation">Cache ng Music Video</string>
+    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Burahin ang music video cache</string>
+    <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">Alisin ang mga naka-cache na song-to-video resolution match</string>
+    <string name="clear_all_downloads_dialog">Sigurado ka bang gusto mong burahin ang lahat ng nai-download na audio file?</string>
+    <string name="song_cache_location">Lokasyon ng song cache</string>
+    <string name="song_cache_location_internal">Internal na storage ng app</string>
+    <string name="song_cache_location_internal_desc">Nakatago sa storage ng app</string>
+    <string name="song_cache_location_shared_media">Folder ng shared media</string>
+    <string name="song_cache_location_shared_media_desc">Nakikita sa Android/media para sa mga file manager at media scanners</string>
+    <string name="song_cache_directory">Direktoryo ng song cache</string>
+    <string name="storage_in_total">%1$s sa kabuuan</string>
+    <string name="downloads">Mga Download</string>
+    <string name="youtube_playlists">Mga YouTube playlist</string>
+    <string name="podcasts">Mga podcast</string>
+    <string name="download_location">Lokasyon ng download</string>
+    <string name="animated_cover_cache">Cache ng Animated Cover</string>
+    <string name="max_animated_cover_cache_size">Maximum na laki ng animated cover cache</string>
+    <string name="clear_animated_cover_cache">Burahin ang animated cover cache</string>
+    <string name="animated_cover_resolution">Quality ng animated cover</string>
+    <string name="animated_cover_resolution_low">Mababa (360p)</string>
+    <string name="animated_cover_resolution_medium">Katamtaman (720p)</string>
+    <string name="animated_cover_resolution_high">Mataas (1080p)</string>
+    <string name="animated_cover_resolution_original">Orihinal</string>
+    <string name="enable_animated_covers">I-enable ang mga animated cover</string>
+    <string name="enable_animated_covers_desc">Ipakita ang animated album artwork mula sa Apple Music kapag available. Mas malakas ito gumamit ng storage at mobile data.</string>
+    <string name="queue_youtube_history_when_offline">I-queue ang YouTube history kapag offline</string>
+    <string name="queue_youtube_history_when_offline_desc">Kapag nakabukas, isu-subok ulit na i-sync ang mga kanta kapag nag-online ka na. Rerespetuhin pa rin ang mga setting na pause listen history at history duration.</string>
+    <string name="settings_clear_search_history_description">Burahin ang mga naka-save na search queries mula sa device na ito at sa YouTube.</string>
+    <string name="settings_clear_search_history_confirm_message">Aalisin nito ang lahat ng naka-save na search query. Hindi na mababawi ang aksyong ito.</string>
+    <string name="settings_show_secret">Ipakita ang lihim</string>
+    <string name="settings_hide_secret">Itago ang lihi</string>
+    <string name="block_screenshots">I-block ang mga screenshot</string>
+    <string name="block_screenshots_desc">Bino-block ang mga screenshot at screen recording. Itinatago rin ang nilalaman ng app sa Recents screen at iba pang hindi secure na display.</string>
+    <string name="hidden_playlists">Mga nakatagong library item</string>
 </resources>

@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources>
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Αρχική</string>
     <string name="songs">Τραγούδια</string>
     <string name="artists">Καλλιτέχνες</string>
@@ -178,4 +175,14 @@
     <string name="remove_from_playlist">Αφαίρεση από λίστα</string>
     <string name="radio">Ραδιόφωνο</string>
     <string name="imported_playlist">Έγινε εισαγωγή της λίστας</string>
+    <string name="home_unavailable">Η αρχική σελίδα δεν είναι διαθέσιμη</string>
+    <string name="podcasts_for_you">Podcast για εσάς</string>
+    <string name="recap">Ανακεφαλαίωση</string>
+    <string name="similar_artists">Παρόμοιοι καλλιτέχνες</string>
+    <string name="home_footer_greeting">γεια από την ομάδα του metrolist :3</string>
+    <string name="jump_back_in">Συνέχιση ακρόασης</string>
+    <string name="made_for_you">Φτιαγμένο για εσάς</string>
+    <string name="your_youtube_library">Η βιβλιοθήκη σας στο YouTube Music</string>
+    <string name="new_releases">Νέες κυκλοφορίες</string>
+    <string name="offline_mode">Λειτουργία εκτός σύνδεσης</string>
 </resources>
