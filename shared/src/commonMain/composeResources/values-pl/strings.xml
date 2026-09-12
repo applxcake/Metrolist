@@ -861,4 +861,5 @@
     <string name="delete_failed">Usuwanie nie powiodło się</string>
     <string name="delete_playlist">Usuń playlistę</string>
     <string name="delete_playlist_description">Ta opcja usuwa playlistę z YouTube Music.</string>
+    <string name="delete_playlist_question">Usunąć playlistę?</string>
 </resources>

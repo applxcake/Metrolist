@@ -878,4 +878,6 @@
     <string name="discord_connected">Připojeno</string>
     <string name="discord_authorizing">Probíhá autorizace…</string>
     <string name="discord_disconnected">Odpojeno</string>
+    <string name="song_cache_location_shared_media_desc">Viditelné ve složce Android/media pro správce souboru a skenery médií</string>
+    <string name="song_cache_directory">adresář mezipaměti skladeb</string>
 </resources>
