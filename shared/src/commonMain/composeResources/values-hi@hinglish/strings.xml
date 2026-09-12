@@ -115,7 +115,7 @@
     </plurals>
     <string name="history">Itihas</string>
     <string name="home_footer_greeting">Metrolist ki team ki taraf se namaste :3</string>
-    <string name="account">Account</string>
+    <string name="account">Khata</string>
     <string name="forgotten_favorites">Bhule huye pasandide</string>
     <string name="keep_listening">Sunte rahe</string>
     <string name="made_for_you">Aapke liye banaya gaya</string>
@@ -390,4 +390,19 @@
     <string name="progress_bar">Pragati ki bar</string>
     <string name="artwork_sources">Kala ke sutra</string>
     <string name="immersive_player">Puri anubhav wali geet niyantran</string>
+    <string name="immersive_player_description">Geet niyantran bada hone par system ke bars chipaye</string>
+    <string name="navigation">Navigation</string>
+    <string name="song_gestures">Gaane ke ishare</string>
+    <string name="appearance_enable_swipe_to_change_track">Gaane badalne ke liye kala ko swipe kare</string>
+    <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">Chhoti geet niyantran me video chalaye</string>
+    <string name="appearance_play_videos_in_mini_player_desc" tools:ignore="MissingTranslation">Chhota geet niyantran band hone par gaane ki video dikhaye</string>
+    <string name="appearance_mini_player_swipe_sensitivity">Swipe ki gati</string>
+    <string name="appearance_misc">Vividh</string>
+    <string name="appearance_default_open_tab">Pehle se khula hua tab</string>
+    <string name="appearance_navigation_tabs">Navigation ke tab</string>
+    <string name="appearance_show_home_tab">Mukhya tab dikhaye</string>
+    <string name="appearance_show_search_tab">Khoj ki tab dikhaye</string>
+    <string name="appearance_show_library_tab">Library ki tab dikhaye</string>
+    <string name="mysterious_fourth_tab">Gupt chautha tab</string>
+    <string name="mysterious_fourth_tab_description">Baki tabs chup chuke hain. Settings kholne aur unhe vapas bulane ke liye khata menu khole.</string>
 </resources>
