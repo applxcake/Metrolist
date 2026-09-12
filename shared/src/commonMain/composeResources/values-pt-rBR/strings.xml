@@ -4,7 +4,7 @@
     <string name="songs">Músicas</string>
     <string name="artists">Artistas</string>
     <string name="albums">Álbuns</string>
-    <string name="playlists">Playlists</string>
+    <string name="playlists">Listas de reprodução</string>
     <plurals name="n_selected">
         <item quantity="one">%1$d selecionado</item>
         <item quantity="many">%1$d selecionados</item>
@@ -26,8 +26,8 @@
     <string name="filter_downloaded">Baixados</string>
     <string name="filter_all">Tudo</string>
     <string name="filter_videos">Vídeos</string>
-    <string name="filter_community_playlists">Playlists da comunidade</string>
-    <string name="filter_featured_playlists">Playlists em destaque</string>
+    <string name="filter_community_playlists">Listas de reprodução da comunidade</string>
+    <string name="filter_featured_playlists">Listas de reprodução em destaque</string>
     <string name="other_versions">Outras versões</string>
     <string name="liked_songs">Músicas curtidas</string>
     <string name="downloaded_songs">Músicas baixadas</string>
@@ -374,7 +374,7 @@
     <string name="settings_privacy_description">Histórico, restrições de captura de tela</string>
     <string name="settings_storage_data">Armazenamento e Dados</string>
     <string name="settings_storage_description">Gerenciamento de armazenamento e cache</string>
-    <string name="settings_backup_restore_description">Backup e restauração, importar playlists</string>
+    <string name="settings_backup_restore_description">Backup e restauração, importar listas de reprodução</string>
     <string name="settings_application_about">Aplicativo e Sobre</string>
     <string name="settings_open_supported_links_title">Abrir links suportados</string>
     <string name="settings_open_supported_links_description">Permitir o aplicativo de abrir links suportados</string>
