@@ -572,7 +572,7 @@ class Settings(
             parts[0] to (parts.getOrNull(1) == "true")
         }
 
-    fun shouldShowHomeSection(sectionTitle: String): Boolean = getHomeSectionVisibilityMap().getOrDefault(sectionTitle, true)
+    fun shouldShowHomeSection(sectionTitle: String): Boolean = getHomeSectionVisibilityMap()[sectionTitle] ?: true
 
     fun toggleHomeSectionVisibility(
         sectionTitle: String,

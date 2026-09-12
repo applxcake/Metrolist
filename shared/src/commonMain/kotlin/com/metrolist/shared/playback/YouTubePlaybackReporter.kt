@@ -3,20 +3,23 @@ package com.metrolist.shared.playback
 import com.metrolist.innertubex.extraction.PlaybackTrackingData
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.time.Clock
+import kotlin.time.TimeSource
 
 class YouTubePlaybackReporter internal constructor(
     private val scope: CoroutineScope,
     private val repository: YouTubeRepository,
-    private val monotonicTimeMs: () -> Long = { System.nanoTime() / 1_000_000L },
-    private val epochTimeMs: () -> Long = System::currentTimeMillis,
+    private val monotonicTimeMs: () -> Long = { monotonicTimeOrigin.elapsedNow().inWholeMilliseconds },
+    private val epochTimeMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val onPingResult: (PlaybackReporterPingResult) -> Unit = {},
 ) {
     internal sealed interface Ping {
@@ -33,10 +36,10 @@ class YouTubePlaybackReporter internal constructor(
     }
 
     private inner class Session(
-        @Volatile var playbackInstanceId: Long,
+        var playbackInstanceId: Long,
         val videoId: String,
         val initialTracking: PlaybackTrackingData,
-        @Volatile var format: Int?,
+        var format: Int?,
     ) {
         val startedAtMs = monotonicTimeMs()
         val playbackSession = repository.playbackTrackingSession()
@@ -53,7 +56,7 @@ class YouTubePlaybackReporter internal constructor(
         fun realTimeMs(): Long = (monotonicTimeMs() - startedAtMs).coerceAtLeast(0L)
     }
 
-    private val lock = Any()
+    private val lock = SynchronizedObject()
     private var session: Session? = null
     private val consumerJobs = mutableSetOf<Job>()
 
@@ -89,7 +92,7 @@ class YouTubePlaybackReporter internal constructor(
                 newSession.lastRenderingSampleAtMs = monotonicTimeMs()
                 session = newSession
                 newSession.pings.trySend(Ping.Start(positionMs.coerceAtLeast(0L)))
-                val consumer = scope.launch(Dispatchers.IO) { consume(newSession) }
+                val consumer = scope.launch { consume(newSession) }
                 consumerJobs += consumer
                 consumer.invokeOnCompletion {
                     synchronized(lock) { consumerJobs -= consumer }
@@ -333,7 +336,7 @@ class YouTubePlaybackReporter internal constructor(
                                 playbackTrackingUrl = playbackUrl ?: continue,
                                 clientPlaybackNonce = tracking.clientPlaybackNonce,
                                 currentMediaTime = WatchTimeSegments.formatSeconds(ping.currentMediaTimeMs),
-                                format = active.format,
+                                format = synchronized(lock) { active.format },
                                 playbackSession = active.playbackSession,
                             )
                         onPingResult(PlaybackReporterPingResult.Start(tracking.clientPlaybackNonce, opened))
@@ -352,7 +355,7 @@ class YouTubePlaybackReporter internal constructor(
                                     currentMediaTime = WatchTimeSegments.formatSeconds(ping.currentMediaTimeMs),
                                     realTime = WatchTimeSegments.formatSeconds(ping.realTimeMs),
                                     final = ping.final,
-                                    format = active.format,
+                                    format = synchronized(lock) { active.format },
                                     playbackSession = active.playbackSession,
                                 )
                         onPingResult(
@@ -391,6 +394,7 @@ class YouTubePlaybackReporter internal constructor(
             repository: YouTubeRepository,
         ) = YouTubePlaybackReporter(scope, repository)
 
+        private val monotonicTimeOrigin = TimeSource.Monotonic.markNow()
         private const val REAL_SEEK_MIN_MS = 1_000L
         private const val TRACKING_MAX_AGE_MS = 60L * 60L * 1000L
     }

@@ -186,6 +186,9 @@
     <string name="playlist_name">اسم قائمة الأغاني</string>
     <string name="scrobble_login_failed">فشل تسجيل الدخول</string>
     <string name="equalizer">موازن الصوت</string>
+    <string name="lyrics_timing_unsynced">كلمات غير متزامنة</string>
+    <string name="lyrics_timing_line_synced">كلمات متزامنة حسب السطر</string>
+    <string name="lyrics_timing_word_synced">كلمات متزامنة حسب الكلمة</string>
     <string name="artist">الفنان</string>
     <string name="settings_storage_used">%1$s تم تخزينه</string>
     <string name="liked">أعجبك</string>

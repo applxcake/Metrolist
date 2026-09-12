@@ -301,4 +301,7 @@
     <string name="group_today">आज</string>
     <string name="group_yesterday">कल</string>
     <string name="import_paste_youtube_hint">https://music.youtube.com/playlist?list=..।</string>
+    <string name="lyrics_timing_unsynced">बिना समन्वय वाले बोल</string>
+    <string name="lyrics_timing_line_synced">पंक्ति के अनुसार समन्वित बोल</string>
+    <string name="lyrics_timing_word_synced">शब्द के अनुसार समन्वित बोल</string>
 </resources>

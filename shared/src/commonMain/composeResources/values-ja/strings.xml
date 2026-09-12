@@ -159,6 +159,9 @@
     <string name="playlist_name">プレイリストの名前</string>
     <string name="scrobble_login_failed">ログインに失敗しました</string>
     <string name="equalizer">イコライザー</string>
+    <string name="lyrics_timing_unsynced">同期なしの歌詞</string>
+    <string name="lyrics_timing_line_synced">行単位で同期した歌詞</string>
+    <string name="lyrics_timing_word_synced">単語単位で同期した歌詞</string>
     <string name="artist">アーティスト</string>
     <string name="settings_storage_used">%1$s使用中</string>
     <string name="liked">高評価済み</string>

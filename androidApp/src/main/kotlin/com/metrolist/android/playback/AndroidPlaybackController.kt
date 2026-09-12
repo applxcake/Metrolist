@@ -1,5 +1,6 @@
 package com.metrolist.android.playback
 
+import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.PlaybackUiState
@@ -24,9 +25,25 @@ class AndroidPlaybackController(
             PlaybackUiState(song, isPlaying, position, duration, queue)
         }
 
+    private val playbackState =
+        combine(
+            baseState,
+            connection.currentMediaItemIndex,
+            connection.sleepTimerState,
+            connection.isVideoModeActive,
+            connection.isVideoModeResolving,
+        ) { state, index, sleepState, videoActive, videoResolving ->
+            state.copy(
+                currentQueueIndex = index,
+                sleepTimerState = sleepState,
+                isVideoModeActive = videoActive,
+                isVideoResolving = videoResolving,
+            )
+        }
+
     override val state: StateFlow<PlaybackUiState> =
-        combine(baseState, connection.currentMediaItemIndex) { state, index ->
-            state.copy(currentQueueIndex = index)
+        combine(playbackState, connection.castState, connection.castDevices) { state, castState, castDevices ->
+            state.copy(castState = castState, castDevices = castDevices)
         }.stateIn(scope, SharingStarted.Eagerly, PlaybackUiState())
 
     override fun play(
@@ -41,6 +58,12 @@ class AndroidPlaybackController(
 
     override fun seekTo(positionMs: Long) = connection.seekTo(positionMs)
 
+    override fun skipToNext() = connection.skipToNext()
+
+    override fun skipToPrevious() = connection.skipToPrevious()
+
+    override fun setPlaybackSpeed(speed: Float) = connection.setPlaybackSpeed(speed)
+
     override fun startRadio(song: SongItem) = connection.startRadio(song)
 
     override fun playNext(songs: List<SongItem>) {
@@ -49,5 +72,40 @@ class AndroidPlaybackController(
 
     override fun addToQueue(songs: List<SongItem>) {
         songs.forEach(connection::addToQueue)
+    }
+
+    override fun startSleepTimer(
+        durationMs: Long,
+        fadeOut: Boolean,
+    ) {
+        connection.startSleepTimer(durationMs, fadeOut)
+    }
+
+    override fun stopSleepTimerAfterCurrentSong(fadeOut: Boolean) {
+        connection.stopAfterCurrentSong(fadeOut)
+    }
+
+    override fun cancelSleepTimer() {
+        connection.cancelSleepTimer()
+    }
+
+    override fun toggleVideoMode() {
+        connection.toggleVideoMode()
+    }
+
+    override fun startCastDiscovery() {
+        connection.startCastDiscovery()
+    }
+
+    override fun stopCastDiscovery() {
+        connection.stopCastDiscovery()
+    }
+
+    override fun castTo(device: CastDevice) {
+        connection.castTo(device)
+    }
+
+    override fun disconnectCast() {
+        connection.disconnectCast()
     }
 }

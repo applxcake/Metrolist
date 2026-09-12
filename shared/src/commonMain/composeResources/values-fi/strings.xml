@@ -162,6 +162,9 @@
     <string name="playlist_name">Soittolistan nimi</string>
     <string name="scrobble_login_failed">Kirjautuminen epäonnistui</string>
     <string name="equalizer">Taajuuskorjain</string>
+    <string name="lyrics_timing_unsynced">Synkronoimattomat sanoitukset</string>
+    <string name="lyrics_timing_line_synced">Rivikohtaisesti synkronoidut sanoitukset</string>
+    <string name="lyrics_timing_word_synced">Sanakohtaisesti synkronoidut sanoitukset</string>
     <string name="artist">Artisti</string>
     <string name="settings_storage_used">%1$s käytetty</string>
     <string name="liked">Tykätty</string>

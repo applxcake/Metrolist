@@ -147,4 +147,7 @@
     <string name="radio">Radio</string>
     <string name="imported_playlist">Playlist importée</string>
     <string name="removed_from_library">Supprimé de la bibliothèque</string>
+    <string name="lyrics_timing_unsynced">Paroles non synchronisées</string>
+    <string name="lyrics_timing_line_synced">Paroles synchronisées par ligne</string>
+    <string name="lyrics_timing_word_synced">Paroles synchronisées par mot</string>
 </resources>

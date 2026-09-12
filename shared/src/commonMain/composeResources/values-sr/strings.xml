@@ -168,6 +168,9 @@
     <string name="playlist_name">Ime plejliste</string>
     <string name="scrobble_login_failed">Neuspešna prijava</string>
     <string name="equalizer">Ekvalizator</string>
+    <string name="lyrics_timing_unsynced">Несинхронизовани стихови</string>
+    <string name="lyrics_timing_line_synced">Стихови синхронизовани по редовима</string>
+    <string name="lyrics_timing_word_synced">Стихови синхронизовани по речима</string>
     <string name="artist">Umetnik</string>
     <string name="settings_storage_used">%1$s korišteno</string>
     <string name="liked">Sviđa mi se</string>

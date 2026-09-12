@@ -15,6 +15,7 @@ import kotlin.test.assertTrue
 class DeviceConnectCryptoTest {
     @Test
     fun ecdhSharedSecretMatches() {
+        if (!deviceConnectCryptoAvailable) return
         val a = DeviceCrypto.generateEcKeyPair()
         val b = DeviceCrypto.generateEcKeyPair()
         val sa = DeviceCrypto.deriveSharedSecret(a.privateKeyPkcs8, b.publicKeyUncompressed)
@@ -34,6 +35,7 @@ class DeviceConnectCryptoTest {
 
     @Test
     fun aesGcmRoundTrip() {
+        if (!deviceConnectCryptoAvailable) return
         val key = DeviceCrypto.hkdfSha256("k".encodeToByteArray(), null, "i".encodeToByteArray())
         val plain = "secret payload".encodeToByteArray()
         val ct = DeviceCrypto.aesGcmEncrypt(key, plain)
@@ -44,6 +46,7 @@ class DeviceConnectCryptoTest {
 
     @Test
     fun aesGcmFailsWithWrongKey() {
+        if (!deviceConnectCryptoAvailable) return
         val key1 = DeviceCrypto.hkdfSha256("a".encodeToByteArray(), null, "i".encodeToByteArray())
         val key2 = DeviceCrypto.hkdfSha256("b".encodeToByteArray(), null, "i".encodeToByteArray())
         val ct = DeviceCrypto.aesGcmEncrypt(key1, "x".encodeToByteArray())

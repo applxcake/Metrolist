@@ -150,6 +150,9 @@
     <string name="import_playlist">Імпартаваць плей-ліст</string>
     <string name="playlist_name">Назва плей-ліста</string>
     <string name="equalizer">Эквалайзер</string>
+    <string name="lyrics_timing_unsynced">Несінхранізаваны тэкст</string>
+    <string name="lyrics_timing_line_synced">Тэкст, сінхранізаваны па радках</string>
+    <string name="lyrics_timing_word_synced">Тэкст, сінхранізаваны па словах</string>
     <string name="artist">Выканаўца</string>
     <string name="settings_storage_used">%1$s выкарыстоўваецца</string>
     <string name="widget_music_player">Музычны прайгравальнік</string>

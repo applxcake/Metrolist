@@ -1,7 +1,7 @@
 package com.metrolist.shared.settings
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class LibraryManualOrderTest {
     private val album = HiddenLibraryItemKey(HiddenLibraryItemType.ALBUM, "album")

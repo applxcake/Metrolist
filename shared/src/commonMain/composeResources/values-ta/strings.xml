@@ -165,6 +165,9 @@
     <string name="playlist_name">பிளேலிச்ட் பெயர்</string>
     <string name="scrobble_login_failed">உள்நுழைவு தோல்வியடைந்தது</string>
     <string name="equalizer">சமநிலைப்படுத்தி</string>
+    <string name="lyrics_timing_unsynced">ஒத்திசைக்கப்படாத பாடல்வரிகள்</string>
+    <string name="lyrics_timing_line_synced">வரிவாரியாக ஒத்திசைக்கப்பட்ட பாடல்வரிகள்</string>
+    <string name="lyrics_timing_word_synced">சொல்வாரியாக ஒத்திசைக்கப்பட்ட பாடல்வரிகள்</string>
     <string name="artist">கலைஞர்</string>
     <string name="settings_storage_used">%1$s பயன்படுத்தப்படுகின்றன</string>
     <string name="liked">பிடித்திருந்தது</string>

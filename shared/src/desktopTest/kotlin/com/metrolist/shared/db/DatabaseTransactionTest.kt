@@ -1,7 +1,13 @@
 package com.metrolist.shared.db
 
 import com.metrolist.shared.db.entities.SongEntity
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -35,6 +41,17 @@ class DatabaseTransactionTest {
                     }
                 }
                 assertNull(database.dao().getSongById("rolled-back"))
+
+                assertFailsWith<CancellationException> {
+                    withContext(Job()) {
+                        database.withDatabaseTransaction {
+                            database.dao().upsert(SongEntity(id = "cancelled", title = "Cancelled"))
+                            currentCoroutineContext().cancel()
+                            currentCoroutineContext().ensureActive()
+                        }
+                    }
+                }
+                assertNull(database.dao().getSongById("cancelled"))
             } finally {
                 database.close()
                 Files.deleteIfExists(path)

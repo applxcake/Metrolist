@@ -162,6 +162,9 @@
     <string name="playlist_name">Esitusloendi nimi</string>
     <string name="scrobble_login_failed">Sisselogimine ei õnnestunud</string>
     <string name="equalizer">Ekvalaiser</string>
+    <string name="lyrics_timing_unsynced">Sünkroonimata laulusõnad</string>
+    <string name="lyrics_timing_line_synced">Reapõhiselt sünkroonitud laulusõnad</string>
+    <string name="lyrics_timing_word_synced">Sõnapõhiselt sünkroonitud laulusõnad</string>
     <string name="artist">Esitaja järgi</string>
     <string name="settings_storage_used">%1$s kasutusel</string>
     <string name="liked">Meeldivaks märgitud</string>

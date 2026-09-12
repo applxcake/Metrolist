@@ -165,6 +165,9 @@
     <string name="playlist_name">Lejátszási lista neve</string>
     <string name="scrobble_login_failed">Sikertelen bejelentkezés</string>
     <string name="equalizer">Hangszínszabályzó</string>
+    <string name="lyrics_timing_unsynced">Nem szinkronizált dalszöveg</string>
+    <string name="lyrics_timing_line_synced">Soronként szinkronizált dalszöveg</string>
+    <string name="lyrics_timing_word_synced">Szavanként szinkronizált dalszöveg</string>
     <string name="artist">Előadó</string>
     <string name="settings_storage_used">%1$s felhasználva</string>
     <string name="liked">Kedvelt</string>

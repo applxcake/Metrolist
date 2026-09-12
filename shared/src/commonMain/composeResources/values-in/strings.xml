@@ -156,6 +156,9 @@
     <string name="playlist_name">Nama playlist</string>
     <string name="scrobble_login_failed">Login gagal</string>
     <string name="equalizer">Ekualiser</string>
+    <string name="lyrics_timing_unsynced">Lirik tanpa sinkronisasi</string>
+    <string name="lyrics_timing_line_synced">Lirik tersinkron per baris</string>
+    <string name="lyrics_timing_word_synced">Lirik tersinkron per kata</string>
     <string name="artist">Artis</string>
     <string name="settings_storage_used">%1$s terpakai</string>
     <string name="liked">Disukai</string>

@@ -8,7 +8,10 @@ import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.clearWebCookies
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 private val supportedAuthCookieNames =
@@ -68,6 +71,7 @@ class AuthManager {
         authUser: String,
         block: suspend () -> T,
     ): T {
+        currentCoroutineContext().ensureActive()
         syncToInnerTube(
             cookie = sanitizeCookieString(cookie),
             visitorData = visitorData,
@@ -76,7 +80,7 @@ class AuthManager {
             useLoginForBrowse = true,
         )
         return try {
-            block()
+            block().also { currentCoroutineContext().ensureActive() }
         } finally {
             restorePersistedSession()
         }
@@ -103,6 +107,8 @@ class AuthManager {
                 Settings.shared.accountChannelHandle = info.channelHandle ?: ""
                 Settings.shared.accountThumbnail = info.thumbnailUrl ?: ""
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Log error
         }

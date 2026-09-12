@@ -3064,7 +3064,15 @@ object PlayerState {
         val generation = beginPlaybackTransition()
         playbackTransitionJob =
             scope.launch {
-                val radioSongs = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.startRadio(song.id) }
+                val radioSongs =
+                    try {
+                        withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.startRadio(song.id) }
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        Logger.w("PlayerState", "Failed to load radio recommendations type=${error::class.simpleName}")
+                        emptyList()
+                    }
                 val filteredSongs =
                     BlockedContent
                         .filterSongs(

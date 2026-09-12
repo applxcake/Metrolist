@@ -149,4 +149,7 @@
     <string name="remove_from_playlist">Rimuovi da playlist</string>
     <string name="radio">Radio</string>
     <string name="imported_playlist">Playlist importata</string>
+    <string name="lyrics_timing_unsynced">Testo non sincronizzato</string>
+    <string name="lyrics_timing_line_synced">Testo sincronizzato per riga</string>
+    <string name="lyrics_timing_word_synced">Testo sincronizzato per parola</string>
 </resources>

@@ -168,6 +168,9 @@
     <string name="playlist_name">Nome da lista de reprodução</string>
     <string name="scrobble_login_failed">Autenticação falhou</string>
     <string name="equalizer">Equalizador</string>
+    <string name="lyrics_timing_unsynced">Letra não sincronizada</string>
+    <string name="lyrics_timing_line_synced">Letra sincronizada por linha</string>
+    <string name="lyrics_timing_word_synced">Letra sincronizada por palavra</string>
     <string name="artist">Artista</string>
     <string name="settings_storage_used">%1$s utilizado</string>
     <string name="liked">Gosto</string>

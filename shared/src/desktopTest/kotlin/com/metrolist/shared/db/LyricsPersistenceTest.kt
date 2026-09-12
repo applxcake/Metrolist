@@ -3,19 +3,31 @@ package com.metrolist.shared.db
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.MlxBuilder
+import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.entities.LyricsEntity
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.LyricsWithProvider
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.repository.LOCAL_LYRICS_PROVIDER
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.repository.isLocalLyricsProvider
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.viewmodels.LyricsViewModel
+import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,8 +35,202 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class LyricsPersistenceTest {
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun offsetSurvivesLyricsProviderReplacement() =
+    fun editedLyricsSurviveDelayedFetchWritesAndSongChanges() {
+        for (changeSong in listOf(false, true)) {
+            runTest {
+                val dispatcher = StandardTestDispatcher(testScheduler)
+                val path = Files.createTempFile("metrolist-lyrics-edit", ".db")
+                Files.deleteIfExists(path)
+                val database = getDesktopDatabaseBuilder(path.toFile()).setQueryCoroutineContext(dispatcher).build()
+                val client = HttpClient(MockEngine { error("Translation client must not be called") })
+                val fetchWriteStarted = CompletableDeferred<Unit>()
+                val releaseFetchWrite = CompletableDeferred<Unit>()
+                val actualDao = database.dao()
+                val dao =
+                    object : DatabaseDao by actualDao {
+                        override suspend fun cacheLyricsIfUnchanged(
+                            lyrics: LyricsEntity,
+                            expected: LyricsEntity?,
+                        ): LyricsEntity? =
+                            withContext(NonCancellable) {
+                                fetchWriteStarted.complete(Unit)
+                                releaseFetchWrite.await()
+                                actualDao.cacheLyricsIfUnchanged(lyrics, expected)
+                            }
+                    }
+                Settings.replaceSharedForTest(Settings(MapSettings()))
+                Settings.shared.lyricsRomanizationEnabled = false
+                Settings.shared.lyricsAiTranslationEnabled = false
+                try {
+                    val repository = LyricsRepository(StaticLyricsFetcher, LyricsTranslationClient(client), dao)
+                    val viewModel = LyricsViewModel(repository, backgroundScope, dispatcher)
+                    val song = SongItem(id = "video", title = "Song", thumbnail = null, artists = emptyList(), album = null)
+                    val editedLyrics = MlxBuilder().meta("Edited").line(0, "Edited lyrics").build()
+
+                    if (changeSong) repository.saveCustomLyrics(song.id, "Previous lyrics")
+                    viewModel.loadLyrics(song, skipCache = changeSong)
+                    runCurrent()
+                    assertTrue(fetchWriteStarted.isCompleted)
+                    viewModel.saveCustomLyrics(song.id, editedLyrics)
+                    if (changeSong) {
+                        viewModel.loadLyrics(song.copy(id = "another-song"))
+                        viewModel.clear()
+                    }
+                    runCurrent()
+                    assertEquals(editedLyrics, actualDao.lyrics(song.id).first()?.lyrics)
+
+                    releaseFetchWrite.complete(Unit)
+                    runCurrent()
+
+                    assertEquals(editedLyrics, actualDao.lyrics(song.id).first()?.lyrics)
+                    assertEquals(LOCAL_LYRICS_PROVIDER, actualDao.lyrics(song.id).first()?.provider)
+                    if (changeSong) {
+                        assertEquals(null, viewModel.uiState.value.songId)
+                    } else {
+                        assertEquals(editedLyrics, viewModel.uiState.value.rawLyrics)
+                        assertEquals(LOCAL_LYRICS_PROVIDER, viewModel.uiState.value.provider)
+                        assertFalse(viewModel.uiState.value.isLoading)
+                    }
+                    val refreshed = repository.getLyrics(song.id, song.title, "Artist", null, skipCache = true)
+                    assertFalse(isLocalLyricsProvider(refreshed?.provider))
+                    assertEquals(refreshed?.lyrics, actualDao.lyrics(song.id).first()?.lyrics)
+
+                    val snapshot = actualDao.cachedLyrics(song.id)!!
+                    val selected = snapshot.copy(provider = "Chosen provider")
+                    actualDao.upsert(selected)
+                    assertEquals(selected, actualDao.cacheLyricsIfUnchanged(snapshot, snapshot))
+                    actualDao.updateLyricsOffset(song.id, 1200)
+                    val updated = selected.copy(lyrics = "Refetched lyrics", offsetMs = 1200)
+                    assertEquals(updated, actualDao.cacheLyricsIfUnchanged(updated.copy(offsetMs = 0), selected))
+                    assertEquals(updated, actualDao.cachedLyrics(song.id))
+                    actualDao.delete(updated)
+                    assertEquals(null, actualDao.cacheLyricsIfUnchanged(updated, updated))
+                    val cleared = updated.copy(lyrics = "", provider = LOCAL_LYRICS_PROVIDER)
+                    actualDao.upsert(cleared)
+                    assertEquals(cleared, actualDao.cacheLyricsIfUnchanged(updated, null))
+                } finally {
+                    releaseFetchWrite.complete(Unit)
+                    runCurrent()
+                    client.close()
+                    database.close()
+                    Files.deleteIfExists(path)
+                    Settings.replaceSharedForTest(null)
+                }
+            }
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun manualLyricsWritesKeepSelectionOrderAcrossDispatchDelaysAndSongChanges() {
+        for (firstIsCustom in listOf(false, true)) {
+            for (secondIsCustom in listOf(false, true)) {
+                for (holdFirstWrite in listOf(false, true)) {
+                    runTest {
+                        val dispatcher = StandardTestDispatcher(testScheduler)
+                        val path = Files.createTempFile("metrolist-lyrics-write-order", ".db")
+                        Files.deleteIfExists(path)
+                        val database = getDesktopDatabaseBuilder(path.toFile()).setQueryCoroutineContext(dispatcher).build()
+                        val client = HttpClient(MockEngine { error("Translation client must not be called") })
+                        val writeStarted = CompletableDeferred<Unit>()
+                        val releaseWrite = CompletableDeferred<Unit>()
+                        val actualDao = database.dao()
+                        val dao =
+                            object : DatabaseDao by actualDao {
+                                override suspend fun saveLyrics(lyrics: LyricsEntity) {
+                                    if (!writeStarted.isCompleted) {
+                                        withContext(NonCancellable) {
+                                            writeStarted.complete(Unit)
+                                            releaseWrite.await()
+                                            actualDao.saveLyrics(lyrics)
+                                        }
+                                    } else {
+                                        actualDao.saveLyrics(lyrics)
+                                    }
+                                }
+                            }
+                        Settings.replaceSharedForTest(Settings(MapSettings()))
+                        Settings.shared.lyricsRomanizationEnabled = false
+                        Settings.shared.lyricsAiTranslationEnabled = false
+                        try {
+                            val repository = LyricsRepository(StaticLyricsFetcher, LyricsTranslationClient(client), dao)
+                            val viewModel = LyricsViewModel(repository, backgroundScope, dispatcher)
+                            val song = SongItem(id = "video", title = "Song", thumbnail = null, artists = emptyList(), album = null)
+
+                            fun write(
+                                custom: Boolean,
+                                text: String,
+                            ) {
+                                if (custom) {
+                                    viewModel.saveCustomLyrics(song.id, text)
+                                } else {
+                                    viewModel.selectProviderResult(
+                                        song,
+                                        LyricsProviderResult(
+                                            provider = LyricsProvider.LRCLIB,
+                                            providerName = "Selected",
+                                            lyrics = text,
+                                            timingKind = LyricsTimingKind.LINE_SYNCED,
+                                        ),
+                                    )
+                                }
+                            }
+                            viewModel.loadLyrics(song)
+                            runCurrent()
+                            write(firstIsCustom, MlxBuilder().meta("First").line(0, "First lyrics").build())
+                            if (holdFirstWrite) {
+                                runCurrent()
+                                assertTrue(writeStarted.isCompleted)
+                            } else {
+                                releaseWrite.complete(Unit)
+                            }
+                            val secondLyrics = MlxBuilder().meta("Second").line(0, "Second lyrics").build()
+                            write(secondIsCustom, secondLyrics)
+                            viewModel.updateLyricsOffset(song.id, 350)
+                            runCurrent()
+                            if (holdFirstWrite) {
+                                assertTrue(viewModel.uiState.value.isLoading)
+                                if (firstIsCustom) {
+                                    viewModel.loadLyrics(song.copy(id = "another-song"))
+                                    viewModel.clear()
+                                } else {
+                                    viewModel.loadLyrics(song.copy(title = "Renamed song"))
+                                    runCurrent()
+                                    assertTrue(viewModel.uiState.value.isLoading)
+                                }
+                                releaseWrite.complete(Unit)
+                                runCurrent()
+                            }
+                            val provider = if (secondIsCustom) LOCAL_LYRICS_PROVIDER else "Selected"
+                            assertEquals(secondLyrics, actualDao.cachedLyrics(song.id)?.lyrics)
+                            assertEquals(provider, actualDao.cachedLyrics(song.id)?.provider)
+                            assertEquals(350, actualDao.cachedLyrics(song.id)?.offsetMs)
+                            if (holdFirstWrite && firstIsCustom) {
+                                assertEquals(null, viewModel.uiState.value.songId)
+                            } else {
+                                assertEquals(350, viewModel.uiState.value.timingOffsetMs)
+                                assertEquals(secondLyrics, viewModel.uiState.value.rawLyrics)
+                                assertEquals(provider, viewModel.uiState.value.provider)
+                            }
+                            assertFalse(viewModel.uiState.value.isLoading)
+                        } finally {
+                            releaseWrite.complete(Unit)
+                            runCurrent()
+                            client.close()
+                            database.close()
+                            Files.deleteIfExists(path)
+                            Settings.replaceSharedForTest(null)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun offsetChangesDuringProviderReplacementAndCustomSaveArePreserved() =
         runBlocking {
             val path = Files.createTempFile("metrolist-lyrics", ".db")
             Files.deleteIfExists(path)
@@ -33,7 +239,16 @@ class LyricsPersistenceTest {
             try {
                 database.dao().upsert(LyricsEntity("video", "first", "First"))
                 assertEquals(1, database.dao().updateLyricsOffset("video", 750))
-                val repository = LyricsRepository(NoOpLyricsFetcher, LyricsTranslationClient(client), database.dao())
+                val actualDao = database.dao()
+                var nextOffset = 1200
+                val dao =
+                    object : DatabaseDao by actualDao {
+                        override suspend fun saveLyrics(lyrics: LyricsEntity) {
+                            actualDao.setLyricsOffset(lyrics.id, nextOffset)
+                            actualDao.saveLyrics(lyrics)
+                        }
+                    }
+                val repository = LyricsRepository(NoOpLyricsFetcher, LyricsTranslationClient(client), dao)
                 repository.selectProviderResult(
                     "video",
                     LyricsProviderResult(
@@ -47,11 +262,12 @@ class LyricsPersistenceTest {
                 val stored = database.dao().lyrics("video").first()!!
                 assertEquals("second", stored.lyrics)
                 assertEquals("YouTube Music", stored.provider)
-                assertEquals(750, stored.offsetMs)
+                assertEquals(1200, stored.offsetMs)
 
+                nextOffset = -400
                 repository.saveCustomLyrics("video", "custom")
                 val custom = database.dao().lyrics("video").first()!!
-                assertEquals(750, custom.offsetMs)
+                assertEquals(-400, custom.offsetMs)
                 assertEquals(LOCAL_LYRICS_PROVIDER, custom.provider)
                 assertTrue(isLocalLyricsProvider(custom.provider))
                 assertTrue(isLocalLyricsProvider("Local"))
@@ -290,29 +506,47 @@ class LyricsPersistenceTest {
         }
 
     @Test
-    fun setLyricsOffsetPersistsWithoutPriorLyricsRowAndPreservesOffsetOnFetch() =
+    fun setLyricsOffsetBeforeOrDuringFirstFetchPreservesLyricsAndOffset() =
         runBlocking {
             val path = Files.createTempFile("metrolist-lyrics-stub-offset", ".db")
             Files.deleteIfExists(path)
             val database = getDesktopDatabaseBuilder(path.toFile()).build()
             val client = HttpClient(MockEngine { error("Translation client must not be called") })
             try {
-                val repository = LyricsRepository(StaticLyricsFetcher, LyricsTranslationClient(client), database.dao())
-                assertTrue(repository.setLyricsOffset("mv_video_1", -250))
-                assertEquals(-250, repository.getLyricsOffset("mv_video_1"))
-
-                // Fetching lyrics should not treat the empty stub as cached lyrics, and should keep the offset
-                val lyrics =
-                    repository.getLyrics(
-                        videoId = "mv_video_1",
-                        title = "Song",
-                        artist = "Artist",
-                        duration = null,
-                        preferredProviders = listOf(LyricsProvider.YOUTUBE),
-                    )
-                val expectedLyrics = MlxBuilder().meta("YouTube Music").line(0, "Lyrics").build()
-                assertEquals(expectedLyrics, lyrics?.lyrics)
-                assertEquals(-250, repository.getLyricsOffset("mv_video_1"))
+                for (beforeFetch in listOf(true, false)) {
+                    val videoId = "video-$beforeFetch"
+                    lateinit var repository: LyricsRepository
+                    val fetcher =
+                        object : LyricsFetcher {
+                            override suspend fun getLyrics(
+                                title: String,
+                                artist: String,
+                                duration: Long?,
+                                album: String?,
+                                videoId: String?,
+                                provider: LyricsProvider,
+                            ): LyricsWithProvider {
+                                if (!beforeFetch) assertTrue(repository.setLyricsOffset(checkNotNull(videoId), -250))
+                                return StaticLyricsFetcher.getLyrics(title, artist, duration, album, videoId, provider)
+                            }
+                        }
+                    repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
+                    if (beforeFetch) assertTrue(repository.setLyricsOffset(videoId, -250))
+                    val lyrics =
+                        repository.getLyrics(
+                            videoId = videoId,
+                            title = "Song",
+                            artist = "Artist",
+                            duration = null,
+                            preferredProviders = listOf(LyricsProvider.YOUTUBE),
+                        )
+                    val expectedLyrics = MlxBuilder().meta("YouTube Music").line(0, "Lyrics").build()
+                    assertEquals(expectedLyrics, lyrics?.lyrics)
+                    assertEquals(-250, repository.getLyricsOffset(videoId))
+                    assertTrue(repository.setLyricsOffset(videoId, 150))
+                    assertEquals(150, repository.getLyricsOffset(videoId))
+                    assertEquals(expectedLyrics, database.dao().cachedLyrics(videoId)?.lyrics)
+                }
             } finally {
                 client.close()
                 database.close()

@@ -17,6 +17,7 @@ data class PlaybackResource(
     val codecs: String? = null,
     val bitrate: Int? = null,
     val sampleRate: Int? = null,
+    val durationSeconds: Long? = null,
     val clientName: String = "unknown",
     val profileId: String = "unknown",
     val requireBoundedRange: Boolean = true,

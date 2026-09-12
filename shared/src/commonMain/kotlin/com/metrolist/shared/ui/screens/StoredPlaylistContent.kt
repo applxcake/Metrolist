@@ -103,7 +103,7 @@ fun StoredPlaylistContent(
                 playback.play(song, displayedSongs)
             }
         },
-        onTrackMenuClick = onTrackMenu,
+        onTrackMenuClick = { song, _ -> onTrackMenu(song) },
         onBackClick = onBackClick,
         fallbackIcon = icon,
         listState = listState,

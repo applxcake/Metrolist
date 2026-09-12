@@ -5,4 +5,7 @@
 <resources>
     <string name="forgotten_favorites">Forgotten favourites</string>
     <string name="lyrics_text_position_center">Centre</string>
+    <string name="lyrics_timing_unsynced">Unsynced lyrics</string>
+    <string name="lyrics_timing_line_synced">Line-synced lyrics</string>
+    <string name="lyrics_timing_word_synced">Word-synced lyrics</string>
 </resources>

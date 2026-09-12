@@ -162,6 +162,9 @@
     <string name="playlist_name">Naam van afspeellijst</string>
     <string name="scrobble_login_failed">Aanmelden mislukt</string>
     <string name="equalizer">Egalisator</string>
+    <string name="lyrics_timing_unsynced">Niet-gesynchroniseerde songtekst</string>
+    <string name="lyrics_timing_line_synced">Regelgesynchroniseerde songtekst</string>
+    <string name="lyrics_timing_word_synced">Woordgesynchroniseerde songtekst</string>
     <string name="artist">Artiest</string>
     <string name="settings_storage_used">%1$s gebruikt</string>
     <string name="liked">Geliked</string>

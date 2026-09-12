@@ -177,6 +177,9 @@
     <string name="playlist_name">Názov playlistu</string>
     <string name="scrobble_login_failed">Prihlásenie zlyhalo</string>
     <string name="equalizer">Ekvalizér</string>
+    <string name="lyrics_timing_unsynced">Nesynchronizovaný text</string>
+    <string name="lyrics_timing_line_synced">Text synchronizovaný po riadkoch</string>
+    <string name="lyrics_timing_word_synced">Text synchronizovaný po slovách</string>
     <string name="artist">Interpret</string>
     <string name="settings_storage_used">Použité: %1$s</string>
     <string name="liked">Obľúbené</string>

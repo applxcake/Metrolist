@@ -136,6 +136,9 @@
     <string name="playlist_name">Name der Playlist</string>
     <string name="scrobble_login_failed">Anmeldung fehlgeschlagen</string>
     <string name="equalizer">Equalizer</string>
+    <string name="lyrics_timing_unsynced">Nicht synchronisierter Liedtext</string>
+    <string name="lyrics_timing_line_synced">Zeilensynchroner Liedtext</string>
+    <string name="lyrics_timing_word_synced">Wortsynchroner Liedtext</string>
     <string name="artist">Künstler</string>
     <string name="settings_storage_used">%1$s verwendet</string>
     <string name="liked">Mag ich</string>

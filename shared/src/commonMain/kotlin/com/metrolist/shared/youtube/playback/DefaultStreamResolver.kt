@@ -659,6 +659,7 @@ class DefaultStreamResolver(
             codecs = codecs,
             bitrate = bitrate,
             sampleRate = sampleRate,
+            durationSeconds = mediaMetadata?.durationSeconds,
             clientName = clientName,
             profileId = profileId,
             requireBoundedRange = requireBoundedRange,
@@ -747,4 +748,7 @@ private fun readProtoVarint(
 
 private fun PlaybackNetworkState.cacheScope(): String = "$scope:${if (connected) "validated" else "offline"}"
 
-private fun String.fingerprint(): String = DeviceCrypto.sha256(encodeToByteArray()).joinToString("") { "%02x".format(it) }
+private fun String.fingerprint(): String =
+    DeviceCrypto.sha256(encodeToByteArray()).joinToString("") {
+        it.toUByte().toString(16).padStart(2, '0')
+    }

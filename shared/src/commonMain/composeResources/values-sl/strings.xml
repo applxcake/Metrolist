@@ -75,6 +75,9 @@
     <string name="error_playlist_name_empty">Ime seznama predvajanja ne sme biti prazno.</string>
     <string name="import_playlist">Uvozi seznam predvajanja</string>
     <string name="playlist_name">Ime seznama predvajanja</string>
+    <string name="lyrics_timing_unsynced">Nesinhronizirano besedilo</string>
+    <string name="lyrics_timing_line_synced">Besedilo sinhronizirano po vrsticah</string>
+    <string name="lyrics_timing_word_synced">Besedilo sinhronizirano po besedah</string>
     <string name="artist">Izvajalec</string>
     <string name="liked">Všečkano</string>
     <string name="downloading">Prenašanje</string>

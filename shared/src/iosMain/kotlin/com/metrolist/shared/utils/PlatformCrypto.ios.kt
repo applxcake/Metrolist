@@ -1,115 +1,220 @@
 package com.metrolist.shared.utils
 
 actual fun md5Hex(input: String): String {
-    val bytes = input.encodeToByteArray()
-    val state = intArrayOf(0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476)
-    val x = IntArray(16)
+    val inputBytes = input.encodeToByteArray()
+    val message = ByteArray(((inputBytes.size + 72) / 64) * 64)
+    inputBytes.copyInto(message)
+    message[inputBytes.size] = 0x80.toByte()
+    val bitLength = inputBytes.size.toULong() * 8u
+    repeat(8) { index ->
+        message[message.size - 8 + index] = (bitLength shr (index * 8)).toByte()
+    }
 
-    fun round(block: IntArray) {
-        var (a, b, c, d) = state
-        for (i in 0..63) {
-            val f: Int
-            val g: Int
+    var a0 = 0x67452301u
+    var b0 = 0xefcdab89u
+    var c0 = 0x98badcfeu
+    var d0 = 0x10325476u
+    val words = UIntArray(16)
+
+    for (offset in message.indices step 64) {
+        repeat(16) { index ->
+            val start = offset + index * 4
+            words[index] =
+                message[start].toUByte().toUInt() or
+                (message[start + 1].toUByte().toUInt() shl 8) or
+                (message[start + 2].toUByte().toUInt() shl 16) or
+                (message[start + 3].toUByte().toUInt() shl 24)
+        }
+
+        var a = a0
+        var b = b0
+        var c = c0
+        var d = d0
+        repeat(64) { index ->
+            val f: UInt
+            val wordIndex: Int
             when {
-                i < 16 -> {
+                index < 16 -> {
                     f = (b and c) or (b.inv() and d)
-                    g = i
+                    wordIndex = index
                 }
-                i < 32 -> {
+
+                index < 32 -> {
                     f = (d and b) or (d.inv() and c)
-                    g = (5 * i + 1) % 16
+                    wordIndex = (5 * index + 1) % 16
                 }
-                i < 48 -> {
+
+                index < 48 -> {
                     f = b xor c xor d
-                    g = (3 * i + 5) % 16
+                    wordIndex = (3 * index + 5) % 16
                 }
+
                 else -> {
                     f = c xor (b or d.inv())
-                    g = (7 * i) % 16
+                    wordIndex = (7 * index) % 16
                 }
             }
-            val temp = d
+            val previousD = d
             d = c
             c = b
-            b += (a + f + K[i] + x[g]) rotateLeft S[i]
-            a = temp
+            b += (a + f + MD5_CONSTANTS[index] + words[wordIndex]).rotateLeft(MD5_SHIFTS[index])
+            a = previousD
         }
-        state[0] += a; state[1] += b; state[2] += c; state[3] += d
+
+        a0 += a
+        b0 += b
+        c0 += c
+        d0 += d
     }
 
-    val messageLength = bytes.size.toLong()
-    val bitLength = messageLength * 8
-
-    var offset = 0
-    while (offset < bytes.size) {
-        val remaining = bytes.size - offset
-        val chunkSize = minOf(remaining, 64)
-        for (i in 0 until chunkSize) {
-            x[i / 4] = x[i / 4] or ((bytes[offset + i].toInt() and 0xFF) shl ((i % 4) * 8))
-        }
-        if (chunkSize == 64) {
-            round(x)
-            x.fill(0)
-        }
-        offset += chunkSize
-    }
-
-    val padded = ByteArray(56)
-    bytes.copyInto(padded, 0, bytes.size - (bytes.size % 64), bytes.size)
-    padded[bytes.size % 64] = 0x80.toByte()
-    val msgLenBytes = bitLength.toByteArrayLittleEndian()
-    msgLenBytes.copyInto(padded, 56)
-
-    for (i in padded.indices step 4) {
-        x[i / 4] = (padded[i].toInt() and 0xFF) or
-            ((padded[i + 1].toInt() and 0xFF) shl 8) or
-            ((padded[i + 2].toInt() and 0xFF) shl 16) or
-            ((padded[i + 3].toInt() and 0xFF) shl 24)
-    }
-    round(x)
-
-    return state.joinToString("") { word ->
-        word.toByteArrayLittleEndian().joinToString("") { "%02x".format(it) }
-    }
+    return uintArrayOf(a0, b0, c0, d0).joinToString("") { it.toLittleEndianHex() }
 }
 
-private fun Int.toByteArrayLittleEndian(): ByteArray =
-    byteArrayOf(
-        (this and 0xFF).toByte(),
-        ((this shr 8) and 0xFF).toByte(),
-        ((this shr 16) and 0xFF).toByte(),
-        ((this shr 24) and 0xFF).toByte(),
+private fun UInt.rotateLeft(bits: Int): UInt = (this shl bits) or (this shr (32 - bits))
+
+private fun UInt.toLittleEndianHex(): String =
+    buildString(8) {
+        repeat(4) { index ->
+            val byte = (this@toLittleEndianHex shr (index * 8)).toInt() and 0xff
+            append(HEX_DIGITS[byte ushr 4])
+            append(HEX_DIGITS[byte and 0x0f])
+        }
+    }
+
+private const val HEX_DIGITS = "0123456789abcdef"
+
+private val MD5_CONSTANTS =
+    uintArrayOf(
+        0xd76aa478u,
+        0xe8c7b756u,
+        0x242070dbu,
+        0xc1bdceeeu,
+        0xf57c0fafu,
+        0x4787c62au,
+        0xa8304613u,
+        0xfd469501u,
+        0x698098d8u,
+        0x8b44f7afu,
+        0xffff5bb1u,
+        0x895cd7beu,
+        0x6b901122u,
+        0xfd987193u,
+        0xa679438eu,
+        0x49b40821u,
+        0xf61e2562u,
+        0xc040b340u,
+        0x265e5a51u,
+        0xe9b6c7aau,
+        0xd62f105du,
+        0x02441453u,
+        0xd8a1e681u,
+        0xe7d3fbc8u,
+        0x21e1cde6u,
+        0xc33707d6u,
+        0xf4d50d87u,
+        0x455a14edu,
+        0xa9e3e905u,
+        0xfcefa3f8u,
+        0x676f02d9u,
+        0x8d2a4c8au,
+        0xfffa3942u,
+        0x8771f681u,
+        0x6d9d6122u,
+        0xfde5380cu,
+        0xa4beea44u,
+        0x4bdecfa9u,
+        0xf6bb4b60u,
+        0xbebfbc70u,
+        0x289b7ec6u,
+        0xeaa127fau,
+        0xd4ef3085u,
+        0x04881d05u,
+        0xd9d4d039u,
+        0xe6db99e5u,
+        0x1fa27cf8u,
+        0xc4ac5665u,
+        0xf4292244u,
+        0x432aff97u,
+        0xab9423a7u,
+        0xfc93a039u,
+        0x655b59c3u,
+        0x8f0ccc92u,
+        0xffeff47du,
+        0x85845dd1u,
+        0x6fa87e4fu,
+        0xfe2ce6e0u,
+        0xa3014314u,
+        0x4e0811a1u,
+        0xf7537e82u,
+        0xbd3af235u,
+        0x2ad7d2bbu,
+        0xeb86d391u,
     )
 
-private fun Long.toByteArrayLittleEndian(): ByteArray =
-    ByteArray(8) { i -> ((this shr (i * 8)) and 0xFF).toByte() }
-
-private infix fun Int.rotateLeft(bits: Int): Int = (this shl bits) or (this ushr (32 - bits))
-
-private val K =
+private val MD5_SHIFTS =
     intArrayOf(
-        0xD76AA478, 0xE8C7B756, 0x242070DB, 0xC1BDCEEE,
-        0xF57C0FAF, 0x4787C62A, 0xA8304613, 0xFD469501,
-        0x698098D8, 0x8B44F7AF, 0xFFFF5BB1, 0x895CD7BE,
-        0x6B901122, 0xFD987193, 0xA679438E, 0x49B40821,
-        0xF61E2562, 0xC040B340, 0x265E5A51, 0xE9B6C7AA,
-        0xD62F105D, 0x02441453, 0xD8A1E681, 0xE7D3FBC8,
-        0x21E1CDE6, 0xC33707D7, 0xF4D50D87, 0x455A14ED,
-        0xA9E3E905, 0xFCEFA3F8, 0x676F02D9, 0x8D2A4C8A,
-        0xFFFA3942, 0x8771F681, 0x6D9D6122, 0xFDE5380C,
-        0xA4BEEA44, 0x4BDECFA9, 0xF6BB4B60, 0xBEBFBC70,
-        0x289B7EC6, 0xEAA127FA, 0xD4EF3085, 0x04881D05,
-        0xD9D4D039, 0xE6DB99E5, 0x1FA27CF8, 0xC4AC5665,
-        0xF4292244, 0x432AFF97, 0xAB9423A7, 0xFC93A039,
-        0x655B59C3, 0x8F0CCC92, 0xFFEFF47D, 0x85845DD1,
-        0x6FA87E4F, 0xFE2CE6E0, 0xA3014314, 0x4E0811A1,
-        0xF7537E82, 0xBD3AF235, 0x2AD7D2BB, 0xEB86D391,
-    )
-
-private val S =
-    intArrayOf(
-        7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
-        5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
-        4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
-        6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
+        7,
+        12,
+        17,
+        22,
+        7,
+        12,
+        17,
+        22,
+        7,
+        12,
+        17,
+        22,
+        7,
+        12,
+        17,
+        22,
+        5,
+        9,
+        14,
+        20,
+        5,
+        9,
+        14,
+        20,
+        5,
+        9,
+        14,
+        20,
+        5,
+        9,
+        14,
+        20,
+        4,
+        11,
+        16,
+        23,
+        4,
+        11,
+        16,
+        23,
+        4,
+        11,
+        16,
+        23,
+        4,
+        11,
+        16,
+        23,
+        6,
+        10,
+        15,
+        21,
+        6,
+        10,
+        15,
+        21,
+        6,
+        10,
+        15,
+        21,
+        6,
+        10,
+        15,
+        21,
     )

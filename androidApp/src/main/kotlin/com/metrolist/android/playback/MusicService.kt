@@ -1465,7 +1465,7 @@ class MusicService :
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Timber.tag(TAG).e(e, "Failed to load Mix recommendations")
+                    Timber.tag(TAG).e("Failed to load Mix recommendations type=%s", e::class.simpleName)
                 }
             }
     }
@@ -1474,13 +1474,8 @@ class MusicService :
         val chip = _queueChips.value.firstOrNull { it.id == chipId } ?: return
         if (chip.isSelected) return
         val currentSong = player.currentSong.value ?: return
-        val previousChips = _queueChips.value
-        _queueChips.value = previousChips.selectRadioQueueChip(chipId)
         val sessionId = queueSessionId
         val requestGeneration = ++recommendationRequestGeneration
-        radioQueueContinuation = null
-        radioQueuePlaylistId = chip.playlistId
-        radioQueueParams = chip.params
         recommendationBootstrapJob?.cancel()
         recommendationBootstrapJob =
             serviceScope.launch {
@@ -1508,10 +1503,7 @@ class MusicService :
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    if (sessionId == queueSessionId && requestGeneration == recommendationRequestGeneration) {
-                        _queueChips.value = previousChips
-                    }
-                    Timber.tag(TAG).e(e, "Failed to switch Mix recommendations")
+                    Timber.tag(TAG).e("Failed to switch Mix recommendations type=%s", e::class.simpleName)
                 }
             }
     }
@@ -1563,7 +1555,7 @@ class MusicService :
         _queueChips.value = selectedChipId?.let(chips::selectRadioQueueChip) ?: chips
         radioQueueContinuation = page.continuation
         radioQueuePlaylistId = playlistId ?: radioQueuePlaylistId
-        radioQueueParams = params ?: radioQueueParams
+        radioQueueParams = if (playlistId != null) params else radioQueueParams
         if (additions.isEmpty()) {
             savePlaybackState()
             return false
@@ -1807,7 +1799,7 @@ class MusicService :
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Timber.tag(TAG).w(e, "Failed to fetch more suggestions")
+                Timber.tag(TAG).w("Failed to fetch more suggestions type=%s", e::class.simpleName)
             }
         }
     }
@@ -2442,7 +2434,7 @@ class MusicService :
             playerCommand: Int,
         ): Int {
             if (AndroidListenTogetherManager.isGuestPlaybackLocked && isGuestRestrictedPlayerCommand(playerCommand)) {
-                return SessionResult.RESULT_ERROR_PERMISSION_DENIED
+                return SessionError.ERROR_PERMISSION_DENIED
             }
             return super.onPlayerCommandRequest(session, controller, playerCommand)
         }

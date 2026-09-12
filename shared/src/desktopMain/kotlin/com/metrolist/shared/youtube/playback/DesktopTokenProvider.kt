@@ -255,11 +255,13 @@ class DesktopTokenProvider internal constructor(
             ?.takeIf { !it.isExpired && minterVisitorData == visitorData && minterCookie == cookie }
             ?.let { return it }
         resetPageBoundMinter()
-        return DesktopPageBoundPoTokenMinter.create(client, runtime, visitorData, cookie, videoId).also {
-            pageBoundMinter = it
-            minterVisitorData = visitorData
-            minterCookie = cookie
-        }
+        return DesktopPageBoundPoTokenMinter
+            .create(client, runtime, visitorData, cookie, videoId, PAGE_BOUND_PO_TOKEN_USER_AGENT)
+            .also {
+                pageBoundMinter = it
+                minterVisitorData = visitorData
+                minterCookie = cookie
+            }
     }
 
     private fun resetPageBoundMinter() {

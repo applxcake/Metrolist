@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
@@ -42,9 +43,11 @@ import com.metrolist.shared.generated.resources.browse
 import com.metrolist.shared.generated.resources.nothing_to_show
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.model.BrowsePageData
+import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.SectionTitle
 import com.metrolist.shared.ui.components.YTGridItem
@@ -60,7 +63,7 @@ fun BrowseContent(
     isLoadingMore: Boolean,
     onBackClick: (() -> Unit)?,
     onItemClick: (YTItem, List<SongItem>) -> Unit,
-    onItemLongClick: (YTItem) -> Unit,
+    onItemLongClick: ((YTItem) -> Unit)?,
     onSectionClick: (HomeSection) -> Unit,
     onLoadMore: () -> Unit,
     modifier: Modifier = Modifier,
@@ -69,6 +72,8 @@ fun BrowseContent(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     error: String? = null,
     onRetry: () -> Unit = {},
+    loadMoreError: String? = null,
+    onLoadMoreRetry: () -> Unit = onLoadMore,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val layoutDirection = LocalLayoutDirection.current
@@ -120,7 +125,7 @@ fun BrowseContent(
                 }
             }
 
-            page.sections.all { it.items.isEmpty() } -> {
+            page.sections.all { it.items.isEmpty() } && !hasMore && !isLoadingMore -> {
                 Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                     Text(
                         stringResource(Res.string.nothing_to_show),
@@ -138,9 +143,11 @@ fun BrowseContent(
                             layoutDirection = layoutDirection,
                             isLoadingMore = isLoadingMore,
                             hasMore = hasMore,
+                            loadMoreError = loadMoreError,
                             onItemClick = onItemClick,
                             onItemLongClick = onItemLongClick,
                             onLoadMore = onLoadMore,
+                            onLoadMoreRetry = onLoadMoreRetry,
                         )
                     } else {
                         WideBrowseList(
@@ -148,10 +155,12 @@ fun BrowseContent(
                             padding = padding,
                             isLoadingMore = isLoadingMore,
                             hasMore = hasMore,
+                            loadMoreError = loadMoreError,
                             onItemClick = onItemClick,
                             onItemLongClick = onItemLongClick,
                             onSectionClick = onSectionClick,
                             onLoadMore = onLoadMore,
+                            onLoadMoreRetry = onLoadMoreRetry,
                         )
                     }
                 }
@@ -164,12 +173,14 @@ fun BrowseContent(
 private fun CompactBrowseGrid(
     page: BrowsePageData,
     padding: PaddingValues,
-    layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+    layoutDirection: LayoutDirection,
     isLoadingMore: Boolean,
     hasMore: Boolean,
+    loadMoreError: String?,
     onItemClick: (YTItem, List<SongItem>) -> Unit,
-    onItemLongClick: (YTItem) -> Unit,
+    onItemLongClick: ((YTItem) -> Unit)?,
     onLoadMore: () -> Unit,
+    onLoadMoreRetry: () -> Unit,
 ) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(140.dp),
@@ -185,7 +196,7 @@ private fun CompactBrowseGrid(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         page.sections.forEachIndexed { sectionIndex, section ->
-            val songs = section.items.filterIsInstance<SongItem>()
+            val songs = section.items.toPlayableSongs()
             if (page.sections.size > 1 && section.title.isNotBlank()) {
                 item(key = "section_${sectionIndex}_title", span = { GridItemSpan(maxLineSpan) }) {
                     Text(section.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -195,7 +206,7 @@ private fun CompactBrowseGrid(
                 YTGridItem(
                     item = item,
                     onClick = { onItemClick(item, songs) },
-                    onLongClick = { onItemLongClick(item) },
+                    onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
                     onShowMenu = onItemLongClick,
                     modifier = Modifier.fillMaxWidth(),
                     imageShape = RoundedCornerShape(12.dp),
@@ -205,7 +216,7 @@ private fun CompactBrowseGrid(
         }
         if (isLoadingMore || hasMore) {
             item(key = "browse_more", span = { GridItemSpan(maxLineSpan) }) {
-                LoadMore(isLoadingMore, hasMore, onLoadMore)
+                LoadMore(isLoadingMore, hasMore, loadMoreError, onLoadMore, onLoadMoreRetry)
             }
         }
     }
@@ -217,10 +228,12 @@ private fun WideBrowseList(
     padding: PaddingValues,
     isLoadingMore: Boolean,
     hasMore: Boolean,
+    loadMoreError: String?,
     onItemClick: (YTItem, List<SongItem>) -> Unit,
-    onItemLongClick: (YTItem) -> Unit,
+    onItemLongClick: ((YTItem) -> Unit)?,
     onSectionClick: (HomeSection) -> Unit,
     onLoadMore: () -> Unit,
+    onLoadMoreRetry: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -229,7 +242,7 @@ private fun WideBrowseList(
     ) {
         page.sections.forEachIndexed { sectionIndex, section ->
             if (section.items.isEmpty()) return@forEachIndexed
-            val songs = section.items.filterIsInstance<SongItem>()
+            val songs = section.items.toPlayableSongs()
             item(key = "section_$sectionIndex") {
                 Column(Modifier.fillMaxWidth().widthIn(max = 1400.dp).padding(vertical = 12.dp)) {
                     if (section.title.isNotBlank() && (page.sections.size > 1 || page.title.isNullOrBlank())) {
@@ -245,7 +258,7 @@ private fun WideBrowseList(
                                 YTListItem(
                                     item = item,
                                     onClick = { onItemClick(item, songs) },
-                                    onShowMenu = { onItemLongClick(item) },
+                                    onShowMenu = onItemLongClick?.let { callback -> { callback(item) } },
                                 )
                             }
                         }
@@ -259,7 +272,7 @@ private fun WideBrowseList(
                                 YTGridItem(
                                     item = item,
                                     onClick = { onItemClick(item, songs) },
-                                    onLongClick = { onItemLongClick(item) },
+                                    onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
                                     onShowMenu = onItemLongClick,
                                     imageSize = 180.dp,
                                     modifier = Modifier.width(190.dp),
@@ -271,7 +284,7 @@ private fun WideBrowseList(
             }
         }
         if (isLoadingMore || hasMore) {
-            item(key = "browse_more") { LoadMore(isLoadingMore, hasMore, onLoadMore) }
+            item(key = "browse_more") { LoadMore(isLoadingMore, hasMore, loadMoreError, onLoadMore, onLoadMoreRetry) }
         }
         item(key = "browse_bottom_space") { Spacer(Modifier.height(16.dp)) }
     }
@@ -281,13 +294,27 @@ private fun WideBrowseList(
 private fun LoadMore(
     isLoadingMore: Boolean,
     hasMore: Boolean,
+    error: String?,
     onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
 ) {
-    if (hasMore && !isLoadingMore) LaunchedEffect(Unit) { onLoadMore() }
+    if (hasMore && !isLoadingMore && error == null) LaunchedEffect(Unit) { onLoadMore() }
     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-        if (isLoadingMore) ContainedLoadingIndicator()
+        when {
+            isLoadingMore -> ContainedLoadingIndicator()
+            error != null -> Button(onClick = onRetry) { Text(stringResource(Res.string.retry)) }
+        }
     }
 }
+
+internal fun List<YTItem>.toPlayableSongs() =
+    mapNotNull { item ->
+        when (item) {
+            is SongItem -> item
+            is EpisodeItem -> item.toSongItem()
+            else -> null
+        }
+    }
 
 private fun browseItemKey(
     sectionIndex: Int,

@@ -89,6 +89,8 @@ internal class YouTubeSessionExpiredException : Exception()
 
 class PlaylistRemovalFailedException : Exception()
 
+class PlaylistSongAlreadyPresentException : Exception()
+
 private val repositoryJson =
     Json {
         ignoreUnknownKeys = true
@@ -1000,14 +1002,15 @@ class YouTubeRepository(
     ): BrowsePageData =
         try {
             val setLogin = browseId.startsWith("FEmusic_library") || browseId == "VLSE" || browseId == "VLRDPN"
-            val response =
-                innerTube
-                    .browse(
-                        YouTubeClient.WEB_REMIX,
-                        browseId = browseId,
-                        params = params,
-                        setLogin = setLogin,
-                    ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
+            val httpResponse =
+                innerTube.browse(
+                    YouTubeClient.WEB_REMIX,
+                    browseId = browseId,
+                    params = params,
+                    setLogin = setLogin,
+                )
+            check(httpResponse.status.isSuccess()) { "Browse failed with HTTP ${httpResponse.status.value}" }
+            val response = httpResponse.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
 
             val sections = mutableListOf<HomeSection>()
             val contents = response.contents
@@ -1060,7 +1063,7 @@ class YouTubeRepository(
             throw e
         } catch (e: Exception) {
             YtLogger.e(TAG, "getBrowsePageData failed type=${e::class.simpleName ?: "unknown"}")
-            BrowsePageData(title = title)
+            throw e
         }
 
     /**
@@ -1118,11 +1121,7 @@ class YouTubeRepository(
         items +=
             BrowseContinuationPager(
                 pageSource =
-                    BrowseContinuationPageSource { token, setLogin ->
-                        innerTube
-                            .browse(YouTubeClient.WEB_REMIX, continuation = token, setLogin = setLogin)
-                            .bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
-                    },
+                    BrowseContinuationPageSource { token, setLogin -> browseContinuation(token, setLogin) },
                 itemParser = ::parseItem,
             ).collect(shelf.continuationToken(), maxPages = 50, setLogin = setLogin)
 
@@ -1142,6 +1141,15 @@ class YouTubeRepository(
         }
     }
 
+    private suspend fun browseContinuation(
+        token: String,
+        setLogin: Boolean,
+    ): BrowseResponse {
+        val response = innerTube.browse(YouTubeClient.WEB_REMIX, continuation = token, setLogin = setLogin)
+        check(response.status.isSuccess()) { "Browse continuation failed with HTTP ${response.status.value}" }
+        return response.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
+    }
+
     /**
      * Follows a list shelf's pagination so playlists served with empty first pages (tracks behind a
      * continuation) are fully populated.
@@ -1149,59 +1157,53 @@ class YouTubeRepository(
     suspend fun getHomeSectionsContinuation(
         token: String,
         isPersonal: Boolean = false,
-    ): Pair<List<HomeSection>, String?> =
-        try {
-            val setLogin = isPersonal || innerTube.useLoginForBrowse
-            val response =
-                innerTube
-                    .browse(YouTubeClient.WEB_REMIX, continuation = token, setLogin = setLogin)
-                    .bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
-            val sections = mutableListOf<HomeSection>()
-            val cont = response.continuationContents?.sectionListContinuation
-            cont?.get("contents")?.jsonArray?.forEach {
-                processShelfToSections(it.jsonObject, sections, isPersonal)
-            }
-            val next =
-                cont
-                    ?.get("continuations")
-                    ?.jsonArray
-                    ?.getOrNull(0)
-                    ?.jsonObject
-                    ?.get("nextContinuationData")
-                    ?.jsonObject
-                    ?.get("continuation")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
+    ): Pair<List<HomeSection>, String?> {
+        val setLogin = isPersonal || innerTube.useLoginForBrowse
+        val response = browseContinuation(token, setLogin)
+        val sections = mutableListOf<HomeSection>()
+        val cont = response.continuationContents?.sectionListContinuation
+        cont?.get("contents")?.jsonArray?.forEach {
+            processShelfToSections(it.jsonObject, sections, isPersonal)
+        }
+        val next =
+            cont
+                ?.get("continuations")
+                ?.jsonArray
+                ?.getOrNull(0)
+                ?.jsonObject
+                ?.get("nextContinuationData")
+                ?.jsonObject
+                ?.get("continuation")
+                ?.jsonPrimitive
+                ?.contentOrNull
 
-            sections
-                .map { section ->
-                    if (section.continuation != null) {
-                        val extraItems =
+        return sections
+            .map { section ->
+                if (section.continuation != null) {
+                    val extraItems =
+                        try {
                             BrowseContinuationPager(
                                 pageSource =
-                                    BrowseContinuationPageSource { token, setLogin ->
-                                        innerTube
-                                            .browse(YouTubeClient.WEB_REMIX, continuation = token, setLogin = setLogin)
-                                            .bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
-                                    },
+                                    BrowseContinuationPageSource { token, setLogin -> browseContinuation(token, setLogin) },
                                 itemParser = ::parseItem,
                             ).collect(section.continuation, maxPages = 4, setLogin = setLogin)
-                        if (extraItems.isNotEmpty()) {
-                            section.copy(items = section.items + extraItems, continuation = null)
-                        } else {
-                            section.copy(continuation = null)
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            emptyList()
                         }
+                    if (extraItems.isNotEmpty()) {
+                        section.copy(items = section.items + extraItems, continuation = null)
                     } else {
-                        section
+                        section.copy(continuation = null)
                     }
-                }.let { filledSections ->
-                    BlockedContent.filterSections(filledSections) to next
+                } else {
+                    section
                 }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            emptyList<HomeSection>() to null
-        }
+            }.let { filledSections ->
+                BlockedContent.filterSections(filledSections) to next
+            }
+    }
 
     private fun processShelfToSections(
         shelfObj: JsonObject,
@@ -4438,9 +4440,16 @@ class YouTubeRepository(
     suspend fun addToPlaylist(
         playlistId: String,
         videoId: String,
+        allowDuplicate: Boolean = true,
     ): Result<Unit> =
         try {
+            val requestSession = innerTube.sessionSnapshot()
             runQueuedPlaylistEdit {
+                require(innerTube.hasSapCookieAuth(requestSession))
+                if (innerTube.sessionSnapshot() != requestSession) throw CancellationException("InnerTube session changed")
+                val alreadyPresent = !allowDuplicate && playlistContainsSong(playlistId, videoId)
+                if (innerTube.sessionSnapshot() != requestSession) throw CancellationException("InnerTube session changed")
+                if (alreadyPresent) throw PlaylistSongAlreadyPresentException()
                 val response = innerTube.addToPlaylist(YouTubeClient.WEB_REMIX, playlistId, videoId)
                 check(response.status.isSuccess()) { "Add song failed with HTTP ${response.status.value}" }
             }
@@ -4516,41 +4525,25 @@ class YouTubeRepository(
         videoId: String,
         playlistId: String = "RDAMVM$videoId",
         params: String? = null,
-    ): RadioQueuePage =
-        try {
-            val response =
-                innerTube
-                    .next(
-                        YouTubeClient.WEB_REMIX,
-                        videoId = videoId,
-                        playlistId = playlistId,
-                        params = params,
-                    ).bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT)
-            parseRadioQueueResponse(response).let { page ->
-                page.copy(songs = BlockedContent.filterSongs(page.songs))
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            RadioQueuePage(emptyList(), emptyList())
-        }
+    ): RadioQueuePage {
+        val response =
+            innerTube.next(
+                YouTubeClient.WEB_REMIX,
+                videoId = videoId,
+                playlistId = playlistId,
+                params = params,
+            )
+        check(response.status.isSuccess()) { "Radio request failed with HTTP ${response.status.value}" }
+        val page = parseRadioQueueResponse(response.bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT))
+        return page.copy(songs = BlockedContent.filterSongs(page.songs))
+    }
 
-    suspend fun continueRadioQueue(continuation: String): RadioQueuePage =
-        try {
-            val response =
-                innerTube
-                    .next(
-                        YouTubeClient.WEB_REMIX,
-                        continuation = continuation,
-                    ).bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT)
-            parseRadioQueueResponse(response).let { page ->
-                page.copy(songs = BlockedContent.filterSongs(page.songs))
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            RadioQueuePage(emptyList(), emptyList())
-        }
+    suspend fun continueRadioQueue(continuation: String): RadioQueuePage {
+        val response = innerTube.next(YouTubeClient.WEB_REMIX, continuation = continuation)
+        check(response.status.isSuccess()) { "Radio continuation failed with HTTP ${response.status.value}" }
+        val page = parseRadioQueueResponse(response.bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT))
+        return page.copy(songs = BlockedContent.filterSongs(page.songs))
+    }
 
     suspend fun getMusicVideoCounterpart(
         videoId: String,
@@ -4587,16 +4580,14 @@ class YouTubeRepository(
 
     suspend fun getSongMetadata(videoId: String): SongItem? =
         try {
-            innerTube
-                .getQueue(
-                    YouTubeClient.WEB_REMIX,
-                    videoIds = listOf(videoId),
-                    playlistId = null,
-                ).bodyLimited<GetQueueResponse>(PLAYER_NEXT_RESPONSE_LIMIT)
+            val response = innerTube.getQueue(YouTubeClient.WEB_REMIX, videoIds = listOf(videoId), playlistId = null)
+            check(response.status.isSuccess())
+            response
+                .bodyLimited<GetQueueResponse>(PLAYER_NEXT_RESPONSE_LIMIT)
                 .queueDatas
                 ?.asSequence()
                 ?.mapNotNull { it.content?.let(::parsePlaylistPanelItem) }
-                ?.firstOrNull { it.id == videoId }
+                ?.firstOrNull { it.id == videoId && it.title.isNotBlank() }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -4991,7 +4982,9 @@ class YouTubeRepository(
         ) {
             element.findContinuationTokens().forEach { token ->
                 continuationTokens += token
-                continuationBranches.putIfAbsent(token, ContinuationBranch(token, sectionTitle))
+                if (token !in continuationBranches) {
+                    continuationBranches[token] = ContinuationBranch(token, sectionTitle)
+                }
             }
         }
 
@@ -5001,7 +4994,9 @@ class YouTubeRepository(
         ) {
             token?.takeIf(String::isNotBlank)?.let { normalizedToken ->
                 continuationTokens += normalizedToken
-                continuationBranches.putIfAbsent(normalizedToken, ContinuationBranch(normalizedToken, sectionTitle))
+                if (normalizedToken !in continuationBranches) {
+                    continuationBranches[normalizedToken] = ContinuationBranch(normalizedToken, sectionTitle)
+                }
             }
         }
 

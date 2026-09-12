@@ -5,6 +5,9 @@ on:
   push:
     branches: [ main ]
     paths:
+      - '.github/workflows/release.yml'
+      - 'scripts/build_ios.sh'
+      - 'scripts/test_build_ios.py'
       - '.github/workflows/build-ios.yml'
       - '.github/workflows/reusable-ios-build.yml'
       - 'iosApp/**'
@@ -14,9 +17,15 @@ on:
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
       - 'gradle/**'
+      - 'gradle.properties'
+      - 'gradlew'
+      - 'gradlew.bat'
   pull_request:
     branches: [ main ]
     paths:
+      - '.github/workflows/release.yml'
+      - 'scripts/build_ios.sh'
+      - 'scripts/test_build_ios.py'
       - '.github/workflows/build-ios.yml'
       - '.github/workflows/reusable-ios-build.yml'
       - 'iosApp/**'
@@ -26,6 +35,9 @@ on:
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
       - 'gradle/**'
+      - 'gradle.properties'
+      - 'gradlew'
+      - 'gradlew.bat'
 
 concurrency:
   group: ios-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -38,8 +50,11 @@ jobs:
     permissions:
       contents: read
     with:
+      upload-artifact: true
       cache-read-only: ${{ github.event_name == 'pull_request' }}
     secrets:
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
       LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
       LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
+      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}

@@ -4,6 +4,7 @@ import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.concurrent.Volatile
 
 data class ScrobbleAccount(
     val provider: ScrobbleProvider,

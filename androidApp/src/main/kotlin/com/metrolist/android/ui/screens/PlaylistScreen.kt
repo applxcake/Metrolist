@@ -338,7 +338,7 @@ fun PlaylistScreen(
                         playerConnection?.playQueue(displayedSongs, index, playlistInfo?.title, finite = true)
                     }
                 },
-                onTrackMenuClick = { if (!reorderMode) selectedSongForMenu = it },
+                onTrackMenuClick = { song, _ -> if (!reorderMode) selectedSongForMenu = song },
                 onTrackLongClick = { song ->
                     if (!reorderMode) {
                         selectionMode = true

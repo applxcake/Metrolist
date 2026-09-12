@@ -529,7 +529,7 @@ fun AutoPlaylistScreen(
                         playerConnection?.playQueue(displayedSongs, index, autoPlaylistTitle(currentType))
                     }
                 },
-                onTrackMenuClick = { selectedMenuSong = it },
+                onTrackMenuClick = { song, _ -> selectedMenuSong = song },
                 contentPadding = paddingValues,
                 currentSongId = currentSong?.id,
                 isPlaying = playerConnection?.isPlaying?.value ?: false,

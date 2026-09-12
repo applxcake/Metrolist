@@ -165,6 +165,9 @@
     <string name="playlist_name">ప్లేలిస్ట్ను పేరు</string>
     <string name="scrobble_login_failed">లాగిన్ విఫలమైంది</string>
     <string name="equalizer">సమానంగా</string>
+    <string name="lyrics_timing_unsynced">సమకాలీకరించని పాట సాహిత్యం</string>
+    <string name="lyrics_timing_line_synced">పంక్తుల వారీగా సమకాలీకరించిన పాట సాహిత్యం</string>
+    <string name="lyrics_timing_word_synced">పదాల వారీగా సమకాలీకరించిన పాట సాహిత్యం</string>
     <string name="artist">కళాకారుడు</string>
     <string name="settings_storage_used">%1$s ఉపయోగించబడింది</string>
     <string name="liked">నచ్చినవి</string>

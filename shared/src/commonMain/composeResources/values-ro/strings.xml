@@ -168,6 +168,9 @@
     <string name="playlist_name">Numele playlistului</string>
     <string name="scrobble_login_failed">Autentificare eșuată</string>
     <string name="equalizer">Egalizator</string>
+    <string name="lyrics_timing_unsynced">Versuri nesincronizate</string>
+    <string name="lyrics_timing_line_synced">Versuri sincronizate pe rânduri</string>
+    <string name="lyrics_timing_word_synced">Versuri sincronizate pe cuvinte</string>
     <string name="artist">Artist</string>
     <string name="settings_storage_used">%1$s utilizat</string>
     <string name="liked">Apreciate</string>

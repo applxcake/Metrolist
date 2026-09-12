@@ -5,74 +5,70 @@
 
 package com.metrolist.shared.state
 
-import androidx.compose.runtime.mutableStateMapOf
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.AlbumEntity
+import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import org.koin.core.context.GlobalContext
+import org.koin.mp.KoinPlatform
 import kotlin.time.Clock
 
 object AlbumLikeState {
-    val likedAlbumsCache = mutableStateMapOf<String, Boolean>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    fun isAlbumLiked(albumId: String): Boolean = likedAlbumsCache[albumId] ?: false
+    fun albumLiked(albumId: String): Flow<Boolean> =
+        KoinPlatform
+            .getKoin()
+            .get<MusicDatabase>()
+            .dao()
+            .album(albumId)
+            .map { it?.album?.bookmarkedAt != null }
 
     fun toggleAlbumLike(
         album: AlbumItem,
-        songs: List<SongItem> = emptyList(),
+        songs: List<SongItem>,
     ) {
-        val current = likedAlbumsCache[album.id] ?: false
-        val nextState = !current
-        likedAlbumsCache[album.id] = nextState
-
-        scope.launch(Dispatchers.IO) {
+        scope.launch(Dispatchers.Default) {
             runCatching {
-                val db = GlobalContext.get().get<MusicDatabase>()
-                val dao = db.dao()
-                val existing = dao.album(album.id).first()?.album
-                val bookmarkedAt = if (nextState) Clock.System.now().toLocalDateTime(TimeZone.UTC) else null
-                dao.upsert(
-                    (
-                        existing ?: AlbumEntity(
-                            id = album.id,
-                            playlistId = album.playlistId,
-                            title = album.title,
-                            year = album.year?.toIntOrNull(),
-                            thumbnailUrl = album.thumbnail,
-                            songCount = songs.size,
-                            duration = songs.sumOf { it.duration ?: 0L }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-                            explicit = album.isExplicit,
-                        )
-                    ).copy(bookmarkedAt = bookmarkedAt),
-                )
+                val db = KoinPlatform.getKoin().get<MusicDatabase>()
+                db.toggleAlbumLiked(album, songs)
             }
         }
     }
+}
 
-    fun syncAlbumLikedState(albumId: String) {
-        scope.launch(Dispatchers.IO) {
-            runCatching {
-                val db = GlobalContext.get().get<MusicDatabase>()
-                val isBookmarked =
-                    db
-                        .dao()
-                        .album(albumId)
-                        .first()
-                        ?.album
-                        ?.bookmarkedAt != null
-                likedAlbumsCache[albumId] = isBookmarked
-            }
-        }
-    }
-
-    fun getLikedAlbums(): List<AlbumItem> = emptyList()
+internal suspend fun MusicDatabase.toggleAlbumLiked(
+    album: AlbumItem,
+    songs: List<SongItem>,
+) = withDatabaseTransaction {
+    val dao = dao()
+    val existing = dao.album(album.id).first()?.album
+    val duration = songs.sumOf { it.duration?.coerceIn(0L, Int.MAX_VALUE.toLong()) ?: 0L }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    val entity =
+        existing ?: AlbumEntity(
+            id = album.id,
+            playlistId = album.playlistId,
+            title = album.title,
+            year = album.year?.toIntOrNull(),
+            thumbnailUrl = album.thumbnail,
+            songCount = songs.size,
+            duration = duration,
+            explicit = album.isExplicit,
+        )
+    dao.upsert(
+        entity.copy(
+            songCount = entity.songCount.takeIf { it > 0 } ?: songs.size,
+            duration = entity.duration.takeIf { it > 0 } ?: duration,
+            bookmarkedAt = if (entity.bookmarkedAt == null) Clock.System.now().toLocalDateTime(TimeZone.UTC) else null,
+        ),
+    )
 }

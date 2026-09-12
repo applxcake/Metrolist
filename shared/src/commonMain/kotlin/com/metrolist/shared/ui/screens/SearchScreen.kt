@@ -51,6 +51,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
@@ -107,6 +109,13 @@ fun SearchScreen(
 ) {
     val query = uiState.query
     val isQuerySubmitted = uiState.isQuerySubmitted
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    fun dismissKeyboard() {
+        keyboardController?.hide()
+        focusManager.clearFocus()
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -144,9 +153,15 @@ fun SearchScreen(
                 SearchContent(
                     uiState = uiState,
                     text = text.contentText,
-                    onItemClick = onItemClick,
+                    onItemClick = {
+                        dismissKeyboard()
+                        onItemClick(it)
+                    },
                     onItemLongClick = onItemLongClick,
-                    onHistoryItemClick = onHistoryItemClick,
+                    onHistoryItemClick = {
+                        dismissKeyboard()
+                        onHistoryItemClick(it)
+                    },
                     onHistoryItemInsert = onHistoryItemInsert,
                     onClearHistory = onClearHistory,
                     onFilterSelected = onFilterSelected,
@@ -191,7 +206,14 @@ fun SearchBar(
 ) {
     val textFieldState = rememberTextFieldState(initialText = query)
     val currentQuery by rememberUpdatedState(query)
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     var isFocused by remember { mutableStateOf(false) }
+    val submitSearch: (String) -> Unit = {
+        onSearch(it)
+        keyboardController?.hide()
+        focusManager.clearFocus()
+    }
 
     LaunchedEffect(query) {
         if (textFieldState.text.toString() != query) {
@@ -222,7 +244,7 @@ fun SearchBar(
                 inputField = {
                     SearchBarDefaults.InputField(
                         state = textFieldState,
-                        onSearch = onSearch,
+                        onSearch = submitSearch,
                         expanded = true,
                         onExpandedChange = {},
                         modifier =
@@ -301,7 +323,7 @@ fun SearchBar(
                         ),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     lineLimits = TextFieldLineLimits.SingleLine,
-                    onKeyboardAction = { onSearch(textFieldState.text.toString()) },
+                    onKeyboardAction = { submitSearch(textFieldState.text.toString()) },
                     decorator = { innerTextField ->
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp),

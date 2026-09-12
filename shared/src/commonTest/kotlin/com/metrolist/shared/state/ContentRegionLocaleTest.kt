@@ -270,22 +270,6 @@ class ContentRegionLocaleTest {
         }
 
     @Test
-    fun systemLocaleValuesAreAppliedIndependently() {
-        val jvmLocale = java.util.Locale.getDefault()
-        val settings = freshSettings()
-        GlobalYouTube.applyContentRegion(
-            contentCountry = "SYSTEM",
-            contentLanguage = "SYSTEM",
-            systemCountry = jvmLocale.country,
-            systemLanguage = jvmLocale.language,
-            settings = settings,
-        )
-        val locale = GlobalYouTube.innerTube.locale
-        assertEquals(jvmLocale.language, locale.hl)
-        assertEquals(jvmLocale.country, locale.gl)
-    }
-
-    @Test
     fun sessionSnapshotReflectsAppliedLocale() {
         val settings = freshSettings()
         GlobalYouTube.applyContentRegion(

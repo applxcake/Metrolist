@@ -159,6 +159,9 @@
     <string name="playlist_name">ชื่อเพลย์ลิสต์</string>
     <string name="scrobble_login_failed">เข้าสู่ระบบไม่สำเร็จ</string>
     <string name="equalizer">อีควอไลเซอร์</string>
+    <string name="lyrics_timing_unsynced">เนื้อเพลงไม่มีการจับเวลา</string>
+    <string name="lyrics_timing_line_synced">เนื้อเพลงที่จับเวลารายบรรทัด</string>
+    <string name="lyrics_timing_word_synced">เนื้อเพลงที่จับเวลารายคำ</string>
     <string name="artist">ศิลปิน</string>
     <string name="settings_storage_used">ใช้ไปแล้ว %1$s</string>
     <string name="liked">ถูกใจ</string>

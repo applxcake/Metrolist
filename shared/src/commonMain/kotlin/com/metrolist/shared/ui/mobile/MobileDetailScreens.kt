@@ -1,0 +1,460 @@
+package com.metrolist.shared.ui.mobile
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.metrolist.shared.api.playlistSongs
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.error
+import com.metrolist.shared.generated.resources.retry
+import com.metrolist.shared.generated.resources.unable_to_load_podcast
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.AlbumPage
+import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.ArtistPageResult
+import com.metrolist.shared.model.EpisodeItem
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.PodcastPage
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.state.AlbumLikeState
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.PodcastLibrary
+import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.playback.PlaybackController
+import com.metrolist.shared.ui.screens.AlbumContent
+import com.metrolist.shared.ui.screens.ArtistScreen
+import com.metrolist.shared.ui.screens.PlaylistContent
+import com.metrolist.shared.ui.screens.PodcastContent
+import com.metrolist.shared.ui.screens.albumContentText
+import com.metrolist.shared.ui.screens.playlistContentText
+import com.metrolist.shared.utils.Logger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+
+@Composable
+internal fun MobileAlbumScreen(
+    albumId: String,
+    fallbackTitle: String? = null,
+    playbackController: PlaybackController,
+    onBack: () -> Unit,
+    onArtistClick: (String) -> Unit,
+    onAlbumClick: (String) -> Unit,
+    onSongMenu: (SongItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var albumPage by remember(albumId) { mutableStateOf<AlbumPage?>(null) }
+    var isLoading by remember(albumId) { mutableStateOf(true) }
+    var loadError by remember(albumId) { mutableStateOf<String?>(null) }
+    var reloadKey by remember(albumId) { mutableIntStateOf(0) }
+    val isFavorite by remember(albumId) { AlbumLikeState.albumLiked(albumId) }.collectAsState(false)
+    val playbackState by playbackController.state.collectAsState()
+    val errorText = stringResource(Res.string.error)
+
+    val blockedVersion by BlockedContent.version.collectAsState()
+
+    LaunchedEffect(albumId, reloadKey) {
+        isLoading = true
+        loadError = null
+        try {
+            val page = GlobalYouTubeRepository.instance.getAlbum(albumId)
+            if (page != null) {
+                albumPage = page
+            } else {
+                loadError = errorText
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            loadError = errorText
+        } finally {
+            isLoading = false
+        }
+    }
+
+    when {
+        isLoading -> {
+            LoadingScreen(modifier.fillMaxSize())
+        }
+
+        loadError != null || albumPage == null -> {
+            Column(
+                modifier = modifier.fillMaxSize().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(loadError ?: errorText)
+                Button(onClick = { reloadKey++ }, modifier = Modifier.padding(top = 12.dp)) {
+                    Text(stringResource(Res.string.retry))
+                }
+            }
+        }
+
+        else -> {
+            val loaded = albumPage!!
+            val page = remember(loaded, blockedVersion) { BlockedContent.filterAlbumPage(loaded) }
+            AlbumContent(
+                album = page.album,
+                songs = page.songs,
+                text = albumContentText(),
+                isFavorite = isFavorite,
+                onPlayAll = {
+                    if (page.songs.isNotEmpty()) playbackController.play(page.songs.first(), page.songs)
+                },
+                onShuffle = {
+                    if (page.songs.isNotEmpty()) {
+                        val shuffled = page.songs.shuffled()
+                        playbackController.play(shuffled.first(), shuffled)
+                    }
+                },
+                onFavorite = { AlbumLikeState.toggleAlbumLike(loaded.album, loaded.songs) },
+                onArtistClick = onArtistClick,
+                onAlbumClick = onAlbumClick,
+                onTrackClick = { _, index -> playbackController.playQueue(page.songs, index) },
+                onTrackMenuClick = onSongMenu,
+                onBackClick = onBack,
+                currentSongId = playbackState.currentSong?.id,
+                isPlaying = playbackState.isPlaying,
+                description = page.description,
+                otherVersions = page.otherVersions,
+                contentPadding = PaddingValues(bottom = 88.dp),
+                modifier = modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun MobileArtistScreen(
+    artistId: String,
+    fallbackTitle: String? = null,
+    playbackController: PlaybackController,
+    onBack: () -> Unit,
+    onItemClick: (YTItem) -> Unit,
+    onSongMenu: (YTItem) -> Unit,
+    onBrowse: ((MobileBrowseDestination) -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    var artistPage by remember(artistId) { mutableStateOf<ArtistPageResult?>(null) }
+    var isLoading by remember(artistId) { mutableStateOf(true) }
+    var loadError by remember(artistId) { mutableStateOf<String?>(null) }
+    var reloadKey by remember(artistId) { mutableIntStateOf(0) }
+    val errorText = stringResource(Res.string.error)
+
+    val blockedVersion by BlockedContent.version.collectAsState()
+
+    LaunchedEffect(artistId, reloadKey) {
+        isLoading = true
+        loadError = null
+        try {
+            val result = GlobalYouTubeRepository.instance.getArtist(artistId)
+            check(result.sections.isNotEmpty()) { "Artist load failed" }
+            artistPage = result
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            loadError = errorText
+        } finally {
+            isLoading = false
+        }
+    }
+
+    when {
+        isLoading -> {
+            LoadingScreen(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars))
+        }
+
+        loadError != null || artistPage == null -> {
+            Column(
+                modifier = modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(loadError ?: errorText)
+                Button(onClick = { reloadKey++ }, modifier = Modifier.padding(top = 12.dp)) {
+                    Text(stringResource(Res.string.retry))
+                }
+            }
+        }
+
+        else -> {
+            val loaded = artistPage!!
+            val page = remember(loaded, blockedVersion) { BlockedContent.filterArtistPage(loaded) }
+            val artist =
+                remember(page.sections, fallbackTitle) {
+                    (page.sections["header"]?.firstOrNull() as? ArtistItem)
+                        ?: ArtistItem(
+                            id = artistId,
+                            title = fallbackTitle.orEmpty(),
+                            thumbnail = null,
+                        )
+                }
+            val allSongs =
+                remember(page.sections) {
+                    page.sections.values
+                        .flatten()
+                        .filterIsInstance<SongItem>()
+                        .distinctBy { it.id }
+                }
+
+            ArtistScreen(
+                artist = artist,
+                sections = page.sections,
+                sectionBrowseIds = page.sectionBrowseIds,
+                isLoading = false,
+                errorMessage = null,
+                onRefresh = { reloadKey++ },
+                onItemClick = onItemClick,
+                onItemLongClick = onSongMenu,
+                onSectionClick =
+                    onBrowse?.let { browse ->
+                        { browseId, params, title ->
+                            browse(MobileBrowseDestination(browseId, params, title))
+                        }
+                    },
+                isSongLiked = { songId -> SongLikeState.likedSongs.any { it.id == songId } },
+                onLikeSong = { SongLikeState.toggleLike(it) },
+                onBackClick = onBack,
+                onMenuClick = { onSongMenu(artist) },
+                onShuffleClick = {
+                    if (allSongs.isNotEmpty()) {
+                        val shuffled = allSongs.shuffled()
+                        playbackController.play(shuffled.first(), shuffled)
+                    }
+                },
+                onMixClick = {
+                    allSongs.firstOrNull()?.let { playbackController.startRadio(it) }
+                },
+                contentPadding = PaddingValues(bottom = 88.dp),
+                modifier = modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun MobilePlaylistScreen(
+    playlistId: String,
+    fallbackTitle: String? = null,
+    playbackController: PlaybackController,
+    onBack: () -> Unit,
+    onArtistClick: (String) -> Unit,
+    onSongMenu: (SongItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var playlistData by remember(playlistId) { mutableStateOf<Map<String, List<YTItem>>?>(null) }
+    var isLoading by remember(playlistId) { mutableStateOf(true) }
+    var loadError by remember(playlistId) { mutableStateOf<String?>(null) }
+    var reloadKey by remember(playlistId) { mutableIntStateOf(0) }
+    val playbackState by playbackController.state.collectAsState()
+    val errorText = stringResource(Res.string.error)
+
+    val blockedVersion by BlockedContent.version.collectAsState()
+
+    LaunchedEffect(playlistId, reloadKey) {
+        isLoading = true
+        loadError = null
+        try {
+            val data = GlobalYouTubeRepository.instance.getPlaylist(playlistId)
+            check(data.isNotEmpty()) { "Playlist load failed" }
+            playlistData = data
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            loadError = errorText
+        } finally {
+            isLoading = false
+        }
+    }
+
+    when {
+        isLoading -> {
+            LoadingScreen(modifier.fillMaxSize())
+        }
+
+        loadError != null || playlistData == null -> {
+            Column(
+                modifier = modifier.fillMaxSize().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(loadError ?: errorText)
+                Button(onClick = { reloadKey++ }, modifier = Modifier.padding(top = 12.dp)) {
+                    Text(stringResource(Res.string.retry))
+                }
+            }
+        }
+
+        else -> {
+            val data = playlistData!!
+            val songs = remember(data, blockedVersion) { BlockedContent.filterSongs(data.playlistSongs()) }
+            val playlist =
+                remember(data, fallbackTitle, songs) {
+                    (data["header"]?.firstOrNull() as? PlaylistItem)
+                        ?: PlaylistItem(
+                            id = playlistId,
+                            title = fallbackTitle.orEmpty(),
+                            thumbnail = songs.firstOrNull()?.thumbnail,
+                            author = null,
+                            songCount = "${songs.size}",
+                        )
+                }
+
+            PlaylistContent(
+                playlist = playlist,
+                songs = songs,
+                text = playlistContentText(),
+                onPlayAll = {
+                    if (songs.isNotEmpty()) playbackController.play(songs.first(), songs)
+                },
+                onShuffle = {
+                    if (songs.isNotEmpty()) {
+                        val shuffled = songs.shuffled()
+                        playbackController.play(shuffled.first(), shuffled)
+                    }
+                },
+                onTrackClick = { _, index -> playbackController.playQueue(songs, index) },
+                onTrackMenuClick = { song, _ -> onSongMenu(song) },
+                onBackClick = onBack,
+                onArtistClick = onArtistClick,
+                currentSongId = playbackState.currentSong?.id,
+                isPlaying = playbackState.isPlaying,
+                contentPadding = PaddingValues(bottom = 88.dp),
+                modifier = modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun MobilePodcastScreen(
+    podcastId: String,
+    fallbackTitle: String? = null,
+    database: MusicDatabase,
+    playbackController: PlaybackController,
+    onBack: () -> Unit,
+    onShare: (String) -> Unit = {},
+    onSongMenu: (YTItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val errorText = stringResource(Res.string.unable_to_load_podcast)
+    var page by remember(podcastId) { mutableStateOf<PodcastPage?>(null) }
+    var isLoading by remember(podcastId) { mutableStateOf(true) }
+    var isSaving by remember(podcastId) { mutableStateOf(false) }
+    var loadFailed by remember(podcastId) { mutableStateOf(false) }
+    var reloadKey by remember(podcastId) { mutableIntStateOf(0) }
+
+    val blockedVersion by BlockedContent.version.collectAsState()
+
+    LaunchedEffect(podcastId, reloadKey) {
+        isLoading = true
+        loadFailed = false
+        try {
+            val loaded = GlobalYouTubeRepository.instance.getPodcast(podcastId)
+            page = loaded
+            loadFailed = loaded == null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Logger.w("MobilePodcastScreen", "Podcast load failed: ${t::class.simpleName}")
+            loadFailed = true
+        } finally {
+            isLoading = false
+        }
+    }
+
+    val currentPage =
+        remember(page, blockedVersion) {
+            val blocked = BlockedContent.snapshot()
+            page?.let { loaded ->
+                loaded.copy(episodes = loaded.episodes.filterNot { blocked.isBlocked(it.toSongItem(loaded.podcast.title)) })
+            }
+        }
+    PodcastContent(
+        page = currentPage,
+        isLoading = isLoading,
+        isSaving = isSaving,
+        error = errorText.takeIf { loadFailed },
+        onBackClick = onBack,
+        onRetry = { reloadKey++ },
+        onPlay = {
+            currentPage?.let { loaded ->
+                val songs = loaded.episodes.map { it.toSongItem(loaded.podcast.title) }
+                if (songs.isNotEmpty()) playbackController.play(songs.first(), songs)
+            }
+        },
+        onToggleSaved = {
+            currentPage?.let { loaded ->
+                scope.launch {
+                    val saved = !loaded.saved
+                    isSaving = true
+                    PodcastLibrary
+                        .setPodcastSaved(database, loaded.podcast, saved)
+                        .onSuccess {
+                            page = page?.copy(saved = saved)
+                        }
+                    isSaving = false
+                }
+            }
+        },
+        onPodcastMenuClick = {
+            currentPage?.podcast?.let(onSongMenu)
+        },
+        onEpisodeClick = { episode ->
+            currentPage?.let { loaded ->
+                val index = loaded.episodes.indexOf(episode)
+                val songs = loaded.episodes.map { it.toSongItem(loaded.podcast.title) }
+                if (index >= 0) playbackController.playQueue(songs, index, loaded.podcast.title)
+            }
+        },
+        onToggleEpisodeSaved = { episode ->
+            scope.launch {
+                PodcastLibrary.setEpisodeSaved(database, episode, !episode.saved).onSuccess { updated ->
+                    page =
+                        page?.let { latest ->
+                            latest.copy(episodes = latest.episodes.map { if (it.id == updated.id) updated else it })
+                        }
+                }
+            }
+        },
+        onPlayNext = { episode ->
+            playbackController.playNext(listOf(episode.toSongItem(currentPage?.podcast?.title)))
+        },
+        onAddToQueue = { episode ->
+            playbackController.addToQueue(listOf(episode.toSongItem(currentPage?.podcast?.title)))
+        },
+        onDownload = null,
+        onShare = { episode ->
+            onShare("https://music.youtube.com/watch?v=${episode.id}")
+        },
+        contentPadding = PaddingValues(bottom = 88.dp),
+        modifier = modifier.fillMaxSize(),
+    )
+}

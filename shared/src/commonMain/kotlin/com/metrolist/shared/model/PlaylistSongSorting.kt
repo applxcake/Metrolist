@@ -84,6 +84,11 @@ fun List<SongItem>.filterForPlaylistSearch(query: String): List<SongItem> {
     }
 }
 
+fun List<SongItem>.playlistSearchIndices(query: String): List<Int> {
+    val matches = filterForPlaylistSearch(query).toSet()
+    return indices.filter { this[it] in matches }
+}
+
 fun List<SongItem>.filterForSearch(query: String): List<SongItem> = filterForPlaylistSearch(query)
 
 // Make items searchable

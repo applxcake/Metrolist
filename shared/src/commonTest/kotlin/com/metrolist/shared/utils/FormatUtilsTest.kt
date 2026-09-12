@@ -28,11 +28,12 @@ class FormatUtilsTest {
 
         val loudnessDouble = formatLoudness(-9.876543)
         assertTrue(loudnessDouble.startsWith("-9") && loudnessDouble.endsWith("88"))
+        assertEquals("-0${localeDecimalSeparator()}50", formatLoudness(-0.5))
     }
 
     @Test
     fun formatFileSizeFormatsProperly() {
         assertEquals("500 B", formatFileSize(500))
-        assertEquals("1.5 KB", formatFileSize(1536))
+        assertEquals("1${localeDecimalSeparator()}5 KB", formatFileSize(1536))
     }
 }

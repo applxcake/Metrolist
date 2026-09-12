@@ -164,6 +164,9 @@
     <string name="playlist_name">Spillelistenavn</string>
     <string name="scrobble_login_failed">Innlogging mislyktes</string>
     <string name="equalizer">Tonekontroll</string>
+    <string name="lyrics_timing_unsynced">Usynkronisert sangtekst</string>
+    <string name="lyrics_timing_line_synced">Linjesynkronisert sangtekst</string>
+    <string name="lyrics_timing_word_synced">Ordsynkronisert sangtekst</string>
     <string name="artist">Artist</string>
     <string name="settings_storage_used">%1$s brukt</string>
     <string name="liked">Likte</string>

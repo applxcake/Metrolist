@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import json
 import subprocess
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
@@ -15,6 +16,7 @@ TARGET_DEFAULT = ROOT / "shared/src/commonMain/composeResources/values/strings.x
 TARGET_RESOURCES = TARGET_DEFAULT.parent.parent
 ATTRIBUTION = ROOT / "TRANSLATION_ATTRIBUTION.md"
 GENERATED_MARKER = "Imported from the official Metrolist Android translations."
+KMP_TRANSLATIONS = json.loads((ROOT / "scripts/kmp_translations.json").read_text(encoding="utf-8"))
 
 # These resources kept their meaning while their English wording changed slightly.
 COMPATIBLE_CHANGED_RESOURCES = {
@@ -50,9 +52,13 @@ RENAMED_RESOURCES = {
 
 INDEXED_FORMAT_RENAMES = {"size_used"}
 
-# Reviewed corrections for source translations whose meaning contradicts the base resource.
+# Reviewed corrections for source wording and resource escaping.
 SOURCE_TRANSLATION_CORRECTIONS = {
     ("remove_from_library", "లైబ్రరీకి అన్నీ జోడించండి"): "లైబ్రరీ నుండి తీసివేయండి",
+    ("persistent_queue_desc", r"Recupera la última cua de reproducció quan reinicieu l\'aplicació"):
+        r"Recupera la última cua de reproducció quan reinicieu l\u2019aplicació",
+    ("auto_skip_next_on_error_desc", r"Assegura\'t una expreiència de reproducció continua"):
+        r"Assegura\u2019t una expreiència de reproducció continua",
 }
 
 
@@ -155,6 +161,7 @@ def render_locale(
     compatible_direct: set[str],
     revision: str,
     existing_resources: dict[str, ElementTree.Element],
+    locale_directory: str,
 ) -> tuple[str, int, int]:
     translated_by_target: dict[str, ElementTree.Element] = {}
     for name in compatible_direct:
@@ -171,6 +178,24 @@ def render_locale(
             if source_name in INDEXED_FORMAT_RENAMES:
                 translated.text = (translated.text or "").replace("%s", "%1$s")
             translated_by_target[target_name] = translated
+
+    imported_count = len(translated_by_target)
+    if translated_by_target or existing_resources:
+        names = KMP_TRANSLATIONS["resources"]
+        translations = KMP_TRANSLATIONS["translations"][locale_directory]
+        # Explicit null entries reuse the base catalog; missing locale entries fail above.
+        if translations is None:
+            translations = [None] * len(names)
+        for name, translation in zip(names, translations, strict=True):
+            base = target_root.find(f"./string[@name='{name}']")
+            if base is None:
+                raise ValueError(f"Missing KMP base string {name!r}")
+            translated = copy.deepcopy(base)
+            if translation is not None:
+                if not isinstance(translation, str) or not translation.strip():
+                    raise ValueError(f"Invalid KMP translation {locale_directory}/{name}")
+                translated.text = translation
+            translated_by_target[name] = translated
 
     output_root = ElementTree.Element("resources")
     for target_element in target_root:
@@ -196,7 +221,7 @@ def render_locale(
         f"<!-- Source revision: {revision} -->\n"
         "<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->\n"
     )
-    return header + body + "\n", len(translated_by_target), len(output_root)
+    return header + body + "\n", imported_count, len(output_root)
 
 
 def main() -> int:
@@ -244,6 +269,7 @@ def main() -> int:
             compatible_direct,
             revision,
             existing_resources,
+            target_path.parent.name,
         )
         previous_source = source_by_target.get(target_path)
         if imported_count == 0 and previous_source is not None:
@@ -255,7 +281,8 @@ def main() -> int:
                 f"locale directories {previous_source.parent.name} and "
                 f"{source_path.parent.name} both map to {target_path.parent.name}"
             )
-        source_by_target[target_path] = source_path
+        if imported_count > 0:
+            source_by_target[target_path] = source_path
         expected_paths.add(target_path)
         imported_resources += imported_count
         if args.check:

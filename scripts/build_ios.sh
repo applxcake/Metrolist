@@ -71,8 +71,7 @@ if [[ "$mode" == "ipa" ]]; then
   archive_path="$build_dir/Metrolist.xcarchive"
   rm -rf "$archive_path"
   
-  app_bundle=""
-  if xcodebuild archive \
+  xcodebuild archive \
     -project "$project_path" \
     -scheme "$scheme" \
     -configuration "$configuration" \
@@ -81,28 +80,23 @@ if [[ "$mode" == "ipa" ]]; then
     CODE_SIGNING_ALLOWED=NO \
     CODE_SIGNING_REQUIRED=NO \
     CODE_SIGN_IDENTITY="" \
-    AD_HOC_CODE_SIGNING_ALLOWED=YES 2>/dev/null; then
-    app_bundle=$(find "$archive_path/Products/Applications" -name "*.app" -type d | head -n 1)
-  elif [[ -d "$dist_dir/Metrolist.app" ]]; then
-    echo "Packaging IPA from built Simulator app bundle in dist/..."
-    app_bundle="$dist_dir/Metrolist.app"
-  else
-    echo "Generic iOS device SDK not installed on runner; compiling for iOS Simulator..."
-    xcodebuild build \
-      -project "$project_path" \
-      -scheme "$scheme" \
-      -configuration Debug \
-      -destination 'generic/platform=iOS Simulator' \
-      -derivedDataPath "$derived_data_dir" \
-      CODE_SIGNING_ALLOWED=NO \
-      CODE_SIGN_IDENTITY=""
-    app_bundle=$(find "$derived_data_dir/Build/Products/Debug-iphonesimulator" -name "*.app" -type d | head -n 1)
-  fi
+    AD_HOC_CODE_SIGNING_ALLOWED=YES \
+    ENABLE_DEBUG_DYLIB=NO
+  app_bundle=$(find "$archive_path/Products/Applications" -name "*.app" -type d | head -n 1)
 
   if [[ -z "$app_bundle" || ! -d "$app_bundle" ]]; then
     echo "Error: Could not find built .app bundle to package IPA."
     exit 1
   fi
+
+  app_info="$app_bundle/Info.plist"
+  executable_name="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app_info")"
+  executable="$app_bundle/$executable_name"
+  [[ "$(/usr/libexec/PlistBuddy -c 'Print :DTPlatformName' "$app_info")" == "iphoneos" ]]
+  [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app_info")" == "$bundle_id" ]]
+  [[ "$(/usr/libexec/PlistBuddy -c 'Print :CADisableMinimumFrameDurationOnPhone' "$app_info")" == "true" ]]
+  lipo "$executable" -verify_arch arm64
+  xcrun vtool -show-build "$executable" | grep -Eq 'platform[[:space:]]+IOS$'
 
   echo "Step 2: Creating unsigned IPA package in dist/..."
   payload_dir="$build_dir/Payload"
@@ -111,6 +105,7 @@ if [[ "$mode" == "ipa" ]]; then
   cp -R "$app_bundle" "$payload_dir/"
   
   (cd "$build_dir" && zip -qr "$dist_dir/Metrolist.ipa" Payload)
+  unzip -tq "$dist_dir/Metrolist.ipa"
   echo "IPA package created: $dist_dir/Metrolist.ipa"
   echo "You can install this IPA using AltStore, SideStore, TrollStore, or Sideloadly."
 

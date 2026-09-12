@@ -171,6 +171,9 @@
     <string name="playlist_name">Nom de la llista</string>
     <string name="scrobble_login_failed">Inici de sessió fallit</string>
     <string name="equalizer">Equalitzador</string>
+    <string name="lyrics_timing_unsynced">Lletres no sincronitzades</string>
+    <string name="lyrics_timing_line_synced">Lletres sincronitzades per línia</string>
+    <string name="lyrics_timing_word_synced">Lletres sincronitzades per paraula</string>
     <string name="artist">Artista</string>
     <string name="settings_storage_used">%1$s utilitzat</string>
     <string name="liked">M’ha agradat</string>

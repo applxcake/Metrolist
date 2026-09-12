@@ -170,4 +170,7 @@
     </plurals>
     <string name="view_song_info">Ver la información de la canción</string>
     <string name="select_songs">Seleccionar canciones</string>
+    <string name="lyrics_timing_unsynced">Letra sin sincronizar</string>
+    <string name="lyrics_timing_line_synced">Letra sincronizada por línea</string>
+    <string name="lyrics_timing_word_synced">Letra sincronizada por palabra</string>
 </resources>

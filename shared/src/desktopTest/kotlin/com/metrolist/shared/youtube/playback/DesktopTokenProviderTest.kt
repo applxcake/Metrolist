@@ -240,6 +240,7 @@ class DesktopTokenProviderTest {
                         "visitor",
                         null,
                         "video",
+                        PAGE_BOUND_PO_TOKEN_USER_AGENT,
                     )
                 }
             } finally {

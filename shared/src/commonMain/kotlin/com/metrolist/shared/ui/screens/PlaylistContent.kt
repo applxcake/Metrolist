@@ -39,8 +39,8 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.search_no_results
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.playlistLazyItemKey
+import com.metrolist.shared.model.playlistSearchIndices
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.components.LazyListScrollbar
@@ -67,7 +67,7 @@ fun PlaylistContent(
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
     onTrackClick: (SongItem, Int) -> Unit,
-    onTrackMenuClick: (SongItem) -> Unit,
+    onTrackMenuClick: (SongItem, Int) -> Unit,
     onTrackLongClick: ((SongItem) -> Unit)? = null,
     onBackClick: (() -> Unit)? = null,
     fallbackIcon: ImageVector? = null,
@@ -111,14 +111,15 @@ fun PlaylistContent(
             updateQuery("")
         }
     }
-    val displayedSongs =
-        remember(songs, effectiveQuery) {
+    val displayedIndices =
+        remember(songs, effectiveQuery, onSearchQueryChange == null) {
             if (onSearchQueryChange == null && effectiveQuery.isNotBlank()) {
-                songs.filterForPlaylistSearch(effectiveQuery)
+                songs.playlistSearchIndices(effectiveQuery)
             } else {
-                songs
+                songs.indices.toList()
             }
         }
+    val displayedSongs = displayedIndices.map(songs::get)
     val effectiveSuggestions = suggestions.takeIf { effectiveQuery.isBlank() }.orEmpty()
 
     LaunchedEffect(reorderMode) {
@@ -253,6 +254,7 @@ fun PlaylistContent(
                                             song = song,
                                             index = index,
                                             count = displayedSongs.size,
+                                            sourceIndex = displayedIndices[index],
                                             currentSongId = currentSongId,
                                             isPlaying = isPlaying,
                                             onTrackClick = onTrackClick,
@@ -419,6 +421,7 @@ fun PlaylistContent(
                                 song = song,
                                 index = index,
                                 count = displayedSongs.size,
+                                sourceIndex = displayedIndices[index],
                                 modifier = itemModifier.padding(horizontal = if (isMedium) 0.dp else 16.dp),
                                 currentSongId = currentSongId,
                                 isPlaying = isPlaying,
@@ -549,11 +552,12 @@ private fun LazyItemScope.PlaylistSongItemRow(
     song: SongItem,
     index: Int,
     count: Int,
+    sourceIndex: Int,
     modifier: Modifier = Modifier,
     currentSongId: String?,
     isPlaying: Boolean,
     onTrackClick: (SongItem, Int) -> Unit,
-    onTrackMenuClick: (SongItem) -> Unit,
+    onTrackMenuClick: (SongItem, Int) -> Unit,
     onTrackLongClick: ((SongItem) -> Unit)?,
     onArtistClick: (String) -> Unit,
     trackContainer: @Composable (SongItem, Boolean, @Composable () -> Unit) -> Unit,
@@ -570,11 +574,11 @@ private fun LazyItemScope.PlaylistSongItemRow(
                 modifier = Modifier.fillMaxWidth(),
                 currentSongId = currentSongId,
                 isPlaying = isPlaying,
-                onClick = { onTrackClick(song, index) },
-                onShowMenu = { onTrackMenuClick(song) },
+                onClick = { onTrackClick(song, sourceIndex) },
+                onShowMenu = { onTrackMenuClick(song, sourceIndex) },
                 onLongClick = onTrackLongClick?.let { { it(song) } },
                 onArtistClick = onArtistClick,
-                trailingContent = trackTrailingContent?.let { { it(song, index) } },
+                trailingContent = trackTrailingContent?.let { { it(song, sourceIndex) } },
                 reorderableState = reorderableState,
                 onReorderDragStarted = onReorderDragStarted,
             )
@@ -592,7 +596,7 @@ private fun LazyItemScope.PlaylistSuggestionItemRow(
     currentSongId: String?,
     isPlaying: Boolean,
     onTrackClick: (SongItem, Int) -> Unit,
-    onTrackMenuClick: (SongItem) -> Unit,
+    onTrackMenuClick: (SongItem, Int) -> Unit,
     onArtistClick: (String) -> Unit,
     trackContainer: @Composable (SongItem, Boolean, @Composable () -> Unit) -> Unit,
 ) {
@@ -604,7 +608,7 @@ private fun LazyItemScope.PlaylistSuggestionItemRow(
                 isCurrent = song.id == currentSongId,
                 isPlaying = isPlaying,
                 onClick = { onTrackClick(song, offset + index) },
-                onShowMenu = { onTrackMenuClick(song) },
+                onShowMenu = { onTrackMenuClick(song, offset + index) },
                 onArtistClick = onArtistClick,
                 showThumbnail = true,
             )

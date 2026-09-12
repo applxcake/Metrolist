@@ -177,6 +177,9 @@
     <string name="playlist_name">Назва плейлиста</string>
     <string name="scrobble_login_failed">Помилка входу</string>
     <string name="equalizer">Еквалайзер</string>
+    <string name="lyrics_timing_unsynced">Несинхронізований текст</string>
+    <string name="lyrics_timing_line_synced">Текст із синхронізацією за рядками</string>
+    <string name="lyrics_timing_word_synced">Текст із синхронізацією за словами</string>
     <string name="artist">Виконавець</string>
     <string name="settings_storage_used">%1$s використано</string>
     <string name="liked">Вподобані</string>

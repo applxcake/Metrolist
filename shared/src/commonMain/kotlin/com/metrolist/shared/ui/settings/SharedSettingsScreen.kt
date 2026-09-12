@@ -136,6 +136,7 @@ import com.metrolist.shared.settings.ThemePaletteStyle
 import com.metrolist.shared.settings.normalizeDefaultOpenTab
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ExpressiveSwitch
+import com.metrolist.shared.ui.components.SwipeBackLayout
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.utils.formatPlaybackSpeed
@@ -146,6 +147,7 @@ import kotlin.math.roundToInt
 enum class SettingsPlatform {
     ANDROID,
     DESKTOP,
+    IOS,
 }
 
 enum class SettingsPageId {
@@ -747,14 +749,53 @@ internal fun SharedSettingsRegistryScreen(
                         },
                     )
                 } else {
-                    CompactSettingsDetail(
-                        page = registry[pageId] ?: return@AnimatedContent,
-                        host = host,
-                        highlightedItemId = highlightedItemId,
+                    SwipeBackLayout(
+                        enabled = host.platform == SettingsPlatform.IOS,
                         onBack = ::closePage,
-                        onNavigate = { openPage(it, push = true) },
-                        onSettingValueChanged = { settingsRevision++ },
-                    )
+                        previousContent = {
+                            val prevPageId =
+                                if (pageStack.size > 1) {
+                                    runCatching { SettingsPageId.valueOf(pageStack[pageStack.size - 2]) }.getOrNull()
+                                } else {
+                                    null
+                                }
+                            if (prevPageId == null) {
+                                CompactSettingsHome(
+                                    registry = registry,
+                                    host = host,
+                                    onPageSelected = ::openPage,
+                                    onSearchResultSelected = { resultPageId, itemId ->
+                                        if (registry[resultPageId]?.custom == true && resultPageId !in host.inlinePages) {
+                                            host.onOpenPage(resultPageId)
+                                        } else {
+                                            pageStack = listOf(resultPageId.name)
+                                            highlightedItemId = itemId
+                                        }
+                                    },
+                                )
+                            } else {
+                                registry[prevPageId]?.let { prevPage ->
+                                    CompactSettingsDetail(
+                                        page = prevPage,
+                                        host = host,
+                                        highlightedItemId = null,
+                                        onBack = ::closePage,
+                                        onNavigate = { openPage(it, push = true) },
+                                        onSettingValueChanged = { settingsRevision++ },
+                                    )
+                                }
+                            }
+                        },
+                    ) {
+                        CompactSettingsDetail(
+                            page = registry[pageId] ?: return@SwipeBackLayout,
+                            host = host,
+                            highlightedItemId = highlightedItemId,
+                            onBack = ::closePage,
+                            onNavigate = { openPage(it, push = true) },
+                            onSettingValueChanged = { settingsRevision++ },
+                        )
+                    }
                 }
             }
         }
@@ -922,7 +963,7 @@ fun rememberMetrolistSettingsRegistry(
                 }
             }
         }
-        if (host.platform == SettingsPlatform.ANDROID) {
+        if (host.platform != SettingsPlatform.DESKTOP) {
             group("tabs", stringResource(Res.string.appearance_navigation_tabs)) {
                 switch(
                     id = "showHomeTab",
@@ -983,15 +1024,17 @@ fun rememberMetrolistSettingsRegistry(
                     description = stringResource(Res.string.appearance_slim_bottom_nav_description),
                     checked = settings.slimNavBar,
                 ) { settings.slimNavBar = it }
-                switch(
-                    id = "voiceSearch",
-                    title = stringResource(Res.string.voice_search),
-                    description = stringResource(Res.string.voice_search_setting_desc),
-                    checked = settings.voiceSearchEnabled,
-                ) { settings.voiceSearchEnabled = it }
+                if (host.platform == SettingsPlatform.ANDROID) {
+                    switch(
+                        id = "voiceSearch",
+                        title = stringResource(Res.string.voice_search),
+                        description = stringResource(Res.string.voice_search_setting_desc),
+                        checked = settings.voiceSearchEnabled,
+                    ) { settings.voiceSearchEnabled = it }
+                }
             }
         }
-        if (host.platform == SettingsPlatform.ANDROID) {
+        if (host.platform != SettingsPlatform.DESKTOP) {
             group("playerAppearance", stringResource(Res.string.appearance_player)) {
                 if (SettingsPageId.PLAYER_STYLE in host.availablePages) {
                     navigation(
@@ -1144,12 +1187,14 @@ fun rememberMetrolistSettingsRegistry(
             switch("showLiked", stringResource(Res.string.appearance_show_liked_playlist), checked = settings.showLikedPlaylist) {
                 settings.showLikedPlaylist = it
             }
-            switch(
-                "showDownloaded",
-                stringResource(Res.string.appearance_show_downloaded_playlist),
-                checked = settings.showDownloadedPlaylist,
-            ) {
-                settings.showDownloadedPlaylist = it
+            if (host.platform != SettingsPlatform.IOS) {
+                switch(
+                    "showDownloaded",
+                    stringResource(Res.string.appearance_show_downloaded_playlist),
+                    checked = settings.showDownloadedPlaylist,
+                ) {
+                    settings.showDownloadedPlaylist = it
+                }
             }
             switch("showTop", stringResource(Res.string.appearance_show_top_playlist), checked = settings.showTopPlaylist) {
                 settings.showTopPlaylist = it
@@ -1157,8 +1202,10 @@ fun rememberMetrolistSettingsRegistry(
             switch("showUploaded", stringResource(Res.string.appearance_show_uploaded_playlist), checked = settings.showUploadedPlaylist) {
                 settings.showUploadedPlaylist = it
             }
-            switch("showCached", stringResource(Res.string.appearance_show_cached_playlist), checked = settings.showCachedPlaylist) {
-                settings.showCachedPlaylist = it
+            if (host.platform != SettingsPlatform.IOS) {
+                switch("showCached", stringResource(Res.string.appearance_show_cached_playlist), checked = settings.showCachedPlaylist) {
+                    settings.showCachedPlaylist = it
+                }
             }
         }
     }
@@ -1431,23 +1478,25 @@ fun rememberMetrolistSettingsRegistry(
         tone = SettingsTone.ROSE,
     ) {
         group("audio", stringResource(Res.string.general)) {
-            choice(
-                id = "audioQuality",
-                title = stringResource(Res.string.audio_quality),
-                valueLabel = audioQualityChoices.firstOrNull { it.id == settings.audioQuality }?.label,
-                choices = audioQualityChoices,
-                selectedChoiceId = settings.audioQuality,
-            ) { settings.audioQuality = it }
-            choice(
-                id = "musicVideoQuality",
-                title = stringResource(Res.string.music_video_quality),
-                description = stringResource(Res.string.music_video_quality_desc),
-                valueLabel = musicVideoQualityChoices.firstOrNull { it.id == settings.musicVideoQuality.name }?.label,
-                choices = musicVideoQualityChoices,
-                selectedChoiceId = settings.musicVideoQuality.name,
-            ) { choiceId ->
-                runCatching { MusicVideoQuality.valueOf(choiceId) }.getOrNull()?.let {
-                    settings.musicVideoQuality = it
+            if (host.platform != SettingsPlatform.IOS) {
+                choice(
+                    id = "audioQuality",
+                    title = stringResource(Res.string.audio_quality),
+                    valueLabel = audioQualityChoices.firstOrNull { it.id == settings.audioQuality }?.label,
+                    choices = audioQualityChoices,
+                    selectedChoiceId = settings.audioQuality,
+                ) { settings.audioQuality = it }
+                choice(
+                    id = "musicVideoQuality",
+                    title = stringResource(Res.string.music_video_quality),
+                    description = stringResource(Res.string.music_video_quality_desc),
+                    valueLabel = musicVideoQualityChoices.firstOrNull { it.id == settings.musicVideoQuality.name }?.label,
+                    choices = musicVideoQualityChoices,
+                    selectedChoiceId = settings.musicVideoQuality.name,
+                ) { choiceId ->
+                    runCatching { MusicVideoQuality.valueOf(choiceId) }.getOrNull()?.let {
+                        settings.musicVideoQuality = it
+                    }
                 }
             }
             switch("audioNormalization", stringResource(Res.string.audio_normalization), checked = settings.audioNormalization) {
@@ -1698,12 +1747,14 @@ fun rememberMetrolistSettingsRegistry(
                 BlockedContent.contentFiltersChanged()
                 host.onSettingChanged(SettingsChangeEffect.CONTENT, null)
             }
-            switch(
-                id = "musicVideos",
-                title = stringResource(Res.string.enable_music_videos),
-                description = stringResource(Res.string.enable_music_videos_desc),
-                checked = settings.enableMusicVideos,
-            ) { settings.enableMusicVideos = it }
+            if (host.platform != SettingsPlatform.IOS) {
+                switch(
+                    id = "musicVideos",
+                    title = stringResource(Res.string.enable_music_videos),
+                    description = stringResource(Res.string.enable_music_videos_desc),
+                    checked = settings.enableMusicVideos,
+                ) { settings.enableMusicVideos = it }
+            }
             switch(
                 id = "hideNonMusicalVideos",
                 title = stringResource(Res.string.hide_non_musical_videos),
@@ -2513,12 +2564,12 @@ private fun CompactSettingsHome(
                 title = {
                     when {
                         host.title != null -> Text(host.title)
-                        host.platform == SettingsPlatform.ANDROID -> Text(stringResource(Res.string.settings))
+                        host.platform != SettingsPlatform.DESKTOP -> Text(stringResource(Res.string.settings))
                         else -> Unit
                     }
                 },
                 navigationIcon = {
-                    if (host.platform == SettingsPlatform.ANDROID) {
+                    if (host.platform != SettingsPlatform.DESKTOP) {
                         IconButton(onClick = host.onClose) {
                             Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                         }

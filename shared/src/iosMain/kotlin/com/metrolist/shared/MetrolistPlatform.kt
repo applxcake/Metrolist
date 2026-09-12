@@ -1,14 +1,27 @@
 package com.metrolist.shared
 
 import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.getDatabaseBuilder
+import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.playback.MusicPlayer
+import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.coreModule
+import com.metrolist.shared.utils.ScrobbleSessions
 import com.metrolist.shared.youtube.di.sharedModule
+import com.metrolist.shared.youtube.playback.StreamResolver
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.koin.core.context.startKoin
 import org.koin.dsl.module
+import org.koin.mp.KoinPlatform
 
 object MetrolistPlatform {
     private var isInitialized = false
@@ -22,9 +35,31 @@ object MetrolistPlatform {
                 sharedModule,
                 module {
                     single<MusicDatabase> { getDatabaseBuilder(null).build() }
+                    single<DatabaseDao> { get<MusicDatabase>().dao() }
                     single { MusicPlayer() }
                 },
             )
+        }
+
+        DiscordRpcManager.init(GlobalYouTube.client)
+
+        LastFM.initialize(
+            apiKey = BuildConfig.LASTFM_API_KEY,
+            secret = BuildConfig.LASTFM_SECRET,
+        )
+        LastFM.sessionKey = Settings.shared.lastFmSession.ifBlank { null }
+        ScrobbleSessions.restorePersistedAccounts()
+
+        AuthManager().restorePersistedSession()
+
+        val startupScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+        startupScope.launch {
+            BlockedContent.refreshAiSlopBlocklist()
+        }
+        startupScope.launch {
+            runCatching {
+                KoinPlatform.getKoin().get<StreamResolver>().prewarm()
+            }
         }
     }
 

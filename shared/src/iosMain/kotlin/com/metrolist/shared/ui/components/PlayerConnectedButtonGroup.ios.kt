@@ -43,7 +43,6 @@ import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.subtitles
 import com.metrolist.shared.generated.resources.video_viewer
 import com.metrolist.shared.model.RepeatMode
-import com.metrolist.shared.ui.icons.CastIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MovieIcon
 import org.jetbrains.compose.resources.stringResource
@@ -51,7 +50,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 actual fun PlayerConnectedButtonGroup(
     onQueueClick: () -> Unit,
-    onLyricsClick: () -> Unit,
+    onLyricsClick: (() -> Unit)?,
     isLyricsActive: Boolean,
     isQueueActive: Boolean,
     modifier: Modifier,
@@ -107,12 +106,14 @@ actual fun PlayerConnectedButtonGroup(
                     checked = isShuffled,
                 )
             },
-            PlayerControlAction(
-                icon = MetrolistIcons.Default.Lyrics,
-                contentDescription = stringResource(Res.string.lyrics),
-                onClick = onLyricsClick,
-                checked = isLyricsActive,
-            ),
+            onLyricsClick?.let {
+                PlayerControlAction(
+                    icon = MetrolistIcons.Default.Lyrics,
+                    contentDescription = stringResource(Res.string.lyrics),
+                    onClick = it,
+                    checked = isLyricsActive,
+                )
+            },
             onRepeatClick?.let {
                 PlayerControlAction(
                     icon = if (repeatMode == RepeatMode.ONE) MetrolistIcons.Default.RepeatOne else MetrolistIcons.Default.Repeat,
@@ -131,7 +132,7 @@ actual fun PlayerConnectedButtonGroup(
             },
             onCastClick?.let {
                 PlayerControlAction(
-                    icon = CastIcon,
+                    icon = MetrolistIcons.Outlined.Cast,
                     contentDescription = stringResource(Res.string.cast),
                     onClick = it,
                     checked = isCasting,
@@ -201,7 +202,7 @@ actual fun PlayerConnectedButtonGroup(
                                     imageVector = action.icon,
                                     contentDescription = null,
                                     modifier = Modifier.size(iconSize - 4.dp),
-                                    )
+                                )
                             }
                         } else {
                             Icon(

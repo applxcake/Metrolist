@@ -51,8 +51,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
+import com.metrolist.shared.generated.resources.collapse
 import com.metrolist.shared.generated.resources.copied
+import com.metrolist.shared.generated.resources.expand
 import com.metrolist.shared.generated.resources.link_copied_to_clipboard
+import com.metrolist.shared.generated.resources.more_lyrics_options
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.previous
@@ -81,9 +84,9 @@ fun PlayerPrimaryControls(
     isLoading: Boolean = false,
     playText: String,
     pauseText: String,
-    onSkipPrevious: () -> Unit,
+    onSkipPrevious: (() -> Unit)?,
     onTogglePlay: () -> Unit,
-    onSkipNext: () -> Unit,
+    onSkipNext: (() -> Unit)?,
     modifier: Modifier = Modifier,
     buttonHeight: Dp = 96.dp,
     sideButtonHeight: Dp? = null,
@@ -179,7 +182,8 @@ fun PlayerPrimaryControls(
         horizontalArrangement = Arrangement.Center,
     ) {
         FilledTonalButton(
-            onClick = onSkipPrevious,
+            onClick = { onSkipPrevious?.invoke() },
+            enabled = onSkipPrevious != null,
             shape = sideShape,
             interactionSource = prevInteractionSource,
             colors =
@@ -261,7 +265,8 @@ fun PlayerPrimaryControls(
         Spacer(Modifier.width(if (isCompact) 6.dp else 8.dp))
 
         FilledTonalButton(
-            onClick = onSkipNext,
+            onClick = { onSkipNext?.invoke() },
+            enabled = onSkipNext != null,
             shape = sideShape,
             interactionSource = nextInteractionSource,
             colors =
@@ -447,6 +452,125 @@ fun PlayerLikeShareButtons(
                     modifier = Modifier.size(iconSize),
                 )
             }
+        }
+    }
+}
+
+@Composable
+fun PlayerLyricsActionButtons(
+    isLyricsExpanded: Boolean,
+    onToggleLyricsExpanded: () -> Unit,
+    onShowLyricsMenu: () -> Unit,
+    modifier: Modifier = Modifier,
+    groupHeight: Dp = 40.dp,
+    buttonWidth: Dp = 48.dp,
+    iconSize: Dp = 20.dp,
+) {
+    val expandDesc = stringResource(Res.string.expand)
+    val collapseDesc = stringResource(Res.string.collapse)
+    val moreOptionsDesc = stringResource(Res.string.more_lyrics_options)
+
+    val expandInteractionSource = remember { MutableInteractionSource() }
+    val menuInteractionSource = remember { MutableInteractionSource() }
+
+    val buttonColors =
+        ToggleButtonDefaults.tonalToggleButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+
+    Row(
+        modifier = modifier.height(groupHeight),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ButtonGroup(
+            overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
+            expandedRatio = 1f,
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.height(groupHeight),
+        ) {
+            customItem(
+                buttonGroupContent = {
+                    ToggleButton(
+                        checked = isLyricsExpanded,
+                        onCheckedChange = { onToggleLyricsExpanded() },
+                        shapes =
+                            ButtonGroupDefaults.connectedLeadingButtonShapes(
+                                checkedShape = ButtonGroupDefaults.connectedLeadingButtonShape,
+                            ),
+                        contentPadding = PaddingValues(0.dp),
+                        colors = buttonColors,
+                        interactionSource = expandInteractionSource,
+                        modifier =
+                            Modifier
+                                .size(width = buttonWidth, height = groupHeight)
+                                .semantics {
+                                    contentDescription = if (isLyricsExpanded) collapseDesc else expandDesc
+                                },
+                    ) {
+                        Icon(
+                            if (isLyricsExpanded) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
+                            contentDescription = null,
+                            modifier = Modifier.size(iconSize),
+                        )
+                    }
+                },
+                menuContent = { menuState ->
+                    DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(
+                                if (isLyricsExpanded) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
+                                contentDescription = null,
+                            )
+                        },
+                        text = { Text(if (isLyricsExpanded) collapseDesc else expandDesc) },
+                        onClick = {
+                            onToggleLyricsExpanded()
+                            menuState.dismiss()
+                        },
+                    )
+                },
+            )
+            customItem(
+                buttonGroupContent = {
+                    ToggleButton(
+                        checked = false,
+                        onCheckedChange = { onShowLyricsMenu() },
+                        shapes =
+                            ButtonGroupDefaults.connectedTrailingButtonShapes(
+                                checkedShape = ButtonGroupDefaults.connectedTrailingButtonShape,
+                            ),
+                        contentPadding = PaddingValues(0.dp),
+                        colors = buttonColors,
+                        interactionSource = menuInteractionSource,
+                        modifier =
+                            Modifier
+                                .size(width = buttonWidth, height = groupHeight)
+                                .semantics { contentDescription = moreOptionsDesc },
+                    ) {
+                        Icon(
+                            MetrolistIcons.Default.MoreHoriz,
+                            contentDescription = null,
+                            modifier = Modifier.size(iconSize),
+                        )
+                    }
+                },
+                menuContent = { menuState ->
+                    DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(MetrolistIcons.Default.MoreHoriz, contentDescription = null)
+                        },
+                        text = { Text(moreOptionsDesc) },
+                        onClick = {
+                            onShowLyricsMenu()
+                            menuState.dismiss()
+                        },
+                    )
+                },
+            )
         }
     }
 }

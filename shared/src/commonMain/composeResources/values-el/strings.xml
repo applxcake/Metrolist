@@ -165,6 +165,9 @@
     <string name="playlist_name">Όνομα λίστας</string>
     <string name="scrobble_login_failed">Η σύνδεση απέτυχε</string>
     <string name="equalizer">Ισοσταθμιστής</string>
+    <string name="lyrics_timing_unsynced">Μη συγχρονισμένοι στίχοι</string>
+    <string name="lyrics_timing_line_synced">Στίχοι συγχρονισμένοι ανά γραμμή</string>
+    <string name="lyrics_timing_word_synced">Στίχοι συγχρονισμένοι ανά λέξη</string>
     <string name="artist">Καλλιτέχνης</string>
     <string name="settings_storage_used">%1$s χρησιμοποιείται</string>
     <string name="liked">Αγαπημένα</string>

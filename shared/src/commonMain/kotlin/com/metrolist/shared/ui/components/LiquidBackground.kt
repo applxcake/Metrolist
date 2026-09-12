@@ -40,6 +40,7 @@ import coil3.BitmapImage
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 private data class LayerArt(
     val painter: Painter,
@@ -145,8 +146,8 @@ fun LiquidBackground(
                 val fullW = with(density) { maxWidth.toPx() }
                 val fullH = with(density) { maxHeight.toPx() }
 
-                val scaledW = Math.round(fullW * 1.3f / scaleFactor).toFloat()
-                val scaledH = Math.round(fullH * 1.3f / scaleFactor).toFloat()
+                val scaledW = (fullW * 1.3f / scaleFactor).roundToInt().toFloat()
+                val scaledH = (fullH * 1.3f / scaleFactor).roundToInt().toFloat()
                 val tinyW: Dp = with(density) { scaledW.toDp() }
                 val tinyH: Dp = with(density) { scaledH.toDp() }
 
@@ -170,7 +171,7 @@ fun LiquidBackground(
                 ) {
                     val w = size.width
                     val h = size.height
-                    val maxDim = Math.round(max(w, h) * 1.3f).toFloat()
+                    val maxDim = (max(w, h) * 1.3f).roundToInt().toFloat()
 
                     fun DrawScope.drawLiquidLayer(
                         art: LayerArt,

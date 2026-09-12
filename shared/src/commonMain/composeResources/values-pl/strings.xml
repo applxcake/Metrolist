@@ -177,6 +177,9 @@
     <string name="playlist_name">Nazwa playlisty</string>
     <string name="scrobble_login_failed">Błąd logowania</string>
     <string name="equalizer">Korektor</string>
+    <string name="lyrics_timing_unsynced">Niezsynchronizowany tekst</string>
+    <string name="lyrics_timing_line_synced">Tekst zsynchronizowany wierszami</string>
+    <string name="lyrics_timing_word_synced">Tekst zsynchronizowany słowami</string>
     <string name="artist">Wykonawca</string>
     <string name="settings_storage_used">%1$s w użyciu</string>
     <string name="liked">Polubione</string>

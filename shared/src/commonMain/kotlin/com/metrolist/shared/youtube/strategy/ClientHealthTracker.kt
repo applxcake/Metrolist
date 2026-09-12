@@ -8,6 +8,8 @@ import com.metrolist.innertubex.utils.sha1
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -46,7 +48,7 @@ class ClientHealthTracker(
             ignoreUnknownKeys = true
             encodeDefaults = true
         }
-    private val lock = Any()
+    private val lock = SynchronizedObject()
     private val state = MutableStateFlow(if (persistenceEnabled) load() else emptyMap())
 
     private fun key(
@@ -204,7 +206,7 @@ class ClientHealthTracker(
     }
 
     private companion object {
-        val persistenceLock = Any()
+        val persistenceLock = SynchronizedObject()
 
         const val MAX_SUCCESS_BONUS_COUNT = 5
         const val SUCCESS_BONUS = 2

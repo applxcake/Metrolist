@@ -156,6 +156,9 @@
     <string name="playlist_name">名稱</string>
     <string name="scrobble_login_failed">登入失敗</string>
     <string name="equalizer">等化器</string>
+    <string name="lyrics_timing_unsynced">未同步歌詞</string>
+    <string name="lyrics_timing_line_synced">逐行同步歌詞</string>
+    <string name="lyrics_timing_word_synced">逐字同步歌詞</string>
     <string name="artist">藝人</string>
     <string name="settings_storage_used">已使用 %1$s</string>
     <string name="liked">已按讚</string>

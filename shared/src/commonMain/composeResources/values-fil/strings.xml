@@ -158,6 +158,9 @@
     <string name="playlist_name">Pangalan ng playlist</string>
     <string name="scrobble_login_failed">Nabigong mag-login</string>
     <string name="equalizer">Pangbalanse</string>
+    <string name="lyrics_timing_unsynced">Lirikong walang tiyempo</string>
+    <string name="lyrics_timing_line_synced">Lirikong may tiyempo bawat linya</string>
+    <string name="lyrics_timing_word_synced">Lirikong may tiyempo bawat salita</string>
     <string name="artist">Artista</string>
     <string name="settings_storage_used">%1$s ginamit</string>
     <string name="liked">Na-like</string>
