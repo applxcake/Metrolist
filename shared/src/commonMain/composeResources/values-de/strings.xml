@@ -152,7 +152,7 @@
         <item quantity="one">%1$d ausgewählt</item>
         <item quantity="other">%1$d ausgewählt</item>
     </plurals>
-    <string name="home_footer_greeting">hi vom Metrolist-Team :3</string>
+    <string name="home_footer_greeting">Hi vom Metrolist-Team :3</string>
     <string name="made_for_you">Gemacht für dich</string>
     <string name="your_youtube_library">Deine YouTube-Music-Mediathek</string>
     <string name="new_releases">Neue Veröffentlichungen</string>
@@ -1144,4 +1144,7 @@
     <string name="title">Titel</string>
     <string name="token_login">Token-Login</string>
     <string name="top_results">Top-Ergebnisse</string>
+    <string name="total_listening"></string>
+    <string name="track">Song</string>
+    <string name="tracks">Songs</string>
 </resources>
