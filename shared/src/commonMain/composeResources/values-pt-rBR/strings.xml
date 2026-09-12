@@ -43,7 +43,7 @@
     <string name="remove_from_library">Remover da biblioteca</string>
     <string name="action_download">Baixar</string>
     <string name="remove_download">Remover dos baixados</string>
-    <string name="add_to_playlist">Adicionar à playlist</string>
+    <string name="add_to_playlist">Adicionar à lista de reprodução</string>
     <string name="view_artist">Ver artista</string>
     <string name="view_album">Ver álbum</string>
     <string name="refetch">Recarregar</string>
@@ -55,7 +55,7 @@
     <string name="sort_by_name">Nome</string>
     <string name="sort_by_year">Ano</string>
     <string name="media_id">ID da mídia</string>
-    <string name="mime_type">Tipo do MIME</string>
+    <string name="mime_type">Tipo MIME</string>
     <string name="codecs">Codificações</string>
     <string name="bitrate">Taxa de bits</string>
     <string name="sample_rate">Taxa de amostragem</string>
@@ -70,9 +70,9 @@
     <string name="song_title">Nome da música</string>
     <string name="song_artists">Artistas da música</string>
     <string name="save">Salvar</string>
-    <string name="edit_playlist">Editar playlist</string>
-    <string name="create_playlist">Criar playlist</string>
-    <string name="error_playlist_name_empty">O nome da playlist não pode estar em branco.</string>
+    <string name="edit_playlist">Editar lista de reprodução</string>
+    <string name="create_playlist">Criar lista de reprodução</string>
+    <string name="error_playlist_name_empty">O nome da lista de reprodução não pode estar em branco.</string>
     <string name="duplicates">Duplicados</string>
     <string name="add_anyway">Adicionar mesmo assim</string>
     <plurals name="n_artist">
@@ -164,8 +164,8 @@
     <string name="lyrics_text_position_right">Direita</string>
     <string name="privacy_settings_title">Privacidade</string>
     <string name="backup_restore_title">Backup e restauração</string>
-    <string name="import_playlist">Importar playlist</string>
-    <string name="playlist_name">Nome da playlist</string>
+    <string name="import_playlist">Importar lista de reprodução</string>
+    <string name="playlist_name">Nome da lista de reprodução</string>
     <string name="scrobble_login_failed">Ocorreu algum problema ao conectar-se</string>
     <string name="equalizer">Equalizador</string>
     <string name="artist">Artista</string>
@@ -175,7 +175,7 @@
     <string name="ai_deepl_formality_default">Padrão</string>
     <string name="backup_restore">Backup e restauração</string>
     <string name="downloading">Baixando</string>
-    <string name="remove_from_playlist">Remover da playlist</string>
+    <string name="remove_from_playlist">Remover da lista de reprodução</string>
     <string name="radio">Rádio</string>
     <string name="imported_playlist">Playlist importada</string>
     <string name="offline_mode">Modo offline</string>
@@ -188,7 +188,7 @@
     <string name="podcasts_for_you">Podcasts para você</string>
     <string name="recap">Recap</string>
     <plurals name="download_notification_progress">
-        <item quantity="one">Foi baixada %1$d de %2$d música, ocorreram %3$d erros</item>
+        <item quantity="one">Foi baixada %1$d de %2$d músicas, ocorreram %3$d erros</item>
         <item quantity="many">Foram baixadas %1$d de %2$d músicas, ocorreram %3$d erros</item>
         <item quantity="other">Foram baixadas %1$d de %2$d músicas, ocorreram %3$d erros</item>
     </plurals>
@@ -210,7 +210,7 @@
     <string name="view_song_info">Ver informações da música</string>
     <string name="loudness_value">%1$s dB</string>
     <string name="select_songs">Selecionar músicas</string>
-    <string name="could_not_create_playlist">Não foi possível criar a playlist: %1$s</string>
+    <string name="could_not_create_playlist">Não foi possível criar a lista de reprodução: %1$s</string>
     <string name="sleep_timer_minutes">%1$d min</string>
     <string name="sleep_timer_end_current_song">Fim da música atual</string>
     <string name="sleep_timer_fade_out">Diminuir áudio</string>
@@ -223,7 +223,7 @@
     <string name="calculating">Calculando…</string>
     <plurals name="queue_track_count_duration">
         <item quantity="one">%1$d música · %2$s</item>
-        <item quantity="many">%1$d músicas · %2$s</item>
+        <item quantity="many">%1$d de músicas · %2$s</item>
         <item quantity="other">%1$d músicas · %2$s</item>
     </plurals>
     <string name="suggested_tracks">Sugerido</string>
@@ -272,7 +272,7 @@
     <string name="song_cache_directory">Diretório de cache de música</string>
     <string name="storage_in_total">%1$s no total</string>
     <string name="downloads">Downloads</string>
-    <string name="youtube_playlists">Playlists do YouTube</string>
+    <string name="youtube_playlists">Listas de reprodução do YouTube</string>
     <string name="podcasts">Podcasts</string>
     <string name="download_location">Localização de download</string>
     <string name="animated_cover_cache">Cache de Capa Animada</string>
@@ -499,12 +499,12 @@
     <string name="blocked_artists_empty_desc">Bloquear um artista do menu do reprodutor para não os incluir na reprodução e recomendações.</string>
     <plurals name="blocked_songs_count">
         <item quantity="one">%1$d música marcada como "Não Gostei"</item>
-        <item quantity="many">%1$d músicas marcadas como "Não Gostei"</item>
+        <item quantity="many">%1$d de músicas marcadas como "Não Gostei"</item>
         <item quantity="other">%1$d músicas marcadas como "Não Gostei"</item>
     </plurals>
     <plurals name="blocked_artists_count">
         <item quantity="one">%1$d artista bloqueado</item>
-        <item quantity="many">%1$d artistas bloqueados</item>
+        <item quantity="many">%1$d de artistas bloqueados</item>
         <item quantity="other">%1$d artistas bloqueados</item>
     </plurals>
     <string name="android_auto_pinned_playlists">Listas de reprodução de condução fixadas</string>
