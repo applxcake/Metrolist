@@ -9,20 +9,40 @@ import tempfile
 
 
 def main():
+    repository = Path(__file__).resolve().parents[1]
     callers = []
-    for workflow in (Path(__file__).resolve().parents[1] / ".github/workflows").glob("*.yml"):
+    for workflow in (repository / ".github/workflows").glob("*.yml"):
         text = "\n".join(line for line in workflow.read_text().splitlines() if not line.lstrip().startswith("#"))
         for job in re.split(r"(?m)^  [\w-]+:\s*$", text):
             if "    uses: ./.github/workflows/reusable-ios-build.yml" not in job:
                 continue
             callers.append(workflow.name)
-            for secret in ("LASTFM_API_KEY", "LASTFM_SECRET"):
+            for secret in ("LASTFM_API_KEY", "LASTFM_SECRET", "LYPRIO_BASE_URL", "LYPRIO_HMAC_KEY"):
                 assert f"      {secret}: ${{{{ secrets.{secret} }}}}" in job, (workflow.name, secret)
+            if workflow.name == "tester-release.yml":
+                assert "      staging-release-tag: ${{ needs.stage.outputs.tag }}" in job
+                assert "      contents: write" in job
     assert callers, "No iOS workflow callers checked"
+
+    reusable = (repository / ".github/workflows/reusable-ios-build.yml").read_text()
+    assert 'if: inputs.staging-release-tag != \'\'' in reusable
+    assert 'gh release upload "$STAGING_RELEASE_TAG" dist/Metrolist.ipa' in reusable
+
+    tester = (repository / ".github/workflows/tester-release.yml").read_text()
+    assert tester.count("      - ios\n") == 2
+    for expected in (
+        '"release-assets/Metrolist.ipa"',
+        '"release-assets/metrolist-ios-${APP_VERSION}.ipa"',
+        "id: pixeldrain-ios",
+        '"[iOS unsigned IPA]($IOS_URL)"',
+    ):
+        assert expected in tester, expected
+
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         (root / "scripts").mkdir()
         (root / "bin").mkdir()
+        (root / "gradle.properties").write_text("appVersion=14.0.0-a16\n")
         script = root / "scripts/build_ios.sh"
         shutil.copy2(Path(__file__).with_name("build_ios.sh"), script)
         xcode = root / "bin/xcodebuild"
@@ -41,6 +61,8 @@ def main():
             args = args_file.read_text().splitlines()
             assert args[0] == command, (option, args)
             assert args[args.index("-configuration") + 1] == configuration, (option, args)
+            assert "MARKETING_VERSION=14.0.0" in args, (option, args)
+            assert "CURRENT_PROJECT_VERSION=16" in args, (option, args)
     print("iOS build configuration checks passed")
 
 

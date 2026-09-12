@@ -277,16 +277,23 @@ jobs:
       LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
       LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
 
-  # ios:
-  #   name: iOS
-  #   if: needs.prepare.outputs.should-release == 'true'
-  #   needs:
-  #     - prepare
-  #   uses: ./.github/workflows/reusable-ios-build.yml
-  #   permissions:
-  #     contents: read
-  #   secrets:
-  #     GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+  ios:
+    name: iOS
+    if: needs.prepare.outputs.should-release == 'true'
+    needs:
+      - prepare
+      - stage
+    uses: ./.github/workflows/reusable-ios-build.yml
+    permissions:
+      contents: write
+    with:
+      staging-release-tag: ${{ needs.stage.outputs.tag }}
+    secrets:
+      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+      LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
+      LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
 
   publish:
     name: Publish tester release
@@ -298,7 +305,7 @@ jobs:
       - windows
       - linux
       - macos
-      # - ios
+      - ios
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 15
     permissions:
@@ -342,6 +349,7 @@ jobs:
             "release-assets/Metrolist-Desktop-Windows.zip"
             "release-assets/metrolist-desktop-linux-x64-${APP_VERSION}.AppImage"
             "release-assets/metrolist-desktop-macos-arm64-${APP_VERSION}.dmg"
+            "release-assets/Metrolist.ipa"
           )
           for file in "${expected[@]}"; do
             test -f "$file" || { echo "Missing release artifact: $file" >&2; exit 1; }
@@ -444,6 +452,9 @@ jobs:
           mv \
             release-assets/CHANGELOG.md \
             "release-assets/metrolist-${APP_VERSION}-CHANGELOG.md"
+          mv \
+            release-assets/Metrolist.ipa \
+            "release-assets/metrolist-ios-${APP_VERSION}.ipa"
           jq -n \
             --arg version "$APP_VERSION" \
             --arg commit "$GITHUB_SHA" \
@@ -492,6 +503,14 @@ jobs:
         with:
           file-path: release-assets/metrolist-desktop-macos-arm64-${{ needs.prepare.outputs.version }}.dmg
 
+      - name: Upload iOS IPA to Pixeldrain
+        id: pixeldrain-ios
+        uses: ./.github/actions/upload-pixeldrain
+        env:
+          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
+        with:
+          file-path: release-assets/metrolist-ios-${{ needs.prepare.outputs.version }}.ipa
+
       - name: Upload changelog to Pixeldrain
         id: pixeldrain-changelog
         uses: ./.github/actions/upload-pixeldrain
@@ -529,6 +548,7 @@ jobs:
           WINDOWS_URL: ${{ steps.pixeldrain-windows.outputs.pixeldrain_url }}
           LINUX_URL: ${{ steps.pixeldrain-linux.outputs.pixeldrain_url }}
           MACOS_ARM64_URL: ${{ steps.pixeldrain-macos-arm64.outputs.pixeldrain_url }}
+          IOS_URL: ${{ steps.pixeldrain-ios.outputs.pixeldrain_url }}
           CHANGELOG_URL: ${{ steps.pixeldrain-changelog.outputs.pixeldrain_url }}
           BUILD_INFO_URL: ${{ steps.pixeldrain-build-info.outputs.pixeldrain_url }}
           CHECKSUMS_URL: ${{ steps.pixeldrain-checksums.outputs.pixeldrain_url }}
@@ -539,10 +559,11 @@ jobs:
           [[ "$DONOR_ROLE_ID" =~ ^[0-9]+$ ]] || { echo "DISCORD_DONOR_ROLE_ID is invalid" >&2; exit 1; }
 
           jq -Rs -r '.[0:3400]' ai-changelog.md > discord-changelog.txt
-          downloads="$(printf '%s\n%s\n%s\n%s' \
+          downloads="$(printf '%s\n%s\n%s\n%s\n%s' \
             "[Android]($ANDROID_URL)" \
             "[Windows x64]($WINDOWS_URL) | [Linux x64]($LINUX_URL)" \
             "[macOS Apple Silicon]($MACOS_ARM64_URL)" \
+            "[iOS unsigned IPA]($IOS_URL)" \
             "[Full changelog]($CHANGELOG_URL) | [Build info]($BUILD_INFO_URL) | [SHA-256 checksums]($CHECKSUMS_URL)")"
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           timestamp="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
@@ -591,6 +612,7 @@ jobs:
       - windows
       - linux
       - macos
+      - ios
       - publish
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 5

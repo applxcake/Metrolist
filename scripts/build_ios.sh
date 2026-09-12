@@ -62,6 +62,14 @@ if ! command -v xcodebuild &>/dev/null; then
   exit 0
 fi
 
+app_version="$(awk -F= '$1 == "appVersion" { print $2; exit }' gradle.properties)"
+if [[ ! "$app_version" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-a([0-9]+))?$ ]]; then
+  echo "Error: appVersion must use MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-aN: $app_version"
+  exit 1
+fi
+marketing_version="${BASH_REMATCH[1]}"
+build_version="${BASH_REMATCH[3]:-1}"
+
 echo "=================================================="
 echo " Building Metrolist iOS ($configuration - Mode: $mode)"
 echo "=================================================="
@@ -81,7 +89,9 @@ if [[ "$mode" == "ipa" ]]; then
     CODE_SIGNING_REQUIRED=NO \
     CODE_SIGN_IDENTITY="" \
     AD_HOC_CODE_SIGNING_ALLOWED=YES \
-    ENABLE_DEBUG_DYLIB=NO
+    ENABLE_DEBUG_DYLIB=NO \
+    MARKETING_VERSION="$marketing_version" \
+    CURRENT_PROJECT_VERSION="$build_version"
   app_bundle=$(find "$archive_path/Products/Applications" -name "*.app" -type d | head -n 1)
 
   if [[ -z "$app_bundle" || ! -d "$app_bundle" ]]; then
@@ -94,6 +104,8 @@ if [[ "$mode" == "ipa" ]]; then
   executable="$app_bundle/$executable_name"
   [[ "$(/usr/libexec/PlistBuddy -c 'Print :DTPlatformName' "$app_info")" == "iphoneos" ]]
   [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app_info")" == "$bundle_id" ]]
+  [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app_info")" == "$marketing_version" ]]
+  [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app_info")" == "$build_version" ]]
   [[ "$(/usr/libexec/PlistBuddy -c 'Print :CADisableMinimumFrameDurationOnPhone' "$app_info")" == "true" ]]
   lipo "$executable" -verify_arch arm64
   xcrun vtool -show-build "$executable" | grep -Eq 'platform[[:space:]]+IOS$'
@@ -118,7 +130,9 @@ elif [[ "$mode" == "sim" ]]; then
     -destination 'generic/platform=iOS Simulator' \
     -derivedDataPath "$derived_data_dir" \
     CODE_SIGNING_ALLOWED=NO \
-    CODE_SIGN_IDENTITY=""
+    CODE_SIGN_IDENTITY="" \
+    MARKETING_VERSION="$marketing_version" \
+    CURRENT_PROJECT_VERSION="$build_version"
 
   app_path=$(find "$derived_data_dir/Build/Products/$configuration-iphonesimulator" -name "*.app" -type d | head -n 1)
   if [[ -n "$app_path" && -d "$app_path" ]]; then
@@ -150,7 +164,9 @@ elif [[ "$mode" == "device" ]]; then
     -destination 'generic/platform=iOS' \
     -derivedDataPath "$derived_data_dir" \
     CODE_SIGNING_ALLOWED=NO \
-    CODE_SIGN_IDENTITY=""
+    CODE_SIGN_IDENTITY="" \
+    MARKETING_VERSION="$marketing_version" \
+    CURRENT_PROJECT_VERSION="$build_version"
 
   echo "Device build complete. Use --ipa for an installable package."
 fi
