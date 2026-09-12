@@ -41,7 +41,7 @@
     <string name="add_to_playlist">Agregar a la lista de reproducción</string>
     <string name="view_artist">Ver artista</string>
     <string name="view_album">Ver álbum</string>
-    <string name="refetch">Reintentar</string>
+    <string name="refetch">Actualizar</string>
     <string name="share">Compartir</string>
     <string name="delete">Borrar</string>
     <string name="remove_from_queue">Quitar de la cola</string>
@@ -223,7 +223,7 @@
         <item quantity="many">%1$d canciones · %2$s</item>
         <item quantity="other">%1$d canciones · %2$s</item>
     </plurals>
-    <string name="suggested_tracks">Sugerencias</string>
+    <string name="suggested_tracks">Sugeridos</string>
     <string name="playback_notification_channel_name">Playback</string>
     <string name="theme_mode">Modo de tema</string>
     <string name="lyrics_provided_by">Letra proporcionada por %1$s</string>
@@ -570,7 +570,7 @@
     <string name="app_font_picker_desc">Selecciona un archivo TTF u OTF. Metrolist lo copiará al almacenamiento privado de la app.</string>
     <string name="app_font_applied">Usando %1$s</string>
     <string name="app_font_invalid">No se pudo usar esa fuente. Elige un archivo TTF u OTF válido de menos de 20 MB.</string>
-    <string name="app_font_downloads">Descargas rápidas de fuentes</string>
+    <string name="app_font_downloads">Descarga rápida de fuentes</string>
     <string name="app_font_checking">Verificando fuente instalada…</string>
     <string name="app_font_reset">Restablecer fuente</string>
     <string name="app_font_reset_description">Usar la fuente del sistema y eliminar la fuente importada</string>
