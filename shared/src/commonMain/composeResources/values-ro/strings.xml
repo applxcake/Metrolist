@@ -348,7 +348,7 @@
     <string name="discord_refresh_rate_limited">Așteaptă un moment înainte de a reîmprospăta din nou</string>
     <string name="discord_refresh_error">Reîmprospătarea presence-ului a eșuat</string>
     <string name="integrations">Integrări</string>
-    <string name="discord_integration_description">Afișează-ți piesa curentă pe profilul tău de Discord</string>
+    <string name="discord_integration_description">Afișează-ți melodia curentă pe profilul tău de Discord</string>
     <string name="lastfm_integration_description">Conectează Last.fm și trimite-ți piesele redate</string>
     <string name="listenbrainz_integration_description">Conectează ListenBrainz și trimite-ți pisele redate</string>
     <string name="listen_together_integration_description">Ascultă muzică cu prietenii în timp real</string>
@@ -643,7 +643,7 @@
     <string name="scrobble_max_delay_description">Număr maxim de secunde înainte de a forța scrobblingul</string>
     <string name="lastfm_connect_account">Conectează-te la contul tău de Last.fm</string>
     <string name="lastfm_enable_description">Dă scrobble la piesele redate în contul tău Last.fm</string>
-    <string name="lastfm_now_playing_description">Afișează piesa care se redă acum pe Last.fm</string>
+    <string name="lastfm_now_playing_description">Afișează melodia redată în prezent pe Last.fm</string>
     <string name="lastfm_connect_title">Conectează Last.fm</string>
     <string name="lastfm_connect_description">Introdu-ți credențialele pentru Last.fm pentru a activa scrobblingul</string>
     <plurals name="seconds">
@@ -726,11 +726,11 @@
     <string name="lastfm_friends_description">Afișează ceea ce ascultă prietenii tăi în meniul lateral</string>
     <string name="listenbrainz_connect_token">Conectează-te cu un token de utilizator ListenBrainz</string>
     <string name="listenbrainz_enable_description">Trimite piesele redate către ListenBrainz</string>
-    <string name="listenbrainz_now_playing_description">Arată piesa care se redă acum pe ListenBrainz</string>
+    <string name="listenbrainz_now_playing_description">Afișează melodia redată în prezent pe ListenBrainz</string>
     <string name="listenbrainz_connect_title">Conectează ListenBrainz</string>
     <string name="listenbrainz_user_token">Token de utilizator</string>
     <string name="restore_error_unknown">Nu există detalii adiționale disponibile.</string>
-    <string name="restore_stage_reading_backup">citirii fișierul de backup</string>
+    <string name="restore_stage_reading_backup">se citeste fișierul de backup</string>
     <string name="restore_stage_reading_settings">citirii setărilor moștenite</string>
     <string name="restore_stage_validating_database">verificării bazei de date a backupului</string>
     <string name="restore_stage_converting_database">convertirii bazei de date moștenite</string>
@@ -811,7 +811,7 @@
     <string name="share_lyrics">Partajează versurile</string>
     <string name="adjust_audio_equalizer">Ajustează egalizatorul audio</string>
     <string name="equalizer_not_found">Aplicația pentru egalizator nu a fost găsită</string>
-    <string name="queue_current_playing">Piesa curentă, se redă</string>
+    <string name="queue_current_playing">Melodia curentă, se redă</string>
     <string name="queue_current_paused">Pisea curentă, întreruptă</string>
     <string name="lyrics_providers_loading">Se caută furnizori de versuri…</string>
     <string name="use_rounded_rect_play_button">Folosește butonul de redare dreptunghiular cu colțuri rotunjite</string>
@@ -1315,7 +1315,7 @@
     <string name="solid_black">Negru solid</string>
     <string name="remove_recent_search_item_action">Elimină din căutări recente</string>
     <string name="search_songs_artists_podcasts">Caută melodii, artiști, podcasturi</string>
-    <string name="play_original_track" tools:ignore="MissingTranslation">Redă piesa originală</string>
+    <string name="play_original_track" tools:ignore="MissingTranslation">Redă melodia originală</string>
     <string name="recognition">Recunoaștere</string>
     <string name="sort_value">Sortare: %1$s</string>
     <string name="required">Necesar</string>
@@ -1798,8 +1798,8 @@
     <string name="retry_cleanup">Reîncearcă curățarea</string>
     <string name="start_login_process">Începe procesul de autentificare</string>
     <string name="complete_sign_in">Finalizează autentificarea</string>
-    <string name="youtube_login_webview_unwritable">Autentificarea la YouTube nu a putut începe, deoarece directorul pentru datele WebView-ului nu poate fi scris.</string>
-    <string name="discord_login_webview_unwritable">Autentificarea la Discord nu a putut începe, deoarece directorul pentru datele WebView-ului nu poate fi scris.</string>
+    <string name="youtube_login_webview_unwritable">Autentificarea la YouTube nu a putut începe, deoarece dosarul pentru datele WebView-ului nu poate fi scris.</string>
+    <string name="discord_login_webview_unwritable">Autentificarea la Discord nu a putut începe, deoarece dosarul pentru datele WebView-ului nu poate fi scris.</string>
     <string name="top_playlist_title">Topul meu 100</string>
     <string name="top_playlist_subtitle">Bazate pe istoricul tău de redare</string>
     <string name="auto_playlist_uploaded_title">Încărcate</string>
@@ -1964,8 +1964,8 @@
     <string name="close_miniplayer">Închide miniplayerul</string>
     <string name="search_shortcuts">Caută scurtături…</string>
     <string name="shortcuts_music_video">Videoclip muzical</string>
-    <string name="shortcut_next_track">Piesa următoare</string>
-    <string name="shortcut_previous_track">Piesa anterioară</string>
+    <string name="shortcut_next_track">Melodia următoare</string>
+    <string name="shortcut_previous_track">Melodia anterioară</string>
     <string name="shortcut_toggle_shuffle">Comută amestecarea</string>
     <string name="shortcut_open_search">Deschide căutarea</string>
     <string name="shortcut_open_settings">Deschide setările</string>
@@ -1973,7 +1973,7 @@
     <string name="hide_queue">Ascunde coada</string>
     <string name="lyrics_menu">Meniul versurilor</string>
     <string name="media_details">Detalii media</string>
-    <string name="romanize_track">Romanizează piesa</string>
+    <string name="romanize_track">Romanizează melodia</string>
     <string name="save_podcast">Salvează podcastul</string>
     <string name="show_lyrics">Afișează versurile</string>
     <string name="show_queue">Afișează coada</string>
@@ -2047,9 +2047,9 @@
     <string name="paired_room_save_hint">Salvează această cameră dacă dorești ca celelalte dispozitive să se reconecteze la aceeași sesiune de redare partajată.</string>
     <string name="downloads_storage">Stocare Descărcări</string>
     <string name="total_storage_used">Total Stocare Utilizată</string>
-    <string name="custom_directory_audio_only">Director personalizat (Doar audio)</string>
+    <string name="custom_directory_audio_only">Dosar personalizat (Doar audio)</string>
     <string name="default_app_storage">Stocare implicită a aplicației</string>
-    <string name="select_download_directory">Selectează directorul de descărcări</string>
+    <string name="select_download_directory">Selectează dosarul de descărcări</string>
     <string name="change_folder">Schimbă directorul</string>
     <string name="limit_with_value">Limită: %1$s</string>
     <string name="current_usage_with_values">Utilizare actuală: %1$s / %2$s</string>
@@ -2208,7 +2208,7 @@
     <string name="import_source_text_file">Text / Fișier</string>
     <string name="import_error_no_tracks_to_import">Nu există melodii de importat</string>
     <string name="import_error_no_library_matches">Nu s-a putut găsi o potrivire pentru nicio piesă din bibliotecă</string>
-    <string name="startup_error_message">Metrolist nu își poate inițializa mediul nativ sau spațiul de stocare temporar.\n\nLocație: %1$s\nEroare: %2$s\n\nEliberează spațiu pe disc sau modifică directorul temporar, apoi repornește Metrolist.</string>
+    <string name="startup_error_message">Metrolist nu își poate inițializa mediul nativ sau spațiul de stocare temporar.\n\nLocație: %1$s\nEroare: %2$s\n\nEliberează spațiu pe disc sau modifică dosarul temporar, apoi repornește Metrolist.</string>
     <string name="active">Activ</string>
     <string name="video_stats_video_id_cpn">ID Video / CPN</string>
     <string name="statistics_period_summary">În %1$s ai ascultat %2$s, timp de %3$s.</string>
@@ -2245,8 +2245,8 @@
     <string name="suggest_track">Sugerează o piesă</string>
     <string name="enable_song_cache">Activează cache-ul melodiilor</string>
     <string name="wants_to_join">Vrea să se alăture</string>
-    <string name="restore_from_backup">Restabilește din copia de siguranță</string>
-    <string name="onboarding_backup_picker_title">Restabilește copia de siguranță Metrolist</string>
+    <string name="restore_from_backup">Restabilește din backup</string>
+    <string name="onboarding_backup_picker_title">Restabilește backupul Metrolist</string>
     <string name="onboarding_backup_restore_failed">Restaurare eșuată: %1$s</string>
     <string name="no_items_found">Niciun element găsit</string>
     <string name="add_custom_server">Adaugă server personalizat</string>
@@ -2353,9 +2353,9 @@
     <string name="auto_join_paired_desc">Intră automat în camera salvată la pornirea aplicației, dacă este setat un nume de utilizator.</string>
     <string name="enable_song_cache_desc">Memorează automat melodiile în cache în timpul redării</string>
     <string name="create_backup_desc">Exportă toate setările, conturile, datele de autentificare și datele bibliotecii</string>
-    <string name="restore_backup_desc">Importă o copie de siguranță Metrolist de pe Android sau desktop și repornește aplicația</string>
+    <string name="restore_backup_desc">Importă un backup Metrolist de pe Android sau desktop și repornește aplicația</string>
     <string name="import_from_spotify_desc">Alege playlisturile Spotify, verifică melodiile și copiază-le în YouTube Music</string>
-    <string name="restoring_backup">Se restabilește copia de siguranță…\nMetrolist se va reporni automat.</string>
+    <string name="restoring_backup">Se restabilește backupul…\nMetrolist se va reporni automat.</string>
     <string name="remove_from_history_confirm">Elimină %1$s din istoricul tău de ascultare.</string>
     <string name="remote_deletion_unavailable">Ștergerea de la distanță nu este disponibilă până când acest element nu a fost sincronizat de pe YouTube în timp ce ești conectat la cont.</string>
     <string name="delete_playlist_desc">Aceasta elimină %1$s din YouTube Music.</string>
@@ -2363,8 +2363,8 @@
     <string name="room_code_hint">Codurile camerelor conțin 8 caractere</string>
     <string name="join_paired_room">Intră în camera asociată</string>
     <string name="kick_user_desc">Acest utilizator va fi eliminat din cameră.</string>
-    <string name="onboarding_backup_picker_error">Nu s-a putut deschide selectorul pentru copia de siguranță: %1$s</string>
-    <string name="onboarding_backup_restart_failed">Copia de siguranță este pregătită, dar Metrolist nu s-a putut reporni: %1$s</string>
+    <string name="onboarding_backup_picker_error">Nu s-a putut deschide selectorul pentru backup: %1$s</string>
+    <string name="onboarding_backup_restart_failed">Backupul este pregătit, dar Metrolist nu s-a putut reporni: %1$s</string>
     <string name="cancel_editing_and_collapse">Anulează editarea și restrânge</string>
     <string name="done_editing_navigation">Gata cu editarea navigării</string>
     <string name="edit_navigation_items">Editează elementele de navigare</string>
