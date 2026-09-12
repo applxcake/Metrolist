@@ -537,4 +537,13 @@
     <string name="hide_non_musical_videos_desc">Mantén los videos musicales oficiales pero oculta otro contenido de video como vlogs y tráilers</string>
     <string name="enable_music_videos" tools:ignore="MissingTranslation">Videos musicales</string>
     <string name="enable_music_videos_desc" tools:ignore="MissingTranslation">Mostrar el botón de video musical y reproducir el video oficial cuando esté disponible</string>
+    <string name="recognition_no_match_try_clearer_section">No se encontró ninguna coincidencia. Prueba con un fragmento más claro.</string>
+    <string name="recognition_service_temporarily_unavailable">Los servicios de Shazam no se encuentran disponibles</string>
+    <string name="recognition_too_many_requests">Demasiadas solicitudes de reconocimiento</string>
+    <string name="recognize">Reconocer</string>
+    <string name="refresh">Actualizar</string>
+    <string name="refreshing">Actualizando</string>
+    <string name="remove">Eliminar</string>
+    <string name="remove_all">Eliminar todo</string>
+    <string name="removed_dislike">Se elimino el no me gusta</string>
 </resources>
