@@ -981,4 +981,19 @@
     <string name="now_playing">Sedang Dimainkan</string>
     <string name="close">Tutup</string>
     <string name="seek_duration">Tempoh carian</string>
+    <string name="seek_duration_description">Saat untuk dilangkau dengan kekunci anak panah</string>
+    <string name="gradient">Gradien</string>
+    <string name="shuffle_playlist_first">Kocok senarai main/album dahulu</string>
+    <string name="shuffle_playlist_first_desc">Semasa mengocok, mainkan semua lagu daripada senarai main/album asal dahulu, kemudian kandungan yang serupa</string>
+    <string name="prevent_duplicate_tracks_in_queue">Cegah trek pendua dalam baris gilir</string>
+    <string name="prevent_duplicate_tracks_in_queue_desc">Apabila menambah trek pada baris gilir, alih keluarnya dari kedudukan sebelumnya jika sudah ada</string>
+    <string name="skip_silence_desc">Maju pantas melalui bahagian lagu yang senyap</string>
+    <string name="skip_silence_instant">Langkau senyap serta-merta</string>
+    <string name="skip_silence_instant_desc">Lompat ke hadapan semasa saat senyap dan bukannya mempercepatkan main balik</string>
+    <string name="token_login_title">Daftar masuk lanjutan</string>
+    <string name="token_login_show_token">Tunjukkan token</string>
+    <string name="token_login_hide_token">Sembunyikan token</string>
+    <string name="token_login_sensitive_warning_title">Data sensitif</string>
+    <string name="token_login_sensitive_warning">Token ini boleh memberikan akses kepada akaun YouTube anda. Pastikan ia sulit. Tangkapan skrin disekat semasa token kelihatan.</string>
+    <string name="token_adv_login_description">Gunakan ini hanya jika log masuk YouTube standard tidak berfungsi. Tampalkan token InnerTube yang lengkap untuk log masuk atau gantikan token yang disimpan pada peranti ini.</string>
 </resources>
