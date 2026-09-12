@@ -20,7 +20,7 @@
     <string name="filter_library">Biblioteca</string>
     <string name="filter_downloaded">Descargado</string>
     <string name="filter_all">Todo</string>
-    <string name="filter_videos">Vídeos</string>
+    <string name="filter_videos">Videos</string>
     <string name="filter_community_playlists">Listas de reproducción de la comunidad</string>
     <string name="filter_featured_playlists">Listas de reproducción destacadas</string>
     <string name="other_versions">Otras versiones</string>
@@ -41,7 +41,7 @@
     <string name="add_to_playlist">Agregar a la lista de reproducción</string>
     <string name="view_artist">Ver artista</string>
     <string name="view_album">Ver álbum</string>
-    <string name="refetch">Recargar</string>
+    <string name="refetch">Actualizar</string>
     <string name="share">Compartir</string>
     <string name="delete">Borrar</string>
     <string name="remove_from_queue">Quitar de la cola</string>
