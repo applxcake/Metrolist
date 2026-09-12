@@ -475,4 +475,37 @@
     <string name="lyrics_hide_status_bar_fullscreen_desc">Esconder o controle de mídia enquanto o modo de tela cheia com letras está ativo.</string>
     <string name="lyrics_change_on_tap">Mudar as letras no toque</string>
     <string name="lyrics_settings_title">Letras</string>
+    <string name="lyrics_provider_better_lyrics_description">TTML sincronizado com a letra, incluindo as partes do cantor, os vocais de fundo e as transliterações, quando disponíveis.</string>
+    <string name="lyrics_provider_unison_description">Correspondência de fontes através de colaboração coletiva, com base no ID do YouTube ou em metadados que pode apresentar letras sincronizadas com as palavras sincronizadas, sincronizadas com as linhas ou apenas letras sem sincronização.</string>
+    <string name="lyrics_provider_lrclib_description">Database comunitária com sincronização das linhas ou letras sem sincronização.</string>
+    <string name="lyrics_provider_kugou_description">LRC com linhas sincronizadas com uma duração sincronizada, útil especialmente para música chinesa e asiática.</string>
+    <string name="lyrics_provider_paxsenix_description">Pesquisa na Apple Music e obtém letras sincronizadas, vocais de fundo e transliterações.</string>
+    <string name="lyrics_provider_lyrics_plus_description">Fonte com vários backends, incluindo a duração das palavras ou linhas, os papéis do cantor, vocais de fundo e transliterações.</string>
+    <string name="lyrics_change_on_tap_desc">Quando ligado, tocando na linha procura o começo daquela linha. Quando desligado, tocar não faz nada.</string>
+    <string name="lyrics_auto_scroll">Letras com deslocamento atuomático</string>
+    <string name="lyrics_auto_scroll_desc">Letras com deslocamento sincronizado automaticamente com a reprodução.</string>
+    <string name="lyrics_show_on_player">Mostrar letras no reprodutor</string>
+    <string name="lyrics_show_on_player_desc">Mostrar a linha da letra ativa abaixo da capa do álbum.</string>
+    <string name="lyrics_display">Tela</string>
+    <string name="history_duration_desc">Tempo de reprodução mínima antes de salvar para o histórico</string>
+    <string name="privacy_blocklists">Listas de bloqueio</string>
+    <string name="blocked_songs">Músicas com Dislike</string>
+    <string name="blocked_songs_desc">Músicas puladas e ocultadas das filas, recomendações e estatísticas</string>
+    <string name="blocked_artists">Artistas bloqueados</string>
+    <string name="blocked_artists_desc">Artistas bloqueados das filas, recomendações e estatísticas</string>
+    <string name="blocked_songs_empty">Sem nenhuma música marcada como "Não Gostei"</string>
+    <string name="blocked_songs_empty_desc">Marcar uma música como "Não Gostei" para o manter fora da reprodução e recomendações.</string>
+    <string name="blocked_artists_empty">Sem artistas bloqueados</string>
+    <string name="blocked_artists_empty_desc">Bloquear um artista do menu do reprodutor para não os incluir na reprodução e recomendações.</string>
+    <plurals name="blocked_songs_count">
+        <item quantity="one">%1$d música marcada como "Não Gostei"</item>
+        <item quantity="many">%1$d músicas marcadas como "Não Gostei"</item>
+        <item quantity="other">%1$d músicas marcadas como "Não Gostei"</item>
+    </plurals>
+    <plurals name="blocked_artists_count">
+        <item quantity="one">%1$d artista bloqueado</item>
+        <item quantity="many">%1$d artistas bloqueados</item>
+        <item quantity="other">%1$d artistas bloqueados</item>
+    </plurals>
+    <string name="android_auto_pinned_playlists">Listas de reprodução de condução fixadas</string>
 </resources>
