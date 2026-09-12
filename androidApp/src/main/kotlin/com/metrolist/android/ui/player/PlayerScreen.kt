@@ -655,6 +655,13 @@ fun PlayerScreen(
         val useTabletLayout = useLandscapeLayout && minOf(screenWidth, maxHeight) >= 600.dp
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val displayCutoutTopPadding = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
+        val queueSheetTopPadding =
+            maxOf(
+                statusBarTopPadding,
+                if (displayCutoutTopPadding > 0.dp) displayCutoutTopPadding + 4.dp else 0.dp,
+                if (isImmersive) 16.dp else 0.dp,
+            )
         val queuePeekHeight = if (useLandscapeLayout) 0.dp else QueuePeekHeight + 16.dp + navigationBarBottomPadding
         val queueSheetState =
             rememberBottomSheetState(
@@ -1632,7 +1639,7 @@ fun PlayerScreen(
                             Spacer(
                                 modifier =
                                     Modifier.height(
-                                        statusBarTopPadding * queueSheetState.progress.coerceIn(0f, 1f),
+                                        queueSheetTopPadding * queueSheetState.progress.coerceIn(0f, 1f),
                                     ),
                             )
                             QueueSheetDragHandle(
