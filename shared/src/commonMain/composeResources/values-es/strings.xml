@@ -165,7 +165,7 @@
     <string name="completed_downloads">Descargas completadas</string>
     <string name="download_completion_summary">%1$d descargados, %2$d con error</string>
     <plurals name="download_notification_progress">
-        <item quantity="one">Descargado %1$d de %2$d canciones, %3$d con error</item>
+        <item quantity="one">Descargado %1$d de %2$d canción, %3$d con error</item>
         <item quantity="many">Descagadas %1$d de %2$d canciones, %3$d con errores</item>
         <item quantity="other">Descagadas %1$d de %2$d canciones, %3$d con errores</item>
     </plurals>
@@ -520,7 +520,7 @@
     <string name="import_csv_playlist_description">Resuelve las pistas CSV y crea una lista de reproducción local o de YouTube Music</string>
     <string name="import_youtube_playlist">Importar lista de reproducción de YouTube</string>
     <string name="import_youtube_playlist_description">Copia una lista de reproducción pública en una lista de reproducción nueva o existente</string>
-    <string name="import_spotify_playlist_description">Inicia sesión en Spotify, elige una o más listas de reproducción, previsualiza sus pistas y emparéjalas con canciones reproducibles de YouTube Music</string>
+    <string name="import_spotify_playlist_description">Inicia sesión en Spotify, elige una o más listas de reproducción, previsualiza sus canciones y emparéjalas con canciones reproducibles de YouTube Music</string>
     <string name="spotify_sign_in">Iniciar sesión en Spotify</string>
     <string name="spotify_sign_in_again">Iniciar sesión de nuevo</string>
     <string name="spotify_choose_playlists_supporting">Selecciona las listas de reproducción que quieres importar a Metrolist.</string>
@@ -546,8 +546,8 @@
     <string name="spotify_import_cancelled">Importación de Spotify cancelada. Puedes volver a intentarlo cuando estés listo.</string>
     <plurals name="spotify_playlist_track_count">
         <item quantity="one">%1$d canción</item>
-        <item quantity="many">%1$d canciónes</item>
-        <item quantity="other">%1$d canciónes</item>
+        <item quantity="many">%1$d canciones</item>
+        <item quantity="other">%1$d canciones</item>
     </plurals>
     <plurals name="spotify_playlist_load_skipped">
         <item quantity="one">Se omitió %1$d lista de reproducción porque no se pudieron cargar sus canciones.</item>
@@ -565,8 +565,8 @@
     <string name="or_choose_existing_playlist">O elige una lista de reproducción existente</string>
     <plurals name="playlist_import_success">
         <item quantity="one">Se importó %1$d canción</item>
-        <item quantity="many">Se importó %1$d canciónes</item>
-        <item quantity="other">Se importó %1$d canciónes</item>
+        <item quantity="many">Se importaron %1$d canciones</item>
+        <item quantity="other">Se importaron %1$d canciones</item>
     </plurals>
     <string name="playlist_import_no_new_songs">No se añadieron canciones nuevas.</string>
     <string name="playlist_import_no_matches">No se encontraron coincidencias reproducibles en YouTube Music.</string>
@@ -590,12 +590,12 @@
     <string name="scrobble_delay">Retraso de scrobbling</string>
     <string name="scrobble_delay_description">Porcentaje de la duración de la canción a esperar antes de hacer scrobble.</string>
     <string name="scrobble_min_duration">Duración mínima de la canción</string>
-    <string name="scrobble_min_duration_description">Duración mínima en segundos de la pista para registrarla</string>
+    <string name="scrobble_min_duration_description">Duración mínima en segundos de la canción para registrarla</string>
     <string name="scrobble_max_delay">Retraso máximo</string>
     <string name="scrobble_max_delay_description">Máximo de segundos antes de un scrobble forzado</string>
     <string name="lastfm_connect_account">Conecta tu cuenta de Last.fm</string>
-    <string name="lastfm_enable_description">Registra las pistas reproducidas en tu cuenta de Last.fm</string>
-    <string name="lastfm_now_playing_description">Mostrar la pista que se está reproduciendo en Last.fm</string>
+    <string name="lastfm_enable_description">Registra las canciones reproducidas en tu cuenta de Last.fm</string>
+    <string name="lastfm_now_playing_description">Mostrar la canción se está reproduciendo en Last.fm</string>
     <string name="lastfm_connect_title">Conectar Last.fm</string>
     <string name="lastfm_connect_description">Introduce tus credenciales de Last.fm para activar el scrobbling</string>
     <string name="lastfm_home_title">Tus scrobblings de Last.fm</string>
@@ -608,7 +608,7 @@
     <string name="lastfm_friends_title">Actividad de amigos</string>
     <string name="lastfm_friends_description">Muestra lo que tus amigos están escuchando en el menú lateral</string>
     <string name="listenbrainz_connect_token">Conéctese con un usuario de ListenBrainz token</string>
-    <string name="listenbrainz_enable_description">Enviar pistas reproducidas a ListenBrainz</string>
+    <string name="listenbrainz_enable_description">Enviar canciones reproducidas a ListenBrainz</string>
     <string name="listenbrainz_now_playing_description">Mostrar la cancion que se está reproduciendo actualmente en ListenBrainz</string>
     <string name="listenbrainz_connect_title">Conectar ListenBrainz</string>
     <string name="listenbrainz_user_token">Token de usuario</string>
@@ -637,7 +637,7 @@
     <string name="hide_podcasts">Ocultar podcasts</string>
     <string name="hide_podcasts_desc">Ocultar podcasts y episodios de la navegación, búsqueda y reproducción</string>
     <string name="hide_short_songs">Ocultar canciones cortas</string>
-    <string name="hide_short_songs_desc">Oculta las vistas previas, el audio de Shorts y otras pistas por debajo de un umbral de duración.</string>
+    <string name="hide_short_songs_desc">Oculta las vistas previas, el audio de Shorts y otras canciones por debajo de un umbral de duración.</string>
     <string name="minimum_song_duration">Duración mínima de la canción</string>
     <string name="minimum_song_duration_desc">Ocultar canciones más cortas que %1$d segundos</string>
     <string name="block_ai_slop_artists">Bloquear artistas que usan IA conocidos</string>
@@ -685,8 +685,8 @@
     <string name="share_lyrics">Compartir letras</string>
     <string name="adjust_audio_equalizer">Ajustar el ecualizador de audio</string>
     <string name="equalizer_not_found">Aplicación de ecualizador no encontrada</string>
-    <string name="queue_current_playing">Pista actual, reproduciendo</string>
-    <string name="queue_current_paused">Pista actual, en pausa</string>
+    <string name="queue_current_playing">Canción actual, reproduciendose</string>
+    <string name="queue_current_paused">Canción actual, en pausa</string>
     <string name="lyrics_providers_loading">Buscando proveedores de letras…</string>
     <string name="use_rounded_rect_play_button">Usar botón de reproducción rectangular redondeado</string>
     <string name="artwork">Ilustración</string>
@@ -1110,7 +1110,7 @@
     <string name="song_already_in_named_playlist">%1$s ya está en %2$s.</string>
     <string name="song_details">Detalles de la canción</string>
     <string name="play_music_video" tools:ignore="MissingTranslation">Reproducir video musical</string>
-    <string name="play_original_track" tools:ignore="MissingTranslation">Reproducir pista original</string>
+    <string name="play_original_track" tools:ignore="MissingTranslation">Reproducir canción original</string>
     <string name="music_video_looking_up" tools:ignore="MissingTranslation">Buscando video musical…</string>
     <string name="song_liked">Te gustó esta canción</string>
     <string name="song_missing_youtube_playlist_identifier">A esta canción le falta su identificador de lista de reproducción de YouTube</string>
@@ -1130,4 +1130,47 @@
     <string name="statistics_duration_minutes">%1$dm</string>
     <string name="statistics_hour_track_count">%1$s · %2$s</string>
     <string name="statistics_lifetime">Total</string>
+    <string name="statistics_listening_habits">Hábitos de escucha</string>
+    <string name="statistics_overview">Resumen</string>
+    <string name="statistics_period_summary">En %1$s escuchaste %2$s, %3$s.</string>
+    <string name="statistics_play_count_duration">%1$s · %2$s</string>
+    <string name="statistics_refresh">Actualizar estadísticas</string>
+    <string name="statistics_time">Tiempo</string>
+    <string name="statistics_top_albums">Álbumes destacados</string>
+    <string name="statistics_top_artists">Artistas destacados</string>
+    <string name="statistics_top_tracks">Canciones destacadas</string>
+    <string name="track">Canción</string>
+    <string name="tracks">Canciones</string>
+    <string name="unknown_track">Canción desconocida</string>
+    <string name="lastfm_friend_not_found">No se pudo encontrar esta canción en YouTube Music</string>
+    <string name="scrobbling_desc">Explorar canciones automáticamente</string>
+    <string name="min_track_duration">Duración mínima de canción: %1$ds</string>
+    <string name="listenbrainz_scrobbling_desc">Enviar canciones reproducidas a ListenBrainz</string>
+    <string name="auto_approve_suggestions_desc">Añadir automáticamente canciones sugeridas a la cola</string>
+    <string name="suggest_track">Sugerir una canción</string>
+    <string name="track_title">Título de la Canción</string>
+    <string name="no_track_playing">No se está reproduciendo</string>
+    <string name="no_lyrics_for_this_track">No hay letra para esta canción</string>
+    <string name="shortcut_next_track">Siguiente canción</string>
+    <string name="shortcut_previous_track">Canción anterior</string>
+    <string name="manual_translate_this_track">Manual: traducir esta canción</string>
+    <string name="romanize_track">Romanizar canción</string>
+    <string name="top_tracks">Top canciones</string>
+    <string name="tray_next_track">Siguiente canción</string>
+    <string name="tray_previous_track">Canción anterior</string>
+    <string name="playback_error_explicit_signed_in">Esta canción explícita no se puede reproducir con la sesión actual de YouTube.</string>
+    <string name="playback_error_explicit_sign_in">Inicia sesión en YouTube Music para reproducir esta canción explícita.</string>
+    <string name="playback_error_track_unavailable">Esta canción no está disponible.</string>
+    <string name="playback_error_age_restricted">Esta canción tiene restricción de edad.</string>
+    <string name="playback_error_track_not_found">No se pudo encontrar la canción solicitada.</string>
+    <string name="import_status_fetching_tracks">Cargando canciones: %1$d / %2$s…</string>
+    <string name="import_status_matching_tracks">Buscando canción %1$d de %2$d: %3$s…</string>
+    <string name="import_status_matching_tracks_short">Buscando %1$d de %2$d…</string>
+    <string name="import_status_saving_tracks">Guardando en biblioteca: %1$d / %2$d…</string>
+    <string name="import_error_details_summary">%1$d canciones no se pudieron cargar o emparejar:</string>
+    <string name="import_review_tracks_title">Revisar canciones (%1$d)</string>
+    <string name="import_tracks_found">%1$d canciones encontradas</string>
+    <string name="import_error_no_tracks_recognized">No se pudieron reconocer canciones del texto o enlace proporcionado</string>
+    <string name="import_error_no_tracks_to_import">No hay canciones para importar</string>
+    <string name="import_error_no_library_matches">No se pudo encontrar ninguna coincidencia en la biblioteca de música</string>
 </resources>
