@@ -372,8 +372,8 @@
     <string name="backup_create_failed">Konnte Sicherung nicht erstellen</string>
     <string name="integrations">Integrationen</string>
     <string name="back">Zurück</string>
-    <string name="queue_youtube_history_when_offline">Speichern des Wiedergabeverlaufs wenn Offline</string>
-    <string name="queue_youtube_history_when_offline_desc">Wenn aktiviert, werden Songs, die mit dem Wiedergabeverlauf synchronisiert werden können, erneut synchronisiert, sobald du wieder online bist. Pausierter Verlauf und die Verlaufsdauer gelten weiterhin.</string>
+    <string name="queue_youtube_history_when_offline">Speichern des Hörverlaufs wenn Offline</string>
+    <string name="queue_youtube_history_when_offline_desc">Wenn aktiviert, werden Songs, die mit dem Hörverlauf synchronisiert werden können, erneut synchronisiert, sobald du wieder online bist. Pausierter Verlauf und die Verlaufsdauer gelten weiterhin.</string>
     <string name="listen_together_integration_description">Höre Musik zusammen mit Freunden in Echtzeit</string>
     <string name="discord_refresh_rate_limited">Bitte warte einen Moment, bevor du erneut aktualisierst</string>
     <string name="song_artwork_colors_description">Überschreibe die App-Farben mit den Farben des derzeitigen Song-Covers, wenn verfügbar</string>
@@ -869,10 +869,10 @@
     <string name="hidden_item_type_other">Andere</string>
     <string name="history_also_delete_from_youtube">Auch von YouTube löschen</string>
     <string name="history_delete_from_youtube">Auch von YouTube löschen</string>
-    <string name="history_delete_item_title">Eintrag aus dem Wiedergabeverlauf löschen?</string>
+    <string name="history_delete_item_title">Eintrag aus dem Hörverlauf löschen?</string>
     <string name="history_delete_locally">Lokal löschen</string>
-    <string name="history_deleting_message">Bitte warte, während der Eintrag aus dem Wiedergabeverlauf gelöscht wird.</string>
-    <string name="history_deleting_title">Eintrag wird aus Wiedergabeverlauf gelöscht</string>
+    <string name="history_deleting_message">Bitte warte, während der Eintrag aus dem Hörverlauf gelöscht wird.</string>
+    <string name="history_deleting_title">Eintrag wird aus Hörverlauf gelöscht</string>
     <string name="history_edit_metadata_title">Scrobble-Metadaten bearbeiten</string>
     <string name="history_empty">Noch keinen Wiedergabeverlauf</string>
     <string name="history_just_now">jetzt</string>
@@ -884,7 +884,9 @@
     <string name="history_sort_listening_time">Wiedergabezeit</string>
     <string name="home_load_item_failed">Konnte %1$s nicht laden</string>
     <string name="home_similar_to_artist">Ähnlich zu %1$s</string>
-    <string name="home_trending_title">Pop-Hit des Momentes</string>
+    <string name="home_trending_title">Pop-Tube des Momentes</string>
     <string name="hours_and_minutes">%1$s %2$s</string>
     <string name="increase">Erhöhen</string>
+    <string name="itag">Itag</string>
+    <string name="keep_microphone_close">Halte das Mikrofon nah an die Musik.</string>
 </resources>
