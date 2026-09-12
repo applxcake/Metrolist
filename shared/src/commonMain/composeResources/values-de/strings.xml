@@ -1121,4 +1121,27 @@
     <string name="statistics_lifetime">Lebenszeit</string>
     <string name="statistics_listening_habits">Hörgewohnheiten</string>
     <string name="statistics_overview">Übersicht</string>
+    <string name="statistics_period_summary">In %1$s hast du %2$s (%3$s) gehört.</string>
+    <string name="statistics_play_count_duration">%1$s · %2$s</string>
+    <string name="statistics_refresh">Statistiken aktualisieren</string>
+    <string name="statistics_time">Zeit</string>
+    <string name="statistics_top_albums">Top-Alben</string>
+    <string name="statistics_top_artists">Top-Künstler</string>
+    <string name="statistics_top_tracks">Top-Songs</string>
+    <string name="statistics_view_all">Zeige alle %1$s</string>
+    <string name="stored_clear_cache_title">Alle gecachten Songs löschen?</string>
+    <string name="stored_clear_collection">Kollektion leeren</string>
+    <string name="stored_remove_all_downloads_title">Alle Downloads entfernen?</string>
+    <string name="stored_remove_all_message">Dies entfernt die gespeicherten Audiodateien von diesem Gerät.</string>
+    <string name="stored_remove_selected_message">Die ausgewählten Audiodateien werden gelöscht.</string>
+    <string name="stored_search_songs">Suche gespeicherte Songs</string>
+    <string name="stored_sort_last_used">Zuletzt verwendet</string>
+    <string name="subscribers">Abonnenten</string>
+    <string name="subscribe_failed">Konnte nicht abonnieren</string>
+    <string name="suggest">Vorschlagen</string>
+    <string name="suggested_to_host">Dem Host vorgeschlagen</string>
+    <string name="suggestions">Vorschläge</string>
+    <string name="title">Titel</string>
+    <string name="token_login">Token-Login</string>
+    <string name="top_results">Top-Ergebnisse</string>
 </resources>
