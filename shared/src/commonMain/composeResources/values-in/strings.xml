@@ -13,7 +13,7 @@
     <string name="account">Akun</string>
     <string name="quick_picks">Pilihan cepat</string>
     <string name="forgotten_favorites">Favorit yang terlupakan</string>
-    <string name="keep_listening">Lanjut dengarkan</string>
+    <string name="keep_listening">Dengarkan lagi</string>
     <string name="similar_to">Serupa dengan</string>
     <string name="today">Hari ini</string>
     <string name="yesterday">Kemarin</string>
@@ -207,7 +207,7 @@
     <string name="back">Kembali</string>
     <string name="appearance_app_icon">Ikon aplikasi</string>
     <string name="theme_palette_style">Gaya palet</string>
-    <string name="theme_palette_rainbow">Pelangi</string>
+    <string name="theme_palette_rainbow">Pelangi (Rainbow)</string>
     <string name="theme_palette_monochrome">Monokrom</string>
     <string name="theme_palette_neutral">Netral</string>
     <string name="app_icon_static">Statis</string>
@@ -404,4 +404,322 @@
     <string name="credits_windows_developer">Pengembang Windows</string>
     <string name="credits_android_designer">Desainer Android</string>
     <string name="credits_wearos_designer">Desainer WearOS</string>
+    <string name="open_github_profile">Buka profil GitHub</string>
+    <string name="credits_collaborator">Kolaborator</string>
+    <string name="credits_view_repo">Lihat Repositori</string>
+    <string name="credits_license_desc">MetroList dilisensikan di bawah lisensi GPL-3.0.</string>
+    <string name="wanna_play_favorite_song">Ingin memutar lagu favorit?</string>
+    <string name="yeah">Ya!</string>
+    <string name="credits_collaborators_section">Kontributor</string>
+    <string name="community_and_info">Komunitas &amp; Info</string>
+    <string name="buy_mo_a_coffee">Traktir Mo kopi</string>
+    <string name="authors_contributions">%1$d kontribusi</string>
+    <string name="history_remove_item_message">Hapus %1$s dari riwayat pemutaran Anda.</string>
+    <string name="history_sort_listening_time">Waktu mendengarkan</string>
+    <string name="home_load_item_failed">Tidak dapat memuat %1$s</string>
+    <string name="home_similar_to_artist">Mirip dengan %1$s</string>
+    <string name="keep_microphone_close">Dekatkan mikrofon ke sumber musik.</string>
+    <string name="language_arabic"></string>
+    <string name="invalid_room_code">Kode ruang tidak valid</string>
+    <string name="leave_room">Keluar dari ruang</string>
+    <string name="connect">Hubungkan</string>
+    <string name="song">Lagu</string>
+    <string name="video">Video</string>
+    <string name="video_id">ID Video</string>
+    <string name="view_all">Lihat semua</string>
+    <string name="you">Anda</string>
+    <string name="library_filter_owned">Dimiliki</string>
+    <string name="library_sort_updated">Diperbarui</string>
+    <string name="library_empty">Koleksi Anda kosong</string>
+    <string name="new_playlist">Playlist baru</string>
+    <string name="new_label">Baru</string>
+    <string name="sort_options">Opsi sortir</string>
+    <string name="list_view">Daftar</string>
+    <string name="playlist_reorder">Urutkan ulang</string>
+    <string name="statistics_no_data">Tidak ada data</string>
+    <string name="statistics_weekday_monday_short">Sen</string>
+    <string name="statistics_weekday_wednesday_short">Rab</string>
+    <string name="statistics_weekday_friday_short">Jum</string>
+    <string name="statistics_hour_eleven_pm">11:00</string>
+    <string name="repeat">Ulang</string>
+    <plurals name="added_songs_to_playlist">
+        <item quantity="other">Menambahkan %1$d lagu ke %2$s</item>
+    </plurals>
+    <plurals name="history_days_ago">
+        <item quantity="other">%1$d hari yang lalu</item>
+    </plurals>
+    <plurals name="history_delete_items_title">
+        <item quantity="other">Hapus %1$d item riwayat?</item>
+    </plurals>
+    <plurals name="history_hours_ago">
+        <item quantity="other">%1$d jam yang lalu</item>
+    </plurals>
+    <plurals name="history_minutes_ago">
+        <item quantity="other">%1$d menit yang lalu</item>
+    </plurals>
+    <plurals name="hours">
+        <item quantity="other">%1$d jam</item>
+    </plurals>
+    <plurals name="listening_times">
+        <item quantity="other">%1$s kali</item>
+    </plurals>
+    <plurals name="listen_together_add_tracks_to_queue">
+        <item quantity="other">Tambahkan %1$d lagu ke antrean ruang atau ganti antrean saat ini.</item>
+    </plurals>
+    <plurals name="minutes">
+        <item quantity="other">%1$d menit</item>
+    </plurals>
+    <plurals name="minutes_short">
+        <item quantity="other">%1$d mnt</item>
+    </plurals>
+    <plurals name="n_track">
+        <item quantity="other">%1$d lagu</item>
+    </plurals>
+    <plurals name="removed_downloads">
+        <item quantity="other">%1$d unduhan dihapus</item>
+    </plurals>
+    <plurals name="removed_songs_from_playlist">
+        <item quantity="other">%1$d lagu dihapus dari playlist</item>
+    </plurals>
+    <plurals name="removed_from_queue">
+        <item quantity="other">%1$d lagu dihapus dari antrean</item>
+    </plurals>
+    <plurals name="seconds_short">
+        <item quantity="other">%1$d dtk</item>
+    </plurals>
+    <plurals name="song_count">
+        <item quantity="other">%1$d lagu</item>
+    </plurals>
+    <plurals name="statistics_tracks">
+        <item quantity="other">%1$d lagu</item>
+    </plurals>
+    <plurals name="stored_remove_selected_title">
+        <item quantity="other">Hapus %1$d lagu dari perangkat ini?</item>
+    </plurals>
+    <string name="fonts">Font</string>
+    <string name="my_top">Teratas Saya</string>
+    <string name="cancel">Batal</string>
+    <string name="show_more">Tampilkan lebih banyak</string>
+    <string name="show_less">Tampilkan lebih sedikit</string>
+    <string name="genres">Genre</string>
+    <string name="could_not_load_info">Tidak dapat memuat informasi artis</string>
+    <string name="no_bio_title">Bio tidak tersedia</string>
+    <string name="no_bio_hint">Artis ini belum memiliki bio, tetapi Anda dapat membantu mengedit profil Last.fm-nya.</string>
+    <string name="lastfm_link_text">Profil Last.fm</string>
+    <string name="link_copied">Tautan disalin ke papan klip</string>
+    <string name="now_playing">Sedang Diputar</string>
+    <string name="close">Tutup</string>
+    <plurals name="n_time">
+        <item quantity="other">%1$d kali</item>
+    </plurals>
+    <string name="gradient">Gradasi</string>
+    <string name="shuffle_playlist_first">Acak playlist/album terlebih dahulu</string>
+    <string name="shuffle_playlist_first_desc">Saat mengacak, putar semua lagu dari playlist/album asli terlebih dahulu, lalu konten serupa</string>
+    <string name="prevent_duplicate_tracks_in_queue">Cegah lagu duplikat dalam antrean</string>
+    <string name="prevent_duplicate_tracks_in_queue_desc">Ketika menambahkan lagu ke antrean, hapus lagu tersebut dari posisi sebelumnya jika sudah ada</string>
+    <string name="more_options_for">Opsi lainnya untuk %1$s</string>
+    <string name="press_x_or_esc_to_dismiss">Tekan %1$s ` atau Esc untuk menolak</string>
+    <string name="search_shortcuts">Cari pintasan…</string>
+    <string name="no_downloaded_episodes">Tidak ada episode yang diunduh</string>
+    <string name="filter_episodes">Episode</string>
+    <string name="filter_channels">Saluran</string>
+    <string name="settings_content_artist_display">Tampilan halaman artis</string>
+    <string name="settings_backup_restore_description">Cadangkan &amp; Pulihkan, impor playlist</string>
+    <string name="see_all">Lihat semua</string>
+    <string name="search_placeholder">Cari musik…</string>
+    <string name="search_clear_all">Hapus semua</string>
+    <string name="stats_title">Statistik</string>
+    <string name="action_import">Impor</string>
+    <string name="account_user_icon">Pengguna</string>
+    <string name="account_not_signed_in">Belum masuk</string>
+    <string name="account_logout_confirm">Apakah Anda yakin untuk keluar?</string>
+    <string name="account_sign_in">Masuk</string>
+    <string name="account_cleaning_up">Membersihkan…</string>
+    <string name="account_login_with_token">Masuk dengan token</string>
+    <string name="account_login_with_token_hint">Tekan untuk melihat atau mengedit token</string>
+    <string name="account_downloading_update">Mengunduh v%1$s</string>
+    <string name="account_update_available">v%1$s tersedia</string>
+    <string name="cd_account_menu">Menu akun</string>
+    <string name="spotify_login_title">Masuk - Spotify</string>
+    <string name="spotify_login_unavailable">Login Spotify tidak tersedia</string>
+    <string name="spotify_session_read_failed">Tidak dapat membaca sesi Spotify.</string>
+    <string name="spotify_session_sign_in">Masuk ke Spotify untuk melanjutkan</string>
+    <string name="spotify_login_sign_in">Masuk ke Spotify</string>
+    <string name="spotify_import_picker_title">Pilih playlist Spotify</string>
+    <string name="spotify_import_picker_description">Pilih satu playlist untuk menambahkannya ke tujuan yang sudah ada, atau pilih beberapa playlist untuk membuatnya secara terpisah.</string>
+    <string name="spotify_import_selected_count">%1$d dipilih</string>
+    <string name="spotify_import_playlist_label">Playlist Spotify</string>
+    <string name="spotify_import_song_count">%1$d lagu</string>
+    <string name="spotify_import_song_count_plural">%1$d lagu</string>
+    <string name="spotify_import_review">Tinjau (%1$d)</string>
+    <string name="spotify_import_review_title">Tinjau playlist Spotify</string>
+    <string name="spotify_import_playlist_count">%1$d playlist / %2$d lagu</string>
+    <string name="spotify_import_playlist_count_plural">%1$d playlist / %2$d lagu</string>
+    <string name="spotify_import_limit_warning">Impor Spotify dibatasi hingga 5,000 item pertama dalam setiap playlist.</string>
+    <string name="spotify_import_choose_destination">Pilih tujuan</string>
+    <string name="spotify_import_import_playlists">Impor playlist</string>
+    <string name="spotify_import_destination_description">Buat playlist YouTube Music yang tersinkronisasi atau tambahkan lagu-lagu ini ke playlist yang dapat Anda edit.</string>
+    <string name="spotify_import_create_new_playlist">Buat playlist YouTube Music baru</string>
+    <string name="spotify_import_existing_playlists">Daftar putar yang ada</string>
+    <string name="spotify_import_playlist_progress">Playlist %1$d dari %2$d</string>
+    <string name="spotify_import_songs_progress">%1$d dari %2$d lagu</string>
+    <string name="spotify_import_loading_library">Memuat koleksi Spotify Anda</string>
+    <string name="spotify_import_loading_playlists">Memuat playlist Spotify</string>
+    <string name="spotify_import_importing_songs">Mengimpor lagu</string>
+    <string name="spotify_import_error_no_playlists">Tidak ada playlist Spotify yang ditemukan.</string>
+    <string name="spotify_import_error_load_playlists">Tidak dapat memuat playlist Spotify yang dipilih.</string>
+    <string name="spotify_import_error_no_matched_songs">Tidak ada lagu dari playlist ini yang cocok.</string>
+    <string name="spotify_import_error_import_failed">Gagal mengimpor playlist Spotify.</string>
+    <string name="spotify_import_skipped_playlists">Melewati %1$d playlist Spotify yang tidak memiliki lagu untuk diimpor.</string>
+    <string name="spotify_import_imported_partial">Mengimpor %1$d dari %2$d playlist dengan %3$d lagu. %4$d gagal.</string>
+    <string name="spotify_import_imported_none">Tidak dapat mengimpor apapun dari playlist Spotify yang dipilih.</string>
+    <string name="spotify_import_canceled">Impor Spotify dibatalkan setelah %1$d dari %2$d playlist.</string>
+    <string name="spotify_import_all_already_in_destination">Semua lagu yang cocok telah ada di playlist tujuan.</string>
+    <string name="settings_localization">Lokalisasi</string>
+    <string name="settings_content_language">Bahasa konten default</string>
+    <string name="settings_content_country">Negara konten default</string>
+    <string name="settings_layouts">Tata letak</string>
+    <string name="settings_app_layout">Tata letak aplikasi</string>
+    <string name="import_tidal_picker_title">Pilih dari koleksi Tidal</string>
+    <string name="import_tidal_picker_description">Pilih playlist yang ingin Anda impor</string>
+    <string name="import_tidal_selected_count">%1$d dipilih</string>
+    <string name="fans_also_like">Penggemar juga menyukai</string>
+    <string name="favorites">Favorit</string>
+    <string name="genre">Genre</string>
+    <string name="hidden_item_fallback">%1$s - %2$s</string>
+    <string name="history_deleting_message">Harap tunggu sementara entri riwayat dihapus.</string>
+    <string name="history_deleting_title">Menghapus riwayat item</string>
+    <string name="up_next">Berikutnya</string>
+    <string name="calculating">Menghitung…</string>
+    <string name="playback_notification_channel_name">Pemutaran</string>
+    <string name="theme_mode">Mode Tema</string>
+    <string name="lyrics_provided_by">Lirik disediakan oleh %1$s</string>
+    <string name="lyrics_auto_scroll_btn">Gulir otomatis</string>
+    <string name="youtube_session_expired_title">Anda mungkin telah keluar</string>
+    <string name="youtube_session_expired_message">Masuk kembali untuk memulihkan fitur akun YouTube. Anda dapat terus menggunakan konten yang telah diunduh dan disimpan dalam cache secara offline.</string>
+    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolusi default untuk musik video</string>
+    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Pintar</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Otomatis (Direkomendasikan)</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_cache" tools:ignore="MissingTranslation">Cache video musik</string>
+    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Hapus cache musik video</string>
+    <string name="song_cache_location">Lokasi cache lagu</string>
+    <string name="enable_animated_covers">Aktifkan sampul animasi</string>
+    <string name="enable_animated_covers_desc">Tampilkan sampul album animasi dari Apple Music jika tersedia. Menggunakan lebih banyak penyimpanan dan data seluler.</string>
+    <string name="storage_in_total">Total %1$s</string>
+    <string name="song_cache_directory">Direktori cache lagu</string>
+    <string name="queue_youtube_history_when_offline">Antrekan riwayat YouTube saat offline</string>
+    <string name="settings_clear_search_history_description">Hapus kueri pencarian yang tersimpan dari perangkat ini dan YouTube.</string>
+    <string name="settings_clear_search_history_confirm_message">Tindakan ini menghapus semua kueri pencarian yang tersimpan. Tindakan ini tidak dapat dibatalkan.</string>
+    <string name="settings_show_secret">Tampilkan rahasia</string>
+    <string name="settings_hide_secret">Sembunyikan rahasia</string>
+    <string name="hidden_playlists">Item koleksi tersembunyi</string>
+    <string name="hidden_playlists_desc">Pulihkan item yang Anda sembunyikan di Koleksi</string>
+    <string name="hidden_playlists_count">Disembunyikan: %1$d</string>
+    <string name="hidden_playlists_empty">Tidak ada item koleksi yang disembunyikan</string>
+    <string name="hidden_playlists_empty_desc">Item yang Anda sembunyikan dari layar Koleksi akan muncul di sini.</string>
+    <string name="hide_from_library">Sembunyikan dari Koleksi</string>
+    <string name="hide_explicit_desc">Sembunyikan lagu eksplisit dari penjelajahan, pencarian, dan pemutaran.</string>
+    <string name="explicit_only">Tampilkan lagu eksplisit saja</string>
+    <string name="explicit_only_desc">Sembunyikan lagu yang tidak ditandai sebagai eksplisit.</string>
+    <string name="sponsor_developer">Sponsor pengembang</string>
+    <string name="discord_status_not_initialized">Tidak terinisialisasi</string>
+    <string name="settings_playback">Pemutaran</string>
+    <string name="settings_player_audio_description">Audio, transisi, antrean</string>
+    <string name="settings_storage_description">Pengelolaan penyimpanan dan cache</string>
+    <string name="settings_privacy_description">Riwayat, batasan tangkapan layar</string>
+    <string name="settings_search_no_results">Tidak ada pengaturan yang ditemukan</string>
+    <string name="appearance_style">Gaya</string>
+    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="material_you_description">Gunakan skema warna Material yang dihasilkan</string>
+    <string name="song_artwork_colors">Warna dari sampul lagu</string>
+    <string name="song_artwork_colors_description">Timpa warna aplikasi dengan sampul lagu saat ini jika tersedia</string>
+    <string name="app_font_applied">Menggunakan %1$s</string>
+    <string name="app_font_reset">Atur ulang font</string>
+    <string name="app_font_reset_description">Gunakan font sistem dan hapus font yang diimpor</string>
+    <string name="app_font_active">Aktif</string>
+    <string name="app_font_installed">Terinstal · Ketuk untuk menggunakan</string>
+    <string name="app_font_import_custom">Impor file TTF atau OTF</string>
+    <string name="appearance_player_style_description">Pemutar, sampul, latar belakang, slider, warna tombol</string>
+    <string name="player_artwork_description">Sampul beresolusi tinggi dan animasi</string>
+    <string name="miniplayer_style_description">Tipe dan latar belakang</string>
+    <string name="layout">Tata letak</string>
+    <string name="immersive_player">Pemutaran imersif</string>
+    <string name="song_gestures">Gestur lagu</string>
+    <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">Putar video di pemutar mini</string>
+    <string name="appearance_play_videos_in_mini_player_desc" tools:ignore="MissingTranslation">Tampilkan video musik ketika pemutar mini diciutkan</string>
+    <string name="import_action_start">Mulai impor</string>
+    <string name="import_action_choose_file">Pilih file</string>
+    <string name="import_cancel">Batalkan impor</string>
+    <string name="import_view_errors">Lihat error</string>
+    <string name="import_tracks_found">%1$d lagu ditemukan</string>
+    <string name="import_destination_favorites">Favorit</string>
+    <string name="import_error_empty_input">Input tidak boleh kosong</string>
+    <string name="import_error_invalid_youtube_url">URL playlist YouTube tidak valid</string>
+    <string name="import_source_text_file">Teks / File</string>
+    <string name="import_error_no_tracks_to_import">Tidak ada lagu untuk diimpor</string>
+    <string name="import_error_generic">Impor gagal</string>
+    <string name="startup_error_message">Metrolist tidak dapat menginisialisasi runtime native atau penyimpanan sementaranya.\n\nLokasi: %1$s\nKesalahan: %2$s\n\nKosongkan ruang penyimpanan atau atur penyimpanan sementara, lalu mulai ulang Metrolist.</string>
+    <string name="subtitles">Subtitles</string>
+    <string name="open_miniplayer">Buka pemutar mini</string>
+    <string name="active">Aktif</string>
+    <string name="video_stats_video_id_cpn">ID Video / CPN</string>
+    <string name="video_stats_resolution">Resolusi</string>
+    <string name="video_stats_current_fps">FPS saat ini</string>
+    <string name="video_stats_render_latency">Latensi Rendering</string>
+    <string name="user">Pengguna</string>
+    <string name="artist_type">Artis</string>
+    <string name="playlist_type">Playlist</string>
+    <string name="video_type">Video</string>
+    <string name="album_type">Album</string>
+    <string name="music_video_type">Video Musik</string>
+    <string name="ms_unit">ms</string>
+    <string name="import_youtube_playlist">Impor YouTube playlist</string>
+    <string name="import_youtube_playlist_description">Salin playlist publik ke dalam playlist baru atau yang sudah ada</string>
+    <string name="import_spotify_playlist_description">Masuk ke Spotify, pilih satu atau beberapa playlist, pratinjau lagunya, dan cocokkan dengan lagu YouTube Music yang dapat diputar</string>
+    <string name="spotify_choose_playlists_supporting">Pilih playlist yang ingin Anda masukkan ke Metrolist.</string>
+    <plurals name="spotify_selected_playlist_count">
+        <item quantity="other">%1$d playlist dipilih</item>
+    </plurals>
+    <plurals name="spotify_playlist_count">
+        <item quantity="other">%1$d playlist</item>
+    </plurals>
+    <string name="spotify_import_multiple_title">Impor playlist Spotify</string>
+    <string name="spotify_import_multiple_description">Setiap playlist Spotify akan diimpor sebagai playlist terpisah dengan nama saat ini.</string>
+    <string name="spotify_loading_title">Memuat playlist</string>
+    <string name="spotify_track_limit_warning">Impor Spotify dibatasi hingga 5.000 lagu pertama dalam setiap playlist.</string>
+    <string name="spotify_batch_import_partial">Mengimpor %1$d dari %2$d playlist dengan %3$s. %4$d gagal.</string>
+    <string name="spotify_batch_import_failed">Tidak dapat mengimpor apapun dari playlist Spotify yang dipilih.</string>
+    <string name="spotify_import_cancelled">Impor Spotify dibatalkan. Anda dapat mencoba lagi saat sudah siap.</string>
+    <plurals name="spotify_playlist_track_count">
+        <item quantity="other">%1$d lagu</item>
+    </plurals>
+    <plurals name="spotify_playlist_load_skipped">
+        <item quantity="other">Melewati %1$d daftar putar karena lagu-lagunya tidak dapat dimuat.</item>
+    </plurals>
+    <string name="spotify_import_skipped_details">Playlist berikut tidak dapat dimuat:\n%1$s</string>
+    <string name="spotify_login_failed">Gagal masuk Spotify: %1$s</string>
+    <string name="spotify_library_load_failed">Tidak dapat memuat koleksi Spotify Anda: %1$s</string>
+    <string name="spotify_playlist_load_failed">Tidak dapat memuat playlist Spotify yang dipilih: %1$s</string>
+    <string name="playlist_url">URL playlist atau ID</string>
+    <string name="load_playlist">Muat playlist</string>
+    <string name="local_playlist">Lokal</string>
+    <string name="or_choose_existing_playlist">Atau pilih playlist yang sudah ada</string>
+    <string name="backup_restore_export_desc">Ekspor pengaturan, database koleksi, playlist, lagu yang disukai, dan riwayat ke file zip.</string>
+    <string name="backup_restore_import_desc">Pulihkan cadangan Metrolist. Aplikasi akan dimulai ulang setelah pemulihan berhasil.</string>
+    <string name="restore_in_progress">Memulihkan cadangan Anda…\nMetrolist akan dimuat ulang secara otomatis.</string>
+    <string name="scrobble_section">Scrobbling</string>
+    <string name="scrobble_not_connected">Tidak terhubung</string>
+    <string name="scrobble_signed_in_as">Masuk sebagai %1$s</string>
+    <string name="scrobble_connected_as">Terhubung sebagai %1$s</string>
+    <string name="scrobble_tap_to_disconnect">Ketuk untuk memutuskan sambungan</string>
+    <string name="scrobble_enable">Aktifkan scrobbling</string>
+    <string name="scrobble_now_playing">Pembaruan Sedang Diputar</string>
+    <string name="scrobble_login_required_error">Mohon masukkan username dan password</string>
+    <string name="scrobble_sensitivity">Sensitivitas</string>
+    <string name="scrobble_delay">Penundaan scrobble</string>
+    <string name="scrobble_delay_description">Persentase durasi lagu yang harus ditunggu sebelum melakukan scrobble</string>
+    <string name="scrobble_min_duration">Minimum durasi lagu</string>
+    <string name="scrobble_min_duration_description">Durasi minimum lagu dalam detik untuk di-scrobble</string>
+    <string name="app_icon_original">Asli</string>
 </resources>
