@@ -1,7 +1,6 @@
 package com.metrolist.android.playback
 
 import android.os.Looper
-import android.util.Log
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -35,6 +34,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import java.util.concurrent.CopyOnWriteArraySet
 
 /**
  * A Media3 Player implementation that exposes the active Android audio/video backend.
@@ -161,10 +161,29 @@ class MediaSessionPlayer(
         const val TAG = "MediaSessionPlayer"
     }
 
-    private val listeners = mutableListOf<Player.Listener>()
+    private val listeners = CopyOnWriteArraySet<Player.Listener>()
     private val remoteVolumeTracker = RemoteVolumeTracker(remotePlaybackState?.value?.volume)
 
+    private val musicPlayerListener =
+        object : Player.Listener {
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                listeners.forEach { it.onVideoSizeChanged(videoSize) }
+            }
+
+            override fun onRenderedFirstFrame() {
+                listeners.forEach { it.onRenderedFirstFrame() }
+            }
+
+            override fun onSurfaceSizeChanged(
+                width: Int,
+                height: Int,
+            ) {
+                listeners.forEach { it.onSurfaceSizeChanged(width, height) }
+            }
+        }
+
     init {
+        musicPlayer.addPlayerListener(musicPlayerListener)
         scope.launch {
             combine(musicPlayer.isPlaying, musicPlayer.currentSong) { isPlaying, currentSong ->
                 isPlaying to (currentSong != null)
@@ -242,12 +261,10 @@ class MediaSessionPlayer(
 
     override fun addListener(listener: Player.Listener) {
         listeners.add(listener)
-        musicPlayer.addPlayerListener(listener)
     }
 
     override fun removeListener(listener: Player.Listener) {
         listeners.remove(listener)
-        musicPlayer.removePlayerListener(listener)
     }
 
     override fun getApplicationLooper(): Looper = Looper.getMainLooper()
@@ -274,6 +291,8 @@ class MediaSessionPlayer(
     }
 
     override fun release() {
+        musicPlayer.removePlayerListener(musicPlayerListener)
+        listeners.clear()
         musicPlayer.release()
     }
 

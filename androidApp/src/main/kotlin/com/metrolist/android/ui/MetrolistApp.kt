@@ -807,9 +807,11 @@ fun MetrolistApp(
                     val isPlayerConnected by playerConnection.isConnected.collectAsState()
                     val videoPlayer = if (isPlayerConnected) playerConnection.videoPlayer else null
                     val playbackResource by playerConnection.currentPlaybackResource.collectAsState()
+                    val isVideoModeActive by playerConnection.isVideoModeActive.collectAsState()
+                    val isVideoViewerVisible by playerConnection.isVideoViewerVisible.collectAsState()
                     val activity = remember(context) { context.findActivity() }
                     val videoSize = videoPlayer?.videoSize
-                    val hasVideo = playbackResource?.hasVideo == true
+                    val hasVideo = (isVideoModeActive || isVideoViewerVisible) && playbackResource?.hasVideo == true
 
                     LaunchedEffect(isInPipMode, isPlaying, videoSize, hasVideo) {
                         if (activity != null) {

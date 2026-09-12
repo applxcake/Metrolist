@@ -8,6 +8,7 @@ package com.metrolist.android.ui.player
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -39,6 +40,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -72,13 +74,13 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -105,6 +107,7 @@ import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import com.metrolist.shared.ui.components.lyrics.words.WordLevelLyrics
+import com.metrolist.shared.ui.components.lyrics.words.buildFormattedMainText
 import com.metrolist.shared.ui.components.lyrics.words.isRtlText
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.PictureInPictureIcon
@@ -611,15 +614,16 @@ private fun SubtitleOverlay(
     val lyricsOffsetMs = uiState.lyricsOffsetMs
     val lyricsPosition = currentPosition - lyricsOffsetMs
 
-    val currentLineIndex = lyrics.indexOfLast { it.time <= lyricsPosition }
+    val currentLineIndex = LyricsUtils.findCurrentLineIndex(lyrics, lyricsPosition)
     val currentLine = lyrics.getOrNull(currentLineIndex)
     val nextLine = lyrics.getOrNull(currentLineIndex + 1)
 
     val lineEndTime =
-        currentLine?.let {
-            LyricsUtils
-                .getLineEndTime(it, nextLine)
-        } ?: 0L
+        if (currentLine != null) {
+            LyricsUtils.getLineEndTime(currentLine, nextLine)
+        } else {
+            0L
+        }
 
     val inSignificantGap =
         currentLine != null &&
@@ -666,12 +670,16 @@ private fun SubtitleOverlay(
                     },
         ) {
             Surface(
-                color = Color.Black.copy(alpha = 0.5f),
+                color = Color.Black.copy(alpha = 0.6f),
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.widthIn(max = 600.dp),
+                modifier =
+                    Modifier
+                        .wrapContentSize(Alignment.Center)
+                        .animateContentSize(animationSpec = tween(200))
+                        .widthIn(min = 120.dp, max = 600.dp),
             ) {
                 Box(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     AnimatedContent(
@@ -699,6 +707,7 @@ private fun SubtitleOverlay(
                             val isWordAnimEnabled = animStyle != LyricsAnimationStyle.NONE && !words.isNullOrEmpty()
 
                             val textMeasurer = rememberTextMeasurer()
+                            val density = LocalDensity.current
                             val subtitleFontSize = Settings.shared.subtitleTextSize.sp
                             val isRtlContent = isRtlText(textToShow)
                             val style =
@@ -710,27 +719,66 @@ private fun SubtitleOverlay(
                                     textDirection = if (isRtlContent) TextDirection.ContentOrRtl else TextDirection.ContentOrLtr,
                                 )
 
-                            val isActiveLineForHighlight = lyricsPosition in line.time..lineEndTime
+                            val showSyllables =
+                                Settings.shared.lyricsRomanizationEnabled &&
+                                    Settings.shared.lyricsSyllableRomanizationEnabled &&
+                                    !isRtlContent
+
+                            val textToMeasure =
+                                if (showSyllables && words != null) {
+                                    buildFormattedMainText(
+                                        mainText = textToShow,
+                                        words = words,
+                                        romanizedWords = if (romanizeAsMain) line.words else line.romanizedWords,
+                                        romanizedText = if (romanizeAsMain) line.text else line.romanizedText,
+                                        lyricStyle = style,
+                                        textMeasurer = textMeasurer,
+                                        widthPx = 8000,
+                                        fontSizePx = with(density) { style.fontSize.toPx() },
+                                    )
+                                } else {
+                                    textToShow
+                                }
+
+                            val measuredWidth =
+                                remember(textToMeasure, style, density) {
+                                    val measured =
+                                        textMeasurer.measure(
+                                            text = textToMeasure,
+                                            style = style,
+                                        )
+                                    with(density) { measured.size.width.toDp() }
+                                }
+
+                            val isActiveLineForHighlight = lyricsPosition >= line.time && lyricsPosition <= lineEndTime
 
                             if (isWordAnimEnabled) {
-                                WordLevelLyrics(
-                                    mainText = textToShow,
-                                    words = words,
-                                    isActiveLine = isActiveLineForHighlight,
-                                    currentPosition = lyricsPosition,
-                                    adjustedEndTimeMs = null,
-                                    lyricStyle = style,
-                                    lineColor = Color.White,
-                                    expressiveAccent = Color.White,
-                                    isBackground = false,
-                                    focusedAlpha = 0.35f,
-                                    alignment = TextAlign.Center,
-                                    textMeasurer = textMeasurer,
-                                    isPlaying = isPlaying,
-                                    animationStyle = animStyle,
-                                    romanizedWords = if (romanizeAsMain) line.words else line.romanizedWords,
-                                    romanizedText = if (romanizeAsMain) line.text else line.romanizedText,
-                                )
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .widthIn(min = 120.dp, max = 600.dp)
+                                            .width(minOf(600.dp, measuredWidth + 48.dp)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    WordLevelLyrics(
+                                        mainText = textToShow,
+                                        words = words,
+                                        isActiveLine = isActiveLineForHighlight,
+                                        currentPosition = lyricsPosition,
+                                        adjustedEndTimeMs = if (lineEndTime != Long.MAX_VALUE) lineEndTime else null,
+                                        lyricStyle = style,
+                                        lineColor = Color.White.copy(alpha = 0.35f),
+                                        expressiveAccent = Color.White,
+                                        isBackground = false,
+                                        focusedAlpha = 0.35f,
+                                        alignment = TextAlign.Center,
+                                        textMeasurer = textMeasurer,
+                                        isPlaying = isPlaying,
+                                        animationStyle = animStyle,
+                                        romanizedWords = if (romanizeAsMain) line.words else line.romanizedWords,
+                                        romanizedText = if (romanizeAsMain) line.text else line.romanizedText,
+                                    )
+                                }
                             } else {
                                 val color by animateColorAsState(
                                     if (isActiveLineForHighlight) Color.White else Color.White.copy(alpha = 0.35f),
@@ -741,8 +789,7 @@ private fun SubtitleOverlay(
                                     style = style,
                                     color = color,
                                     softWrap = true,
-                                    overflow = TextOverflow.Visible,
-                                    maxLines = 2,
+                                    textAlign = TextAlign.Center,
                                 )
                             }
                         }

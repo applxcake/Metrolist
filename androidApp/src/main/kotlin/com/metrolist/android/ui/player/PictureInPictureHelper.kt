@@ -47,7 +47,7 @@ object PictureInPictureHelper {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             try {
                 val inPip = activity.isInPictureInPictureMode
-                if (inPip || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && hasVideo)) {
+                if (inPip || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     val params = buildPipParams(activity, isPlaying, videoSize, hasVideo = hasVideo, canAutoEnter = hasVideo && isPlaying)
                     activity.setPictureInPictureParams(params)
                 }
