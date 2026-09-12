@@ -566,4 +566,5 @@
         <item quantity="many">Foi pulado uma %1$d listas de reproduções porque suas músicas não poderam ser carregadas.</item>
         <item quantity="other">Foi pulado uma %1$d listas de reproduções porque suas músicas não poderam ser carregadas.</item>
     </plurals>
+    <string name="android_auto_driving_playlists">Listas de reprodução para dirigir</string>
 </resources>
