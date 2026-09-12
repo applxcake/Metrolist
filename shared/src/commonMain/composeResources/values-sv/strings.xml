@@ -274,7 +274,6 @@
     <string name="community_and_info">Gemenskap och information</string>
     <string name="buy_mo_a_coffee">Köp en kaffe till Mo</string>
     <string name="devmode_already_active" translatable="true">Utvecklarläget är redan aktiverat</string>
-    <string name="authors_contributions">%1$d bidrag</string>
     <string name="about_tab_team">Lag</string>
     <string name="about_tab_info">Info</string>
     <string name="discord_enable_rich_presence">Aktivera Discord Rich Presence</string>
@@ -554,7 +553,6 @@
     <string name="spotify_import_multiple_title">Importera Spotify-spellistor</string>
     <string name="spotify_loading_title">Läser in spellistor</string>
     <string name="playlist_import_no_new_songs">Inga nya låtar lades till.</string>
-    <string name="scrobble_min_duration">Minsta låtlängd</string>
     <string name="scrobble_max_delay">Maximal fördröjning</string>
     <string name="restore_stage_stopping_app">förbereder appen för återställning</string>
     <string name="blocked_artists_empty_desc">Blockera en artist från spelarens meny för att undvika att hen spelas upp eller dyker upp i rekommendationer.</string>

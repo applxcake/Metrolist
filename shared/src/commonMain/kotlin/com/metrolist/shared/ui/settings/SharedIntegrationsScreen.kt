@@ -490,7 +490,7 @@ private fun buildIntegrationsRegistry(
                 ) { settings.lastFmDelayPercent = it }
                 slider(
                     id = "lastFmMinDuration",
-                    title = stringResource(Res.string.scrobble_min_duration),
+                    title = stringResource(Res.string.minimum_song_duration),
                     description = stringResource(Res.string.scrobble_min_duration_description),
                     valueLabel = pluralStringResource(Res.plurals.seconds, settings.lastFmMinDuration, settings.lastFmMinDuration),
                     value = settings.lastFmMinDuration.toFloat(),

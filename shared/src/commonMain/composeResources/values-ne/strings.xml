@@ -304,7 +304,6 @@
     <string name="community_and_info">समुदाय र सूचना</string>
     <string name="buy_mo_a_coffee">Mo लाई कफी किन्नुहोस्</string>
     <string name="devmode_already_active" translatable="true">Devmode पहिले नै सक्रिय छ</string>
-    <string name="authors_contributions">%1$d योगदान</string>
     <string name="about_tab_team">टीम</string>
     <string name="about_tab_info">जानकारी</string>
     <string name="discord_enable_rich_presence">Discord Rich Presence अन गर्नुहोस्</string>

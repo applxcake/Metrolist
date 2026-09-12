@@ -322,7 +322,6 @@
     <string name="community_and_info">Сообщество и Информация</string>
     <string name="buy_mo_a_coffee">Купить кофе для Mo</string>
     <string name="devmode_already_active" translatable="true">Режим разработчика уже активен</string>
-    <string name="authors_contributions">%1$d вкладов</string>
     <string name="about_tab_team">Команда</string>
     <string name="about_tab_info">Информация</string>
     <string name="discord_enable_rich_presence">Включить Discord Rich Presence</string>
@@ -608,7 +607,6 @@
     <string name="scrobble_login_required_error">Пожалуйста введите имя пользователя и пароль</string>
     <string name="scrobble_connection_failed">Подключение провалено</string>
     <string name="scrobble_delay">Задержка скробблинга</string>
-    <string name="scrobble_min_duration">Мин. длительность песни</string>
     <string name="scrobble_max_delay">Макс. задержка</string>
     <string name="scrobble_max_delay_description">Максимум секунд до принудительного скробблинга</string>
     <string name="lastfm_connect_account">Подключите свой Last.fm аккаунт</string>

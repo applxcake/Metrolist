@@ -312,7 +312,6 @@
     <string name="community_and_info">Comunitat i Informació</string>
     <string name="buy_mo_a_coffee">Compra un cafè a Mo</string>
     <string name="devmode_already_active" translatable="true">Devmode ja actiu</string>
-    <string name="authors_contributions">%1$d contribucions</string>
     <string name="about_tab_team">Equip</string>
     <string name="about_tab_info">Informació</string>
     <string name="discord_enable_rich_presence">Habilita Rich Presence de Discord</string>

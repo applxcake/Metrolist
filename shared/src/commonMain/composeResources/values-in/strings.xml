@@ -413,7 +413,6 @@
     <string name="credits_collaborators_section">Kontributor</string>
     <string name="community_and_info">Komunitas &amp; Info</string>
     <string name="buy_mo_a_coffee">Traktir Mo kopi</string>
-    <string name="authors_contributions">%1$d kontribusi</string>
     <string name="history_remove_item_message">Hapus %1$s dari riwayat pemutaran Anda.</string>
     <string name="history_sort_listening_time">Waktu mendengarkan</string>
     <string name="home_load_item_failed">Tidak dapat memuat %1$s</string>
@@ -569,7 +568,6 @@
     <string name="spotify_import_error_load_playlists">Tidak dapat memuat playlist Spotify yang dipilih.</string>
     <string name="spotify_import_error_no_matched_songs">Tidak ada lagu dari playlist ini yang cocok.</string>
     <string name="spotify_import_error_import_failed">Gagal mengimpor playlist Spotify.</string>
-    <string name="spotify_import_skipped_playlists">Melewati %1$d playlist Spotify yang tidak memiliki lagu untuk diimpor.</string>
     <string name="spotify_import_imported_partial">Mengimpor %1$d dari %2$d playlist dengan %3$d lagu. %4$d gagal.</string>
     <string name="spotify_import_imported_none">Tidak dapat mengimpor apapun dari playlist Spotify yang dipilih.</string>
     <string name="spotify_import_canceled">Impor Spotify dibatalkan setelah %1$d dari %2$d playlist.</string>
@@ -718,7 +716,6 @@
     <string name="scrobble_sensitivity">Sensitivitas</string>
     <string name="scrobble_delay">Penundaan scrobble</string>
     <string name="scrobble_delay_description">Persentase durasi lagu yang harus ditunggu sebelum melakukan scrobble</string>
-    <string name="scrobble_min_duration">Minimum durasi lagu</string>
     <string name="scrobble_min_duration_description">Durasi minimum lagu dalam detik untuk di-scrobble</string>
     <string name="app_icon_original">Asli</string>
     <string name="lyrics_preview_line_one">Never gonna give you up</string>

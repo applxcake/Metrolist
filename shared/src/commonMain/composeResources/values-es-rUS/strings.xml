@@ -286,7 +286,6 @@
     <string name="community_and_info">Comunidad e información</string>
     <string name="buy_mo_a_coffee">Regálale a Mo un café</string>
     <string name="devmode_already_active" translatable="true">El modo desarrollador ya está activado</string>
-    <string name="authors_contributions">%1$d contribuciones</string>
     <string name="about_tab_team">Equipo</string>
     <string name="about_tab_info">Información</string>
     <string name="discord_enable_rich_presence">Activar Discord Rich Presence</string>
@@ -466,7 +465,6 @@
     <string name="scrobble_sensitivity">Sensibilidad</string>
     <string name="scrobble_delay">Retraso de Scrobble</string>
     <string name="scrobble_delay_description">Porcentaje de duración de la canción que se debe esperar antes de hacer scrobbling</string>
-    <string name="scrobble_min_duration">Duración mínima de la canción</string>
     <string name="scrobble_min_duration_description">Duración mínima de la canción en segundos para hacer scrobbling</string>
     <string name="scrobble_max_delay">Retraso máximo</string>
     <string name="scrobble_max_delay_description">Segundos máximos antes de un scrobble forzado</string>
@@ -1641,7 +1639,6 @@
     <string name="spotify_import_error_load_playlists">No se pudieron cargar las listas de reproducción de Spotify seleccionadas.</string>
     <string name="spotify_import_error_no_matched_songs">No se pudo hacer coincidir ninguna canción de esta lista de reproducción.</string>
     <string name="spotify_import_error_import_failed">Error al importar la lista de reproducción de Spotify.</string>
-    <string name="spotify_import_skipped_playlists">Se omitieron %1$d listas de reproducción de Spotify que no tenían canciones importables.</string>
     <string name="spotify_import_imported_all">Se importaron %1$d listas de reproducción de Spotify con %2$d canciones.</string>
     <string name="spotify_import_imported_partial">Se importaron %1$d de %2$d listas de reproducción con %3$d canciones. %4$d fallaron.</string>
     <string name="spotify_import_imported_none">No se pudo importar ninguna de las listas de reproducción de Spotify seleccionadas.</string>

@@ -51,6 +51,7 @@ import meow.nyx.spotlib.PlaylistMeta
 import meow.nyx.spotlib.SpotifyClient
 import meow.nyx.spotlib.SpotifyConfig
 import meow.nyx.spotlib.SpotifyLogger
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.stringResource
 import java.util.Locale
 import java.util.logging.Logger
@@ -72,7 +73,6 @@ internal fun DesktopSpotifyImportFlow(
     val loadPlaylistsFailed = stringResource(Res.string.spotify_import_error_load_playlists)
     val noMatchedSongs = stringResource(Res.string.spotify_import_error_no_matched_songs)
     val importFailed = stringResource(Res.string.spotify_import_error_import_failed)
-    val skippedPlaylists = stringResource(Res.string.spotify_import_skipped_playlists)
     val importedAll = stringResource(Res.string.spotify_import_imported_all)
     val importedPartial = stringResource(Res.string.spotify_import_imported_partial)
     val importedNone = stringResource(Res.string.spotify_import_imported_none)
@@ -189,7 +189,12 @@ internal fun DesktopSpotifyImportFlow(
                     if (result.failedCount > 0) {
                         val details = result.failures.joinToString("\n") { "• ${it.playlistName}: ${it.reason}" }
                         logger.warning("Skipped $result.failedCount playlists: $details")
-                        val summary = formatResource(skippedPlaylists, result.failedCount)
+                        val summary =
+                            getPluralString(
+                                Res.plurals.spotify_import_skipped_playlists,
+                                result.failedCount,
+                                result.failedCount,
+                            )
                         errorMessage = "$summary\n\n$details"
                     }
                     PlaylistImportStatusManager.complete(

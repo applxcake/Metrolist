@@ -306,7 +306,6 @@
     <string name="community_and_info">Yhteiso sekä tietoa sovelluksesta</string>
     <string name="buy_mo_a_coffee">Buy Mo a coffee</string>
     <string name="devmode_already_active" translatable="true">Kehittäjätila on jo päällä</string>
-    <string name="authors_contributions">%1$d osallistumista</string>
     <string name="about_tab_team">Tiimi</string>
     <string name="about_tab_info">Tietoa</string>
     <string name="discord_enable_rich_presence">Ota Discord Rich Presence käyttöön</string>
@@ -580,7 +579,6 @@
     <string name="scrobble_sensitivity">Herkkyys</string>
     <string name="scrobble_delay">Scrobblaamisen viive</string>
     <string name="scrobble_delay_description">Prosenttiosuus kappaleesta, jonka jälkeen se scrobblataan</string>
-    <string name="scrobble_min_duration">Kappaleen minimikesto</string>
     <string name="scrobble_min_duration_description">Scrobblattavan kappaleen minimikesto sekuntteina</string>
     <string name="scrobble_max_delay">Maximiviive</string>
     <string name="scrobble_max_delay_description">Maximiviive ennen pakotettua scrobblausta</string>

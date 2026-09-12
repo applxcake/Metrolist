@@ -322,7 +322,6 @@
     <string name="community_and_info">Społeczność i informacje</string>
     <string name="buy_mo_a_coffee">Kup Mo kawę</string>
     <string name="devmode_already_active" translatable="true">Tryb programisty jest już aktywny</string>
-    <string name="authors_contributions">Liczba kontrybucji: %1$d</string>
     <string name="about_tab_team">Zespół</string>
     <string name="about_tab_info">Informacje</string>
     <string name="discord_enable_rich_presence">Włącz Discord Rich Presence</string>
@@ -607,7 +606,6 @@
     <string name="scrobble_sensitivity">Czułość</string>
     <string name="scrobble_delay">Opóźnienie scrobblowania</string>
     <string name="scrobble_delay_description">Procent długości utworu, po którym nastąpi scrobbling</string>
-    <string name="scrobble_min_duration">Minimalna długość utworu</string>
     <string name="scrobble_min_duration_description">Minimalna długość utworu w sekundach wymagana do scrobblowania</string>
     <string name="scrobble_max_delay">Maksymalne opóźnienie</string>
     <string name="scrobble_max_delay_description">Maksymalny czas w sekundach przed wymuszeniem scrobblowania</string>

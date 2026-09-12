@@ -330,7 +330,6 @@
     <string name="community_and_info">Comunidade &amp; Informações</string>
     <string name="buy_mo_a_coffee">Compre um café para o Mo</string>
     <string name="devmode_already_active" translatable="true">Devmode já ativo</string>
-    <string name="authors_contributions">%1$d contribuições</string>
     <string name="about_tab_team">Equipe</string>
     <string name="about_tab_info">Informações</string>
     <string name="discord_enable_rich_presence">Ativar Presença Rica do Discord</string>
@@ -605,7 +604,6 @@
     <string name="scrobble_sensitivity">Sensibilidade</string>
     <string name="scrobble_delay">Atraso no Scrobble</string>
     <string name="scrobble_delay_description">Porcentagem da duração da música para esperar antes de scroblar</string>
-    <string name="scrobble_min_duration">Duração mínima da música</string>
     <string name="scrobble_min_duration_description">Duração mínima da música em segundos para scroblar</string>
     <string name="scrobble_max_delay">Atraso máximo</string>
     <string name="scrobble_max_delay_description">Máximo de segundos antes de forçar um scrobble</string>

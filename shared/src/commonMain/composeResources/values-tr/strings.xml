@@ -274,7 +274,6 @@
     <string name="community_and_info">Topluluk ve Bilgi</string>
     <string name="buy_mo_a_coffee">Mo’ya bir kahve ısmarla</string>
     <string name="devmode_already_active">Geliştirici modu zaten etkin</string>
-    <string name="authors_contributions">%1$d katkı</string>
     <string name="about_tab_team">Ekip</string>
     <string name="about_tab_info">Bilgi</string>
     <string name="discord_enable_rich_presence">Discord Zengin Durumunu Etkinleştir</string>
@@ -560,7 +559,6 @@
     <string name="scrobble_sensitivity">Hassasiyet</string>
     <string name="scrobble_delay">Scrobble gecikmesi</string>
     <string name="scrobble_delay_description">Scrobble yapılmadan önce beklenecek şarkı uzunluğu yüzdesi</string>
-    <string name="scrobble_min_duration">Min. şarkı süresi</string>
     <string name="scrobble_min_duration_description">Scrobble yapılacak saniye cinsinden minimum şarkı uzunluğu</string>
     <string name="scrobble_max_delay">Maksimum gecikme</string>
     <string name="scrobble_max_delay_description">Zorunlu scrobble öncesi maksimum saniye</string>
@@ -1589,7 +1587,6 @@
     <string name="spotify_import_error_load_playlists">Seçilen Spotify çalma listeleri yüklenemedi.</string>
     <string name="spotify_import_error_no_matched_songs">Bu çalma listesindeki hiçbir şarkı eşleştirilemedi.</string>
     <string name="spotify_import_error_import_failed">Spotify çalma listesi içe aktarılamadı.</string>
-    <string name="spotify_import_skipped_playlists">İçe aktarılabilir şarkısı olmayan %1$d Spotify listesi atlandı.</string>
     <string name="spotify_import_imported_all">%1$d Spotify listesi %2$d şarkı ile içe aktarıldı.</string>
     <string name="spotify_import_imported_partial">%2$d çalma listesinden %1$d tanesi %3$d şarkı ile içe aktarıldı. %4$d başarısız oldu.</string>
     <string name="spotify_import_imported_none">Seçilen Spotify listelerinin hiçbiri içe aktarılamadı.</string>

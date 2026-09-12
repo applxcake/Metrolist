@@ -320,7 +320,6 @@
     <string name="community_and_info">Comunitate și informații</string>
     <string name="buy_mo_a_coffee">Cumpără-i lui Mo o cafea</string>
     <string name="devmode_already_active" translatable="true">Modul dezvoltator este deja activat</string>
-    <string name="authors_contributions">%1$d de contribuitori</string>
     <string name="about_tab_team">Echipă</string>
     <string name="about_tab_info">Informații</string>
     <string name="discord_enable_rich_presence">Activează Discord Rich Presence</string>
@@ -640,7 +639,6 @@
     <string name="scrobble_sensitivity">Sensibilitate</string>
     <string name="scrobble_delay">Întârziere scrobble</string>
     <string name="scrobble_delay_description">Procent din lungimea melodiei de așteptat înainte de a da scrobble</string>
-    <string name="scrobble_min_duration">Durata minimă a melodiei</string>
     <string name="scrobble_min_duration_description">Durata minimă a melodiei în secunde pentru scrobble</string>
     <string name="scrobble_max_delay">Întârziere maximă</string>
     <string name="scrobble_max_delay_description">Număr maxim de secunde înainte de a forța scrobblingul</string>
@@ -1659,7 +1657,6 @@
     <string name="play_time">Timp de redare</string>
     <string name="removed_from_library">Eliminat din bibliotecă</string>
     <string name="statistics_time">Timp</string>
-    <string name="spotify_import_skipped_playlists">S-au omis %1$d (de) playlisturi Spotify care nu au avut melodii importabile.</string>
     <string name="spotify_import_imported_all">S-au importat %1$d (de) playlisturi Spotify cu %2$d (de) melodii.</string>
     <string name="spotify_import_imported_partial">S-au importat %1$d din %2$d (de) playlisturi cu %3$d (de) melodii. %4$d au eșuat.</string>
     <string name="spotify_import_imported_none">Nu s-a putut importa niciunul dintre playlisturile Spotify selectate.</string>

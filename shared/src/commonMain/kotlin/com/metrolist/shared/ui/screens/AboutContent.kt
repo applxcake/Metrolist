@@ -97,6 +97,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import org.jetbrains.compose.resources.pluralStringResource
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -1025,7 +1026,7 @@ fun AuthorInfoSheet(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = sharedStringResource(Res.string.authors_contributions, contributionCount),
+                    text = pluralStringResource(Res.plurals.authors_contributions, contributionCount, contributionCount),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colorScheme.onSurfaceVariant,
                 )

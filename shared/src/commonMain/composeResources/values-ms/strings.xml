@@ -259,7 +259,6 @@
     <string name="community_and_info">Komuniti &amp; Maklumat</string>
     <string name="buy_mo_a_coffee">Belikan Mo kopi</string>
     <string name="devmode_already_active" translatable="true">Mod Pembangun sudah aktif</string>
-    <string name="authors_contributions">%1$d sumbangan</string>
     <string name="about_tab_team">Pasukan</string>
     <string name="about_tab_info">Maklumat</string>
     <string name="discord_enable_rich_presence">Aktifkan Discord Rich Presence</string>
@@ -529,7 +528,6 @@
     <string name="scrobble_sensitivity">Kepekaan</string>
     <string name="scrobble_delay">Kelewatan Scrobble</string>
     <string name="scrobble_delay_description">Peratusan tempoh lagu yang perlu dilalui sebelum melakukan scrobbling</string>
-    <string name="scrobble_min_duration">Tempoh lagu minimum</string>
     <string name="scrobble_min_duration_description">Tempoh minimum trek dalam saat untuk scrobble</string>
     <string name="scrobble_max_delay">Kelewatan maksimum</string>
     <string name="scrobble_max_delay_description">Saat maksimum sebelum scrobble paksa</string>

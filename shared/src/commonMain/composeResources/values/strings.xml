@@ -37,7 +37,7 @@
 
     <!-- Home -->
     <!-- Translators: Home-screen destination that opens listening history. -->
-    <string name="history">History</string>
+    <string name="history">Listening history</string>
     <!-- Translators: Label for mood and genres in the Home and browse screens. -->
     <string name="mood_and_genres">Moods and genres</string>
     <!-- Translators: Label for footer greeting in the Home. -->
@@ -169,7 +169,7 @@
     <!-- Translators: Imperative action label for view artist in the multiple app screens. -->
     <string name="view_artist">View artist</string>
     <!-- Translators: Imperative action label for view song info in the player menu. -->
-    <string name="view_song_info">View the song’s information</string>
+    <string name="view_song_info">View the song\'s information</string>
     <!-- Translators: Imperative action label for view album in the multiple app screens. -->
     <string name="view_album">View album</string>
     <!-- Translators: Imperative action label for refetch in the multiple app screens. -->
@@ -236,7 +236,7 @@
     <!-- Translators: Imperative action label for create playlist in the player menu and Library. -->
     <string name="create_playlist">Create playlist</string>
     <!-- Translators: Error message about could not create playlist; retained for translation compatibility but not currently referenced by app code. %1$s is the error details. -->
-    <string name="could_not_create_playlist">Couldn’t create playlist: %1$s</string>
+    <string name="could_not_create_playlist">Couldn\'t create playlist: %1$s</string>
     <!-- Translators: Error message about playlist name empty in the Android app. -->
     <string name="error_playlist_name_empty">Playlist name cannot be empty.</string>
 
@@ -476,7 +476,7 @@
     <!-- Translators: Label for quality auto in the music video playback. -->
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Auto (Recommended)</string>
     <!-- Translators: Label for quality resolution in the music video playback. %1$s is the vertical video resolution. -->
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" translatable="false">%1$sp</string>
     <!-- Translators: Label for resolution in the music video playback. -->
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Video resolution</string>
     <!-- Translators: Supporting text beneath the resolution option in the music video playback. -->
@@ -605,7 +605,7 @@
     <!-- Translators: Confirmation message about create in the Backup & Restore. -->
     <string name="backup_create_success">Backup created successfully</string>
     <!-- Translators: Error message about create in the Backup & Restore. -->
-    <string name="backup_create_failed">Couldn’t create backup</string>
+    <string name="backup_create_failed">Couldn\'t create backup</string>
     <!-- Translators: Error message about restore in the Backup & Restore. -->
     <string name="restore_failed">Failed to restore backup</string>
 
@@ -675,8 +675,11 @@
 
     <!-- Translators: Label for devmode already active in the About screen. -->
     <string name="devmode_already_active" translatable="true">Devmode already active</string>
-    <!-- Translators: Label for authors contributions in the About screen. %1$d is the contribution count. -->
-    <string name="authors_contributions">%1$d contributions</string>
+    <!-- Translators: Pluralized contribution count in the About screen. %1$d is the contribution count. -->
+    <plurals name="authors_contributions">
+        <item quantity="one">%1$d contribution</item>
+        <item quantity="other">%1$d contributions</item>
+    </plurals>
     <!-- Translators: Label for about tab team in the About screen. -->
     <string name="about_tab_team">Team</string>
     <!-- Translators: Label for about tab info in the About screen. -->
@@ -824,7 +827,7 @@
     <!-- Translators: Label for sabr clients in the playback developer tools. -->
     <string name="devtools_playback_sabr_clients" translatable="false">SABR clients</string>
     <!-- Translators: Supporting text beneath the sabr clients option in the playback developer tools. -->
-    <string name="devtools_playback_sabr_clients_description" translatable="false">Clients that stream through YouTube’s SABR protocol.</string>
+    <string name="devtools_playback_sabr_clients_description" translatable="false">Clients that stream through YouTube\'s SABR protocol.</string>
     <!-- Translators: Label for client legend in the playback developer tools. -->
     <string name="devtools_playback_client_legend" translatable="false">Client capability key</string>
     <!-- Translators: Label for client legend content in the playback developer tools. -->
@@ -880,11 +883,11 @@
     <!-- Translators: Option or section label for app icon in the Appearance settings. -->
     <string name="appearance_app_icon">App icon</string>
     <!-- Translators: App-icon settings summary. %1$s is the icon name; %2$s is the icon style/status. Keep the separator. -->
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <!-- Translators: Option or section label for app icon credit in the Appearance settings. -->
     <string name="appearance_app_icon_credit">Alternate icons by Kayé (@thy_k on Discord)</string>
     <!-- Translators: Option or section label for material you in the settings. -->
-    <string name="material_you">Material You</string>
+    <string name="material_you" translatable="false">Material You</string>
     <!-- Translators: Supporting text beneath the material you option in the settings. -->
     <string name="material_you_description">Use a generated Material color scheme</string>
     <!-- Translators: Option or section label for song artwork colors in the settings. -->
@@ -1228,7 +1231,7 @@
         <item quantity="other">%1$d playlists selected</item>
     </plurals>
     <!-- Translators: Label for preview summary in the Spotify playlist import. %1$s is the matched-song summary; %2$s is the playlist summary. -->
-    <string name="spotify_preview_summary">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <!-- Translators: Pluralized count or status for playlist count in the Spotify playlist import. %1$d is the playlist count. -->
     <plurals name="spotify_playlist_count">
         <item quantity="one">%1$d playlist</item>
@@ -1249,7 +1252,7 @@
     <!-- Translators: Message explaining batch import partial; retained for translation compatibility but not currently referenced by app code. %1$d is the imported playlist count; %2$d is the total playlist count; %3$s is the song-count summary; %4$d is the failed playlist count. -->
     <string name="spotify_batch_import_partial">Imported %1$d of %2$d playlists with %3$s. %4$d failed.</string>
     <!-- Translators: Error message about batch import; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="spotify_batch_import_failed">Couldn’t import any of the selected Spotify playlists.</string>
+    <string name="spotify_batch_import_failed">Couldn\'t import any of the selected Spotify playlists.</string>
     <!-- Translators: Message explaining cancelled; retained for translation compatibility but not currently referenced by app code. -->
     <string name="spotify_import_cancelled">Spotify import canceled. You can retry when ready.</string>
     <!-- Translators: Pluralized count or status for playlist track count in the Spotify playlist import. %1$d is the track count. -->
@@ -1267,11 +1270,11 @@
     <!-- Translators: Error message about login; retained for translation compatibility but not currently referenced by app code. %1$s is the error details. -->
     <string name="spotify_login_failed">Spotify sign-in failed: %1$s</string>
     <!-- Translators: Error message about login page in the Spotify playlist import. %1$s is the error details. -->
-    <string name="spotify_login_page_failed">Couldn’t load Spotify sign-in: %1$s</string>
+    <string name="spotify_login_page_failed">Couldn\'t load Spotify sign-in: %1$s</string>
     <!-- Translators: Error message about library load; retained for translation compatibility but not currently referenced by app code. %1$s is the error details. -->
-    <string name="spotify_library_load_failed">Couldn’t load your Spotify library: %1$s</string>
+    <string name="spotify_library_load_failed">Couldn\'t load your Spotify library: %1$s</string>
     <!-- Translators: Error message about playlist load; retained for translation compatibility but not currently referenced by app code. %1$s is the error details. -->
-    <string name="spotify_playlist_load_failed">Couldn’t load the selected Spotify playlists: %1$s</string>
+    <string name="spotify_playlist_load_failed">Couldn\'t load the selected Spotify playlists: %1$s</string>
     <!-- Translators: Imperative action label for playlist in the playlist import. -->
     <string name="import_playlist">Import playlist</string>
     <!-- Translators: Label for playlist URL; retained for translation compatibility but not currently referenced by app code. -->
@@ -1333,8 +1336,6 @@
     <string name="scrobble_delay">Scrobble delay</string>
     <!-- Translators: Supporting text beneath the delay option in the scrobbling settings. -->
     <string name="scrobble_delay_description">Percentage of song length to wait before scrobbling</string>
-    <!-- Translators: Option or section label for min duration in the scrobbling settings. -->
-    <string name="scrobble_min_duration">Min song duration</string>
     <!-- Translators: Supporting text beneath the min duration option in the scrobbling settings. -->
     <string name="scrobble_min_duration_description">Minimum track length in seconds to scrobble</string>
     <!-- Translators: Option or section label for max delay in the scrobbling settings. -->
@@ -1352,11 +1353,11 @@
     <!-- Translators: Supporting text beneath the connect option in the Last.fm settings. -->
     <string name="lastfm_connect_description">Enter your Last.fm credentials to enable scrobbling</string>
     <!-- Translators: Heading for home in the Last.fm settings. -->
-    <string name="lastfm_home_title">Your last.fm scrobbles</string>
+    <string name="lastfm_home_title">Your Last.fm scrobbles</string>
     <!-- Translators: Option or section label for home title short in the Last.fm settings. -->
     <string name="lastfm_home_title_short">Home section</string>
     <!-- Translators: Option or section label for source badge in the Last.fm settings. -->
-    <string name="lastfm_source_badge">Powered by last.fm</string>
+    <string name="lastfm_source_badge">Powered by Last.fm</string>
     <!-- Translators: Heading for obsession in the Last.fm settings. -->
     <string name="lastfm_obsession_title">Current obsession</string>
     <!-- Translators: Option or section label for play count in the Last.fm settings. %1$s is the localized play count. -->
@@ -1386,23 +1387,23 @@
     <!-- Translators: Error message about unknown in the Backup & Restore. -->
     <string name="restore_error_unknown">No additional details are available.</string>
     <!-- Translators: Label for stage reading backup in the Backup & Restore. -->
-    <string name="restore_stage_reading_backup">reading the backup file</string>
+    <string name="restore_stage_reading_backup">Reading the backup file</string>
     <!-- Translators: Label for stage reading settings in the Backup & Restore. -->
-    <string name="restore_stage_reading_settings">reading legacy settings</string>
+    <string name="restore_stage_reading_settings">Reading legacy settings</string>
     <!-- Translators: Label for stage validating database in the Backup & Restore. -->
-    <string name="restore_stage_validating_database">checking the backup database</string>
+    <string name="restore_stage_validating_database">Checking the backup database</string>
     <!-- Translators: Label for stage converting database in the Backup & Restore. -->
-    <string name="restore_stage_converting_database">converting the legacy database</string>
+    <string name="restore_stage_converting_database">Converting the legacy database</string>
     <!-- Translators: Label for stage stopping app in the Backup & Restore. -->
-    <string name="restore_stage_stopping_app">preparing the app for restore</string>
+    <string name="restore_stage_stopping_app">Preparing the app for restore</string>
     <!-- Translators: Label for stage installing database in the Backup & Restore. -->
-    <string name="restore_stage_installing_database">installing the restored database</string>
+    <string name="restore_stage_installing_database">Installing the restored database</string>
     <!-- Translators: Label for stage verifying database in the Backup & Restore. -->
-    <string name="restore_stage_verifying_database">opening the restored database</string>
+    <string name="restore_stage_verifying_database">Opening the restored database</string>
     <!-- Translators: Label for stage applying settings in the Backup & Restore. -->
-    <string name="restore_stage_applying_settings">applying restored settings</string>
+    <string name="restore_stage_applying_settings">Applying restored settings</string>
     <!-- Translators: Label for stage restarting app in the Backup & Restore. -->
-    <string name="restore_stage_restarting_app">restarting the app</string>
+    <string name="restore_stage_restarting_app">Restarting the app</string>
     <!-- Translators: Supporting text beneath the playlists option in the Android home-screen widget. -->
     <string name="widget_playlists_description">Playlist shortcuts with mini-player controls</string>
     <!-- Translators: Imperative action label for choose something below in the Android home-screen widget. -->
@@ -1492,7 +1493,7 @@
     <!-- Translators: Imperative action label for guest solo in the Listen Together. -->
     <string name="listen_together_guest_solo">Leave and listen alone</string>
     <!-- Translators: Progress or status message for waiting for approval in the Listen Together. -->
-    <string name="listen_together_waiting_for_approval">Waiting for the host to approve your request...</string>
+    <string name="listen_together_waiting_for_approval">Waiting for the host to approve your request…</string>
     <!-- Translators: Label for host in the Listen Together. -->
     <string name="listen_together_host">Host</string>
 
@@ -1522,9 +1523,9 @@
     <!-- Translators: Label for speed in the playback. -->
     <string name="playback_speed_action">Tempo &amp; pitch</string>
     <!-- Translators: Supporting text beneath the speed option in the playback. -->
-    <string name="playback_speed_description">Change the song’s tempo and pitch</string>
+    <string name="playback_speed_description">Change the song\'s tempo and pitch</string>
     <!-- Translators: Label for speed value in the playback. %1$s is the playback-speed value. -->
-    <string name="playback_speed_value">%1$s×</string>
+    <string name="playback_speed_value" translatable="false">%1$s×</string>
     <!-- Translators: Imperative action label for share lyrics; retained for translation compatibility but not currently referenced by app code. -->
     <string name="share_lyrics">Share lyrics</string>
     <!-- Translators: Label for equalizer in the player menu. -->
@@ -1552,7 +1553,7 @@
     <!-- Translators: Heading for artwork in the Apple Music playlist import. -->
     <string name="apple_music_artwork_title">Apple Music artwork</string>
     <!-- Translators: Supporting text beneath the artwork option in the Apple Music playlist import. -->
-    <string name="apple_music_artwork_description">Use Apple Music’s high-resolution artwork as the primary source. Falls back to default artwork when a match isn’t found.</string>
+    <string name="apple_music_artwork_description">Use Apple Music\'s high-resolution artwork as the primary source. Falls back to default artwork when a match isn\'t found.</string>
 
     <!-- Settings: Updates -->
     <!-- Translators: Heading for updates in the update settings. -->
@@ -1564,7 +1565,7 @@
     <!-- Translators: Option or section label for no updates in the update settings. -->
     <string name="updates_no_updates">Your Metrolist is up to date</string>
     <!-- Translators: Error message about updates in the update settings. -->
-    <string name="updates_error">Couldn’t check for updates</string>
+    <string name="updates_error">Couldn\'t check for updates</string>
     <!-- Translators: Option or section label for current in the update settings. %1$s is the installed app version. -->
     <string name="updates_status_current">Updated to Metrolist %1$s</string>
     <!-- Translators: Option or section label for auto check in the update settings. -->
@@ -1594,12 +1595,12 @@
     <!-- Translators: Heading for available in the update settings. %1$s is the available app version. -->
     <string name="updates_available_title">Metrolist %1$s is available</string>
     <!-- Translators: Dialog or notice body text for available in the update settings. -->
-    <string name="updates_available_message">Tap Update to download the update and continue to Android’s installer.</string>
+    <string name="updates_available_message">Tap Update to download the update and continue to Android\'s installer.</string>
     <!-- Translators: Option or section label for changelog preview in the update settings. -->
-    <string name="updates_changelog_preview">What’s new</string>
-    <!-- Translators: Progress or status message for pending parenthetical in the update settings. -->
+    <string name="updates_changelog_preview">What\'s new</string>
+    <!-- Translators: Lowercase inline status shown in parentheses after the app title. Keep the parentheses. -->
     <string name="updates_pending_parenthetical">(update pending)</string>
-    <!-- Translators: Progress or status message for pending in the app updates. -->
+    <!-- Translators: Standalone update status used in the update screen and accessibility descriptions. -->
     <string name="update_pending">Update pending</string>
     <!-- Translators: Imperative action label for updates in the update settings. -->
     <string name="updates_action">Update</string>
@@ -1614,13 +1615,13 @@
     <!-- Translators: Error message about download in the update settings. -->
     <string name="updates_download_failed">The update could not be downloaded.</string>
     <!-- Translators: Error message about digest in the update settings. -->
-    <string name="updates_digest_failed">The downloaded update did not match GitHub’s checksum.</string>
+    <string name="updates_digest_failed">The downloaded update did not match GitHub\'s checksum.</string>
     <!-- Translators: Error message about installer in the update settings. -->
-    <string name="updates_installer_failed">Android’s package installer is unavailable or app installation is restricted on this device.</string>
+    <string name="updates_installer_failed">Android\'s package installer is unavailable or app installation is restricted on this device.</string>
     <!-- Translators: Error message about release unavailable in the update settings. -->
     <string name="updates_release_unavailable">This release does not include a compatible APK.</string>
     <!-- Translators: Heading for release notes in the update settings. %1$s is the app version. -->
-    <string name="updates_release_notes_title">What’s new in Metrolist %1$s</string>
+    <string name="updates_release_notes_title">What\'s new in Metrolist %1$s</string>
 
     <!-- Device Connect (LAN P2P, Spotify Connect-like) -->
     <!-- Translators: Heading for device connect in the Device Connect. -->
@@ -1632,7 +1633,7 @@
     <!-- Translators: Imperative action label for device connect enable in the Device Connect. -->
     <string name="device_connect_enable">Enable</string>
     <!-- Translators: Imperative action label for open mode in the Device Connect. -->
-    <string name="device_connect_open_mode">Open mode: you’re not signed in, so any nearby device can pair with this one.</string>
+    <string name="device_connect_open_mode">Open mode: you\'re not signed in, so any nearby device can pair with this one.</string>
     <!-- Translators: Imperative action label for copy logs in the Listen Together. -->
     <string name="copy_logs">Copy logs</string>
     <!-- Translators: Confirmation message about logs copied in the Device Connect. -->
@@ -1708,7 +1709,7 @@
     <!-- Translators: Empty-state message for friends empty in the Last.fm settings. -->
     <string name="lastfm_friends_empty">No friend activity right now. Follow each other on Last.fm to become friends.</string>
     <!-- Translators: Error message about friends in the Last.fm settings. -->
-    <string name="lastfm_friends_error">Couldn’t load friend activity</string>
+    <string name="lastfm_friends_error">Couldn\'t load friend activity</string>
     <!-- Translators: Imperative action label for pin to app bar; retained for translation compatibility but not currently referenced by app code. -->
     <string name="side_menu_pin_to_app_bar">Pin to Top Bar</string>
     <!-- Translators: Imperative action label for unpin from app bar; retained for translation compatibility but not currently referenced by app code. -->
@@ -1861,8 +1862,8 @@
     <string name="checking_shazam_fingerprint">Generating a fingerprint and checking Shazam.</string>
     <!-- Translators: Imperative action label for choose lyrics in the player menu and lyrics view. -->
     <string name="choose_lyrics">Choose lyrics</string>
-    <!-- Translators: Confirmation prompt for clear recent from searches in the Home and browse screens. -->
-    <string name="clear_recent_from_searches_question">Clear recent from searches?</string>
+    <!-- Translators: Confirmation prompt for clearing songs shown from recent searches in the Home and browse screens. -->
+    <string name="clear_recent_from_searches_question">Clear songs from recent searches?</string>
     <!-- Translators: Confirmation prompt for clear recent searches in the Home and browse screens. -->
     <string name="clear_recent_searches_question">Clear recent searches?</string>
     <!-- Translators: Supporting text beneath the clear recognition history option in the listening history. -->
@@ -1884,11 +1885,11 @@
     <!-- Translators: Option or section label for configured in the settings. -->
     <string name="configured">Configured</string>
     <!-- Translators: Error message about could not add to playlist in the multiple app screens. %1$s is the playlist name; %2$s is the error details. -->
-    <string name="could_not_add_to_playlist">Couldn’t add to %1$s: %2$s</string>
+    <string name="could_not_add_to_playlist">Couldn\'t add to %1$s: %2$s</string>
     <!-- Translators: Error message about could not finish adding song in the Android app. %1$s is the song title; %2$s is the error details. -->
-    <string name="could_not_finish_adding_song">Couldn’t finish adding %1$s: %2$s</string>
+    <string name="could_not_finish_adding_song">Couldn\'t finish adding %1$s: %2$s</string>
     <!-- Translators: Error message about could not finish removing songs in the Android app. %1$s is the error details. -->
-    <string name="could_not_finish_removing_songs">Couldn’t finish removing songs: %1$s</string>
+    <string name="could_not_finish_removing_songs">Couldn\'t finish removing songs: %1$s</string>
     <!-- Translators: Error message about could not queue download in the player menu. -->
     <string name="could_not_queue_download">Could not queue download</string>
     <!-- Translators: Label for country poland; retained for translation compatibility but not currently referenced by app code. -->
@@ -1911,8 +1912,8 @@
     <string name="decrease">Decrease</string>
     <!-- Translators: Option or section label for DeepL API key in the settings. -->
     <string name="deepl_api_key">DeepL API key</string>
-    <!-- Translators: Confirmation prompt for delete all recent from searches in the Home and browse screens. -->
-    <string name="delete_all_recent_from_searches_question">Delete all songs from recent from searches?</string>
+    <!-- Translators: Confirmation prompt for deleting all songs shown from recent searches in the Home and browse screens. -->
+    <string name="delete_all_recent_from_searches_question">Delete all songs from recent searches?</string>
     <!-- Translators: Confirmation prompt for delete all recent searches in the Home and browse screens. -->
     <string name="delete_all_recent_searches_question">Delete all recent searches?</string>
     <!-- Translators: Imperative action label for delete downloaded audio in the media item menus and media item menu. -->
@@ -1942,7 +1943,7 @@
     <!-- Translators: Field or option label for logs clip in the Device Connect. -->
     <string name="device_connect_logs_clip_label">Device Connect logs</string>
     <!-- Translators: Label for peer in the Device Connect. %1$s is the peer host; %2$d is the peer port; %3$s is the connection status. -->
-    <string name="device_connect_peer_status">%1$s:%2$d · %3$s</string>
+    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d · %3$s</string>
     <!-- Translators: Message explaining device has no microphone in the music recognition. -->
     <string name="device_has_no_microphone">This device does not provide a microphone.</string>
     <!-- Translators: Label for unknown album in the Discord integration. -->
@@ -1988,11 +1989,11 @@
     <!-- Translators: Imperative action label for export collection in the collection export dialog. %1$s is the collection name. -->
     <string name="export_collection">Export %1$s</string>
     <!-- Translators: Label for export format csv in the collection export dialog. -->
-    <string name="export_format_csv">CSV</string>
+    <string name="export_format_csv" translatable="false">CSV</string>
     <!-- Translators: Supporting text beneath the export format csv option in the collection export dialog. -->
     <string name="export_format_csv_description">Song list for spreadsheets</string>
     <!-- Translators: Label for export format m3u in the collection export dialog. -->
-    <string name="export_format_m3u">M3U</string>
+    <string name="export_format_m3u" translatable="false">M3U</string>
     <!-- Translators: Supporting text beneath the export format m3u option in the collection export dialog. -->
     <string name="export_format_m3u_description">Playlist file with YouTube Music links</string>
     <!-- Translators: Confirmation message about export saved in the collection export dialog. -->
@@ -2006,7 +2007,7 @@
     <!-- Translators: Label for genre; retained for translation compatibility but not currently referenced by app code. -->
     <string name="genre">Genre</string>
     <!-- Translators: Option or section label for hidden item fallback in the settings. %1$s is the hidden item title; %2$s is the hidden item type. -->
-    <string name="hidden_item_fallback">%1$s - %2$s</string>
+    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
     <!-- Translators: Media-type label for a hidden app-generated playlist in Privacy settings. -->
     <string name="hidden_item_type_auto">Automatic playlist</string>
     <!-- Translators: Option or section label for hidden item type other in the settings. -->
@@ -2042,13 +2043,13 @@
     <!-- Translators: Label for sort listening time in the listening history. -->
     <string name="history_sort_listening_time">Listening time</string>
     <!-- Translators: Error message about load item in the Home. %1$s is the home-section title. -->
-    <string name="home_load_item_failed">Couldn’t load %1$s</string>
+    <string name="home_load_item_failed">Couldn\'t load %1$s</string>
     <!-- Translators: Label for similar to artist; retained for translation compatibility but not currently referenced by app code. %1$s is the artist name. -->
     <string name="home_similar_to_artist">Similar to %1$s</string>
     <!-- Translators: Heading for trending; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="home_trending_title">Pop tube of the moment</string>
+    <string name="home_trending_title">Trending now</string>
     <!-- Translators: Label for hours and minutes in the Android app. %1$s is the localized hour count; %2$s is the localized minute count. -->
-    <string name="hours_and_minutes">%1$s %2$s</string>
+    <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <!-- Translators: Label for increase in the Android app. -->
     <string name="increase">Increase</string>
     <!-- Translators: Label for itag in the song details. -->
@@ -2198,11 +2199,11 @@
     <!-- Translators: Label for offset short; retained for translation compatibility but not currently referenced by app code. -->
     <string name="lyrics_offset_short">Offset</string>
     <!-- Translators: Label for preview line one; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="lyrics_preview_line_one">Never gonna give you up</string>
+    <string name="lyrics_preview_line_one" translatable="false">Never gonna give you up</string>
     <!-- Translators: Label for preview line two; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="lyrics_preview_line_two">Never gonna let you down</string>
+    <string name="lyrics_preview_line_two" translatable="false">Never gonna let you down</string>
     <!-- Translators: Label for preview line three; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="lyrics_preview_line_three">Never gonna run around and desert you</string>
+    <string name="lyrics_preview_line_three" translatable="false">Never gonna run around and desert you</string>
     <!-- Translators: Supporting text beneath the as main option in the lyrics romanization settings. -->
     <string name="lyrics_romanization_as_main_description">Shows the original line underneath. Word-level highlighting remains on original text only.</string>
     <!-- Translators: Supporting text beneath the as main short option; retained for translation compatibility but not currently referenced by app code. -->
@@ -2218,7 +2219,7 @@
     <!-- Translators: Supporting text beneath the lyrics romanization enable option in the lyrics romanization settings. -->
     <string name="lyrics_romanization_enable_description">Adds local romanization below matching lyric lines without network calls.</string>
     <!-- Translators: Supporting text beneath the languages option in the lyrics romanization settings. -->
-    <string name="lyrics_romanization_languages_description">Chinese kanji-only lines need AI romanization mode for accurate pinyin.</string>
+    <string name="lyrics_romanization_languages_description">Chinese hanzi-only lines need AI romanization mode for accurate pinyin.</string>
     <!-- Translators: Option or section label for manual in the Home and browse screens and settings. -->
     <string name="manual">Manual</string>
     <!-- Translators: Label for matching in the music recognition. -->
@@ -2307,8 +2308,8 @@
     <string name="queue_source_added_to_mix">Added to mix</string>
     <!-- Translators: Queue provenance label. %1$s is the title of the song or collection that started playback. -->
     <string name="queue_source_started_from">Started from %1$s</string>
-    <!-- Translators: Label for recent from searches in the Home and browse screens. -->
-    <string name="recent_from_searches">Recent from searches</string>
+    <!-- Translators: Label for songs shown from recent searches in the Home and browse screens. -->
+    <string name="recent_from_searches">From recent searches</string>
     <!-- Translators: Label for recent searches in the Home and browse screens. -->
     <string name="recent_searches">Recent searches</string>
     <!-- Translators: Error message about recognition in the music recognition. -->
@@ -2360,7 +2361,7 @@
     <!-- Translators: Supporting text beneath the remove recent search option in the Home and browse screens. %1$s is the search query. -->
     <string name="remove_recent_search_description">Remove &quot;%1$s&quot; from recent searches?</string>
     <!-- Translators: Supporting text beneath the remove recent search item option in the Home and browse screens. %1$s is the search query. -->
-    <string name="remove_recent_search_item_description">Remove &quot;%1$s&quot; from recent from searches?</string>
+    <string name="remove_recent_search_item_description">Remove &quot;%1$s&quot; from recent searches?</string>
     <!-- Translators: Confirmation prompt for remove recent search in the Home and browse screens. -->
     <string name="remove_recent_search_question">Remove recent search?</string>
     <!-- Translators: Imperative action label for remove recent search in the Home and browse screens. -->
@@ -2464,9 +2465,9 @@
     <!-- Translators: Progress or status message for looking up in the music video playback. -->
     <string name="music_video_looking_up" tools:ignore="MissingTranslation">Looking up music video&#8230;</string>
     <!-- Translators: Empty-state message for not found in the music video playback. -->
-    <string name="music_video_not_found" translatable="false">No music video is available for this track.</string>
+    <string name="music_video_not_found">No music video is available for this track.</string>
     <!-- Translators: Error message about unavailable in the music video playback. -->
-    <string name="music_video_unavailable" translatable="false">The music video could not be played.</string>
+    <string name="music_video_unavailable">The music video could not be played.</string>
     <!-- Translators: Error message about music track unavailable in the Android playback service. -->
     <string name="music_track_unavailable" translatable="false">The original track could not be played.</string>
     <!-- Translators: Label for song liked in the Home screen. -->
@@ -2542,7 +2543,7 @@
     <!-- Translators: Generic subscriber-count label outside an artist header. -->
     <string name="subscribers">Subscribers</string>
     <!-- Translators: Error message about subscribe; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="subscribe_failed">Couldn’t subscribe</string>
+    <string name="subscribe_failed">Couldn\'t subscribe</string>
     <!-- Translators: Imperative action label for suggest in the Listen Together. -->
     <string name="suggest">Suggest</string>
     <!-- Translators: Label for suggested to host in the player menu and song menu. -->
@@ -2771,13 +2772,13 @@
     <!-- Translators: Label for total views; retained for translation compatibility but not currently referenced by app code. -->
     <string name="total_views">Total views</string>
     <!-- Translators: Error message about could not load info; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="could_not_load_info">Couldn’t load artist info</string>
+    <string name="could_not_load_info">Couldn\'t load artist info</string>
     <!-- Translators: Input hint for profile; retained for translation compatibility but not currently referenced by app code. -->
     <string name="lastfm_profile_hint">You can help by adding information to their Last.fm profile.</string>
     <!-- Translators: Heading for no bio; retained for translation compatibility but not currently referenced by app code. -->
     <string name="no_bio_title">No bio available</string>
     <!-- Translators: Input hint for no bio; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="no_bio_hint">This artist doesn’t have a bio yet, but you can help by editing their Last.fm profile.</string>
+    <string name="no_bio_hint">This artist doesn\'t have a bio yet, but you can help by editing their Last.fm profile.</string>
     <!-- Translators: Option or section label for link text; retained for translation compatibility but not currently referenced by app code. -->
     <string name="lastfm_link_text">Last.fm profile</string>
 
@@ -2909,7 +2910,7 @@
     <!-- Translators: Imperative action label for disable load more when repeat all in the settings. -->
     <string name="disable_load_more_when_repeat_all">Disable auto-load in repeat all mode</string>
     <!-- Translators: Supporting text beneath the disable load more when repeat all option in the settings. -->
-    <string name="disable_load_more_when_repeat_all_desc">Don’t automatically load more songs or similar content when repeat all is enabled</string>
+    <string name="disable_load_more_when_repeat_all_desc">Don\'t automatically load more songs or similar content when repeat all is enabled</string>
     <!-- Translators: Imperative action label for pause music when media is muted; retained for translation compatibility but not currently referenced by app code. -->
     <string name="pause_music_when_media_is_muted">Pause music when media is muted</string>
     <!-- Translators: Imperative action label for resume on bluetooth connect in the settings. -->
@@ -2927,7 +2928,7 @@
     <!-- Translators: Imperative action label for crossfade gapless in the settings. -->
     <string name="crossfade_gapless">Disable for gapless albums</string>
     <!-- Translators: Supporting text beneath the crossfade gapless option in the settings. -->
-    <string name="crossfade_gapless_desc">Don’t crossfade if the album is gapless</string>
+    <string name="crossfade_gapless_desc">Don\'t crossfade if the album is gapless</string>
 
     <!-- Romanization Settings -->
     <!-- Translators: Heading for romanize in the lyrics. -->
@@ -3000,7 +3001,7 @@
     <string name="password">Password</string>
 
     <!-- Translators: Supporting text beneath the details option in the playback queue. -->
-    <string name="details_desc">View the song’s information</string>
+    <string name="details_desc">View the song\'s information</string>
     <!-- Translators: Supporting text beneath the play next option in the media item menus and playback queue. -->
     <string name="play_next_desc">Add to the top of your queue</string>
     <!-- Translators: Supporting text beneath the add to queue option in the media item menus and playback queue. -->
@@ -3012,7 +3013,7 @@
     <!-- Translators: Heading for size warning in the download and cache management. -->
     <string name="cache_size_warning_title">Hold on!</string>
     <!-- Translators: Confirmation prompt for size warning in the download and cache management. %1$s is the current cache use; %2$s is the cached media type. -->
-    <string name="cache_size_warning_message">You’ve chosen a cache size limit smaller than what the app is currently using (%1$s). If you continue, the app may remove some cached %2$s to match the new limit. Proceed anyway?</string>
+    <string name="cache_size_warning_message">You\'ve chosen a cache size limit smaller than what the app is currently using (%1$s). If you continue, the app may remove some cached %2$s to match the new limit. Proceed anyway?</string>
 
     <!-- Lyrics Animation Styles -->
     <!-- Translators: Label for animation style in the lyrics. -->
@@ -3291,7 +3292,7 @@
     <!-- Translators: Label for step of; retained for translation compatibility but not currently referenced by app code. %1$d is the current step number; %2$d is the total step count. -->
     <string name="onboarding_step_of">Step %1$d of %2$d</string>
     <!-- Translators: Heading for finish in the onboarding. -->
-    <string name="onboarding_finish_title">You’re all set</string>
+    <string name="onboarding_finish_title">You\'re all set</string>
     <!-- Translators: Supporting text beneath the finish option in the onboarding. -->
     <string name="onboarding_finish_description">Setup is complete. Start listening, or bring your account and data with you first.</string>
     <!-- Translators: Label for finish in the onboarding. -->
@@ -3337,7 +3338,7 @@
     <!-- Translators: Supporting text beneath the discord integration option in the Last.fm activity settings. -->
     <string name="lastfm_activity_discord_integration_desc">Show your activity on Discord</string>
     <!-- Translators: Heading for activity in the Last.fm friend activity. %1$s is the friend's username. -->
-    <string name="lastfm_friend_activity_title">%1$s’s activity</string>
+    <string name="lastfm_friend_activity_title">%1$s\'s activity</string>
     <!-- Translators: Label for go to profile in the Last.fm friend activity. -->
     <string name="lastfm_friend_go_to_profile">Go to profile</string>
     <!-- Translators: Label for you follow in the Last.fm friend activity. %1$s is the friend's username. -->
@@ -3506,8 +3507,11 @@
     <string name="spotify_import_error_no_matched_songs">No songs from this playlist could be matched.</string>
     <!-- Translators: Error message about import in the Spotify playlist import. -->
     <string name="spotify_import_error_import_failed">Spotify playlist import failed.</string>
-    <!-- Translators: Message explaining skipped playlists in the Spotify playlist import. %1$d is the playlist count. -->
-    <string name="spotify_import_skipped_playlists">Skipped %1$d Spotify playlists that had no importable songs.</string>
+    <!-- Translators: Pluralized message explaining skipped playlists in the Spotify playlist import. %1$d is the playlist count. -->
+    <plurals name="spotify_import_skipped_playlists">
+        <item quantity="one">Skipped %1$d Spotify playlist that had no importable songs.</item>
+        <item quantity="other">Skipped %1$d Spotify playlists that had no importable songs.</item>
+    </plurals>
     <!-- Translators: Message explaining imported all in the Spotify playlist import. %1$d is the imported playlist count; %2$d is the imported song count. -->
     <string name="spotify_import_imported_all">Imported %1$d Spotify playlists with %2$d songs.</string>
     <!-- Translators: Message explaining imported partial in the Spotify playlist import. %1$d is the imported playlist count; %2$d is the total playlist count; %3$d is the imported song count; %4$d is the failed playlist count. -->
@@ -3938,7 +3942,7 @@
     <!-- Translators: Label for sync host volume; retained for translation compatibility but not currently referenced by app code. -->
     <string name="sync_host_volume">Sync host volume</string>
     <!-- Translators: Supporting text beneath the sync host volume option; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="sync_host_volume_desc">Guests match the host’s volume level when the host syncs volume</string>
+    <string name="sync_host_volume_desc">Guests match the host\'s volume level when the host syncs volume</string>
     <!-- Translators: Label for shared room code; retained for translation compatibility but not currently referenced by app code. -->
     <string name="shared_room_code">Shared room code</string>
     <!-- Translators: Label for auto join paired; retained for translation compatibility but not currently referenced by app code. -->
@@ -4362,7 +4366,7 @@
     <!-- Translators: Error message about unknown; retained for translation compatibility but not currently referenced by app code. -->
     <string name="unknown_error">Unknown</string>
     <!-- Translators: Label for filename in the Backup & Restore. -->
-    <string name="backup_filename">metrolist-backup</string>
+    <string name="backup_filename" translatable="false">metrolist-backup</string>
     <!-- Translators: Imperative action label for create backup countdown in the Backup & Restore. %1$d is the seconds remaining before backup creation. -->
     <string name="create_backup_countdown">Create backup (%1$d)</string>
 
@@ -4416,7 +4420,7 @@
     <!-- Translators: Label for available variables; retained for translation compatibility but not currently referenced by app code. -->
     <string name="discord_available_variables">Available variables:</string>
     <!-- Translators: Label for available variables body in the Discord integration. -->
-    <string name="discord_available_variables_body">{song_name}  •  {artist_name}  •  {album_name}  •  {video_id}</string>
+    <string name="discord_available_variables_body" translatable="false">{song_name}  •  {artist_name}  •  {album_name}  •  {video_id}</string>
     <!-- Translators: Label for account section in the Discord integration. -->
     <string name="discord_account_section">Account</string>
     <!-- Translators: Option or section label for basic settings in the integration settings. -->
@@ -4528,7 +4532,7 @@
     <!-- Translators: Label for subscribe with count; retained for translation compatibility but not currently referenced by app code. %1$s is the optional subscriber count. -->
     <string name="subscribe_with_count">Subscribe%1$s</string>
     <!-- Translators: Option or section label for photo source; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="lastfm_photo_source">Last.fm</string>
+    <string name="lastfm_photo_source" translatable="false">Last.fm</string>
 
     <!-- Desktop: library screen -->
     <!-- Translators: Label for filter playlists; retained for translation compatibility but not currently referenced by app code. -->
@@ -4612,7 +4616,7 @@
     <!-- Translators: Heading for uploaded songs in the playlist screen. -->
     <string name="uploaded_songs_title">Uploaded Songs</string>
     <!-- Translators: Supporting label for uploaded songs subtitle in the playlist screen. -->
-    <string name="uploaded_songs_subtitle">Songs you’ve uploaded to YouTube Music</string>
+    <string name="uploaded_songs_subtitle">Songs you\'ve uploaded to YouTube Music</string>
     <!-- Translators: Empty-state message for uploaded songs empty in the playlist screen. -->
     <string name="uploaded_songs_empty">No uploaded songs</string>
     <!-- Translators: Empty-state guidance for uploaded songs in the playlist screen. -->
@@ -4844,27 +4848,27 @@
     <!-- Translators: Supporting text beneath the playlist imports option in the Backup & Restore. -->
     <string name="playlist_imports_description">Import playlists from Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube, and files</string>
     <!-- Translators: Label for provider spotify in the playlist import. -->
-    <string name="import_provider_spotify">Spotify</string>
+    <string name="import_provider_spotify" translatable="false">Spotify</string>
     <!-- Translators: Supporting text beneath the provider spotify option in the playlist import. -->
     <string name="import_provider_spotify_desc">Connect your account or paste a Spotify link</string>
     <!-- Translators: Label for provider apple music in the playlist import. -->
-    <string name="import_provider_apple_music">Apple Music</string>
+    <string name="import_provider_apple_music" translatable="false">Apple Music</string>
     <!-- Translators: Supporting text beneath the provider apple music option in the playlist import. -->
     <string name="import_provider_apple_music_desc">Connect your account or paste an Apple Music link</string>
     <!-- Translators: Label for provider YouTube in the playlist import. -->
-    <string name="import_provider_youtube">YouTube Music</string>
+    <string name="import_provider_youtube" translatable="false">YouTube Music</string>
     <!-- Translators: Supporting text beneath the provider YouTube option in the playlist import. -->
     <string name="import_provider_youtube_desc">Import public playlists from YouTube or YouTube Music links</string>
     <!-- Translators: Label for provider deezer in the playlist import. -->
-    <string name="import_provider_deezer">Deezer</string>
+    <string name="import_provider_deezer" translatable="false">Deezer</string>
     <!-- Translators: Supporting text beneath the provider deezer option in the playlist import. -->
     <string name="import_provider_deezer_desc">Connect your account or paste a Deezer link</string>
     <!-- Translators: Label for provider tidal in the playlist import. -->
-    <string name="import_provider_tidal">Tidal</string>
+    <string name="import_provider_tidal" translatable="false">Tidal</string>
     <!-- Translators: Supporting text beneath the provider tidal option in the playlist import. -->
     <string name="import_provider_tidal_desc">Connect your account or paste a Tidal link</string>
     <!-- Translators: Label for provider amazon in the playlist import. -->
-    <string name="import_provider_amazon">Amazon Music</string>
+    <string name="import_provider_amazon" translatable="false">Amazon Music</string>
     <!-- Translators: Supporting text beneath the provider amazon option in the playlist import. -->
     <string name="import_provider_amazon_desc">Connect your account or paste an Amazon Music link</string>
     <!-- Translators: Label for provider file in the playlist import. -->
@@ -4878,7 +4882,7 @@
     <!-- Translators: Label for paste spotify link in the playlist import. -->
     <string name="import_paste_spotify_link">Paste Spotify playlist link</string>
     <!-- Translators: Input hint for paste spotify in the playlist import. -->
-    <string name="import_paste_spotify_hint">https://open.spotify.com/playlist/...</string>
+    <string name="import_paste_spotify_hint" translatable="false">https://open.spotify.com/playlist/...</string>
     <!-- Translators: Imperative action label for connect apple music account in the playlist import. -->
     <string name="import_connect_apple_music_account">Sign in with Apple Music account</string>
     <!-- Translators: Imperative action label for apple music account playlists in the playlist import. -->
@@ -4886,23 +4890,23 @@
     <!-- Translators: Label for paste apple music link in the playlist import. -->
     <string name="import_paste_apple_music_link">Paste Apple Music link</string>
     <!-- Translators: Input hint for paste apple music in the playlist import. -->
-    <string name="import_paste_apple_music_hint">https://music.apple.com/.../playlist/...</string>
+    <string name="import_paste_apple_music_hint" translatable="false">https://music.apple.com/.../playlist/...</string>
     <!-- Translators: Label for paste YouTube link in the playlist import. -->
     <string name="import_paste_youtube_link">Paste YouTube Music link</string>
     <!-- Translators: Input hint for paste YouTube in the playlist import. -->
-    <string name="import_paste_youtube_hint">https://music.youtube.com/playlist?list=...</string>
+    <string name="import_paste_youtube_hint" translatable="false">https://music.youtube.com/playlist?list=...</string>
     <!-- Translators: Label for paste deezer link in the playlist import. -->
     <string name="import_paste_deezer_link">Paste Deezer link</string>
     <!-- Translators: Input hint for paste deezer in the playlist import. -->
-    <string name="import_paste_deezer_hint">https://www.deezer.com/playlist/...</string>
+    <string name="import_paste_deezer_hint" translatable="false">https://www.deezer.com/playlist/...</string>
     <!-- Translators: Label for paste tidal prompt in the playlist import. -->
     <string name="import_paste_tidal_prompt">Paste a Tidal link</string>
     <!-- Translators: Input hint for paste tidal in the playlist import. -->
-    <string name="import_paste_tidal_hint">https://tidal.com/playlist/...</string>
+    <string name="import_paste_tidal_hint" translatable="false">https://tidal.com/playlist/...</string>
     <!-- Translators: Label for paste amazon prompt in the playlist import. -->
     <string name="import_paste_amazon_prompt">Paste an Amazon Music link</string>
     <!-- Translators: Input hint for paste amazon in the playlist import. -->
-    <string name="import_paste_amazon_hint">https://music.amazon.com/playlists/...</string>
+    <string name="import_paste_amazon_hint" translatable="false">https://music.amazon.com/playlists/...</string>
     <!-- Translators: Label for sign in in the Apple Music playlist import. -->
     <string name="apple_music_sign_in">Apple Music Sign In</string>
     <!-- Translators: Error message about login in the Apple Music playlist import. -->

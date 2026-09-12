@@ -239,7 +239,6 @@
     <string name="wanna_play_favorite_song">Will je een favoriet nummer afspelen?</string>
     <string name="credits_collaborators_section">Bijdragers</string>
     <string name="buy_mo_a_coffee">Koop een koffie voor Mo</string>
-    <string name="authors_contributions">%1$d bijdragers</string>
     <plurals name="download_notification_progress">
         <item quantity="one">Gedownload %1$d van de %2$d liedje, %3$d is gefaald</item>
         <item quantity="other">Gedownload %1$d van de %2$d liedjes, %3$d is gefaald</item>
