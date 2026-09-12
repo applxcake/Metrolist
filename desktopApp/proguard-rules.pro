@@ -2,9 +2,14 @@
 -keep,includedescriptorclasses class dev.nyx.** { *; }
 -keep,includedescriptorclasses class meow.nyx.** { *; }
 
+-keepclasseswithmembernames class * {
+    native <methods>;
+}
+
 # JNI and reflection-backed libraries.
 -keep class com.dokar.quickjs.** { *; }
 -keep class com.sun.jna.** { *; }
+-keep interface com.sun.jna.** { *; }
 -keep class * implements com.sun.jna.Callback { *; }
 -keep class * implements com.sun.jna.Structure { *; }
 -keep class * implements com.sun.jna.Library { *; }
@@ -17,6 +22,9 @@
 -keep class org.bytedeco.** { *; }
 -keep class org.freedesktop.dbus.** { *; }
 -keep class org.sqlite.** { *; }
+-keep class org.jetbrains.skiko.** { *; }
+-keep interface org.jetbrains.skiko.** { *; }
+-keep class androidx.compose.ui.awt.** { *; }
 -keep class de.swiesend.secretservice.** { *; }
 -keep class com.github.houbb.pinyin.** { public <init>(); }
 

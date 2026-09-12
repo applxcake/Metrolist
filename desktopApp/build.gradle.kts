@@ -496,7 +496,7 @@ compose.resources {
 compose.desktop {
     application {
         buildTypes.release.proguard {
-            if (!currentOperatingSystem.isMacOsX) isEnabled.set(true)
+            isEnabled.set(true)
             obfuscate.set(false)
             optimize.set(false)
             configurationFiles.from(project.file("proguard-rules.pro"))
@@ -610,6 +610,11 @@ compose.desktop {
             }
             macOS {
                 bundleID = "com.metrolist.desktop"
+                jvmArgs +=
+                    listOf(
+                        "--add-opens=java.desktop/sun.lwawt=ALL-UNNAMED",
+                        "--add-opens=java.desktop/sun.lwawt.macosx=ALL-UNNAMED",
+                    )
                 infoPlist {
                     extraKeysRawXml =
                         """
