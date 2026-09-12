@@ -646,7 +646,7 @@
     <string name="lyrics_display">Vista</string>
     <string name="history_duration_desc">Tiempo mínimo de reproducción antes de guardar en el historial</string>
     <string name="privacy_blocklists">Listas de bloqueo</string>
-    <string name="android_auto_pinned_playlist_mode">Reproducción de listas fijadas</string>
+    <string name="android_auto_pinned_playlist_mode">Reproducción de lista de reproducción</string>
     <string name="hide_podcasts">Ocultar podcasts</string>
     <string name="hide_podcasts_desc">Ocultar podcasts y episodios de la navegación, búsqueda y reproducción</string>
     <string name="hide_short_songs">Ocultar canciones cortas</string>
@@ -698,8 +698,8 @@
     <string name="share_lyrics">Compartir letra</string>
     <string name="adjust_audio_equalizer">Ajustar el ecualizador de audio</string>
     <string name="equalizer_not_found">No se encontró app de ecualizador</string>
-    <string name="queue_current_playing">Pista actual, en reproducción</string>
-    <string name="queue_current_paused">Pista actual, en pausa</string>
+    <string name="queue_current_playing">Canción actual, en reproducción</string>
+    <string name="queue_current_paused">Canción actual, en pausa</string>
     <string name="lyrics_providers_loading">Buscando proveedores de letras…</string>
     <string name="use_rounded_rect_play_button">Usar botón de reproducción rectangular redondeado</string>
     <string name="artwork">Portada</string>
@@ -798,7 +798,7 @@
     <string name="ai_system_prompt_label">Mensaje de sistema</string>
     <string name="ai_translation_enable">Activar traducción con IA</string>
     <string name="ai_translation_enable_description">Usa traducciones en caché primero y agrupa solicitudes de fondo duplicadas.</string>
-    <string name="ai_translation_for_track">Traducción con IA para esta pista</string>
+    <string name="ai_translation_for_track">Traducción con IA para esta canción</string>
     <string name="ai_translation_new_title">Nueva traducción de letras con IA</string>
     <string name="ai_translation_new_desc">Crear una nueva traducción</string>
     <string name="ai_translation_mode_literal">Traducción</string>
@@ -806,7 +806,7 @@
     <string name="device_language">Idioma del dispositivo</string>
     <string name="ai_translation_trigger">Activación</string>
     <string name="ai_translation_trigger_automatic_description">Detecta el idioma y traduce solo cuando sea necesario</string>
-    <string name="ai_translation_trigger_manual_description">Usar el interruptor del menú de letras por pista</string>
+    <string name="ai_translation_trigger_manual_description">Usar el interruptor del menú de letras por canción</string>
     <string name="album">Álbum</string>
     <string name="album_default_genre">Pop</string>
     <string name="album_link">Enlace del álbum</string>
@@ -1107,7 +1107,7 @@
     <string name="song_already_in_named_playlist">%1$s ya está en %2$s.</string>
     <string name="song_details">Detalles de la canción</string>
     <string name="play_music_video" tools:ignore="MissingTranslation">Reproducir video musical</string>
-    <string name="play_original_track" tools:ignore="MissingTranslation">Reproducir pista original</string>
+    <string name="play_original_track" tools:ignore="MissingTranslation">Reproducir canción original</string>
     <string name="music_video_looking_up" tools:ignore="MissingTranslation">Buscando video musical…</string>
     <string name="song_liked">Te gustó esta canción</string>
     <string name="song_missing_youtube_playlist_identifier">A esta canción le falta su identificador de lista de YouTube</string>
@@ -1154,7 +1154,7 @@
     <string name="top_results">Resultados principales</string>
     <string name="total_listening">Escucha total</string>
     <string name="total_time_listening">Tiempo total de escucha</string>
-    <string name="track">Pista</string>
+    <string name="track">Canción</string>
     <string name="tracks">Canciones</string>
     <string name="theme_mode_dark">Oscuro</string>
     <string name="theme_mode_light">Claro</string>
@@ -1326,7 +1326,7 @@
     <string name="shuffle_playlist_first">Reproducir aleatoriamente la lista primero</string>
     <string name="shuffle_playlist_first_desc">Al reproducir aleatoriamente, primero reproducir todas las canciones de la lista original, luego contenido similar</string>
     <string name="prevent_duplicate_tracks_in_queue">Evitar canciones duplicadas en la cola</string>
-    <string name="prevent_duplicate_tracks_in_queue_desc">Al agregar una pista a la cola, eliminarla de su posición anterior si ya está presente</string>
+    <string name="prevent_duplicate_tracks_in_queue_desc">Al agregar una canción a la cola, eliminarla de su posición anterior si ya está presente</string>
     <string name="skip_silence_desc">Avanza rápido por los silencios en las canciones</string>
     <string name="skip_silence_instant">Saltar silencio al instante</string>
     <string name="skip_silence_instant_desc">Salta adelante durante los momentos de silencio en vez de acelerar la reproducción</string>
@@ -1815,7 +1815,7 @@
     <string name="scrobbling_desc">Hacer scrobble automáticamente de las canciones reproducidas</string>
     <string name="send_now_playing">Enviar 'Reproduciendo ahora'</string>
     <string name="send_now_playing_desc">Actualiza tu estado en Last.fm mientras escuchas música</string>
-    <string name="min_track_duration">Duración mínima de pista: %1$ds</string>
+    <string name="min_track_duration">Duración mínima de la canción: %1$ds</string>
     <string name="max_delay">Demora máxima: %1$ds</string>
     <string name="login_to_lastfm">Iniciar sesión en Last.fm</string>
     <string name="deleting_history_item">Eliminando elemento del historial</string>
@@ -1900,7 +1900,7 @@
     <string name="kick_user_desc">Este usuario será eliminado de la sala.</string>
     <string name="kick">Expulsar</string>
     <string name="wants_to_join">Quiere unirse</string>
-    <string name="track_title">Título de la pista</string>
+    <string name="track_title">Título de la canción</string>
     <string name="album_optional">Álbum (opcional)</string>
     <string name="privacy_policy">Política de privacidad</string>
     <string name="log_in">Iniciar sesión</string>
@@ -1957,7 +1957,7 @@
     <string name="search_shortcuts">Buscar atajos…</string>
     <string name="no_shortcuts_matching">No hay atajos que coincidan con %1$s</string>
     <string name="or">o</string>
-    <string name="no_lyrics_for_this_track">No hay letras para esta pista</string>
+    <string name="no_lyrics_for_this_track">No hay letras para esta canción</string>
     <string name="shortcuts_playback">Reproducción</string>
     <string name="shortcuts_volume">Volumen</string>
     <string name="shortcuts_music_video">Video musical</string>
@@ -1965,8 +1965,8 @@
     <string name="shortcut_play_pause">Reproducir / Pausar</string>
     <string name="shortcut_seek_backward_forward">Avanzar / retroceder 5 s</string>
     <string name="shortcut_jump_percent" formatted="false">Saltar a 0% – 90%</string>
-    <string name="shortcut_next_track">Pista siguiente</string>
-    <string name="shortcut_previous_track">Pista anterior</string>
+    <string name="shortcut_next_track">Canción siguiente</string>
+    <string name="shortcut_previous_track">Canción anterior</string>
     <string name="shortcut_toggle_shuffle">Alternar aleatorio</string>
     <string name="shortcut_cycle_repeat">Cambiar modo de repetición</string>
     <string name="shortcut_volume_up_down">Subir / bajar volumen 10%</string>
@@ -1997,14 +1997,14 @@
     <string name="hide_lyrics">Ocultar letras</string>
     <string name="hide_queue">Ocultar cola</string>
     <string name="lyrics_menu">Menú de letras</string>
-    <string name="manual_translate_this_track">Manual: traducir esta pista</string>
+    <string name="manual_translate_this_track">Manual: traducir esta canción</string>
     <string name="make_available_offline">Disponible para reproducción sin conexión</string>
     <string name="media_details">Detalles del contenido</string>
     <string name="no_media_information_available">No hay información disponible para este elemento</string>
     <string name="no_provider_results_found">No se encontraron resultados de proveedores</string>
     <string name="offset">Ajuste</string>
     <string name="remove_from_saved_podcasts">Quitar de podcasts guardados</string>
-    <string name="romanize_track">Romanizar pista</string>
+    <string name="romanize_track">Romanizar canción</string>
     <string name="save_podcast">Guardar podcast</string>
     <string name="select_to_cancel">Tocar para cancelar</string>
     <string name="show_interval_indicator">Mostrar indicador de intervalo</string>
@@ -2193,8 +2193,8 @@
     <string name="tray_tooltip_paused">En pausa: %1$s • %2$s</string>
     <string name="tray_pause">Pausar</string>
     <string name="tray_play">Reproducir</string>
-    <string name="tray_next_track">Pista siguiente</string>
-    <string name="tray_previous_track">Pista anterior</string>
+    <string name="tray_next_track">Canción siguiente</string>
+    <string name="tray_previous_track">Canción anterior</string>
     <string name="tray_hide_window">Ocultar ventana</string>
     <string name="tray_show_window">Mostrar ventana</string>
     <string name="tray_show_miniplayer">Mostrar minirreproductor</string>
@@ -2245,16 +2245,16 @@
     <string name="apple_music_artist_video_quality_title">Calidad del video de perfil del artista</string>
     <string name="apple_music_artist_video_quality_description">Elegir la resolución máxima para los videos de perfil animados de artistas.</string>
     <string name="playback_error_sabr_attestation">YouTube rechazó la atestación de transmisión SABR.</string>
-    <string name="playback_error_explicit_signed_in">Esta pista explícita no es reproducible con la sesión actual de YouTube.</string>
-    <string name="playback_error_explicit_sign_in">Inicia sesión en YouTube Music para reproducir esta pista explícita.</string>
+    <string name="playback_error_explicit_signed_in">Esta canción explícita no es reproducible con la sesión actual de YouTube.</string>
+    <string name="playback_error_explicit_sign_in">Inicia sesión en YouTube Music para reproducir esta canción explícita.</string>
     <string name="playback_error_no_playable_stream">No se encontró ningún stream de audio reproducible.</string>
-    <string name="playback_error_track_unavailable">Esta pista no está disponible.</string>
-    <string name="playback_error_age_restricted">Esta pista tiene restricción de edad.</string>
+    <string name="playback_error_track_unavailable">Esta canción no está disponible.</string>
+    <string name="playback_error_age_restricted">Esta canción tiene restricción de edad.</string>
     <string name="playback_error_no_music_video">No se encontró un video musical correspondiente.</string>
     <string name="playback_error_network">No se pudo conectar a YouTube para obtener los datos del stream.</string>
     <string name="playback_error_unknown_resolution">Error de resolución de transmisión desconocido.</string>
     <string name="playback_error_unknown">Error de reproducción desconocido.</string>
-    <string name="playback_error_track_not_found">No se pudo encontrar la pista solicitada.</string>
+    <string name="playback_error_track_not_found">No se pudo encontrar la canción solicitada.</string>
     <string name="playback_error_unable_to_play_link">No se puede reproducir el enlace solicitado.</string>
     <string name="liked_song_title">Canción favorita</string>
     <string name="could_not_download_update_manager">No se pudo descargar el administrador de actualizaciones</string>
@@ -2333,7 +2333,7 @@
     <string name="import_notifier_title">Importando lista de reproducción</string>
     <string name="import_status_fetching_metadata">Obteniendo metadatos de la lista…</string>
     <string name="import_status_fetching_tracks">Cargando canciones: %1$d / %2$s…</string>
-    <string name="import_status_matching_tracks">Buscando pista %1$d de %2$d: %3$s…</string>
+    <string name="import_status_matching_tracks">Buscando canción %1$d de %2$d: %3$s…</string>
     <string name="import_status_matching_tracks_short">Buscando %1$d de %2$d…</string>
     <string name="import_status_saving_tracks">Guardando en biblioteca: %1$d / %2$d…</string>
     <string name="import_status_completed">Importación completada exitosamente</string>
@@ -2365,11 +2365,11 @@
     <string name="import_error_empty_input">La entrada no puede estar vacía</string>
     <string name="import_error_youtube_dedicated_flow">Las listas de reproducción de YouTube deben importarse a través del flujo de importación dedicado de YouTube</string>
     <string name="import_error_invalid_youtube_url">URL de lista de reproducción de YouTube no válida</string>
-    <string name="import_error_no_tracks_recognized">No se reconocieron pistas del texto o enlace proporcionado</string>
+    <string name="import_error_no_tracks_recognized">No se reconocieron canciones relacionadas al texto o enlace proporcionado</string>
     <string name="import_default_imported_playlist_title">Lista de reproducción importada</string>
     <string name="import_source_text_file">Texto / Archivo</string>
-    <string name="import_error_no_tracks_to_import">No hay pistas para importar</string>
-    <string name="import_error_no_library_matches">No se pudo encontrar ninguna pista en la biblioteca de música</string>
+    <string name="import_error_no_tracks_to_import">No hay canciones para importar</string>
+    <string name="import_error_no_library_matches">No se pudo encontrar ninguna canción en la biblioteca de música</string>
     <string name="import_error_generic">Error en la importación</string>
     <string name="import_source_youtube_music">YouTube Music</string>
     <string name="startup_error_title">Error de inicio de Metrolist</string>
