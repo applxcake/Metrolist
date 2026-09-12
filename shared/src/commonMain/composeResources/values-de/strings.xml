@@ -1163,4 +1163,13 @@
     <string name="unavailable">Nicht verfügbar</string>
     <string name="unknown_artist">Unbekannter Künstler</string>
     <string name="unknown_track">Unbekannter Song</string>
+    <string name="unlike">Like entfernen</string>
+    <string name="unlock_queue">Warteschlange entsperren</string>
+    <string name="upload">Hochladen</string>
+    <string name="grid_view">Raster</string>
+    <string name="list_view">Liste</string>
+    <plurals name="history_minutes_ago">
+        <item quantity="one">%1$dMin. her</item>
+        <item quantity="other">%1$dMin. her</item>
+    </plurals>
 </resources>
