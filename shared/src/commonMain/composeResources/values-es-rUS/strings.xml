@@ -334,7 +334,7 @@
     <string name="settings_storage_data">Almacenamiento y datos</string>
     <string name="settings_storage_description">Administración de almacenamiento y caché</string>
     <string name="settings_backup_restore_description">Copia de seguridad y restauración, importar listas de reproducción</string>
-    <string name="settings_application_about">Aplicaciones &amp; Acerca de</string>
+    <string name="settings_application_about">Aplicaciones y Acerca de</string>
     <string name="settings_open_supported_links_title">Abrir enlaces compatibles</string>
     <string name="settings_open_supported_links_description">Permitir que la aplicación abra enlaces compatibles</string>
     <string name="settings_updates_title">Actualizaciones</string>
