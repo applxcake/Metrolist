@@ -242,4 +242,12 @@
     <string name="import_error_no_library_matches">Walang nahanap na katugmang kanta sa music library</string>
     <string name="import_error_no_tracks_to_import">Walang track na mai-import</string>
     <string name="import_source_text_file">Teksto / File</string>
+    <string name="auto_load_more_desc">Kusang magdagdag ng mga katulad na kanta sa radio at mix queue kapag malapit nang matapos</string>
+    <string name="music_video_quality" tools:ignore="MissingTranslation">Kalidad ng music video</string>
+    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Default resolution na ginagamit para sa mga music video</string>
+    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Smart</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Auto (Inirerekomenda)</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolution ng Video</string>
+    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Baguhin ang resolution ng music video na ito</string>
 </resources>
