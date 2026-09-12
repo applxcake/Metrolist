@@ -105,7 +105,9 @@ open class SleepTimerController(
     }
 
     fun onEndOfMediaItem() {
-        if (isStopAfterCurrentSong) finish()
+        if (!isStopAfterCurrentSong) return
+        player.pause()
+        finish()
     }
 
     fun onDestroy() {
