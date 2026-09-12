@@ -41,7 +41,7 @@
     <string name="add_to_playlist">Agregar a la lista de reproducción</string>
     <string name="view_artist">Ver artista</string>
     <string name="view_album">Ver álbum</string>
-    <string name="refetch">Actualizar</string>
+    <string name="refetch">Reintentar</string>
     <string name="share">Compartir</string>
     <string name="delete">Borrar</string>
     <string name="remove_from_queue">Quitar de la cola</string>
@@ -85,7 +85,7 @@
     <string name="action_login">Iniciar sesión</string>
     <string name="login">Iniciar de sesión</string>
     <string name="audio_quality">Calidad de audio</string>
-    <string name="audio_quality_auto">Automático</string>
+    <string name="audio_quality_auto">Automática</string>
     <string name="audio_quality_high">Alto</string>
     <string name="audio_quality_low">Bajo</string>
     <string name="queue">Cola</string>
@@ -325,15 +325,15 @@
     <string name="settings_appearance_description">Cambiar el estilo de Metrolist</string>
     <string name="settings_android_auto_description">Cambiar la interfaz de Android Auto</string>
     <string name="settings_playback">Reproducción</string>
-    <string name="settings_player_audio_description">Audio, transiciones, lista</string>
+    <string name="settings_player_audio_description">Audio, transiciones, cola</string>
     <string name="track_transition_fade_desc">Desvanecimiento suave entre la canción actual y la siguiente</string>
     <string name="settings_content_description">Idioma, feed, descubrimiento</string>
     <string name="settings_lyrics_description">Búsqueda y traducción de letras</string>
-    <string name="settings_privacy_security">Privacidad &amp; Seguridad</string>
+    <string name="settings_privacy_security">Privacidad y seguridad</string>
     <string name="settings_privacy_description">Historial, restricciones de captura de pantalla</string>
-    <string name="settings_storage_data">Almacenamiento &amp; Datos</string>
+    <string name="settings_storage_data">Almacenamiento y datos</string>
     <string name="settings_storage_description">Administración de almacenamiento y caché</string>
-    <string name="settings_backup_restore_description">Respaldo &amp; restauración, importar listas de reproducción</string>
+    <string name="settings_backup_restore_description">Copia de seguridad y restauración, importar listas de reproducción</string>
     <string name="settings_application_about">Aplicaciones &amp; Acerca de</string>
     <string name="settings_open_supported_links_title">Abrir enlaces compatibles</string>
     <string name="settings_open_supported_links_description">Permitir que la aplicación abra enlaces compatibles</string>
@@ -2044,7 +2044,7 @@
     <string name="backup_picker_title">Restaurar copia de seguridad de Metrolist</string>
     <string name="create_backup_dialog_title">Crear copia de seguridad de Metrolist</string>
     <string name="backup_created">Copia de seguridad creada</string>
-    <string name="backup_failed">Error al guardar la copia de seguridad</string>
+    <string name="backup_failed">Error al guardar la copia de seguridad: %1$s</string>
     <string name="could_not_open_file_picker">No se pudo abrir el selector de archivos: %1$s</string>
     <string name="restore_replaces_data">Esto reemplazará tu configuración actual, credenciales, cuentas y datos de la biblioteca. Metrolist se reiniciará automáticamente.</string>
     <string name="sign_in_before_spotify_import">Inicia sesión en YouTube Music antes de importar listas de Spotify.</string>
