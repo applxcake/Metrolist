@@ -54,7 +54,7 @@ jobs:
 
       - name: Raise iOS build daemon heap
         run: |
-          sed -i 's/^org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx6g -Dkotlin.daemon.jvm.options\="-Xmx6g" -XX:+UseParallelGC/' gradle.properties
+          sed 's/^org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx6g -Dkotlin.daemon.jvm.options\="-Xmx6g" -XX:+UseParallelGC/' gradle.properties > gradle.properties.tmp && mv gradle.properties.tmp gradle.properties
           rg '^org\.gradle\.jvmargs=' gradle.properties
 
       - name: Verify Xcode device SDK
