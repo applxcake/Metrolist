@@ -1108,11 +1108,11 @@ fun rememberMetrolistSettingsRegistry(
                 slider(
                     id = "swipeSensitivity",
                     title = stringResource(Res.string.appearance_mini_player_swipe_sensitivity),
-                    valueLabel = "${settings.swipeSensitivity.roundToInt()}%",
+                    valueLabel = "${settings.swipeSensitivity.roundToInt()}${stringResource(Res.string.percent_symbol)}",
                     value = settings.swipeSensitivity,
                     range = 0f..100f,
                     steps = 99,
-                    valueFormatter = { "${it.roundToInt()}%" },
+                    valueFormatter = { "${it.roundToInt()}${stringResource(Res.string.percent_symbol)}" },
                 ) { settings.swipeSensitivity = it }
             }
         }

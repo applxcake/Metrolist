@@ -53,6 +53,7 @@ class StringResourcePlaceholderTest {
 
         // 1. Verify base strings use Compose's indexed placeholders and literal percent signs.
         for ((name, text) in baseStrings) {
+            assertNoAndroidOnlyEscapes(name, text, "Base string")
             val unindexed = unindexedSpecRegex.findAll(text).map { it.value }.toList()
             assertTrue(
                 unindexed.isEmpty(),
@@ -60,17 +61,16 @@ class StringResourcePlaceholderTest {
             )
             for (match in specRegex.findAll(text)) {
                 val spec = match.value
-                if (spec != "%%") {
-                    assertTrue(
-                        validCmpSpecRegex.matches(spec),
-                        "Base string '$name' has specifier '$spec' unsupported by Compose Multiplatform in '$text'",
-                    )
-                }
+                assertTrue(
+                    validCmpSpecRegex.matches(spec),
+                    "Base string '$name' has specifier '$spec' unsupported by Compose Multiplatform in '$text'",
+                )
             }
         }
 
         for ((name, items) in basePlurals) {
             for ((qty, text) in items) {
+                assertNoAndroidOnlyEscapes(name, text, "Base plural $qty")
                 val unindexed = unindexedSpecRegex.findAll(text).map { it.value }.toList()
                 assertTrue(
                     unindexed.isEmpty(),
@@ -78,12 +78,10 @@ class StringResourcePlaceholderTest {
                 )
                 for (match in specRegex.findAll(text)) {
                     val spec = match.value
-                    if (spec != "%%") {
-                        assertTrue(
-                            validCmpSpecRegex.matches(spec),
-                            "Base plural '$name' [$qty] has specifier '$spec' unsupported by Compose Multiplatform in '$text'",
-                        )
-                    }
+                    assertTrue(
+                        validCmpSpecRegex.matches(spec),
+                        "Base plural '$name' [$qty] has specifier '$spec' unsupported by Compose Multiplatform in '$text'",
+                    )
                 }
             }
         }
@@ -108,6 +106,7 @@ class StringResourcePlaceholderTest {
                 val el = locStrings.item(i) as Element
                 val name = el.getAttribute("name")
                 val text = el.textContent ?: ""
+                assertNoAndroidOnlyEscapes(name, text, "File ${file.name} string")
                 val unindexed = unindexedSpecRegex.findAll(text).map { it.value }.toList()
                 assertTrue(
                     unindexed.isEmpty(),
@@ -116,12 +115,10 @@ class StringResourcePlaceholderTest {
 
                 for (match in specRegex.findAll(text)) {
                     val spec = match.value
-                    if (spec != "%%") {
-                        assertTrue(
-                            validCmpSpecRegex.matches(spec),
-                            "File ${file.path} string '$name' has specifier '$spec' unsupported by Compose Multiplatform in '$text'",
-                        )
-                    }
+                    assertTrue(
+                        validCmpSpecRegex.matches(spec),
+                        "File ${file.path} string '$name' has specifier '$spec' unsupported by Compose Multiplatform in '$text'",
+                    )
                 }
 
                 if (baseStrings.containsKey(name)) {
@@ -130,13 +127,11 @@ class StringResourcePlaceholderTest {
                         specRegex
                             .findAll(baseText)
                             .map { it.value }
-                            .filter { it != "%%" }
                             .toList()
                     val locSpecs =
                         specRegex
                             .findAll(text)
                             .map { it.value }
-                            .filter { it != "%%" }
                             .toList()
 
                     assertTrue(
@@ -155,6 +150,11 @@ class StringResourcePlaceholderTest {
                     val itemEl = itemNodes.item(j) as Element
                     val qty = itemEl.getAttribute("quantity")
                     val text = itemEl.textContent ?: ""
+                    assertNoAndroidOnlyEscapes(
+                        name,
+                        text,
+                        "File ${file.name} plural $qty",
+                    )
                     val unindexed = unindexedSpecRegex.findAll(text).map { it.value }.toList()
                     assertTrue(
                         unindexed.isEmpty(),
@@ -163,16 +163,29 @@ class StringResourcePlaceholderTest {
 
                     for (match in specRegex.findAll(text)) {
                         val spec = match.value
-                        if (spec != "%%") {
-                            assertTrue(
-                                validCmpSpecRegex.matches(spec),
-                                "File ${file.path} plural '$name' [$qty] has specifier '$spec' unsupported by Compose Multiplatform in '$text'",
-                            )
-                        }
+                        assertTrue(
+                            validCmpSpecRegex.matches(spec),
+                            "File ${file.path} plural '$name' [$qty] has specifier '$spec' unsupported by Compose Multiplatform in '$text'",
+                        )
                     }
                 }
             }
         }
+    }
+
+    private fun assertNoAndroidOnlyEscapes(
+        name: String,
+        text: String,
+        context: String,
+    ) {
+        assertTrue(
+            !text.contains("\\'"),
+            "$context '$name' uses the Android-only backslash-apostrophe escape that the Compose Multiplatform desktop loader renders literally in '$text'",
+        )
+        assertTrue(
+            !text.contains("%%"),
+            "$context '$name' uses the Android-only '%%' escape that the Compose Multiplatform desktop loader renders literally in '$text'",
+        )
     }
 
     private fun getBaseString(name: String): String {
