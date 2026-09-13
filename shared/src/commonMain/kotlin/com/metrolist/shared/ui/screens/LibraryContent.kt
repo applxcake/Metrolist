@@ -457,7 +457,9 @@ private fun LibraryHeader(
                                     },
                                 contentPadding = PaddingValues(0.dp),
                             ) {
-                                Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp))
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp))
+                                }
                             }
                         },
                         menuContent = {
