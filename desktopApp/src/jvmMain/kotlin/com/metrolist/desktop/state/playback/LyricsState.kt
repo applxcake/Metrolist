@@ -152,6 +152,7 @@ object LyricsState {
     fun toggleLyricsDrawer() {
         val showLyrics = !UiState.showLyricsDrawer
         UiState.showLyricsDrawer = showLyrics
+        if (showLyrics) UiState.showDeviceConnectPanel = false
         if (showLyrics && currentLyrics == null && !isLyricsLoading) {
             PlayerState.currentTrack?.let(::fetchLyrics)
         }

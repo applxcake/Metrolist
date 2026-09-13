@@ -90,6 +90,7 @@ import com.metrolist.shared.generated.resources.shortcut_previous_track
 import com.metrolist.shared.generated.resources.shortcut_reload_app
 import com.metrolist.shared.generated.resources.shortcut_seek_backward_forward
 import com.metrolist.shared.generated.resources.shortcut_toggle_captions
+import com.metrolist.shared.generated.resources.shortcut_toggle_device_connect
 import com.metrolist.shared.generated.resources.shortcut_toggle_fullscreen_video
 import com.metrolist.shared.generated.resources.shortcut_toggle_lyrics
 import com.metrolist.shared.generated.resources.shortcut_toggle_queue
@@ -464,6 +465,7 @@ private fun shortcutCategories(
                     ),
                     ShortcutItem(stringResource(Res.string.shortcut_toggle_lyrics), listOf(listOf("L"))),
                     ShortcutItem(stringResource(Res.string.shortcut_toggle_queue), listOf(listOf("Q"))),
+                    ShortcutItem(stringResource(Res.string.shortcut_toggle_device_connect), listOf(listOf("D"))),
                     ShortcutItem(stringResource(Res.string.shortcut_open_settings), listOf(listOf(modKey, ","))),
                     ShortcutItem(stringResource(Res.string.shortcut_toggle_shortcuts), listOf(listOf(modKey, "`"))),
                     ShortcutItem(stringResource(Res.string.shortcut_developer_log), listOf(listOf(modKey, shiftKey, "L"))),

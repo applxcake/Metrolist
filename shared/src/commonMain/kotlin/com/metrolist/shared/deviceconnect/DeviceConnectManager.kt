@@ -72,10 +72,13 @@ class DeviceConnectManager
         private val supportsCodePairing: Boolean = true,
         private val requestedServerPort: Int = 0,
     ) {
-        constructor(serverPort: Int = 0) : this(
+        constructor(
+            serverPort: Int = 0,
+            localDeviceType: DeviceConnectDeviceType = DeviceConnectDeviceType.UNKNOWN,
+        ) : this(
             Settings.shared,
             AccountIdentity::snapshot,
-            ::buildLocalDeviceInfo,
+            { buildLocalDeviceInfo(localDeviceType) },
             requestedServerPort = serverPort,
         )
 
@@ -97,6 +100,7 @@ class DeviceConnectManager
             val state: PeerState,
             val model: String = "",
             val serviceName: String = "",
+            val deviceType: DeviceConnectDeviceType = DeviceConnectDeviceType.UNKNOWN,
         )
 
         /** A pending grant authenticated by comparing [sas] and approving on both devices. */
@@ -115,12 +119,14 @@ class DeviceConnectManager
             val deviceId: String,
             val deviceName: String,
             val model: String = "",
+            val deviceType: DeviceConnectDeviceType = DeviceConnectDeviceType.UNKNOWN,
         )
 
         data class State(
             val enabled: Boolean = false,
             val localDeviceId: String = "",
             val localDeviceName: String = "",
+            val localDeviceType: DeviceConnectDeviceType = DeviceConnectDeviceType.UNKNOWN,
             val serverRunning: Boolean = false,
             val serverPort: Int = 0,
             val localAddress: String = "",
@@ -168,7 +174,7 @@ class DeviceConnectManager
                     pairedDevices =
                         pairStore
                             .pairsFor(identity)
-                            .map { PairedDevice(it.peerDeviceId, it.peerDeviceName, it.peerModel) },
+                            .map { PairedDevice(it.peerDeviceId, it.peerDeviceName, it.peerModel, it.peerDeviceType) },
                 )
         }
 
@@ -241,6 +247,7 @@ class DeviceConnectManager
                             anonymous = identity.anonymous,
                             localDeviceId = local.deviceId,
                             localDeviceName = local.deviceName,
+                            localDeviceType = DeviceConnectDeviceType.fromWireName(local.deviceType),
                             serverRunning = true,
                             serverPort = actualPort,
                             localAddress = getLocalIpV4Address().orEmpty(),
@@ -248,7 +255,7 @@ class DeviceConnectManager
                             pairedDevices = pairedDevices,
                         )
                 }
-                startDiscovery(local.deviceId, actualPort)
+                startDiscovery(local, actualPort)
                 startHeartbeat()
                 logInfo("DeviceConnect enabled on port $actualPort (id=${local.deviceId}).")
             }
@@ -471,7 +478,7 @@ class DeviceConnectManager
                     refreshAccountIdentity()
                     logInfo("Rescanning for devices…")
                     stopDiscovery()
-                    startDiscovery(info.deviceId, port)
+                    startDiscovery(info, port)
                 }
             }
         }
@@ -499,7 +506,7 @@ class DeviceConnectManager
         }
 
         private fun startDiscovery(
-            deviceId: String,
+            info: DeviceInfoPayload,
             port: Int,
         ) {
             if (context == null) {
@@ -514,7 +521,11 @@ class DeviceConnectManager
                         logWarn(message, throwable)
                     }
                 controller = started
-                started.registerService(deviceId, port)
+                started.registerService(
+                    info.deviceId,
+                    port,
+                    DeviceConnectDeviceType.fromWireName(info.deviceType),
+                )
                 started.startDiscovery(
                     onFound = { device ->
                         scope.launch {
@@ -556,9 +567,9 @@ class DeviceConnectManager
                 stateMutex.withLock {
                     if (!_state.value.enabled || generation != discoveryGeneration) return
                     val existing = peerById[device.deviceId]
+                    val paired = _state.value.pairedDevices.firstOrNull { it.deviceId == device.deviceId }
                     val name =
-                        _state.value.pairedDevices
-                            .firstOrNull { it.deviceId == device.deviceId }
+                        paired
                             ?.deviceName
                             ?.let(::sanitizeDeviceName)
                             ?.takeIf(String::isNotBlank)
@@ -580,8 +591,17 @@ class DeviceConnectManager
                             host = device.host,
                             port = device.port,
                             state = state,
-                            model = existing?.model.orEmpty(),
+                            model = existing?.model?.takeIf(String::isNotBlank) ?: paired?.model.orEmpty(),
                             serviceName = device.serviceName,
+                            deviceType =
+                                selectDeviceConnectDeviceType(
+                                    authenticated =
+                                        existing
+                                            ?.takeIf { it.state == PeerState.CONNECTED }
+                                            ?.deviceType ?: DeviceConnectDeviceType.UNKNOWN,
+                                    stored = paired?.deviceType ?: DeviceConnectDeviceType.UNKNOWN,
+                                    advertised = device.deviceType,
+                                ),
                         )
                     rebuildPeers()
                     name
@@ -644,6 +664,7 @@ class DeviceConnectManager
                         serverRunning = true,
                         localDeviceId = info.deviceId,
                         localDeviceName = info.deviceName,
+                        localDeviceType = DeviceConnectDeviceType.fromWireName(info.deviceType),
                         anonymous = identity.anonymous,
                     )
                 if (!isIncoming) peerById[expectedId] = initial
@@ -1221,6 +1242,7 @@ class DeviceConnectManager
                         id = hello.deviceId,
                         name = discovered?.name ?: hello.deviceId,
                         model = discovered?.model.orEmpty(),
+                        deviceType = discovered?.deviceType ?: device.deviceType,
                     )
                 if (!retainPreferredSessionAfterHello()) {
                     logInfo("$logTag duplicate peer session closed before pairing.")
@@ -1792,11 +1814,21 @@ class DeviceConnectManager
                             peerDeviceName = payload.deviceName,
                             peerModel = payload.model,
                             identity = identity,
+                            peerDeviceType = DeviceConnectDeviceType.fromWireName(payload.deviceType),
                         )
                     }
                 if (metadataChanged) refreshPairedDevices()
                 // Frame is authenticated and accepted only after pairing completes.
-                if (!notifyPeerState(payload.deviceId, payload.deviceName, PeerState.CONNECTED, payload.model)) return
+                if (!notifyPeerState(
+                        payload.deviceId,
+                        payload.deviceName,
+                        PeerState.CONNECTED,
+                        payload.model,
+                        authenticatedDeviceType = DeviceConnectDeviceType.fromWireName(payload.deviceType),
+                    )
+                ) {
+                    return
+                }
                 stateMutex.withLock {
                     playbackVersion = payload.playbackVersion
                     if (supportsPlayback()) {
@@ -1809,6 +1841,7 @@ class DeviceConnectManager
             }
 
             private suspend fun onPlaybackChunk(payload: PlaybackChunkPayload) {
+                if (closing) return
                 if (!supportsPlayback()) {
                     protocolViolation("playback before capability negotiation")
                     return
@@ -1959,6 +1992,9 @@ class DeviceConnectManager
                     try {
                         if (notifyPeer) {
                             withTimeoutOrNull(500) { sendEncrypted(DcMessageTypes.BYE, ByePayload()) }
+                            // Keep receiving briefly so the peer can consume BYE and close this
+                            // link intentionally instead of treating the transport close as a loss.
+                            withTimeoutOrNull(500) { done.await() }
                         }
                         collectJob?.cancel()
                         channel.close()
@@ -1994,7 +2030,15 @@ class DeviceConnectManager
                         val current = peerById[id]
                         if (current != null && hasAvailableDeviceConnectEndpoint(current)) {
                             if (current.state != PeerState.ACCOUNT_MISMATCH) {
-                                peerById[id] = current.copy(state = PeerState.DISCONNECTED)
+                                peerById[id] =
+                                    current.copy(
+                                        state =
+                                            if (intentionalClosure) {
+                                                PeerState.DISCOVERED
+                                            } else {
+                                                PeerState.DISCONNECTED
+                                            },
+                                    )
                             }
                         } else {
                             peerById.remove(id)
@@ -2035,6 +2079,7 @@ class DeviceConnectManager
                 name: String,
                 state: PeerState,
                 model: String = device.model,
+                authenticatedDeviceType: DeviceConnectDeviceType = DeviceConnectDeviceType.UNKNOWN,
             ): Boolean {
                 if (state == PeerState.CONNECTED) handshakeTimeoutJob?.cancel()
                 val safeName =
@@ -2049,6 +2094,16 @@ class DeviceConnectManager
                         // A blank previous service name is a tombstone: mDNS withdrew this exact
                         // endpoint while its socket was still live. Do not resurrect it on close.
                         val serviceName = prev?.serviceName ?: device.serviceName
+                        val storedType =
+                            _state.value.pairedDevices
+                                .firstOrNull { it.deviceId == id }
+                                ?.deviceType
+                        val safeType =
+                            selectDeviceConnectDeviceType(
+                                authenticated = authenticatedDeviceType,
+                                stored = storedType ?: DeviceConnectDeviceType.UNKNOWN,
+                                advertised = prev?.deviceType ?: device.deviceType,
+                            )
                         device =
                             device.copy(
                                 id = id,
@@ -2058,6 +2113,7 @@ class DeviceConnectManager
                                 host = host,
                                 port = port,
                                 serviceName = serviceName,
+                                deviceType = safeType,
                             )
                         // Merge any other entry that is the same physical device (same host:port) but
                         // was keyed differently (e.g. a discovered mDNS id vs the handshake device id).
@@ -2076,6 +2132,7 @@ class DeviceConnectManager
                                 state,
                                 safeModel,
                                 serviceName,
+                                safeType,
                             )
                         rebuildPeers()
                         if (state != PeerState.CONNECTED) {
@@ -2116,7 +2173,7 @@ class DeviceConnectManager
             pairStoreMutex.withLock {
                 pairStore
                     .pairsFor(identity)
-                    .map { PairedDevice(it.peerDeviceId, it.peerDeviceName, it.peerModel) }
+                    .map { PairedDevice(it.peerDeviceId, it.peerDeviceName, it.peerModel, it.peerDeviceType) }
             }
 
         private suspend fun refreshPairedDevices() {

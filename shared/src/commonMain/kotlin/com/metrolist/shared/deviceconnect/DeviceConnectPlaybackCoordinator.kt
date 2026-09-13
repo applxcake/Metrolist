@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlin.concurrent.Volatile
 import kotlin.random.Random
 import kotlin.time.TimeSource
 
@@ -78,6 +79,7 @@ class DeviceConnectPlaybackCoordinator(
 
     private val peers = mutableSetOf<String>()
     private val requested = mutableSetOf<String>()
+    private val pendingRemovals = mutableSetOf<String>()
     private val followers = mutableSetOf<String>()
     private val expectedNewcomers = mutableSetOf<String>()
     private val lastSharedQueueStateIds = mutableMapOf<String, String>()
@@ -273,6 +275,10 @@ class DeviceConnectPlaybackCoordinator(
         if (current.sessionId == null || deviceId !in current.members) return false
         return enqueue remove@{
             if (deviceId !in state.value.members) return@remove
+            pendingRemovals += deviceId
+            requested -= deviceId
+            explicitMergeIds -= deviceId
+            if (deviceId == localDeviceId()) reconnectDeadlines.keys.toList().forEach(::cancelReconnect) else cancelReconnect(deviceId)
             if (isFollowing) {
                 sendChecked(
                     state.value.coordinatorId ?: return@remove,
@@ -343,7 +349,13 @@ class DeviceConnectPlaybackCoordinator(
     ) {
         enqueue {
             peers -= peerId
-            if (intentional) {
+            if (localDeviceId() in pendingRemovals && peerId == state.value.coordinatorId) {
+                leaveAsRemoved()
+                return@enqueue
+            }
+            val requestedRemoval = peerId in pendingRemovals
+            val intentionalRemoval = intentional || requestedRemoval
+            if (intentionalRemoval) {
                 requested -= peerId
                 explicitMergeIds -= peerId
                 cancelReconnect(peerId)
@@ -351,7 +363,7 @@ class DeviceConnectPlaybackCoordinator(
             }
             pendingMerge?.takeIf { peerId in it.union }?.let { merge ->
                 merge.readyMembers -= peerId
-                if (intentional) clearPendingMerge(abort = true) else updatePendingMergeStatus()
+                if (intentionalRemoval) clearPendingMerge(abort = true) else updatePendingMergeStatus()
             }
             if (!isActive && desiredCoordinator != null &&
                 (peerId == desiredCoordinator || peerId == introductionPeer || peerId in pendingJoinMembers)
@@ -384,12 +396,13 @@ class DeviceConnectPlaybackCoordinator(
                 rejectAdmission(DcSyncError.UNAVAILABLE)
             }
             if (peerId in state.value.members) {
-                if (intentional) {
+                if (intentionalRemoval) {
                     removeMemberAfterLinkClosed(peerId)
                 } else {
                     handleUnexpectedMemberLoss(peerId)
                 }
             }
+            if (requestedRemoval) pendingRemovals -= peerId
         }
     }
 
@@ -2505,7 +2518,7 @@ class DeviceConnectPlaybackCoordinator(
         val current = canonical ?: return
         if (deviceId !in current.members) return
         if (deviceId == localDeviceId()) {
-            leaveAsRemoved()
+            leaveAsRemoved(closeLinks = false)
             return
         }
         val survivors = current.members - deviceId
@@ -2546,7 +2559,6 @@ class DeviceConnectPlaybackCoordinator(
         if (coordinator == localDeviceId()) followers += survivors - localDeviceId()
         publishCanonicalState(updated, coordinator)
         applyCanonical(updated)
-        disconnect(deviceId)
     }
 
     private suspend fun removeMemberAfterLinkClosed(peerId: String) {
@@ -2602,10 +2614,10 @@ class DeviceConnectPlaybackCoordinator(
         survivors.filter { it in peers }.forEach { sendChecked(it, notice) }
     }
 
-    private suspend fun leaveAsRemoved() {
+    private suspend fun leaveAsRemoved(closeLinks: Boolean = true) {
         if (!isFollowing) departLocalMember()
         val linkedMembers = state.value.members - localDeviceId()
-        linkedMembers.forEach(disconnect)
+        if (closeLinks) linkedMembers.forEach(disconnect)
         endSession(pause = true)
     }
 
@@ -2668,6 +2680,7 @@ class DeviceConnectPlaybackCoordinator(
             expectedNewcomers.clear()
             followers.clear()
             requested.clear()
+            pendingRemovals.clear()
             explicitMergeIds.clear()
             clock.reset()
             _state.value = DcSyncState(playbackAvailable = port != null)

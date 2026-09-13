@@ -27,8 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -94,6 +92,8 @@ internal fun PlayerBottomControls(
     isVideoAvailable: Boolean = false,
     onFullscreenClick: (() -> Unit)? = null,
     isFullscreen: Boolean = false,
+    onDeviceConnectClick: (() -> Unit)? = null,
+    isDeviceConnectActive: Boolean = false,
     modifier: Modifier = Modifier,
     isListenTogetherGuest: Boolean = false,
     controlHeight: Dp = QueuePeekHeight,
@@ -201,6 +201,8 @@ internal fun PlayerBottomControls(
                         ?.takeIf { sleepTimerState.isActive }
                         ?.let(::formatSleepTimerRemaining),
                 sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
+                onDeviceConnectClick = onDeviceConnectClick,
+                isDeviceConnectActive = isDeviceConnectActive,
                 touchTarget = touchTarget,
             )
 

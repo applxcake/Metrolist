@@ -8,7 +8,6 @@ package com.metrolist.desktop.state
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
@@ -61,6 +60,8 @@ object UiState {
             lyricsDrawerState.value = value
             if (value) persistentPlayerDrawerState.value = false
         }
+    var showDeviceConnectPanel by mutableStateOf(false)
+    var isDeviceConnectPanelModal by mutableStateOf(false)
     var showVideoViewer by mutableStateOf(false)
     var showVideoFullscreen by mutableStateOf(false)
     private val videoFullscreenQueueState = mutableStateOf(false)
@@ -96,4 +97,18 @@ object UiState {
     var appRefreshKey by mutableStateOf(0)
 
     var restartRequested by mutableStateOf(false)
+
+    fun toggleDeviceConnectPanel() {
+        showDeviceConnectPanel = !showDeviceConnectPanel
+        if (showDeviceConnectPanel) {
+            PlayerState.exitExpanded()
+            showPersistentPlayerDrawer = false
+            showLyricsDrawer = false
+        }
+    }
+
+    fun togglePersistentPlayerDrawer() {
+        showPersistentPlayerDrawer = !showPersistentPlayerDrawer
+        if (showPersistentPlayerDrawer) showDeviceConnectPanel = false
+    }
 }

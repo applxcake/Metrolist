@@ -103,13 +103,13 @@ class PlayerConnection(
 
     private val _currentSong = MutableStateFlow<SongItem?>(null)
     val currentSong: StateFlow<SongItem?> = _currentSong.asStateFlow()
-    private val _listenTogetherPlaybackRequests = MutableSharedFlow<ListenTogetherPlaybackRequest>(extraBufferCapacity = 1)
-    val listenTogetherPlaybackRequests: SharedFlow<ListenTogetherPlaybackRequest> = _listenTogetherPlaybackRequests
+    private val listenTogetherPlaybackRequestsState = MutableSharedFlow<ListenTogetherPlaybackRequest>(extraBufferCapacity = 1)
+    val listenTogetherPlaybackRequests: SharedFlow<ListenTogetherPlaybackRequest> = listenTogetherPlaybackRequestsState
 
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
-    private val _wantsPlayback = MutableStateFlow(false)
-    val wantsPlaybackState: StateFlow<Boolean> = _wantsPlayback.asStateFlow()
+    private val wantsPlaybackMutableState = MutableStateFlow(false)
+    val wantsPlaybackState: StateFlow<Boolean> = wantsPlaybackMutableState.asStateFlow()
 
     private val _volume = MutableStateFlow(1f)
     val volume: StateFlow<Float> = _volume.asStateFlow()
@@ -225,7 +225,7 @@ class PlayerConnection(
                 crossfadeStateValue.value = null
                 updatePlaybackState(Player.STATE_IDLE)
                 _isConnected.value = false
-                _wantsPlayback.value = false
+                wantsPlaybackMutableState.value = false
             }
         }
 
@@ -241,7 +241,7 @@ class PlayerConnection(
         val player = service.player
         updatePlaybackState(player.playbackState)
         player.addPlayerListener(readinessListener)
-        _wantsPlayback.value = player.wantsPlayback
+        wantsPlaybackMutableState.value = player.wantsPlayback
         _shuffleModeEnabled.value = player.isShuffleEnabled
         _repeatMode.value = service.repeatMode.value
         scope.launch {
@@ -256,7 +256,7 @@ class PlayerConnection(
             }
         }
         scope.launch {
-            player.wantsPlaybackState.collect { _wantsPlayback.value = it }
+            player.wantsPlaybackState.collect { wantsPlaybackMutableState.value = it }
         }
         scope.launch {
             player.volume.collect {
@@ -379,7 +379,7 @@ class PlayerConnection(
         url: String,
     ) {
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
-            _listenTogetherPlaybackRequests.tryEmit(ListenTogetherPlaybackRequest(song = song))
+            listenTogetherPlaybackRequestsState.tryEmit(ListenTogetherPlaybackRequest(song = song))
             return
         }
         if (AndroidDeviceConnect.intercept(
@@ -423,7 +423,8 @@ class PlayerConnection(
         val targetIndex = if (index < currentIndex) currentIndex else (currentIndex + 1).coerceAtMost(currentQueue.lastIndex)
         val song = currentQueue[index]
         val updatedSong =
-            song.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY)
+            song
+                .copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY)
                 .takeIf { song.queueSourceTitle.isRecommendedQueueSource() && index > currentIndex }
         if (index == targetIndex && updatedSong == null) return
         moveQueueItem(index, targetIndex, expectedQueue, updatedSong)
@@ -437,7 +438,7 @@ class PlayerConnection(
     ) {
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
             val selectedSong = songs.getOrElse(startIndex) { songs.firstOrNull() } ?: return
-            _listenTogetherPlaybackRequests.tryEmit(
+            listenTogetherPlaybackRequestsState.tryEmit(
                 ListenTogetherPlaybackRequest(
                     song = selectedSong,
                     queue = songs,
@@ -617,7 +618,7 @@ class PlayerConnection(
 
     fun startRadio(song: SongItem) {
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
-            _listenTogetherPlaybackRequests.tryEmit(ListenTogetherPlaybackRequest(song = song))
+            listenTogetherPlaybackRequestsState.tryEmit(ListenTogetherPlaybackRequest(song = song))
             return
         }
         if (AndroidDeviceConnect.intercept(

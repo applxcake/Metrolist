@@ -441,7 +441,7 @@ fun FrameWindowScope.DesktopMenuBar(
                         stringResource(Res.string.menu_show_playing_next)
                     },
                 icon = menuIcon(queuePainter),
-                onClick = { UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer },
+                onClick = UiState::togglePersistentPlayerDrawer,
             )
             Item(
                 text = stringResource(Res.string.menu_fullscreen_player),

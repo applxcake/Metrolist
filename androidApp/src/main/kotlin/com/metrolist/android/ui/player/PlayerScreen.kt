@@ -83,12 +83,14 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -138,6 +140,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -177,6 +180,7 @@ import com.metrolist.android.ui.components.ThumbnailCornerRadius
 import com.metrolist.android.ui.menu.LyricsMenu
 import com.metrolist.android.ui.menu.PlayerMenu
 import com.metrolist.android.ui.menu.SongDetailsSheet
+import com.metrolist.android.ui.screens.PlayerDeviceConnectSheet
 import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.android.ui.utils.nativeBlurCompat
 import com.metrolist.android.ui.utils.offscreenCompat
@@ -325,6 +329,7 @@ fun PlayerScreen(
         )
     }
     var showCastDialog by remember { mutableStateOf(false) }
+    var showDeviceConnectSheet by remember { mutableStateOf(false) }
     val localNetworkPermissionLauncher =
         androidx.activity.compose.rememberLauncherForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts
@@ -841,6 +846,8 @@ fun PlayerScreen(
                         onShareSong = viewModel::shareSong,
                         onToggleFullscreen = viewModel::toggleFullscreen,
                         onShowPlayerMenu = { showPlayerMenu = true },
+                        onOpenDeviceConnect = { showDeviceConnectSheet = true },
+                        isDeviceConnectActive = deviceConnectState.members.size > 1,
                     )
                 } else if (useLandscapeLayout) {
                     if (useTabletLayout) {
@@ -881,6 +888,8 @@ fun PlayerScreen(
                             playerType = playerType,
                             playPauseFocusRequester = playPauseFocusRequester,
                             showVideoSurface = showVideoSurface,
+                            onOpenDeviceConnect = { showDeviceConnectSheet = true },
+                            isDeviceConnectActive = deviceConnectState.members.size > 1,
                         )
                     } else {
                         LandscapePlayerContent(
@@ -920,6 +929,8 @@ fun PlayerScreen(
                             playerType = playerType,
                             playPauseFocusRequester = playPauseFocusRequester,
                             showVideoSurface = showVideoSurface,
+                            onOpenDeviceConnect = { showDeviceConnectSheet = true },
+                            isDeviceConnectActive = deviceConnectState.members.size > 1,
                             onOpenCast = {
                                 if (
                                     android.os.Build.VERSION.SDK_INT < 37 ||
@@ -1185,6 +1196,15 @@ fun PlayerScreen(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
+                                            PlayerDeviceConnectButton(
+                                                active = deviceConnectState.members.size > 1,
+                                                contentColor = textBackgroundColor,
+                                                buttonSize = 36.dp,
+                                                onClick = {
+                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    showDeviceConnectSheet = true
+                                                },
+                                            )
                                             if (!isListenTogetherGuest) {
                                                 FilledIconButton(
                                                     onClick = {
@@ -1636,6 +1656,16 @@ fun PlayerScreen(
                             onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
                             isVideoAvailable = uiState.isVideoAvailable,
                             isListenTogetherGuest = isListenTogetherGuest,
+                            onDeviceConnectClick =
+                                if (usesFullscreenThumbnail) {
+                                    {
+                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                        showDeviceConnectSheet = true
+                                    }
+                                } else {
+                                    null
+                                },
+                            isDeviceConnectActive = deviceConnectState.members.size > 1,
                         )
                     },
                 ) {
@@ -1688,6 +1718,10 @@ fun PlayerScreen(
                     onDeviceClick = { playerConnection?.castTo(it) },
                     onDisconnect = { playerConnection?.disconnectCast() },
                 )
+            }
+
+            if (showDeviceConnectSheet) {
+                PlayerDeviceConnectSheet(onDismissRequest = { showDeviceConnectSheet = false })
             }
 
             if (useLandscapeLayout && showQueue) {
@@ -1878,6 +1912,8 @@ private fun TabletPlayerContent(
     playerType: PlayerType = Settings.shared.playerType,
     playPauseFocusRequester: FocusRequester? = null,
     showVideoSurface: Boolean = false,
+    onOpenDeviceConnect: () -> Unit,
+    isDeviceConnectActive: Boolean,
 ) {
     val hapticManager = rememberHapticManager()
     val context = LocalContext.current
@@ -2128,6 +2164,11 @@ private fun TabletPlayerContent(
                                     isListenTogetherGuest = isListenTogetherGuest,
                                     controlHeight = if (compactHeight) 48.dp else 56.dp,
                                     touchTarget = 48.dp,
+                                    onDeviceConnectClick = {
+                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                        onOpenDeviceConnect()
+                                    },
+                                    isDeviceConnectActive = isDeviceConnectActive,
                                 )
                             }
                         }
@@ -2178,6 +2219,43 @@ private fun TabletPlayerContent(
     }
 }
 
+@Composable
+private fun PlayerDeviceConnectButton(
+    active: Boolean,
+    contentColor: Color,
+    buttonSize: Dp,
+    onClick: () -> Unit,
+) {
+    val activeDescription = stringResource(R.string.active)
+    FilledIconButton(
+        onClick = onClick,
+        shape = CircleShape,
+        colors =
+            IconButtonDefaults.filledIconButtonColors(
+                containerColor =
+                    if (active) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    },
+                contentColor = if (active) MaterialTheme.colorScheme.onPrimary else contentColor,
+            ),
+        modifier =
+            Modifier
+                .minimumInteractiveComponentSize()
+                .size(buttonSize)
+                .semantics {
+                    if (active) stateDescription = activeDescription
+                },
+    ) {
+        Icon(
+            imageVector = if (active) MetrolistIcons.Filled.Devices else MetrolistIcons.Outlined.Devices,
+            contentDescription = stringResource(R.string.device_connect_title),
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LandscapePlayerContent(
@@ -2217,6 +2295,8 @@ private fun LandscapePlayerContent(
     playerType: PlayerType = Settings.shared.playerType,
     playPauseFocusRequester: FocusRequester? = null,
     showVideoSurface: Boolean = false,
+    onOpenDeviceConnect: () -> Unit = {},
+    isDeviceConnectActive: Boolean = false,
     onOpenCast: () -> Unit = {},
     castState: CastState = CastState(),
     showVideoButton: Boolean = false,
@@ -2701,6 +2781,15 @@ private fun LandscapePlayerContent(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
+                                PlayerDeviceConnectButton(
+                                    active = isDeviceConnectActive,
+                                    contentColor = textBackgroundColor,
+                                    buttonSize = if (compactHeight) 36.dp else 40.dp,
+                                    onClick = {
+                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                        onOpenDeviceConnect()
+                                    },
+                                )
                                 if (!isListenTogetherGuest) {
                                     FilledIconButton(
                                         onClick = {

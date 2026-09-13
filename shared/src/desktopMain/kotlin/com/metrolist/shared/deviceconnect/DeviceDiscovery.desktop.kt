@@ -44,11 +44,9 @@ actual class DeviceDiscoveryController actual constructor(
     actual fun registerService(
         deviceId: String,
         port: Int,
+        deviceType: DeviceConnectDeviceType,
     ) {
-        val properties =
-            mapOf(
-                "deviceId" to Settings.shared.deviceConnectDeviceId,
-            )
+        val properties = deviceConnectDiscoveryTxtRecords(Settings.shared.deviceConnectDeviceId, deviceType)
         instances.forEach { jmDns ->
             runCatching {
                 jmDns.registerService(
@@ -107,7 +105,7 @@ actual class DeviceDiscoveryController actual constructor(
                             info.inet4Addresses.firstOrNull()
                                 ?: info.inetAddresses.firstOrNull { it is Inet4Address }
                                 ?: return
-                        val deviceId = info.getPropertyString("deviceId").orEmpty()
+                        val deviceId = info.getPropertyString(DEVICE_CONNECT_DEVICE_ID_TXT_KEY).orEmpty()
                         if (
                             deviceId.isBlank() ||
                             deviceId == Settings.shared.deviceConnectDeviceId ||
@@ -122,6 +120,7 @@ actual class DeviceDiscoveryController actual constructor(
                                 deviceName = "",
                                 host = host.hostAddress,
                                 port = info.port,
+                                deviceType = deviceConnectTypeFromTxtRecord(info::getPropertyString),
                             )
                         val changed =
                             synchronized(discoveryLock) {

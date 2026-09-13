@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
@@ -62,11 +63,12 @@ object AndroidListenTogetherManager {
         managerObserverJob?.cancel()
         val sync = AndroidDeviceConnect.manager.playbackSync
         _isGuestPlaybackLocked.value =
-            manager.isGuestPlaybackLocked || sync.state.value.roomRole == DcRoomRole.GUEST
+            manager.isGuestPlaybackLocked || (sync.isActive && sync.state.value.roomRole == DcRoomRole.GUEST)
         managerObserverJob =
             scope.launch {
                 combine(manager.role, manager.isInRoom, sync.state) { role, inRoom, syncState ->
-                    (role == ListenTogetherRoomRole.GUEST && inRoom) || syncState.roomRole == DcRoomRole.GUEST
+                    (role == ListenTogetherRoomRole.GUEST && inRoom) ||
+                        (syncState.sessionId != null && syncState.roomRole == DcRoomRole.GUEST)
                 }.collect { locked ->
                     _isGuestPlaybackLocked.value = locked
                 }
@@ -76,6 +78,19 @@ object AndroidListenTogetherManager {
     fun suggestTrack(song: SongItem) {
         val sync = AndroidDeviceConnect.manager.playbackSync
         if (sync.isActive) sync.suggestTrack(song) else sharedManager?.suggestTrack(song)
+    }
+
+    suspend fun leaveRoomAndWait(): Boolean {
+        val sync = AndroidDeviceConnect.manager.playbackSync
+        if (sync.isActive && sync.state.value.roomRole == DcRoomRole.GUEST) {
+            if (!sync.leaveRoom()) return false
+        } else {
+            sharedManager?.leaveRoomAndWait() ?: return false
+        }
+        return withTimeoutOrNull(20_000L) {
+            isGuestPlaybackLockedFlow.first { !it }
+            true
+        } == true
     }
 
     fun initialize(

@@ -105,6 +105,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.constants.BottomPlayerHeight
+import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.ListenTogetherState
@@ -578,6 +579,8 @@ fun StandardBottomPlayer(
     val playerBufferedPosition by PlayerState.playbackBufferedPosition.collectAsState()
     val playerDuration by PlayerState.playbackDuration.collectAsState()
     val castState by PlayerState.castManager.state.collectAsState()
+    val deviceConnectState by DesktopDeviceConnect.manager.playbackSync.state
+        .collectAsState()
     val isPlaying = PlayerState.isPlaying
     val currentSongId = PlayerState.currentTrack?.id
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
@@ -1194,9 +1197,7 @@ fun StandardBottomPlayer(
                         horizontalArrangement = Arrangement.End,
                     ) {
                         PlayerConnectedButtonGroup(
-                            onQueueClick = {
-                                UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
-                            },
+                            onQueueClick = UiState::togglePersistentPlayerDrawer,
                             onLyricsClick = {
                                 LyricsState.toggleLyricsDrawer()
                             },
@@ -1240,6 +1241,9 @@ fun StandardBottomPlayer(
                                     null
                                 },
                             isCasting = castState.isConnected,
+                            onDeviceConnectClick = UiState::toggleDeviceConnectPanel,
+                            isDeviceConnectActive =
+                                UiState.showDeviceConnectPanel || deviceConnectState.members.size > 1,
                         )
                     }
                 }

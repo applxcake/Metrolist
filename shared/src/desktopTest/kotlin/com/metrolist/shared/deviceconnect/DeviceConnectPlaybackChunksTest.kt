@@ -117,5 +117,6 @@ class DeviceConnectPlaybackChunksTest {
     fun missingCapabilityDefaultsToUnsupported() {
         val payload = DcJson.decodeFromString<DeviceInfoPayload>("""{"deviceId":"old-peer","deviceName":"Old","model":"Test"}""")
         assertEquals(0, payload.playbackVersion)
+        assertEquals(DeviceConnectDeviceType.UNKNOWN.wireName, payload.deviceType)
     }
 }

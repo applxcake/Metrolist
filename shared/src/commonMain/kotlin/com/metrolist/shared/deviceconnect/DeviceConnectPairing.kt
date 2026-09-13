@@ -105,6 +105,7 @@ internal data class DevicePair(
     val accountFingerprint: String,
     val anonymous: Boolean,
     val secret: ByteArray,
+    val peerDeviceType: DeviceConnectDeviceType = DeviceConnectDeviceType.UNKNOWN,
 )
 
 @Serializable
@@ -121,6 +122,7 @@ private data class StoredDevicePair(
     val accountFingerprint: String,
     val anonymous: Boolean,
     val secret: String,
+    val peerDeviceType: String = DeviceConnectDeviceType.UNKNOWN.wireName,
 )
 
 /** Local, account-scoped grants. The backing setting is routed to secure storage by platforms. */
@@ -146,10 +148,18 @@ internal class DevicePairStore(
         peerModel: String,
         identity: AccountIdentitySnapshot,
         secret: ByteArray,
+        peerDeviceType: DeviceConnectDeviceType = DeviceConnectDeviceType.UNKNOWN,
     ) {
         require(isValidDeviceId(peerDeviceId)) { "invalid peer device id" }
         require(identity.resolved) { "unresolved account identity" }
         require(secret.size == DEVICE_CONNECT_PAIR_SECRET_BYTES) { "invalid pair secret" }
+        val pairs = readForWrite()
+        val existing =
+            pairs.firstOrNull {
+                it.peerDeviceId == peerDeviceId &&
+                    it.accountFingerprint == identity.fingerprint &&
+                    it.anonymous == identity.anonymous
+            }
         val saved =
             StoredDevicePair(
                 peerDeviceId = peerDeviceId,
@@ -158,14 +168,20 @@ internal class DevicePairStore(
                 accountFingerprint = identity.fingerprint,
                 anonymous = identity.anonymous,
                 secret = secret.toBase64(),
+                peerDeviceType =
+                    if (peerDeviceType == DeviceConnectDeviceType.UNKNOWN) {
+                        existing?.peerDeviceType ?: DeviceConnectDeviceType.UNKNOWN.wireName
+                    } else {
+                        peerDeviceType.wireName
+                    },
             )
-        val pairs =
-            readForWrite().filterNot {
+        write(
+            pairs.filterNot {
                 it.peerDeviceId == peerDeviceId &&
                     it.accountFingerprint == identity.fingerprint &&
                     it.anonymous == identity.anonymous
-            } + saved
-        write(pairs)
+            } + saved,
+        )
     }
 
     fun forget(
@@ -209,6 +225,7 @@ internal class DevicePairStore(
         peerDeviceName: String,
         peerModel: String,
         identity: AccountIdentitySnapshot,
+        peerDeviceType: DeviceConnectDeviceType = DeviceConnectDeviceType.UNKNOWN,
     ): Boolean {
         if (!identity.resolved) return false
         val safeName = sanitizeDeviceName(peerDeviceName).ifBlank { peerDeviceId }
@@ -220,8 +237,18 @@ internal class DevicePairStore(
                     stored.accountFingerprint == identity.fingerprint &&
                     stored.anonymous == identity.anonymous
                 ) {
-                    changed = changed || stored.peerDeviceName != safeName || stored.peerModel != safeModel
-                    stored.copy(peerDeviceName = safeName, peerModel = safeModel)
+                    val safeType =
+                        if (peerDeviceType == DeviceConnectDeviceType.UNKNOWN) {
+                            stored.peerDeviceType
+                        } else {
+                            peerDeviceType.wireName
+                        }
+                    changed =
+                        changed ||
+                        stored.peerDeviceName != safeName ||
+                        stored.peerModel != safeModel ||
+                        stored.peerDeviceType != safeType
+                    stored.copy(peerDeviceName = safeName, peerModel = safeModel, peerDeviceType = safeType)
                 } else {
                     stored
                 }
@@ -275,6 +302,7 @@ private fun StoredDevicePair.toDevicePair(): DevicePair? =
             accountFingerprint = accountFingerprint,
             anonymous = anonymous,
             secret = decodedSecret,
+            peerDeviceType = DeviceConnectDeviceType.fromWireName(peerDeviceType),
         )
     }.getOrNull()
 

@@ -34,5 +34,7 @@ expect fun PlayerConnectedButtonGroup(
     isSubtitleActive: Boolean = false,
     onCastClick: (() -> Unit)? = null,
     isCasting: Boolean = false,
+    onDeviceConnectClick: (() -> Unit)? = null,
+    isDeviceConnectActive: Boolean = false,
     touchTarget: Dp = 40.dp,
 )

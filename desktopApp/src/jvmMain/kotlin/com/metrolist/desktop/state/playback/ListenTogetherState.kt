@@ -128,7 +128,8 @@ object ListenTogetherState {
     fun isListenTogetherGuest(): Boolean {
         val isInRoom by listenTogetherManager.isInRoom.collectAsState()
         val role by listenTogetherManager.role.collectAsState()
-        val deviceConnectState by DesktopDeviceConnect.manager.playbackSync.state.collectAsState()
+        val deviceConnectState by DesktopDeviceConnect.manager.playbackSync.state
+            .collectAsState()
         return (deviceConnectState.sessionId != null && deviceConnectState.roomRole == DcRoomRole.GUEST) ||
             (isInRoom && role == ListenTogetherRoomRole.GUEST)
     }

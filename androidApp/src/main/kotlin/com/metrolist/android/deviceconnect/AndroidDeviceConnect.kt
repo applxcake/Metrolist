@@ -15,13 +15,14 @@ import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.shared.deviceconnect.DcPlaybackCommand
 import com.metrolist.shared.deviceconnect.DcPlaybackSnapshot
 import com.metrolist.shared.deviceconnect.DcRepeatMode
+import com.metrolist.shared.deviceconnect.DeviceConnectDeviceType
 import com.metrolist.shared.deviceconnect.DeviceConnectManager
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueSnapshot
 
 /** Single shared DeviceConnect manager instance for the Android app. */
 object AndroidDeviceConnect {
-    val manager = DeviceConnectManager()
+    val manager = DeviceConnectManager(localDeviceType = DeviceConnectDeviceType.ANDROID_PHONE)
 
     fun intercept(
         command: DcPlaybackCommand,

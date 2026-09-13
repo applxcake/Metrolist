@@ -67,6 +67,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.active
 import com.metrolist.shared.generated.resources.cast
 import com.metrolist.shared.generated.resources.close_miniplayer
+import com.metrolist.shared.generated.resources.device_connect_title
 import com.metrolist.shared.generated.resources.exit_fullscreen
 import com.metrolist.shared.generated.resources.fullscreen
 import com.metrolist.shared.generated.resources.lyrics
@@ -118,6 +119,8 @@ actual fun PlayerConnectedButtonGroup(
     isSubtitleActive: Boolean,
     onCastClick: (() -> Unit)?,
     isCasting: Boolean,
+    onDeviceConnectClick: (() -> Unit)?,
+    isDeviceConnectActive: Boolean,
     @Suppress("UNUSED_PARAMETER") touchTarget: Dp,
 ) {
     val iconSize = if (compact) 20.dp else 24.dp
@@ -174,6 +177,14 @@ actual fun PlayerConnectedButtonGroup(
                 PlayerControlAction(MetrolistIcons.Default.Lyrics, stringResource(Res.string.lyrics), it, isLyricsActive)
             },
             onCastClick?.let { PlayerControlAction(MetrolistIcons.Outlined.Cast, stringResource(Res.string.cast), it, isCasting) },
+            onDeviceConnectClick?.let {
+                PlayerControlAction(
+                    if (isDeviceConnectActive) MetrolistIcons.Filled.Devices else MetrolistIcons.Outlined.Devices,
+                    stringResource(Res.string.device_connect_title),
+                    it,
+                    isDeviceConnectActive,
+                )
+            },
             onVideoClick?.let {
                 PlayerControlAction(MovieIcon, stringResource(Res.string.video_viewer), it, isVideoActive)
             },

@@ -10,6 +10,21 @@
 
 package com.metrolist.shared.deviceconnect
 
+internal const val DEVICE_CONNECT_DEVICE_ID_TXT_KEY = "deviceId"
+internal const val DEVICE_CONNECT_DEVICE_TYPE_TXT_KEY = "deviceType"
+
+internal fun deviceConnectDiscoveryTxtRecords(
+    deviceId: String,
+    deviceType: DeviceConnectDeviceType,
+): Map<String, String> =
+    mapOf(
+        DEVICE_CONNECT_DEVICE_ID_TXT_KEY to deviceId,
+        DEVICE_CONNECT_DEVICE_TYPE_TXT_KEY to deviceType.wireName,
+    )
+
+internal fun deviceConnectTypeFromTxtRecord(valueFor: (String) -> String?): DeviceConnectDeviceType =
+    DeviceConnectDeviceType.fromWireName(valueFor(DEVICE_CONNECT_DEVICE_TYPE_TXT_KEY))
+
 expect class DeviceDiscoveryController(
     context: Any,
     onError: (message: String, throwable: Throwable?) -> Unit,
@@ -18,6 +33,7 @@ expect class DeviceDiscoveryController(
     fun registerService(
         deviceId: String,
         port: Int,
+        deviceType: DeviceConnectDeviceType = DeviceConnectDeviceType.UNKNOWN,
     )
 
     fun unregisterService()
@@ -41,6 +57,7 @@ expect class DeviceDiscoveryController(
  * @param deviceName human-readable name when already authorized locally; new peers leave it blank.
  * @param host resolved IPv4 address.
  * @param port resolved port.
+ * @param deviceType untrusted device-type hint from the TXT record.
  */
 data class DiscoveredDevice(
     val serviceName: String,
@@ -48,4 +65,5 @@ data class DiscoveredDevice(
     val deviceName: String,
     val host: String,
     val port: Int,
+    val deviceType: DeviceConnectDeviceType = DeviceConnectDeviceType.UNKNOWN,
 )

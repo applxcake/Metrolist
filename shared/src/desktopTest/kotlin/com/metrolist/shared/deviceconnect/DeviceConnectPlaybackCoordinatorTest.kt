@@ -481,6 +481,13 @@ class DeviceConnectPlaybackCoordinatorTest {
                 assertEquals(15_000L, restored.playback.positionMs)
                 assertEquals(graph.nowMs, restored.anchorTimeMs)
 
+                fun pongCount() =
+                    graph.packets.count {
+                        it.from == host.id && it.to == follower.id && it.message.type == DcSyncMessageType.PONG
+                    }
+                val pongsBefore = pongCount()
+                eventually { pongCount() > pongsBefore }
+                settle()
                 graph.nowMs += 2_000L
                 host.port.value = host.port.value.copy(positionMs = 18_000L)
                 follower.port.value = follower.port.value.copy(positionMs = 18_000L)
@@ -1495,6 +1502,107 @@ class DeviceConnectPlaybackCoordinatorTest {
                 assertEquals(retained, removed.port.value.queue)
                 assertTrue(removed.port.audioOutputEnabled)
                 assertTrue(first.port.value.playing)
+            }
+        }
+
+    @Test
+    fun selfDisconnectPausesDepartingDeviceAndRestoresSurvivorAudio() =
+        runBlocking {
+            for (leavingId in listOf("a", "b")) {
+                PlaybackGraph(this).use { graph ->
+                    val coordinator = graph.node("a", playback().copy(playing = true))
+                    val follower = graph.node("b", playback(emptyList()))
+                    graph.link(coordinator.id, follower.id, initiator = coordinator.id)
+                    eventually { follower.core.isFollowing && follower.port.value.queue == coordinator.port.value.queue }
+                    val leaving = graph.nodes.getValue(leavingId)
+                    val survivor = if (leaving == coordinator) follower else coordinator
+                    val retained = leaving.port.value.queue
+
+                    assertTrue(leaving.core.setAudioOutput(leaving.id, true))
+                    assertTrue(leaving.core.setAudioOutput(survivor.id, false))
+                    eventually {
+                        leaving.core.state.value.audioOutputIds == setOf(leaving.id) &&
+                            survivor.core.state.value.audioOutputIds == setOf(leaving.id) && !survivor.port.audioOutputEnabled
+                    }
+
+                    assertTrue(leaving.core.removeMember(leaving.id))
+
+                    eventually {
+                        !leaving.core.isActive && !leaving.port.value.playing &&
+                            survivor.core.state.value.members == setOf(survivor.id) &&
+                            survivor.core.state.value.audioOutputIds == setOf(survivor.id) &&
+                            survivor.port.audioOutputEnabled && survivor.port.value.playing
+                    }
+                    assertEquals(retained, leaving.port.value.queue)
+                    assertTrue(leaving.port.audioOutputEnabled)
+                    assertEquals(survivor.id, survivor.core.state.value.coordinatorId)
+                }
+            }
+        }
+
+    @Test
+    fun manualRemovalWaitsForLeaveReceiptBeforeClosingAndNeitherPeerReconnects() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val coordinator = graph.node("a", playback().copy(playing = true))
+                val follower = graph.node("b", playback(emptyList()))
+                graph.link(coordinator.id, follower.id, initiator = coordinator.id)
+                eventually { follower.core.isFollowing && follower.port.value.playing }
+                graph.autoConnect = false
+                graph.hold = {
+                    it.from == coordinator.id && it.to == follower.id && it.message.type == DcSyncMessageType.LEAVE &&
+                        it.message.peerId == follower.id && it.message.snapshot != null
+                }
+
+                assertTrue(coordinator.core.removeMember(follower.id))
+                eventually { graph.held.any { it.message.type == DcSyncMessageType.LEAVE } }
+                assertEquals(setOf(coordinator.id), coordinator.core.state.value.members)
+                assertTrue(graph.disconnectAttempts.isEmpty())
+
+                graph.flushHeld()
+                eventually {
+                    !follower.core.isActive && !follower.port.value.playing &&
+                        graph.disconnectAttempts.contains(follower.id to coordinator.id)
+                }
+                graph.drop(coordinator.id, follower.id, intentional = false)
+
+                eventually {
+                    coordinator.core.state.value.reconnectingMembers
+                        .isEmpty() &&
+                        follower.core.state.value.reconnectingMembers
+                            .isEmpty()
+                }
+                assertTrue(graph.connectionAttempts.isEmpty())
+            }
+        }
+
+    @Test
+    fun selfRemovalStillWaitsForCoordinatorWhenAnotherMemberDisconnects() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val coordinator = graph.node("a", playback().copy(playing = true))
+                val follower = graph.node("b", playback(emptyList()))
+                val other = graph.node("c", playback(emptyList()))
+                graph.link(coordinator.id, follower.id, initiator = coordinator.id)
+                eventually { follower.core.isFollowing }
+                graph.link(other.id, follower.id, initiator = other.id)
+                eventually { follower.core.state.value.members == setOf(coordinator.id, follower.id, other.id) }
+                graph.autoConnect = false
+                graph.hold = {
+                    it.from == coordinator.id && it.to == follower.id && it.message.type == DcSyncMessageType.LEAVE &&
+                        it.message.peerId == follower.id && it.message.snapshot != null
+                }
+
+                assertTrue(follower.core.removeMember(follower.id))
+                eventually { graph.held.any { it.to == follower.id && it.message.type == DcSyncMessageType.LEAVE } }
+                graph.drop(follower.id, other.id, intentional = false)
+
+                eventually {
+                    follower.core.isActive && follower.core.state.value.coordinatorId == coordinator.id
+                }
+
+                graph.flushHeld()
+                eventually { !follower.core.isActive }
             }
         }
 

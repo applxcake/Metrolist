@@ -10,11 +10,35 @@ import com.metrolist.shared.settings.Settings
 /** Platform device model string (manufacturer + model on Android, "Desktop" on JVM). */
 expect fun getDeviceModelString(): String
 
+enum class DeviceConnectDeviceType(
+    val wireName: String,
+) {
+    ANDROID_PHONE("android_phone"),
+    DESKTOP("desktop"),
+    ANDROID_AUTO("android_auto"),
+    WEAR_OS("wear_os"),
+    IOS("ios"),
+    UNKNOWN("unknown"),
+    ;
+
+    companion object {
+        fun fromWireName(value: String?): DeviceConnectDeviceType = entries.firstOrNull { it.wireName == value } ?: UNKNOWN
+    }
+}
+
+internal fun selectDeviceConnectDeviceType(
+    authenticated: DeviceConnectDeviceType = DeviceConnectDeviceType.UNKNOWN,
+    stored: DeviceConnectDeviceType = DeviceConnectDeviceType.UNKNOWN,
+    advertised: DeviceConnectDeviceType = DeviceConnectDeviceType.UNKNOWN,
+): DeviceConnectDeviceType =
+    listOf(authenticated, stored, advertised)
+        .firstOrNull { it != DeviceConnectDeviceType.UNKNOWN } ?: DeviceConnectDeviceType.UNKNOWN
+
 /**
  * Build the local device's [DeviceInfoPayload], generating + persisting a stable
  * per-install device id if needed.
  */
-fun buildLocalDeviceInfo(): DeviceInfoPayload {
+fun buildLocalDeviceInfo(deviceType: DeviceConnectDeviceType = DeviceConnectDeviceType.UNKNOWN): DeviceInfoPayload {
     val id =
         Settings.shared.deviceConnectDeviceId.ifBlank {
             val generated =
@@ -31,5 +55,6 @@ fun buildLocalDeviceInfo(): DeviceInfoPayload {
         deviceId = id,
         deviceName = name,
         model = getDeviceModelString(),
+        deviceType = deviceType.wireName,
     )
 }

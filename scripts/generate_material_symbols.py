@@ -76,6 +76,9 @@ LEGACY_GLYPHS = {
     "PeopleOutline": "group",
 }
 
+# Official SVGs checked into the generated file because the current variable font omits them.
+STATIC_SVG_ICONS = {"DeviceUnknown", "PhoneAndroid", "PhoneIphone"}
+
 AUTO_MIRRORED = {
     "arrow_back", "arrow_back_ios", "arrow_back_ios_new", "arrow_forward",
     "arrow_forward_ios", "arrow_left", "arrow_right", "arrow_right_alt",
@@ -226,7 +229,7 @@ def write_file(style: str, entries: dict[str, str]) -> None:
 
 
 def verify(styles: list[str], fill: float | None) -> int:
-    total = mismatches = missing = legacy_kept = 0
+    mismatches = missing = 0
     for style in styles:
         if style not in OUTPUT_FILES: continue
         path = ICON_DIR / OUTPUT_FILES[style]
@@ -236,13 +239,12 @@ def verify(styles: list[str], fill: float | None) -> int:
         glyphs = {glyph_for(name) for name in entries}
         font = get_font(style, resolved, glyphs)
         for name, existing in entries.items():
-            total += 1
             glyph = glyph_for(name)
             try:
                 generated = extract_glyph(font, glyph)
             except KeyError:
-                legacy_kept += 1 if name in LEGACY_GLYPHS else 0
-                missing += 0 if name in LEGACY_GLYPHS else 1
+                if name not in LEGACY_GLYPHS and name not in STATIC_SVG_ICONS:
+                    missing += 1
                 continue
             if existing != generated:
                 mismatches += 1

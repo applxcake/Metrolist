@@ -212,7 +212,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Duration.Companion.milliseconds
 import com.metrolist.android.ui.screens.settings.IntegrationsScreen as SettingsIntegrationsScreen
@@ -614,10 +613,7 @@ fun MetrolistApp(
         ) {
             Column(Modifier.fillMaxSize()) {
                 val rootColumnScope = this
-                ListenTogetherPlaybackRequestHandler(
-                    playerConnection = playerConnection,
-                    listenTogetherManager = listenTogetherManager,
-                )
+                ListenTogetherPlaybackRequestHandler(playerConnection)
                 BoxWithConstraints(
                     Modifier
                         .weight(1f)
@@ -1383,10 +1379,7 @@ fun MetrolistApp(
 }
 
 @Composable
-private fun ListenTogetherPlaybackRequestHandler(
-    playerConnection: PlayerConnection,
-    listenTogetherManager: com.metrolist.shared.listentogether.ListenTogetherManager,
-) {
+private fun ListenTogetherPlaybackRequestHandler(playerConnection: PlayerConnection) {
     var request by remember { mutableStateOf<ListenTogetherPlaybackRequest?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -1425,18 +1418,16 @@ private fun ListenTogetherPlaybackRequestHandler(
                         onClick = {
                             request = null
                             scope.launch {
-                                listenTogetherManager.leaveRoom()
-                                withTimeoutOrNull(3000) {
-                                    listenTogetherManager.isInRoom.first { !it }
-                                }
-                                if (pending.queue.isNotEmpty()) {
-                                    playerConnection.playQueue(
-                                        pending.queue,
-                                        pending.startIndex,
-                                        pending.queueTitle,
-                                    )
-                                } else {
-                                    playerConnection.playSong(pending.song, "")
+                                if (AndroidListenTogetherManager.leaveRoomAndWait()) {
+                                    if (pending.queue.isNotEmpty()) {
+                                        playerConnection.playQueue(
+                                            pending.queue,
+                                            pending.startIndex,
+                                            pending.queueTitle,
+                                        )
+                                    } else {
+                                        playerConnection.playSong(pending.song, "")
+                                    }
                                 }
                             }
                         },

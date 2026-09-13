@@ -84,8 +84,16 @@ class DeviceConnectPlaybackReducerTest {
 
         val moved = reduceDcPlayback(state, DcPlaybackCommand(DcPlaybackAction.MOVE, listOf(updated), index = 0, toIndex = 1))!!
 
-        assertEquals(listOf("other", "song"), moved.playback.queue.displayedItems.map { it.id })
-        assertEquals("manual", moved.playback.queue.displayedItems[1].queueSourceTitle)
+        assertEquals(
+            listOf("other", "song"),
+            moved.playback.queue.displayedItems
+                .map { it.id },
+        )
+        assertEquals(
+            "manual",
+            moved.playback.queue.displayedItems[1]
+                .queueSourceTitle,
+        )
         assertNull(
             reduceDcPlayback(
                 state,

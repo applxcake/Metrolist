@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.state.DesktopNavigation
 import com.metrolist.desktop.state.LyricsState
 import com.metrolist.desktop.state.PlayerState
@@ -80,6 +81,9 @@ private fun handleAwtKeyEvent(
             owner?.inputMethodRequests != null ||
             UiState.isTextInputFocused ||
             UiState.isSearchFocused
+    val pairingApprovalPending =
+        DesktopDeviceConnect.manager.state.value.pairingRequests
+            .any { it.requiresApproval }
     val modalActive = focusManager.activeWindow is Dialog || isComposeModalActive()
     if (event.keyCode == AwtKeyEvent.VK_F5 && modalActive) return false
     return handleShortcut(
@@ -90,6 +94,7 @@ private fun handleAwtKeyEvent(
         suppressUnmodified = editableInputActive || modalActive,
         onRefresh = onRefresh,
         toggleWindowFullscreen = toggleWindowFullscreen,
+        pairingApprovalPending = pairingApprovalPending,
     )
 }
 
@@ -98,7 +103,7 @@ private fun isPrimaryModifier(
     meta: Boolean,
 ): Boolean = if (OsUtil.isMac) meta && !ctrl else ctrl || meta
 
-private fun handleShortcut(
+internal fun handleShortcut(
     ctrl: Boolean,
     meta: Boolean,
     shift: Boolean,
@@ -106,7 +111,9 @@ private fun handleShortcut(
     suppressUnmodified: Boolean,
     onRefresh: () -> Unit,
     toggleWindowFullscreen: () -> Unit,
+    pairingApprovalPending: Boolean = false,
 ): Boolean {
+    if (pairingApprovalPending) return false
     val primary = isPrimaryModifier(ctrl, meta)
 
     if (primary && keyCodeMatches(keyCode, Key.K, AwtKeyEvent.VK_K)) {
@@ -145,6 +152,11 @@ private fun handleShortcut(
 
             UiState.showFloatingSearch -> {
                 UiState.showFloatingSearch = false
+                true
+            }
+
+            UiState.showDeviceConnectPanel -> {
+                UiState.showDeviceConnectPanel = false
                 true
             }
 
@@ -199,6 +211,11 @@ private fun handleShortcut(
     if (suppressUnmodified) return false
 
     return when {
+        !ctrl && !meta && !shift && keyCodeMatches(keyCode, Key.D, AwtKeyEvent.VK_D) -> {
+            UiState.toggleDeviceConnectPanel()
+            true
+        }
+
         keyCodeMatches(keyCode, Key.Slash, AwtKeyEvent.VK_SLASH) -> {
             triggerSearchShortcut()
             true
@@ -300,7 +317,7 @@ private fun handleShortcut(
                 val showQueue = !UiState.showVideoFullscreenQueue
                 UiState.showVideoFullscreenQueue = showQueue
             } else {
-                UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
+                UiState.togglePersistentPlayerDrawer()
             }
             true
         }
@@ -556,6 +573,7 @@ private fun isComposeModalActive(): Boolean =
         UiState.showLogViewer ||
         UiState.showTokenLogin ||
         UiState.showFloatingSearch ||
+        (UiState.showDeviceConnectPanel && UiState.isDeviceConnectPanelModal) ||
         UiState.showAppearanceSettings ||
         UiState.showThemeSettings ||
         UiState.showSliderStyleDialog ||

@@ -124,6 +124,8 @@ fun FullscreenPlayerContent(
     onShareSong: () -> Unit,
     onToggleFullscreen: () -> Unit,
     onShowPlayerMenu: () -> Unit,
+    onOpenDeviceConnect: () -> Unit,
+    isDeviceConnectActive: Boolean,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -296,6 +298,8 @@ fun FullscreenPlayerContent(
                 onToggleRepeat = viewModel::toggleRepeat,
                 onShowPlayerMenu = onShowPlayerMenu,
                 onToggleSubtitle = { viewModel.setSubtitleActive(!uiState.isSubtitleActive) },
+                onOpenDeviceConnect = onOpenDeviceConnect,
+                isDeviceConnectActive = isDeviceConnectActive,
                 visible = controlsVisible,
                 onVisibilityChange = { controlsVisible = it },
                 viewModel = viewModel,
@@ -326,6 +330,8 @@ private fun FullscreenControlsOverlay(
     onToggleRepeat: () -> Unit,
     onShowPlayerMenu: () -> Unit,
     onToggleSubtitle: () -> Unit,
+    onOpenDeviceConnect: () -> Unit,
+    isDeviceConnectActive: Boolean,
     visible: Boolean,
     onVisibilityChange: (Boolean) -> Unit,
     viewModel: PlayerViewModel,
@@ -569,6 +575,8 @@ private fun FullscreenControlsOverlay(
                                     },
                                 onSubtitleClick = onToggleSubtitle,
                                 isSubtitleActive = uiState.isSubtitleActive,
+                                onDeviceConnectClick = onOpenDeviceConnect,
+                                isDeviceConnectActive = isDeviceConnectActive,
                                 touchTarget = 40.dp,
                             )
                         }

@@ -75,6 +75,8 @@ actual fun PlayerConnectedButtonGroup(
     isSubtitleActive: Boolean,
     onCastClick: (() -> Unit)?,
     isCasting: Boolean,
+    onDeviceConnectClick: (() -> Unit)?,
+    isDeviceConnectActive: Boolean,
     touchTarget: Dp,
 ) {
     val iconSize = if (compact) 20.dp else 24.dp

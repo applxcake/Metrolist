@@ -1659,6 +1659,8 @@
     <string name="device_connect_no_devices">No devices found on the network yet.</string>
     <!-- Translators: Label for disconnect in the Device Connect. -->
     <string name="device_connect_disconnect">Disconnect</string>
+    <!-- Retained for translation catalog compatibility; no longer referenced by Device Connect. -->
+    <string name="device_connect_loopback">Run loopback self-test</string>
     <!-- Translators: Label for rescan in the Device Connect. -->
     <string name="device_connect_rescan">Rescan</string>
     <!-- Translators: Label for account mismatch in the Device Connect. -->
@@ -1688,6 +1690,15 @@
     <string name="device_connect_forget_title">Forget %1$s?</string>
     <string name="device_connect_forget_message">This device must be paired again before it can reconnect.</string>
     <string name="device_connect_offline">Offline</string>
+    <string name="device_connect_device_type_android_phone">Android phone</string>
+    <string name="device_connect_device_type_desktop">Desktop</string>
+    <string name="device_connect_device_type_android_auto">Android Auto</string>
+    <string name="device_connect_device_type_wear_os">Wear OS</string>
+    <string name="device_connect_device_type_ios">iOS</string>
+    <string name="device_connect_device_type_unknown">Unknown device</string>
+    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
+    <string name="device_connect_picker_title">Connect to a device</string>
+    <string name="device_connect_available">Available</string>
 
     <!-- Crash report -->
     <!-- Translators: Message explaining upload disclosure in the crash reporting. -->
@@ -4245,6 +4256,8 @@
     <string name="shortcut_toggle_lyrics">Toggle lyrics panel / drawer</string>
     <!-- Translators: Imperative action label for toggle queue in the desktop keyboard shortcuts. -->
     <string name="shortcut_toggle_queue">Toggle queue panel / drawer</string>
+    <!-- Translators: Imperative action label for showing or hiding the Device Connect panel. -->
+    <string name="shortcut_toggle_device_connect">Toggle Device Connect panel</string>
     <!-- Translators: Imperative action label for open settings in the desktop keyboard shortcuts. -->
     <string name="shortcut_open_settings">Open settings</string>
     <!-- Translators: Imperative action label for toggle shortcuts in the desktop keyboard shortcuts. -->

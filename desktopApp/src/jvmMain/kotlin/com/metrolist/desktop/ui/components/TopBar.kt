@@ -105,6 +105,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowScope
+import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.AuthState
 import com.metrolist.desktop.state.BrowseState
@@ -127,6 +128,7 @@ import com.metrolist.shared.generated.resources.cd_account_menu
 import com.metrolist.shared.generated.resources.cd_devtools
 import com.metrolist.shared.generated.resources.clear_search
 import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.device_connect_title
 import com.metrolist.shared.generated.resources.done_editing
 import com.metrolist.shared.generated.resources.downloading
 import com.metrolist.shared.generated.resources.downloading_count
@@ -311,6 +313,8 @@ fun WindowScope.TopBarWithPlayer(
     val isPlaying = PlayerState.isPlaying
     val position by PlayerState.playbackPosition.collectAsState()
     val duration by PlayerState.playbackDuration.collectAsState()
+    val deviceConnectState by DesktopDeviceConnect.manager.playbackSync.state
+        .collectAsState()
     val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
     val swapControls = PlayerState.swapPlayerControls
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
@@ -624,15 +628,37 @@ fun WindowScope.TopBarWithPlayer(
 
                             val isQueueOpen = UiState.showPersistentPlayerDrawer
                             IconButton(
-                                onClick = {
-                                    UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
-                                },
+                                onClick = UiState::togglePersistentPlayerDrawer,
                                 modifier = Modifier.size(40.dp),
                             ) {
                                 Icon(
                                     MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
                                     contentDescription = stringResource(Res.string.queue),
                                     tint = if (isQueueOpen) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+
+                            val isDeviceConnectActive =
+                                UiState.showDeviceConnectPanel || deviceConnectState.members.size > 1
+                            IconButton(
+                                onClick = UiState::toggleDeviceConnectPanel,
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Icon(
+                                    imageVector =
+                                        if (isDeviceConnectActive) {
+                                            MetrolistIcons.Filled.Devices
+                                        } else {
+                                            MetrolistIcons.Outlined.Devices
+                                        },
+                                    contentDescription = stringResource(Res.string.device_connect_title),
+                                    tint =
+                                        if (isDeviceConnectActive) {
+                                            colorScheme.primary
+                                        } else {
+                                            colorScheme.onSurfaceVariant
+                                        },
                                     modifier = Modifier.size(18.dp),
                                 )
                             }

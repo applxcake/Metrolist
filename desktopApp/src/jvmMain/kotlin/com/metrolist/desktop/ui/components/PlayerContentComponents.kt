@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.ListenTogetherState
 import com.metrolist.desktop.state.LyricsState
@@ -113,6 +114,8 @@ fun PlayerCoreContent(
     val playerMenu = rememberCursorContextMenuState()
     val castState by PlayerState.castManager.state.collectAsState()
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
+    val deviceConnectState by DesktopDeviceConnect.manager.playbackSync.state
+        .collectAsState()
     var showCastDialog by remember { mutableStateOf(false) }
     var showDetailsDialog by remember { mutableStateOf(false) }
     var showSleepDialog by remember { mutableStateOf(false) }
@@ -297,9 +300,7 @@ fun PlayerCoreContent(
                     repeatMode = RepeatMode.OFF,
                     volume = PlayerState.volume,
                     onVolumeChange = { PlayerState.setVolumeLevel(it) },
-                    onQueueClick = {
-                        UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
-                    },
+                    onQueueClick = UiState::togglePersistentPlayerDrawer,
                     onLyricsClick = {
                         LyricsState.toggleLyricsDrawer()
                     },
@@ -334,6 +335,8 @@ fun PlayerCoreContent(
                             null
                         },
                     isCasting = castState.isConnected,
+                    onDeviceConnectClick = UiState::toggleDeviceConnectPanel,
+                    isDeviceConnectActive = deviceConnectState.members.size > 1,
                     onFullscreenClick = { toggleWindowFullscreen() },
                     isFullscreen = PlayerState.isFullscreen,
                 )

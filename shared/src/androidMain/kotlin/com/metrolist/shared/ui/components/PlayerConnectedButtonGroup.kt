@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.active
 import com.metrolist.shared.generated.resources.cast
+import com.metrolist.shared.generated.resources.device_connect_title
 import com.metrolist.shared.generated.resources.fullscreen
 import com.metrolist.shared.generated.resources.lyrics
 import com.metrolist.shared.generated.resources.menu_repeat
@@ -73,6 +74,8 @@ actual fun PlayerConnectedButtonGroup(
     isSubtitleActive: Boolean,
     onCastClick: (() -> Unit)?,
     isCasting: Boolean,
+    onDeviceConnectClick: (() -> Unit)?,
+    isDeviceConnectActive: Boolean,
     touchTarget: Dp,
 ) {
     val iconSize = if (compact) 20.dp else 24.dp
@@ -134,6 +137,19 @@ actual fun PlayerConnectedButtonGroup(
                     contentDescription = stringResource(Res.string.cast),
                     onClick = it,
                     checked = isCasting,
+                )
+            },
+            onDeviceConnectClick?.let {
+                PlayerControlAction(
+                    icon =
+                        if (isDeviceConnectActive) {
+                            MetrolistIcons.Filled.Devices
+                        } else {
+                            MetrolistIcons.Outlined.Devices
+                        },
+                    contentDescription = stringResource(Res.string.device_connect_title),
+                    onClick = it,
+                    checked = isDeviceConnectActive,
                 )
             },
             onVideoClick?.let {

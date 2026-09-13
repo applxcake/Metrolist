@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -30,9 +31,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,22 +54,74 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.shared.deviceconnect.DeviceConnectAudioOutputs
+import com.metrolist.shared.deviceconnect.DeviceConnectDeviceTypeIcon
 import com.metrolist.shared.deviceconnect.DeviceConnectManager
+import com.metrolist.shared.deviceconnect.DeviceConnectPairingDialog
+import com.metrolist.shared.deviceconnect.DeviceConnectPicker
 import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackStatus
 import com.metrolist.shared.deviceconnect.LogLevel
+import com.metrolist.shared.deviceconnect.deviceConnectDeviceMetadata
+import com.metrolist.shared.deviceconnect.deviceConnectPeerStatus
+import com.metrolist.shared.deviceconnect.getDeviceModelString
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.launch
 
 /** Log view filters for the Device Connect debug sheet. */
 private enum class LogFilter { EVENTS, FRAMES, ALL }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PlayerDeviceConnectSheet(onDismissRequest: () -> Unit) {
+    val context = LocalContext.current
+    val manager = AndroidDeviceConnect.manager
+    val state by manager.state.collectAsState()
+    val playbackState by manager.playbackSync.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    val requiredPermission = AndroidDeviceConnect.requiredLocalNetworkPermission()
+    var permissionGranted by remember { mutableStateOf(AndroidDeviceConnect.canUseLocalNetwork(context)) }
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            permissionGranted = granted
+            if (granted) scope.launch { manager.enable(context.applicationContext) }
+        }
+
+    LaunchedEffect(Unit) {
+        manager.refreshPairingState()
+        if (Settings.shared.deviceConnectEnabled && permissionGranted && !manager.state.value.enabled) {
+            manager.restoreIfEnabled(context.applicationContext)
+        }
+    }
+
+    AdaptiveModalBottomSheet(onDismissRequest = onDismissRequest) {
+        DeviceConnectPicker(
+            state = state,
+            syncState = playbackState,
+            onEnable = {
+                if (permissionGranted || requiredPermission == null) {
+                    scope.launch { manager.enable(context.applicationContext) }
+                } else {
+                    launcher.launch(requiredPermission)
+                }
+            },
+            onConnect = manager::connectToDiscovered,
+            onSetAudioOutput = manager.playbackSync::setAudioOutput,
+            onDisconnect = manager::disconnect,
+            onApprovePairing = manager::approvePairing,
+            onRejectPairing = manager::rejectPairing,
+            onClose = onDismissRequest,
+            permissionRequired = !permissionGranted && requiredPermission != null,
+        )
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -144,7 +199,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
             Spacer(Modifier.height(12.dp))
 
             DeviceConnectPlaybackStatus(playbackState)
-            DeviceConnectAudioOutputs(playbackState, state, manager.playbackSync::setAudioOutput)
+            DeviceConnectAudioOutputs(playbackState, state, manager.playbackSync::setAudioOutput, manager::disconnect)
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -210,11 +265,27 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
 
             if (state.enabled && state.localDeviceName.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.device_connect_this_device, state.localDeviceName),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    DeviceConnectDeviceTypeIcon(
+                        state.localDeviceType,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.device_connect_this_device_label),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            deviceConnectDeviceMetadata(state.localDeviceType, getDeviceModelString()),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
 
             if (!permissionGranted && requiredPermission != null) {
@@ -373,103 +444,141 @@ private fun DeviceConnectPeerRow(
     onDisconnect: () -> Unit,
     onForget: () -> Unit,
 ) {
+    val offline = peer.state == DeviceConnectManager.PeerState.DISCONNECTED
+    val error =
+        peer.state == DeviceConnectManager.PeerState.ACCOUNT_MISMATCH ||
+            peer.state == DeviceConnectManager.PeerState.ERROR
+    val connected = isGroupMember && !offline && !error
+    val blocked = peer.state == DeviceConnectManager.PeerState.ACCOUNT_MISMATCH
     val stateText =
+        deviceConnectPeerStatus(
+            peer = peer,
+            isPaired = isPaired,
+            pairingRequest = pairingRequest,
+            showConnected = connected,
+            showAvailable = !offline,
+        )
+    val containerColor =
         when {
-            pairingRequest?.requiresApproval == true -> {
-                stringResource(R.string.device_connect_waiting_approval)
-            }
-
-            pairingRequest != null -> {
-                stringResource(R.string.device_connect_waiting_peer)
-            }
-
-            peer.state == DeviceConnectManager.PeerState.CONNECTED && isGroupMember -> {
-                stringResource(R.string.listen_together_connected)
-            }
-
-            peer.state == DeviceConnectManager.PeerState.CONNECTED -> {
-                stringResource(R.string.device_connect_paired)
-            }
-
-            peer.state == DeviceConnectManager.PeerState.CONNECTING -> {
-                stringResource(R.string.scrobble_connecting)
-            }
-
-            peer.state == DeviceConnectManager.PeerState.HANDSHAKING -> {
-                stringResource(R.string.device_connect_pairing)
-            }
-
-            peer.state == DeviceConnectManager.PeerState.ACCOUNT_MISMATCH -> {
-                stringResource(R.string.device_connect_account_mismatch)
-            }
-
-            peer.state == DeviceConnectManager.PeerState.ERROR -> {
-                stringResource(R.string.error_title)
-            }
-
-            peer.state == DeviceConnectManager.PeerState.DISCONNECTED -> {
-                stringResource(R.string.listen_together_disconnected)
-            }
-
-            isPaired -> {
-                stringResource(R.string.device_connect_paired)
-            }
-
-            else -> {
-                stringResource(R.string.device_connect_discovered)
-            }
+            connected -> MaterialTheme.colorScheme.primaryContainer
+            error -> MaterialTheme.colorScheme.errorContainer
+            offline -> MaterialTheme.colorScheme.surfaceContainerLow
+            else -> MaterialTheme.colorScheme.surfaceContainerHigh
         }
-    Column(
+    val contentColor =
+        when {
+            connected -> MaterialTheme.colorScheme.onPrimaryContainer
+            error -> MaterialTheme.colorScheme.onErrorContainer
+            offline -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+            else -> MaterialTheme.colorScheme.onSurface
+        }
+    val supportingColor =
+        when {
+            connected -> MaterialTheme.colorScheme.onPrimaryContainer
+            error -> MaterialTheme.colorScheme.onErrorContainer
+            offline -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        }
+    val iconContainerColor =
+        when {
+            connected -> MaterialTheme.colorScheme.primary
+            error -> MaterialTheme.colorScheme.error
+            offline -> MaterialTheme.colorScheme.surfaceContainer
+            else -> MaterialTheme.colorScheme.surfaceContainerHighest
+        }
+    val iconTint =
+        when {
+            connected -> MaterialTheme.colorScheme.onPrimary
+            error -> MaterialTheme.colorScheme.onError
+            else -> supportingColor
+        }
+    Surface(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(vertical = 6.dp),
+                .padding(vertical = 4.dp)
+                .semantics { stateDescription = stateText },
+        shape = MaterialTheme.shapes.medium,
+        color = containerColor,
+        contentColor = contentColor,
     ) {
-        Text(peer.name.ifBlank { peer.id }, style = MaterialTheme.typography.bodyMedium)
-        Text(
-            stringResource(R.string.device_connect_peer_status, peer.host, peer.port, stateText),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (peer.model.isNotBlank()) {
-            Text(
-                peer.model,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            when {
-                peer.state == DeviceConnectManager.PeerState.CONNECTED && isGroupMember -> {
-                    OutlinedButton(onClick = onDisconnect) {
-                        Text(stringResource(R.string.device_connect_disconnect))
-                    }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DeviceConnectDeviceTypeIcon(
+                    peer.deviceType,
+                    tint = iconTint,
+                    containerColor = iconContainerColor,
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        peer.name.ifBlank { peer.id },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = contentColor,
+                    )
+                    Text(
+                        deviceConnectDeviceMetadata(peer.deviceType, peer.model),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = supportingColor,
+                    )
                 }
-
-                pairingRequest != null -> {
-                    OutlinedButton(onClick = onDisconnect) {
-                        Text(stringResource(R.string.device_connect_disconnect))
-                    }
-                }
-
-                peer.state != DeviceConnectManager.PeerState.CONNECTING &&
-                    peer.state != DeviceConnectManager.PeerState.HANDSHAKING -> {
-                    Button(onClick = onConnect) {
-                        Text(
-                            stringResource(
-                                if (isPaired) R.string.connect else R.string.device_connect_pair,
-                            ),
-                        )
-                    }
+                if (error) {
+                    Icon(
+                        imageVector = MetrolistIcons.Filled.Warning,
+                        contentDescription = null,
+                        tint = supportingColor,
+                    )
                 }
             }
-            if (isPaired) {
-                TextButton(onClick = onForget) {
-                    Text(stringResource(R.string.device_connect_forget))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                when {
+                    connected -> {
+                        OutlinedButton(onClick = onDisconnect) {
+                            Text(stringResource(R.string.device_connect_disconnect))
+                        }
+                    }
+
+                    pairingRequest != null -> {
+                        OutlinedButton(onClick = onDisconnect) {
+                            Text(stringResource(R.string.device_connect_disconnect))
+                        }
+                    }
+
+                    offline -> {
+                        Button(onClick = onConnect, enabled = false) {
+                            Text(
+                                stringResource(
+                                    if (isPaired) R.string.connect else R.string.device_connect_pair,
+                                ),
+                            )
+                        }
+                    }
+
+                    peer.state != DeviceConnectManager.PeerState.CONNECTING &&
+                        peer.state != DeviceConnectManager.PeerState.HANDSHAKING -> {
+                        Button(onClick = onConnect, enabled = !blocked) {
+                            Text(
+                                stringResource(
+                                    if (isPaired) R.string.connect else R.string.device_connect_pair,
+                                ),
+                            )
+                        }
+                    }
+                }
+                if (isPaired) {
+                    TextButton(onClick = onForget) {
+                        Text(stringResource(R.string.device_connect_forget))
+                    }
                 }
             }
         }
@@ -481,76 +590,54 @@ private fun DeviceConnectOfflinePairedRow(
     pairedDevice: DeviceConnectManager.PairedDevice,
     onForget: () -> Unit,
 ) {
-    Column(
+    val unavailableColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+    val offlineDescription = stringResource(R.string.device_connect_offline)
+    Surface(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(vertical = 6.dp),
+                .padding(vertical = 4.dp)
+                .semantics { stateDescription = offlineDescription },
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = unavailableColor,
     ) {
-        Text(pairedDevice.deviceName.ifBlank { pairedDevice.deviceId }, style = MaterialTheme.typography.bodyMedium)
-        Text(
-            stringResource(R.string.device_connect_offline),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (pairedDevice.model.isNotBlank()) {
-            Text(
-                pairedDevice.model,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Button(onClick = {}, enabled = false) {
-                Text(stringResource(R.string.connect))
-            }
-            TextButton(onClick = onForget) {
-                Text(stringResource(R.string.device_connect_forget))
-            }
-        }
-    }
-}
-
-@Composable
-private fun DeviceConnectPairingDialog(
-    request: DeviceConnectManager.PairingRequest,
-    onApprove: () -> Unit,
-    onReject: () -> Unit,
-) {
-    val deviceName = request.deviceName.ifBlank { request.deviceId }
-    AlertDialog(
-        onDismissRequest = onReject,
-        title = { Text(stringResource(R.string.device_connect_pair_title, deviceName)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (request.sas.isBlank()) {
-                    Text(stringResource(R.string.device_connect_pair_same_account_message, deviceName))
-                } else {
-                    Text(stringResource(R.string.device_connect_pair_code_message, deviceName))
-                    val spokenCode = request.sas.toCharArray().joinToString(" ")
-                    val codeDescription =
-                        stringResource(R.string.device_connect_pair_code_accessibility, spokenCode)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DeviceConnectDeviceTypeIcon(
+                    pairedDevice.deviceType,
+                    tint = unavailableColor,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
                     Text(
-                        request.sas,
-                        modifier = Modifier.clearAndSetSemantics { contentDescription = codeDescription },
-                        style = MaterialTheme.typography.displaySmall,
+                        pairedDevice.deviceName.ifBlank { pairedDevice.deviceId },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = unavailableColor,
+                    )
+                    Text(
+                        deviceConnectDeviceMetadata(pairedDevice.deviceType, pairedDevice.model),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = unavailableColor,
                     )
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onApprove) {
-                Text(stringResource(R.string.approve))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TextButton(onClick = onForget) {
+                    Text(stringResource(R.string.device_connect_forget))
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onReject) {
-                Text(stringResource(R.string.reject))
-            }
-        },
-    )
+        }
+    }
 }

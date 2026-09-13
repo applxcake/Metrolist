@@ -34,6 +34,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaul
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -52,11 +53,14 @@ import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.ui.components.AddToPlaylistDialog
 import com.metrolist.desktop.ui.components.CustomTitleBar
+import com.metrolist.desktop.ui.components.DeviceConnectModalSideSheet
+import com.metrolist.desktop.ui.components.DeviceConnectSideSheet
 import com.metrolist.desktop.ui.components.LyricsDrawer
 import com.metrolist.desktop.ui.components.PersistentPlayerDrawer
 import com.metrolist.desktop.ui.components.StandardBottomPlayer
 import com.metrolist.desktop.ui.components.TopBarWithPlayer
 import com.metrolist.desktop.ui.components.VideoMiniViewer
+import com.metrolist.desktop.ui.components.deviceConnectSideSheetWidth
 import com.metrolist.desktop.ui.screens.settings.SettingsOverlay
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_name
@@ -388,30 +392,43 @@ private fun androidx.compose.foundation.layout.ColumnScope.MainLayoutContent(
 ) {
     BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxSize()) {
         val availableSupportingWidth = (maxWidth - LayoutConstants.MinimumPrimaryPaneWidth).coerceAtLeast(0.dp)
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .background(colorScheme.surfaceContainer),
-        ) {
-            StandardContentSurface(
-                route = route,
-                layoutState = layoutState,
-                colorScheme = colorScheme,
-                modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 8.dp),
-            )
+        val deviceConnectWidth = deviceConnectSideSheetWidth(maxWidth)
+        val deviceConnectOverlaysContent = maxWidth - deviceConnectWidth < LayoutConstants.MinimumPrimaryPaneWidth
+        SideEffect { UiState.isDeviceConnectPanelModal = deviceConnectOverlaysContent }
+        Box(Modifier.fillMaxSize()) {
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(colorScheme.surfaceContainer),
+            ) {
+                StandardContentSurface(
+                    route = route,
+                    layoutState = layoutState,
+                    colorScheme = colorScheme,
+                    modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 8.dp),
+                )
 
-            PersistentPlayerDrawer(
-                colorScheme = colorScheme,
-                availableWidth = availableSupportingWidth,
-                modifier = Modifier.fillMaxHeight(),
-            )
+                PersistentPlayerDrawer(
+                    colorScheme = colorScheme,
+                    availableWidth = availableSupportingWidth,
+                    modifier = Modifier.fillMaxHeight(),
+                )
 
-            LyricsDrawer(
-                colorScheme = colorScheme,
-                availableWidth = availableSupportingWidth,
-                modifier = Modifier.fillMaxHeight(),
-            )
+                LyricsDrawer(
+                    colorScheme = colorScheme,
+                    availableWidth = availableSupportingWidth,
+                    modifier = Modifier.fillMaxHeight(),
+                )
+
+                if (!deviceConnectOverlaysContent) {
+                    DeviceConnectSideSheet(panelWidth = deviceConnectWidth)
+                }
+            }
+
+            if (deviceConnectOverlaysContent) {
+                DeviceConnectModalSideSheet(panelWidth = deviceConnectWidth)
+            }
         }
     }
 }

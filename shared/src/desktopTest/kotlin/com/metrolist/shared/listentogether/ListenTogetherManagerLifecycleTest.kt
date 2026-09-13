@@ -209,7 +209,7 @@ class ListenTogetherManagerLifecycleTest {
             manager.setGuestRoomStateForTesting(inRoom = true)
 
             val codec = MessageCodec()
-            val errorFrame = codec.encode(MessageTypes.ERROR, ErrorPayload("session_not_found", "Session not found or expired"))
+            val errorFrame = codec.encode(MessageTypes.ERROR, ErrorPayload("session_expired", "Session expired"))
             manager.handleBinary(errorFrame)
 
             assertFalse(manager.isInRoom.value)
@@ -815,6 +815,7 @@ class ListenTogetherManagerLifecycleTest {
                 manager.joinRoom("ROOM1234", "Listener")
                 withTimeout(5_000L) { firstRequest.await() }
                 assertTrue(manager.hasPendingRoomRequest)
+                assertTrue(manager.joinRequestPending.value)
                 assertEquals("ROOM1234", manager.pendingRoomCode)
 
                 manager.joinRoom("OTHER567", "Other")
@@ -827,6 +828,7 @@ class ListenTogetherManagerLifecycleTest {
                     while (manager.hasPendingRoomRequest) delay(10L)
                 }
                 assertFalse(manager.hasActiveOrPendingRoom)
+                assertFalse(manager.joinRequestPending.value)
 
                 manager.joinRoom("OTHER567", "Other")
                 withTimeout(5_000L) {
@@ -836,6 +838,7 @@ class ListenTogetherManagerLifecycleTest {
                     while (manager.hasPendingRoomRequest) delay(10L)
                 }
                 assertEquals(ListenTogetherConnectionState.ERROR, manager.connectionState.value)
+                assertFalse(manager.joinRequestPending.value)
 
                 manager.leaveRoomAndWait()
                 assertFalse(manager.hasActiveOrPendingRoom)

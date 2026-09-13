@@ -172,9 +172,39 @@ class DeviceConnectManagerIntegrationTest {
 
                 left.disconnect(RIGHT_ID)
                 link.awaitClosed()
-                withTimeout(TEST_TIMEOUT_MS) { right.playbackSync.state.first { it.sessionId == null } }
+                withTimeout(TEST_TIMEOUT_MS) {
+                    left.playbackSync.state.first { it.reconnectingMembers.isEmpty() }
+                    right.playbackSync.state.first { it.sessionId == null && it.reconnectingMembers.isEmpty() }
+                }
+                val rediscoveredPeer =
+                    left
+                        .awaitState { state ->
+                            state.peers.any {
+                                it.id == RIGHT_ID &&
+                                    it.state == DeviceConnectManager.PeerState.DISCOVERED &&
+                                    hasAvailableDeviceConnectEndpoint(it)
+                            }
+                        }.peers
+                        .single { it.id == RIGHT_ID }
                 assertTrue(right.playbackSync.canControl)
                 assertFalse(rightPort.state.value.playing)
+                assertTrue(
+                    left.playbackSync.state.value.reconnectingMembers
+                        .isEmpty(),
+                )
+                assertTrue(
+                    right.playbackSync.state.value.reconnectingMembers
+                        .isEmpty(),
+                )
+                assertEquals(DeviceConnectManager.PeerState.DISCOVERED, rediscoveredPeer.state)
+                assertTrue(
+                    left.state.value.pairedDevices
+                        .any { it.deviceId == RIGHT_ID },
+                )
+                assertTrue(
+                    right.state.value.pairedDevices
+                        .any { it.deviceId == LEFT_ID },
+                )
             } finally {
                 release(left, right)
             }
@@ -727,6 +757,20 @@ class DeviceConnectManagerIntegrationTest {
                 firstRight.approvePairing(rightRequest.requestId)
                 firstLeft.awaitConnectedAndPaired(RIGHT_ID)
                 firstRight.awaitConnectedAndPaired(LEFT_ID)
+                firstLeft.awaitState { state ->
+                    state.localDeviceType == DeviceConnectDeviceType.DESKTOP &&
+                        state.peers.any {
+                            it.id == RIGHT_ID && it.deviceType == DeviceConnectDeviceType.ANDROID_PHONE
+                        } &&
+                        state.pairedDevices.any {
+                            it.deviceId == RIGHT_ID && it.deviceType == DeviceConnectDeviceType.ANDROID_PHONE
+                        }
+                }
+                firstRight.awaitState { state ->
+                    state.peers.any {
+                        it.id == LEFT_ID && it.deviceType == DeviceConnectDeviceType.DESKTOP
+                    }
+                }
             } finally {
                 release(firstLeft, firstRight)
             }
@@ -734,6 +778,18 @@ class DeviceConnectManagerIntegrationTest {
             val restoredLeft = manager(leftSettings, { identity }, LEFT_INFO)
             val restoredRight = manager(rightSettings, { identity }, RIGHT_INFO)
             try {
+                assertEquals(
+                    DeviceConnectDeviceType.ANDROID_PHONE,
+                    restoredLeft.state.value.pairedDevices
+                        .single { it.deviceId == RIGHT_ID }
+                        .deviceType,
+                )
+                assertEquals(
+                    DeviceConnectDeviceType.DESKTOP,
+                    restoredRight.state.value.pairedDevices
+                        .single { it.deviceId == LEFT_ID }
+                        .deviceType,
+                )
                 val reconnect = connect(restoredLeft, restoredRight)
                 restoredLeft.awaitConnectedAndPaired(RIGHT_ID)
                 restoredRight.awaitConnectedAndPaired(LEFT_ID)
@@ -1527,6 +1583,8 @@ private const val THIRD_ID = "third-device"
 private const val PAIR_STORE_KEY = "deviceConnectPairedDevices"
 private const val TEST_TIMEOUT_MS = 5_000L
 private val SAS_PATTERN = Regex("\\d{6}")
-private val LEFT_INFO = DeviceInfoPayload(LEFT_ID, "Left", "Test")
-private val RIGHT_INFO = DeviceInfoPayload(RIGHT_ID, "Right", "Test")
+private val LEFT_INFO =
+    DeviceInfoPayload(LEFT_ID, "Left", "Test", deviceType = DeviceConnectDeviceType.DESKTOP.wireName)
+private val RIGHT_INFO =
+    DeviceInfoPayload(RIGHT_ID, "Right", "Test", deviceType = DeviceConnectDeviceType.ANDROID_PHONE.wireName)
 private val THIRD_INFO = DeviceInfoPayload(THIRD_ID, "Third", "Test")

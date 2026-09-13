@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  *
  * LAN discovery via Android NsdManager. The local service advertises only its opaque
- * device id; friendly metadata is exchanged after pairing.
+ * device id and coarse device type; friendly metadata is exchanged after pairing.
  */
 
 package com.metrolist.shared.deviceconnect
@@ -41,13 +41,14 @@ actual class DeviceDiscoveryController actual constructor(
     actual fun registerService(
         deviceId: String,
         port: Int,
+        deviceType: DeviceConnectDeviceType,
     ) {
         val info =
             NsdServiceInfo().apply {
                 serviceName = "metrolist-$deviceId-$serviceInstanceId"
                 serviceType = DeviceConnectManager.SERVICE_TYPE
                 setPort(port)
-                setAttribute("deviceId", localDeviceId)
+                deviceConnectDiscoveryTxtRecords(localDeviceId, deviceType).forEach(::setAttribute)
             }
         val listener =
             object : NsdManager.RegistrationListener {
@@ -251,7 +252,7 @@ actual class DeviceDiscoveryController actual constructor(
         expectedCallback: Any? = null,
     ) {
         val host = hostAddress(service) ?: return
-        val deviceId = attr(service, "deviceId")
+        val deviceId = attr(service, DEVICE_CONNECT_DEVICE_ID_TXT_KEY)
         if (
             service.serviceName != expectedServiceName ||
             deviceId.isBlank() ||
@@ -260,7 +261,8 @@ actual class DeviceDiscoveryController actual constructor(
         ) {
             return
         }
-        val device = DiscoveredDevice(service.serviceName, deviceId, "", host, service.port)
+        val deviceType = deviceConnectTypeFromTxtRecord { attr(service, it) }
+        val device = DiscoveredDevice(service.serviceName, deviceId, "", host, service.port, deviceType)
         synchronized(discoveryLock) {
             if (
                 !discovering ||

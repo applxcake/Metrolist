@@ -135,6 +135,7 @@ data class DeviceInfoPayload(
     val deviceName: String,
     val model: String,
     val playbackVersion: Int = 0,
+    val deviceType: String = DeviceConnectDeviceType.UNKNOWN.wireName,
 )
 
 @Serializable

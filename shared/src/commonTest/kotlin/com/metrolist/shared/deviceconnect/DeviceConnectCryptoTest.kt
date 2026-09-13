@@ -619,6 +619,74 @@ class DeviceConnectCryptoTest {
     }
 
     @Test
+    fun deviceTypesUseStableWireNamesAndUnknownFallbacks() {
+        val expected =
+            mapOf(
+                DeviceConnectDeviceType.ANDROID_PHONE to "android_phone",
+                DeviceConnectDeviceType.DESKTOP to "desktop",
+                DeviceConnectDeviceType.ANDROID_AUTO to "android_auto",
+                DeviceConnectDeviceType.WEAR_OS to "wear_os",
+                DeviceConnectDeviceType.IOS to "ios",
+                DeviceConnectDeviceType.UNKNOWN to "unknown",
+            )
+
+        expected.forEach { (type, wireName) ->
+            assertEquals(wireName, type.wireName)
+            assertEquals(type, DeviceConnectDeviceType.fromWireName(wireName))
+        }
+        listOf(null, "", "ANDROID_PHONE", "vision_os").forEach { wireName ->
+            assertEquals(DeviceConnectDeviceType.UNKNOWN, DeviceConnectDeviceType.fromWireName(wireName))
+        }
+
+        val legacy =
+            DcJson.decodeFromString<DeviceInfoPayload>(
+                """{"deviceId":"old-peer","deviceName":"Old","model":"Test"}""",
+            )
+        assertEquals(DeviceConnectDeviceType.UNKNOWN.wireName, legacy.deviceType)
+        assertEquals(
+            DeviceConnectDeviceType.DESKTOP,
+            selectDeviceConnectDeviceType(
+                stored = DeviceConnectDeviceType.DESKTOP,
+                advertised = DeviceConnectDeviceType.ANDROID_PHONE,
+            ),
+        )
+        assertEquals(
+            DeviceConnectDeviceType.ANDROID_PHONE,
+            selectDeviceConnectDeviceType(advertised = DeviceConnectDeviceType.ANDROID_PHONE),
+        )
+        assertEquals(
+            DeviceConnectDeviceType.WEAR_OS,
+            selectDeviceConnectDeviceType(
+                authenticated = DeviceConnectDeviceType.WEAR_OS,
+                stored = DeviceConnectDeviceType.DESKTOP,
+                advertised = DeviceConnectDeviceType.ANDROID_PHONE,
+            ),
+        )
+        assertEquals(
+            DeviceConnectDeviceType.DESKTOP,
+            selectDeviceConnectDeviceType(
+                authenticated = DeviceConnectDeviceType.UNKNOWN,
+                stored = DeviceConnectDeviceType.DESKTOP,
+                advertised = DeviceConnectDeviceType.ANDROID_PHONE,
+            ),
+        )
+        assertEquals(
+            DeviceConnectDeviceType.UNKNOWN,
+            selectDeviceConnectDeviceType(),
+        )
+    }
+
+    @Test
+    fun discoveryTxtRecordsRoundTripDeviceTypeAndHandleMissingValues() {
+        val records = deviceConnectDiscoveryTxtRecords("peer", DeviceConnectDeviceType.ANDROID_PHONE)
+
+        assertEquals(setOf("deviceId", "deviceType"), records.keys)
+        assertEquals("peer", records[DEVICE_CONNECT_DEVICE_ID_TXT_KEY])
+        assertEquals(DeviceConnectDeviceType.ANDROID_PHONE, deviceConnectTypeFromTxtRecord(records::get))
+        assertEquals(DeviceConnectDeviceType.UNKNOWN, deviceConnectTypeFromTxtRecord(emptyMap<String, String>()::get))
+    }
+
+    @Test
     fun helloCarriesOnlyTranscriptMaterial() {
         val hello =
             HelloPayload(
@@ -632,6 +700,7 @@ class DeviceConnectCryptoTest {
         val json = DcJson.encodeToString(hello)
         assertFalse(json.contains("deviceName"))
         assertFalse(json.contains("model"))
+        assertFalse(json.contains("deviceType"))
         assertEquals(hello, DcJson.decodeFromString<HelloPayload>(json))
 
         val commit =
@@ -721,6 +790,48 @@ class DeviceConnectCryptoTest {
         store.forget("peer", accountA)
         assertEquals(null, store.find("peer", accountA))
         assertContentEquals(secret, store.find("peer", accountB)?.secret)
+    }
+
+    @Test
+    fun pairStoreMigratesAndPreservesAuthenticatedDeviceTypeMetadata() {
+        val settings = Settings(MapSettings())
+        val identity = AccountIdentitySnapshot("account", "fingerprint", anonymous = false, resolved = true)
+        val secret = ByteArray(DEVICE_CONNECT_PAIR_SECRET_BYTES) { 7 }
+        settings.deviceConnectPairedDevices =
+            """{"version":1,"pairs":[{"peerDeviceId":"peer","peerDeviceName":"Peer","peerModel":"Model","accountFingerprint":"fingerprint","anonymous":false,"secret":"${secret.toBase64()}"}]}"""
+
+        val store = DevicePairStore(settings)
+        assertEquals(DeviceConnectDeviceType.UNKNOWN, store.find("peer", identity)?.peerDeviceType)
+        assertTrue(
+            store.updateMetadata(
+                peerDeviceId = "peer",
+                peerDeviceName = "Verified Peer",
+                peerModel = "Verified Model",
+                identity = identity,
+                peerDeviceType = DeviceConnectDeviceType.DESKTOP,
+            ),
+        )
+        assertEquals(DeviceConnectDeviceType.DESKTOP, DevicePairStore(settings).find("peer", identity)?.peerDeviceType)
+
+        assertFalse(
+            store.updateMetadata(
+                peerDeviceId = "peer",
+                peerDeviceName = "Verified Peer",
+                peerModel = "Verified Model",
+                identity = identity,
+                peerDeviceType = DeviceConnectDeviceType.UNKNOWN,
+            ),
+        )
+        assertEquals(DeviceConnectDeviceType.DESKTOP, store.find("peer", identity)?.peerDeviceType)
+
+        store.save(
+            peerDeviceId = "peer",
+            peerDeviceName = "Re-paired Peer",
+            peerModel = "Re-paired Model",
+            identity = identity,
+            secret = ByteArray(DEVICE_CONNECT_PAIR_SECRET_BYTES) { 8 },
+        )
+        assertEquals(DeviceConnectDeviceType.DESKTOP, store.find("peer", identity)?.peerDeviceType)
     }
 }
 

@@ -7,6 +7,7 @@ actual class DeviceDiscoveryController actual constructor(
     actual fun registerService(
         deviceId: String,
         port: Int,
+        deviceType: DeviceConnectDeviceType,
     ) {}
 
     actual fun unregisterService() {}
