@@ -1,10 +1,6 @@
 package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,12 +17,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 
 /** M3 XSmall chips with 8.dp breathing room above and below the visible pill. */
 private val ChipShelfHeight = 56.dp
@@ -43,7 +37,6 @@ fun <T> ChipShelf(
     selectionRequired: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
 ) {
-    val coroutineScope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
     Row(
         modifier =
@@ -54,15 +47,7 @@ fun <T> ChipShelf(
                 .focusGroup()
                 .selectableGroup()
                 .horizontalScroll(scrollState)
-                .draggable(
-                    orientation = Orientation.Horizontal,
-                    state =
-                        rememberDraggableState { delta ->
-                            coroutineScope.launch {
-                                scrollState.scrollBy(-delta)
-                            }
-                        },
-                ).padding(contentPadding),
+                .padding(contentPadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

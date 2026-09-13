@@ -518,6 +518,10 @@
     <string name="song_cache_location_shared_media">Shared media folder</string>
     <!-- Translators: Supporting text beneath the location shared media option in the storage settings. -->
     <string name="song_cache_location_shared_media_desc">Visible under Android/media for file managers and media scanners</string>
+    <!-- Translators: Option or section label for custom location in the storage settings. -->
+    <string name="song_cache_location_custom">Custom folder</string>
+    <!-- Translators: Supporting text beneath the custom location option in the storage settings. -->
+    <string name="song_cache_location_custom_desc">Custom folder selected via Storage Access Framework</string>
     <!-- Translators: Option or section label for directory in the storage settings. -->
     <string name="song_cache_directory">Song cache directory</string>
     <!-- Translators: Option or section label for size used in the settings. %1$s is the formatted storage use. -->

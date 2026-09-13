@@ -233,7 +233,7 @@ class HomeViewModel(
             val restored =
                 restoredState.copy(
                     isLoading = false,
-                    isRefreshing = true,
+                    isRefreshing = false,
                     isLoadingMore = false,
                     error = null,
                     speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned,
@@ -245,9 +245,9 @@ class HomeViewModel(
             if (restoredState.selectedChip == null) {
                 val locale = GlobalYouTube.innerTube.locale
                 lastKnownLocaleSignature = "${locale.hl}:${locale.gl}"
-                cachedAllContent = restored.copy(isRefreshing = false)
+                cachedAllContent = restored
             } else {
-                cachedSelectedChipContent = restored.copy(isRefreshing = false)
+                cachedSelectedChipContent = restored
             }
             scope.launch {
                 val restoredMetadata =
@@ -649,6 +649,15 @@ class HomeViewModel(
                         )
                     }
                 } finally {
+                    if (generation == contentLoadGeneration) {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                isRefreshing = false,
+                                isContentLoading = false,
+                            )
+                        }
+                    }
                     // Always apply last.fm state, even when main YTM fetch fails
                     if (lastFmConfigured) {
                         val (lfmMatches, lfmObsession) =

@@ -204,7 +204,10 @@ internal suspend fun <T> cachedAudioResource(
 internal fun shouldRequestQueueVideo(
     musicVideosEnabled: Boolean,
     isVideoSong: Boolean,
-): Boolean = musicVideosEnabled && isVideoSong
+    isVideoModeActive: Boolean = false,
+    isLocal: Boolean = false,
+    isPodcast: Boolean = false,
+): Boolean = musicVideosEnabled && !isLocal && !isPodcast && (isVideoSong || isVideoModeActive)
 
 internal fun androidVideoMaxHeight(
     quality: MusicVideoQuality,
@@ -626,7 +629,7 @@ class MusicService :
         serviceScope.launch {
             player.currentSong.collectLatest { song ->
                 if ((_isVideoModeActive.value || _isVideoModeResolving.value) && song?.id != videoModeSongId) {
-                    clearVideoMode()
+                    clearVideoMode(resetViewerPreference = false)
                 }
                 updateWidgetsSnapshot()
                 if (song != null && Settings.shared.enableDiscordIntegration) {
@@ -965,7 +968,7 @@ class MusicService :
 
     private suspend fun playQueueRequest(request: QueuePlaybackRequest) {
         val remoteState = castManager.state.value.takeIf { it.isConnected }
-        clearVideoMode()
+        clearVideoMode(resetViewerPreference = false)
         val sessionId = queueSessionId
         if (remoteState != null) {
             val resource = withQueueLoading(isPlaybackLoading = true) { resolveCastResource(request.song) }
@@ -988,7 +991,14 @@ class MusicService :
             }
             castManager.disconnect()
         }
-        val wantVideo = shouldRequestQueueVideo(Settings.shared.enableMusicVideos, request.song.isVideoSong)
+        val wantVideo =
+            shouldRequestQueueVideo(
+                musicVideosEnabled = Settings.shared.enableMusicVideos,
+                isVideoSong = request.song.isVideoSong,
+                isVideoModeActive = Settings.shared.videoViewerVisible,
+                isLocal = request.song.isLocal || request.song.id.startsWith("local_"),
+                isPodcast = request.song.isPodcast,
+            )
         val hints = request.song.toAndroidContentHints(wantVideo = wantVideo)
         val targetPosition =
             (pendingRestorePositionMs?.takeIf { request.song.id == restoredSongId } ?: request.positionMs).coerceAtLeast(0L)
@@ -1004,6 +1014,9 @@ class MusicService :
                 while (budget.canStart(android.os.SystemClock.elapsedRealtime())) {
                     if (!isCurrentQueueRequest(sessionId, request)) return@withQueueLoading false
                     var prepareFailure: Throwable? = null
+                    if (wantVideo && resource.hasVideo) {
+                        videoModeSongId = request.song.id
+                    }
                     if (
                         player.prepareAndPlay(
                             song = request.song,
@@ -1074,10 +1087,13 @@ class MusicService :
 
         streamRecoveryVideoId = null
         streamRecoveryBudget = null
-        if (wantVideo) {
+        val hasVideo = wantVideo && player.currentPlaybackResource.value?.hasVideo == true
+        _isVideoModeActive.value = hasVideo
+        if (hasVideo) {
             videoModeSongId = request.song.id
-            _isVideoModeActive.value = true
             setVideoViewerVisible(true)
+        } else {
+            videoModeSongId = null
         }
         if ((!isFiniteQueue || Settings.shared.autoLoadMore) && recommendationBootstrapJob == null) {
             bootstrapRecommendations(recommendationSeedSongId ?: request.song.id)
@@ -1942,12 +1958,7 @@ class MusicService :
     fun toggleVideoMode() {
         if (_isVideoModeResolving.value) return
         val song = player.currentSong.value ?: return
-        val wantVideo =
-            when {
-                song.isVideoSong -> false
-                _isVideoModeActive.value -> false
-                else -> true
-            }
+        val wantVideo = !_isVideoModeActive.value
         requestVideoMode(wantVideo)
     }
 
@@ -2221,7 +2232,7 @@ class MusicService :
         return positionMs.coerceIn(0L, durationMs - 1L)
     }
 
-    private fun clearVideoMode() {
+    private fun clearVideoMode(resetViewerPreference: Boolean = false) {
         videoModeGeneration++
         videoModeJob?.cancel()
         videoModeJob = null
@@ -2229,7 +2240,9 @@ class MusicService :
         videoModePositionMap = null
         _isVideoModeActive.value = false
         _isVideoModeResolving.value = false
-        setVideoViewerVisible(false)
+        if (resetViewerPreference) {
+            setVideoViewerVisible(false)
+        }
     }
 
     private fun setVideoViewerVisible(visible: Boolean) {

@@ -14,10 +14,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -107,7 +103,6 @@ fun SpeedDialGrid(
         val itemSize = landscapeMaxItemSize
         val gridHeight = itemSize * rows + itemGap * (rows - 1)
 
-        val coroutineScope = rememberCoroutineScope()
         LazyHorizontalGrid(
             rows = GridCells.Fixed(rows),
             state = gridState,
@@ -115,16 +110,7 @@ fun SpeedDialGrid(
                 modifier
                     .fillMaxWidth()
                     .height(gridHeight)
-                    .focusGroup()
-                    .draggable(
-                        orientation = Orientation.Horizontal,
-                        state =
-                            rememberDraggableState { delta ->
-                                coroutineScope.launch {
-                                    gridState.scrollBy(-delta)
-                                }
-                            },
-                    ),
+                    .focusGroup(),
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(itemGap),
             verticalArrangement = Arrangement.spacedBy(itemGap),

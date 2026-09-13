@@ -793,6 +793,12 @@ class PlayerViewModel(
         _uiState.value = _uiState.value.copy(isFullscreen = !_uiState.value.isFullscreen)
     }
 
+    fun setFullscreen(isFullscreen: Boolean) {
+        if (_uiState.value.isFullscreen != isFullscreen) {
+            _uiState.value = _uiState.value.copy(isFullscreen = isFullscreen)
+        }
+    }
+
     fun toggleRepeat() {
         playerConnection.cycleRepeatMode()
     }

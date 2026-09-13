@@ -22,6 +22,40 @@ class MusicVideoPlaybackPolicyTest {
     }
 
     @Test
+    fun videoModeActiveRequestsVideoForStandardSongs() {
+        assertTrue(
+            shouldRequestQueueVideo(
+                musicVideosEnabled = true,
+                isVideoSong = false,
+                isVideoModeActive = true,
+            ),
+        )
+        assertFalse(
+            shouldRequestQueueVideo(
+                musicVideosEnabled = false,
+                isVideoSong = false,
+                isVideoModeActive = true,
+            ),
+        )
+        assertFalse(
+            shouldRequestQueueVideo(
+                musicVideosEnabled = true,
+                isVideoSong = false,
+                isVideoModeActive = true,
+                isLocal = true,
+            ),
+        )
+        assertFalse(
+            shouldRequestQueueVideo(
+                musicVideosEnabled = true,
+                isVideoSong = false,
+                isVideoModeActive = true,
+                isPodcast = true,
+            ),
+        )
+    }
+
+    @Test
     fun automaticQualityIsCappedWhileExplicitQualityIsPreserved() {
         assertEquals(720, androidVideoMaxHeight(MusicVideoQuality.AUTO, 1080))
         assertEquals(480, androidVideoMaxHeight(MusicVideoQuality.AUTO, 480))

@@ -1,9 +1,5 @@
 package com.metrolist.shared.ui.screens
 
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,10 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -51,7 +44,6 @@ import com.metrolist.shared.ui.components.SpeedDialGrid
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 
 enum class HomeShelfStyle {
@@ -126,13 +118,11 @@ fun HomeContent(
                 HomeShelfBuilder.build(uiState, text, maxWidth)
             }
 
-        val scrollEnabled = remember { mutableStateOf(true) }
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding,
             verticalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 8.dp),
-            userScrollEnabled = scrollEnabled.value,
         ) {
             header?.invoke(this)
 
@@ -150,7 +140,6 @@ fun HomeContent(
                 onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
                 isLandscape = isLandscape,
                 isWide = isWide,
-                scrollEnabled = scrollEnabled,
             )
 
             if (!uiState.isLoading && uiState.error.isNullOrBlank()) {
@@ -163,8 +152,8 @@ fun HomeContent(
                         Text(
                             text = text.footerGreeting,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                             textAlign = TextAlign.Center,
                         )
                     }
@@ -188,7 +177,6 @@ fun LazyListScope.renderHomeShelves(
     onShowSurpriseSecondaryMenu: (() -> Unit)? = null,
     isLandscape: Boolean = false,
     isWide: Boolean = false,
-    scrollEnabled: MutableState<Boolean>,
 ) {
     items(shelves, key = { it.key }) { shelf ->
         Box(
@@ -210,7 +198,6 @@ fun LazyListScope.renderHomeShelves(
                         onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
                         isLandscape = isLandscape,
                         isWide = isWide,
-                        scrollEnabled = scrollEnabled,
                     )
                 }
             }
@@ -232,7 +219,6 @@ private fun DefaultHomeShelf(
     onShowSurpriseSecondaryMenu: (() -> Unit)? = null,
     isLandscape: Boolean = false,
     isWide: Boolean = false,
-    scrollEnabled: MutableState<Boolean>,
 ) {
     Column(Modifier.fillMaxWidth()) {
         SectionTitle(
@@ -252,7 +238,6 @@ private fun DefaultHomeShelf(
                     onAlbumClick,
                     isItemEnabled,
                     isWide,
-                    scrollEnabled,
                 )
             }
 
@@ -267,7 +252,6 @@ private fun DefaultHomeShelf(
                     isItemEnabled,
                     isLandscape,
                     isWide,
-                    scrollEnabled,
                 )
             }
 
@@ -280,12 +264,11 @@ private fun DefaultHomeShelf(
                     onAlbumClick,
                     isItemEnabled,
                     isWide,
-                    scrollEnabled,
                 )
             }
 
             HomeShelfStyle.MOOD_AND_GENRES -> {
-                HomeMoodsShelf(shelf, onItemClick, isItemEnabled, isWide, scrollEnabled)
+                HomeMoodsShelf(shelf, onItemClick, isItemEnabled, isWide)
             }
 
             HomeShelfStyle.SONG_LIST -> {
@@ -297,7 +280,6 @@ private fun DefaultHomeShelf(
                     onAlbumClick,
                     isItemEnabled,
                     isWide,
-                    scrollEnabled,
                 )
             }
         }
@@ -313,28 +295,12 @@ private fun HomeCarouselShelf(
     onAlbumClick: ((String) -> Unit)? = null,
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean = false,
-    scrollEnabled: MutableState<Boolean>,
 ) {
     val itemWidth = if (isWide) 240.dp else 150.dp
     val imageSize = if (isWide) 230.dp else 140.dp
 
-    val coroutineScope = rememberCoroutineScope()
-    val rowScrollState = rememberLazyListState()
-    val dragState =
-        rememberDraggableState { delta ->
-            coroutineScope.launch {
-                rowScrollState.scrollBy(-delta)
-            }
-        }
     LazyRow(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .draggable(
-                    orientation = Orientation.Horizontal,
-                    state = dragState,
-                ),
-        state = rowScrollState,
+        modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = if (isWide) 24.dp else 12.dp),
         horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 12.dp),
     ) {
@@ -383,7 +349,6 @@ private fun HomeGridShelf(
     onAlbumClick: ((String) -> Unit)? = null,
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean = false,
-    scrollEnabled: MutableState<Boolean>,
 ) {
     val rows = shelf.rows ?: 2
     val itemWidth = if (isWide) 460.dp else 300.dp
@@ -397,24 +362,12 @@ private fun HomeGridShelf(
             else -> 240.dp
         }
 
-    val coroutineScope = rememberCoroutineScope()
-    val lazyGridState = rememberLazyGridState()
-    val dragState =
-        rememberDraggableState { delta ->
-            coroutineScope.launch {
-                lazyGridState.scrollBy(-delta)
-            }
-        }
     LazyHorizontalGrid(
         rows = GridCells.Fixed(rows),
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(gridHeight)
-                .draggable(
-                    orientation = Orientation.Horizontal,
-                    state = dragState,
-                ),
+                .height(gridHeight),
         contentPadding = PaddingValues(horizontal = if (isWide) 16.dp else 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(if (isWide) 10.dp else 12.dp),
@@ -461,7 +414,6 @@ private fun HomeSpeedDialShelf(
     isItemEnabled: (YTItem) -> Boolean,
     isLandscape: Boolean = false,
     isWide: Boolean = false,
-    scrollEnabled: MutableState<Boolean>,
 ) {
     val horizontalPadding = if (isWide) 24.dp else 16.dp
     val gridState = rememberLazyGridState()
@@ -489,30 +441,16 @@ private fun HomeMoodsShelf(
     onItemClick: (YTItem) -> Unit,
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean = false,
-    scrollEnabled: MutableState<Boolean>,
 ) {
     val cardWidth = if (isWide) 300.dp else 180.dp
     val verticalSpacing = if (isWide) 10.dp else 8.dp
 
-    val lazyGridState = rememberLazyGridState()
-    val coroutineScope = rememberCoroutineScope()
-    val dragState =
-        rememberDraggableState { delta ->
-            coroutineScope.launch {
-                lazyGridState.scrollBy(-delta)
-            }
-        }
     LazyHorizontalGrid(
         rows = GridCells.Fixed(3),
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(52.dp * 3 + verticalSpacing * 2)
-                .draggable(
-                    orientation = Orientation.Horizontal,
-                    state = dragState,
-                ),
-        state = lazyGridState,
+                .height(52.dp * 3 + verticalSpacing * 2),
         contentPadding = PaddingValues(horizontal = if (isWide) 24.dp else 16.dp),
         horizontalArrangement = Arrangement.spacedBy(if (isWide) 12.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(verticalSpacing),
@@ -557,7 +495,6 @@ private fun HomeListShelf(
     onAlbumClick: ((String) -> Unit)? = null,
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean = false,
-    scrollEnabled: MutableState<Boolean>,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = if (isWide) 24.dp else 16.dp),

@@ -6,6 +6,7 @@
 package com.metrolist.android.ui.screens.settings
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -152,6 +153,19 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     val legacyStoragePermissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) selectDownloadLocation(AudioCacheManager.LOCATION_SHARED_MEDIA)
+        }
+    val customFolderPickerLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri != null) {
+                try {
+                    val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    context.contentResolver.takePersistableUriPermission(uri, flags)
+                } catch (e: Exception) {
+                    Timber.w(e, "Failed to take persistable URI permission")
+                }
+                Settings.shared.customDownloadPath = uri.toString()
+                selectDownloadLocation(AudioCacheManager.LOCATION_CUSTOM)
+            }
         }
 
     val totalCacheSize = songCacheSize + imageCacheSize + downloadSize + animatedCoverCacheSize
@@ -568,26 +582,69 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
             onDismissRequest = { downloadLocationDialog = false },
             title = { Text(stringResource(R.string.download_location)) },
             text = {
-                Column {
-                    TextButton(
-                        onClick = { selectDownloadLocation(AudioCacheManager.LOCATION_INTERNAL) },
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    selectDownloadLocation(AudioCacheManager.LOCATION_INTERNAL)
+                                }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(stringResource(R.string.song_cache_location_internal))
+                        RadioButton(
+                            selected = downloadLocation == AudioCacheManager.LOCATION_INTERNAL,
+                            onClick = null,
+                        )
+                        Text(
+                            stringResource(R.string.song_cache_location_internal),
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
                     }
-                    TextButton(
-                        onClick = {
-                            if (
-                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
-                                ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
-                                PackageManager.PERMISSION_GRANTED
-                            ) {
-                                selectDownloadLocation(AudioCacheManager.LOCATION_SHARED_MEDIA)
-                            } else {
-                                legacyStoragePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                            }
-                        },
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (
+                                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
+                                        ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+                                        PackageManager.PERMISSION_GRANTED
+                                    ) {
+                                        selectDownloadLocation(AudioCacheManager.LOCATION_SHARED_MEDIA)
+                                    } else {
+                                        legacyStoragePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                                    }
+                                }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(stringResource(R.string.song_cache_location_shared_media))
+                        RadioButton(
+                            selected = downloadLocation == AudioCacheManager.LOCATION_SHARED_MEDIA,
+                            onClick = null,
+                        )
+                        Text(
+                            stringResource(R.string.song_cache_location_shared_media),
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    downloadLocationDialog = false
+                                    customFolderPickerLauncher.launch(null)
+                                }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = downloadLocation == AudioCacheManager.LOCATION_CUSTOM,
+                            onClick = null,
+                        )
+                        Text(
+                            stringResource(R.string.song_cache_location_custom),
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
                     }
                 }
             },
@@ -718,6 +775,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                         isFirst = true,
                         isLast = false,
                     )
+                    val isCustomLocation = downloadLocation == AudioCacheManager.LOCATION_CUSTOM
                     SettingsSubScreenItemRow(
                         item =
                             SettingsSubScreenItem(
@@ -730,6 +788,15 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                                             )
                                         }
 
+                                        AudioCacheManager.LOCATION_CUSTOM -> {
+                                            val customPath = Settings.shared.customDownloadPath
+                                            if (customPath.isNotBlank()) {
+                                                AudioCacheManager.formatDocumentTreeUriLabel(customPath)
+                                            } else {
+                                                stringResource(R.string.song_cache_location_custom_desc)
+                                            }
+                                        }
+
                                         else -> {
                                             stringResource(R.string.song_cache_location_internal_desc)
                                         }
@@ -739,6 +806,18 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                         isFirst = false,
                         isLast = false,
                     )
+                    if (isCustomLocation) {
+                        SettingsSubScreenItemRow(
+                            item =
+                                SettingsSubScreenItem(
+                                    title = stringResource(R.string.change_folder),
+                                    description = stringResource(R.string.select_download_directory),
+                                    onClick = { customFolderPickerLauncher.launch(null) },
+                                ),
+                            isFirst = false,
+                            isLast = false,
+                        )
+                    }
                     SettingsSubScreenItemRow(
                         item =
                             SettingsSubScreenItem(

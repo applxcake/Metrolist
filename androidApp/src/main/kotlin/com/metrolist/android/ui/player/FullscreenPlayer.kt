@@ -99,7 +99,6 @@ import com.metrolist.android.utils.formatQueueTime
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.RepeatMode
-import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
@@ -290,6 +289,7 @@ fun FullscreenPlayerContent(
                 isLiked = isLiked,
                 uiState = uiState,
                 videoPlayer = videoPlayer,
+                playbackResource = playbackResource,
                 onTogglePlay = viewModel::togglePlayPause,
                 onSkipNext = viewModel::next,
                 onSkipPrevious = viewModel::previous,
@@ -319,6 +319,7 @@ private fun FullscreenControlsOverlay(
     isLiked: Boolean,
     uiState: PlayerViewModel.PlayerUiState,
     videoPlayer: Player?,
+    playbackResource: PlaybackResource?,
     onTogglePlay: () -> Unit,
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
@@ -492,42 +493,41 @@ private fun FullscreenControlsOverlay(
                         )
 
                         // PiP and Fullscreen buttons above the slider end
-                        if (currentSong?.isVideoSong == true) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(bottom = 4.dp),
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    if (activity != null) {
+                                        PictureInPictureHelper.enterPictureInPicture(
+                                            activity = activity,
+                                            isPlaying = isPlaying,
+                                            videoSize = videoPlayer?.videoSize,
+                                            hasVideo = playbackResource?.hasVideo == true && videoPlayer != null,
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.size(40.dp, 32.dp),
                             ) {
-                                IconButton(
-                                    onClick = {
-                                        if (activity != null) {
-                                            PictureInPictureHelper.enterPictureInPicture(
-                                                activity = activity,
-                                                isPlaying = isPlaying,
-                                                videoSize = videoPlayer?.videoSize,
-                                            )
-                                        }
-                                    },
-                                    modifier = Modifier.size(40.dp, 32.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = PictureInPictureIcon,
-                                        contentDescription = stringResource(R.string.enter_pip),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
+                                Icon(
+                                    imageVector = PictureInPictureIcon,
+                                    contentDescription = stringResource(R.string.enter_pip),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
 
-                                IconButton(
-                                    onClick = onToggleFullscreen,
-                                    modifier = Modifier.size(40.dp, 32.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = MetrolistIcons.Default.Fullscreen,
-                                        contentDescription = stringResource(R.string.full_screen),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
+                            IconButton(
+                                onClick = onToggleFullscreen,
+                                modifier = Modifier.size(40.dp, 32.dp),
+                            ) {
+                                Icon(
+                                    imageVector = MetrolistIcons.Default.FullscreenExit,
+                                    contentDescription = stringResource(R.string.exit_fullscreen),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp),
+                                )
                             }
                         }
                     }

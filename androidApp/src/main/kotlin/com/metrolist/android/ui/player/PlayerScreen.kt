@@ -358,10 +358,17 @@ fun PlayerScreen(
 
     val isSystemInDarkTheme = isSystemInDarkTheme()
     val isTv = LocalIsTv.current
+    val isInPipMode = LocalIsInPipMode.current
     val activity = remember(context) { context.findActivity() }
 
-    LaunchedEffect(uiState.isFullscreen) {
-        if (uiState.isFullscreen && !isTv) {
+    LaunchedEffect(bottomSheetState.isCollapsed, bottomSheetState.isDismissed, isInPipMode) {
+        if ((bottomSheetState.isCollapsed || bottomSheetState.isDismissed || isInPipMode) && uiState.isFullscreen) {
+            viewModel.setFullscreen(false)
+        }
+    }
+
+    LaunchedEffect(uiState.isFullscreen, bottomSheetState.isCollapsed, bottomSheetState.isDismissed, isInPipMode) {
+        if (uiState.isFullscreen && !bottomSheetState.isCollapsed && !bottomSheetState.isDismissed && !isInPipMode && !isTv) {
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         } else if (!isTv) {
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -489,13 +496,21 @@ fun PlayerScreen(
             RoundedCornerShape(0.dp)
         }
 
+    val showVideoSurface =
+        isVideoViewerVisible &&
+            !bottomSheetState.isCollapsed &&
+            playbackResource?.hasVideo == true &&
+            !uiState.isLyricsVisible
+
     val textBackgroundColor by animateColorAsState(
         targetValue =
             when (playerBackground) {
                 PlayerBackgroundStyle.BLURRED_ARTWORK,
+                PlayerBackgroundStyle.LIQUID,
+                -> if (currentSong?.displayThumbnail != null) Color.White else MaterialTheme.colorScheme.onSurface
+
                 PlayerBackgroundStyle.GRADIENT,
                 PlayerBackgroundStyle.ANIMATED_GRADIENT,
-                PlayerBackgroundStyle.LIQUID,
                 -> Color.White
 
                 PlayerBackgroundStyle.SOLID -> MaterialTheme.colorScheme.onSurface
@@ -686,12 +701,6 @@ fun PlayerScreen(
             }
         }
 
-        val showVideoSurface =
-            isVideoViewerVisible &&
-                !bottomSheetState.isCollapsed &&
-                playbackResource?.hasVideo == true &&
-                !uiState.isLyricsVisible
-
         var playerRootHeightPx by remember { mutableFloatStateOf(0f) }
         var songTitleTopPx by remember { mutableFloatStateOf(Float.NaN) }
         var artistBottomPx by remember { mutableFloatStateOf(Float.NaN) }
@@ -748,9 +757,9 @@ fun PlayerScreen(
                         isLandscape = useLandscapeLayout,
                         animatedCoverUrl = currentSong.displayAnimatedCover.takeUnless { bottomSheetState.isCollapsed },
                     )
-                } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK &&
-                    currentSong?.displayThumbnail != null &&
-                    !showVideoSurface
+                } else if (
+                    (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK || (usesFullscreenThumbnail && showVideoSurface)) &&
+                    currentSong?.displayThumbnail != null
                 ) {
                     val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
                     val blurRadiusPx =
@@ -776,7 +785,7 @@ fun PlayerScreen(
                                     ),
                                 ),
                     )
-                } else if (playerBackground == PlayerBackgroundStyle.LIQUID && currentSong?.displayThumbnail != null && !showVideoSurface) {
+                } else if (playerBackground == PlayerBackgroundStyle.LIQUID && currentSong?.displayThumbnail != null) {
                     LiquidBackground(
                         artworkUrl = currentSong.displayThumbnail,
                         modifier = Modifier.fillMaxSize().alpha(backgroundAlphaImmediate),

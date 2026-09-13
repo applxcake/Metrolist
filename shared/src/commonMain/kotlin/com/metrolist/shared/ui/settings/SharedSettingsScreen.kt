@@ -3060,7 +3060,9 @@ private fun SettingsItemRow(
                             textMeasurer.measure(choice.label, style = choiceTextStyle).size.width
                         } ?: 0
                     val maxTextWidthDp = with(density) { maxTextWidthPx.toDp() }
-                    (maxTextWidthDp + 80.dp).coerceIn(132.dp, minOf(maxWidth, 280.dp))
+                    val maxBound = minOf(maxWidth, 280.dp)
+                    val minBound = minOf(132.dp, maxBound)
+                    (maxTextWidthDp + 80.dp).coerceIn(minBound, maxBound)
                 }
             }
         Row(
