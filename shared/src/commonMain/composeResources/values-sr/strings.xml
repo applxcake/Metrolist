@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources>
     <string name="home">Početna</string>
+    <string name="offline_mode">Režim bez interneta</string>
     <string name="songs">Pesme</string>
     <string name="artists">Izvođači</string>
     <string name="albums">Albumi</string>
+    <string name="similar_artists">Slični izvođači</string>
     <string name="playlists">Plejliste</string>
     <plurals name="n_selected">
         <item quantity="one">%1$d izabran</item>
@@ -12,11 +17,17 @@
     </plurals>
     <string name="history">Istorija</string>
     <string name="mood_and_genres">Raspoloženje i žanrovi</string>
+    <string name="home_footer_greeting">ćao od metrolist tima :3</string>
     <string name="account">Nalog</string>
     <string name="quick_picks">Brzi izbori</string>
     <string name="forgotten_favorites">Zaboravljeni favoriti</string>
     <string name="keep_listening">Nastavi da slušaš</string>
+    <string name="jump_back_in">Uskoči nazad</string>
+    <string name="made_for_you">Napravljeno za tebe</string>
+    <string name="your_youtube_library">Tvoja YouTube Music biblioteka</string>
     <string name="similar_to">Slično kao</string>
+    <string name="new_releases">Nova izdanja</string>
+    <string name="podcasts_for_you">Podkasti za tebe</string>
     <string name="today">Danas</string>
     <string name="yesterday">Juče</string>
     <string name="this_week">Ove nedelje</string>
@@ -136,6 +147,8 @@
     <string name="clear_image_cache">Obrišite keš slika</string>
     <string name="max_song_cache_size">Maksimalna veličina keša pesama</string>
     <string name="clear_song_cache">Obriši keš pesama</string>
+    <string name="song_cache_location_custom">Прилагођена фасцикла</string>
+    <string name="song_cache_location_custom_desc">Прилагођена фасцикла изабрана преко Storage Access Framework-а</string>
     <string name="size_used">%1$s korišteno</string>
     <string name="pause_listen_history">Pauziraj istoriju slušanja</string>
     <string name="search_history">Istorija pretrage</string>
@@ -181,12 +194,6 @@
     <string name="remove_from_playlist">Ukloni iz plejliste</string>
     <string name="radio">Radio</string>
     <string name="imported_playlist">Plejlista je uvezena</string>
-    <string name="offline_mode">Režim bez interneta</string>
-    <string name="similar_artists">Slični izvođači</string>
-    <string name="home_footer_greeting">ćao od metrolist tima :3</string>
-    <string name="jump_back_in">Uskoči nazad</string>
-    <string name="made_for_you">Napravljeno za tebe</string>
-    <string name="your_youtube_library">Tvoja YouTube Music biblioteka</string>
-    <string name="new_releases">Nova izdanja</string>
-    <string name="podcasts_for_you">Podkasti za tebe</string>
+    <string name="bitrate_value">%1$d кбит/с</string>
+    <string name="sample_rate_value">%1$d Hz</string>
 </resources>

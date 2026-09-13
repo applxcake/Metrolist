@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources>
     <string name="home">首页</string>
     <string name="songs">歌曲</string>
     <string name="artists">音乐人</string>
@@ -124,6 +127,8 @@
     <string name="clear_image_cache">清除图像缓存</string>
     <string name="max_song_cache_size">歌曲缓存大小</string>
     <string name="clear_song_cache">清除歌曲缓存</string>
+    <string name="song_cache_location_custom">自定义文件夹</string>
+    <string name="song_cache_location_custom_desc">通过 Storage Access Framework 选择的自定义文件夹</string>
     <string name="size_used">已使用 %1$s</string>
     <string name="pause_listen_history">暂停听歌历史</string>
     <string name="search_history">搜索历史</string>
@@ -169,4 +174,6 @@
     <string name="remove_from_playlist">从播放列表中移除</string>
     <string name="radio">电台</string>
     <string name="imported_playlist">已导入的播放列表</string>
+    <string name="bitrate_value">%1$d 千比特/秒</string>
+    <string name="sample_rate_value">%1$d 赫兹</string>
 </resources>

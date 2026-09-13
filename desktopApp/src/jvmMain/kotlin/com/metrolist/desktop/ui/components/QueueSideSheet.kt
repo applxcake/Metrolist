@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
@@ -70,6 +71,8 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -78,11 +81,11 @@ internal fun DesktopQueueContent(
     colorScheme: ColorScheme = MaterialTheme.colorScheme,
     modifier: Modifier = Modifier,
 ) {
-    val queueItems by PlayerState.queue.items.collectAsState()
-    val currentIndex by PlayerState.queue.currentIndex.collectAsState()
+    val queueState by PlayerState.queue.state.collectAsState()
+    val queueItems = queueState.entries.map { it.song }
+    val currentIndex = queueState.currentIndex
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
-    val upNext =
-        if (currentIndex >= 0 && currentIndex < queueItems.size) queueItems.drop(currentIndex + 1) else emptyList()
+    val upNext = queueState.entries.drop((currentIndex + 1).coerceAtLeast(0))
     var pendingRemoval by remember { mutableStateOf<QueueRemoval?>(null) }
     var showSleepDialog by remember { mutableStateOf(false) }
     var isQueueLocked by remember { mutableStateOf(Settings.shared.isQueueLocked) }
@@ -98,14 +101,18 @@ internal fun DesktopQueueContent(
         if (videoId != null) PlayerState.fetchRelated(videoId)
     }
 
-    val totalDuration =
-        remember(upNext) {
-            upNext.sumOf { it.duration ?: 0L }
+    val totalDuration = remember(upNext) { upNext.sumOf { it.song.duration ?: 0L } }
+    val lazyListState = rememberLazyListState()
+    val reorderableState =
+        rememberReorderableLazyListState(lazyListState) { from, to ->
+            val fromKey = from.key as? Long ?: return@rememberReorderableLazyListState
+            val toKey = to.key as? Long ?: return@rememberReorderableLazyListState
+            if (!isQueueLocked && !isListenTogetherGuest) PlayerState.moveQueueItem(fromKey, toKey)
         }
 
     val activeSeedColor = UiState.seedColor
     val isDark = colorScheme.surface.luminance() < 0.5f
-    val baseDark = if (Settings.shared.pureBlack) Color(0xFF080808) else Color(0xFF141414)
+    val baseDark = if (Settings.shared.isPureBlackTheme()) Color(0xFF080808) else Color(0xFF141414)
     val buttonBg =
         if (isDark) {
             activeSeedColor.copy(alpha = 0.40f).compositeOver(baseDark)
@@ -208,6 +215,7 @@ internal fun DesktopQueueContent(
                 }
 
                 LazyColumn(
+                    state = lazyListState,
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 88.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -215,25 +223,31 @@ internal fun DesktopQueueContent(
                     if (upNext.isNotEmpty()) {
                         itemsIndexed(
                             upNext,
-                            key = { index, song -> "upnext_${currentIndex + index + 1}_${song.id}" },
-                        ) { index, song ->
-                            QueueListItem(
-                                song = song,
-                                colorScheme = colorScheme,
-                                index = index + 1,
-                                isActive = false,
-                                onClick = {
-                                    PlayerState.playTrack(song, queueItems)
-                                },
-                                onRemove =
-                                    if (!isListenTogetherGuest) {
-                                        {
-                                            pendingRemoval = PlayerState.removeQueueItems(setOf(currentIndex + index + 1))
-                                        }
-                                    } else {
-                                        null
+                            key = { _, entry -> entry.key },
+                        ) { index, entry ->
+                            ReorderableItem(reorderableState, key = entry.key) {
+                                QueueListItem(
+                                    song = entry.song,
+                                    colorScheme = colorScheme,
+                                    index = index + 1,
+                                    isActive = false,
+                                    modifier =
+                                        if (isQueueLocked || isListenTogetherGuest) {
+                                            Modifier
+                                        } else {
+                                            Modifier.draggableHandle()
+                                        },
+                                    onClick = {
+                                        PlayerState.playTrack(entry.song, queueItems)
                                     },
-                            )
+                                    onRemove =
+                                        if (!isListenTogetherGuest && !isQueueLocked) {
+                                            { pendingRemoval = PlayerState.removeQueueOccurrence(entry.key) }
+                                        } else {
+                                            null
+                                        },
+                                )
+                            }
                         }
 
                         item { Spacer(Modifier.height(16.dp)) }

@@ -38,9 +38,15 @@ import com.metrolist.shared.generated.resources.remove_songs_from_device_confirm
 import com.metrolist.shared.model.CollectionMeta
 import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.presentCollection
+import com.metrolist.shared.model.sortedForPlaylist
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.moveLikedSong
 import com.metrolist.shared.ui.components.CollectionFilterBar
+import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import org.jetbrains.compose.resources.pluralStringResource
@@ -63,17 +69,25 @@ fun StoredPlaylistContent(
     collectionMetadata: Map<String, CollectionMeta>? = null,
     onRemoveSongs: ((Set<String>) -> Unit)? = null,
     onClearCollection: (() -> Unit)? = null,
+    onReorderSongs: ((List<SongItem>) -> Unit)? = null,
 ) {
     val playback = LocalPlaybackController.current
     val playbackState by playback.state.collectAsState()
     var query by remember(id) { mutableStateOf("") }
-    var sort by remember(id) { mutableStateOf(CollectionSort.NEWEST) }
+    var collectionSort by remember(id) { mutableStateOf(CollectionSort.NEWEST) }
+    var playlistSort by remember(id) { mutableStateOf(Settings.shared.playlistSongSort) }
+    var playlistSortDirection by remember(id) { mutableStateOf(Settings.shared.playlistSongSortDirection) }
+    var reorderMode by remember(id) { mutableStateOf(false) }
     var selectedIds by remember(id) { mutableStateOf(emptySet<String>()) }
     var confirmSelectedRemoval by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     val displayedSongs =
-        remember(songs, collectionMetadata, query, sort) {
-            if (collectionMetadata == null) songs else songs.presentCollection(query, sort) { collectionMetadata[it.id] }
+        remember(songs, collectionMetadata, query, collectionSort, playlistSort, playlistSortDirection, reorderMode) {
+            when {
+                collectionMetadata != null -> songs.presentCollection(query, collectionSort) { collectionMetadata[it.id] }
+                onReorderSongs != null && !reorderMode -> songs.sortedForPlaylist(playlistSort, playlistSortDirection)
+                else -> songs
+            }
         }
     val displayedIds = remember(displayedSongs) { displayedSongs.mapTo(mutableSetOf()) { it.id } }
     val selectionEnabled = collectionMetadata != null && onRemoveSongs != null
@@ -122,33 +136,70 @@ fun StoredPlaylistContent(
             }
         },
         orderControls =
-            if (selectionEnabled) {
-                {
-                    CollectionFilterBar(
-                        text = collectionFilterBarText(includeClear = true),
-                        query = query,
-                        onQueryChange = { query = it },
-                        sort = sort,
-                        onSortChange = { sort = it },
-                        selectedCount = selectedIds.size,
-                        selectAllEnabled = displayedIds.isNotEmpty(),
-                        allDisplayedSelected = displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains),
-                        onSelectAll = {
-                            selectedIds =
-                                if (displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains)) {
-                                    selectedIds - displayedIds
-                                } else {
-                                    selectedIds + displayedIds
-                                }
-                        },
-                        onRemoveSelected = { confirmSelectedRemoval = true },
-                        onClear = { confirmClear = true },
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                    )
+            when {
+                selectionEnabled -> {
+                    {
+                        CollectionFilterBar(
+                            text = collectionFilterBarText(includeClear = true),
+                            query = query,
+                            onQueryChange = { query = it },
+                            sort = collectionSort,
+                            onSortChange = { collectionSort = it },
+                            selectedCount = selectedIds.size,
+                            selectAllEnabled = displayedIds.isNotEmpty(),
+                            allDisplayedSelected = displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains),
+                            onSelectAll = {
+                                selectedIds =
+                                    if (displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains)) {
+                                        selectedIds - displayedIds
+                                    } else {
+                                        selectedIds + displayedIds
+                                    }
+                            },
+                            onRemoveSelected = { confirmSelectedRemoval = true },
+                            onClear = { confirmClear = true },
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                        )
+                    }
                 }
-            } else {
-                null
+
+                onReorderSongs != null -> {
+                    {
+                        PlaylistOrderControls(
+                            text = playlistOrderControlsText(),
+                            sort = playlistSort,
+                            sortDirection = playlistSortDirection,
+                            reorderMode = reorderMode,
+                            canReorder = true,
+                            reorderEnabled =
+                                playlistSort == PlaylistSongSort.DATE_ADDED &&
+                                    playlistSortDirection == SortDirection.ASCENDING,
+                            onSortChange = {
+                                playlistSort = it
+                                Settings.shared.playlistSongSort = it
+                            },
+                            onSortDirectionChange = {
+                                playlistSortDirection = it
+                                Settings.shared.playlistSongSortDirection = it
+                            },
+                            onReorderModeChange = { reorderMode = it },
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                        )
+                    }
+                }
+
+                else -> {
+                    null
+                }
             },
+        reorderMode = reorderMode,
+        onReorder = { fromIndex, toIndex ->
+            val from = displayedSongs.getOrNull(fromIndex)
+            val to = displayedSongs.getOrNull(toIndex)
+            if (from != null && to != null) {
+                onReorderSongs?.invoke(moveLikedSong(songs, from.id, to.id))
+            }
+        },
         emptyContent = emptyContent,
         trackTrailingContent =
             if (selectionEnabled || extraInfo != null) {

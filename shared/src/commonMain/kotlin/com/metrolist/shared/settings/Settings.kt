@@ -613,15 +613,7 @@ class Settings(
             ThemeMode.AUTO -> systemInDarkTheme
         }
 
-    fun applyAutoNightMode(
-        isBright: Boolean,
-        red: Float,
-        green: Float,
-        blue: Float,
-    ) {
-        if (themeMode != ThemeMode.AUTO) return
-        themeMode = if (isBright) ThemeMode.LIGHT else ThemeMode.DARK
-    }
+    fun isPureBlackTheme(): Boolean = getCurrentThemeIsDark() && (pureBlack || themeMode == ThemeMode.PURE_BLACK)
 
     companion object {
         private val nonPortableKeys =

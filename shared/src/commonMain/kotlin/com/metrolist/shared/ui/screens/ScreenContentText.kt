@@ -31,6 +31,7 @@ import com.metrolist.shared.generated.resources.filter_featured_playlists
 import com.metrolist.shared.generated.resources.filter_videos
 import com.metrolist.shared.generated.resources.forgotten_favorites
 import com.metrolist.shared.generated.resources.grid_view
+import com.metrolist.shared.generated.resources.history_sort_listening_time
 import com.metrolist.shared.generated.resources.home_footer_greeting
 import com.metrolist.shared.generated.resources.home_unavailable
 import com.metrolist.shared.generated.resources.keep_listening
@@ -172,6 +173,11 @@ fun libraryContentText() =
                 LibrarySortType.RECENTLY_ADDED to stringResource(Res.string.sort_by_create_date),
                 LibrarySortType.NAME to stringResource(Res.string.sort_by_name),
                 LibrarySortType.LAST_UPDATED to stringResource(Res.string.library_sort_updated),
+                LibrarySortType.ARTIST to stringResource(Res.string.artist),
+                LibrarySortType.YEAR to stringResource(Res.string.sort_by_year),
+                LibrarySortType.SONG_COUNT to stringResource(Res.string.songs),
+                LibrarySortType.LENGTH to stringResource(Res.string.duration),
+                LibrarySortType.PLAYTIME to stringResource(Res.string.history_sort_listening_time),
                 LibrarySortType.MANUAL to stringResource(Res.string.manual),
             ),
         empty = stringResource(Res.string.library_empty),

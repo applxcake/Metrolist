@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -112,7 +113,7 @@ fun BottomSheet(
     modifier: Modifier = Modifier,
     collapsedHeaderHeight: Dp = state.collapsedBound,
     background: @Composable (BoxScope.() -> Unit) = { },
-    onDismiss: (() -> Unit)? = null,
+    prepareDismissal: (() -> (() -> Unit))? = null,
     collapsedContentAlpha: (Float) -> Float = { progress -> 1f - (progress * 4).coerceAtMost(1f) },
     contentAlpha: (Float) -> Float = { progress -> ((progress - 0.15f) * 4).coerceIn(0f, 1f) },
     isCollapsedContentClickable: Boolean = true,
@@ -126,6 +127,7 @@ fun BottomSheet(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val mandatoryGestureBottom = WindowInsets.mandatorySystemGestures.getBottom(density)
+    val currentPrepareDismissal by rememberUpdatedState(prepareDismissal)
 
     LaunchedEffect(state.progress > 0f) {
         if (state.progress > 0f) {
@@ -146,6 +148,7 @@ fun BottomSheet(
                     val dragAccepted = down.position.y + translationY < size.height - mandatoryGestureBottom
                     if (!dragAccepted) return@awaitEachGesture
 
+                    val onDismiss = currentPrepareDismissal?.invoke()
                     val dragStartValue = state.value
                     velocityTracker.resetTracking()
                     val drag =
@@ -336,10 +339,13 @@ class BottomSheetState(
         expand(spring(stiffness = Spring.StiffnessMediumLow))
     }
 
-    fun dismiss() {
+    fun dismiss(onComplete: (() -> Unit)? = null) {
         onAnchorChanged(DISMISSED_ANCHOR)
         coroutineScope.launch {
-            animatable.lowerBound?.let { animatable.animateTo(it) }
+            animatable.lowerBound?.let {
+                animatable.animateTo(it)
+                onComplete?.invoke()
+            }
         }
     }
 
@@ -362,8 +368,7 @@ class BottomSheetState(
             expand()
         } else if (velocity < -250) {
             if (value < collapsedBound && onDismiss != null) {
-                dismiss()
-                onDismiss.invoke()
+                dismiss(onDismiss)
             } else {
                 collapse()
             }
@@ -374,8 +379,7 @@ class BottomSheetState(
             when {
                 value < dismissThreshold -> {
                     if (onDismiss != null) {
-                        dismiss()
-                        onDismiss.invoke()
+                        dismiss(onDismiss)
                     } else {
                         collapse()
                     }

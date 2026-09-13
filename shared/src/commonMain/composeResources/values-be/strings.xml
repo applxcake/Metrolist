@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources>
     <string name="home">Галоўнае</string>
     <string name="songs">Песні</string>
     <string name="artists">Выканаўцы</string>
@@ -123,6 +126,8 @@
     <string name="clear_image_cache">Ачысціць кэш выяў</string>
     <string name="max_song_cache_size">Максімальны памер кэшу песен</string>
     <string name="clear_song_cache">Ачысціць кэш песен</string>
+    <string name="song_cache_location_custom">Уласная папка</string>
+    <string name="song_cache_location_custom_desc">Уласная папка, выбраная праз Storage Access Framework</string>
     <string name="size_used">%1$s выкарыстоўваецца</string>
     <string name="pause_listen_history">Прыпыніць гісторыю праслухоўвання</string>
     <string name="pause_search_history">Прыпыніць гісторыю пошуку</string>
@@ -157,4 +162,6 @@
     <string name="downloading">Спампоўка</string>
     <string name="radio">Радыё</string>
     <string name="imported_playlist">Імпартаваны плей-ліст</string>
+    <string name="bitrate_value">%1$d кбіт/с</string>
+    <string name="sample_rate_value">%1$d Гц</string>
 </resources>

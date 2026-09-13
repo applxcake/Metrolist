@@ -13,7 +13,6 @@ import androidx.compose.ui.unit.dp
 val NavigationBarHeight = 80.dp
 val SlimNavBarHeight = 64.dp
 val MiniPlayerHeight = 64.dp
-val MiniPlayerBottomSpacing = 8.dp
 val QueuePeekHeight = 64.dp
 
 val ListItemHeight = 64.dp

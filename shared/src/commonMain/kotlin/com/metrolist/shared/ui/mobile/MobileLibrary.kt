@@ -64,8 +64,11 @@ import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.uploaded_playlist_name
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.playlist.removeSongFromLocalPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItems
@@ -75,6 +78,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.PlaybackController
@@ -85,6 +89,7 @@ import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.libraryAutoPlaylists
 import com.metrolist.shared.ui.screens.libraryContentText
 import com.metrolist.shared.ui.screens.playlistContentText
+import com.metrolist.shared.ui.screens.playlistOrderControlsText
 import com.metrolist.shared.viewmodels.LibraryViewModel
 import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.coroutines.CancellationException
@@ -161,6 +166,11 @@ internal fun MobileLibrary(
                 LibraryContentSort.RECENTLY_ADDED -> LibrarySortType.RECENTLY_ADDED
                 LibraryContentSort.NAME -> LibrarySortType.NAME
                 LibraryContentSort.LAST_UPDATED -> LibrarySortType.LAST_UPDATED
+                LibraryContentSort.ARTIST -> LibrarySortType.ARTIST
+                LibraryContentSort.YEAR -> LibrarySortType.YEAR
+                LibraryContentSort.SONG_COUNT -> LibrarySortType.SONG_COUNT
+                LibraryContentSort.LENGTH -> LibrarySortType.LENGTH
+                LibraryContentSort.PLAYTIME -> LibrarySortType.PLAYTIME
                 LibraryContentSort.MANUAL -> LibrarySortType.MANUAL
             },
         )
@@ -213,6 +223,11 @@ internal fun MobileLibrary(
                             LibrarySortType.RECENTLY_ADDED -> LibraryContentSort.RECENTLY_ADDED
                             LibrarySortType.NAME -> LibraryContentSort.NAME
                             LibrarySortType.LAST_UPDATED -> LibraryContentSort.LAST_UPDATED
+                            LibrarySortType.ARTIST -> LibraryContentSort.ARTIST
+                            LibrarySortType.YEAR -> LibraryContentSort.YEAR
+                            LibrarySortType.SONG_COUNT -> LibraryContentSort.SONG_COUNT
+                            LibrarySortType.LENGTH -> LibraryContentSort.LENGTH
+                            LibrarySortType.PLAYTIME -> LibraryContentSort.PLAYTIME
                             LibrarySortType.MANUAL -> LibraryContentSort.MANUAL
                         }
                 },
@@ -271,6 +286,9 @@ internal fun MobileSongCollectionScreen(
     var isLoading by remember(type, localPlaylistId) { mutableStateOf(true) }
     var loadError by remember(type, localPlaylistId) { mutableStateOf(false) }
     var retryGeneration by remember(type, localPlaylistId) { mutableIntStateOf(0) }
+    var likedSort by remember { mutableStateOf(Settings.shared.playlistSongSort) }
+    var likedSortDirection by remember { mutableStateOf(Settings.shared.playlistSongSortDirection) }
+    var likedReorderMode by remember(type, localPlaylistId) { mutableStateOf(false) }
     val playbackState by playbackController.state.collectAsState()
     val blockedVersion by BlockedContent.version.collectAsState()
     val blocked = remember(blockedVersion) { BlockedContent.snapshot() }
@@ -404,9 +422,18 @@ internal fun MobileSongCollectionScreen(
     }
 
     val playlistEntries = remember(localPlaylistSongs, blocked) { localPlaylistSongs.filterNot { blocked.isBlocked(it.first) } }
-    val songs =
+    val baseSongs =
         remember(localPlaylistId, playlistEntries, loadedSongs, blocked) {
             if (localPlaylistId != null) playlistEntries.map { it.first } else loadedSongs.filterNot(blocked::isBlocked)
+        }
+    val isLikedCollection = localPlaylistId == null && type == "liked"
+    val songs =
+        remember(baseSongs, isLikedCollection, likedSort, likedSortDirection, likedReorderMode) {
+            if (isLikedCollection && !likedReorderMode) {
+                baseSongs.sortedForPlaylist(likedSort, likedSortDirection)
+            } else {
+                baseSongs
+            }
         }
     val errorText = stringResource(Res.string.error)
     val retryText = stringResource(Res.string.retry)
@@ -499,6 +526,39 @@ internal fun MobileSongCollectionScreen(
                         },
                     )
                 },
+                reorderMode = likedReorderMode,
+                onReorder = { fromIndex, toIndex ->
+                    val from = songs.getOrNull(fromIndex)
+                    val to = songs.getOrNull(toIndex)
+                    if (from != null && to != null) SongLikeState.moveLike(from.id, to.id)
+                },
+                orderControls =
+                    if (isLikedCollection) {
+                        {
+                            PlaylistOrderControls(
+                                text = playlistOrderControlsText(),
+                                sort = likedSort,
+                                sortDirection = likedSortDirection,
+                                reorderMode = likedReorderMode,
+                                canReorder = true,
+                                reorderEnabled =
+                                    likedSort == PlaylistSongSort.DATE_ADDED &&
+                                        likedSortDirection == SortDirection.ASCENDING,
+                                onSortChange = {
+                                    likedSort = it
+                                    Settings.shared.playlistSongSort = it
+                                },
+                                onSortDirectionChange = {
+                                    likedSortDirection = it
+                                    Settings.shared.playlistSongSortDirection = it
+                                },
+                                onReorderModeChange = { likedReorderMode = it },
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                        }
+                    } else {
+                        null
+                    },
                 onBackClick = onBack,
                 fallbackIcon = fallbackIcon,
                 currentSongId = playbackState.currentSong?.id,

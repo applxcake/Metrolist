@@ -62,9 +62,9 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
@@ -208,6 +208,7 @@ import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
+import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
@@ -668,6 +669,7 @@ fun PlayerScreen(
         val maxHeight = this.maxHeight
         val useLandscapeLayout = (isLandscape || screenWidth > maxHeight) && screenWidth >= 600.dp && maxHeight >= 320.dp
         val useTabletLayout = useLandscapeLayout && minOf(screenWidth, maxHeight) >= 600.dp
+        val showFullscreenThumbnailBackground = usesFullscreenThumbnail && !useLandscapeLayout
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val displayCutoutTopPadding = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
@@ -745,7 +747,7 @@ fun PlayerScreen(
 
             val isPlayerVisible = !bottomSheetState.isCollapsed && backgroundAlphaImmediate > 0f
             if (isPlayerVisible) {
-                if (usesFullscreenThumbnail && currentSong?.displayThumbnail != null && !showVideoSurface) {
+                if (showFullscreenThumbnailBackground && currentSong?.displayThumbnail != null && !showVideoSurface) {
                     FullscreenThumbnailBackground(
                         thumbnailUrl = currentSong.displayThumbnail!!,
                         playerBackground = playerBackground,
@@ -795,7 +797,7 @@ fun PlayerScreen(
                 }
 
                 if (
-                    !usesFullscreenThumbnail &&
+                    !showFullscreenThumbnailBackground &&
                     gradientColorStops.isNotEmpty() &&
                     (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT)
                 ) {
@@ -852,8 +854,6 @@ fun PlayerScreen(
                             duration = duration,
                             isLiked = isLiked,
                             uiState = uiState,
-                            playerBackground = playerBackground,
-                            usesFullscreenThumbnail = usesFullscreenThumbnail,
                             textBackgroundColor = textBackgroundColor,
                             sideButtonContainerColor = sideButtonContainerColor,
                             sideButtonContentColor = sideButtonContentColor,
@@ -888,8 +888,6 @@ fun PlayerScreen(
                             duration = duration,
                             isLiked = isLiked,
                             uiState = uiState,
-                            playerBackground = playerBackground,
-                            usesFullscreenThumbnail = usesFullscreenThumbnail,
                             textBackgroundColor = textBackgroundColor,
                             sideButtonContainerColor = sideButtonContainerColor,
                             sideButtonContentColor = sideButtonContentColor,
@@ -1619,7 +1617,6 @@ fun PlayerScreen(
                             )
                         }
                     },
-                    onDismiss = null,
                     collapsedContent = {
                         PlayerBottomControls(
                             sleepTimerState = sleepTimerState,
@@ -1769,8 +1766,6 @@ fun PlayerScreen(
                     songTitle = currentSong?.title ?: stringResource(R.string.unknown),
                     artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: stringResource(R.string.unknown),
                     artworkUrl = currentSong?.displayThumbnail,
-                    isLiked = uiState.isLiked,
-                    isPlaying = uiState.isPlaying,
                     volume = volume,
                     lyricsOffsetMs = uiState.lyricsOffsetMs,
                     manualAiTranslationEnabled =
@@ -1824,14 +1819,6 @@ fun PlayerScreen(
                         }
                         showLyricsMenu = false
                     },
-                    onToggleLike = {
-                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                        viewModel.toggleLike()
-                    },
-                    onTogglePlayPause = {
-                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                        viewModel.togglePlayPause()
-                    },
                     onVolumeChange = { newVolume -> playerConnection?.setVolume(newVolume) },
                     onNewAiTranslation = {
                         currentSong?.let { song ->
@@ -1857,8 +1844,6 @@ private fun TabletPlayerContent(
     duration: Long,
     isLiked: Boolean,
     uiState: PlayerViewModel.PlayerUiState,
-    playerBackground: PlayerBackgroundStyle,
-    usesFullscreenThumbnail: Boolean,
     textBackgroundColor: Color,
     sideButtonContainerColor: Color,
     sideButtonContentColor: Color,
@@ -1898,11 +1883,11 @@ private fun TabletPlayerContent(
                     WindowInsets.mandatorySystemGestures.only(WindowInsetsSides.Bottom),
                 ),
     ) {
-        val compactHeight = maxHeight < 520.dp
+        val compactHeight = maxHeight < 720.dp
         val horizontalPadding = if (compactHeight) 16.dp else LandscapePlayerHorizontalPadding
         val verticalPadding = if (compactHeight) 8.dp else LandscapePlayerVerticalPadding
         val sectionGap = if (compactHeight) 12.dp else 28.dp
-        val artworkSize = (minOf(maxWidth, maxHeight) * 0.45f).coerceIn(280.dp, 520.dp)
+        val artworkSize = (minOf(maxWidth, maxHeight) * 0.45f).coerceAtMost(520.dp)
         val lyricsFraction by animateFloatAsState(
             targetValue = if (uiState.isLyricsVisible) 1f else 0f,
             animationSpec =
@@ -1949,14 +1934,14 @@ private fun TabletPlayerContent(
                 ) {
                     Box(Modifier.widthIn(max = 760.dp), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            if (!usesFullscreenThumbnail && currentSong?.thumbnail != null) {
+                            if (currentSong?.thumbnail != null || showVideoSurface) {
                                 val playerConnection = LocalPlayerConnection.current
                                 val videoPlayer = playerConnection?.videoPlayer
 
                                 if (showVideoSurface) {
                                     MusicVideoSurface(
                                         player = videoPlayer,
-                                        modifier = Modifier.size(artworkSize),
+                                        modifier = Modifier.sizeIn(maxWidth = artworkSize, maxHeight = artworkSize),
                                         cornerRadius = ThumbnailCornerRadius,
                                         onFullscreenClick = viewModel::toggleFullscreen,
                                         onPiPClick = {
@@ -1971,7 +1956,7 @@ private fun TabletPlayerContent(
                                     )
                                 } else {
                                     AsyncImage(
-                                        url = currentSong.thumbnail,
+                                        url = requireNotNull(currentSong?.thumbnail),
                                         contentDescription = stringResource(R.string.album_art),
                                         modifier =
                                             Modifier
@@ -2199,8 +2184,6 @@ private fun LandscapePlayerContent(
     duration: Long,
     isLiked: Boolean,
     uiState: PlayerViewModel.PlayerUiState,
-    playerBackground: PlayerBackgroundStyle,
-    usesFullscreenThumbnail: Boolean,
     textBackgroundColor: Color,
     sideButtonContainerColor: Color,
     sideButtonContentColor: Color,
@@ -2238,18 +2221,6 @@ private fun LandscapePlayerContent(
     val controlsVisible = !uiState.isLyricsExpanded || !Settings.shared.lyricsHideStatusBarInFullscreen
     val playerConnection = LocalPlayerConnection.current
     val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
-    val sleepTimerProgress =
-        if (sleepTimerState.isActive) {
-            val totalMs = sleepTimerState.totalDurationMs
-            val remainingMs = sleepTimerState.remainingMs
-            if (totalMs != null && totalMs > 0L && remainingMs != null) {
-                remainingMs.toFloat() / totalMs
-            } else {
-                null
-            }
-        } else {
-            null
-        }
 
     BoxWithConstraints(
         modifier =
@@ -2301,13 +2272,13 @@ private fun LandscapePlayerContent(
                             isLoading = uiState.isLyricsLoading,
                             textColor = textBackgroundColor,
                         )
-                    } else if (!usesFullscreenThumbnail && currentSong?.thumbnail != null) {
+                    } else if (showVideoSurface || currentSong?.thumbnail != null) {
                         val videoPlayer = playerConnection?.videoPlayer
 
                         if (showVideoSurface) {
                             MusicVideoSurface(
                                 player = videoPlayer,
-                                modifier = Modifier.requiredSize(artworkSize),
+                                modifier = Modifier.sizeIn(maxWidth = artworkSize, maxHeight = artworkSize),
                                 cornerRadius = ThumbnailCornerRadius,
                                 onFullscreenClick = viewModel::toggleFullscreen,
                                 onPiPClick = {
@@ -2322,11 +2293,11 @@ private fun LandscapePlayerContent(
                             )
                         } else {
                             AsyncImage(
-                                url = currentSong.thumbnail,
+                                url = requireNotNull(currentSong?.thumbnail),
                                 contentDescription = stringResource(R.string.album_art),
                                 modifier =
                                     Modifier
-                                        .requiredSize(artworkSize)
+                                        .size(artworkSize)
                                         .clip(RoundedCornerShape(ThumbnailCornerRadius))
                                         .artworkSwipe(
                                             enabled = artworkSwipeEnabled,
@@ -2543,7 +2514,10 @@ private fun LandscapePlayerContent(
                                         null
                                     },
                                 isSleepTimerActive = sleepTimerState.isActive,
-                                sleepTimerProgress = sleepTimerProgress,
+                                sleepTimerDisplay =
+                                    sleepTimerState.remainingMs
+                                        ?.takeIf { sleepTimerState.isActive }
+                                        ?.let(::formatSleepTimerRemaining),
                                 sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
                                 touchTarget = if (compactHeight) 36.dp else 40.dp,
                             )

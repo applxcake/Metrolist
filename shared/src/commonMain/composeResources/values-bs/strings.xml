@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources>
     <string name="home">Početna</string>
     <string name="songs">Pjesme</string>
     <string name="artists">Umjetnici</string>
@@ -136,6 +139,8 @@
     <string name="clear_image_cache">Obrišite keš slika</string>
     <string name="max_song_cache_size">Maksimalna veličina keša pjesama</string>
     <string name="clear_song_cache">Obriši keš pjesama</string>
+    <string name="song_cache_location_custom">Prilagođena fascikla</string>
+    <string name="song_cache_location_custom_desc">Prilagođena fascikla izabrana putem Storage Access Frameworka</string>
     <string name="size_used">%1$s korišteno</string>
     <string name="pause_listen_history">Pauziraj historiju slušanja</string>
     <string name="search_history">Historija pretrage</string>
@@ -181,4 +186,6 @@
     <string name="remove_from_playlist">Ukloni iz spiska</string>
     <string name="radio">Radio</string>
     <string name="imported_playlist">Spiska je uvezena</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
 </resources>

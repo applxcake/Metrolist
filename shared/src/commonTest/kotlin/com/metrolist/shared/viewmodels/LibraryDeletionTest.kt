@@ -1,5 +1,7 @@
 package com.metrolist.shared.viewmodels
 
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -31,6 +33,28 @@ class LibraryDeletionTest {
 
         val filtered = LibraryDeletionTracker.filterDeleted(listOf(playlistItem, otherPlaylist, playlistItemWithVL))
         assertEquals(listOf(otherPlaylist), filtered)
+    }
+
+    @Test
+    fun mergeLibraryItemsKeepsLocalSortMetadataOnRemoteItems() {
+        val local =
+            listOf(
+                AlbumItem(
+                    id = "album",
+                    title = "Album",
+                    thumbnail = null,
+                    artists = listOf(ArtistTiny("artist", "Artist")),
+                    songCount = 10,
+                    duration = 600,
+                    playtime = 1200,
+                ),
+            )
+        val remote = listOf(AlbumItem("album", "Album", null, listOf(ArtistTiny("artist", "Artist"))))
+
+        val merged = mergeLibraryItems(local, remote).single() as AlbumItem
+        assertEquals(10, merged.songCount)
+        assertEquals(600, merged.duration)
+        assertEquals(1200, merged.playtime)
     }
 
     @Test

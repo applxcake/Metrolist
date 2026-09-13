@@ -119,6 +119,11 @@ fun FullscreenPlayerView(
     }
 
     val colorScheme = MaterialTheme.colorScheme
+
+    fun closeExpandedPlayer() {
+        if (PlayerState.isFullscreen) toggleFullscreen()
+        PlayerState.exitExpanded()
+    }
     val isSolid = playerBackgroundStyle == PlayerBackgroundStyle.SOLID
     val baseBackgroundColor = if (isSolid) colorScheme.surfaceContainer else Color.Black
     val iconTint = if (isSolid) colorScheme.onSurface.copy(alpha = 0.8f) else Color.White.copy(alpha = 0.8f)
@@ -146,12 +151,11 @@ fun FullscreenPlayerView(
                 } else {
                     420.dp
                 }
+            val queueDrawerOpen = UiState.showPersistentPlayerDrawer
+            val dockQueue = availableWidth >= 760.dp
             val queueDrawerWidth =
-                if (UiState.showPersistentPlayerDrawer) {
-                    minOf(
-                        preferredWidth,
-                        (availableWidth - 260.dp).coerceAtLeast(260.dp),
-                    )
+                if (queueDrawerOpen) {
+                    minOf(preferredWidth, if (dockQueue) availableWidth - 480.dp else availableWidth)
                 } else {
                     0.dp
                 }
@@ -160,7 +164,9 @@ fun FullscreenPlayerView(
                 animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
                 label = "queueWidth",
             )
-            BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(end = animatedQueueWidth.coerceAtLeast(0.dp))) {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxSize().padding(end = if (dockQueue) animatedQueueWidth.coerceAtLeast(0.dp) else 0.dp),
+            ) {
                 val maxW = maxWidth
                 val maxH = maxHeight
                 val isWide = maxW > 900.dp
@@ -191,13 +197,14 @@ fun FullscreenPlayerView(
                         artworkSize = animatedArtworkSize,
                         isWide = isWide,
                         toggleWindowFullscreen = toggleFullscreen,
+                        closeExpandedPlayer = ::closeExpandedPlayer,
                     )
                 }
 
                 val closeButton = @Composable {
                     if (isWide) {
                         IconButton(
-                            onClick = toggleFullscreen,
+                            onClick = ::closeExpandedPlayer,
                             modifier =
                                 Modifier
                                     .align(Alignment.TopEnd)
@@ -310,12 +317,20 @@ fun FullscreenPlayerView(
                     }
                 }
             }
+            if (queueDrawerOpen && !dockQueue) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(colorScheme.scrim.copy(alpha = 0.4f))
+                        .clickable { UiState.showPersistentPlayerDrawer = false },
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxHeight().align(Alignment.CenterEnd),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AnimatedVisibility(
-                    visible = UiState.showPersistentPlayerDrawer,
+                    visible = queueDrawerOpen,
                     modifier = Modifier.fillMaxHeight(),
                     enter =
                         expandHorizontally(

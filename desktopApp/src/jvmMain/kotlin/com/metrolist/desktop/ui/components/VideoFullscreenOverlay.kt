@@ -112,6 +112,7 @@ fun VideoFullscreenOverlay(
     val showQueue = UiState.showVideoFullscreenQueue
     val showLyrics = UiState.showVideoFullscreenLyrics
     var subtitleOffset by remember { mutableStateOf(IntOffset.Zero) }
+    var showDetailsDialog by remember { mutableStateOf(false) }
 
     AnimatedVisibility(
         visible = visible,
@@ -133,27 +134,16 @@ fun VideoFullscreenOverlay(
                     420.dp
                 }
 
-            val maxSingleDrawerWidth = minOf(preferredWidth, (availableWidth - 260.dp).coerceAtLeast(260.dp))
-            val maxDualDrawerWidth = minOf(preferredWidth, ((availableWidth - 200.dp) / 2).coerceIn(220.dp, preferredWidth))
+            val drawerWidth = minOf(preferredWidth, (availableWidth - 260.dp).coerceAtLeast(260.dp))
 
-            val queueDrawerWidth =
-                if (showLyrics) {
-                    maxDualDrawerWidth
-                } else {
-                    maxSingleDrawerWidth
-                }
+            val queueDrawerWidth = drawerWidth
             val animatedQueueWidth by animateDpAsState(
                 targetValue = queueDrawerWidth,
                 animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
                 label = "queueWidth",
             )
 
-            val lyricsDrawerWidth =
-                if (showQueue) {
-                    maxDualDrawerWidth
-                } else {
-                    maxSingleDrawerWidth
-                }
+            val lyricsDrawerWidth = drawerWidth
             val animatedLyricsWidth by animateDpAsState(
                 targetValue = lyricsDrawerWidth,
                 animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
@@ -174,11 +164,13 @@ fun VideoFullscreenOverlay(
             )
 
             val onQueueClickAction = {
-                UiState.showVideoFullscreenQueue = !UiState.showVideoFullscreenQueue
+                val showQueue = !UiState.showVideoFullscreenQueue
+                UiState.showVideoFullscreenQueue = showQueue
             }
             val onLyricsClickAction = {
-                UiState.showVideoFullscreenLyrics = !UiState.showVideoFullscreenLyrics
-                if (UiState.showVideoFullscreenLyrics && LyricsState.currentLyricsEntries.isEmpty()) {
+                val showLyrics = !UiState.showVideoFullscreenLyrics
+                UiState.showVideoFullscreenLyrics = showLyrics
+                if (showLyrics && LyricsState.currentLyricsEntries.isEmpty()) {
                     PlayerState.currentTrack?.let(LyricsState::fetchLyrics)
                 }
             }
@@ -193,6 +185,7 @@ fun VideoFullscreenOverlay(
                     subtitleOffset = subtitleOffset,
                     onSubtitleOffsetChange = { subtitleOffset = it },
                     toggleWindowFullscreen = toggleWindowFullscreen,
+                    onShowDetailsDialog = { showDetailsDialog = true },
                     modifier = Modifier.fillMaxSize().padding(end = animatedVideoEndPadding.coerceAtLeast(0.dp)),
                 )
 
@@ -233,12 +226,18 @@ fun VideoFullscreenOverlay(
                         drawerOpen = showLyrics,
                         animatedDrawerWidth = animatedLyricsWidth.coerceAtLeast(0.dp),
                         colorScheme = colorScheme,
-                        queueRequested = showQueue,
                         onClose = { UiState.showVideoFullscreenLyrics = false },
                     )
                 }
             }
         }
+    }
+
+    if (showDetailsDialog) {
+        MediaDetailsDialog(
+            song = PlayerState.currentTrack,
+            onDismiss = { showDetailsDialog = false },
+        )
     }
 }
 
@@ -252,6 +251,7 @@ private fun VideoPlayerArea(
     subtitleOffset: IntOffset,
     onSubtitleOffsetChange: (IntOffset) -> Unit,
     toggleWindowFullscreen: () -> Unit,
+    onShowDetailsDialog: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var isControlsVisible by remember { mutableStateOf(true) }
@@ -444,7 +444,7 @@ private fun VideoPlayerArea(
                 IconButton(
                     onClick = {
                         UiState.showVideoFullscreen = false
-                        PlayerState.isExpanded = false
+                        PlayerState.exitExpanded()
                     },
                     modifier =
                         Modifier
@@ -484,6 +484,7 @@ private fun VideoPlayerArea(
                 onUserInteract = resetInactivity,
                 modifier = Modifier.hoverable(bottomControlsInteractionSource),
                 toggleWindowFullscreen = toggleWindowFullscreen,
+                onShowDetailsDialog = onShowDetailsDialog,
             )
         }
     }
@@ -499,6 +500,7 @@ private fun FullscreenVideoControls(
     onDraggingChange: (Boolean) -> Unit,
     onUserInteract: () -> Unit,
     toggleWindowFullscreen: () -> Unit,
+    onShowDetailsDialog: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var isDragging by remember { mutableStateOf(false) }
@@ -635,7 +637,7 @@ private fun FullscreenVideoControls(
                                                     onUserInteract()
                                                     artist.id?.let {
                                                         UiState.showVideoFullscreen = false
-                                                        PlayerState.isExpanded = false
+                                                        PlayerState.exitExpanded()
                                                         ArtistState
                                                             .fetchArtistData(it)
                                                     }
@@ -686,7 +688,10 @@ private fun FullscreenVideoControls(
                                                 }
                                                 playerMenu.dismiss()
                                             },
-                                            onShowDetailsDialog = null,
+                                            onShowDetailsDialog = {
+                                                playerMenu.dismiss()
+                                                onShowDetailsDialog()
+                                            },
                                             onShowSleepTimerDialog = null,
                                         )
                                     }
@@ -790,7 +795,6 @@ private fun FullscreenVideoControls(
                         repeatMode = PlayerState.repeatMode,
                         onSleepTimerClick = null,
                         isSleepTimerActive = false,
-                        sleepTimerProgress = null,
                         sleepTimerContentDescription = null,
                         onVideoClick = null,
                         isVideoActive = true,

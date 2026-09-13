@@ -3022,8 +3022,21 @@ object PlayerState {
     fun playNext(song: SongItem) = playNext(listOf(song))
 
     fun removeQueueItems(indices: Set<Int>): QueueRemoval? {
-        if (isListenTogetherGuest()) return null
+        if (isListenTogetherGuest() || Settings.shared.isQueueLocked) return null
         return queue.removeAt(indices).also { if (it != null) queueChanged() }
+    }
+
+    fun removeQueueOccurrence(key: Long): QueueRemoval? {
+        if (isListenTogetherGuest() || Settings.shared.isQueueLocked) return null
+        return queue.removeUpcoming(key).also { if (it != null) queueChanged() }
+    }
+
+    fun moveQueueItem(
+        fromKey: Long,
+        toKey: Long,
+    ) {
+        if (isListenTogetherGuest() || Settings.shared.isQueueLocked) return
+        if (queue.moveUpcoming(fromKey, toKey)) queueChanged()
     }
 
     fun restoreQueueItems(removal: QueueRemoval) {

@@ -63,6 +63,7 @@ import com.metrolist.shared.model.parseMusicVideoType
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
+import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import timber.log.Timber
@@ -148,19 +149,6 @@ internal fun PlayerBottomControls(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            val sleepTimerProgress =
-                if (sleepTimerState.isActive) {
-                    val totalMs = sleepTimerState.totalDurationMs
-                    val remainingMs = sleepTimerState.remainingMs
-                    if (totalMs != null && totalMs > 0L && remainingMs != null) {
-                        remainingMs.toFloat() / totalMs
-                    } else {
-                        null
-                    }
-                } else {
-                    null
-                }
-
             PlayerConnectedButtonGroup(
                 onQueueClick = onOpenQueue,
                 onLyricsClick = {
@@ -211,7 +199,10 @@ internal fun PlayerBottomControls(
                         null
                     },
                 isSleepTimerActive = sleepTimerState.isActive,
-                sleepTimerProgress = sleepTimerProgress,
+                sleepTimerDisplay =
+                    sleepTimerState.remainingMs
+                        ?.takeIf { sleepTimerState.isActive }
+                        ?.let(::formatSleepTimerRemaining),
                 sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
                 touchTarget = touchTarget,
             )

@@ -30,6 +30,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -39,7 +40,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -51,8 +51,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,6 +60,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -95,6 +94,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -115,61 +115,62 @@ import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_to_queue
 import com.metrolist.shared.generated.resources.basic_information
+import com.metrolist.shared.generated.resources.bitrate
+import com.metrolist.shared.generated.resources.bitrate_value
 import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.client
 import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.codecs
 import com.metrolist.shared.generated.resources.detail_add_token
 import com.metrolist.shared.generated.resources.detail_album
 import com.metrolist.shared.generated.resources.detail_artist
 import com.metrolist.shared.generated.resources.detail_available
 import com.metrolist.shared.generated.resources.detail_content
 import com.metrolist.shared.generated.resources.detail_duration
-import com.metrolist.shared.generated.resources.detail_endpoint_params
 import com.metrolist.shared.generated.resources.detail_explicit
 import com.metrolist.shared.generated.resources.detail_in_library
 import com.metrolist.shared.generated.resources.detail_none
 import com.metrolist.shared.generated.resources.detail_remove_token
-import com.metrolist.shared.generated.resources.detail_thumbnail_url
 import com.metrolist.shared.generated.resources.detail_title
 import com.metrolist.shared.generated.resources.detail_video_id
 import com.metrolist.shared.generated.resources.expand
 import com.metrolist.shared.generated.resources.fade_out_audio
+import com.metrolist.shared.generated.resources.file_size
+import com.metrolist.shared.generated.resources.itag
 import com.metrolist.shared.generated.resources.library_status
 import com.metrolist.shared.generated.resources.media_details
+import com.metrolist.shared.generated.resources.mime_type
 import com.metrolist.shared.generated.resources.more
-import com.metrolist.shared.generated.resources.more_options
-import com.metrolist.shared.generated.resources.n_song
 import com.metrolist.shared.generated.resources.no
 import com.metrolist.shared.generated.resources.no_media_information_available
-import com.metrolist.shared.generated.resources.no_recommendations
 import com.metrolist.shared.generated.resources.not_playing
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.play_pause
-import com.metrolist.shared.generated.resources.queue
-import com.metrolist.shared.generated.resources.recommended
+import com.metrolist.shared.generated.resources.profile
 import com.metrolist.shared.generated.resources.remove_from_queue
-import com.metrolist.shared.generated.resources.removed_from_queue
+import com.metrolist.shared.generated.resources.sample_rate
+import com.metrolist.shared.generated.resources.sample_rate_value
 import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.sleep_timer_end_of_song
 import com.metrolist.shared.generated.resources.sleep_timer_minutes
 import com.metrolist.shared.generated.resources.start
 import com.metrolist.shared.generated.resources.technical_information
-import com.metrolist.shared.generated.resources.undo
-import com.metrolist.shared.generated.resources.up_next
+import com.metrolist.shared.generated.resources.video_stats_resolution
+import com.metrolist.shared.generated.resources.video_stats_video_codec
 import com.metrolist.shared.generated.resources.yes
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.model.previewThumbnailUrl
-import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
+import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.components.sliders.LinearSlider
@@ -179,11 +180,9 @@ import com.metrolist.shared.ui.components.sliders.WavySlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
-import kotlinx.coroutines.delay
-import org.jetbrains.compose.resources.pluralStringResource
+import com.metrolist.shared.utils.formatFileSize
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun PersistentPlayerDrawer(
@@ -200,22 +199,16 @@ fun PersistentPlayerDrawer(
         } else {
             400.dp
         }
-    val lyricsRequested = UiState.showLyricsDrawer && PlayerState.currentTrack != null
-    val targetDrawerWidth =
-        if (lyricsRequested) {
-            minOf(preferredWidth, 320.dp)
-        } else {
-            preferredWidth
-        }
+    val drawerOpen =
+        UiState.showPersistentPlayerDrawer &&
+            PlayerState.currentTrack != null &&
+            availableWidth >= 280.dp
+    val targetDrawerWidth = if (drawerOpen) minOf(preferredWidth, availableWidth) else 0.dp
     val animatedDrawerWidth by animateDpAsState(
         targetValue = targetDrawerWidth,
         animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
         label = "queueDrawerWidth",
     )
-    val drawerOpen =
-        UiState.showPersistentPlayerDrawer &&
-            PlayerState.currentTrack != null
-
     AnimatedVisibility(
         visible = drawerOpen,
         modifier = modifier.fillMaxHeight(),
@@ -253,178 +246,23 @@ fun LyricsDrawer(
         } else {
             420.dp
         }
-    val queueRequested = UiState.showPersistentPlayerDrawer && PlayerState.currentTrack != null
-    val targetDrawerWidth =
-        if (queueRequested) {
-            minOf(preferredWidth, 320.dp)
-        } else {
-            preferredWidth
-        }
+    val drawerOpen =
+        UiState.showLyricsDrawer &&
+            PlayerState.currentTrack != null &&
+            availableWidth >= 280.dp
+    val targetDrawerWidth = if (drawerOpen) minOf(preferredWidth, availableWidth) else 0.dp
     val animatedDrawerWidth by animateDpAsState(
         targetValue = targetDrawerWidth,
         animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
         label = "lyricsDrawerWidth",
     )
-    val drawerOpen =
-        UiState.showLyricsDrawer &&
-            PlayerState.currentTrack != null
-
     LyricsDrawer(
         drawerOpen = drawerOpen,
         animatedDrawerWidth = animatedDrawerWidth,
         colorScheme = colorScheme,
         modifier = modifier,
-        queueRequested = queueRequested,
         onClose = { UiState.showLyricsDrawer = false },
     )
-}
-
-@Composable
-fun QueueContent(colorScheme: ColorScheme) {
-    val queueItems by PlayerState.queue.items.collectAsState()
-    val currentIndex by PlayerState.queue.currentIndex.collectAsState()
-    val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
-    val upNext =
-        if (currentIndex >= 0 && currentIndex < queueItems.size) queueItems.drop(currentIndex + 1) else emptyList()
-    var pendingRemoval by remember { mutableStateOf<QueueRemoval?>(null) }
-
-    LaunchedEffect(pendingRemoval) {
-        val removal = pendingRemoval ?: return@LaunchedEffect
-        delay(5_000.milliseconds)
-        if (pendingRemoval == removal) pendingRemoval = null
-    }
-
-    // Fetch related songs when drawer opens
-    val videoId = PlayerState.currentTrack?.id
-    LaunchedEffect(videoId) {
-        if (videoId != null) PlayerState.fetchRelated(videoId)
-    }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        pendingRemoval?.let { removal ->
-            item(key = "queue_undo") {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(pluralStringResource(Res.plurals.removed_from_queue, removal.items.size, removal.items.size))
-                    TextButton(onClick = {
-                        PlayerState.restoreQueueItems(removal)
-                        pendingRemoval = null
-                    }) { Text(stringResource(Res.string.undo)) }
-                }
-            }
-        }
-        // Up Next section
-        if (upNext.isNotEmpty()) {
-            item {
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        stringResource(Res.string.up_next),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.onSurface,
-                    )
-                    Text(
-                        pluralStringResource(Res.plurals.n_song, upNext.size, upNext.size),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            itemsIndexed(
-                upNext,
-                key = { index, song -> "upnext_${currentIndex + index + 1}_${song.id}" },
-            ) { index, song ->
-                QueueListItem(
-                    song = song,
-                    colorScheme = colorScheme,
-                    index = index + 1,
-                    isActive = false,
-                    onClick = { PlayerState.playTrack(song, queueItems) },
-                    onRemove =
-                        if (!isListenTogetherGuest) {
-                            {
-                                pendingRemoval = PlayerState.removeQueueItems(setOf(currentIndex + index + 1))
-                            }
-                        } else {
-                            null
-                        },
-                )
-            }
-
-            item { Spacer(Modifier.height(24.dp)) }
-        }
-
-        // Recommended section
-        item {
-            Text(
-                stringResource(Res.string.recommended),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = colorScheme.onSurface,
-                modifier = Modifier.padding(vertical = 12.dp),
-            )
-        }
-
-        when {
-            PlayerState.isRelatedLoading -> {
-                item {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        ContainedLoadingIndicator(modifier = Modifier.width(100.dp))
-                    }
-                }
-            }
-
-            PlayerState.relatedSongs.isEmpty() -> {
-                item {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            stringResource(Res.string.no_recommendations),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            else -> {
-                itemsIndexed(PlayerState.relatedSongs, key = { _, song -> "rec_${song.id}" }) { _, song ->
-                    QueueListItem(
-                        song = song,
-                        colorScheme = colorScheme,
-                        index = null,
-                        isActive = false,
-                        showAddIcon = true,
-                        onClick = { PlayerState.playTrack(song, PlayerState.relatedSongs) },
-                    )
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -433,57 +271,27 @@ internal fun QueueListItem(
     colorScheme: ColorScheme,
     index: Int?,
     isActive: Boolean,
+    modifier: Modifier = Modifier,
     showAddIcon: Boolean = false,
     onRemove: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val contextMenu = rememberCursorContextMenuState()
 
-    val activeSeedColor = UiState.seedColor
-    val isDark = colorScheme.surface.luminance() < 0.5f
-    val baseDark = if (Settings.shared.pureBlack) Color(0xFF080808) else Color(0xFF141414)
-    val backgroundColor =
-        if (isActive) {
-            colorScheme.primaryContainer
-        } else {
-            if (isDark) {
-                activeSeedColor.copy(alpha = 0.18f).compositeOver(baseDark)
-            } else {
-                activeSeedColor.copy(alpha = 0.10f).compositeOver(Color.White)
-            }
-        }
-
-    Box(Modifier.cursorContextMenu(contextMenu)) {
-        Surface(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onClick),
-            color = backgroundColor,
-            shape = RoundedCornerShape(8.dp),
-            tonalElevation = 2.dp,
-        ) {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // Index number or drag handle
-                Box(
-                    modifier = Modifier.size(32.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (index != null) {
-                        Text(
-                            "$index",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (isActive) colorScheme.primary else colorScheme.onSurfaceVariant,
-                            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-                        )
-                    } else if (showAddIcon) {
+    Surface(
+        modifier = modifier.fillMaxWidth().cursorContextMenu(contextMenu),
+        color = if (isActive) colorScheme.primaryContainer else Color.Transparent,
+        shape = RoundedCornerShape(8.dp),
+    ) {
+        SongListItem(
+            song = song,
+            index = index?.minus(1),
+            onClick = onClick,
+            onLongClick = contextMenu::open,
+            onShowMenu = contextMenu::open,
+            leadingContent =
+                if (showAddIcon) {
+                    {
                         Icon(
                             MetrolistIcons.Default.Add,
                             contentDescription = stringResource(Res.string.add_to_queue),
@@ -491,103 +299,21 @@ internal fun QueueListItem(
                             modifier = Modifier.size(20.dp),
                         )
                     }
-                }
-
-                Spacer(Modifier.width(8.dp))
-
-                // Thumbnail
-                AsyncImage(
-                    url = song.previewThumbnailUrl ?: "",
-                    modifier =
-                        Modifier
-                            .songThumbSize(song, 48.dp)
-                            .clip(RoundedCornerShape(8.dp)),
-                )
-
-                Spacer(Modifier.width(12.dp))
-
-                // Title and artist
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            song.title,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = colorScheme.onSurface,
-                            modifier = Modifier.weight(1f, fill = false).basicMarquee(),
-                        )
-                        if (song.isExplicit) {
-                            Spacer(Modifier.width(4.dp))
-                            Surface(
-                                shape = RoundedCornerShape(4.dp),
-                                color = colorScheme.surfaceContainerHighest,
-                            ) {
-                                Text(
-                                    "E",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        if (PlayerState.isLiked(song.id)) {
-                            Icon(
-                                MetrolistIcons.Filled.Favorite,
-                                contentDescription = null,
-                                tint = colorScheme.primary,
-                                modifier = Modifier.size(12.dp),
-                            )
-                        }
-                        Text(
-                            song.artists.joinToString { it.name },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false).basicMarquee(),
-                        )
-                        song.duration?.let { duration ->
-                            Text(
-                                "• ${formatQueueTime(duration)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            )
-                        }
-                    }
-                }
-
-                // More options - now functional
-                IconButton(
-                    onClick = contextMenu::open,
-                    modifier = Modifier.size(32.dp),
-                ) {
-                    Icon(
-                        MetrolistIcons.Outlined.MoreVert,
-                        contentDescription = stringResource(Res.string.more_options),
-                        tint = colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-        }
-
-        // Context menu for queue song
-        SongContextMenu(
-            song = song,
-            expanded = contextMenu.expanded,
-            offset = contextMenu.offset,
-            onRemoveFromPlaylist = onRemove,
-            removeLabel = stringResource(Res.string.remove_from_queue),
-            onDismiss = contextMenu::dismiss,
+                } else {
+                    null
+                },
+            modifier = Modifier.fillMaxWidth(),
         )
     }
+
+    SongContextMenu(
+        song = song,
+        expanded = contextMenu.expanded,
+        offset = contextMenu.offset,
+        onRemoveFromPlaylist = onRemove,
+        removeLabel = stringResource(Res.string.remove_from_queue),
+        onDismiss = contextMenu::dismiss,
+    )
 }
 
 internal fun formatQueueTime(durationSec: Long): String {
@@ -1112,10 +838,10 @@ fun StandardBottomPlayer(
                                     modifier = Modifier.fillMaxSize(),
                                 ) {
                                     if (PlayerState.isPlaybackLoading) {
-                                        ContainedLoadingIndicator(
-                                            modifier = Modifier.size(28.dp),
-                                            containerColor = Color.Transparent,
-                                            indicatorColor = colorScheme.onPrimaryContainer,
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(20.dp),
+                                            color = colorScheme.onPrimaryContainer,
+                                            trackColor = colorScheme.onPrimaryContainer.copy(alpha = 0.24f),
                                         )
                                     } else {
                                         Icon(
@@ -1395,6 +1121,10 @@ fun StandardBottomPlayer(
                                         ),
                                     buttonHeight = controlsButtonHeight,
                                     showLabels = showPlayPauseLabel,
+                                    sideButtonContainerColor = colorScheme.surfaceContainerHighest,
+                                    sideButtonContentColor = colorScheme.onSurfaceVariant,
+                                    centerButtonContainerColor = colorScheme.primaryContainer,
+                                    centerButtonContentColor = colorScheme.onPrimaryContainer,
                                     useRoundedRect = Settings.shared.useRoundedRectPlayButton,
                                 )
                             }
@@ -1440,7 +1170,7 @@ fun StandardBottomPlayer(
                             },
                             isLyricsActive = UiState.showLyricsDrawer,
                             isQueueActive = UiState.showPersistentPlayerDrawer,
-                            modifier = Modifier.weight(1f, fill = false),
+                            modifier = Modifier.widthIn(max = 220.dp),
                             compact = true,
                             volume = PlayerState.volume,
                             onVolumeChange = { PlayerState.setVolumeLevel(it) },
@@ -1520,6 +1250,9 @@ internal fun MediaDetailsDialog(
     song: SongItem?,
     onDismiss: () -> Unit,
 ) {
+    val playbackResource by PlayerState.player.currentPlaybackResource.collectAsState()
+    val stream = playbackResource?.takeIf { it.videoId == song?.id }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -1576,22 +1309,33 @@ internal fun MediaDetailsDialog(
                         }
                     }
 
-                    // Technical Information
-                    DetailSection(stringResource(Res.string.technical_information)) {
-                        song.endpointParams?.let { params ->
-                            DetailRow(
-                                stringResource(Res.string.detail_endpoint_params),
-                                if (params.isNotEmpty()) {
-                                    stringResource(
-                                        Res.string.detail_available,
-                                    )
-                                } else {
-                                    stringResource(Res.string.detail_none)
-                                },
-                            )
-                        }
-                        song.thumbnail?.let { thumbnail ->
-                            DetailRow(stringResource(Res.string.detail_thumbnail_url), thumbnail)
+                    stream?.let { resource ->
+                        DetailSection(stringResource(Res.string.technical_information)) {
+                            resource.clientName.takeUnless { it == "unknown" }?.let {
+                                DetailRow(stringResource(Res.string.client), it)
+                            }
+                            resource.profileId.takeUnless { it == "unknown" }?.let {
+                                DetailRow(stringResource(Res.string.profile), it)
+                            }
+                            resource.itag?.let { DetailRow(stringResource(Res.string.itag), it.toString()) }
+                            resource.mimeType?.let { DetailRow(stringResource(Res.string.mime_type), it) }
+                            resource.codecs?.let { DetailRow(stringResource(Res.string.codecs), it) }
+                            resource.bitrate?.let {
+                                DetailRow(stringResource(Res.string.bitrate), stringResource(Res.string.bitrate_value, it / 1000))
+                            }
+                            resource.sampleRate?.let {
+                                DetailRow(stringResource(Res.string.sample_rate), stringResource(Res.string.sample_rate_value, it))
+                            }
+                            resource.contentLengthBytes?.let { DetailRow(stringResource(Res.string.file_size), formatFileSize(it)) }
+                            if (resource.videoWidth != null && resource.videoHeight != null) {
+                                DetailRow(
+                                    stringResource(Res.string.video_stats_resolution),
+                                    "${resource.videoWidth} × ${resource.videoHeight}",
+                                )
+                            }
+                            resource.videoCodecs?.let {
+                                DetailRow(stringResource(Res.string.video_stats_video_codec), it)
+                            }
                         }
                     }
                 } else {

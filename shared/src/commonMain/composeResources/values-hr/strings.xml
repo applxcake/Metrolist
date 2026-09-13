@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Početna</string>
+    <string name="offline_mode">Izvanmrežni način rada</string>
     <string name="songs">Pjesme</string>
     <string name="artists">Izvođači</string>
     <string name="albums">Albumi</string>
+    <string name="similar_artists">Slični izvođači</string>
     <string name="playlists">Playliste</string>
     <plurals name="n_selected">
         <item quantity="one">%1$d odabran</item>
@@ -12,16 +17,26 @@
     </plurals>
     <string name="history">Povijest</string>
     <string name="mood_and_genres">Ugođaj i žanrovi</string>
+    <string name="home_footer_greeting">Pozdrav od Metrolist tima :3</string>
     <string name="account">Račun</string>
     <string name="quick_picks">Brzi odabiri</string>
     <string name="forgotten_favorites">Zaboravljeni favoriti</string>
     <string name="keep_listening">Nastavite slušati</string>
+    <string name="jump_back_in">Slušajte ponovno</string>
+    <string name="made_for_you">Stvoreno za tebe</string>
+    <string name="your_youtube_library">Vaša Youtube Music zbirka</string>
     <string name="similar_to">Slično kao</string>
+    <string name="new_releases">Nova izdanja</string>
+    <string name="podcasts_for_you">Podkasti za tebe</string>
+    <string name="recap">Recap</string>
+    <string name="home_unavailable">Početna stranica je nedostupna</string>
     <string name="today">Danas</string>
     <string name="yesterday">Jučer</string>
     <string name="this_week">Ovaj tjedan</string>
     <string name="last_week">Prošli tjedan</string>
+    <string name="most_viewed_videos">Najgledaniji glazbeni spotovi</string>
     <string name="search">Pretraži</string>
+    <string name="search_library">Pretražite svoju zbirku</string>
     <string name="filter_library">Zbirka</string>
     <string name="filter_downloaded">Preuzeto</string>
     <string name="filter_all">Sve</string>
@@ -32,19 +47,37 @@
     <string name="liked_songs">Pjesme koje mi se sviđaju</string>
     <string name="downloaded_songs">Preuzete pjesme</string>
     <string name="retry">Pokušaj ponovo</string>
+    <string name="try_again">Pokušajte ponovno</string>
     <string name="shuffle">Promiješaj</string>
     <string name="reset">Resetiraj</string>
+    <string name="mix">Mix</string>
     <string name="details">Detalji</string>
     <string name="edit">Uredi</string>
     <string name="start_radio">Pokreni radio</string>
     <string name="play">Reproduciraj</string>
+    <string name="pause">Pauziraj</string>
     <string name="play_next">Reproduciraj sljedeću</string>
     <string name="add_to_queue">Dodaj u popis</string>
     <string name="remove_from_library">Ukloni iz zbirke</string>
     <string name="action_download">Preuzmi</string>
+    <string name="download_notification_title">Preuzimanje pjesama</string>
+    <string name="download_notification_paused">Preuzimanje pauzirano</string>
+    <string name="downloads_completed">Preuzimanje dovršeno</string>
+    <string name="downloads_finished">Preuzeto</string>
+    <string name="completed_downloads">Pjesme su uspješno preuzete</string>
+    <string name="download_completion_summary">%1$d uspješno, %2$d neuspješno</string>
+    <plurals name="download_notification_progress">
+        <item quantity="one">Preuzeta %1$d od %2$d pjesama, %3$d neuspjela</item>
+        <item quantity="few">Preuzete %1$d od %2$d pjesama, %3$d neuspjele</item>
+        <item quantity="other">Preuzeto %1$d od %2$d pjesama, %3$d neuspjelih</item>
+    </plurals>
+    <string name="download_pause_all">Pauziraj sve</string>
+    <string name="download_resume_all">Nastavi sve</string>
+    <string name="download_cancel_all">Otkaži sve</string>
     <string name="remove_download">Ukloni preuzimanje</string>
     <string name="add_to_playlist">Dodaj playlistu</string>
     <string name="view_artist">Prikaži izvođača</string>
+    <string name="view_song_info">Pogledaj informacije o pjesmi</string>
     <string name="view_album">Prikaži album</string>
     <string name="refetch">Ponovo dohvati</string>
     <string name="share">Dijeli</string>
@@ -60,18 +93,21 @@
     <string name="bitrate">Brzina prijenosa</string>
     <string name="sample_rate">Frekvencija</string>
     <string name="loudness">Glasnoća</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">Glasnoća</string>
     <string name="file_size">Veličina datoteke</string>
     <string name="unknown">Nepoznato</string>
     <string name="copied">Kopirano u međuspremnik</string>
     <string name="edit_lyrics">Uredi tekst</string>
     <string name="search_lyrics">Pretraži tekstove pjesama</string>
+    <string name="select_songs">Odaberi pjesme</string>
     <string name="edit_song">Uredi pjesmu</string>
     <string name="song_title">Naslov pjesme</string>
     <string name="song_artists">Izvođač pjesme</string>
     <string name="save">Spremi</string>
     <string name="edit_playlist">Uredi playlistu</string>
     <string name="create_playlist">Stvori playlistu</string>
+    <string name="could_not_create_playlist">Nije moguće stvoriti popis pjesama: %1$s</string>
     <string name="error_playlist_name_empty">Ime playliste ne može biti prazno.</string>
     <string name="duplicates">Duplikati</string>
     <string name="add_anyway">Dodaj svejedno</string>
@@ -103,17 +139,41 @@
     <string name="undo">Poništi</string>
     <string name="lyrics_not_found">Tekst pjesama nije pronađen</string>
     <string name="sleep_timer">Spavanje</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_end_current_song">Kraj trenutačne pjesme</string>
+    <string name="sleep_timer_fade_out">Stišavanje zvuka</string>
+    <string name="sleep_timer_fade_out_enabled">Jačina zvuka će se postupno stišavati tokom zadnje minute.</string>
+    <string name="sleep_timer_remaining">Preostalo: %1$s</string>
+    <string name="sleep_timer_start">Započni</string>
+    <string name="sleep_timer_cancel">Otkaži</string>
     <string name="error_unknown">Nepoznata greška</string>
     <string name="action_like">Sviđa mi se</string>
     <string name="repeat_mode_off">Modus ponavljanja je isključen</string>
     <string name="repeat_mode_one">Ponavljaj trenutačnu pjesmu</string>
     <string name="repeat_mode_all">Ponovi red</string>
+    <string name="up_next">Slijedi</string>
+    <string name="queue_loading">Učitavanje reda čekanja…</string>
+    <string name="calculating">Izračunavanje…</string>
+    <plurals name="queue_track_count_duration">
+        <item quantity="one">%1$d pjesma · %2$s</item>
+        <item quantity="few">%1$d pjesme · %2$s</item>
+        <item quantity="other">%1$d pjesama · %2$s</item>
+    </plurals>
+    <string name="suggested_tracks">Predloženo</string>
+    <string name="playback_notification_channel_name">Reprodukcija</string>
     <string name="settings">Postavke</string>
+    <string name="theme_mode">Način teme</string>
     <string name="pure_black">Potpuno crna</string>
+    <string name="lyrics_provided_by">Tekst ustupio %1$s</string>
+    <string name="lyrics_written_by">Autor: %1$s</string>
+    <string name="lyrics_auto_scroll_btn">Automatsko pomicanje</string>
     <string name="squiggly">Valovito</string>
     <string name="action_logout">Odjavi se</string>
     <string name="action_login">Prijavi se</string>
+    <string name="action_not_now">Ne sada</string>
     <string name="login">Prijava</string>
+    <string name="youtube_session_expired_title">Možda ste odjavljeni</string>
+    <string name="youtube_session_expired_message">Prijavite se opet kako biste vratili značajke Youtube računa. Možete nastaviti koristiti preuzeti i predmemorirani sadržaj offline.</string>
     <string name="audio_quality">Kvaliteta zvuka</string>
     <string name="audio_quality_auto">Automatski</string>
     <string name="audio_quality_high">Visoka</string>
@@ -122,26 +182,79 @@
     <string name="persistent_queue">Trajni red</string>
     <string name="persistent_queue_desc">Obnovite svoj zadnji red kada se aplikacija ponovo pokrene</string>
     <string name="auto_load_more">Automatski učitaj više pjesama</string>
+    <string name="auto_load_more_desc">Automatski dodaj slične pjesme u redove čekanja za radio i mikseve kada se približe kraju</string>
     <string name="skip_silence">Preskoči tišinu</string>
     <string name="audio_normalization">Normalizacija zvuka</string>
     <string name="auto_skip_next_on_error">Automatski preskoči do sljedeće pjesme kada dođe do greške</string>
     <string name="auto_skip_next_on_error_desc">Osigurajte vaše kontinuirano iskustvo reprodukcije</string>
     <string name="stop_music_on_task_clear">Zaustavi glazbu nakon brisanja zadatka</string>
     <string name="storage">Spremište</string>
+    <string name="music_video_quality" tools:ignore="MissingTranslation">Kvaliteta glazbenog spota</string>
+    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Zadana rezolucija glazbenih spotova</string>
+    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Prilagodljiva</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatska (Preporučena)</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_resolution" tools:ignore="MissingTranslation">Rezolucija videozapisa</string>
+    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Promjeni rezoluciju videozapisa</string>
+    <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Trenutačna kvaliteta</string>
+    <string name="music_video_cache" tools:ignore="MissingTranslation">Predmemorija glazbenih videozapisa</string>
+    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Očisti predmemoriju glazbenih videozapisa</string>
+    <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">Uklonite predmemorirane rezolucije za prijelaz s audiozapisa na videozapis</string>
     <string name="image_cache">Predmemorija slika</string>
     <string name="song_cache">Predmemorija pjesama</string>
     <string name="unlimited">Neograničeno</string>
     <string name="clear_all_downloads">Izbriši sva preuzimanja</string>
+    <string name="clear_all_downloads_dialog">Jeste li sigurni da želite obrisati sve preuzete audio zapise?</string>
     <string name="max_image_cache_size">Maksimalna veličina predmemorije slika</string>
     <string name="clear_image_cache">Izbriši predmemoriju slika</string>
     <string name="max_song_cache_size">Maksimalna veličina predmemorije pjesama</string>
     <string name="clear_song_cache">Izbriši predmemoriju pjesama</string>
+    <string name="song_cache_location">Lokacija predmemoriranih pjesama</string>
+    <string name="song_cache_location_internal">Unutarnja pohrana</string>
+    <string name="song_cache_location_internal_desc">Skriveno u pohrani aplikacije</string>
+    <string name="song_cache_location_shared_media">Zajednička mapa medijskih datoteka</string>
+    <string name="song_cache_location_shared_media_desc">Vidljivo pod Android/media za upravitelje datotekama i skenere medija</string>
+    <string name="song_cache_location_custom">Prilagođena mapa</string>
+    <string name="song_cache_location_custom_desc">Prilagođena mapa odabrana putem Storage Access Frameworka</string>
+    <string name="song_cache_directory">Mapa predmemorije pjesama</string>
     <string name="size_used">%1$s korišćeno</string>
+    <string name="storage_in_total">%1$s ukupno</string>
+    <string name="downloads">Preuzimanja</string>
+    <string name="youtube_playlists">Youtube liste za reprodukciju</string>
+    <string name="podcasts">Podkasti</string>
+    <string name="download_location">Odaberi lokaciju preuzimanja</string>
+    <string name="animated_cover_cache">Predmemorija Animiranih Naslovnica</string>
+    <string name="max_animated_cover_cache_size">Maksimalna veličina predmemorije animiranih naslovnica</string>
+    <string name="clear_animated_cover_cache">Očisti predmemoriju animiranih naslovnica</string>
+    <string name="animated_cover_resolution">Kvaliteta animirane naslovnice</string>
+    <string name="animated_cover_resolution_low">Nisko (360p)</string>
+    <string name="animated_cover_resolution_medium">Srednje (720p)</string>
+    <string name="animated_cover_resolution_high">Visoko (1080p)</string>
+    <string name="animated_cover_resolution_original">Originalno</string>
+    <string name="enable_animated_covers">Omogući animirane naslovnice</string>
+    <string name="enable_animated_covers_desc">Prikaži animirane naslovnice albuma s platforme Apple Music kada su dostupne. Koristi više prostora i mobilnih podataka.</string>
     <string name="pause_listen_history">Pauziraj povijest slušanja</string>
+    <string name="queue_youtube_history_when_offline">Stavi YouTube povijest u red čekanja dok ste offline</string>
+    <string name="queue_youtube_history_when_offline_desc">Kada je ova značajka omogućena, ponovno se pokušava sinkronizirati povijest za pjesme koje ispunjavaju uvjete čim se ponovno povežete s internetom. I dalje se primjenjuju postavke za pauziranje povijesti slušanja i trajanje povijesti.</string>
     <string name="search_history">Povijest pretrage</string>
     <string name="pause_search_history">Pauziraj povijest pretrage</string>
     <string name="clear_search_history">Izbriši povijest pretrage</string>
+    <string name="settings_clear_search_history_description">Obriši spremljene upite za pretraživanje s ovog uređaja i Youtubea.</string>
+    <string name="settings_clear_search_history_confirm_message">Ovo uklanja sve spremljene upite za pretraživanje. Ova se radnja ne može povratiti.</string>
+    <string name="settings_show_secret">Prikaži tajnu</string>
+    <string name="settings_hide_secret">Sakrij tajnu</string>
+    <string name="block_screenshots">Blokiraj snimke zaslona</string>
+    <string name="block_screenshots_desc">Blokira snimke zaslona i snimanje zaslona. Sadržaj aplikacije također je skriven na zaslonu nedavnih aplikacija i drugim nesigurnim prikazima.</string>
+    <string name="hidden_playlists">Skrivene stavke zbirke</string>
+    <string name="hidden_playlists_desc">Vratite stavke koje ste sakrili iz svoje zbirke</string>
+    <string name="hidden_playlists_count">Skriveno: %1$d</string>
+    <string name="hidden_playlists_empty">Nema skrivenih stavki u zbirci</string>
+    <string name="hidden_playlists_empty_desc">Stavke koje sakrijete iz Zbirke pojaviti će se ovdje.</string>
+    <string name="hide_from_library">Sakrij iz Zbirke</string>
     <string name="hide_explicit">Sakrij eksplicitan sadržaj</string>
+    <string name="hide_explicit_desc">Sakrij pjesme s eksplicitnim sadržajem iz pregledavanja, pretraživanja i reprodukcije.</string>
+    <string name="explicit_only">Prikaži samo pjesme s eksplicitnim sadržajem</string>
+    <string name="explicit_only_desc">Sakrij pjesme koje nisu označene kao eksplicitni sadržaj.</string>
     <string name="action_backup">Sigurnosna kopija</string>
     <string name="action_restore">Obnovi</string>
     <string name="backup_create_success">Sigurnosna kopija je uspješno izrađena</string>
@@ -151,6 +264,7 @@
     <string name="preview">Pregled</string>
     <string name="about">Informacije</string>
     <string name="app_version">Verzija aplikacije</string>
+    <string name="credits_lead_developer">Glavni Developer</string>
     <string name="settings_content_title">Sadržaj</string>
     <string name="appearance_title">Izgled</string>
     <string name="appearance_theme">Tema</string>
@@ -181,113 +295,6 @@
     <string name="remove_from_playlist">Ukloni iz playliste</string>
     <string name="radio">Radio</string>
     <string name="imported_playlist">Uvezena playlista</string>
-    <string name="offline_mode">Izvanmrežni način rada</string>
-    <string name="similar_artists">Slični izvođači</string>
-    <string name="home_footer_greeting">Pozdrav od Metrolist tima :3</string>
-    <string name="jump_back_in">Slušajte ponovno</string>
-    <string name="made_for_you">Stvoreno za tebe</string>
-    <string name="your_youtube_library">Vaša Youtube Music zbirka</string>
-    <string name="new_releases">Nova izdanja</string>
-    <string name="podcasts_for_you">Podkasti za tebe</string>
-    <string name="recap">Recap</string>
-    <string name="home_unavailable">Početna stranica je nedostupna</string>
-    <string name="most_viewed_videos">Najgledaniji glazbeni spotovi</string>
-    <string name="search_library">Pretražite svoju zbirku</string>
-    <string name="try_again">Pokušajte ponovno</string>
-    <string name="mix">Mix</string>
-    <string name="pause">Pauziraj</string>
-    <string name="download_notification_title">Preuzimanje pjesama</string>
-    <string name="download_notification_paused">Preuzimanje pauzirano</string>
-    <string name="downloads_completed">Preuzimanje dovršeno</string>
-    <string name="downloads_finished">Preuzeto</string>
-    <string name="completed_downloads">Pjesme su uspješno preuzete</string>
-    <string name="download_completion_summary">%1$d uspješno, %2$d neuspješno</string>
-    <plurals name="download_notification_progress">
-        <item quantity="one">Preuzeta %1$d od %2$d pjesama, %3$d neuspjela</item>
-        <item quantity="few">Preuzete %1$d od %2$d pjesama, %3$d neuspjele</item>
-        <item quantity="other">Preuzeto %1$d od %2$d pjesama, %3$d neuspjelih</item>
-    </plurals>
-    <string name="download_pause_all">Pauziraj sve</string>
-    <string name="download_resume_all">Nastavi sve</string>
-    <string name="download_cancel_all">Otkaži sve</string>
-    <string name="view_song_info">Pogledaj informacije o pjesmi</string>
-    <string name="loudness_value">%1$s dB</string>
-    <string name="select_songs">Odaberi pjesme</string>
-    <string name="could_not_create_playlist">Nije moguće stvoriti popis pjesama: %1$s</string>
-    <string name="sleep_timer_minutes">%1$d min</string>
-    <string name="sleep_timer_end_current_song">Kraj trenutačne pjesme</string>
-    <string name="sleep_timer_fade_out">Stišavanje zvuka</string>
-    <string name="sleep_timer_fade_out_enabled">Jačina zvuka će se postupno stišavati tokom zadnje minute.</string>
-    <string name="sleep_timer_remaining">Preostalo: %1$s</string>
-    <string name="sleep_timer_start">Započni</string>
-    <string name="sleep_timer_cancel">Otkaži</string>
-    <string name="up_next">Slijedi</string>
-    <string name="queue_loading">Učitavanje reda čekanja…</string>
-    <string name="calculating">Izračunavanje…</string>
-    <plurals name="queue_track_count_duration">
-        <item quantity="one">%1$d pjesma · %2$s</item>
-        <item quantity="few">%1$d pjesme · %2$s</item>
-        <item quantity="other">%1$d pjesama · %2$s</item>
-    </plurals>
-    <string name="suggested_tracks">Predloženo</string>
-    <string name="playback_notification_channel_name">Reprodukcija</string>
-    <string name="theme_mode">Način teme</string>
-    <string name="lyrics_provided_by">Tekst ustupio %1$s</string>
-    <string name="lyrics_written_by">Autor: %1$s</string>
-    <string name="lyrics_auto_scroll_btn">Automatsko pomicanje</string>
-    <string name="action_not_now">Ne sada</string>
-    <string name="youtube_session_expired_title">Možda ste odjavljeni</string>
-    <string name="youtube_session_expired_message">Prijavite se opet kako biste vratili značajke Youtube računa. Možete nastaviti koristiti preuzeti i predmemorirani sadržaj offline.</string>
-    <string name="auto_load_more_desc">Automatski dodaj slične pjesme u redove čekanja za radio i mikseve kada se približe kraju</string>
-    <string name="music_video_quality" tools:ignore="MissingTranslation">Kvaliteta glazbenog spota</string>
-    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Zadana rezolucija glazbenih spotova</string>
-    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Prilagodljiva</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatska (Preporučena)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
-    <string name="music_video_resolution" tools:ignore="MissingTranslation">Rezolucija videozapisa</string>
-    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Promjeni rezoluciju videozapisa</string>
-    <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Trenutačna kvaliteta</string>
-    <string name="music_video_cache" tools:ignore="MissingTranslation">Predmemorija glazbenih videozapisa</string>
-    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Očisti predmemoriju glazbenih videozapisa</string>
-    <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">Uklonite predmemorirane rezolucije za prijelaz s audiozapisa na videozapis</string>
-    <string name="clear_all_downloads_dialog">Jeste li sigurni da želite obrisati sve preuzete audio zapise?</string>
-    <string name="song_cache_location">Lokacija predmemoriranih pjesama</string>
-    <string name="song_cache_location_internal">Unutarnja pohrana</string>
-    <string name="song_cache_location_internal_desc">Skriveno u pohrani aplikacije</string>
-    <string name="song_cache_location_shared_media">Zajednička mapa medijskih datoteka</string>
-    <string name="song_cache_location_shared_media_desc">Vidljivo pod Android/media za upravitelje datotekama i skenere medija</string>
-    <string name="song_cache_directory">Mapa predmemorije pjesama</string>
-    <string name="storage_in_total">%1$s ukupno</string>
-    <string name="downloads">Preuzimanja</string>
-    <string name="youtube_playlists">Youtube liste za reprodukciju</string>
-    <string name="podcasts">Podkasti</string>
-    <string name="download_location">Odaberi lokaciju preuzimanja</string>
-    <string name="animated_cover_cache">Predmemorija Animiranih Naslovnica</string>
-    <string name="max_animated_cover_cache_size">Maksimalna veličina predmemorije animiranih naslovnica</string>
-    <string name="clear_animated_cover_cache">Očisti predmemoriju animiranih naslovnica</string>
-    <string name="animated_cover_resolution">Kvaliteta animirane naslovnice</string>
-    <string name="animated_cover_resolution_low">Nisko (360p)</string>
-    <string name="animated_cover_resolution_medium">Srednje (720p)</string>
-    <string name="animated_cover_resolution_high">Visoko (1080p)</string>
-    <string name="animated_cover_resolution_original">Originalno</string>
-    <string name="enable_animated_covers">Omogući animirane naslovnice</string>
-    <string name="enable_animated_covers_desc">Prikaži animirane naslovnice albuma s platforme Apple Music kada su dostupne. Koristi više prostora i mobilnih podataka.</string>
-    <string name="queue_youtube_history_when_offline">Stavi YouTube povijest u red čekanja dok ste offline</string>
-    <string name="queue_youtube_history_when_offline_desc">Kada je ova značajka omogućena, ponovno se pokušava sinkronizirati povijest za pjesme koje ispunjavaju uvjete čim se ponovno povežete s internetom. I dalje se primjenjuju postavke za pauziranje povijesti slušanja i trajanje povijesti.</string>
-    <string name="settings_clear_search_history_description">Obriši spremljene upite za pretraživanje s ovog uređaja i Youtubea.</string>
-    <string name="settings_clear_search_history_confirm_message">Ovo uklanja sve spremljene upite za pretraživanje. Ova se radnja ne može povratiti.</string>
-    <string name="settings_show_secret">Prikaži tajnu</string>
-    <string name="settings_hide_secret">Sakrij tajnu</string>
-    <string name="block_screenshots">Blokiraj snimke zaslona</string>
-    <string name="block_screenshots_desc">Blokira snimke zaslona i snimanje zaslona. Sadržaj aplikacije također je skriven na zaslonu nedavnih aplikacija i drugim nesigurnim prikazima.</string>
-    <string name="hidden_playlists">Skrivene stavke zbirke</string>
-    <string name="hidden_playlists_desc">Vratite stavke koje ste sakrili iz svoje zbirke</string>
-    <string name="hidden_playlists_count">Skriveno: %1$d</string>
-    <string name="hidden_playlists_empty">Nema skrivenih stavki u zbirci</string>
-    <string name="hidden_playlists_empty_desc">Stavke koje sakrijete iz Zbirke pojaviti će se ovdje.</string>
-    <string name="hide_from_library">Sakrij iz Zbirke</string>
-    <string name="hide_explicit_desc">Sakrij pjesme s eksplicitnim sadržajem iz pregledavanja, pretraživanja i reprodukcije.</string>
-    <string name="explicit_only">Prikaži samo pjesme s eksplicitnim sadržajem</string>
-    <string name="explicit_only_desc">Sakrij pjesme koje nisu označene kao eksplicitni sadržaj.</string>
-    <string name="credits_lead_developer">Glavni Developer</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
 </resources>

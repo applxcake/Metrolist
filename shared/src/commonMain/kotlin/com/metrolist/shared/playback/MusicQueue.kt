@@ -12,18 +12,35 @@ internal fun accumulateQueueMove(
     to: Int,
 ): Pair<Int, Int> = (pending?.first ?: from) to to
 
+data class MusicQueueEntry(
+    val key: Long,
+    val song: SongItem,
+)
+
+data class MusicQueueState(
+    val entries: List<MusicQueueEntry> = emptyList(),
+    val currentIndex: Int = -1,
+)
+
 class MusicQueue {
     // Equal songs still represent distinct queue occurrences.
     private class Entry(
+        val key: Long,
         var song: SongItem,
     )
 
+    private var nextEntryKey = 0L
     private val _items = MutableStateFlow<List<SongItem>>(emptyList())
     val items: StateFlow<List<SongItem>> = _items.asStateFlow()
     val songs: StateFlow<List<SongItem>> = items
 
     private val _currentIndex = MutableStateFlow(-1)
     val currentIndex: StateFlow<Int> = _currentIndex.asStateFlow()
+
+    private val _state = MutableStateFlow(MusicQueueState())
+
+    /** Queue occurrences and the current index published as one consistent UI snapshot. */
+    val state: StateFlow<MusicQueueState> = _state.asStateFlow()
 
     private var displayedEntries = emptyList<Entry>()
     private var originalEntries = emptyList<Entry>()
@@ -60,7 +77,7 @@ class MusicQueue {
                 val occurrences = canonical.withIndex().groupBy({ it.value }, { it.index }).mapValues { ArrayDeque(it.value) }
                 displayed.map { occurrences.getValue(it).removeFirst() }
             }
-        originalEntries = canonical.map(::Entry)
+        originalEntries = canonical.map { Entry(nextEntryKey++, it) }
         displayedEntries = originalIndices.map(originalEntries::get)
         isShuffled = snapshot.isShuffled && displayed.isNotEmpty()
         publishItems(snapshot.currentIndex.coerceIn(-1, displayed.lastIndex))
@@ -70,7 +87,7 @@ class MusicQueue {
         songs: List<SongItem>,
         startIndex: Int = 0,
     ) {
-        originalEntries = songs.map(::Entry)
+        originalEntries = songs.map { Entry(nextEntryKey++, it) }
         displayedEntries = originalEntries
         isShuffled = false
         publishItems(startIndex.coerceIn(-1, songs.lastIndex))
@@ -131,6 +148,7 @@ class MusicQueue {
     fun skipTo(index: Int): SongItem? {
         val song = _items.value.getOrNull(index) ?: return null
         _currentIndex.value = index
+        _state.value = _state.value.copy(currentIndex = index)
         return song
     }
 
@@ -143,7 +161,7 @@ class MusicQueue {
         val currentId = currentItem()?.id
         val newSongs = if (preventDuplicates) songs.distinctBy { it.id }.filterNot { it.id == currentId } else songs
         if (newSongs.isEmpty()) return
-        val entries = newSongs.map(::Entry)
+        val entries = newSongs.map { Entry(nextEntryKey++, it) }
         val insertAt = (insertIndex ?: displayedEntries.size).coerceIn(0, displayedEntries.size)
         displayedEntries = displayedEntries.toMutableList().apply { addAll(insertAt, entries) }
         originalEntries = originalEntries.toMutableList().apply { addAll(if (isShuffled) size else insertAt, entries) }
@@ -164,7 +182,7 @@ class MusicQueue {
         val current = displayedEntries.getOrNull(_currentIndex.value)
         val newSongs = if (preventDuplicates) songs.distinctBy { it.id }.filterNot { it.id == current?.song?.id } else songs
         if (newSongs.isEmpty()) return
-        val entries = newSongs.map(::Entry)
+        val entries = newSongs.map { Entry(nextEntryKey++, it) }
         val insertAt = (_currentIndex.value + 1).coerceIn(0, displayedEntries.size)
         val originalInsertAt = if (isShuffled) originalEntries.indexOf(current) + 1 else insertAt
         displayedEntries = displayedEntries.toMutableList().apply { addAll(insertAt, entries) }
@@ -192,6 +210,19 @@ class MusicQueue {
         publishItems(displayedEntries.indexOf(current))
     }
 
+    /** Moves two still-upcoming occurrences after resolving their current positions. */
+    fun moveUpcoming(
+        fromKey: Long,
+        toKey: Long,
+    ): Boolean {
+        val from = displayedEntries.indexOfFirst { it.key == fromKey }
+        val to = displayedEntries.indexOfFirst { it.key == toKey }
+        val firstUpcoming = _currentIndex.value + 1
+        if (from < firstUpcoming || to < firstUpcoming || from == to) return false
+        move(from, to)
+        return true
+    }
+
     fun updateItems(updates: Map<Int, SongItem>) {
         if (updates.isEmpty()) return
         updates.forEach { (index, song) -> displayedEntries.getOrNull(index)?.song = song }
@@ -201,10 +232,15 @@ class MusicQueue {
     fun replaceUpcomingQueue(songs: List<SongItem>) {
         val prefix = displayedEntries.take((_currentIndex.value + 1).coerceAtLeast(0))
         val retained = prefix.toSet()
-        val entries = songs.map(::Entry)
+        val entries = songs.map { Entry(nextEntryKey++, it) }
         displayedEntries = prefix + entries
         originalEntries = originalEntries.filter { it in retained } + entries
         publishItems()
+    }
+
+    fun removeUpcoming(key: Long): QueueRemoval? {
+        val index = displayedEntries.indexOfFirst { it.key == key }
+        return index.takeIf { it > _currentIndex.value }?.let { removeAt(setOf(it)) }
     }
 
     fun removeAt(indices: Set<Int>): QueueRemoval? {
@@ -235,7 +271,7 @@ class MusicQueue {
 
     fun restore(removal: QueueRemoval) {
         if (removal.items.size != removal.originalItems.size) return
-        val entries = removal.items.map { Entry(it.song) }
+        val entries = removal.items.map { Entry(nextEntryKey++, it.song) }
         val restored = displayedEntries.toMutableList()
         val currentIndexBeforeRestore = _currentIndex.value
         var shiftedCurrentIndex = currentIndexBeforeRestore
@@ -292,8 +328,10 @@ class MusicQueue {
     }
 
     private fun publishItems(index: Int = _currentIndex.value) {
-        _items.value = displayedEntries.map { it.song }
+        val entries = displayedEntries.map { MusicQueueEntry(it.key, it.song) }
+        _items.value = entries.map { it.song }
         _currentIndex.value = index
+        _state.value = MusicQueueState(entries, index)
     }
 }
 

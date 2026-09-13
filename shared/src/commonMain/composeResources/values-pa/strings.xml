@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources>
     <string name="home">ਘਰ</string>
     <string name="songs">ਗੀਤ</string>
     <string name="artists">ਕਲਾਕਾਰ</string>
@@ -61,7 +64,7 @@
     <string name="volume">ਆਵਾਜ਼</string>
     <string name="file_size">ਫਾਈਲ ਆਕਾਰ</string>
     <string name="unknown">ਅਗਿਆਤ</string>
-    <string name="copied">ਕਲਿੱਪਬੋਰਡ \'ਤੇ ਕਾਪੀ ਕੀਤਾ ਗਿਆ</string>
+    <string name="copied">ਕਲਿੱਪਬੋਰਡ \u0027ਤੇ ਕਾਪੀ ਕੀਤਾ ਗਿਆ</string>
     <string name="edit_lyrics">ਬੋਲਾਂ ਨੂੰ ਸੰਪਾਦਿਤ ਕਰੋ</string>
     <string name="search_lyrics">ਬੋਲ ਖੋਜੋ</string>
     <string name="edit_song">ਗੀਤ ਸੰਪਾਦਿਤ ਕਰੋ</string>
@@ -118,6 +121,8 @@
     <string name="clear_image_cache">ਚਿੱਤਰ ਕੈਸ਼ੇ ਸਾਫ਼ ਕਰੋ</string>
     <string name="max_song_cache_size">ਅਧਿਕਤਮ ਗੀਤ ਕੈਸ਼ੇ ਆਕਾਰ</string>
     <string name="clear_song_cache">ਗੀਤ ਕੈਸ਼ ਸਾਫ਼ ਕਰੋ</string>
+    <string name="song_cache_location_custom">ਕਸਟਮ ਫੋਲਡਰ</string>
+    <string name="song_cache_location_custom_desc">Storage Access Framework ਰਾਹੀਂ ਚੁਣਿਆ ਕਸਟਮ ਫੋਲਡਰ</string>
     <string name="size_used">%1$s ਵਰਤਿਆ ਗਿਆ</string>
     <string name="pause_listen_history">ਸੁਣਨ ਦਾ ਅਤੀਤ ਰੋਕੋ</string>
     <string name="pause_search_history">ਖੋਜ ਇਤਿਹਾਸ ਨੂੰ ਰੋਕੋ</string>
@@ -153,4 +158,6 @@
     <string name="downloading">ਡਾਊਨਲੋਡ ਹੋ ਰਿਹਾ</string>
     <string name="radio">ਰੇਡੀਓ</string>
     <string name="imported_playlist">ਇੰਪੋਰਟ ਕੀਤੀ ਪਲੇਲਿਸਟ</string>
+    <string name="bitrate_value">%1$d ਕਿਲੋਬਿਟ/ਸਕਿੰਟ</string>
+    <string name="sample_rate_value">%1$d ਹਰਟਜ਼</string>
 </resources>

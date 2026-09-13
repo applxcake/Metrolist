@@ -8,10 +8,13 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -21,17 +24,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil3.imageLoader
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.R
+import com.metrolist.android.extensions.findActivity
+import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.RomanizerDownloadManager
@@ -47,6 +57,7 @@ import com.metrolist.android.utils.SentryManager
 import com.metrolist.android.utils.isAndroidAutomotive
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.viewmodels.SearchViewModel
+import com.metrolist.shared.settings.AiSlopBlocklist
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
@@ -75,9 +86,11 @@ fun SettingsScreen(
     onNavigateToUpdates: () -> Unit,
     onNavigateToAbout: () -> Unit,
     onNavigateToDevtools: () -> Unit,
+    onNavigateToArtist: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
+    val uriHandler = LocalUriHandler.current
     val playerConnection = LocalPlayerConnection.current
     val audioCacheManager: AudioCacheManager = koinInject()
     val romanizerDownloadManager: RomanizerDownloadManager = koinInject()
@@ -90,7 +103,7 @@ fun SettingsScreen(
     val appUpdateState by AppUpdateManager.state.collectAsState()
     val hasAndroidAuto = remember(context) { context.isAndroidAutomotive() }
     val configuration = LocalConfiguration.current
-    val systemLocale = remember(configuration) { Locale.getDefault() }
+    val systemLocale = remember(configuration) { AppLocale.systemLocale() }
     val systemDefaultLabel = stringResource(R.string.app_language_system)
     val contentLanguageChoices =
         remember(systemLocale, systemDefaultLabel) {
@@ -104,6 +117,7 @@ fun SettingsScreen(
                     }.sortedBy(SettingsChoice::label)
                     .toList()
         }
+    val appLanguageChoices = contentLanguageChoices
     val contentCountryChoices =
         remember(systemLocale, systemDefaultLabel) {
             listOf(SettingsChoice(GlobalYouTube.SYSTEM, systemDefaultLabel)) +
@@ -130,15 +144,39 @@ fun SettingsScreen(
         remember(contentLanguageChoices, deviceLanguageLabel) {
             listOf(SettingsChoice("device", deviceLanguageLabel)) + contentLanguageChoices.drop(1)
         }
-    val appIconChoices = AppIcon.entries.map { icon -> SettingsChoice(icon.name, stringResource(icon.labelRes)) }
+    val appIconChoices =
+        AppIcon.entries.map { icon ->
+            SettingsChoice(
+                id = icon.name,
+                label = stringResource(icon.labelRes),
+                preview = {
+                    Image(
+                        painter = painterResource(icon.previewRes),
+                        contentDescription = null,
+                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)),
+                    )
+                },
+            )
+        }
     var romanizerInstalled by remember { mutableStateOf(romanizerDownloadManager.isInstalled()) }
     var romanizerDownloadStatus by remember { mutableStateOf<RomanizerDownloadManager.DownloadStatus?>(null) }
     val romanizerStatus =
         when (val status = romanizerDownloadStatus) {
-            is RomanizerDownloadManager.DownloadStatus.Downloading -> stringResource(R.string.romanizer_downloading, status.progress)
-            RomanizerDownloadManager.DownloadStatus.Installed -> stringResource(R.string.romanizer_installed)
-            is RomanizerDownloadManager.DownloadStatus.Failed -> stringResource(R.string.romanizer_download_failed)
-            null -> if (romanizerInstalled) stringResource(R.string.romanizer_installed) else stringResource(R.string.action_download)
+            is RomanizerDownloadManager.DownloadStatus.Downloading -> {
+                stringResource(R.string.romanizer_downloading, status.progress, stringResource(R.string.percent_symbol))
+            }
+
+            RomanizerDownloadManager.DownloadStatus.Installed -> {
+                stringResource(R.string.romanizer_installed)
+            }
+
+            is RomanizerDownloadManager.DownloadStatus.Failed -> {
+                stringResource(R.string.romanizer_download_failed)
+            }
+
+            null -> {
+                if (romanizerInstalled) stringResource(R.string.romanizer_installed) else stringResource(R.string.action_download)
+            }
         }
     val customFontFile = SharedPreferences.shared.androidCustomFontFile
     val hasCustomFont = AppFontManager.hasImportedFont(context, customFontFile)
@@ -241,21 +279,38 @@ fun SettingsScreen(
     var totalCacheSize by remember { mutableLongStateOf(0L) }
     var isCalculatingCacheSize by remember { mutableStateOf(true) }
 
-    LaunchedEffect(Unit) {
-        isCalculatingCacheSize = true
-        val exoplayerDir = context.filesDir.resolve("exoplayer")
-        val coilDir = context.cacheDir.resolve("coil")
-        val songCacheSize =
-            withContext(Dispatchers.IO) {
-                audioCacheManager.getCacheSizeBytes() + exoplayerDir.calculateDirectorySize()
+    fun updateStorageStats() {
+        scope.launch {
+            isCalculatingCacheSize = true
+            try {
+                val exoplayerDir = context.filesDir.resolve("exoplayer")
+                val coilDir = context.cacheDir.resolve("coil")
+                val animatedCoverDir = context.filesDir.resolve("animated_cover_video_cache")
+                val songCacheSize =
+                    withContext(Dispatchers.IO) {
+                        audioCacheManager.getCacheSizeBytes() + exoplayerDir.calculateDirectorySize()
+                    }
+                val downloadSize = withContext(Dispatchers.IO) { audioCacheManager.getDownloadSizeBytes() }
+                val imageCacheSize =
+                    withContext(Dispatchers.IO) {
+                        context.imageLoader.diskCache?.size ?: coilDir.calculateDirectorySize()
+                    }
+                val animatedCoverCacheSize = withContext(Dispatchers.IO) { animatedCoverDir.calculateDirectorySize() }
+                totalCacheSize = songCacheSize + imageCacheSize + downloadSize + animatedCoverCacheSize
+            } finally {
+                isCalculatingCacheSize = false
             }
-        val downloadSize = withContext(Dispatchers.IO) { audioCacheManager.getDownloadSizeBytes() }
-        val imageCacheSize =
-            withContext(Dispatchers.IO) {
-                context.imageLoader.diskCache?.size ?: coilDir.calculateDirectorySize()
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) updateStorageStats()
             }
-        totalCacheSize = songCacheSize + imageCacheSize + downloadSize
-        isCalculatingCacheSize = false
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val availablePages =
@@ -292,6 +347,7 @@ fun SettingsScreen(
             SharedSettingsHost(
                 platform = SettingsPlatform.ANDROID,
                 onClose = onNavigateBack,
+                onOpenArtist = onNavigateToArtist,
                 bottomContentPadding = miniPlayerInset,
                 storageSummary =
                     if (isCalculatingCacheSize) {
@@ -331,10 +387,17 @@ fun SettingsScreen(
                         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !SharedPreferences.shared.materialYouEnabled ||
                             SharedPreferences.shared.dynamicTheme
                     },
+                blockAiSlopSourceAction =
+                    SettingsHostAction(
+                        id = "aiSlopSource",
+                        title = stringResource(R.string.open_website),
+                        onClick = { runCatching { uriHandler.openUri(AiSlopBlocklist.CONTRIBUTION_URL) } },
+                    ),
                 hostChoices =
                     mapOf(
                         SettingsHostChoice.CONTENT_LANGUAGE to contentLanguageChoices,
                         SettingsHostChoice.CONTENT_COUNTRY to contentCountryChoices,
+                        SettingsHostChoice.APP_LANGUAGE to appLanguageChoices,
                         SettingsHostChoice.LYRICS_TARGET_LANGUAGE to lyricsTargetLanguageChoices,
                         SettingsHostChoice.APP_ICON to appIconChoices,
                     ),
@@ -348,7 +411,13 @@ fun SettingsScreen(
                             SharedPreferences.shared.contentCountry = selected
                         }
 
-                        SettingsHostChoice.APP_LANGUAGE -> {}
+                        SettingsHostChoice.APP_LANGUAGE -> {
+                            SharedPreferences.shared.appLanguage = selected
+                            AppLocale.applySelection(context, selected)
+                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                                context.findActivity()?.recreate()
+                            }
+                        }
 
                         SettingsHostChoice.LYRICS_TARGET_LANGUAGE -> {
                             SharedPreferences.shared.lyricsAiTargetLanguage = selected

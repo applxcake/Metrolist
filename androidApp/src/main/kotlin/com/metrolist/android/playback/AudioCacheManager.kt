@@ -324,9 +324,9 @@ class AudioCacheManager(
 
     fun cacheDirectoryLabel(): String = cacheDirectory().absolutePath
 
-    fun downloadDirectoryLabel(): String =
+    fun downloadDirectoryLabel(internalStorageLabel: String): String =
         if (isCustom(KIND_DOWNLOAD)) {
-            formatDocumentTreeUriLabel(Settings.shared.customDownloadPath)
+            formatDocumentTreeUriLabel(Settings.shared.customDownloadPath, internalStorageLabel)
         } else if (isShared(KIND_DOWNLOAD)) {
             sharedMediaDirectory(KIND_DOWNLOAD).absolutePath
         } else {
@@ -927,13 +927,16 @@ class AudioCacheManager(
         const val LOCATION_SHARED_MEDIA = "SHARED_MEDIA"
         const val LOCATION_CUSTOM = "CUSTOM"
 
-        fun formatDocumentTreeUriLabel(uriString: String): String =
+        fun formatDocumentTreeUriLabel(
+            uriString: String,
+            primaryStorageLabel: String,
+        ): String =
             runCatching {
                 val uri = Uri.parse(uriString)
                 val docId = DocumentsContract.getTreeDocumentId(uri)
                 if (docId.startsWith("primary:")) {
                     val relativePath = docId.removePrefix("primary:")
-                    if (relativePath.isBlank()) "Internal Storage" else relativePath
+                    if (relativePath.isBlank()) primaryStorageLabel else relativePath
                 } else if (docId.contains(":")) {
                     val parts = docId.split(":", limit = 2)
                     val volume = parts.getOrNull(0) ?: ""

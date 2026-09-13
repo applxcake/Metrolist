@@ -186,7 +186,10 @@ fun WindowScope.CustomTitleBar(
             else -> 420.dp
         }
 
-    val useWaylandDrag = remember { OsUtil.isLinux && WaylandScale.isWayland() }
+    val useWaylandDrag =
+        remember {
+            OsUtil.isLinux && WaylandScale.isWayland() && !Settings.shared.enableSystemWindowFrame
+        }
     val isMacOS = OsUtil.isMac
 
     val navItems: @Composable () -> Unit = {
@@ -285,21 +288,10 @@ fun WindowScope.CustomTitleBar(
             onRestoreFromMaximized = onMaximize,
             content = titlebarContent,
         )
+    } else if (OsUtil.isLinux && !Settings.shared.enableSystemWindowFrame) {
+        WindowDraggableArea(content = titlebarContent)
     } else {
-        // On macOS with system window frame, use WindowDragHandle which has a 120px dead zone
-        // and an 8px slop threshold protecting native traffic lights from AWT interference.
-        // WindowDraggableArea installs a raw AWT mousePressed listener with no exclusion zone,
-        // which cancels AppKit's click recognition on notch Macs.
-        if (isMacOS && !Settings.shared.enableSystemWindowFrame) {
-            WindowRestore.WindowDragHandle(
-                window = window,
-                isMaximized = UiState.isMaximized,
-                onRestoreFromMaximized = onMaximize,
-                content = titlebarContent,
-            )
-        } else {
-            titlebarContent()
-        }
+        titlebarContent()
     }
 }
 
@@ -383,7 +375,10 @@ fun WindowScope.TopBarWithPlayer(
             },
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
-    val useWaylandDrag2 = remember { OsUtil.isLinux && WaylandScale.isWayland() }
+    val useWaylandDrag2 =
+        remember {
+            OsUtil.isLinux && WaylandScale.isWayland() && !Settings.shared.enableSystemWindowFrame
+        }
     val titlebarContent2: @Composable () -> Unit = {
         val bgColor = colorScheme.surfaceContainer
         Row(
@@ -716,6 +711,10 @@ fun WindowScope.TopBarWithPlayer(
             onRestoreFromMaximized = onMaximized,
             content = titlebarContent2,
         )
+    } else if (OsUtil.isWindows) {
+        // The native frame owns blank-caption dragging and double-click maximize.
+        // Keeping Compose's draggable area out of this branch leaves child controls as HTCLIENT.
+        titlebarContent2()
     } else {
         WindowDraggableArea(content = titlebarContent2)
     }

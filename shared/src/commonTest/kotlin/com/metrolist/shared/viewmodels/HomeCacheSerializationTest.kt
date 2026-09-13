@@ -19,6 +19,15 @@ class HomeCacheSerializationTest {
     }
 
     @Test
+    fun cachedHomeContentIsUsedOnlyForItsContentLocale() {
+        val state = HomeViewModel.HomeUiState(contentLocaleSignature = "fr:FR")
+
+        assertEquals(state, cachedHomeStateForLocale(state, "fr:FR"))
+        assertEquals(null, cachedHomeStateForLocale(state, "de:DE"))
+        assertEquals(null, cachedHomeStateForLocale(HomeViewModel.HomeUiState(), "fr:FR"))
+    }
+
+    @Test
     fun roundTripsAlbumTypeThroughPolymorphicHomeSection() {
         val album =
             AlbumItem(

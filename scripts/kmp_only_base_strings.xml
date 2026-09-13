@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Translators: Option or section label for a custom download folder in the storage settings. -->
+    <string name="song_cache_location_custom">Custom folder</string>
+    <!-- Translators: Supporting text beneath the custom download folder option in the storage settings. -->
+    <string name="song_cache_location_custom_desc">Custom folder selected via Storage Access Framework</string>
+    <string name="bitrate_value">%1$d kbps</string>
+    <string name="sample_rate_value">%1$d Hz</string>
+</resources>

@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -74,7 +75,6 @@ data class PlayerControlAction(
     val enabled: Boolean = true,
     val text: String? = null,
     val wide: Boolean = false,
-    val progress: Float? = null,
     val trailingText: String? = null,
 )
 
@@ -227,10 +227,10 @@ fun PlayerPrimaryControls(
                     ),
         ) {
             if (isLoading) {
-                ContainedLoadingIndicator(
-                    modifier = Modifier.size(if (isCompact) 28.dp else 40.dp),
-                    containerColor = Color.Transparent,
-                    indicatorColor = centerButtonContentColor,
+                CircularProgressIndicator(
+                    modifier = Modifier.size(if (isCompact) 20.dp else 28.dp),
+                    color = centerButtonContentColor,
+                    trackColor = centerButtonContentColor.copy(alpha = 0.24f),
                 )
             } else {
                 Row(

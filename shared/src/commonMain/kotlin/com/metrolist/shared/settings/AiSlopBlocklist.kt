@@ -14,6 +14,7 @@ import io.ktor.http.isSuccess
 import kotlin.time.Clock
 
 object AiSlopBlocklist {
+    const val CONTRIBUTION_URL = "https://github.com/Override92/AiSList"
     private const val SOURCE_URL = "https://raw.githubusercontent.com/Override92/AiSList/main/AiSList/aislist_blocklist.txt"
     private const val MAX_RESPONSE_CHARACTERS = 524_288
     private const val REFRESH_INTERVAL_MS = 24L * 60L * 60L * 1_000L

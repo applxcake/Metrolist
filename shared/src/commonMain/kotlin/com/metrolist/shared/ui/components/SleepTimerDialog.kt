@@ -43,6 +43,7 @@ import com.metrolist.shared.generated.resources.sleep_timer_remaining
 import com.metrolist.shared.generated.resources.sleep_timer_start
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.utils.formatDuration
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -137,15 +138,4 @@ fun SleepTimerDialog(
     )
 }
 
-fun formatSleepTimerRemaining(remainingMs: Long?): String {
-    if (remainingMs == null) return "--:--"
-    val totalSeconds = (remainingMs / 1000L).coerceAtLeast(0L)
-    val hours = totalSeconds / 3600L
-    val minutes = (totalSeconds % 3600L) / 60L
-    val seconds = totalSeconds % 60L
-    return if (hours > 0L) {
-        "$hours:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
-    } else {
-        "${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
-    }
-}
+fun formatSleepTimerRemaining(remainingMs: Long?): String = remainingMs?.let { formatDuration(it, hideLeadingZeroUnits = true) } ?: "--:--"

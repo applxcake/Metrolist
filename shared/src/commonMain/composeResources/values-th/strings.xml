@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources>
     <string name="home">หน้าแรก</string>
     <string name="songs">เพลง</string>
     <string name="artists">ศิลปิน</string>
@@ -124,6 +127,8 @@
     <string name="clear_image_cache">ล้างแคชรูปภาพ</string>
     <string name="max_song_cache_size">ขนาดแคชเพลงสูงสุด</string>
     <string name="clear_song_cache">ล้างแคชเพลง</string>
+    <string name="song_cache_location_custom">โฟลเดอร์ที่กำหนดเอง</string>
+    <string name="song_cache_location_custom_desc">โฟลเดอร์ที่กำหนดเองซึ่งเลือกผ่าน Storage Access Framework</string>
     <string name="size_used">ใช้ไปแล้ว %1$s</string>
     <string name="pause_listen_history">หยุดบันทึกประวัติการฟัง</string>
     <string name="search_history">ประวัติการค้นหา</string>
@@ -169,4 +174,6 @@
     <string name="remove_from_playlist">ลบออกจากเพลย์ลิสต์</string>
     <string name="radio">วิทยุ</string>
     <string name="imported_playlist">เพลย์ลิสต์ที่นำเข้า</string>
+    <string name="bitrate_value">%1$d กิโลบิต/วินาที</string>
+    <string name="sample_rate_value">%1$d เฮิรตซ์</string>
 </resources>

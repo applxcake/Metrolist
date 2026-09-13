@@ -39,7 +39,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -137,6 +136,7 @@ import org.koin.androidx.compose.koinViewModel
 fun SearchScreen(
     navigator: Navigator,
     initialQuery: String? = null,
+    onSearchResultsVisible: (Boolean) -> Unit = {},
     searchViewModel: SearchViewModel = koinViewModel(),
     playerViewModel: PlayerViewModel = koinViewModel(),
 ) {
@@ -144,6 +144,10 @@ fun SearchScreen(
     val query = searchUiState.query
     val isQuerySubmitted = searchUiState.isQuerySubmitted
     val selectedFilterState = searchUiState.selectedFilter
+
+    LaunchedEffect(isQuerySubmitted) {
+        onSearchResultsVisible(isQuerySubmitted)
+    }
 
     val playerUiState by playerViewModel.uiState.collectAsState()
     val playerConnection = LocalPlayerConnection.current
@@ -171,8 +175,7 @@ fun SearchScreen(
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val isTv = LocalIsTv.current
     val imeBottomInset = with(LocalDensity.current) { WindowInsets.ime.getBottom(this).toDp() }
-    val systemNavigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val bottomOverlayInset = maxOf(imeBottomInset, miniPlayerInset, systemNavigationInset)
+    val bottomOverlayInset = maxOf(imeBottomInset, miniPlayerInset)
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -190,6 +193,7 @@ fun SearchScreen(
     DisposableEffect(Unit) {
         onDispose {
             dismissKeyboardAndFocus()
+            onSearchResultsVisible(false)
         }
     }
 

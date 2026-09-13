@@ -83,15 +83,30 @@ object SongLikeState {
 
     fun isDisliked(songId: String): Boolean = songId.isNotBlank() && songId in dislikedSongIds
 
-    fun replaceLikesFromRemote(songs: List<SongItem>) {
-        updateLikedSongs(songs.distinctBy { it.id })
+    fun replaceLikesFromRemote(
+        songs: List<SongItem>,
+        localSnapshot: List<SongItem> = _likedSongsFlow.value,
+    ) {
+        updateLikedSongs(reconcileLikedSongsAfterRefresh(localSnapshot, _likedSongsFlow.value, songs))
         saveLikedSongs()
+    }
+
+    fun moveLike(
+        songId: String,
+        targetSongId: String,
+    ) {
+        val reordered = moveLikedSong(_likedSongsFlow.value, songId, targetSongId)
+        if (reordered != _likedSongsFlow.value) {
+            updateLikedSongs(reordered)
+            saveLikedSongs()
+        }
     }
 
     fun refreshLikesFromRemoteAsync() {
         scope.launch {
             if (!remoteSyncMutex.tryLock()) return@launch
             try {
+                val localSnapshot = _likedSongsFlow.value
                 val remoteSongs =
                     withContext(Dispatchers.Default) {
                         if (!GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()) {
@@ -104,7 +119,7 @@ object SongLikeState {
                         }
                     }
                 if (remoteSongs != null) {
-                    replaceLikesFromRemote(remoteSongs)
+                    replaceLikesFromRemote(remoteSongs, localSnapshot)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -246,5 +261,41 @@ object SongLikeState {
                 YtLogger.w(TAG, "Unable to sync song vote")
             }
         }
+    }
+}
+
+fun reconcileLikedSongs(
+    localSongs: List<SongItem>,
+    remoteSongs: List<SongItem>,
+): List<SongItem> {
+    val remote = remoteSongs.distinctBy { it.id }
+    val remoteById = remote.associateBy { it.id }
+    val retained = localSongs.mapNotNull { remoteById[it.id] }.distinctBy { it.id }
+    val retainedIds = retained.mapTo(mutableSetOf()) { it.id }
+    return remote.filterNot { it.id in retainedIds } + retained
+}
+
+fun reconcileLikedSongsAfterRefresh(
+    localSnapshot: List<SongItem>,
+    currentLocalSongs: List<SongItem>,
+    remoteSongs: List<SongItem>,
+): List<SongItem> {
+    val snapshotIds = localSnapshot.mapTo(mutableSetOf(), SongItem::id)
+    val currentIds = currentLocalSongs.mapTo(mutableSetOf(), SongItem::id)
+    val locallyRemovedIds = snapshotIds - currentIds
+    val locallyAdded = currentLocalSongs.filter { it.id !in snapshotIds }
+    return reconcileLikedSongs(currentLocalSongs, remoteSongs.filterNot { it.id in locallyRemovedIds } + locallyAdded)
+}
+
+fun moveLikedSong(
+    songs: List<SongItem>,
+    songId: String,
+    targetSongId: String,
+): List<SongItem> {
+    val fromIndex = songs.indexOfFirst { it.id == songId }
+    val toIndex = songs.indexOfFirst { it.id == targetSongId }
+    if (fromIndex < 0 || toIndex < 0 || fromIndex == toIndex) return songs
+    return songs.toMutableList().apply {
+        add(toIndex, removeAt(fromIndex))
     }
 }

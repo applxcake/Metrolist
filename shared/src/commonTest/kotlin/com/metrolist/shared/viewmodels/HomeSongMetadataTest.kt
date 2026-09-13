@@ -48,6 +48,21 @@ class HomeSongMetadataTest {
     }
 
     @Test
+    fun localCustomMetadataIsUsedForHomeSongs() {
+        val item =
+            Song(
+                song = SongEntity(id = "song", title = "Remote title", customTitle = "Edited title", customArtist = "Edited artist"),
+                artists = listOf(ArtistEntity(id = "artist", name = "Remote artist")),
+            ).toSongItem()
+
+        assertEquals("Edited title", item.title)
+        assertEquals("Edited title", item.customTitle)
+        assertEquals(listOf("Edited artist"), item.artists.map { it.name })
+        assertEquals("artist", item.artists.single().id)
+        assertEquals("Edited artist", item.customArtist)
+    }
+
+    @Test
     fun apiAlbumDoesNotBorrowIdFromDifferentLocalAlbum() {
         val api = SongItem("song", "Song", null, emptyList(), AlbumTiny(null, "API Album"))
         val local = SongItem("song", "Song", null, emptyList(), AlbumTiny("local-album", "Local Album"))

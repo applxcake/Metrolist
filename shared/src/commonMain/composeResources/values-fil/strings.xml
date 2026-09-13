@@ -1,22 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Ibabang nabigasyon</string>
+    <string name="offline_mode">Offline mode</string>
     <string name="songs">Kanta</string>
     <string name="artists">Mga artista</string>
     <string name="albums">Album</string>
+    <string name="similar_artists">Mga katulad na artist</string>
     <string name="playlists">Playlists</string>
+    <plurals name="n_selected">
+        <item quantity="one">%1$d napili</item>
+        <item quantity="other">%1$d napili</item>
+    </plurals>
     <string name="history">Kasaysayan</string>
     <string name="mood_and_genres">Mood at Genre</string>
+    <string name="home_footer_greeting">Kumusta mula sa team ng Metrolist :3</string>
     <string name="account">Account</string>
     <string name="quick_picks">Mabilisang pili</string>
     <string name="forgotten_favorites">Nakalimutang paborito</string>
     <string name="keep_listening">Patuloy na makinig</string>
+    <string name="jump_back_in">Magpatuloy muli</string>
+    <string name="made_for_you">Para sa iyo</string>
+    <string name="your_youtube_library">Iyong library sa YouTube Music</string>
     <string name="similar_to">Katulad ng</string>
+    <string name="new_releases">Bagong release</string>
+    <string name="podcasts_for_you">Podcast para sa iyo</string>
+    <string name="recap">Recap</string>
+    <string name="home_unavailable">Hindi available ang Home</string>
     <string name="today">Ngayon</string>
     <string name="yesterday">Kahapon</string>
     <string name="this_week">Ngayong linggo</string>
     <string name="last_week">Nakaraang linggo</string>
+    <string name="most_viewed_videos">Pinakapinapanood na mga music video</string>
     <string name="search">Maghanap</string>
+    <string name="search_library">Hanapin sa iyong library</string>
     <string name="filter_library">Library</string>
     <string name="filter_downloaded">Na-download</string>
     <string name="filter_all">Lahat</string>
@@ -27,19 +46,36 @@
     <string name="liked_songs">Mga ni-like na kanta</string>
     <string name="downloaded_songs">Mga na-download na kanta</string>
     <string name="retry">Subukan muli</string>
+    <string name="try_again">Subukan ulit</string>
     <string name="shuffle">Balasahin</string>
     <string name="reset">I-reset</string>
+    <string name="mix">Mix</string>
     <string name="details">Mga Detalye</string>
     <string name="edit">Baguhin</string>
     <string name="start_radio">Simulan ang radyo</string>
     <string name="play">Magpatugtog</string>
+    <string name="pause">Pause</string>
     <string name="play_next">Ipatugtog ang susunod na kanta</string>
     <string name="add_to_queue">Idagdag sa pila</string>
     <string name="remove_from_library">Alisin mula sa aklatan</string>
     <string name="action_download">I-download</string>
+    <string name="download_notification_title">Nagda-download ng mga kanta</string>
+    <string name="download_notification_paused">Naka-pause ang mga download</string>
+    <string name="downloads_completed">Tapos na ang mga download</string>
+    <string name="downloads_finished">Tapos na ang mga download</string>
+    <string name="completed_downloads">Matagumpay na na-download</string>
+    <string name="download_completion_summary">%1$d ang na download, %2$d ang nag-fail</string>
+    <plurals name="download_notification_progress">
+        <item quantity="one">Na-download ang %1$d mula sa %2$d na kanta, %3$d ang nagkaproblema</item>
+        <item quantity="other">Na-download ang %1$d mula sa %2$d na mga kanta, %3$d ang nagkaproblema</item>
+    </plurals>
+    <string name="download_pause_all">I-pause lahat</string>
+    <string name="download_resume_all">I-resume lahat</string>
+    <string name="download_cancel_all">I-cancel lahat</string>
     <string name="remove_download">Alisin ang download</string>
     <string name="add_to_playlist">Idagdag sa playlist</string>
     <string name="view_artist">Tingnan ang artista</string>
+    <string name="view_song_info">Tingnan ang impormasyon ng kanta</string>
     <string name="view_album">Tingnan ang album</string>
     <string name="refetch">Kunin muli</string>
     <string name="share">Ibahagi</string>
@@ -55,18 +91,21 @@
     <string name="bitrate">Bitrate</string>
     <string name="sample_rate">Halimbawang uri</string>
     <string name="loudness">Kalakasan</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">Volume</string>
     <string name="file_size">Sukat ng file</string>
     <string name="unknown">Hindi kilala</string>
     <string name="copied">Kinopya sa clipboard</string>
     <string name="edit_lyrics">Baguhin ang liriko</string>
     <string name="search_lyrics">Maghanap ng liriko</string>
+    <string name="select_songs">Mag-select ng kanta</string>
     <string name="edit_song">Baguhin ang kanta</string>
     <string name="song_title">Pamagat ng kanta</string>
     <string name="song_artists">Mga artista ng kanta</string>
     <string name="save">I-save</string>
     <string name="edit_playlist">Baguhin ang playlist</string>
     <string name="create_playlist">Gumawa ng playlist</string>
+    <string name="could_not_create_playlist">Hindi magawa ang playlist: %1$s</string>
     <string name="error_playlist_name_empty">Hindi maaaring walang laman ang playlist.</string>
     <string name="duplicates">Mga kapareho</string>
     <string name="add_anyway">Magdagdag pa rin</string>
@@ -93,17 +132,40 @@
     <string name="undo">Ipawalang-bisa</string>
     <string name="lyrics_not_found">Hindi mahanap ang liriko</string>
     <string name="sleep_timer">Oras ng pagtulog</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_end_current_song">Sa katapusan ng kanta</string>
+    <string name="sleep_timer_fade_out">I-fade out ang audio</string>
+    <string name="sleep_timer_fade_out_enabled">Unti-unting hihina ang audio sa huling minuto.</string>
+    <string name="sleep_timer_remaining">Natitira: %1$s</string>
+    <string name="sleep_timer_start">Simulan</string>
+    <string name="sleep_timer_cancel">Kanselahin</string>
     <string name="error_unknown">Hindi kilalang pagkakamali</string>
     <string name="action_like">I-like</string>
     <string name="repeat_mode_off">Nakapatay ang modong paulit-ulit</string>
     <string name="repeat_mode_one">Ulitin ang kasalukuyang kanta</string>
     <string name="repeat_mode_all">Ulitin ang pila</string>
+    <string name="up_next">Susunod</string>
+    <string name="queue_loading">Naglo-load ng queue…</string>
+    <string name="calculating">Kino-compute…</string>
+    <plurals name="queue_track_count_duration">
+        <item quantity="one">%1$d kanta · %2$s</item>
+        <item quantity="other">%1$d kanta · %2$s</item>
+    </plurals>
+    <string name="suggested_tracks">Suggested na mga kanta</string>
+    <string name="playback_notification_channel_name">Playback</string>
     <string name="settings">Mga pagpipilian</string>
+    <string name="theme_mode">Mode ng tema</string>
     <string name="pure_black">Purong itim</string>
+    <string name="lyrics_provided_by">Pinagkunan ng lyrics: %1$s</string>
+    <string name="lyrics_written_by">Isinulat ni/nina: %1$s</string>
+    <string name="lyrics_auto_scroll_btn">Auto scroll</string>
     <string name="squiggly">Guhit-guhit</string>
     <string name="action_logout">Mag-log out</string>
     <string name="action_login">Mag-log in</string>
+    <string name="action_not_now">Huwag muna</string>
     <string name="login">Login</string>
+    <string name="youtube_session_expired_title">Maaaring na-sign out ka</string>
+    <string name="youtube_session_expired_message">Mag-sign in muli upang maibalik ang mga feature ng iyong YouTube account. Pwede mo pa ring pakinggan ang mga na-download at naka-cache na content kahit offline.</string>
     <string name="audio_quality">Kalidad ng tunog</string>
     <string name="audio_quality_auto">Awtomatiko</string>
     <string name="audio_quality_high">Mataas</string>
@@ -112,25 +174,70 @@
     <string name="persistent_queue">Paulit-ulit na pila</string>
     <string name="persistent_queue_desc">Ibalik ang iyong huling pila kapag nagsimula ang aplikasyon</string>
     <string name="auto_load_more">Awtomatikong mag-load ng higit pang mga kanta</string>
+    <string name="auto_load_more_desc">Kusang magdagdag ng mga katulad na kanta sa radio at mix queue kapag malapit nang matapos</string>
     <string name="skip_silence">Laktawan ang katahimikan</string>
     <string name="audio_normalization">Normalisasyon ng tunog</string>
     <string name="auto_skip_next_on_error">Awtomatikong lumaktaw sa susunod na kanta kapag may naganap na pagkakamali</string>
     <string name="auto_skip_next_on_error_desc">Tiyakin ang iyong tuluy-tuloy na karanasan sa pag-playback</string>
     <string name="stop_music_on_task_clear">Ihinto ang musika sa itinigil na gawain</string>
     <string name="storage">Imbakan</string>
+    <string name="music_video_quality" tools:ignore="MissingTranslation">Kalidad ng music video</string>
+    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Default resolution na ginagamit para sa mga music video</string>
+    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Smart</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Auto (Inirerekomenda)</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolution ng Video</string>
+    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Baguhin ang resolution ng music video na ito</string>
+    <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Kasalukuyang pinalalabas</string>
+    <string name="music_video_cache" tools:ignore="MissingTranslation">Cache ng Music Video</string>
+    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Burahin ang music video cache</string>
+    <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">Alisin ang mga naka-cache na song-to-video resolution match</string>
     <string name="image_cache">Cache ng larawan</string>
     <string name="song_cache">Cache ng kanta</string>
     <string name="unlimited">Walang limitasyon</string>
     <string name="clear_all_downloads">Alisin ang lahat ng mga download</string>
+    <string name="clear_all_downloads_dialog">Sigurado ka bang gusto mong burahin ang lahat ng nai-download na audio file?</string>
     <string name="max_image_cache_size">Pinakamataas na laki ng cache ng larawan</string>
     <string name="clear_image_cache">Alisin ang mga cache ng larawan</string>
     <string name="max_song_cache_size">Pinakamataas na laki ng cache ng kanta</string>
     <string name="clear_song_cache">Alisin ang cache ng kanta</string>
+    <string name="song_cache_location">Lokasyon ng song cache</string>
+    <string name="song_cache_location_internal">Internal na storage ng app</string>
+    <string name="song_cache_location_internal_desc">Nakatago sa storage ng app</string>
+    <string name="song_cache_location_shared_media">Folder ng shared media</string>
+    <string name="song_cache_location_shared_media_desc">Nakikita sa Android/media para sa mga file manager at media scanners</string>
+    <string name="song_cache_location_custom">Custom na folder</string>
+    <string name="song_cache_location_custom_desc">Custom na folder na pinili gamit ang Storage Access Framework</string>
+    <string name="song_cache_directory">Direktoryo ng song cache</string>
     <string name="size_used">%1$s ginamit</string>
+    <string name="storage_in_total">%1$s sa kabuuan</string>
+    <string name="downloads">Mga Download</string>
+    <string name="youtube_playlists">Mga YouTube playlist</string>
+    <string name="podcasts">Mga podcast</string>
+    <string name="download_location">Lokasyon ng download</string>
+    <string name="animated_cover_cache">Cache ng Animated Cover</string>
+    <string name="max_animated_cover_cache_size">Maximum na laki ng animated cover cache</string>
+    <string name="clear_animated_cover_cache">Burahin ang animated cover cache</string>
+    <string name="animated_cover_resolution">Quality ng animated cover</string>
+    <string name="animated_cover_resolution_low">Mababa (360p)</string>
+    <string name="animated_cover_resolution_medium">Katamtaman (720p)</string>
+    <string name="animated_cover_resolution_high">Mataas (1080p)</string>
+    <string name="animated_cover_resolution_original">Orihinal</string>
+    <string name="enable_animated_covers">I-enable ang mga animated cover</string>
+    <string name="enable_animated_covers_desc">Ipakita ang animated album artwork mula sa Apple Music kapag available. Mas malakas ito gumamit ng storage at mobile data.</string>
     <string name="pause_listen_history">Ihinto ang kasaysayan ng pakikinig</string>
+    <string name="queue_youtube_history_when_offline">I-queue ang YouTube history kapag offline</string>
+    <string name="queue_youtube_history_when_offline_desc">Kapag nakabukas, isu-subok ulit na i-sync ang mga kanta kapag nag-online ka na. Rerespetuhin pa rin ang mga setting na pause listen history at history duration.</string>
     <string name="search_history">Kasaysayan ng paghahanap</string>
     <string name="pause_search_history">Ihinto ang kasaysayan ng paghahanap</string>
     <string name="clear_search_history">Alisin ang kasaysayan ng paghahanap</string>
+    <string name="settings_clear_search_history_description">Burahin ang mga naka-save na search queries mula sa device na ito at sa YouTube.</string>
+    <string name="settings_clear_search_history_confirm_message">Aalisin nito ang lahat ng naka-save na search query. Hindi na mababawi ang aksyong ito.</string>
+    <string name="settings_show_secret">Ipakita ang lihim</string>
+    <string name="settings_hide_secret">Itago ang lihi</string>
+    <string name="block_screenshots">I-block ang mga screenshot</string>
+    <string name="block_screenshots_desc">Bino-block ang mga screenshot at screen recording. Itinatago rin ang nilalaman ng app sa Recents screen at iba pang hindi secure na display.</string>
+    <string name="hidden_playlists">Mga nakatagong library item</string>
     <string name="hide_explicit">Itago ang malalaswang nilalaman</string>
     <string name="action_backup">Backup</string>
     <string name="action_restore">Ibalik</string>
@@ -171,121 +278,21 @@
     <string name="remove_from_playlist">Alisin mula sa playlist</string>
     <string name="radio">Radyo</string>
     <string name="imported_playlist">Na-import na playlist</string>
-    <string name="similar_artists">Mga katulad na artist</string>
-    <string name="home_footer_greeting">Kumusta mula sa team ng Metrolist :3</string>
-    <string name="offline_mode">Offline mode</string>
-    <plurals name="n_selected">
-        <item quantity="one">%1$d napili</item>
-        <item quantity="other">%1$d napili</item>
-    </plurals>
-    <string name="jump_back_in">Magpatuloy muli</string>
-    <string name="made_for_you">Para sa iyo</string>
-    <string name="your_youtube_library">Iyong library sa YouTube Music</string>
-    <string name="home_unavailable">Hindi available ang Home</string>
-    <string name="try_again">Subukan ulit</string>
-    <string name="download_notification_title">Nagda-download ng mga kanta</string>
-    <string name="new_releases">Bagong release</string>
-    <string name="podcasts_for_you">Podcast para sa iyo</string>
-    <string name="recap">Recap</string>
-    <string name="most_viewed_videos">Pinakapinapanood na mga music video</string>
-    <string name="search_library">Hanapin sa iyong library</string>
-    <string name="mix">Mix</string>
-    <string name="download_notification_paused">Naka-pause ang mga download</string>
-    <string name="downloads_completed">Tapos na ang mga download</string>
-    <string name="downloads_finished">Tapos na ang mga download</string>
-    <string name="completed_downloads">Matagumpay na na-download</string>
-    <string name="download_completion_summary">%1$d ang na download, %2$d ang nag-fail</string>
-    <plurals name="download_notification_progress">
-        <item quantity="one">Na-download ang %1$d mula sa %2$d na kanta, %3$d ang nagkaproblema</item>
-        <item quantity="other">Na-download ang %1$d mula sa %2$d na mga kanta, %3$d ang nagkaproblema</item>
-    </plurals>
-    <string name="pause">Pause</string>
-    <string name="download_pause_all">I-pause lahat</string>
-    <string name="download_resume_all">I-resume lahat</string>
-    <string name="download_cancel_all">I-cancel lahat</string>
-    <string name="view_song_info">Tingnan ang impormasyon ng kanta</string>
-    <string name="loudness_value">%1$s dB</string>
-    <string name="select_songs">Mag-select ng kanta</string>
-    <string name="could_not_create_playlist">Hindi magawa ang playlist: %1$s</string>
-    <string name="sleep_timer_minutes">%1$d min</string>
-    <string name="sleep_timer_end_current_song">Sa katapusan ng kanta</string>
-    <string name="sleep_timer_fade_out">I-fade out ang audio</string>
-    <string name="sleep_timer_fade_out_enabled">Unti-unting hihina ang audio sa huling minuto.</string>
-    <string name="sleep_timer_remaining">Natitira: %1$s</string>
-    <string name="sleep_timer_start">Simulan</string>
-    <string name="sleep_timer_cancel">Kanselahin</string>
-    <string name="up_next">Susunod</string>
-    <string name="queue_loading">Naglo-load ng queue…</string>
-    <string name="calculating">Kino-compute…</string>
-    <plurals name="queue_track_count_duration">
-        <item quantity="one">%1$d kanta · %2$s</item>
-        <item quantity="other">%1$d kanta · %2$s</item>
-    </plurals>
-    <string name="suggested_tracks">Suggested na mga kanta</string>
-    <string name="playback_notification_channel_name">Playback</string>
-    <string name="lyrics_written_by">Isinulat ni/nina: %1$s</string>
-    <string name="theme_mode">Mode ng tema</string>
-    <string name="lyrics_provided_by">Pinagkunan ng lyrics: %1$s</string>
-    <string name="youtube_session_expired_title">Maaaring na-sign out ka</string>
-    <string name="youtube_session_expired_message">Mag-sign in muli upang maibalik ang mga feature ng iyong YouTube account. Pwede mo pa ring pakinggan ang mga na-download at naka-cache na content kahit offline.</string>
-    <string name="user">User</string>
-    <string name="playlist_type">Playlist</string>
+    <string name="import_source_text_file">Teksto / File</string>
+    <string name="import_error_no_tracks_to_import">Walang track na mai-import</string>
+    <string name="import_error_no_library_matches">Walang nahanap na katugmang kanta sa music library</string>
+    <string name="import_error_generic">Nabigo ang pag-import</string>
+    <string name="import_source_youtube_music">YouTube Music</string>
+    <string name="startup_error_title">Error sa Pagsimula ng Metrolist</string>
+    <string name="startup_error_message">Hindi ma-initialize ng Metrolist ang native runtime o temporary storage nito.\n\nLokasyon: %1$s\nError: %2$s\n\nMagbakante ng disk space o i-adjust ang temporary directory, pagkatapos ay i-restart ang Metrolist.</string>
+    <string name="video_viewer">Video Viewer</string>
+    <string name="subtitles">Mga Subtitle</string>
     <string name="video_type">Video</string>
     <string name="artist_type">Artista</string>
+    <string name="playlist_type">Playlist</string>
     <string name="favorites">Nga Paborito</string>
-    <string name="lyrics_auto_scroll_btn">Auto scroll</string>
-    <string name="action_not_now">Huwag muna</string>
+    <string name="user">User</string>
     <string name="ms_unit">ms</string>
-    <string name="subtitles">Mga Subtitle</string>
-    <string name="video_viewer">Video Viewer</string>
-    <string name="startup_error_message">Hindi ma-initialize ng Metrolist ang native runtime o temporary storage nito.\n\nLokasyon: %1$s\nError: %2$s\n\nMagbakante ng disk space o i-adjust ang temporary directory, pagkatapos ay i-restart ang Metrolist.</string>
-    <string name="startup_error_title">Error sa Pagsimula ng Metrolist</string>
-    <string name="import_source_youtube_music">YouTube Music</string>
-    <string name="import_error_generic">Nabigo ang pag-import</string>
-    <string name="import_error_no_library_matches">Walang nahanap na katugmang kanta sa music library</string>
-    <string name="import_error_no_tracks_to_import">Walang track na mai-import</string>
-    <string name="import_source_text_file">Teksto / File</string>
-    <string name="auto_load_more_desc">Kusang magdagdag ng mga katulad na kanta sa radio at mix queue kapag malapit nang matapos</string>
-    <string name="music_video_quality" tools:ignore="MissingTranslation">Kalidad ng music video</string>
-    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Default resolution na ginagamit para sa mga music video</string>
-    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Smart</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Auto (Inirerekomenda)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
-    <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolution ng Video</string>
-    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Baguhin ang resolution ng music video na ito</string>
-    <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Kasalukuyang pinalalabas</string>
-    <string name="music_video_cache" tools:ignore="MissingTranslation">Cache ng Music Video</string>
-    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Burahin ang music video cache</string>
-    <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">Alisin ang mga naka-cache na song-to-video resolution match</string>
-    <string name="clear_all_downloads_dialog">Sigurado ka bang gusto mong burahin ang lahat ng nai-download na audio file?</string>
-    <string name="song_cache_location">Lokasyon ng song cache</string>
-    <string name="song_cache_location_internal">Internal na storage ng app</string>
-    <string name="song_cache_location_internal_desc">Nakatago sa storage ng app</string>
-    <string name="song_cache_location_shared_media">Folder ng shared media</string>
-    <string name="song_cache_location_shared_media_desc">Nakikita sa Android/media para sa mga file manager at media scanners</string>
-    <string name="song_cache_directory">Direktoryo ng song cache</string>
-    <string name="storage_in_total">%1$s sa kabuuan</string>
-    <string name="downloads">Mga Download</string>
-    <string name="youtube_playlists">Mga YouTube playlist</string>
-    <string name="podcasts">Mga podcast</string>
-    <string name="download_location">Lokasyon ng download</string>
-    <string name="animated_cover_cache">Cache ng Animated Cover</string>
-    <string name="max_animated_cover_cache_size">Maximum na laki ng animated cover cache</string>
-    <string name="clear_animated_cover_cache">Burahin ang animated cover cache</string>
-    <string name="animated_cover_resolution">Quality ng animated cover</string>
-    <string name="animated_cover_resolution_low">Mababa (360p)</string>
-    <string name="animated_cover_resolution_medium">Katamtaman (720p)</string>
-    <string name="animated_cover_resolution_high">Mataas (1080p)</string>
-    <string name="animated_cover_resolution_original">Orihinal</string>
-    <string name="enable_animated_covers">I-enable ang mga animated cover</string>
-    <string name="enable_animated_covers_desc">Ipakita ang animated album artwork mula sa Apple Music kapag available. Mas malakas ito gumamit ng storage at mobile data.</string>
-    <string name="queue_youtube_history_when_offline">I-queue ang YouTube history kapag offline</string>
-    <string name="queue_youtube_history_when_offline_desc">Kapag nakabukas, isu-subok ulit na i-sync ang mga kanta kapag nag-online ka na. Rerespetuhin pa rin ang mga setting na pause listen history at history duration.</string>
-    <string name="settings_clear_search_history_description">Burahin ang mga naka-save na search queries mula sa device na ito at sa YouTube.</string>
-    <string name="settings_clear_search_history_confirm_message">Aalisin nito ang lahat ng naka-save na search query. Hindi na mababawi ang aksyong ito.</string>
-    <string name="settings_show_secret">Ipakita ang lihim</string>
-    <string name="settings_hide_secret">Itago ang lihi</string>
-    <string name="block_screenshots">I-block ang mga screenshot</string>
-    <string name="block_screenshots_desc">Bino-block ang mga screenshot at screen recording. Itinatago rin ang nilalaman ng app sa Recents screen at iba pang hindi secure na display.</string>
-    <string name="hidden_playlists">Mga nakatagong library item</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
 </resources>

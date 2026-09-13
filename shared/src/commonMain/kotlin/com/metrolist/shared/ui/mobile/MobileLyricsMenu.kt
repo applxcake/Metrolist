@@ -10,10 +10,6 @@ import com.metrolist.shared.viewmodels.LyricsUiState
 fun MobileLyricsMenu(
     song: SongItem,
     lyricsUiState: LyricsUiState,
-    isPlaying: Boolean,
-    isLiked: Boolean,
-    onToggleLike: () -> Unit,
-    onTogglePlayPause: () -> Unit,
     onDismiss: () -> Unit,
     onRefetch: (customTitle: String?, customArtist: String?) -> Unit,
     onLoadProviders: (customTitle: String?, customArtist: String?) -> Unit,
@@ -25,10 +21,6 @@ fun MobileLyricsMenu(
     LyricsMenu(
         song = song,
         lyricsUiState = lyricsUiState,
-        isPlaying = isPlaying,
-        isLiked = isLiked,
-        onToggleLike = onToggleLike,
-        onTogglePlayPause = onTogglePlayPause,
         onDismiss = onDismiss,
         onRefetch = onRefetch,
         onLoadProviders = onLoadProviders,

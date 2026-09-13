@@ -2,6 +2,7 @@ package com.metrolist.shared.db
 
 import androidx.room.useWriterConnection
 import androidx.sqlite.SQLiteException
+import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.SongArtistMap
@@ -9,6 +10,8 @@ import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.editSongMetadata
+import com.metrolist.shared.model.refetchSongMetadata
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
@@ -20,6 +23,135 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class HistorySongPersistenceTest {
+    @Test
+    fun customSongMetadataPersistsWithTheSong() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-custom-song", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                database.dao().upsert(
+                    SongEntity(
+                        id = "song",
+                        title = "Imported title",
+                        customTitle = "Edited title",
+                        customArtist = "Edited artist",
+                    ),
+                )
+            } finally {
+                database.close()
+            }
+            val reopened = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val stored = reopened.dao().getSongById("song")?.song
+                assertEquals("Edited title", stored?.customTitle)
+                assertEquals("Edited artist", stored?.customArtist)
+            } finally {
+                reopened.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun remoteSongUpsertPreservesCustomMetadata() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-custom-song-sync", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val dao = database.dao()
+                dao.upsert(
+                    SongEntity(
+                        id = "song",
+                        title = "Old remote title",
+                        customTitle = "Edited title",
+                        customArtist = "Edited artist",
+                    ),
+                )
+
+                dao.upsert(SongEntity(id = "song", title = "Fresh remote title"))
+
+                val stored = dao.getSongById("song")?.song
+                assertEquals("Fresh remote title", stored?.title)
+                assertEquals("Edited title", stored?.customTitle)
+                assertEquals("Edited artist", stored?.customArtist)
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun editingSongMetadataKeepsRemoteMetadataAsFallback() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-song-edit", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val song =
+                    SongItem(
+                        id = "song",
+                        title = "Remote title",
+                        thumbnail = null,
+                        artists = listOf(ArtistTiny("artist", "Remote artist")),
+                        album = null,
+                    )
+                val dao = database.dao()
+                dao.upsert(SongEntity("song", "Remote title"))
+                dao.upsert(ArtistEntity("artist", "Remote artist"))
+                dao.upsert(SongArtistMap("song", "artist", 0))
+
+                editSongMetadata(database, song, "Edited title", "Edited artist")
+
+                val stored = dao.getSongById("song")
+                assertEquals("Remote title", stored?.song?.title)
+                assertEquals("Edited title", stored?.song?.customTitle)
+                assertEquals("Edited artist", stored?.song?.customArtist)
+                assertEquals(listOf(SongArtistMap("song", "artist", 0)), dao.songArtistMap("song"))
+                assertEquals("Remote artist", dao.getArtistById("artist")?.name)
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun metadataRefetchPreservesAnEditAcceptedWhileTheRequestWasRunning() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-song-refetch", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val dao = database.dao()
+                val song = SongItem("song", "Old remote title", null, listOf(ArtistTiny("old-artist", "Old artist")), null)
+                dao.upsert(SongEntity("song", "Old remote title", customTitle = "Initial edit"))
+                dao.upsert(ArtistEntity("old-artist", "Old artist"))
+                dao.upsert(SongArtistMap("song", "old-artist", 0))
+
+                val result =
+                    refetchSongMetadata(database, MusicVideoResolver(), song) {
+                        dao.upsert(
+                            requireNotNull(dao.getSongById("song")).song.copy(
+                                customTitle = "Concurrent edit",
+                                customArtist = "Concurrent artist",
+                            ),
+                        )
+                        SongItem("song", "Fresh remote title", null, listOf(ArtistTiny("fresh-artist", "Fresh artist")), null)
+                    }
+
+                val stored = requireNotNull(dao.getSongById("song"))
+                assertEquals("Fresh remote title", stored.song.title)
+                assertEquals("Concurrent edit", stored.song.customTitle)
+                assertEquals("Concurrent artist", stored.song.customArtist)
+                assertEquals("Concurrent edit", result?.title)
+                assertEquals("Concurrent artist", result?.artists?.single()?.name)
+                assertEquals(listOf("fresh-artist"), dao.songArtistMap("song").map(SongArtistMap::artistId))
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
     @Test
     fun failedMetadataEditRollsBackTheSongAndArtistMappingsBeforeRetry() =
         runBlocking {

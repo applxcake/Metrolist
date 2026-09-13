@@ -167,9 +167,9 @@ class HomeSectionCategorizationTest {
     }
 
     @Test
-    fun isLibrarySectionIdentifiesItalianAndBrowseEndpoints() {
+    fun isLibrarySectionIdentifiesPersonalAndBrowseEndpoints() {
         val italianLib = HomeSection("Dalla tua libreria", listOf(playlist("PL_1")), browseId = "VLSE")
-        val englishLib = HomeSection("From your library", listOf(playlist("PL_2")), browseId = null)
+        val englishLib = HomeSection("From your library", listOf(playlist("PL_2")), browseId = null, isPersonal = true)
         val userPlaylistSection = HomeSection("My Top Picks", listOf(playlist("PL_mine")), browseId = "custom")
         val communitySection = HomeSection("Community", listOf(playlist("PL_comm")), browseId = "FEmusic_community")
 
@@ -177,6 +177,24 @@ class HomeSectionCategorizationTest {
         assertTrue(englishLib.isLibrarySection())
         assertTrue(userPlaylistSection.isLibrarySection(userPlaylistIds = setOf("PL_mine")))
         kotlin.test.assertFalse(communitySection.isLibrarySection())
+    }
+
+    @Test
+    fun specializedShelvesRespectHomeSectionVisibility() {
+        Settings.shared.toggleHomeSectionVisibility("New releases", visible = false)
+        Settings.shared.toggleHomeSectionVisibility("Quick picks", visible = false)
+        val state =
+            HomeUiState(
+                newReleases = listOf(album("release")),
+                quickPicks = listOf(song("quick")),
+                keepListening = listOf(song("listen")),
+                moodsAndGenres = listOf(HomeViewModel.Genre("Chill", "mood", params = "chill")),
+            )
+
+        val shelves = HomeShelfBuilder.build(state, dummyText(), 400.dp)
+
+        assertEquals(listOf("keep_listening", "moods"), shelves.map { it.key })
+        assertEquals("chill", (shelves.last().items.single() as BrowseItem).params)
     }
 
     @Test

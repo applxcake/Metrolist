@@ -248,14 +248,6 @@ object PlaybackErrorMessages {
 }
 
 object PlaybackUrlRedaction {
-    private val visibleValueKeys =
-        setOf(
-            "clen",
-            "dur",
-            "itag",
-            "mime",
-        )
-
     fun host(url: String): String? {
         val schemeEnd = url.indexOf("://")
         if (schemeEnd < 0) return null
@@ -267,23 +259,5 @@ object PlaybackUrlRedaction {
         return url.substring(start, end).takeIf { it.isNotBlank() }
     }
 
-    fun redact(url: String): String {
-        val queryIndex = url.indexOf('?')
-        if (queryIndex < 0) return url
-        val base = url.substring(0, queryIndex)
-        val query = url.substring(queryIndex + 1)
-        val redacted =
-            query.split('&').joinToString("&") { part ->
-                val eq = part.indexOf('=')
-                if (eq <= 0) return@joinToString part
-                val key = part.substring(0, eq)
-                val value = part.substring(eq + 1)
-                if (key.lowercase() in visibleValueKeys) {
-                    "$key=$value"
-                } else {
-                    "$key=<redacted:${value.length}chars>"
-                }
-            }
-        return "$base?$redacted"
-    }
+    fun redact(url: String): String = "<redacted-url:${url.length}chars>"
 }

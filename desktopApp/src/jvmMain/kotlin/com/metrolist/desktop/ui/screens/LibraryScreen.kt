@@ -160,6 +160,11 @@ fun LibraryScreen(
                     LibraryContentSort.RECENTLY_ADDED -> LibrarySortType.RECENTLY_ADDED
                     LibraryContentSort.NAME -> LibrarySortType.NAME
                     LibraryContentSort.LAST_UPDATED -> LibrarySortType.LAST_UPDATED
+                    LibraryContentSort.ARTIST -> LibrarySortType.ARTIST
+                    LibraryContentSort.YEAR -> LibrarySortType.YEAR
+                    LibraryContentSort.SONG_COUNT -> LibrarySortType.SONG_COUNT
+                    LibraryContentSort.LENGTH -> LibrarySortType.LENGTH
+                    LibraryContentSort.PLAYTIME -> LibrarySortType.PLAYTIME
                     LibraryContentSort.MANUAL -> LibrarySortType.MANUAL
                 },
             )
@@ -217,6 +222,11 @@ fun LibraryScreen(
                             LibrarySortType.RECENTLY_ADDED -> LibraryContentSort.RECENTLY_ADDED
                             LibrarySortType.NAME -> LibraryContentSort.NAME
                             LibrarySortType.LAST_UPDATED -> LibraryContentSort.LAST_UPDATED
+                            LibrarySortType.ARTIST -> LibraryContentSort.ARTIST
+                            LibrarySortType.YEAR -> LibraryContentSort.YEAR
+                            LibrarySortType.SONG_COUNT -> LibraryContentSort.SONG_COUNT
+                            LibrarySortType.LENGTH -> LibraryContentSort.LENGTH
+                            LibrarySortType.PLAYTIME -> LibraryContentSort.PLAYTIME
                             LibrarySortType.MANUAL -> LibraryContentSort.MANUAL
                         }
                 },
@@ -348,6 +358,9 @@ fun LibraryScreen(
         }
         if (GlobalYouTubeRepository.instance.canManagePlaylists()) {
             ExtendedFloatingActionButton(
+                expanded =
+                    libraryGridState.firstVisibleItemIndex == 0 &&
+                        libraryGridState.firstVisibleItemScrollOffset == 0,
                 onClick = { showCreateDialog = true },
                 icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
                 text = { Text(stringResource(Res.string.new_playlist)) },

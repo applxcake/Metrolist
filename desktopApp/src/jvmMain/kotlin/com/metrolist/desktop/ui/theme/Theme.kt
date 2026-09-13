@@ -73,7 +73,7 @@ fun AppTypography(): Typography {
 @Composable
 fun MetrolistTheme(
     seedColor: Color = DefaultThemeColor,
-    pureBlack: Boolean = Settings.shared.pureBlack,
+    pureBlack: Boolean = Settings.shared.isPureBlackTheme(),
     content: @Composable () -> Unit,
 ) {
     val isDark = Settings.shared.getCurrentThemeIsDark()

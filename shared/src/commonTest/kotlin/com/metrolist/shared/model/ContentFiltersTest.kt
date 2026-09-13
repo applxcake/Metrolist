@@ -114,8 +114,22 @@ class ContentFiltersTest {
     }
 
     @Test
-    fun podcastFilterOnlyRemovesPodcastItemsAndMarkedSongs() {
-        val items: List<YTItem> = listOf(cleanSong, artistVideo, musicVideo, podcastSong, podcastEpisode, podcast, episode, explicitAlbum)
+    fun podcastFilterRemovesEpisodesShowsAndPodcastBrowseCategories() {
+        val podcastBrowse = BrowseItem("FEmusic_podcasts_category", "Localized category")
+        val podcastPlaylist = PlaylistItem("MPSP123", "Localized show", null)
+        val items: List<YTItem> =
+            listOf(
+                cleanSong,
+                artistVideo,
+                musicVideo,
+                podcastSong,
+                podcastEpisode,
+                podcast,
+                episode,
+                podcastBrowse,
+                podcastPlaylist,
+                explicitAlbum,
+            )
 
         assertEquals(listOf(cleanSong, artistVideo, musicVideo, explicitAlbum), items.filterPodcasts(hidePodcasts = true))
         assertEquals(items, items.filterPodcasts(hidePodcasts = false))
@@ -124,8 +138,9 @@ class ContentFiltersTest {
     @Test
     fun podcastChipFilterUsesBrowseIdentityInsteadOfLocalizedTitle() {
         val podcastChip = Chip("Localized podcast title", browseId = "FEmusic_podcasts")
+        val episodeChip = Chip("Localized episode title", browseId = "FEmusic_episodes_latest")
         val moodChip = Chip("Localized mood title", browseId = "FEmusic_home", params = "mood")
-        val chips = listOf(podcastChip, moodChip)
+        val chips = listOf(podcastChip, episodeChip, moodChip)
 
         assertEquals(listOf(moodChip), chips.filterPodcastChips(hidePodcasts = true))
         assertEquals(chips, chips.filterPodcastChips(hidePodcasts = false))

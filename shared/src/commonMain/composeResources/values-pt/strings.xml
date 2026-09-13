@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Início</string>
+    <string name="offline_mode">Modo offline</string>
     <string name="songs">Músicas</string>
     <string name="artists">Artistas</string>
     <string name="albums">Álbuns</string>
+    <string name="similar_artists">Artistas parecidos</string>
     <string name="playlists">Listas de reprodução</string>
     <plurals name="n_selected">
         <item quantity="one">%1$d selecionada</item>
@@ -12,16 +17,26 @@
     </plurals>
     <string name="history">Histórico</string>
     <string name="mood_and_genres">Tom e Géneros</string>
+    <string name="home_footer_greeting">olá da equipa do metrolist :3</string>
     <string name="account">Conta</string>
     <string name="quick_picks">Escolhas rápidas</string>
     <string name="forgotten_favorites">Favoritas esquecidas</string>
     <string name="keep_listening">Continuar a ouvir</string>
+    <string name="jump_back_in">Retomar</string>
+    <string name="made_for_you">Feito para ti</string>
+    <string name="your_youtube_library">A tua biblioteca do YouTube Music</string>
     <string name="similar_to">Semelhantes</string>
+    <string name="new_releases">Novos lançamentos</string>
+    <string name="podcasts_for_you">Podcasts para ti</string>
+    <string name="recap">Resumo</string>
+    <string name="home_unavailable">Início indisponível</string>
     <string name="today">Hoje</string>
     <string name="yesterday">Ontem</string>
     <string name="this_week">Esta semana</string>
     <string name="last_week">Semana passada</string>
+    <string name="most_viewed_videos">Vídeos musicais mais vistos</string>
     <string name="search">Pesquisar</string>
+    <string name="search_library">Procura a tua biblioteca</string>
     <string name="filter_library">Biblioteca</string>
     <string name="filter_downloaded">Transferidas</string>
     <string name="filter_all">Tudo</string>
@@ -32,19 +47,32 @@
     <string name="liked_songs">Músicas de que gosto</string>
     <string name="downloaded_songs">Músicas transferidas</string>
     <string name="retry">Tentar novamente</string>
+    <string name="try_again">Tenta novamente</string>
     <string name="shuffle">Misturar</string>
     <string name="reset">Repor</string>
+    <string name="mix">Mistura</string>
     <string name="details">Detalhes</string>
     <string name="edit">Editar</string>
     <string name="start_radio">Iniciar rádio</string>
     <string name="play">Reproduzir</string>
+    <string name="pause">Pausa</string>
     <string name="play_next">Seguinte</string>
     <string name="add_to_queue">Adicionar à fila</string>
     <string name="remove_from_library">Remover da biblioteca</string>
     <string name="action_download">Transferir</string>
+    <string name="download_notification_title">A transferir faixas</string>
+    <string name="download_notification_paused">Transferencias pausadas</string>
+    <string name="downloads_completed">Transferencias completas</string>
+    <string name="downloads_finished">Transferencias concluídas</string>
+    <string name="completed_downloads">Transferencias completadas</string>
+    <string name="download_completion_summary">%1$d transferido, %2$d falhou</string>
+    <string name="download_pause_all">Pausar todos</string>
+    <string name="download_resume_all">Retomar todos</string>
+    <string name="download_cancel_all">Cancelar todos</string>
     <string name="remove_download">Remover transferidas</string>
     <string name="add_to_playlist">Adicionar à lista de reprodução</string>
     <string name="view_artist">Ver artista</string>
+    <string name="view_song_info">Ver informações da faixa</string>
     <string name="view_album">Ver álbum</string>
     <string name="refetch">Obter</string>
     <string name="share">Partilhar</string>
@@ -60,18 +88,21 @@
     <string name="bitrate">Taxa de dados</string>
     <string name="sample_rate">Frequência</string>
     <string name="loudness">Sonoridade</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">Volume</string>
     <string name="file_size">Tamanho do ficheiro</string>
     <string name="unknown">Desconhecido</string>
     <string name="copied">Copiado para a área de transferência</string>
     <string name="edit_lyrics">Editar letras</string>
     <string name="search_lyrics">Pesquisar letras</string>
+    <string name="select_songs">Selecionar músicas</string>
     <string name="edit_song">Editar música</string>
     <string name="song_title">Título</string>
     <string name="song_artists">Artistas da música</string>
     <string name="save">Guardar</string>
     <string name="edit_playlist">Editar lista de reprodução</string>
     <string name="create_playlist">Criar lista de reprodução</string>
+    <string name="could_not_create_playlist">Não foi possivel criar a lista de reprodução: %1$s</string>
     <string name="error_playlist_name_empty">O nome da lista de reprodução não pode estar vazio.</string>
     <string name="duplicates">Duplicadas</string>
     <string name="add_anyway">Adicionar na mesma</string>
@@ -103,17 +134,32 @@
     <string name="undo">Anular</string>
     <string name="lyrics_not_found">Letra não encontrada</string>
     <string name="sleep_timer">Temporizador</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_end_current_song">Fim da música atual</string>
+    <string name="sleep_timer_remaining">Restante: %1$s</string>
+    <string name="sleep_timer_start">Começar</string>
+    <string name="sleep_timer_cancel">Cancelar temporizador</string>
     <string name="error_unknown">Erro desconhecido</string>
     <string name="action_like">Gostar</string>
     <string name="repeat_mode_off">Modo de repetição ativo</string>
     <string name="repeat_mode_one">Repetir música atual</string>
     <string name="repeat_mode_all">Repetir fila</string>
+    <string name="up_next">A seguir</string>
+    <string name="queue_loading">A carregar fila…</string>
+    <string name="calculating">A calcular…</string>
+    <string name="suggested_tracks">Segeridas</string>
+    <string name="playback_notification_channel_name">Reprodução</string>
     <string name="settings">Definições</string>
     <string name="pure_black">Preto puro</string>
+    <string name="lyrics_provided_by">Letras fornecidas por %1$s</string>
+    <string name="lyrics_written_by">Escrito por: %1$s</string>
+    <string name="lyrics_auto_scroll_btn">Deslizamento automático</string>
     <string name="squiggly">Difuso</string>
     <string name="action_logout">Terminar sessão</string>
     <string name="action_login">Iniciar sessão</string>
+    <string name="action_not_now">Agora não</string>
     <string name="login">Iniciar sessão</string>
+    <string name="youtube_session_expired_message">Inicia sessão novamente para restaurar funcionalidades da conta do YouTube. Tu podes continuar a usar conteúdo transferido e em cache offline</string>
     <string name="audio_quality">Qualidade do áudio</string>
     <string name="audio_quality_auto">Automática</string>
     <string name="audio_quality_high">Alta</string>
@@ -122,26 +168,70 @@
     <string name="persistent_queue">Fila persistente</string>
     <string name="persistent_queue_desc">Restaurar a sua última fila quando a aplicação inicia</string>
     <string name="auto_load_more">Carregar mais músicas automaticamente</string>
+    <string name="auto_load_more_desc">Adicionar atomáticamente músicas parecidas à rádio e à fila da mix perto do fim</string>
     <string name="skip_silence">Ignorar silêncio</string>
     <string name="audio_normalization">Normalização de som</string>
     <string name="auto_skip_next_on_error">Avançar automaticamente para a música seguinte se ocorrer algum erro</string>
     <string name="auto_skip_next_on_error_desc">Garante um experiência contínua de reprodução</string>
     <string name="stop_music_on_task_clear">Parar ao limpar a tarefa</string>
     <string name="storage">Armazenamento</string>
+    <string name="music_video_quality" tools:ignore="MissingTranslation">Qualidade dos vídeos músicas</string>
+    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolução padrão usada nos vídeos musicais</string>
+    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Inteligente</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automático (Recomendado)</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolução do vídeo</string>
+    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Mudar a resolução para este vídeo musical</string>
+    <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Agora a reproduzir</string>
+    <string name="music_video_cache" tools:ignore="MissingTranslation">Cache de vídeos musicais</string>
+    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Limpar cache de vídeos músicais</string>
     <string name="image_cache">Cache de imagens</string>
     <string name="song_cache">Cache de músicas</string>
     <string name="unlimited">Ilimitado</string>
     <string name="clear_all_downloads">Limpar todas as transferências</string>
+    <string name="clear_all_downloads_dialog">Tens a certeza que queres remover todos os ficheiros de áudio transferidos?</string>
     <string name="max_image_cache_size">Tamanho máximo para cache de imagens</string>
     <string name="clear_image_cache">Limpar cache de imagens</string>
     <string name="max_song_cache_size">Tamanho máximo para cache de músicas</string>
     <string name="clear_song_cache">Limpar cache de músicas</string>
+    <string name="song_cache_location_internal">Armazenamento interno da app</string>
+    <string name="song_cache_location_shared_media">Pasta de multimédia partilhada</string>
+    <string name="song_cache_location_custom">Pasta personalizada</string>
+    <string name="song_cache_location_custom_desc">Pasta personalizada selecionada através do Storage Access Framework</string>
+    <string name="song_cache_directory">Diretório do cache de músicas</string>
     <string name="size_used">%1$s utilizado</string>
+    <string name="storage_in_total">%1$s em total</string>
+    <string name="downloads">Transferencias</string>
+    <string name="youtube_playlists">Listas de reprodução do YouTube</string>
+    <string name="podcasts">Podcasts</string>
+    <string name="download_location">Localização da transferencia</string>
+    <string name="animated_cover_cache">Cache de Capas Animadas</string>
+    <string name="max_animated_cover_cache_size">Tamanho máximo de cache de capas animadas</string>
+    <string name="clear_animated_cover_cache">Limpar cache de capas animadas</string>
+    <string name="animated_cover_resolution">Qualidade da capa animada</string>
+    <string name="animated_cover_resolution_low">Baixo (360p)</string>
+    <string name="animated_cover_resolution_medium">Médio (720p)</string>
+    <string name="animated_cover_resolution_high">Alto (1080p)</string>
+    <string name="animated_cover_resolution_original">Original</string>
+    <string name="enable_animated_covers">Ativar capas animadas</string>
+    <string name="enable_animated_covers_desc">Mostrar capas de álbuns animadas do Apple Music quando disponível. Usa mais armazenamento e dados-móveis.</string>
     <string name="pause_listen_history">Pausar histórico de reprodução</string>
     <string name="search_history">Histórico de pesquisas</string>
     <string name="pause_search_history">Pausar histórico de pesquisa</string>
     <string name="clear_search_history">Limpar histórico de pesquisa</string>
+    <string name="settings_clear_search_history_description">Remover as pesquisas guardadas deste dispositivo e do YouTube.</string>
+    <string name="settings_clear_search_history_confirm_message">Isto vai remover todas as pesquisas guardadas. Esta ação não é reversível.</string>
+    <string name="block_screenshots">Bloquear capturas de ecrã</string>
+    <string name="block_screenshots_desc">Bloqueia capturas de ecrã e a gravação do ecrã. Conteúdos da app também estão ocultados do ecrã dos recentes e outros sítios não seguros.</string>
+    <string name="hidden_playlists">Itens da biblioteca ocultados</string>
+    <string name="hidden_playlists_count">Ocultados: %1$d</string>
+    <string name="hidden_playlists_empty">Sem itens da biblioteca ocultados</string>
+    <string name="hidden_playlists_empty_desc">Itens que ocultas da Biblioteca irão aparecer aqui.</string>
+    <string name="hide_from_library">Ocultar da biblioteca</string>
     <string name="hide_explicit">Ocultar conteúdo explícito</string>
+    <string name="hide_explicit_desc">Ocultar músicas explicitas da navegação, pesquisa e reprodução.</string>
+    <string name="explicit_only">Mostrar apenas músicas explicitas</string>
+    <string name="explicit_only_desc">Ocultar músicas que não estão marcadas como explicitas.</string>
     <string name="action_backup">Efetuar Cópia</string>
     <string name="action_restore">Restaurar</string>
     <string name="backup_create_success">Cópia de segurança criada com sucesso</string>
@@ -151,6 +241,7 @@
     <string name="preview">Prever</string>
     <string name="about">Sobre</string>
     <string name="app_version">Versão da Aplicação</string>
+    <string name="credits_lead_developer">Desenvolvedor Líder</string>
     <string name="settings_content_title">Conteúdo</string>
     <string name="appearance_title">Aparência</string>
     <string name="appearance_theme">Tema</string>
@@ -181,90 +272,6 @@
     <string name="remove_from_playlist">Remover da lista de reprodução</string>
     <string name="radio">Rádio</string>
     <string name="imported_playlist">Lista de reprodução importada</string>
-    <string name="offline_mode">Modo offline</string>
-    <string name="similar_artists">Artistas parecidos</string>
-    <string name="home_footer_greeting">olá da equipa do metrolist :3</string>
-    <string name="jump_back_in">Retomar</string>
-    <string name="made_for_you">Feito para ti</string>
-    <string name="your_youtube_library">A tua biblioteca do YouTube Music</string>
-    <string name="new_releases">Novos lançamentos</string>
-    <string name="podcasts_for_you">Podcasts para ti</string>
-    <string name="recap">Resumo</string>
-    <string name="home_unavailable">Início indisponível</string>
-    <string name="most_viewed_videos">Vídeos musicais mais vistos</string>
-    <string name="search_library">Procura a tua biblioteca</string>
-    <string name="try_again">Tenta novamente</string>
-    <string name="mix">Mistura</string>
-    <string name="pause">Pausa</string>
-    <string name="download_notification_title">A transferir faixas</string>
-    <string name="download_notification_paused">Transferencias pausadas</string>
-    <string name="downloads_completed">Transferencias completas</string>
-    <string name="downloads_finished">Transferencias concluídas</string>
-    <string name="completed_downloads">Transferencias completadas</string>
-    <string name="download_completion_summary">%1$d transferido, %2$d falhou</string>
-    <string name="download_pause_all">Pausar todos</string>
-    <string name="download_resume_all">Retomar todos</string>
-    <string name="download_cancel_all">Cancelar todos</string>
-    <string name="view_song_info">Ver informações da faixa</string>
-    <string name="loudness_value">%1$s dB</string>
-    <string name="select_songs">Selecionar músicas</string>
-    <string name="could_not_create_playlist">Não foi possivel criar a lista de reprodução: %1$s</string>
-    <string name="sleep_timer_minutes">%1$d min</string>
-    <string name="sleep_timer_end_current_song">Fim da música atual</string>
-    <string name="sleep_timer_remaining">Restante: %1$s</string>
-    <string name="sleep_timer_start">Começar</string>
-    <string name="sleep_timer_cancel">Cancelar temporizador</string>
-    <string name="up_next">A seguir</string>
-    <string name="queue_loading">A carregar fila…</string>
-    <string name="calculating">A calcular…</string>
-    <string name="suggested_tracks">Segeridas</string>
-    <string name="playback_notification_channel_name">Reprodução</string>
-    <string name="lyrics_provided_by">Letras fornecidas por %1$s</string>
-    <string name="lyrics_written_by">Escrito por: %1$s</string>
-    <string name="lyrics_auto_scroll_btn">Deslizamento automático</string>
-    <string name="action_not_now">Agora não</string>
-    <string name="youtube_session_expired_message">Inicia sessão novamente para restaurar funcionalidades da conta do YouTube. Tu podes continuar a usar conteúdo transferido e em cache offline</string>
-    <string name="auto_load_more_desc">Adicionar atomáticamente músicas parecidas à rádio e à fila da mix perto do fim</string>
-    <string name="music_video_quality" tools:ignore="MissingTranslation">Qualidade dos vídeos músicas</string>
-    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolução padrão usada nos vídeos musicais</string>
-    <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Inteligente</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automático (Recomendado)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
-    <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolução do vídeo</string>
-    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Mudar a resolução para este vídeo musical</string>
-    <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Agora a reproduzir</string>
-    <string name="music_video_cache" tools:ignore="MissingTranslation">Cache de vídeos musicais</string>
-    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Limpar cache de vídeos músicais</string>
-    <string name="clear_all_downloads_dialog">Tens a certeza que queres remover todos os ficheiros de áudio transferidos?</string>
-    <string name="song_cache_location_internal">Armazenamento interno da app</string>
-    <string name="song_cache_location_shared_media">Pasta de multimédia partilhada</string>
-    <string name="song_cache_directory">Diretório do cache de músicas</string>
-    <string name="storage_in_total">%1$s em total</string>
-    <string name="downloads">Transferencias</string>
-    <string name="youtube_playlists">Listas de reprodução do YouTube</string>
-    <string name="podcasts">Podcasts</string>
-    <string name="download_location">Localização da transferencia</string>
-    <string name="animated_cover_cache">Cache de Capas Animadas</string>
-    <string name="max_animated_cover_cache_size">Tamanho máximo de cache de capas animadas</string>
-    <string name="clear_animated_cover_cache">Limpar cache de capas animadas</string>
-    <string name="animated_cover_resolution">Qualidade da capa animada</string>
-    <string name="animated_cover_resolution_low">Baixo (360p)</string>
-    <string name="animated_cover_resolution_medium">Médio (720p)</string>
-    <string name="animated_cover_resolution_high">Alto (1080p)</string>
-    <string name="animated_cover_resolution_original">Original</string>
-    <string name="enable_animated_covers">Ativar capas animadas</string>
-    <string name="enable_animated_covers_desc">Mostrar capas de álbuns animadas do Apple Music quando disponível. Usa mais armazenamento e dados-móveis.</string>
-    <string name="settings_clear_search_history_description">Remover as pesquisas guardadas deste dispositivo e do YouTube.</string>
-    <string name="settings_clear_search_history_confirm_message">Isto vai remover todas as pesquisas guardadas. Esta ação não é reversível.</string>
-    <string name="block_screenshots">Bloquear capturas de ecrã</string>
-    <string name="block_screenshots_desc">Bloqueia capturas de ecrã e a gravação do ecrã. Conteúdos da app também estão ocultados do ecrã dos recentes e outros sítios não seguros.</string>
-    <string name="hidden_playlists">Itens da biblioteca ocultados</string>
-    <string name="hidden_playlists_count">Ocultados: %1$d</string>
-    <string name="hidden_playlists_empty">Sem itens da biblioteca ocultados</string>
-    <string name="hidden_playlists_empty_desc">Itens que ocultas da Biblioteca irão aparecer aqui.</string>
-    <string name="hide_from_library">Ocultar da biblioteca</string>
-    <string name="hide_explicit_desc">Ocultar músicas explicitas da navegação, pesquisa e reprodução.</string>
-    <string name="explicit_only">Mostrar apenas músicas explicitas</string>
-    <string name="explicit_only_desc">Ocultar músicas que não estão marcadas como explicitas.</string>
-    <string name="credits_lead_developer">Desenvolvedor Líder</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
 </resources>

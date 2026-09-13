@@ -17,19 +17,13 @@ suspend fun editSongMetadata(
     database.withDatabaseTransaction {
         val dao = database.dao()
         val existing = dao.getSongById(song.id)
-        dao.upsert((existing?.song ?: song.toEntity()).copy(title = title))
+        dao.upsert(
+            (existing?.song ?: song.toEntity()).copy(
+                customTitle = title,
+                customArtist = artistName,
+            ),
+        )
         ensureSongArtists(database, song, existing == null)
-
-        val firstMap = dao.songArtistMap(song.id).minByOrNull { it.position }
-        firstMap?.let { dao.delete(it) }
-        val localArtist =
-            ArtistEntity(
-                id = ArtistEntity.generateArtistId(),
-                name = artistName,
-                isLocal = true,
-            )
-        dao.upsert(localArtist)
-        dao.upsert(SongArtistMap(song.id, localArtist.id, firstMap?.position ?: 0))
     }
 }
 
@@ -37,52 +31,60 @@ suspend fun refetchSongMetadata(
     database: MusicDatabase,
     musicVideoResolver: MusicVideoResolver,
     song: SongItem,
+    metadataLoader: suspend (String) -> SongItem? = GlobalYouTubeRepository.instance::getSongMetadata,
 ): SongItem? {
-    val refreshed = GlobalYouTubeRepository.instance.getSongMetadata(song.id) ?: return null
+    val refreshed = metadataLoader(song.id) ?: return null
     musicVideoResolver.evictMapping(song)
-    database.withDatabaseTransaction {
-        val dao = database.dao()
-        val existing = dao.getSongById(song.id)
-        val base = existing?.song ?: song.toEntity()
-        dao.upsert(
-            base.copy(
-                title = refreshed.title,
-                duration = refreshed.duration?.toInt() ?: base.duration,
-                thumbnailUrl = refreshed.thumbnail ?: base.thumbnailUrl,
-                albumId = refreshed.album?.id ?: base.albumId,
-                albumName = refreshed.album?.name ?: base.albumName,
-                explicit = refreshed.isExplicit,
-                libraryAddToken = refreshed.libraryAddToken ?: base.libraryAddToken,
-                libraryRemoveToken = refreshed.libraryRemoveToken ?: base.libraryRemoveToken,
-                isVideo = isVideoType(refreshed.musicVideoType),
-            ),
-        )
+    val base =
+        database.withDatabaseTransaction {
+            val dao = database.dao()
+            val current = dao.getSongById(song.id)?.song ?: song.toEntity()
+            dao.upsert(
+                current.copy(
+                    title = refreshed.title,
+                    duration = refreshed.duration?.toInt() ?: current.duration,
+                    thumbnailUrl = refreshed.thumbnail ?: current.thumbnailUrl,
+                    albumId = refreshed.album?.id ?: current.albumId,
+                    albumName = refreshed.album?.name ?: current.albumName,
+                    explicit = refreshed.isExplicit,
+                    libraryAddToken = refreshed.libraryAddToken ?: current.libraryAddToken,
+                    libraryRemoveToken = refreshed.libraryRemoveToken ?: current.libraryRemoveToken,
+                    isVideo = isVideoType(refreshed.musicVideoType),
+                ),
+            )
 
-        if (refreshed.artists.isNotEmpty()) {
-            dao.songArtistMap(song.id).forEach { dao.delete(it) }
-            refreshed.artists.forEachIndexed { index, artist ->
-                val artistId = artist.id ?: ArtistEntity.generateArtistId()
-                val storedArtist = dao.getArtistById(artistId)
-                dao.upsert(
-                    storedArtist?.copy(
-                        name = artist.name,
-                        thumbnailUrl = artist.thumbnail ?: storedArtist.thumbnailUrl,
-                    ) ?: ArtistEntity(
-                        id = artistId,
-                        name = artist.name,
-                        thumbnailUrl = artist.thumbnail,
-                        isLocal = artist.id == null,
-                    ),
-                )
-                dao.upsert(SongArtistMap(song.id, artistId, index))
+            if (refreshed.artists.isNotEmpty()) {
+                dao.songArtistMap(song.id).forEach { dao.delete(it) }
+                refreshed.artists.forEachIndexed { index, artist ->
+                    val artistId = artist.id ?: ArtistEntity.generateArtistId()
+                    val storedArtist = dao.getArtistById(artistId)
+                    dao.upsert(
+                        storedArtist?.copy(
+                            name = artist.name,
+                            thumbnailUrl = artist.thumbnail ?: storedArtist.thumbnailUrl,
+                        ) ?: ArtistEntity(
+                            id = artistId,
+                            name = artist.name,
+                            thumbnailUrl = artist.thumbnail,
+                            isLocal = artist.id == null,
+                        ),
+                    )
+                    dao.upsert(SongArtistMap(song.id, artistId, index))
+                }
             }
+            current
         }
-    }
     return refreshed.copy(
         id = song.id,
-        title = refreshed.title.ifBlank { song.title },
+        title = base.customTitle ?: refreshed.title.ifBlank { song.title },
+        customTitle = base.customTitle,
+        customArtist = base.customArtist,
         thumbnail = refreshed.thumbnail ?: song.thumbnail,
-        artists = refreshed.artists.ifEmpty { song.artists },
+        artists =
+            base.customArtist?.takeIf(String::isNotBlank)?.let { name ->
+                val artist = refreshed.artists.firstOrNull() ?: song.artists.firstOrNull()
+                listOf(artist?.copy(name = name) ?: ArtistTiny(null, name))
+            } ?: refreshed.artists.ifEmpty { song.artists },
         album = refreshed.album ?: song.album,
         duration = refreshed.duration?.takeIf { it > 0 } ?: song.duration,
         endpointParams = refreshed.endpointParams ?: song.endpointParams,
@@ -121,6 +123,8 @@ private fun SongItem.toEntity() =
     SongEntity(
         id = id,
         title = title,
+        customTitle = customTitle,
+        customArtist = customArtist,
         duration = duration?.toInt() ?: -1,
         thumbnailUrl = thumbnail,
         albumId = album?.id,

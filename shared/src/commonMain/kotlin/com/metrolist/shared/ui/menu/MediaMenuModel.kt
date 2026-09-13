@@ -22,6 +22,7 @@ import com.metrolist.shared.generated.resources.export_playlist
 import com.metrolist.shared.generated.resources.hide_from_library
 import com.metrolist.shared.generated.resources.move_down
 import com.metrolist.shared.generated.resources.move_up
+import com.metrolist.shared.generated.resources.percent_symbol
 import com.metrolist.shared.generated.resources.pin_to_speed_dial
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.play_next
@@ -692,7 +693,12 @@ private fun downloadAction(
 ): PlayerMenuAction? {
     val downloadActionLabel = stringResource(Res.string.action_download)
     val downloadDescLabel = stringResource(Res.string.download_desc)
-    val downloadingPercentLabel = stringResource(Res.string.downloading_percent, progress.coerceIn(0, 100))
+    val downloadingPercentLabel =
+        stringResource(
+            Res.string.downloading_percent,
+            progress.coerceIn(0, 100),
+            stringResource(Res.string.percent_symbol),
+        )
     val removeDownloadLabel = stringResource(Res.string.remove_download)
     val deleteEpisodesLabel = stringResource(Res.string.delete_downloaded_episodes)
     val deleteAudioLabel = stringResource(Res.string.delete_downloaded_audio)

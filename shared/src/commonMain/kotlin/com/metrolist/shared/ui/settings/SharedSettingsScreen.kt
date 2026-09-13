@@ -55,10 +55,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -66,10 +63,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -96,6 +93,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -114,7 +112,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.lyrics.LyricsProviderRegistry
 import com.metrolist.shared.generated.resources.*
@@ -137,6 +134,9 @@ import com.metrolist.shared.settings.normalizeDefaultOpenTab
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.SwipeBackLayout
+import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
+import com.metrolist.shared.ui.components.sliders.SquigglySlider
+import com.metrolist.shared.ui.components.sliders.WavySlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.utils.formatPlaybackSpeed
@@ -212,6 +212,7 @@ data class SettingsHostAction(
 data class SharedSettingsHost(
     val platform: SettingsPlatform,
     val onClose: () -> Unit,
+    val onOpenArtist: (String) -> Unit = {},
     val title: String? = null,
     val bottomContentPadding: Dp = 0.dp,
     val storageSummary: String? = null,
@@ -239,6 +240,7 @@ data class SharedSettingsHost(
     val fontPrimaryActions: List<SettingsHostAction> = emptyList(),
     val fontDownloadActions: List<SettingsHostAction> = emptyList(),
     val privacyDiagnosticActions: List<SettingsHostAction> = emptyList(),
+    val blockAiSlopSourceAction: SettingsHostAction? = null,
     val onClearSearchHistory: (() -> Unit)? = null,
     val customPageIcons: Map<SettingsPageId, @Composable (Color) -> Unit> = emptyMap(),
     val showIconContainers: Boolean = true,
@@ -259,6 +261,7 @@ enum class SettingsControl {
 data class SettingsChoice(
     val id: String,
     val label: String,
+    val preview: (@Composable () -> Unit)? = null,
 )
 
 data class SettingsHomeSection(
@@ -291,6 +294,7 @@ data class SettingsItemRegistration(
     val destination: SettingsPageId? = null,
     val onClick: (() -> Unit)? = null,
     val onCheckedChange: ((Boolean) -> Unit)? = null,
+    val secondaryAction: SettingsHostAction? = null,
     val onChoiceSelected: ((String) -> Unit)? = null,
     val onSliderChanged: ((Float) -> Unit)? = null,
     val onTextChanged: ((String) -> Unit)? = null,
@@ -370,6 +374,7 @@ class SettingsGroupRegistryBuilder internal constructor(
         description: String? = null,
         checked: Boolean,
         enabled: Boolean = true,
+        secondaryAction: SettingsHostAction? = null,
         onCheckedChange: (Boolean) -> Unit,
     ) {
         items +=
@@ -380,6 +385,7 @@ class SettingsGroupRegistryBuilder internal constructor(
                 control = SettingsControl.SWITCH,
                 enabled = enabled,
                 checked = checked,
+                secondaryAction = secondaryAction,
                 onCheckedChange = onCheckedChange,
             )
     }
@@ -815,12 +821,28 @@ fun rememberMetrolistSettingsRegistry(
 
     val themeChoices =
         listOf(
-            SettingsChoice(ThemeMode.AUTO.name, stringResource(Res.string.audio_quality_auto)),
-            SettingsChoice(ThemeMode.LIGHT.name, stringResource(Res.string.theme_mode_light)),
-            SettingsChoice(ThemeMode.DARK.name, stringResource(Res.string.theme_mode_dark)),
-            SettingsChoice(ThemeMode.PURE_BLACK.name, stringResource(Res.string.pure_black)),
+            SettingsChoice(
+                ThemeMode.AUTO.name,
+                stringResource(Res.string.audio_quality_auto),
+                preview = { ThemeModePreview(ThemeMode.AUTO) },
+            ),
+            SettingsChoice(
+                ThemeMode.LIGHT.name,
+                stringResource(Res.string.theme_mode_light),
+                preview = { ThemeModePreview(ThemeMode.LIGHT) },
+            ),
+            SettingsChoice(
+                ThemeMode.DARK.name,
+                stringResource(Res.string.theme_mode_dark),
+                preview = { ThemeModePreview(ThemeMode.DARK) },
+            ),
+            SettingsChoice(
+                ThemeMode.PURE_BLACK.name,
+                stringResource(Res.string.pure_black),
+                preview = { ThemeModePreview(ThemeMode.PURE_BLACK) },
+            ),
         )
-    val selectedThemeMode = if (settings.pureBlack) ThemeMode.PURE_BLACK else settings.themeMode
+    val selectedThemeMode = settings.themeMode
     val paletteChoices =
         listOf(
             SettingsChoice(ThemePaletteStyle.TONAL_SPOT.name, stringResource(Res.string.theme_palette_tonal_spot)),
@@ -849,7 +871,19 @@ fun rememberMetrolistSettingsRegistry(
             ) { id ->
                 val mode = ThemeMode.valueOf(id)
                 settings.themeMode = mode
-                settings.pureBlack = mode == ThemeMode.PURE_BLACK
+                when (mode) {
+                    ThemeMode.LIGHT, ThemeMode.DARK -> settings.pureBlack = false
+                    ThemeMode.PURE_BLACK -> settings.pureBlack = true
+                    ThemeMode.AUTO -> Unit
+                }
+            }
+            switch(
+                id = "pureBlackInDarkMode",
+                title = stringResource(Res.string.pure_black),
+                checked = settings.pureBlack,
+                enabled = settings.themeMode == ThemeMode.AUTO || settings.themeMode == ThemeMode.DARK,
+            ) {
+                settings.pureBlack = it
             }
             val appIconChoices = host.hostChoices[SettingsHostChoice.APP_ICON].orEmpty()
             if (appIconChoices.isNotEmpty()) {
@@ -1089,13 +1123,7 @@ fun rememberMetrolistSettingsRegistry(
                     SliderStyle.LINEAR_WAVY -> SliderStyle.WAVY
                     else -> settings.sliderStyle
                 }
-            val sliderChoices =
-                listOf(
-                    SettingsChoice(SliderStyle.DEFAULT.name, stringResource(Res.string.settings_default)),
-                    SettingsChoice(SliderStyle.WAVY.name, stringResource(Res.string.wavy)),
-                    SettingsChoice(SliderStyle.SLIM.name, stringResource(Res.string.slim)),
-                    SettingsChoice(SliderStyle.SQUIGGLY.name, stringResource(Res.string.squiggly)),
-                )
+            val sliderChoices = sliderStyleChoices()
             val backgroundChoices =
                 listOf(
                     SettingsChoice(PlayerBackgroundStyle.BLURRED_ARTWORK.name, stringResource(Res.string.blurred_artwork)),
@@ -1267,13 +1295,7 @@ fun rememberMetrolistSettingsRegistry(
                 SliderStyle.LINEAR_WAVY -> SliderStyle.WAVY
                 else -> settings.sliderStyle
             }
-        val sliderChoices =
-            listOf(
-                SettingsChoice(SliderStyle.DEFAULT.name, stringResource(Res.string.settings_default)),
-                SettingsChoice(SliderStyle.WAVY.name, stringResource(Res.string.wavy)),
-                SettingsChoice(SliderStyle.SLIM.name, stringResource(Res.string.slim)),
-                SettingsChoice(SliderStyle.SQUIGGLY.name, stringResource(Res.string.squiggly)),
-            )
+        val sliderChoices = sliderStyleChoices()
         builder.page(
             id = SettingsPageId.PLAYER_STYLE,
             title = stringResource(Res.string.appearance_player_style),
@@ -1731,6 +1753,7 @@ fun rememberMetrolistSettingsRegistry(
                 title = stringResource(Res.string.block_ai_slop_artists),
                 description = stringResource(Res.string.block_ai_slop_artists_desc),
                 checked = settings.blockAiSlopArtists,
+                secondaryAction = host.blockAiSlopSourceAction,
             ) {
                 settings.blockAiSlopArtists = it
                 BlockedContent.contentFiltersChanged()
@@ -2448,11 +2471,21 @@ fun rememberMetrolistSettingsRegistry(
                     )
                 } else {
                     blockedArtists.forEach { artist ->
-                        action(
-                            id = "blockedArtist:${artist.id}",
-                            title = artist.name,
-                            description = artist.id,
-                        ) { BlockedContent.unblockArtist(artist.id) }
+                        custom(id = "blockedArtist:${artist.id}", title = artist.name) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = artist.name,
+                                    modifier = Modifier.weight(1f).clickable { host.onOpenArtist(artist.id) },
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                IconButton(onClick = { BlockedContent.unblockArtist(artist.id) }) {
+                                    Icon(MetrolistIcons.Filled.Remove, stringResource(Res.string.unblock))
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -2558,6 +2591,7 @@ private fun CompactSettingsHome(
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             LargeTopAppBar(
@@ -2617,6 +2651,7 @@ private fun CompactSettingsDetail(
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             LargeTopAppBar(
@@ -3107,16 +3142,28 @@ private fun SettingsItemRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    item.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color =
-                        if (item.enabled) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                        },
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        item.title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color =
+                            if (item.enabled) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                            },
+                        modifier = Modifier.weight(1f),
+                    )
+                    item.secondaryAction?.let { action ->
+                        TextButton(
+                            onClick = action.onClick,
+                            enabled = action.enabled,
+                            contentPadding = PaddingValues(0.dp),
+                        ) {
+                            Text(action.title)
+                        }
+                    }
+                }
                 item.description?.let {
                     Text(
                         it,
@@ -3182,47 +3229,73 @@ private fun SettingsItemRow(
                 SettingsControl.CUSTOM -> {}
             }
         }
-        if (item.control == SettingsControl.CHOICE) {
-            DropdownMenu(
-                expanded = choiceMenuExpanded,
-                onDismissRequest = { choiceMenuExpanded = false },
-                offset = DpOffset(x = maxWidth - choiceMenuWidth, y = 8.dp),
-                shape = RoundedCornerShape(24.dp),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                tonalElevation = 0.dp,
-                shadowElevation = 8.dp,
-            ) {
-                DropdownMenuGroup(
-                    shapes = MenuDefaults.groupShape(0, 1),
-                    modifier = Modifier.width(choiceMenuWidth),
-                    containerColor = Color.Transparent,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp,
-                ) {
-                    item.choices.forEachIndexed { index, choice ->
-                        val selected = choice.id == item.selectedChoiceId
-                        DropdownMenuItem(
-                            selected = selected,
-                            onClick = {
-                                item.onChoiceSelected?.invoke(choice.id)
-                                onSettingValueChanged()
-                                choiceMenuExpanded = false
-                            },
-                            text = {
-                                Text(choice.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            },
-                            shapes = MenuDefaults.itemShape(index, item.choices.size),
-                            colors = MenuDefaults.selectableItemColors(containerColor = Color.Transparent),
-                            selectedLeadingIcon = {
-                                Icon(
-                                    imageVector = MetrolistIcons.Filled.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(MenuDefaults.LeadingIconSize),
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth(),
+        if (item.control == SettingsControl.CHOICE && choiceMenuExpanded) {
+            SettingsChoiceDialog(
+                item = item,
+                width = choiceMenuWidth,
+                onDismiss = { choiceMenuExpanded = false },
+                onSelected = { choice ->
+                    item.onChoiceSelected?.invoke(choice.id)
+                    onSettingValueChanged()
+                    choiceMenuExpanded = false
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsChoiceDialog(
+    item: SettingsItemRegistration,
+    width: Dp,
+    onDismiss: () -> Unit,
+    onSelected: (SettingsChoice) -> Unit,
+) {
+    SettingsDialogSurface(onDismiss, width = width) {
+        Column(modifier = Modifier.padding(vertical = 24.dp)) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+            Spacer(Modifier.height(16.dp))
+            LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+                itemsIndexed(item.choices, key = { _, choice -> choice.id }) { _, choice ->
+                    val selected = choice.id == item.selectedChoiceId
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = { onSelected(choice) },
+                                ).padding(horizontal = 24.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        choice.preview?.invoke()
+                        Text(
+                            text = choice.label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
                         )
+                        if (selected) {
+                            Icon(
+                                imageVector = MetrolistIcons.Filled.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(Res.string.cancel))
                 }
             }
         }
@@ -3662,6 +3735,165 @@ private fun NavigationPaneItem(
 }
 
 @Composable
+private fun ThemeModePreview(
+    mode: ThemeMode,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(8.dp)
+    val light = Color(0xFFF4F1EC)
+    val dark = Color(0xFF292725)
+    Row(modifier.width(72.dp).height(32.dp).clip(shape)) {
+        when (mode) {
+            ThemeMode.AUTO -> {
+                Box(Modifier.weight(1f).fillMaxHeight().background(light))
+                Box(Modifier.weight(1f).fillMaxHeight().background(dark))
+            }
+
+            ThemeMode.LIGHT -> {
+                Box(Modifier.fillMaxSize().background(light))
+            }
+
+            ThemeMode.DARK -> {
+                Box(Modifier.fillMaxSize().background(dark))
+            }
+
+            ThemeMode.PURE_BLACK -> {
+                Box(Modifier.fillMaxSize().background(Color.Black))
+            }
+        }
+    }
+}
+
+@Composable
+private fun sliderStyleChoices(): List<SettingsChoice> =
+    listOf(
+        SettingsChoice(
+            SliderStyle.DEFAULT.name,
+            stringResource(Res.string.settings_default),
+            preview = { SliderStylePreview(SliderStyle.DEFAULT) },
+        ),
+        SettingsChoice(
+            SliderStyle.WAVY.name,
+            stringResource(Res.string.wavy),
+            preview = { SliderStylePreview(SliderStyle.WAVY) },
+        ),
+        SettingsChoice(
+            SliderStyle.SLIM.name,
+            stringResource(Res.string.slim),
+            preview = { SliderStylePreview(SliderStyle.SLIM) },
+        ),
+        SettingsChoice(
+            SliderStyle.SQUIGGLY.name,
+            stringResource(Res.string.squiggly),
+            preview = { SliderStylePreview(SliderStyle.SQUIGGLY) },
+        ),
+    )
+
+@Composable
+private fun SliderStylePreview(
+    style: SliderStyle,
+    modifier: Modifier = Modifier,
+) {
+    val defaultColors = SliderDefaults.colors()
+    val colors =
+        SliderDefaults.colors(
+            disabledThumbColor = defaultColors.thumbColor,
+            disabledActiveTrackColor = defaultColors.activeTrackColor,
+            disabledActiveTickColor = defaultColors.activeTickColor,
+            disabledInactiveTrackColor = defaultColors.inactiveTrackColor,
+            disabledInactiveTickColor = defaultColors.inactiveTickColor,
+        )
+    val thickness =
+        Settings.shared.sliderTrackThicknessDp
+            .coerceIn(2f, 10f)
+            .dp
+    val previewModifier = modifier.width(72.dp).height(36.dp).padding(horizontal = 4.dp, vertical = 4.dp)
+    when (style) {
+        SliderStyle.WAVY, SliderStyle.LINEAR_WAVY -> {
+            WavySlider(
+                value = 0.6f,
+                onValueChange = {},
+                modifier = previewModifier,
+                colors = colors,
+                isPlaying = false,
+                enabled = false,
+                strokeWidth = thickness,
+            )
+        }
+
+        SliderStyle.SQUIGGLY -> {
+            SquigglySlider(
+                value = 0.6f,
+                onValueChange = {},
+                modifier = previewModifier,
+                colors = colors,
+                isPlaying = false,
+                enabled = false,
+                strokeWidth = thickness,
+            )
+        }
+
+        SliderStyle.LINEAR, SliderStyle.SLIM -> {
+            Slider(
+                value = 0.6f,
+                onValueChange = {},
+                modifier = previewModifier,
+                colors = colors,
+                enabled = false,
+                thumb = {},
+                track = { state ->
+                    PlayerSliderTrack(
+                        sliderState = state,
+                        colors = colors,
+                        trackHeight = thickness,
+                        enabled = false,
+                    )
+                },
+            )
+        }
+
+        SliderStyle.DEFAULT -> {
+            Slider(
+                value = 0.6f,
+                onValueChange = {},
+                modifier = previewModifier,
+                colors = colors,
+                enabled = false,
+                track = { state ->
+                    SliderDefaults.Track(
+                        sliderState = state,
+                        modifier = Modifier.height(thickness),
+                        colors = colors,
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsDialogSurface(
+    onDismiss: () -> Unit,
+    width: Dp? = null,
+    content: @Composable () -> Unit,
+) {
+    BasicAlertDialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier =
+                if (width == null) {
+                    Modifier.widthIn(min = 280.dp, max = 560.dp)
+                } else {
+                    Modifier.width(width)
+                },
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
 private fun SettingsSliderDialog(
     item: SettingsItemRegistration,
     onDismiss: () -> Unit,
@@ -3670,30 +3902,43 @@ private fun SettingsSliderDialog(
     val initial = item.sliderValue ?: return
     val range = item.sliderRange ?: return
     var value by remember(item.id, initial) { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(item.title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(
-                    item.sliderValueFormatter?.invoke(value) ?: value.roundToInt().toString(),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Slider(value = value, onValueChange = { value = it }, valueRange = range, steps = item.sliderSteps)
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    item.onSliderChanged?.invoke(value)
-                    onSettingValueChanged()
-                    onDismiss()
+    SettingsDialogSurface(onDismiss) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(item.title, style = MaterialTheme.typography.headlineSmall)
+            Text(
+                item.sliderValueFormatter?.invoke(value) ?: value.roundToInt().toString(),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Slider(
+                value = value,
+                onValueChange = { value = it },
+                valueRange = range,
+                steps = item.sliderSteps,
+                modifier = Modifier.fillMaxWidth(),
+                track = { state ->
+                    SliderDefaults.Track(
+                        sliderState = state,
+                        drawTick = { _, _ -> },
+                        drawStopIndicator = null,
+                    )
                 },
-            ) { Text(stringResource(Res.string.done)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
-    )
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+                TextButton(
+                    onClick = {
+                        item.onSliderChanged?.invoke(value)
+                        onSettingValueChanged()
+                        onDismiss()
+                    },
+                ) { Text(stringResource(Res.string.done)) }
+            }
+        }
+    }
 }
 
 @Composable
@@ -3704,10 +3949,12 @@ private fun SettingsTextDialog(
 ) {
     var value by remember(item.id, item.textValue) { mutableStateOf(item.textValue.orEmpty()) }
     var secretVisible by remember(item.id) { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(item.title) },
-        text = {
+    SettingsDialogSurface(onDismiss) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(item.title, style = MaterialTheme.typography.headlineSmall)
             OutlinedTextField(
                 value = value,
                 onValueChange = { value = it },
@@ -3739,18 +3986,18 @@ private fun SettingsTextDialog(
                 minLines = if (item.multiline) 4 else 1,
                 maxLines = if (item.multiline) 12 else 1,
             )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    item.onTextChanged?.invoke(value)
-                    onSettingValueChanged()
-                    onDismiss()
-                },
-            ) { Text(stringResource(Res.string.done)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
-    )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+                TextButton(
+                    onClick = {
+                        item.onTextChanged?.invoke(value)
+                        onSettingValueChanged()
+                        onDismiss()
+                    },
+                ) { Text(stringResource(Res.string.done)) }
+            }
+        }
+    }
 }
 
 @Composable
@@ -3759,21 +4006,25 @@ private fun SettingsConfirmationDialog(
     onDismiss: () -> Unit,
     onSettingValueChanged: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(item.title) },
-        text = { item.confirmationMessage?.let { Text(it) } },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    item.onClick?.invoke()
-                    onSettingValueChanged()
-                    onDismiss()
-                },
-            ) { Text(stringResource(Res.string.clear)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
-    )
+    SettingsDialogSurface(onDismiss) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(item.title, style = MaterialTheme.typography.headlineSmall)
+            item.confirmationMessage?.let { Text(it) }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+                TextButton(
+                    onClick = {
+                        item.onClick?.invoke()
+                        onSettingValueChanged()
+                        onDismiss()
+                    },
+                ) { Text(stringResource(Res.string.clear)) }
+            }
+        }
+    }
 }
 
 @Composable

@@ -269,18 +269,6 @@ fun PlayerScreen(
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var showCastDialog by remember { mutableStateOf(false) }
     val sleepTimerState = state.sleepTimerState
-    val sleepTimerProgress =
-        if (sleepTimerState.isActive) {
-            val totalMs = sleepTimerState.totalDurationMs
-            val remainingMs = sleepTimerState.remainingMs
-            if (totalMs != null && remainingMs != null && totalMs > 0L) {
-                (1f - (remainingMs.toFloat() / totalMs.toFloat())).coerceIn(0f, 1f)
-            } else {
-                null
-            }
-        } else {
-            null
-        }
     val sleepTimerContentDescription =
         if (sleepTimerState.isActive) {
             if (sleepTimerState.stopAfterCurrentSong) {
@@ -659,7 +647,6 @@ fun PlayerScreen(
                             onShowPlayerMenu = { showPlayerMenu = true },
                             onShowSleepTimer = { showSleepTimerDialog = true },
                             sleepTimerState = sleepTimerState,
-                            sleepTimerProgress = sleepTimerProgress,
                             sleepTimerContentDescription = sleepTimerContentDescription,
                             onArtistClick = onArtistClick,
                             onAlbumClick = onAlbumClick,
@@ -1353,10 +1340,6 @@ fun PlayerScreen(
                     LyricsMenu(
                         song = song,
                         lyricsUiState = lyricsUiState,
-                        isPlaying = state.isPlaying,
-                        isLiked = isLiked,
-                        onToggleLike = { SongLikeState.toggleLike(song) },
-                        onTogglePlayPause = playbackController::togglePlayPause,
                         onDismiss = { showLyricsMenu = false },
                         onRefetch = { customTitle, customArtist ->
                             lyricsViewModel.loadLyrics(
@@ -1458,18 +1441,6 @@ private fun PlayerBottomControls(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            val sleepTimerProgress =
-                if (sleepTimerState.isActive) {
-                    val totalMs = sleepTimerState.totalDurationMs
-                    val remainingMs = sleepTimerState.remainingMs
-                    if (totalMs != null && remainingMs != null && totalMs > 0L) {
-                        (1f - (remainingMs.toFloat() / totalMs.toFloat())).coerceIn(0f, 1f)
-                    } else {
-                        null
-                    }
-                } else {
-                    null
-                }
             val sleepTimerDesc =
                 if (sleepTimerState.isActive) {
                     if (sleepTimerState.stopAfterCurrentSong) {
@@ -1504,7 +1475,10 @@ private fun PlayerBottomControls(
                 repeatMode = repeatMode,
                 onSleepTimerClick = { onShowSleepTimerChange(true) },
                 isSleepTimerActive = sleepTimerState.isActive,
-                sleepTimerProgress = sleepTimerProgress,
+                sleepTimerDisplay =
+                    sleepTimerState.remainingMs
+                        ?.takeIf { sleepTimerState.isActive }
+                        ?.let(::formatSleepTimerRemaining),
                 sleepTimerContentDescription = sleepTimerDesc,
                 touchTarget = touchTarget,
             )
@@ -1961,7 +1935,6 @@ private fun LandscapePlayerContent(
     onShowPlayerMenu: () -> Unit,
     onShowSleepTimer: () -> Unit,
     sleepTimerState: SleepTimerState,
-    sleepTimerProgress: Float?,
     sleepTimerContentDescription: String,
     onArtistClick: ((String) -> Unit)?,
     onAlbumClick: ((String) -> Unit)?,
@@ -2248,7 +2221,10 @@ private fun LandscapePlayerContent(
                                 repeatMode = state.repeatMode,
                                 onSleepTimerClick = onShowSleepTimer,
                                 isSleepTimerActive = sleepTimerState.isActive,
-                                sleepTimerProgress = sleepTimerProgress,
+                                sleepTimerDisplay =
+                                    sleepTimerState.remainingMs
+                                        ?.takeIf { sleepTimerState.isActive }
+                                        ?.let(::formatSleepTimerRemaining),
                                 sleepTimerContentDescription = sleepTimerContentDescription,
                                 touchTarget = if (compactHeight) 36.dp else 40.dp,
                                 modifier = Modifier,

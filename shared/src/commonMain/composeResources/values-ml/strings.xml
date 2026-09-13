@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources>
     <string name="home">ഹോം</string>
     <string name="songs">പാട്ടുകൾ</string>
     <string name="artists">കലാകാരന്മാർ</string>
@@ -130,6 +133,8 @@
     <string name="clear_image_cache">ചിത്രത്തിന്റെ കാച്ഛ് കളയുക</string>
     <string name="max_song_cache_size">പരമാവധി പാട്ടിന്റെ കാച്ഛ് വലുപ്പം</string>
     <string name="clear_song_cache">പാട്ടിന്റെ കാച്ഛ് കളയുക</string>
+    <string name="song_cache_location_custom">ഇഷ്ടാനുസൃത ഫോൾഡർ</string>
+    <string name="song_cache_location_custom_desc">Storage Access Framework വഴി തിരഞ്ഞെടുത്ത ഇഷ്ടാനുസൃത ഫോൾഡർ</string>
     <string name="size_used">%1$s ഉപയോഗിച്ചു</string>
     <string name="pause_listen_history">കേട്ടതിന്റെ ചരിത്രം നിർത്തുക</string>
     <string name="search_history">തിരയൽ ചരിത്രം</string>
@@ -175,4 +180,6 @@
     <string name="remove_from_playlist">പ്ലേലിസ്റ്റിൽ നിന്ന് നീക്കം ചെയ്യുക</string>
     <string name="radio">റേഡിയോ</string>
     <string name="imported_playlist">കൊണ്ടുവന്ന പ്ലേലിസ്റ്റ്</string>
+    <string name="bitrate_value">%1$d കിലോബിറ്റ്/സെക്കൻഡ്</string>
+    <string name="sample_rate_value">%1$d ഹെർട്സ്</string>
 </resources>

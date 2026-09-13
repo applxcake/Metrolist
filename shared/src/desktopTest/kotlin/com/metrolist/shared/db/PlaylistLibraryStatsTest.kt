@@ -1,0 +1,79 @@
+package com.metrolist.shared.db
+
+import com.metrolist.shared.db.entities.AlbumEntity
+import com.metrolist.shared.db.entities.PlaylistEntity
+import com.metrolist.shared.db.entities.PlaylistSongMap
+import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.viewmodels.LibraryViewModel
+import com.metrolist.shared.viewmodels.mergeLibraryItems
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.datetime.LocalDateTime
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class PlaylistLibraryStatsTest {
+    @Test
+    fun loadsCountsAndPlaytimeForAllPlaylistsInOneAggregate() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-playlist-library-stats", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val scope = CoroutineScope(StandardTestDispatcher())
+            try {
+                val dao = database.dao()
+                dao.upsert(PlaylistEntity(id = "filled", name = "Filled"))
+                dao.upsert(PlaylistEntity(id = "empty", name = "Empty"))
+                dao.upsert(SongEntity(id = "one", title = "One", totalPlayTime = 120))
+                dao.upsert(SongEntity(id = "two", title = "Two", totalPlayTime = -10))
+                dao.insert(PlaylistSongMap(playlistId = "filled", songId = "one", position = 0))
+                dao.insert(PlaylistSongMap(playlistId = "filled", songId = "two", position = 1))
+
+                val stats = dao.playlistLibraryStats(listOf("filled", "empty")).associateBy { it.playlistId }
+
+                assertEquals(2, stats.getValue("filled").songCount)
+                assertEquals(120L, stats.getValue("filled").playtime)
+                assertEquals(0, stats.getValue("empty").songCount)
+                assertNull(stats.getValue("empty").playtime)
+
+                dao.upsert(PlaylistEntity(id = "remote", name = "Remote", browseId = "PLremote"))
+                dao.upsert(PlaylistEntity(id = "known", name = "Known", browseId = "PLknown", remoteSongCount = 7))
+                dao.upsert(
+                    AlbumEntity(
+                        id = "album",
+                        title = "Album",
+                        songCount = 0,
+                        duration = 0,
+                        bookmarkedAt = LocalDateTime(2026, 1, 1, 0, 0),
+                    ),
+                )
+                val local = LibraryViewModel(scope).loadLocalItems(database)
+                val playlists = local.filterIsInstance<PlaylistItem>().associateBy { it.id }
+                assertEquals("2", playlists.getValue("filled").songCount)
+                assertEquals("0", playlists.getValue("empty").songCount)
+                assertEquals("7", playlists.getValue("PLknown").songCount)
+                assertNull(playlists.getValue("PLremote").songCount)
+                assertNull(local.filterIsInstance<AlbumItem>().single().songCount)
+                val merged =
+                    mergeLibraryItems(
+                        local,
+                        listOf(
+                            PlaylistItem(id = "PLremote", title = "Remote", thumbnail = null, songCount = "25"),
+                            AlbumItem(id = "album", title = "Album", thumbnail = null, artists = emptyList(), songCount = 12),
+                        ),
+                    )
+                assertEquals("25", merged.filterIsInstance<PlaylistItem>().first { it.id == "PLremote" }.songCount)
+                assertEquals(12, merged.filterIsInstance<AlbumItem>().single().songCount)
+            } finally {
+                scope.cancel()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+}

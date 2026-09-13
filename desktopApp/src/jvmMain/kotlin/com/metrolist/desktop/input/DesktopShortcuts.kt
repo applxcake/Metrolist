@@ -165,17 +165,18 @@ private fun handleShortcut(
 
             PlayerState.isFullscreen -> {
                 toggleWindowFullscreen()
+                PlayerState.exitExpanded()
                 true
             }
 
             UiState.showVideoFullscreen -> {
                 UiState.showVideoFullscreen = false
-                PlayerState.isExpanded = false
+                PlayerState.exitExpanded()
                 true
             }
 
             PlayerState.isExpanded -> {
-                PlayerState.isExpanded = false
+                PlayerState.exitExpanded()
                 true
             }
 
@@ -283,8 +284,9 @@ private fun handleShortcut(
 
         keyCodeMatches(keyCode, Key.L, AwtKeyEvent.VK_L) -> {
             if (UiState.showVideoFullscreen) {
-                UiState.showVideoFullscreenLyrics = !UiState.showVideoFullscreenLyrics
-                if (UiState.showVideoFullscreenLyrics && LyricsState.currentLyricsEntries.isEmpty()) {
+                val showLyrics = !UiState.showVideoFullscreenLyrics
+                UiState.showVideoFullscreenLyrics = showLyrics
+                if (showLyrics && LyricsState.currentLyricsEntries.isEmpty()) {
                     PlayerState.currentTrack?.let(LyricsState::fetchLyrics)
                 }
             } else {
@@ -295,7 +297,8 @@ private fun handleShortcut(
 
         keyCodeMatches(keyCode, Key.Q, AwtKeyEvent.VK_Q) -> {
             if (UiState.showVideoFullscreen) {
-                UiState.showVideoFullscreenQueue = !UiState.showVideoFullscreenQueue
+                val showQueue = !UiState.showVideoFullscreenQueue
+                UiState.showVideoFullscreenQueue = showQueue
             } else {
                 UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
             }

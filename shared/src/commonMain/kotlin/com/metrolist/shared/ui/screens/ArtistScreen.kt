@@ -89,6 +89,7 @@ import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.monthly_audience_short
+import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.radio
 import com.metrolist.shared.generated.resources.recently_selected
@@ -99,6 +100,7 @@ import com.metrolist.shared.generated.resources.show_more
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.subscribe
 import com.metrolist.shared.generated.resources.subscribed
+import com.metrolist.shared.generated.resources.unblock
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistPhoto
@@ -143,6 +145,7 @@ fun ArtistScreen(
     isSubscribed: Boolean = false,
     showSubscribe: Boolean = false,
     onSubscribeClick: () -> Unit = {},
+    onUnblockClick: () -> Unit = {},
     showMonthlyListeners: Boolean = true,
     showSubscriberCount: Boolean = true,
     description: String? = artist?.description,
@@ -182,6 +185,7 @@ fun ArtistScreen(
                 isSubscribed = isSubscribed,
                 showSubscribe = showSubscribe,
                 onSubscribeClick = onSubscribeClick,
+                onUnblockClick = onUnblockClick,
                 showMonthlyListeners = showMonthlyListeners,
                 showSubscriberCount = showSubscriberCount,
                 description = description,
@@ -276,6 +280,7 @@ private fun ArtistScreenContent(
     isSubscribed: Boolean = false,
     showSubscribe: Boolean = false,
     onSubscribeClick: () -> Unit = {},
+    onUnblockClick: () -> Unit = {},
     showMonthlyListeners: Boolean = true,
     showSubscriberCount: Boolean = true,
     description: String? = artist.description,
@@ -320,6 +325,7 @@ private fun ArtistScreenContent(
                     onShuffleClick = onShuffleClick,
                     onMixClick = onMixClick,
                     onSubscribeClick = onSubscribeClick,
+                    onUnblockClick = onUnblockClick,
                     description = description,
                     windowInsets = headerWindowInsets,
                     headerVideoLayer = headerVideoLayer,
@@ -421,22 +427,13 @@ private fun ArtistHeader(
     onShuffleClick: () -> Unit,
     onMixClick: () -> Unit,
     onSubscribeClick: () -> Unit,
+    onUnblockClick: () -> Unit,
     description: String?,
     windowInsets: WindowInsets,
     headerVideoLayer: (@Composable (Modifier) -> Unit)?,
 ) {
     Box(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(
-                    min =
-                        when {
-                            isWide -> 520.dp
-                            isMedium -> 560.dp
-                            else -> 480.dp
-                        },
-                ),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         ArtistHeaderImage(
             imageUrl = artist.banner ?: artist.thumbnail,
@@ -472,6 +469,7 @@ private fun ArtistHeader(
                     onShuffleClick = onShuffleClick,
                     onMixClick = onMixClick,
                     onSubscribeClick = onSubscribeClick,
+                    onUnblockClick = onUnblockClick,
                     onMenuClick = onMenuClick,
                     modifier = Modifier.padding(horizontal = if (isWide) 32.dp else 20.dp, vertical = if (isWide) 24.dp else 16.dp),
                 )
@@ -618,6 +616,7 @@ private fun ArtistHeaderDetails(
     onShuffleClick: () -> Unit,
     onMixClick: () -> Unit,
     onSubscribeClick: () -> Unit,
+    onUnblockClick: () -> Unit,
     onMenuClick: (() -> Unit)?,
     modifier: Modifier,
 ) {
@@ -634,8 +633,6 @@ private fun ArtistHeaderDetails(
                     26.sp
                 },
             fontWeight = FontWeight.Bold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
             color = Color.White,
         )
         val monthlyAudience =
@@ -647,31 +644,22 @@ private fun ArtistHeaderDetails(
         Spacer(Modifier.height(16.dp))
         val subscriberCount = artist.subscribers?.takeIf { showSubscriberCount && it.isNotBlank() }
         val buttonPadding = if (isWide) 20.dp else 14.dp
-        if (isWide) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ArtistPlaybackButtons(onMixClick, onShuffleClick, buttonPadding)
-                if (showSubscribe) {
-                    ArtistSubscribeButton(isSubscribed, subscriberCount, onSubscribeClick, buttonPadding)
-                }
-                if (onMenuClick != null) {
-                    FilledTonalIconButton(onClick = onMenuClick, modifier = Modifier.size(40.dp)) {
-                        Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.artist_actions), modifier = Modifier.size(20.dp))
-                    }
-                }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (showSubscribe) {
+                ArtistSubscribeButton(isSubscribed, subscriberCount, onSubscribeClick, buttonPadding)
             }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (showSubscribe) {
-                    ArtistSubscribeButton(isSubscribed, subscriberCount, onSubscribeClick, buttonPadding)
+            ArtistShuffleButton(onShuffleClick, buttonPadding)
+            ArtistRadioButton(onMixClick, buttonPadding)
+            if (artist.isBlocked) {
+                ArtistUnblockButton(onUnblockClick, buttonPadding)
+            }
+            if (isWide && onMenuClick != null) {
+                FilledTonalIconButton(onClick = onMenuClick, modifier = Modifier.size(40.dp)) {
+                    Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.artist_actions), modifier = Modifier.size(20.dp))
                 }
-                ArtistPlaybackButtons(onMixClick, onShuffleClick, buttonPadding)
             }
         }
     }
@@ -689,39 +677,63 @@ private fun ArtistSubscribeButton(
         modifier = Modifier.height(40.dp).semantics { selected = isSubscribed },
         contentPadding = PaddingValues(horizontal = horizontalPadding),
     ) {
-        Text(stringResource(if (isSubscribed) Res.string.subscribed else Res.string.subscribe), fontWeight = FontWeight.Bold)
+        Text(
+            stringResource(if (isSubscribed) Res.string.subscribed else Res.string.subscribe),
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
         if (subscriberCount != null) {
             Spacer(Modifier.width(4.dp))
-            Text(subscriberCount, fontWeight = FontWeight.Bold)
+            Text(subscriberCount, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
 
 @Composable
-private fun ArtistPlaybackButtons(
-    onMixClick: () -> Unit,
-    onShuffleClick: () -> Unit,
+private fun ArtistShuffleButton(
+    onClick: () -> Unit,
     horizontalPadding: Dp,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(
-            onClick = onShuffleClick,
-            modifier = Modifier.height(40.dp),
-            contentPadding = PaddingValues(horizontal = horizontalPadding),
-        ) {
-            Icon(MetrolistIcons.Default.Shuffle, null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(Res.string.shuffle), fontWeight = FontWeight.Bold)
-        }
-        FilledTonalButton(
-            onClick = onMixClick,
-            modifier = Modifier.height(40.dp),
-            contentPadding = PaddingValues(horizontal = horizontalPadding),
-        ) {
-            Icon(MetrolistIcons.Outlined.Sensors, null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(Res.string.radio), fontWeight = FontWeight.Bold)
-        }
+    Button(
+        onClick = onClick,
+        modifier = Modifier.height(40.dp),
+        contentPadding = PaddingValues(horizontal = horizontalPadding),
+    ) {
+        Icon(MetrolistIcons.Default.Shuffle, null, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(Res.string.shuffle), fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+@Composable
+private fun ArtistRadioButton(
+    onClick: () -> Unit,
+    horizontalPadding: Dp,
+) {
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = Modifier.height(40.dp),
+        contentPadding = PaddingValues(horizontal = horizontalPadding),
+    ) {
+        Icon(MetrolistIcons.Outlined.Sensors, null, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(Res.string.radio), fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+@Composable
+private fun ArtistUnblockButton(
+    onClick: () -> Unit,
+    horizontalPadding: Dp,
+) {
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = Modifier.height(40.dp),
+        contentPadding = PaddingValues(horizontal = horizontalPadding),
+    ) {
+        Icon(MetrolistIcons.Filled.Remove, null, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(Res.string.unblock), fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -772,10 +784,15 @@ private fun ArtistSectionContent(
                 }
                 Spacer(Modifier.weight(1f))
                 if (onPlayItem != null) {
-                    Button(onClick = { onPlayItem(release) }, modifier = Modifier.align(Alignment.End)) {
-                        Icon(MetrolistIcons.Filled.PlayArrow, null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(Res.string.play))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(onClick = { onPlayItem(release) }) {
+                            Icon(MetrolistIcons.Filled.PlayArrow, null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(Res.string.play))
+                        }
+                        IconButton(onClick = { onItemLongClick(release) }) {
+                            Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                        }
                     }
                 }
             }

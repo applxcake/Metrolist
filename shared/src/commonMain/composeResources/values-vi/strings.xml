@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources>
     <string name="home">Trang chủ</string>
     <string name="songs">Bài hát</string>
     <string name="artists">Nghệ sĩ</string>
@@ -124,6 +127,8 @@
     <string name="clear_image_cache">Xóa bộ nhớ đệm hình ảnh</string>
     <string name="max_song_cache_size">Kích thước bộ nhớ đệm bài hát tối đa</string>
     <string name="clear_song_cache">Xóa bộ nhớ đệm bài hát</string>
+    <string name="song_cache_location_custom">Thư mục tùy chỉnh</string>
+    <string name="song_cache_location_custom_desc">Thư mục tùy chỉnh được chọn qua Storage Access Framework</string>
     <string name="size_used">Đã sử dụng %1$s</string>
     <string name="pause_listen_history">Tạm dừng lịch sử nghe</string>
     <string name="search_history">Lịch sử tìm kiếm</string>
@@ -169,4 +174,6 @@
     <string name="remove_from_playlist">Xoá khỏi danh sách phát</string>
     <string name="radio">Đài phát</string>
     <string name="imported_playlist">Đã nhập danh sách phát</string>
+    <string name="bitrate_value">%1$d kbit/giây</string>
+    <string name="sample_rate_value">%1$d Hz</string>
 </resources>

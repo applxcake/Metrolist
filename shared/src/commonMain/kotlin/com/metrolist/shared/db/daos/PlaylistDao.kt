@@ -21,6 +21,12 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
+data class PlaylistLibraryStats(
+    val playlistId: String,
+    val songCount: Int,
+    val playtime: Long?,
+)
+
 @Dao
 interface PlaylistDao {
     @Transaction
@@ -125,6 +131,22 @@ interface PlaylistDao {
 
     @Query("SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = :playlistId")
     suspend fun localPlaylistSongCount(playlistId: String): Int
+
+    @Query(
+        """
+        SELECT playlist.id AS playlistId,
+               COUNT(playlist_song_map.position) AS songCount,
+               CASE WHEN COUNT(playlist_song_map.position) = 0 THEN NULL
+                    ELSE SUM(CASE WHEN song.totalPlayTime > 0 THEN song.totalPlayTime ELSE 0 END)
+               END AS playtime
+        FROM playlist
+        LEFT JOIN playlist_song_map ON playlist_song_map.playlistId = playlist.id
+        LEFT JOIN song ON song.id = playlist_song_map.songId
+        WHERE playlist.id IN (:playlistIds)
+        GROUP BY playlist.id
+        """,
+    )
+    suspend fun playlistLibraryStats(playlistIds: List<String>): List<PlaylistLibraryStats>
 
     @Transaction
     @Query(

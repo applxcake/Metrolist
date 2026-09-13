@@ -446,7 +446,7 @@ fun FrameWindowScope.DesktopMenuBar(
             Item(
                 text = stringResource(Res.string.menu_fullscreen_player),
                 icon = menuIcon(fullscreenPainter),
-                onClick = { PlayerState.isExpanded = !PlayerState.isExpanded },
+                onClick = { PlayerState.toggleExpandedMode() },
             )
             Separator()
             Item(
@@ -525,7 +525,7 @@ fun FrameWindowScope.DesktopMenuBar(
                 icon = menuIcon(musicNotePainter),
                 onClick = {
                     if (isTrackActive) {
-                        PlayerState.isExpanded = true
+                        PlayerState.enterExpanded()
                     }
                 },
                 shortcut = KeyShortcut(Key.L, meta = true),

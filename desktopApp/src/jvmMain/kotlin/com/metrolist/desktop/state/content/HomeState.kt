@@ -18,12 +18,18 @@ import androidx.compose.runtime.snapshotFlow
 import com.metrolist.desktop.utils.DesktopImageLoader
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.HomePageData
+import com.metrolist.shared.model.HomeSection
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isDesktopHomeDiscoverySection
 import com.metrolist.shared.viewmodels.HomeViewModel
+import com.metrolist.shared.viewmodels.uncategorizedHomeSections
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 import com.metrolist.shared.model.refetchSongMetadata as refetchSongMetadataFromYouTube
@@ -48,16 +54,14 @@ object HomeState {
     init {
         AppState.scope.launch {
             homeViewModel.uiState.collect { state ->
-                val userPlaylistIds = state.userPlaylists.map { it.id.removePrefix("VL") }.toSet()
-                val desktopSections = state.sections.filter { it.isDesktopHomeDiscoverySection(userPlaylistIds) }
-                uiState = state.copy(sections = desktopSections)
+                uiState = state.forDesktopDiscovery()
                 homePageData =
                     HomePageData(
-                        chips = state.chips,
-                        sections = (state.data.orEmpty()).filter { it.isDesktopHomeDiscoverySection(userPlaylistIds) },
-                        continuation = state.continuation,
+                        chips = uiState.chips,
+                        sections = uiState.data.orEmpty(),
+                        continuation = uiState.continuation,
                     )
-                selectedChip = state.selectedChip
+                selectedChip = uiState.selectedChip
                 isHomeLoading = state.isLoading || state.isRefreshing
                 isLoadingMore = state.isLoadingMore
                 homeError = state.error
@@ -175,4 +179,46 @@ object HomeState {
     fun setLikedSongsName(name: String) {
         homeViewModel.likedSongsName = name
     }
+}
+
+internal fun HomeViewModel.HomeUiState.forDesktopDiscovery(): HomeViewModel.HomeUiState {
+    val discovery = discoverySections.filter { it.isDesktopHomeDiscoverySection() }
+
+    fun items(prefix: String): List<YTItem> = discovery.filter { it.browseId?.startsWith(prefix) == true }.flatMap(HomeSection::items)
+
+    return copy(
+        data = discovery,
+        chips = emptyList(),
+        selectedChip = null,
+        trending = items("FEmusic_charts").filterIsInstance<SongItem>().distinctBy(SongItem::id),
+        albumCharts = items("FEmusic_charts").filterIsInstance<AlbumItem>().distinctBy(AlbumItem::id),
+        quickPicks = emptyList(),
+        speedDialItems = emptyList(),
+        speedDialPinnedIds = emptyList(),
+        newReleases =
+            discovery
+                .filter {
+                    it.browseId?.startsWith("FEmusic_new_releases") == true &&
+                        it.browseId?.endsWith("_videos") != true
+                }.flatMap(HomeSection::items)
+                .filterIsInstance<AlbumItem>()
+                .distinctBy(AlbumItem::id),
+        keepListening = emptyList(),
+        forgottenFavorites = emptyList(),
+        communityPlaylist =
+            items("FEmusic_community").filterIsInstance<PlaylistItem>().distinctBy(PlaylistItem::id),
+        moodsAndGenres =
+            items("FEmusic_moods_and_genres")
+                .filterIsInstance<BrowseItem>()
+                .map { HomeViewModel.Genre(it.title, it.id, it.thumbnail, it.params) }
+                .distinctBy { it.id to it.params },
+        recentlyPlayed = emptyList(),
+        recapPlaylists = emptyList(),
+        podcasts = items("FEmusic_immersive").filterIsInstance<PodcastItem>().distinctBy(PodcastItem::id),
+        similarRecommendations = emptyList(),
+        userPlaylists = emptyList(),
+        sections = uncategorizedHomeSections(discovery),
+        lastFmArtistMatches = emptyList(),
+        lastFmObsession = null,
+    )
 }

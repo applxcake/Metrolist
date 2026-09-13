@@ -19,7 +19,10 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-fun HistoryScreen(viewModel: HistoryViewModel = koinViewModel()) {
+fun HistoryScreen(
+    onNavigateBack: () -> Unit,
+    viewModel: HistoryViewModel = koinViewModel(),
+) {
     val uiState by viewModel.uiState.collectAsState()
     val playerConnection = LocalPlayerConnection.current ?: return
     val entries = uiState.entries.map(HistoryEntry::toUi)
@@ -62,6 +65,7 @@ fun HistoryScreen(viewModel: HistoryViewModel = koinViewModel()) {
             viewModel.deleteEntries(ids.mapTo(mutableSetOf(), String::toLong), deleteRemote = alsoRemote)
         },
         formatMonth = ::formatHistoryMonth,
+        onNavigateBack = onNavigateBack,
         contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
     )
 }

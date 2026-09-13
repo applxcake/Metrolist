@@ -161,7 +161,12 @@ fun UpdatesScreen(onNavigateBack: () -> Unit) {
                 UpdateDetails(
                     release = current.release,
                     progress = current.progress,
-                    buttonText = stringResource(R.string.updates_download_progress, current.progress),
+                    buttonText =
+                        stringResource(
+                            R.string.updates_download_progress,
+                            current.progress,
+                            stringResource(R.string.percent_symbol),
+                        ),
                     onAction = null,
                 )
             }

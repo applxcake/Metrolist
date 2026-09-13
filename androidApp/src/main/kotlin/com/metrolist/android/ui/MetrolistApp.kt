@@ -25,8 +25,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -75,7 +77,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -102,6 +103,7 @@ import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
+import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.playback.AndroidPlaybackController
 import com.metrolist.android.playback.ListenTogetherPlaybackRequest
 import com.metrolist.android.playback.LocalPlayerConnection
@@ -168,7 +170,6 @@ import com.metrolist.android.viewmodels.PlaybackViewModel
 import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.YouTubeSessionState
-import com.metrolist.shared.constants.MiniPlayerBottomSpacing
 import com.metrolist.shared.constants.MiniPlayerHeight
 import com.metrolist.shared.constants.NavigationBarHeight
 import com.metrolist.shared.constants.SlimNavBarHeight
@@ -234,7 +235,7 @@ fun MetrolistApp(
     }
 
     val themeMode = Settings.shared.themeMode
-    val pureBlack = Settings.shared.pureBlack || themeMode == ThemeMode.PURE_BLACK
+    val pureBlack = Settings.shared.isPureBlackTheme()
     val materialYouEnabled = Settings.shared.materialYouEnabled
     val themeColorPolicy =
         resolveThemeColorPolicy(
@@ -262,7 +263,7 @@ fun MetrolistApp(
         }
     }
 
-    val systemJvmLocale = LocalLocale.current.platformLocale
+    val systemJvmLocale = AppLocale.systemLocale()
     val systemCountry = systemJvmLocale.country
     val systemLanguage = systemJvmLocale.language
 
@@ -496,7 +497,10 @@ fun MetrolistApp(
         }
 
         val currentRoute = navigationState.backStacks[navigationState.topLevelRoute]?.last()
-        val shouldShowNavigationBar = navigationState.topLevelRoute in topLevelRoutes
+        var searchResultsVisible by rememberSaveable { mutableStateOf(false) }
+        val shouldShowNavigationBar =
+            currentRoute in topLevelRoutes &&
+                !(currentRoute == Screen.Search && searchResultsVisible)
         val isAndroidTv = remember(context) { context.isAndroidTv() }
         val isAutomotive = remember(context) { context.isAndroidAutomotive() }
         val adaptiveFormFactor =
@@ -553,14 +557,24 @@ fun MetrolistApp(
 
                 else -> 0.dp
             }
-        val navigationBarContentPadding =
-            if (shouldShowNavigationBar) navigationBarContentHeight else 0.dp
-        val gestureClearance = if (usesDirectionalNavigation || useNavigationRail) MiniPlayerBottomSpacing else 56.dp
-        val miniPlayerBottomOffset =
+        val safeBottomPadding =
             maxOf(
-                navigationBarBottomPadding + navigationBarContentPadding + MiniPlayerBottomSpacing,
-                gestureClearance,
+                WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding(),
+                WindowInsets.mandatorySystemGestures.asPaddingValues().calculateBottomPadding(),
             )
+        val isMiniPlayerAnchored = shouldShowNavigationBar && navigationSuiteType.isNavigationBar
+        val navigationBarContentInset =
+            if (isMiniPlayerAnchored) {
+                navigationBarBottomPadding + navigationBarContentHeight
+            } else {
+                0.dp
+            }
+        val miniPlayerBottomOffset =
+            if (isMiniPlayerAnchored) {
+                navigationBarContentInset
+            } else {
+                safeBottomPadding + 12.dp
+            }
         val miniPlayerHeight = MiniPlayerHeight
         val miniPlayerCollapsedBound =
             if (!shouldShowMiniPlayer) {
@@ -569,19 +583,12 @@ fun MetrolistApp(
                 miniPlayerHeight + miniPlayerBottomOffset
             }
 
-        val miniPlayerContentBottomOffset =
-            if (shouldShowNavigationBar && navigationSuiteType.isNavigationBar) {
-                MiniPlayerBottomSpacing
-            } else {
-                miniPlayerBottomOffset
-            }
         val miniPlayerContentInset =
-            if (shouldShowMiniPlayer) {
-                miniPlayerHeight + miniPlayerContentBottomOffset
-            } else {
-                0.dp
+            when {
+                !shouldShowMiniPlayer -> if (isMiniPlayerAnchored) 0.dp else navigationBarBottomPadding
+                isMiniPlayerAnchored -> miniPlayerHeight + 8.dp
+                else -> miniPlayerHeight + miniPlayerBottomOffset
             }
-
         val menuState = remember { MenuState() }
         val routeIndexMap =
             remember {
@@ -1047,8 +1054,14 @@ fun MetrolistApp(
                                         }
                                     },
                                     modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
-                                ) { paddingValues ->
-                                    Box(Modifier.fillMaxSize()) {
+                                ) { scaffoldPadding ->
+                                    // Routes place content below their own headers; do not apply the Scaffold padding twice.
+                                    Box(
+                                        Modifier
+                                            .fillMaxSize()
+                                            .consumeWindowInsets(scaffoldPadding)
+                                            .consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
+                                    ) {
                                         Box(
                                             modifier =
                                                 Modifier
@@ -1058,7 +1071,6 @@ fun MetrolistApp(
                                                 modifier =
                                                     Modifier
                                                         .fillMaxSize()
-                                                        .padding(bottom = paddingValues.calculateBottomPadding())
                                                         .focusGroup()
                                                         .focusRestorer()
                                                         .then(
@@ -1088,6 +1100,7 @@ fun MetrolistApp(
                                                                 topAppBarScrollBehavior,
                                                                 homeScrollToTopEvents,
                                                                 libraryScrollToTopEvents,
+                                                                onSearchResultsVisible = { searchResultsVisible = it },
                                                             ),
                                                         ),
                                                     onBack = {
@@ -1219,10 +1232,13 @@ fun MetrolistApp(
                                     )
                                 }
                             },
-                            onDismiss = {
-                                hapticManager.performHapticFeedback(HapticType.MEDIUM)
-                                playerConnection.stop()
-                                playerBottomSheetState.dismiss()
+                            prepareDismissal = {
+                                val stopDismissedRequest = playerConnection.prepareDismissal()
+                                val onComplete: () -> Unit = {
+                                    hapticManager.performHapticFeedback(HapticType.MEDIUM)
+                                    stopDismissedRequest()
+                                }
+                                onComplete
                             },
                             isCollapsedContentClickable = false,
                             isExpandable = true,
@@ -1242,11 +1258,6 @@ fun MetrolistApp(
                                             keyboardController?.hide()
                                             focusPlayPauseOnPlayerExpand = true
                                             playerBottomSheetState.expandSoft()
-                                        },
-                                        onDismiss = {
-                                            hapticManager.performHapticFeedback(HapticType.MEDIUM)
-                                            playerConnection.stop()
-                                            playerBottomSheetState.dismiss()
                                         },
                                         onNavigateToAlbum = { albumId ->
                                             playerBottomSheetState.collapseSoft()
@@ -1455,13 +1466,7 @@ private fun TopBarProfileAvatar(
                     .align(Alignment.Center)
                     .size(24.dp)
                     .clip(CircleShape)
-                    .background(
-                        if (Settings.shared.pureBlack) {
-                            Color.Black
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainer
-                        },
-                    ),
+                    .background(MaterialTheme.colorScheme.surfaceContainer),
             contentAlignment = Alignment.Center,
         ) {
             if (accountName.isNotEmpty() && accountThumbnail.isNotEmpty()) {
@@ -1706,6 +1711,7 @@ fun getEntryProvider(
     topAppBarScrollBehavior: TopAppBarScrollBehavior,
     homeScrollToTopEvents: SharedFlow<Unit>,
     libraryScrollToTopEvents: SharedFlow<Unit>,
+    onSearchResultsVisible: (Boolean) -> Unit = {},
 ): (NavKey) -> NavEntry<NavKey> =
     entryProvider {
         entry<Screen.Home>(metadata = navTabMetadata) {
@@ -1782,6 +1788,7 @@ fun getEntryProvider(
             SearchScreen(
                 navigator = navigator,
                 initialQuery = pendingSearchQuery,
+                onSearchResultsVisible = onSearchResultsVisible,
             )
         }
 
@@ -1795,7 +1802,7 @@ fun getEntryProvider(
             RecognitionHistoryScreen(onNavigateBack = { navigator.goBack() })
         }
         entry<Screen.History>(metadata = navTabMetadata) {
-            HistoryScreen()
+            HistoryScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.Login>(metadata = navTabMetadata) {
@@ -1992,6 +1999,7 @@ fun getEntryProvider(
                 onNavigateToUpdates = { navigator.navigate(Screen.Updates) },
                 onNavigateToAbout = { navigator.navigate(Screen.About) },
                 onNavigateToDevtools = { navigator.navigate(Screen.Devtools) },
+                onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
             )
         }
 

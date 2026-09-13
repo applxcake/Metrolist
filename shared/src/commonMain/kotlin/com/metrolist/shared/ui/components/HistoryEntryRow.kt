@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -37,6 +38,13 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
 import org.jetbrains.compose.resources.stringResource
 
+enum class HistoryEntryGroupPosition {
+    SINGLE,
+    FIRST,
+    MIDDLE,
+    LAST,
+}
+
 @Composable
 fun HistoryEntryRow(
     title: String,
@@ -51,21 +59,30 @@ fun HistoryEntryRow(
     onEdit: (() -> Unit)? = null,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    groupPosition: HistoryEntryGroupPosition = HistoryEntryGroupPosition.SINGLE,
     editText: String = stringResource(Res.string.edit),
     deleteText: String = stringResource(Res.string.delete),
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+
+    val shape =
+        when (groupPosition) {
+            HistoryEntryGroupPosition.SINGLE -> ComponentShapes.MenuGroupShape
+            HistoryEntryGroupPosition.FIRST -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 5.dp, bottomEnd = 5.dp)
+            HistoryEntryGroupPosition.MIDDLE -> RoundedCornerShape(5.dp)
+            HistoryEntryGroupPosition.LAST -> RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
+        }
 
     Surface(
         onClick = { if (isSelectMode) onToggleSelection() else onPlay() },
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(vertical = 4.dp)
+                .padding(vertical = 1.dp)
                 .semantics {
                     if (isSelectMode) this.selected = isSelected
                 },
-        shape = MaterialTheme.shapes.small,
+        shape = shape,
         color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Row(

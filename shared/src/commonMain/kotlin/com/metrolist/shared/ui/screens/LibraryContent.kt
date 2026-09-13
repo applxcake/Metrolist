@@ -31,7 +31,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
@@ -46,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,9 +73,11 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.filterForLibrarySearch
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItem
 import com.metrolist.shared.settings.HiddenLibraryItemKey
 import com.metrolist.shared.settings.HiddenLibraryItemType
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.orderLibraryItems
 import com.metrolist.shared.settings.swapLibraryItems
 import com.metrolist.shared.ui.components.Artwork
@@ -99,6 +101,11 @@ enum class LibrarySortType {
     RECENTLY_ADDED,
     NAME,
     LAST_UPDATED,
+    ARTIST,
+    YEAR,
+    SONG_COUNT,
+    LENGTH,
+    PLAYTIME,
     MANUAL,
 }
 
@@ -158,27 +165,31 @@ fun LibraryContent(
     onSearchToggle: () -> Unit = {},
     contentMatchedSongs: List<SongItem> = emptyList(),
 ) {
+    val contentFilterVersion by BlockedContent.version.collectAsState()
+    val effectiveFilter = selectedFilter.takeUnless { it == LibraryFilter.PODCASTS && Settings.shared.hidePodcasts }
+    val effectiveSortType = sortType.takeIf { it.isAvailableFor(effectiveFilter) } ?: LibrarySortType.RECENTLY_ADDED
     val orderableItems =
         remember(items) {
             items.filterNot { it is SongItem || it is EpisodeItem }
         }
     val visibleItems =
-        remember(items, selectedFilter, hiddenItemKeys, sortType, manualOrder) {
-            items
+        remember(items, effectiveFilter, hiddenItemKeys, effectiveSortType, manualOrder, contentFilterVersion) {
+            BlockedContent
+                .filterItems(items)
                 .filterNot { it is SongItem || it is EpisodeItem }
-                .filterForLibrary(selectedFilter, hiddenItemKeys)
-                .let { filtered ->
-                    when (sortType) {
-                        LibrarySortType.RECENTLY_ADDED -> filtered
-                        LibrarySortType.NAME -> filtered.sortedBy { it.title.lowercase() }
-                        LibrarySortType.LAST_UPDATED -> filtered.asReversed()
-                        LibrarySortType.MANUAL -> orderLibraryItems(filtered, manualOrder)
-                    }
-                }
+                .filterForLibrary(effectiveFilter, hiddenItemKeys)
+                .let { filtered -> sortLibraryItems(filtered, effectiveSortType, manualOrder) }
         }
     val visibleAutoPlaylists =
-        remember(autoPlaylists, hiddenItemKeys) {
-            autoPlaylists.filterNot { HiddenLibraryItemKey(HiddenLibraryItemType.AUTO, it.type) in hiddenItemKeys }
+        remember(autoPlaylists, hiddenItemKeys, effectiveFilter, contentFilterVersion) {
+            if (effectiveFilter in setOf(LibraryFilter.ARTISTS, LibraryFilter.ALBUMS, LibraryFilter.PODCASTS)) {
+                emptyList()
+            } else {
+                autoPlaylists.filterNot {
+                    (Settings.shared.hidePodcasts && it.type in setOf("podcasts", "SE")) ||
+                        HiddenLibraryItemKey(HiddenLibraryItemType.AUTO, it.type) in hiddenItemKeys
+                }
+            }
         }
     val searchedItems =
         remember(visibleItems, searchQuery, contentMatchedSongs) {
@@ -217,9 +228,9 @@ fun LibraryContent(
             item(key = "library_header", span = { GridItemSpan(maxLineSpan) }) {
                 LibraryHeader(
                     text = text,
-                    selectedFilter = selectedFilter,
+                    selectedFilter = effectiveFilter,
                     isGridView = isGridView,
-                    sortType = sortType,
+                    sortType = effectiveSortType,
                     isSearchOpen = isSearchOpen,
                     onSearchToggle = onSearchToggle,
                     onFilterChange = onFilterChange,
@@ -345,9 +356,12 @@ private fun LibraryHeader(
     var sortExpanded by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipShelf(
-            options = LibraryFilter.entries,
+            options = LibraryFilter.entries.filterNot { it == LibraryFilter.PODCASTS && Settings.shared.hidePodcasts },
             selectedOption = selectedFilter,
-            onSelectionChange = onFilterChange,
+            onSelectionChange = { filter ->
+                onFilterChange(filter)
+                if (!sortType.isAvailableFor(filter)) onSortTypeChange(LibrarySortType.RECENTLY_ADDED)
+            },
             label = { text.filterLabels.getValue(it) },
             // LazyVerticalGrid already applies 16.dp horizontal content padding.
             contentPadding = PaddingValues(vertical = 8.dp),
@@ -361,7 +375,7 @@ private fun LibraryHeader(
             Box {
                 SplitButtonLayout(
                     leadingButton = {
-                        SplitButtonDefaults.TonalLeadingButton(onClick = { onSortTypeChange(sortType.next()) }) {
+                        SplitButtonDefaults.TonalLeadingButton(onClick = { onSortTypeChange(sortType.next(selectedFilter)) }) {
                             Text(
                                 text = text.sortLabels.getValue(sortType),
                                 maxLines = 1,
@@ -395,7 +409,7 @@ private fun LibraryHeader(
                     },
                 )
                 DropdownMenu(expanded = sortExpanded, onDismissRequest = { sortExpanded = false }) {
-                    LibrarySortType.entries.forEach { option ->
+                    LibrarySortType.entries.filter { it.isAvailableFor(selectedFilter) }.forEach { option ->
                         DropdownMenuItem(
                             text = {
                                 Text(
@@ -441,7 +455,7 @@ private fun LibraryHeader(
                                     } else {
                                         ButtonGroupDefaults.connectedTrailingButtonShapes()
                                     },
-                                contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                                contentPadding = PaddingValues(0.dp),
                             ) {
                                 Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp))
                             }
@@ -460,12 +474,30 @@ private fun LibraryHeader(
     }
 }
 
-private fun LibrarySortType.next(): LibrarySortType =
+private fun LibrarySortType.next(filter: LibraryFilter?): LibrarySortType {
+    val options = LibrarySortType.entries.filter { it.isAvailableFor(filter) }
+    return options[(options.indexOf(this) + 1).mod(options.size)]
+}
+
+private fun LibrarySortType.isAvailableFor(filter: LibraryFilter?): Boolean =
     when (this) {
-        LibrarySortType.RECENTLY_ADDED -> LibrarySortType.NAME
-        LibrarySortType.NAME -> LibrarySortType.LAST_UPDATED
-        LibrarySortType.LAST_UPDATED -> LibrarySortType.MANUAL
-        LibrarySortType.MANUAL -> LibrarySortType.RECENTLY_ADDED
+        LibrarySortType.ARTIST, LibrarySortType.YEAR, LibrarySortType.LENGTH -> {
+            filter == LibraryFilter.ALBUMS
+        }
+
+        LibrarySortType.SONG_COUNT -> {
+            filter in
+                setOf(LibraryFilter.ARTISTS, LibraryFilter.ALBUMS, LibraryFilter.PLAYLISTS, LibraryFilter.OWNED, null)
+        }
+
+        LibrarySortType.PLAYTIME -> {
+            filter in
+                setOf(LibraryFilter.ARTISTS, LibraryFilter.ALBUMS, LibraryFilter.PLAYLISTS, LibraryFilter.OWNED, null)
+        }
+
+        else -> {
+            true
+        }
     }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -721,6 +753,72 @@ private fun List<YTItem>.filterForLibrary(
                 }
             }
         }
+
+internal fun sortLibraryItems(
+    items: List<YTItem>,
+    sort: LibrarySortType,
+    manualOrder: String,
+): List<YTItem> =
+    when (sort) {
+        LibrarySortType.RECENTLY_ADDED -> {
+            items
+        }
+
+        LibrarySortType.NAME -> {
+            items.sortedBy { it.title.lowercase() }
+        }
+
+        LibrarySortType.LAST_UPDATED -> {
+            items.asReversed()
+        }
+
+        LibrarySortType.ARTIST -> {
+            items.sortedBy {
+                (it as? AlbumItem)
+                    ?.artists
+                    ?.firstOrNull()
+                    ?.name
+                    ?.lowercase()
+                    ?: "\uFFFF"
+            }
+        }
+
+        LibrarySortType.YEAR -> {
+            items.sortedBy { (it as? AlbumItem)?.year?.toIntOrNull() ?: Int.MAX_VALUE }
+        }
+
+        LibrarySortType.SONG_COUNT -> {
+            items.sortedBy(::librarySongCount)
+        }
+
+        LibrarySortType.LENGTH -> {
+            items.sortedBy { (it as? AlbumItem)?.duration ?: Long.MAX_VALUE }
+        }
+
+        LibrarySortType.PLAYTIME -> {
+            items.sortedBy(::libraryPlaytime)
+        }
+
+        LibrarySortType.MANUAL -> {
+            orderLibraryItems(items, manualOrder)
+        }
+    }
+
+private fun librarySongCount(item: YTItem): Int =
+    when (item) {
+        is ArtistItem -> item.songCount ?: Int.MAX_VALUE
+        is AlbumItem -> item.songCount ?: Int.MAX_VALUE
+        is PlaylistItem -> item.songCount?.toIntOrNull() ?: Int.MAX_VALUE
+        else -> Int.MAX_VALUE
+    }
+
+private fun libraryPlaytime(item: YTItem): Long =
+    when (item) {
+        is ArtistItem -> item.playtime ?: Long.MAX_VALUE
+        is AlbumItem -> item.playtime ?: Long.MAX_VALUE
+        is PlaylistItem -> item.playtime ?: Long.MAX_VALUE
+        else -> Long.MAX_VALUE
+    }
 
 private fun PlaylistItem.isSystemPlaylist(): Boolean =
     id.equals("LM", true) || id.equals("VLLM", true) || id.startsWith("LM:") ||

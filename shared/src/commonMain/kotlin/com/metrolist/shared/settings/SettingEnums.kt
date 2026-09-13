@@ -78,6 +78,11 @@ enum class LibraryContentSort {
     NAME,
     LAST_UPDATED,
     MANUAL,
+    ARTIST,
+    YEAR,
+    SONG_COUNT,
+    LENGTH,
+    PLAYTIME,
 }
 
 enum class FontOption {

@@ -12,6 +12,7 @@ import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PodcastState
+import com.metrolist.desktop.ui.components.AlbumContextMenu
 import com.metrolist.desktop.ui.components.ArtistContextMenu
 import com.metrolist.desktop.ui.components.ArtistHeaderAnimatedVideo
 import com.metrolist.desktop.ui.components.SongContextMenu
@@ -25,6 +26,7 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
@@ -44,7 +46,9 @@ fun ArtistScreenHost() {
         }
     val artistMenu = rememberCursorContextMenuState()
     val songMenu = rememberCursorContextMenuState()
+    val albumMenu = rememberCursorContextMenuState()
     val selectedSong = remember { mutableStateOf<SongItem?>(null) }
+    val selectedAlbum = remember { mutableStateOf<AlbumItem?>(null) }
     val banner =
         artist?.let { loadedArtist ->
             ArtistState.artistBannerCache[loadedArtist.id]
@@ -103,9 +107,18 @@ fun ArtistScreenHost() {
         },
         onItemClick = { openArtistItem(it, songs) },
         onItemLongClick = {
-            if (it is SongItem) {
-                selectedSong.value = it
-                songMenu.open()
+            when (it) {
+                is SongItem -> {
+                    selectedSong.value = it
+                    songMenu.open()
+                }
+
+                is AlbumItem -> {
+                    selectedAlbum.value = it
+                    albumMenu.open()
+                }
+
+                else -> {}
             }
         },
         onSectionClick = { browseId, params, title -> BrowseState.fetchBrowseData(browseId, params, title) },
@@ -119,6 +132,7 @@ fun ArtistScreenHost() {
         isSubscribed = ArtistState.artistIsSubscribed,
         showSubscribe = true,
         onSubscribeClick = ArtistState::toggleArtistSubscription,
+        onUnblockClick = { displayArtist?.let { BlockedContent.unblockArtist(it.id) } },
         showMonthlyListeners = Settings.shared.showMonthlyListeners,
         showSubscriberCount = Settings.shared.showArtistSubscriberCount,
         photos = if (Settings.shared.showArtistPhotos) ArtistState.artistPhotos else emptyList(),
@@ -140,6 +154,17 @@ fun ArtistScreenHost() {
                     isSubscribed = ArtistState.artistIsSubscribed,
                     onToggleSubscription = ArtistState::toggleArtistSubscription,
                     onDismiss = artistMenu::dismiss,
+                )
+            }
+            selectedAlbum.value?.let { album ->
+                AlbumContextMenu(
+                    album = album,
+                    expanded = albumMenu.expanded,
+                    offset = albumMenu.offset,
+                    onDismiss = {
+                        albumMenu.dismiss()
+                        selectedAlbum.value = null
+                    },
                 )
             }
             selectedSong.value?.let { song ->

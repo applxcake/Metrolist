@@ -22,6 +22,10 @@ import kotlinx.datetime.LocalDateTime
 data class SongEntity(
     @PrimaryKey val id: String,
     val title: String,
+    @ColumnInfo(defaultValue = "NULL")
+    val customTitle: String? = null,
+    @ColumnInfo(defaultValue = "NULL")
+    val customArtist: String? = null,
     val duration: Int = -1, // in seconds
     val thumbnailUrl: String? = null,
     val albumId: String? = null,

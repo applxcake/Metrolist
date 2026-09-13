@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources>
     <string name="home">হোম</string>
     <string name="songs">গান</string>
     <string name="artists">শিল্পী</string>
@@ -110,6 +113,8 @@
     <string name="clear_image_cache">ইমেজ ক্যাশে সাফ করুন</string>
     <string name="max_song_cache_size">অডিও ক্যাশে সর্বোচ্চ আকার</string>
     <string name="clear_song_cache">অডিও ক্যাশে সাফ করুন</string>
+    <string name="song_cache_location_custom">কাস্টম ফোল্ডার</string>
+    <string name="song_cache_location_custom_desc">Storage Access Framework-এর মাধ্যমে নির্বাচিত কাস্টম ফোল্ডার</string>
     <string name="size_used">%1$s ব্যবহৃত</string>
     <string name="pause_listen_history">আপনার শোনার ইতিহাস থামান</string>
     <string name="pause_search_history">আপনার অনুসন্ধান ইতিহাস স্থগিত</string>
@@ -145,4 +150,6 @@
     <string name="downloading">ডাউনলোড হচ্ছে</string>
     <string name="radio">বেতার</string>
     <string name="imported_playlist">আমদানি করা প্লেলিস্ট</string>
+    <string name="bitrate_value">%1$d কিলোবিট/সেকেন্ড</string>
+    <string name="sample_rate_value">%1$d হার্টজ</string>
 </resources>

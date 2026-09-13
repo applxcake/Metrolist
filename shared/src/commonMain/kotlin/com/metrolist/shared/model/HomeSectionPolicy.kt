@@ -7,6 +7,7 @@ fun HomeSection.isDesktopHomeDiscoverySection(userPlaylistIds: Set<String> = emp
 }
 
 fun HomeSection.isLibrarySection(userPlaylistIds: Set<String> = emptySet()): Boolean {
+    if (browseId == "VLSE") return true
     if (browseId?.contains("library", ignoreCase = true) == true) return true
     if (browseId?.startsWith("FEmusic_liked", ignoreCase = true) == true) return true
     if (browseId?.startsWith("FEmusic_history", ignoreCase = true) == true) return true
@@ -22,16 +23,6 @@ fun HomeSection.isLibrarySection(userPlaylistIds: Set<String> = emptySet()): Boo
         }
         if (items.any { (it as? PlaylistItem)?.isEditable == true }) return true
         if (userPlaylistIds.isNotEmpty() && items.any { canonicalHomeItemId(it) in userPlaylistIds }) return true
-        val lowerTitle = title.trim().lowercase()
-        if (lowerTitle.contains("library") || lowerTitle.contains("libreria") ||
-            lowerTitle.contains("biblioteca") || lowerTitle.contains("mediathek") ||
-            lowerTitle.contains("playlist")
-        ) {
-            return true
-        }
-        if (items.all { it.id.startsWith("VLPL") || it.id.startsWith("PL") }) {
-            return true
-        }
     }
     return false
 }

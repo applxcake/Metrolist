@@ -52,6 +52,7 @@ fun PlaylistOrderControls(
     sortDirection: SortDirection,
     reorderMode: Boolean,
     canReorder: Boolean,
+    reorderEnabled: Boolean = true,
     onSortChange: (PlaylistSongSort) -> Unit,
     onSortDirectionChange: (SortDirection) -> Unit,
     onReorderModeChange: (Boolean) -> Unit,
@@ -150,6 +151,7 @@ fun PlaylistOrderControls(
         if (canReorder) {
             FilledTonalButton(
                 onClick = { onReorderModeChange(!reorderMode) },
+                enabled = reorderEnabled,
                 modifier = Modifier.semantics { selected = reorderMode },
                 shape = RoundedCornerShape(if (reorderMode) 24.dp else 8.dp),
                 colors =

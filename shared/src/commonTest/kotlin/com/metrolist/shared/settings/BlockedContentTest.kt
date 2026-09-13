@@ -10,6 +10,7 @@ import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.viewmodels.HomeViewModel
 import com.metrolist.shared.viewmodels.homeContentAfterBlockedContentChange
+import com.metrolist.shared.viewmodels.visibleArtistSections
 import com.metrolist.shared.viewmodels.withoutBlockedContent
 import com.russhwolf.settings.MapSettings
 import kotlin.test.AfterTest
@@ -17,6 +18,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class BlockedContentTest {
@@ -100,6 +102,18 @@ class BlockedContentTest {
         assertTrue(snapshot.isBlocked(song("clean", artistId = "blocked-artist")))
         assertTrue(snapshot.isBlocked(song("ai-song", artistName = "AI-Artist")))
         assertFalse(snapshot.isBlocked(song("newly-blocked")))
+    }
+
+    @Test
+    fun blockedArtistPageKeepsHeaderForUnblockAction() {
+        val header = ArtistItem("artist", "Artist", null)
+        val sections = mapOf("header" to listOf(header), "tracks" to listOf(song("song")))
+
+        BlockedContent.blockArtist("artist", "Artist")
+        val visible = visibleArtistSections(sections, "artist")
+
+        assertEquals(true, visible["header"]?.filterIsInstance<ArtistItem>()?.single()?.isBlocked)
+        assertNull(visible["tracks"])
     }
 
     @Test

@@ -92,6 +92,12 @@ android {
     namespace = "com.metrolist.android"
     compileSdk = 37
 
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     defaultConfig {
         applicationId = "com.metrolist.music"
         minSdk = 23

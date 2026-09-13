@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources>
     <string name="home">ホーム</string>
     <string name="songs">曲</string>
     <string name="artists">アーティスト</string>
@@ -124,6 +127,8 @@
     <string name="clear_image_cache">画像のキャッシュを削除</string>
     <string name="max_song_cache_size">曲の最大キャッシュサイズ</string>
     <string name="clear_song_cache">曲のキャッシュを削除</string>
+    <string name="song_cache_location_custom">カスタムフォルダ</string>
+    <string name="song_cache_location_custom_desc">Storage Access Framework で選択したカスタムフォルダ</string>
     <string name="size_used">%1$s使用中</string>
     <string name="pause_listen_history">再生履歴の記録を停止</string>
     <string name="search_history">検索履歴</string>
@@ -169,4 +174,6 @@
     <string name="remove_from_playlist">プレイリストから削除</string>
     <string name="radio">ラジオ</string>
     <string name="imported_playlist">インポートしたプレイリスト</string>
+    <string name="bitrate_value">%1$d kbps</string>
+    <string name="sample_rate_value">%1$d Hz</string>
 </resources>

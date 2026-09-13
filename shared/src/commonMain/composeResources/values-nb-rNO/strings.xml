@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources>
     <string name="home">Hjem</string>
     <string name="songs">Sanger</string>
     <string name="artists">Artister</string>
@@ -129,6 +132,8 @@
     <string name="clear_image_cache">Fjern bildehurtiglager</string>
     <string name="max_song_cache_size">Maksimal sanghurtiglagerstørrelse</string>
     <string name="clear_song_cache">Fjern sanghurtiglager</string>
+    <string name="song_cache_location_custom">Egendefinert mappe</string>
+    <string name="song_cache_location_custom_desc">Egendefinert mappe valgt via Storage Access Framework</string>
     <string name="size_used">%1$s brukt</string>
     <string name="pause_listen_history">Ikke lagre lyttehistorikk</string>
     <string name="search_history">Søkehistorikk</string>
@@ -174,4 +179,6 @@
     <string name="remove_from_playlist">Fjern fra spilleliste</string>
     <string name="radio">Radio</string>
     <string name="imported_playlist">Spilleliste importert</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
 </resources>

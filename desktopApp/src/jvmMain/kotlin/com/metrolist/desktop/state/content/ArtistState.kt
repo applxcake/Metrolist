@@ -136,8 +136,19 @@ object ArtistState {
     }
 
     private fun applyBlockedContentFilter() {
-        artistData = BlockedContent.filterItemSections(unfilteredArtistData)
+        artistData = markedBlockedHeader(BlockedContent.filterItemSections(unfilteredArtistData))
     }
+
+    private fun markedBlockedHeader(data: Map<String, List<YTItem>>): Map<String, List<YTItem>> =
+        data.mapValues { (title, items) ->
+            if (title == "header") {
+                items.map { item ->
+                    (item as? ArtistItem)?.copy(isBlocked = BlockedContent.isArtistBlocked(item.id)) ?: item
+                }
+            } else {
+                items
+            }
+        }
 
     fun fetchArtistData(
         id: String,
@@ -183,7 +194,7 @@ object ArtistState {
                     val result = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getArtist(id) }
                     if (selectedArtistId != id) return@launch
                     unfilteredArtistData = result.sections
-                    artistData = BlockedContent.filterItemSections(unfilteredArtistData)
+                    artistData = markedBlockedHeader(BlockedContent.filterItemSections(unfilteredArtistData))
                     artistSectionBrowseIds = result.sectionBrowseIds
                     val header = (artistData["header"]?.firstOrNull() as? ArtistItem)
                     artistIsSubscribed = header?.isSubscribed ?: false

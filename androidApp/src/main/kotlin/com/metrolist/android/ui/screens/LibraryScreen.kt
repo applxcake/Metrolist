@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -135,6 +134,7 @@ fun LibraryScreen(
     val libraryGridState = rememberLazyGridState()
     val uiState by viewModel.uiState.collectAsState()
     val contentMatchedSongs by viewModel.contentMatchedSongs.collectAsState()
+    val contentFilterVersion by BlockedContent.version.collectAsState()
 
     LaunchedEffect(scrollToTopEvents) {
         scrollToTopEvents.collect { libraryGridState.scrollToItem(0) }
@@ -191,6 +191,11 @@ fun LibraryScreen(
                     LibraryContentSort.RECENTLY_ADDED -> LibrarySortType.RECENTLY_ADDED
                     LibraryContentSort.NAME -> LibrarySortType.NAME
                     LibraryContentSort.LAST_UPDATED -> LibrarySortType.LAST_UPDATED
+                    LibraryContentSort.ARTIST -> LibrarySortType.ARTIST
+                    LibraryContentSort.YEAR -> LibrarySortType.YEAR
+                    LibraryContentSort.SONG_COUNT -> LibrarySortType.SONG_COUNT
+                    LibraryContentSort.LENGTH -> LibrarySortType.LENGTH
+                    LibraryContentSort.PLAYTIME -> LibrarySortType.PLAYTIME
                     LibraryContentSort.MANUAL -> LibrarySortType.MANUAL
                 },
             )
@@ -209,11 +214,10 @@ fun LibraryScreen(
     var autoPlaylistToExport by remember { mutableStateOf<LibraryAutoPlaylist?>(null) }
     var networkAvailable by remember { mutableStateOf(context.isInternetConnected()) }
     var observedOffline by remember { mutableStateOf(!networkAvailable) }
-    val hiddenItemKeys = remember(hiddenItemVersion) { HiddenLibraryItems.keys() }
+    val hiddenItemKeys = remember(hiddenItemVersion, contentFilterVersion) { HiddenLibraryItems.keys() }
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
-    val systemNavigationInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val bottomInset = maxOf(miniPlayerInset, systemNavigationInset)
+    val bottomInset = miniPlayerInset
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topBarOffset =
         with(LocalDensity.current) {
@@ -392,7 +396,7 @@ fun LibraryScreen(
     }
 
     val content: @Composable () -> Unit = {
-        if (selectedFilter == LibraryFilter.PODCASTS) {
+        if (selectedFilter == LibraryFilter.PODCASTS && !Settings.shared.hidePodcasts) {
             Box(
                 modifier =
                     Modifier
@@ -442,6 +446,11 @@ fun LibraryScreen(
                                 LibrarySortType.RECENTLY_ADDED -> LibraryContentSort.RECENTLY_ADDED
                                 LibrarySortType.NAME -> LibraryContentSort.NAME
                                 LibrarySortType.LAST_UPDATED -> LibraryContentSort.LAST_UPDATED
+                                LibrarySortType.ARTIST -> LibraryContentSort.ARTIST
+                                LibrarySortType.YEAR -> LibraryContentSort.YEAR
+                                LibrarySortType.SONG_COUNT -> LibraryContentSort.SONG_COUNT
+                                LibrarySortType.LENGTH -> LibraryContentSort.LENGTH
+                                LibrarySortType.PLAYTIME -> LibraryContentSort.PLAYTIME
                                 LibrarySortType.MANUAL -> LibraryContentSort.MANUAL
                             }
                     },
@@ -667,6 +676,9 @@ fun LibraryScreen(
 
         if (viewModel.canManagePlaylists) {
             ExtendedFloatingActionButton(
+                expanded =
+                    libraryGridState.firstVisibleItemIndex == 0 &&
+                        libraryGridState.firstVisibleItemScrollOffset == 0,
                 onClick = { showCreateDialog = true },
                 icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
                 text = { Text(stringResource(R.string.new_playlist)) },

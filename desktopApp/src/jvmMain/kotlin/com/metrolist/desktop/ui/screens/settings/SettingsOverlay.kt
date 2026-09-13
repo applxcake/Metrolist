@@ -31,6 +31,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.DesktopLocaleManager
+import com.metrolist.desktop.state.DesktopNavigation
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.ListenTogetherState
@@ -55,6 +56,7 @@ import com.metrolist.shared.generated.resources.app_font_maple_mono
 import com.metrolist.shared.generated.resources.app_font_system
 import com.metrolist.shared.generated.resources.app_language_system
 import com.metrolist.shared.generated.resources.device_language
+import com.metrolist.shared.generated.resources.open_website
 import com.metrolist.shared.generated.resources.settings_artist_source_custom
 import com.metrolist.shared.generated.resources.settings_artist_source_itunes
 import com.metrolist.shared.generated.resources.settings_artist_source_lastfm
@@ -67,9 +69,11 @@ import com.metrolist.shared.generated.resources.settings_playback_speed_locked_l
 import com.metrolist.shared.generated.resources.settings_view_application_logs
 import com.metrolist.shared.generated.resources.settings_view_application_logs_description
 import com.metrolist.shared.model.ArtistSource
+import com.metrolist.shared.settings.AiSlopBlocklist
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
 import com.metrolist.shared.ui.settings.SettingsChoice
 import com.metrolist.shared.ui.settings.SettingsHomeSection
@@ -86,6 +90,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import java.awt.Desktop
+import java.net.URI
 import java.util.Locale
 
 @Composable
@@ -306,6 +311,10 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                             UiState.showSettings = false
                             UiState.openDevtoolsSettingsRequested = false
                         },
+                        onOpenArtist = { artistId ->
+                            UiState.showSettings = false
+                            DesktopNavigation.navigate(Screen.Artist(artistId))
+                        },
                         availablePages = availablePages,
                         inlinePages = inlinePages,
                         initialPage = SettingsPageId.DEVTOOLS.takeIf { openDevtoolsOnLaunch && devtoolsUnlocked },
@@ -407,6 +416,13 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                         },
                         onClearSearchHistory = SearchState::clearSearchHistory,
                         privacyDiagnosticActions = privacyDiagnosticActions,
+                        blockAiSlopSourceAction =
+                            SettingsHostAction(
+                                id = "aiSlopSource",
+                                title = stringResource(Res.string.open_website),
+                                enabled = Desktop.isDesktopSupported(),
+                                onClick = { runCatching { Desktop.getDesktop().browse(URI(AiSlopBlocklist.CONTRIBUTION_URL)) } },
+                            ),
                         fontPrimaryActions = fontPrimaryActions,
                         fontDownloadActions = fontDownloadActions,
                         pageContent = { page ->

@@ -90,28 +90,16 @@ class PlaybackEventLogTest {
     }
 
     @Test
-    fun redactsSensitiveUrlQueryValues() {
-        val redacted =
-            PlaybackUrlRedaction.redact(
-                "https://rr1---sn-abc.googlevideo.com/videoplayback" +
-                    "?id=video&itag=251&pot=SECRETTOKEN&n=sigvalue&ns=namespace&spc=playbackcontext" +
-                    "&ip=192.0.2.1&bui=visitorbinding&futureCredential=secret",
-            )
-        assertContains(redacted, "itag=251")
-        assertContains(redacted, "id=<redacted:5chars>")
-        assertContains(redacted, "pot=<redacted:11chars>")
-        assertContains(redacted, "n=<redacted:8chars>")
-        assertContains(redacted, "ns=<redacted:9chars>")
-        assertContains(redacted, "spc=<redacted:15chars>")
-        assertContains(redacted, "ip=<redacted:9chars>")
-        assertContains(redacted, "bui=<redacted:14chars>")
-        assertContains(redacted, "futureCredential=<redacted:6chars>")
+    fun redactsEntireMediaUrl() {
+        val url =
+            "https://rr1---sn-abc.googlevideo.com/videoplayback" +
+                "?id=video&itag=251&pot=SECRETTOKEN&n=sigvalue&ns=namespace&spc=playbackcontext" +
+                "&ip=192.0.2.1&bui=visitorbinding&futureCredential=secret"
+        val redacted = PlaybackUrlRedaction.redact(url)
+
+        assertEquals("<redacted-url:${url.length}chars>", redacted)
+        assertFalse(redacted.contains("googlevideo"))
         assertFalse(redacted.contains("SECRETTOKEN"))
-        assertFalse(redacted.contains("sigvalue"))
-        assertFalse(redacted.contains("namespace"))
-        assertFalse(redacted.contains("playbackcontext"))
-        assertFalse(redacted.contains("192.0.2.1"))
-        assertFalse(redacted.contains("visitorbinding"))
     }
 
     @Test
@@ -208,7 +196,7 @@ class PlaybackEventLogTest {
         assertEquals("-7.5", details["loudnessDb"])
         assertEquals("Metrolist/test", details["userAgent"])
         assertEquals("Cookie,User-Agent", details["headerKeys"])
-        assertContains(details.getValue("url"), "pot=<redacted:11chars>")
+        assertEquals("<redacted-url:95chars>", details.getValue("url"))
         assertFalse(details.getValue("url").contains("SECRETTOKEN"))
         assertFalse(details.values.any { it.contains("SAPISID=secret") })
         assertContains(details.getValue("streamAttempts"), "ANDROID_MUSIC")

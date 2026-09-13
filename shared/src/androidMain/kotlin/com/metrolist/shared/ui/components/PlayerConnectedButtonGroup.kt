@@ -3,7 +3,6 @@
 package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
@@ -16,7 +15,7 @@ import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
@@ -24,6 +23,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
@@ -43,7 +44,6 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MovieIcon
 import org.jetbrains.compose.resources.stringResource
-// import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 
 @Composable
 actual fun PlayerConnectedButtonGroup(
@@ -65,7 +65,7 @@ actual fun PlayerConnectedButtonGroup(
     repeatMode: RepeatMode,
     onSleepTimerClick: (() -> Unit)?,
     isSleepTimerActive: Boolean,
-    sleepTimerProgress: Float?,
+    sleepTimerDisplay: String?,
     sleepTimerContentDescription: String?,
     onVideoClick: (() -> Unit)?,
     isVideoActive: Boolean,
@@ -93,7 +93,7 @@ actual fun PlayerConnectedButtonGroup(
                     contentDescription = sleepTimerContentDescription ?: stringResource(Res.string.sleep_timer),
                     onClick = it,
                     checked = isSleepTimerActive,
-                    progress = sleepTimerProgress,
+                    text = sleepTimerDisplay,
                 )
             },
             onShuffleClick?.let {
@@ -185,23 +185,27 @@ actual fun PlayerConnectedButtonGroup(
                         onCheckedChange = { action.onClick() },
                         enabled = action.enabled,
                         shapes = shapes,
-                        contentPadding = PaddingValues(0.dp),
+                        contentPadding =
+                            if (action.text != null) {
+                                PaddingValues(horizontal = 8.dp)
+                            } else {
+                                PaddingValues(0.dp)
+                            },
                         colors = ToggleButtonDefaults.tonalToggleButtonColors(),
-                        modifier = Modifier.width(buttonWidth),
+                        modifier =
+                            if (action.text != null) {
+                                Modifier.widthIn(min = buttonWidth)
+                            } else {
+                                Modifier.width(buttonWidth)
+                            },
                     ) {
-                        if (action.progress != null) {
-                            Box(contentAlignment = Alignment.Center) {
-                                ContainedLoadingIndicator(
-                                    progress = { action.progress.coerceIn(0f, 1f) },
-                                    modifier = Modifier.size(iconSize + 6.dp),
-                                    indicatorColor = LocalContentColor.current,
-                                )
-                                Icon(
-                                    imageVector = action.icon,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(iconSize - 4.dp),
-                                )
-                            }
+                        if (action.text != null) {
+                            Text(
+                                text = action.text,
+                                modifier = Modifier.semantics { contentDescription = action.contentDescription },
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                            )
                         } else {
                             Icon(
                                 imageVector = action.icon,

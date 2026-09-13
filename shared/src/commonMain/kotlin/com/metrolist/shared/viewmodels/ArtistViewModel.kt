@@ -27,6 +27,19 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
+internal fun visibleArtistSections(
+    sections: Map<String, List<YTItem>>,
+    artistId: String?,
+): Map<String, List<YTItem>> {
+    val artistInfo =
+        sections["header"]?.filterIsInstance<ArtistItem>()?.firstOrNull()?.copy(
+            isBlocked = BlockedContent.isArtistBlocked(artistId),
+        )
+    return BlockedContent.filterItemSections(sections).toMutableMap().apply {
+        artistInfo?.let { put("header", listOf(it)) }
+    }
+}
+
 class ArtistViewModel(
     private val artistId: String?,
     private val scope: CoroutineScope,
@@ -56,17 +69,18 @@ class ArtistViewModel(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             try {
                 val artistPage = GlobalYouTubeRepository.instance.getArtist(artistId)
-                val filteredSections = BlockedContent.filterItemSections(artistPage.sections)
+                val filteredSections = visibleArtistSections(artistPage.sections, artistId)
+                val artistInfo = filteredSections["header"]?.filterIsInstance<ArtistItem>()?.firstOrNull()
                 _uiState.update { state ->
                     state.copy(
                         unfilteredSections = artistPage.sections,
                         sections = filteredSections,
                         sectionBrowseIds = artistPage.sectionBrowseIds,
-                        artistInfo = filteredSections["header"]?.filterIsInstance<ArtistItem>()?.firstOrNull(),
+                        artistInfo = artistInfo,
                         isLoading = false,
                     )
                 }
-                val artistName = filteredSections["header"]?.filterIsInstance<ArtistItem>()?.firstOrNull()?.title
+                val artistName = artistInfo?.title
                 if (artistName != null) {
                     fetchLastFmMetadata(artistName)
                     fetchAppleMusicArtwork(artistName)
@@ -101,7 +115,7 @@ class ArtistViewModel(
 
     private fun applyBlockedContentFilter() {
         _uiState.update { state ->
-            val sections = BlockedContent.filterItemSections(state.unfilteredSections)
+            val sections = visibleArtistSections(state.unfilteredSections, artistId)
             state.copy(
                 sections = sections,
                 artistInfo = sections["header"]?.filterIsInstance<ArtistItem>()?.firstOrNull(),

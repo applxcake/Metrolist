@@ -10,6 +10,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isNonMusicalVideo
 import com.metrolist.shared.model.isPodcast
+import com.metrolist.shared.model.isPodcastBrowseId
 import com.metrolist.shared.model.isVideoSong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -125,6 +126,7 @@ object BlockedContent {
     fun filterSections(sections: List<HomeSection>): List<HomeSection> =
         sections
             .mapNotNull { section ->
+                if (Settings.shared.hidePodcasts && section.browseId.isPodcastBrowseId()) return@mapNotNull null
                 val items = filterItems(section.items)
                 if (items.isEmpty()) null else section.copy(items = items)
             }

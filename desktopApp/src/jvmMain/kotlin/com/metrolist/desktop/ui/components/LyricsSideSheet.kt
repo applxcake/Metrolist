@@ -3,7 +3,6 @@ package com.metrolist.desktop.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.EaseOutCubic
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -76,16 +75,9 @@ fun LyricsDrawer(
     animatedDrawerWidth: Dp,
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
-    queueRequested: Boolean = false,
     onClose: () -> Unit = { UiState.showLyricsDrawer = false },
 ) {
     val activeSeedColor = UiState.seedColor
-
-    val animatedLyricsCornerStart by animateDpAsState(
-        targetValue = if (queueRequested) 0.dp else 16.dp,
-        animationSpec = tween(durationMillis = 150, easing = EaseOutCubic),
-        label = "lyricsCornerStart",
-    )
 
     val isImmersiveBg = Settings.shared.playerBackgroundStyle != PlayerBackgroundStyle.SOLID
 
@@ -131,7 +123,7 @@ fun LyricsDrawer(
                 Modifier
                     .width(animatedDrawerWidth)
                     .fillMaxHeight(),
-            shape = RoundedCornerShape(topStart = animatedLyricsCornerStart, bottomStart = animatedLyricsCornerStart),
+            shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp),
             color = if (isImmersiveBg) Color.Black else colorScheme.surfaceContainer,
             tonalElevation = 2.dp,
         ) {

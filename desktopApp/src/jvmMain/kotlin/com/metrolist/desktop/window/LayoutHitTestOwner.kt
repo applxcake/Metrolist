@@ -62,8 +62,9 @@ internal abstract class ReflectLayoutHitTestOwner : LayoutHitTestOwner {
         try {
             val result = HitTestResult()
             this.hitTest(pointerPosition = Offset(x, y), hitTestResult = result)
-            val lastNode = result.lastOrNull()
-            return lastNode is PointerInputModifierNode
+            // Hit testing returns the whole modifier chain. The last node may be a
+            // layout/semantics node even when an interactive child handled the point.
+            return result.any { it is PointerInputModifierNode }
         } catch (_: Exception) {
             // If anything goes wrong, return false to be safe
             return false

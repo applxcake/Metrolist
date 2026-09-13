@@ -33,6 +33,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDateTime
 import kotlin.time.Clock
 
+data class SongCustomMetadata(
+    val customTitle: String?,
+    val customArtist: String?,
+)
+
 @Dao
 @Suppress(RoomWarnings.QUERY_MISMATCH)
 interface SongDao {
@@ -629,7 +634,21 @@ interface SongDao {
 
     @Transaction
     @Query(
-        "SELECT *, (SELECT COUNT(1) FROM song_artist_map JOIN song ON song_artist_map.songId = song.id WHERE artistId = artist.id AND song.inLibrary IS NOT NULL) AS songCount FROM artist WHERE bookmarkedAt IS NOT NULL ORDER BY bookmarkedAt",
+        """
+        SELECT artist.*,
+               (SELECT COUNT(1)
+                FROM song_artist_map
+                         JOIN song ON song_artist_map.songId = song.id
+                WHERE artistId = artist.id
+                  AND song.inLibrary IS NOT NULL) AS songCount,
+               (SELECT SUM(song.totalPlayTime)
+                FROM song_artist_map
+                         JOIN song ON song_artist_map.songId = song.id
+                WHERE artistId = artist.id) AS timeListened
+        FROM artist
+        WHERE bookmarkedAt IS NOT NULL
+        ORDER BY bookmarkedAt
+        """,
     )
     fun artistsBookmarkedByCreateDateAsc(): Flow<List<Artist>>
 
@@ -779,7 +798,17 @@ interface SongDao {
     fun albumsByPlayTimeAsc(): Flow<List<Album>>
 
     @Transaction
-    @Query("SELECT * FROM album WHERE bookmarkedAt IS NOT NULL ORDER BY rowId")
+    @Query(
+        """
+        SELECT album.*,
+               (SELECT SUM(song.totalPlayTime)
+                FROM song
+                WHERE song.albumId = album.id) AS timeListened
+        FROM album
+        WHERE bookmarkedAt IS NOT NULL
+        ORDER BY rowId
+        """,
+    )
     fun albumsLikedByCreateDateAsc(): Flow<List<Album>>
 
     @Transaction
@@ -1215,7 +1244,21 @@ interface SongDao {
     suspend fun update(map: PlaylistSongMap)
 
     @Upsert
-    suspend fun upsert(song: SongEntity)
+    suspend fun upsertSongEntity(song: SongEntity)
+
+    @Query("SELECT customTitle, customArtist FROM song WHERE id = :songId")
+    suspend fun songCustomMetadata(songId: String): SongCustomMetadata?
+
+    @Transaction
+    suspend fun upsert(song: SongEntity) {
+        val existing = songCustomMetadata(song.id)
+        upsertSongEntity(
+            song.copy(
+                customTitle = song.customTitle ?: existing?.customTitle,
+                customArtist = song.customArtist ?: existing?.customArtist,
+            ),
+        )
+    }
 
     @Upsert
     suspend fun upsert(artist: ArtistEntity)

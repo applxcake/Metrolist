@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources>
     <string name="home">خانه</string>
     <string name="songs">ترانه‌ها</string>
     <string name="artists">هنرمندها</string>
@@ -120,6 +123,8 @@
     <string name="clear_image_cache">پاک‌کردن حافظه‌‌ی‌پنهان تصویر</string>
     <string name="max_song_cache_size">بیشترین اندازه‌ی حافظه‌ی‌پنهان ترانه</string>
     <string name="clear_song_cache">پاک‌کردن حافظه‌‌ی‌پنهان ترانه</string>
+    <string name="song_cache_location_custom">پوشه سفارشی</string>
+    <string name="song_cache_location_custom_desc">پوشه سفارشی انتخاب‌شده از طریق Storage Access Framework</string>
     <string name="size_used">%1$s استفاده‌شده‌است</string>
     <string name="pause_listen_history">متوقف‌کردن تاریخچه‌ی گوش‌دادن</string>
     <string name="pause_search_history">متوقف‌کردن تاریخچه جستجو</string>
@@ -156,4 +161,6 @@
     <string name="remove_from_playlist">حذف از لیست پخش</string>
     <string name="radio">رادیو</string>
     <string name="imported_playlist">فهرست‌پخش واردشد</string>
+    <string name="bitrate_value">%1$d کیلوبیت/ثانیه</string>
+    <string name="sample_rate_value">%1$d هرتز</string>
 </resources>

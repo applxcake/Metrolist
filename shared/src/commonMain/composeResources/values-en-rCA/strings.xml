@@ -4,8 +4,12 @@
 <!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
 <resources>
     <string name="forgotten_favorites">Forgotten favourites</string>
+    <string name="song_cache_location_custom">Custom folder</string>
+    <string name="song_cache_location_custom_desc">Custom folder selected via Storage Access Framework</string>
     <string name="lyrics_text_position_center">Centre</string>
     <string name="lyrics_timing_unsynced">Unsynced lyrics</string>
     <string name="lyrics_timing_line_synced">Line-synced lyrics</string>
     <string name="lyrics_timing_word_synced">Word-synced lyrics</string>
+    <string name="bitrate_value">%1$d kbps</string>
+    <string name="sample_rate_value">%1$d Hz</string>
 </resources>

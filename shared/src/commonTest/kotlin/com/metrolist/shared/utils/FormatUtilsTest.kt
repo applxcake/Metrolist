@@ -6,6 +6,14 @@ import kotlin.test.assertTrue
 
 class FormatUtilsTest {
     @Test
+    fun formatDurationHidesLeadingZeroUnitsForSleepTimer() {
+        assertEquals("01:02:03", formatDuration(3_723_000L, hideLeadingZeroUnits = true))
+        assertEquals("02:03", formatDuration(123_000L, hideLeadingZeroUnits = true))
+        assertEquals("03", formatDuration(3_000L, hideLeadingZeroUnits = true))
+        assertEquals("00", formatDuration(0L, hideLeadingZeroUnits = true))
+    }
+
+    @Test
     fun formatPlaybackSpeedFormatsTwoDecimals() {
         val speedOne = formatPlaybackSpeed(1.0f)
         assertTrue(speedOne.length >= 4)

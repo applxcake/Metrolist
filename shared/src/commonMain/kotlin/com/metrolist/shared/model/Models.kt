@@ -34,6 +34,8 @@ data class SongItem(
     val queueSourceTitle: String? = null,
     val playCountText: String? = null,
     val isNew: Boolean = false,
+    val customTitle: String? = null,
+    val customArtist: String? = null,
 ) : YTItem()
 
 @Serializable
@@ -47,6 +49,9 @@ data class AlbumItem(
     val isExplicit: Boolean = false,
     val type: String? = null,
     val isNew: Boolean = false,
+    val songCount: Int? = null,
+    val duration: Long? = null,
+    val playtime: Long? = null,
 ) : YTItem()
 
 @Serializable
@@ -61,6 +66,9 @@ data class ArtistItem(
     val viewCount: String? = null,
     val radioEndpointParams: String? = null,
     val isSubscribed: Boolean = false,
+    val songCount: Int? = null,
+    val playtime: Long? = null,
+    val isBlocked: Boolean = false,
 ) : YTItem()
 
 @Serializable
@@ -75,6 +83,7 @@ data class PlaylistItem(
     val isEditable: Boolean = false,
     val description: String? = null,
     val isLocal: Boolean = false,
+    val playtime: Long? = null,
 ) : YTItem()
 
 @Serializable
@@ -190,8 +199,12 @@ data class Chip(
     val browseId: String? = null,
 )
 
+fun String?.isPodcastBrowseId(): Boolean =
+    this != null &&
+        (startsWith("FEmusic_podcast") || startsWith("FEmusic_episode") || startsWith("MPSP"))
+
 val Chip.isPodcastChip: Boolean
-    get() = browseId == "FEmusic_podcasts"
+    get() = browseId.isPodcastBrowseId()
 
 fun List<Chip>.filterPodcastChips(hidePodcasts: Boolean): List<Chip> = if (hidePodcasts) filterNot { it.isPodcastChip } else this
 
@@ -311,6 +324,14 @@ val YTItem.isPodcast: Boolean
         when (this) {
             is PodcastItem, is EpisodeItem -> {
                 true
+            }
+
+            is BrowseItem -> {
+                id.isPodcastBrowseId()
+            }
+
+            is PlaylistItem -> {
+                id.isPodcastBrowseId()
             }
 
             is SongItem -> {

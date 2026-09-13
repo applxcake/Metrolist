@@ -1,3 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
-    </resources>
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources>
+    <string name="song_cache_location_custom">අභිරුචි ෆෝල්ඩරය</string>
+    <string name="song_cache_location_custom_desc">Storage Access Framework හරහා තෝරාගත් අභිරුචි ෆෝල්ඩරය</string>
+    <string name="lyrics_timing_unsynced">සමමුහුර්ත නොකළ ගී පද</string>
+    <string name="lyrics_timing_line_synced">පේළිය අනුව සමමුහුර්ත කළ ගී පද</string>
+    <string name="lyrics_timing_word_synced">වචනය අනුව සමමුහුර්ත කළ ගී පද</string>
+    <string name="bitrate_value">%1$d කිලෝබිට්/තත්පර</string>
+    <string name="sample_rate_value">%1$d හර්ට්ස්</string>
+</resources>

@@ -78,6 +78,7 @@ fun FullscreenContentLayout(
     artworkSize: Dp,
     isWide: Boolean,
     toggleWindowFullscreen: () -> Unit,
+    closeExpandedPlayer: () -> Unit,
 ) {
     val lyricsFraction by animateFloatAsState(
         targetValue = if (UiState.showLyricsDrawer) 1f else 0f,
@@ -144,7 +145,7 @@ fun FullscreenContentLayout(
                     Spacer(Modifier.height(24.dp))
 
                     IconButton(
-                        onClick = toggleWindowFullscreen,
+                        onClick = closeExpandedPlayer,
                         modifier =
                             Modifier
                                 .align(Alignment.End)

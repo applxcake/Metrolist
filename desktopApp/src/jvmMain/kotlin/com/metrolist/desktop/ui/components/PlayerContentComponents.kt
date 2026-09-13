@@ -267,6 +267,7 @@ fun PlayerCoreContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PlayerConnectedButtonGroup(
+                    modifier = Modifier.widthIn(max = 280.dp),
                     onShuffleClick = null,
                     isShuffled = false,
                     onRepeatClick = null,
@@ -284,7 +285,7 @@ fun PlayerCoreContent(
                     onVideoClick =
                         if (shouldShowVideoButton()) {
                             {
-                                PlayerState.isExpanded = false
+                                PlayerState.exitExpanded()
                                 UiState.showVideoFullscreen = true
                                 if (!PlayerState.isVideoActive) {
                                     PlayerState.requestVideoMode()
@@ -294,9 +295,14 @@ fun PlayerCoreContent(
                             null
                         },
                     isVideoActive = false,
-                    onSubtitleClick = {
-                        PlayerState.isSubtitleActive = !PlayerState.isSubtitleActive
-                    },
+                    onSubtitleClick =
+                        if (PlayerState.isVideoActive) {
+                            {
+                                PlayerState.isSubtitleActive = !PlayerState.isSubtitleActive
+                            }
+                        } else {
+                            null
+                        },
                     isSubtitleActive = PlayerState.isSubtitleActive,
                     onCastClick =
                         if (!isListenTogetherGuest) {

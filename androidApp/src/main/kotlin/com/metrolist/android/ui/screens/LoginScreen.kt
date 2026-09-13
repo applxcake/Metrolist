@@ -2,13 +2,22 @@ package com.metrolist.android.ui
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Message
+import android.util.Log
+import android.view.View
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,6 +44,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +53,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -85,6 +99,52 @@ private data class AuthData(
     val authUser: String,
 )
 
+internal enum class LoginNavigationAction {
+    LOAD_IN_CURRENT_WEBVIEW,
+    LOAD_IN_MAIN_WEBVIEW,
+    BLOCK,
+}
+
+internal fun loginNavigationAction(
+    url: String,
+    scheme: String?,
+    isPopup: Boolean,
+): LoginNavigationAction =
+    when {
+        isPopup && url.equals("about:blank", ignoreCase = true) -> {
+            LoginNavigationAction.LOAD_IN_CURRENT_WEBVIEW
+        }
+
+        scheme.equals("http", ignoreCase = true) || scheme.equals("https", ignoreCase = true) -> {
+            if (isPopup) LoginNavigationAction.LOAD_IN_MAIN_WEBVIEW else LoginNavigationAction.LOAD_IN_CURRENT_WEBVIEW
+        }
+
+        else -> {
+            LoginNavigationAction.BLOCK
+        }
+    }
+
+private fun WebSettings.configureForLogin(userAgent: String) {
+    javaScriptEnabled = true
+    domStorageEnabled = true
+    mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+    allowFileAccess = false
+    allowContentAccess = false
+    setSupportZoom(true)
+    builtInZoomControls = true
+    displayZoomControls = false
+    cacheMode = WebSettings.LOAD_DEFAULT
+    setSupportMultipleWindows(true)
+    userAgentString = userAgent
+}
+
+private fun WebView.disposeLoginWebView() {
+    stopLoading()
+    removeJavascriptInterface("Android")
+    removeAllViews()
+    destroy()
+}
+
 @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -105,10 +165,12 @@ fun LoginScreen(
     val loginError = stringResource(R.string.login_failed_with_error, stringResource(R.string.error))
     val isTv = LocalIsTv.current
     var tvWarningAccepted by remember { mutableStateOf(!isTv) }
+    val tvWebViewFocusRequester = remember { FocusRequester() }
 
     val jsInterface = remember { LoginJsInterface() }
 
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    val popupWebViews = remember { mutableSetOf<WebView>() }
     var pendingAccounts by remember { mutableStateOf<List<AccountsListResponse.Account>?>(null) }
     var selectedAccount by remember { mutableStateOf<AccountsListResponse.Account?>(null) }
 
@@ -224,6 +286,46 @@ fun LoginScreen(
         }
     }
 
+    fun disposePopup(
+        parent: WebView,
+        popup: WebView,
+    ) {
+        parent.post {
+            if (popupWebViews.remove(popup)) popup.disposeLoginWebView()
+        }
+    }
+
+    fun handlePopupNavigation(
+        parent: WebView,
+        popup: WebView,
+        url: String,
+        scheme: String?,
+    ): Boolean =
+        when (loginNavigationAction(url, scheme, isPopup = true)) {
+            LoginNavigationAction.LOAD_IN_CURRENT_WEBVIEW -> {
+                false
+            }
+
+            LoginNavigationAction.LOAD_IN_MAIN_WEBVIEW -> {
+                parent.loadUrl(url)
+                disposePopup(parent, popup)
+                true
+            }
+
+            LoginNavigationAction.BLOCK -> {
+                disposePopup(parent, popup)
+                true
+            }
+        }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            popupWebViews.toList().forEach(WebView::disposeLoginWebView)
+            popupWebViews.clear()
+            webViewRef?.disposeLoginWebView()
+        }
+    }
+
     fun onPageFinishedForLogin(url: String?) {
         val pageUri = url?.toUri() ?: return
         if (pageUri.scheme != "https" || pageUri.host != "music.youtube.com") return
@@ -287,16 +389,37 @@ fun LoginScreen(
         ) {
             if (tvWarningAccepted) {
                 AndroidView(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .then(
+                                if (isTv) {
+                                    Modifier
+                                        .focusRequester(tvWebViewFocusRequester)
+                                        .onFocusChanged { focusState ->
+                                            if (focusState.hasFocus) {
+                                                webViewRef?.requestFocus(View.FOCUS_DOWN)
+                                            }
+                                        }.focusable()
+                                } else {
+                                    Modifier
+                                },
+                            ),
                     factory = { webViewContext ->
                         WebView(webViewContext).apply {
+                            if (isTv) {
+                                isFocusable = true
+                                isFocusableInTouchMode = true
+                                descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+                                post { requestFocus(View.FOCUS_DOWN) }
+                            }
                             webViewRef = this
                             webViewClient =
                                 object : WebViewClient() {
                                     override fun onPageStarted(
                                         view: WebView,
                                         url: String?,
-                                        favicon: android.graphics.Bitmap?,
+                                        favicon: Bitmap?,
                                     ) {
                                         super.onPageStarted(view, url, favicon)
                                         isLoading = true
@@ -312,11 +435,11 @@ fun LoginScreen(
 
                                     override fun onReceivedError(
                                         view: WebView,
-                                        request: android.webkit.WebResourceRequest?,
-                                        error: android.webkit.WebResourceError,
+                                        request: WebResourceRequest?,
+                                        error: WebResourceError,
                                     ) {
                                         super.onReceivedError(view, request, error)
-                                        android.util.Log.e(
+                                        Log.e(
                                             "LoginScreen",
                                             "WebView error: ${error.description} (${error.errorCode}) for ${request?.url?.host}",
                                         )
@@ -326,7 +449,7 @@ fun LoginScreen(
 
                                     override fun shouldOverrideUrlLoading(
                                         view: WebView,
-                                        request: android.webkit.WebResourceRequest,
+                                        request: WebResourceRequest,
                                     ): Boolean {
                                         if (!request.isForMainFrame) return false
                                         return handleNavigation(request.url)
@@ -338,22 +461,72 @@ fun LoginScreen(
                                         url: String,
                                     ): Boolean = handleNavigation(url.toUri())
 
-                                    private fun handleNavigation(uri: android.net.Uri): Boolean =
-                                        uri.scheme != "http" && uri.scheme != "https"
+                                    private fun handleNavigation(uri: Uri): Boolean =
+                                        loginNavigationAction(uri.toString(), uri.scheme, isPopup = false) == LoginNavigationAction.BLOCK
                                 }
-                            settings.apply {
-                                javaScriptEnabled = true
-                                domStorageEnabled = true
-                                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                                allowFileAccess = false
-                                allowContentAccess = false
-                                setSupportZoom(true)
-                                builtInZoomControls = true
-                                displayZoomControls = false
-                                cacheMode = WebSettings.LOAD_DEFAULT
-                                userAgentString = WebSettings.getDefaultUserAgent(webViewContext)
-                            }
-                            webChromeClient = WebChromeClient()
+                            settings.configureForLogin(WebSettings.getDefaultUserAgent(webViewContext))
+                            webChromeClient =
+                                object : WebChromeClient() {
+                                    override fun onCreateWindow(
+                                        view: WebView,
+                                        isDialog: Boolean,
+                                        isUserGesture: Boolean,
+                                        resultMsg: Message,
+                                    ): Boolean {
+                                        val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
+                                        val popup =
+                                            WebView(view.context).apply {
+                                                settings.configureForLogin(view.settings.userAgentString)
+                                                webViewClient =
+                                                    object : WebViewClient() {
+                                                        override fun onPageStarted(
+                                                            popupView: WebView,
+                                                            url: String?,
+                                                            favicon: Bitmap?,
+                                                        ) {
+                                                            super.onPageStarted(popupView, url, favicon)
+                                                            url?.let {
+                                                                handlePopupNavigation(
+                                                                    parent = view,
+                                                                    popup = popupView,
+                                                                    url = it,
+                                                                    scheme = it.toUri().scheme,
+                                                                )
+                                                            }
+                                                        }
+
+                                                        override fun shouldOverrideUrlLoading(
+                                                            popupView: WebView,
+                                                            request: WebResourceRequest,
+                                                        ): Boolean {
+                                                            if (!request.isForMainFrame) return false
+                                                            return handlePopupNavigation(
+                                                                parent = view,
+                                                                popup = popupView,
+                                                                url = request.url.toString(),
+                                                                scheme = request.url.scheme,
+                                                            )
+                                                        }
+
+                                                        @Deprecated("Used for Android 6 WebView")
+                                                        override fun shouldOverrideUrlLoading(
+                                                            popupView: WebView,
+                                                            url: String,
+                                                        ): Boolean =
+                                                            handlePopupNavigation(
+                                                                parent = view,
+                                                                popup = popupView,
+                                                                url = url,
+                                                                scheme = url.toUri().scheme,
+                                                            )
+                                                    }
+                                            }
+                                        popupWebViews += popup
+                                        transport.webView = popup
+                                        resultMsg.sendToTarget()
+                                        return true
+                                    }
+                                }
                             addJavascriptInterface(jsInterface, "Android")
                             isLoading = true
                             loadUrl(
@@ -366,6 +539,13 @@ fun LoginScreen(
                         }
                     },
                 )
+                if (isTv) {
+                    LaunchedEffect(tvWarningAccepted) {
+                        delay(100)
+                        runCatching { tvWebViewFocusRequester.requestFocus() }
+                        webViewRef?.post { webViewRef?.requestFocus(View.FOCUS_DOWN) }
+                    }
+                }
             }
 
             if (!tvWarningAccepted) {

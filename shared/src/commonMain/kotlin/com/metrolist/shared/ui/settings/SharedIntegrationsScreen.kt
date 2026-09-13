@@ -71,6 +71,7 @@ import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 /** Platform seams for the integrations settings UI. */
 data class SharedIntegrationsHost(
@@ -481,12 +482,23 @@ private fun buildIntegrationsRegistry(
                     id = "lastFmDelay",
                     title = stringResource(Res.string.scrobble_delay),
                     description = stringResource(Res.string.scrobble_delay_description),
-                    valueLabel = stringResource(Res.string.lastfm_scrobble_percentage, (settings.lastFmDelayPercent * 100).toInt()),
+                    valueLabel =
+                        stringResource(
+                            Res.string.lastfm_scrobble_percentage,
+                            (settings.lastFmDelayPercent * 100).roundToInt(),
+                            stringResource(Res.string.percent_symbol),
+                        ),
                     value = settings.lastFmDelayPercent,
                     range = 0.1f..1f,
                     steps = 89,
                     enabled = settings.lastFmEnabled,
-                    valueFormatter = { stringResource(Res.string.lastfm_scrobble_percentage, (it * 100).toInt()) },
+                    valueFormatter = {
+                        stringResource(
+                            Res.string.lastfm_scrobble_percentage,
+                            (it * 100).roundToInt(),
+                            stringResource(Res.string.percent_symbol),
+                        )
+                    },
                 ) { settings.lastFmDelayPercent = it }
                 slider(
                     id = "lastFmMinDuration",

@@ -139,6 +139,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     var maxSongCacheSize by remember { mutableIntStateOf(Settings.shared.maxSongCacheSize) }
     var maxImageCacheSize by remember { mutableIntStateOf(Settings.shared.maxImageCacheSize) }
     var maxAnimatedCoverCacheSize by remember { mutableIntStateOf(Settings.shared.animatedCoverCacheSize) }
+    var cacheLimitRequestId by remember { mutableIntStateOf(0) }
 
     val selectDownloadLocation: (String) -> Unit = { location ->
         Settings.shared.downloadLocation = location
@@ -188,11 +189,8 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
         if (isCalculatingSizes) {
             stringResource(R.string.calculating)
         } else {
-            formatFileSize(totalCacheSize)
+            stringResource(R.string.size_used, formatFileSize(totalCacheSize))
         }
-    val totalSizeParts = totalSizeText.split(" ")
-    val totalSizeValue = totalSizeParts.firstOrNull() ?: totalSizeText
-    val totalSizeUnit = totalSizeParts.getOrNull(1) ?: ""
     val songCacheSizeText =
         if (isCalculatingSizes) {
             stringResource(R.string.calculating)
@@ -266,19 +264,65 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
         label = "animatedCoverProgress",
     )
 
+    suspend fun readSongCacheSize(): Long =
+        withContext(Dispatchers.IO) {
+            audioCacheManager.getCacheSizeBytes() + exoplayerDir.calculateDirectorySize()
+        }
+
+    suspend fun readImageCacheSize(): Long =
+        withContext(Dispatchers.IO) {
+            imageDiskCache?.size ?: coilDir.calculateDirectorySize()
+        }
+
+    suspend fun readAnimatedCoverCacheSize(): Long = withContext(Dispatchers.IO) { animatedCoverDir.calculateDirectorySize() }
+
     val refreshStorageSizes: suspend () -> Unit = {
         isCalculatingSizes = true
         try {
-            songCacheSize =
-                withContext(Dispatchers.IO) {
-                    audioCacheManager.getCacheSizeBytes() + exoplayerDir.calculateDirectorySize()
-                }
+            songCacheSize = readSongCacheSize()
             downloadSize = withContext(Dispatchers.IO) { audioCacheManager.getDownloadSizeBytes() }
-            imageCacheSize = withContext(Dispatchers.IO) { imageDiskCache?.size ?: coilDir.calculateDirectorySize() }
-            animatedCoverCacheSize = withContext(Dispatchers.IO) { animatedCoverDir.calculateDirectorySize() }
-            musicVideoCacheEntries = musicVideoResolver.getCacheEntryCount()
+            imageCacheSize = readImageCacheSize()
+            animatedCoverCacheSize = readAnimatedCoverCacheSize()
+            musicVideoCacheEntries = withContext(Dispatchers.IO) { musicVideoResolver.getCacheEntryCount() }
         } finally {
             isCalculatingSizes = false
+        }
+    }
+
+    fun requestCacheLimit(
+        newValue: Int,
+        cacheType: String,
+        readSize: suspend () -> Long,
+        updateSize: (Long) -> Unit,
+        applyLimit: () -> Unit,
+    ) {
+        val requestId = ++cacheLimitRequestId
+        coroutineScope.launch {
+            isCalculatingSizes = true
+            try {
+                val actualSize = readSize()
+                if (requestId != cacheLimitRequestId) return@launch
+                updateSize(actualSize)
+                val newLimitInBytes =
+                    if (newValue == -1) {
+                        Long.MAX_VALUE
+                    } else {
+                        newValue * 1024 * 1024L
+                    }
+                if (newValue != -1 && newLimitInBytes < actualSize) {
+                    cacheWarningUsage = actualSize
+                    cacheWarningType = cacheType
+                    onCacheWarningConfirm = {
+                        if (requestId == cacheLimitRequestId) applyLimit()
+                    }
+                    cacheSliderRevision++
+                    showCacheWarningDialog = true
+                } else {
+                    applyLimit()
+                }
+            } finally {
+                if (requestId == cacheLimitRequestId) isCalculatingSizes = false
+            }
         }
     }
 
@@ -563,7 +607,6 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                             Text(
                                 when (option) {
                                     MusicVideoQuality.AUTO -> stringResource(R.string.music_video_quality_auto)
-                                    MusicVideoQuality.P2160 -> "4K (2160p)"
                                     else -> stringResource(R.string.music_video_quality_resolution, option.name.drop(1))
                                 },
                                 modifier = Modifier.padding(start = 8.dp),
@@ -667,50 +710,18 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom,
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp),
+                    verticalArrangement = Arrangement.Bottom,
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.Bottom,
-                    ) {
-                        Text(
-                            text = totalSizeValue,
-                            style =
-                                MaterialTheme.typography.displayLarge.copy(
-                                    fontSize = 57.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    lineHeight = 64.sp,
-                                    letterSpacing = (-0.25).sp,
-                                ),
-                        )
-                        if (!isCalculatingSizes) {
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = stringResource(R.string.size_used, totalSizeUnit),
-                                style =
-                                    MaterialTheme.typography.bodyMedium.copy(
-                                        fontSize = 14.sp,
-                                        lineHeight = 20.sp,
-                                        letterSpacing = 0.25.sp,
-                                    ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(bottom = 8.dp),
-                            )
-                        }
-                    }
-
+                    Text(
+                        text = totalSizeText,
+                        style = MaterialTheme.typography.headlineLarge,
+                    )
                     Text(
                         text = stringResource(R.string.storage_in_total, totalLimitLabel),
-                        style =
-                            MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = 14.sp,
-                                lineHeight = 20.sp,
-                                letterSpacing = 0.25.sp,
-                            ),
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
 
@@ -770,7 +781,10 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                         item =
                             SettingsSubScreenItem(
                                 title = stringResource(R.string.downloaded_songs),
-                                description = audioCacheManager.downloadDirectoryLabel(),
+                                description =
+                                    audioCacheManager.downloadDirectoryLabel(
+                                        stringResource(R.string.song_cache_location_internal),
+                                    ),
                             ),
                         isFirst = true,
                         isLast = false,
@@ -791,7 +805,10 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                                         AudioCacheManager.LOCATION_CUSTOM -> {
                                             val customPath = Settings.shared.customDownloadPath
                                             if (customPath.isNotBlank()) {
-                                                AudioCacheManager.formatDocumentTreeUriLabel(customPath)
+                                                AudioCacheManager.formatDocumentTreeUriLabel(
+                                                    customPath,
+                                                    stringResource(R.string.song_cache_location_internal),
+                                                )
                                             } else {
                                                 stringResource(R.string.song_cache_location_custom_desc)
                                             }
@@ -844,7 +861,6 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                                 description =
                                     when (musicVideoQuality) {
                                         MusicVideoQuality.AUTO -> stringResource(R.string.music_video_quality_auto)
-                                        MusicVideoQuality.P2160 -> "4K (2160p)"
                                         else -> stringResource(R.string.music_video_quality_resolution, musicVideoQuality.name.drop(1))
                                     },
                                 onClick = { musicVideoQualityDialog = true },
@@ -891,30 +907,19 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                                 .coerceIn(0f, (songCacheValues.size - 1).toFloat()),
                         onValueChangeFinished = {
                             val newValue = songCacheValues[it.roundToInt()]
-                            coroutineScope.launch {
-                                refreshStorageSizes()
-                                val newLimitInBytes =
-                                    if (newValue == -1) {
-                                        Long.MAX_VALUE
-                                    } else {
-                                        newValue * 1024 * 1024L
-                                    }
-
-                                if (newLimitInBytes < songCacheSize && newValue != -1) {
-                                    cacheWarningUsage = songCacheSize
-                                    cacheWarningType = songCacheTypeString
-                                    onCacheWarningConfirm = {
-                                        Settings.shared.maxSongCacheSize = newValue
-                                        maxSongCacheSize = newValue
-                                    }
-                                    showCacheWarningDialog = true
-                                } else {
+                            requestCacheLimit(
+                                newValue = newValue,
+                                cacheType = songCacheTypeString,
+                                readSize = ::readSongCacheSize,
+                                updateSize = { songCacheSize = it },
+                                applyLimit = {
                                     Settings.shared.maxSongCacheSize = newValue
                                     maxSongCacheSize = newValue
-                                }
-                            }
+                                },
+                            )
                         },
                         steps = songCacheValues.size - 1,
+                        enabled = !isCalculatingSizes,
                         isFirst = true,
                         isLast = false,
                     )
@@ -988,25 +993,19 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                                 .coerceIn(0f, (imageCacheValues.size - 1).toFloat()),
                         onValueChangeFinished = {
                             val newValue = imageCacheValues[it.roundToInt()]
-                            coroutineScope.launch {
-                                refreshStorageSizes()
-                                val newLimitInBytes = newValue * 1024 * 1024L
-
-                                if (newLimitInBytes < imageCacheSize) {
-                                    cacheWarningUsage = imageCacheSize
-                                    cacheWarningType = imageCacheTypeString
-                                    onCacheWarningConfirm = {
-                                        Settings.shared.maxImageCacheSize = newValue
-                                        maxImageCacheSize = newValue
-                                    }
-                                    showCacheWarningDialog = true
-                                } else {
+                            requestCacheLimit(
+                                newValue = newValue,
+                                cacheType = imageCacheTypeString,
+                                readSize = ::readImageCacheSize,
+                                updateSize = { imageCacheSize = it },
+                                applyLimit = {
                                     Settings.shared.maxImageCacheSize = newValue
                                     maxImageCacheSize = newValue
-                                }
-                            }
+                                },
+                            )
                         },
                         steps = imageCacheValues.size - 1,
+                        enabled = !isCalculatingSizes,
                         isFirst = true,
                         isLast = false,
                     )
@@ -1051,25 +1050,19 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                                 .coerceIn(0f, (animatedCoverCacheValues.size - 1).toFloat()),
                         onValueChangeFinished = {
                             val newValue = animatedCoverCacheValues[it.roundToInt()]
-                            coroutineScope.launch {
-                                refreshStorageSizes()
-                                val newLimitInBytes = newValue * 1024 * 1024L
-
-                                if (newLimitInBytes < animatedCoverCacheSize) {
-                                    cacheWarningUsage = animatedCoverCacheSize
-                                    cacheWarningType = animatedCoverCacheTypeString
-                                    onCacheWarningConfirm = {
-                                        Settings.shared.animatedCoverCacheSize = newValue
-                                        maxAnimatedCoverCacheSize = newValue
-                                    }
-                                    showCacheWarningDialog = true
-                                } else {
+                            requestCacheLimit(
+                                newValue = newValue,
+                                cacheType = animatedCoverCacheTypeString,
+                                readSize = ::readAnimatedCoverCacheSize,
+                                updateSize = { animatedCoverCacheSize = it },
+                                applyLimit = {
                                     Settings.shared.animatedCoverCacheSize = newValue
                                     maxAnimatedCoverCacheSize = newValue
-                                }
-                            }
+                                },
+                            )
                         },
                         steps = animatedCoverCacheValues.size - 1,
+                        enabled = !isCalculatingSizes,
                         isFirst = true,
                         isLast = false,
                     )
@@ -1173,6 +1166,7 @@ private fun DiscreteSlider(
     value: Float,
     onValueChangeFinished: (Float) -> Unit,
     steps: Int,
+    enabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val sliderState =
@@ -1203,6 +1197,7 @@ private fun DiscreteSlider(
         modifier = modifier.fillMaxWidth(),
         colors = colors,
         interactionSource = interactionSource,
+        enabled = enabled,
         thumb = { SliderDefaults.Thumb(interactionSource = interactionSource, colors = colors) },
         track = {
             SliderDefaults.Track(
@@ -1224,6 +1219,7 @@ private fun CacheSliderCard(
     onValueChangeFinished: (Float) -> Unit,
     steps: Int,
     revision: Int,
+    enabled: Boolean = true,
     isFirst: Boolean = false,
     isLast: Boolean = false,
 ) {
@@ -1276,6 +1272,7 @@ private fun CacheSliderCard(
                 value = value,
                 onValueChangeFinished = onValueChangeFinished,
                 steps = steps,
+                enabled = enabled,
             )
         }
     }

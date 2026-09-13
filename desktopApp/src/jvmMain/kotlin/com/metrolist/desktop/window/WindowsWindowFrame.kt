@@ -472,7 +472,8 @@ fun FrameWindowScope.WindowsWindowFrame(
         if (PlayerState.player.currentSong.value != null && UiState.isPlayerExpanded) {
             CaptionButton(
                 onClick = {
-                    windowsToggleFullscreen()
+                    if (PlayerState.isFullscreen) windowsToggleFullscreen()
+                    PlayerState.exitExpanded()
                 },
                 slightlyBigger = true,
                 modifier =

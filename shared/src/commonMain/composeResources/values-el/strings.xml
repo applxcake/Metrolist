@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources>
     <string name="home">Αρχική</string>
+    <string name="offline_mode">Λειτουργία εκτός σύνδεσης</string>
     <string name="songs">Τραγούδια</string>
     <string name="artists">Καλλιτέχνες</string>
     <string name="albums">Άλμπουμ</string>
+    <string name="similar_artists">Παρόμοιοι καλλιτέχνες</string>
     <string name="playlists">Λίστες</string>
     <plurals name="n_selected">
         <item quantity="one">%1$d επιλεγμένο</item>
@@ -11,11 +16,19 @@
     </plurals>
     <string name="history">Ιστορικό</string>
     <string name="mood_and_genres">Διάθεση και Είδη</string>
+    <string name="home_footer_greeting">γεια από την ομάδα του metrolist :3</string>
     <string name="account">Λογαριασμός</string>
     <string name="quick_picks">Γρήγορες επιλογές</string>
     <string name="forgotten_favorites">Ξεχασμένα αγαπημένα</string>
     <string name="keep_listening">Συνέχεια ακρόασης</string>
+    <string name="jump_back_in">Συνέχιση ακρόασης</string>
+    <string name="made_for_you">Φτιαγμένο για εσάς</string>
+    <string name="your_youtube_library">Η βιβλιοθήκη σας στο YouTube Music</string>
     <string name="similar_to">Παρόμοια με</string>
+    <string name="new_releases">Νέες κυκλοφορίες</string>
+    <string name="podcasts_for_you">Podcast για εσάς</string>
+    <string name="recap">Ανακεφαλαίωση</string>
+    <string name="home_unavailable">Η αρχική σελίδα δεν είναι διαθέσιμη</string>
     <string name="today">Σήμερα</string>
     <string name="yesterday">Εχθές</string>
     <string name="this_week">Αυτήν την εβδομάδα</string>
@@ -130,6 +143,8 @@
     <string name="clear_image_cache">Εκκαθάριση προσωρινής μνήμης εικόνας</string>
     <string name="max_song_cache_size">Μέγιστο μέγεθος κρυφής μνήμης τραγουδιού</string>
     <string name="clear_song_cache">Εκκαθάριση προσωρινής μνήμης τραγουδιών</string>
+    <string name="song_cache_location_custom">Προσαρμοσμένος φάκελος</string>
+    <string name="song_cache_location_custom_desc">Προσαρμοσμένος φάκελος που επιλέχθηκε μέσω του Storage Access Framework</string>
     <string name="size_used">%1$s χρησιμοποιείται</string>
     <string name="pause_listen_history">Παύση ιστορικού ακρόασης</string>
     <string name="search_history">Ιστορικό αναζήτησης</string>
@@ -175,14 +190,6 @@
     <string name="remove_from_playlist">Αφαίρεση από λίστα</string>
     <string name="radio">Ραδιόφωνο</string>
     <string name="imported_playlist">Έγινε εισαγωγή της λίστας</string>
-    <string name="home_unavailable">Η αρχική σελίδα δεν είναι διαθέσιμη</string>
-    <string name="podcasts_for_you">Podcast για εσάς</string>
-    <string name="recap">Ανακεφαλαίωση</string>
-    <string name="similar_artists">Παρόμοιοι καλλιτέχνες</string>
-    <string name="home_footer_greeting">γεια από την ομάδα του metrolist :3</string>
-    <string name="jump_back_in">Συνέχιση ακρόασης</string>
-    <string name="made_for_you">Φτιαγμένο για εσάς</string>
-    <string name="your_youtube_library">Η βιβλιοθήκη σας στο YouTube Music</string>
-    <string name="new_releases">Νέες κυκλοφορίες</string>
-    <string name="offline_mode">Λειτουργία εκτός σύνδεσης</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
 </resources>

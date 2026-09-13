@@ -169,7 +169,7 @@
     <!-- Translators: Imperative action label for view artist in the multiple app screens. -->
     <string name="view_artist">View artist</string>
     <!-- Translators: Imperative action label for view song info in the player menu. -->
-    <string name="view_song_info">View the song\'s information</string>
+    <string name="view_song_info">View the song\u0027s information</string>
     <!-- Translators: Imperative action label for view album in the multiple app screens. -->
     <string name="view_album">View album</string>
     <!-- Translators: Imperative action label for refetch in the multiple app screens. -->
@@ -236,7 +236,7 @@
     <!-- Translators: Imperative action label for create playlist in the player menu and Library. -->
     <string name="create_playlist">Create playlist</string>
     <!-- Translators: Error message about could not create playlist; retained for translation compatibility but not currently referenced by app code. %1$s is the error details. -->
-    <string name="could_not_create_playlist">Couldn\'t create playlist: %1$s</string>
+    <string name="could_not_create_playlist">Couldn\u0027t create playlist: %1$s</string>
     <!-- Translators: Error message about playlist name empty in the Android app. -->
     <string name="error_playlist_name_empty">Playlist name cannot be empty.</string>
 
@@ -395,6 +395,8 @@
     <string name="queue_loading">Loading queue…</string>
     <!-- Translators: Progress or status message for calculating in the settings. -->
     <string name="calculating">Calculating…</string>
+    <!-- Translators: Literal percent symbol passed to formatted resources on both Android and Compose. -->
+    <string name="percent_symbol" translatable="false">\u0025</string>
     <!-- Translators: Pluralized count or status for track count duration in the playback queue. %1$d is the track count; %2$s is the queue duration. -->
     <plurals name="queue_track_count_duration">
         <item quantity="one">%1$d track · %2$s</item>
@@ -609,7 +611,7 @@
     <!-- Translators: Confirmation message about create in the Backup & Restore. -->
     <string name="backup_create_success">Backup created successfully</string>
     <!-- Translators: Error message about create in the Backup & Restore. -->
-    <string name="backup_create_failed">Couldn\'t create backup</string>
+    <string name="backup_create_failed">Couldn\u0027t create backup</string>
     <!-- Translators: Error message about restore in the Backup & Restore. -->
     <string name="restore_failed">Failed to restore backup</string>
 
@@ -831,7 +833,7 @@
     <!-- Translators: Label for sabr clients in the playback developer tools. -->
     <string name="devtools_playback_sabr_clients" translatable="false">SABR clients</string>
     <!-- Translators: Supporting text beneath the sabr clients option in the playback developer tools. -->
-    <string name="devtools_playback_sabr_clients_description" translatable="false">Clients that stream through YouTube\'s SABR protocol.</string>
+    <string name="devtools_playback_sabr_clients_description" translatable="false">Clients that stream through YouTube\u0027s SABR protocol.</string>
     <!-- Translators: Label for client legend in the playback developer tools. -->
     <string name="devtools_playback_client_legend" translatable="false">Client capability key</string>
     <!-- Translators: Label for client legend content in the playback developer tools. -->
@@ -1256,7 +1258,7 @@
     <!-- Translators: Message explaining batch import partial; retained for translation compatibility but not currently referenced by app code. %1$d is the imported playlist count; %2$d is the total playlist count; %3$s is the song-count summary; %4$d is the failed playlist count. -->
     <string name="spotify_batch_import_partial">Imported %1$d of %2$d playlists with %3$s. %4$d failed.</string>
     <!-- Translators: Error message about batch import; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="spotify_batch_import_failed">Couldn\'t import any of the selected Spotify playlists.</string>
+    <string name="spotify_batch_import_failed">Couldn\u0027t import any of the selected Spotify playlists.</string>
     <!-- Translators: Message explaining cancelled; retained for translation compatibility but not currently referenced by app code. -->
     <string name="spotify_import_cancelled">Spotify import canceled. You can retry when ready.</string>
     <!-- Translators: Pluralized count or status for playlist track count in the Spotify playlist import. %1$d is the track count. -->
@@ -1274,11 +1276,11 @@
     <!-- Translators: Error message about login; retained for translation compatibility but not currently referenced by app code. %1$s is the error details. -->
     <string name="spotify_login_failed">Spotify sign-in failed: %1$s</string>
     <!-- Translators: Error message about login page in the Spotify playlist import. %1$s is the error details. -->
-    <string name="spotify_login_page_failed">Couldn\'t load Spotify sign-in: %1$s</string>
+    <string name="spotify_login_page_failed">Couldn\u0027t load Spotify sign-in: %1$s</string>
     <!-- Translators: Error message about library load; retained for translation compatibility but not currently referenced by app code. %1$s is the error details. -->
-    <string name="spotify_library_load_failed">Couldn\'t load your Spotify library: %1$s</string>
+    <string name="spotify_library_load_failed">Couldn\u0027t load your Spotify library: %1$s</string>
     <!-- Translators: Error message about playlist load; retained for translation compatibility but not currently referenced by app code. %1$s is the error details. -->
-    <string name="spotify_playlist_load_failed">Couldn\'t load the selected Spotify playlists: %1$s</string>
+    <string name="spotify_playlist_load_failed">Couldn\u0027t load the selected Spotify playlists: %1$s</string>
     <!-- Translators: Imperative action label for playlist in the playlist import. -->
     <string name="import_playlist">Import playlist</string>
     <!-- Translators: Label for playlist URL; retained for translation compatibility but not currently referenced by app code. -->
@@ -1527,7 +1529,7 @@
     <!-- Translators: Label for speed in the playback. -->
     <string name="playback_speed_action">Tempo &amp; pitch</string>
     <!-- Translators: Supporting text beneath the speed option in the playback. -->
-    <string name="playback_speed_description">Change the song\'s tempo and pitch</string>
+    <string name="playback_speed_description">Change the song\u0027s tempo and pitch</string>
     <!-- Translators: Label for speed value in the playback. %1$s is the playback-speed value. -->
     <string name="playback_speed_value" translatable="false">%1$s×</string>
     <!-- Translators: Imperative action label for share lyrics; retained for translation compatibility but not currently referenced by app code. -->
@@ -1557,7 +1559,7 @@
     <!-- Translators: Heading for artwork in the Apple Music playlist import. -->
     <string name="apple_music_artwork_title">Apple Music artwork</string>
     <!-- Translators: Supporting text beneath the artwork option in the Apple Music playlist import. -->
-    <string name="apple_music_artwork_description">Use Apple Music\'s high-resolution artwork as the primary source. Falls back to default artwork when a match isn\'t found.</string>
+    <string name="apple_music_artwork_description">Use Apple Music\u0027s high-resolution artwork as the primary source. Falls back to default artwork when a match isn\u0027t found.</string>
 
     <!-- Settings: Updates -->
     <!-- Translators: Heading for updates in the update settings. -->
@@ -1569,7 +1571,7 @@
     <!-- Translators: Option or section label for no updates in the update settings. -->
     <string name="updates_no_updates">Your Metrolist is up to date</string>
     <!-- Translators: Error message about updates in the update settings. -->
-    <string name="updates_error">Couldn\'t check for updates</string>
+    <string name="updates_error">Couldn\u0027t check for updates</string>
     <!-- Translators: Option or section label for current in the update settings. %1$s is the installed app version. -->
     <string name="updates_status_current">Updated to Metrolist %1$s</string>
     <!-- Translators: Option or section label for auto check in the update settings. -->
@@ -1582,8 +1584,8 @@
     <string name="updates_last_check">Last successful check for update</string>
     <!-- Translators: Heading for pending in the update settings. -->
     <string name="updates_pending_title">Pending update</string>
-    <!-- Translators: Progress or status message for download progress in the update settings. %1$d is the percentage. -->
-    <string name="updates_download_progress">Downloading the update: %1$d%%</string>
+    <!-- Translators: Progress or status message for download progress in the update settings. %1$d is the percentage; %2$s is the percent symbol. -->
+    <string name="updates_download_progress">Downloading the update: %1$d%2$s</string>
     <!-- Translators: Option or section label for version in the update settings. -->
     <string name="updates_version">Metrolist version</string>
     <!-- Translators: Imperative action label for size in the update settings. -->
@@ -1599,9 +1601,9 @@
     <!-- Translators: Heading for available in the update settings. %1$s is the available app version. -->
     <string name="updates_available_title">Metrolist %1$s is available</string>
     <!-- Translators: Dialog or notice body text for available in the update settings. -->
-    <string name="updates_available_message">Tap Update to download the update and continue to Android\'s installer.</string>
+    <string name="updates_available_message">Tap Update to download the update and continue to Android\u0027s installer.</string>
     <!-- Translators: Option or section label for changelog preview in the update settings. -->
-    <string name="updates_changelog_preview">What\'s new</string>
+    <string name="updates_changelog_preview">What\u0027s new</string>
     <!-- Translators: Lowercase inline status shown in parentheses after the app title. Keep the parentheses. -->
     <string name="updates_pending_parenthetical">(update pending)</string>
     <!-- Translators: Standalone update status used in the update screen and accessibility descriptions. -->
@@ -1619,13 +1621,13 @@
     <!-- Translators: Error message about download in the update settings. -->
     <string name="updates_download_failed">The update could not be downloaded.</string>
     <!-- Translators: Error message about digest in the update settings. -->
-    <string name="updates_digest_failed">The downloaded update did not match GitHub\'s checksum.</string>
+    <string name="updates_digest_failed">The downloaded update did not match GitHub\u0027s checksum.</string>
     <!-- Translators: Error message about installer in the update settings. -->
-    <string name="updates_installer_failed">Android\'s package installer is unavailable or app installation is restricted on this device.</string>
+    <string name="updates_installer_failed">Android\u0027s package installer is unavailable or app installation is restricted on this device.</string>
     <!-- Translators: Error message about release unavailable in the update settings. -->
     <string name="updates_release_unavailable">This release does not include a compatible APK.</string>
     <!-- Translators: Heading for release notes in the update settings. %1$s is the app version. -->
-    <string name="updates_release_notes_title">What\'s new in Metrolist %1$s</string>
+    <string name="updates_release_notes_title">What\u0027s new in Metrolist %1$s</string>
 
     <!-- Device Connect (LAN P2P, Spotify Connect-like) -->
     <!-- Translators: Heading for device connect in the Device Connect. -->
@@ -1637,7 +1639,7 @@
     <!-- Translators: Imperative action label for device connect enable in the Device Connect. -->
     <string name="device_connect_enable">Enable</string>
     <!-- Translators: Imperative action label for open mode in the Device Connect. -->
-    <string name="device_connect_open_mode">Open mode: you\'re not signed in, so any nearby device can pair with this one.</string>
+    <string name="device_connect_open_mode">Open mode: you\u0027re not signed in, so any nearby device can pair with this one.</string>
     <!-- Translators: Imperative action label for copy logs in the Listen Together. -->
     <string name="copy_logs">Copy logs</string>
     <!-- Translators: Confirmation message about logs copied in the Device Connect. -->
@@ -1713,7 +1715,7 @@
     <!-- Translators: Empty-state message for friends empty in the Last.fm settings. -->
     <string name="lastfm_friends_empty">No friend activity right now. Follow each other on Last.fm to become friends.</string>
     <!-- Translators: Error message about friends in the Last.fm settings. -->
-    <string name="lastfm_friends_error">Couldn\'t load friend activity</string>
+    <string name="lastfm_friends_error">Couldn\u0027t load friend activity</string>
     <!-- Translators: Imperative action label for pin to app bar; retained for translation compatibility but not currently referenced by app code. -->
     <string name="side_menu_pin_to_app_bar">Pin to Top Bar</string>
     <!-- Translators: Imperative action label for unpin from app bar; retained for translation compatibility but not currently referenced by app code. -->
@@ -1889,11 +1891,11 @@
     <!-- Translators: Option or section label for configured in the settings. -->
     <string name="configured">Configured</string>
     <!-- Translators: Error message about could not add to playlist in the multiple app screens. %1$s is the playlist name; %2$s is the error details. -->
-    <string name="could_not_add_to_playlist">Couldn\'t add to %1$s: %2$s</string>
+    <string name="could_not_add_to_playlist">Couldn\u0027t add to %1$s: %2$s</string>
     <!-- Translators: Error message about could not finish adding song in the Android app. %1$s is the song title; %2$s is the error details. -->
-    <string name="could_not_finish_adding_song">Couldn\'t finish adding %1$s: %2$s</string>
+    <string name="could_not_finish_adding_song">Couldn\u0027t finish adding %1$s: %2$s</string>
     <!-- Translators: Error message about could not finish removing songs in the Android app. %1$s is the error details. -->
-    <string name="could_not_finish_removing_songs">Couldn\'t finish removing songs: %1$s</string>
+    <string name="could_not_finish_removing_songs">Couldn\u0027t finish removing songs: %1$s</string>
     <!-- Translators: Error message about could not queue download in the player menu. -->
     <string name="could_not_queue_download">Could not queue download</string>
     <!-- Translators: Label for country poland; retained for translation compatibility but not currently referenced by app code. -->
@@ -2047,7 +2049,7 @@
     <!-- Translators: Label for sort listening time in the listening history. -->
     <string name="history_sort_listening_time">Listening time</string>
     <!-- Translators: Error message about load item in the Home. %1$s is the home-section title. -->
-    <string name="home_load_item_failed">Couldn\'t load %1$s</string>
+    <string name="home_load_item_failed">Couldn\u0027t load %1$s</string>
     <!-- Translators: Label for similar to artist; retained for translation compatibility but not currently referenced by app code. %1$s is the artist name. -->
     <string name="home_similar_to_artist">Similar to %1$s</string>
     <!-- Translators: Heading for trending; retained for translation compatibility but not currently referenced by app code. -->
@@ -2547,7 +2549,7 @@
     <!-- Translators: Generic subscriber-count label outside an artist header. -->
     <string name="subscribers">Subscribers</string>
     <!-- Translators: Error message about subscribe; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="subscribe_failed">Couldn\'t subscribe</string>
+    <string name="subscribe_failed">Couldn\u0027t subscribe</string>
     <!-- Translators: Imperative action label for suggest in the Listen Together. -->
     <string name="suggest">Suggest</string>
     <!-- Translators: Label for suggested to host in the player menu and song menu. -->
@@ -2776,13 +2778,13 @@
     <!-- Translators: Label for total views; retained for translation compatibility but not currently referenced by app code. -->
     <string name="total_views">Total views</string>
     <!-- Translators: Error message about could not load info; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="could_not_load_info">Couldn\'t load artist info</string>
+    <string name="could_not_load_info">Couldn\u0027t load artist info</string>
     <!-- Translators: Input hint for profile; retained for translation compatibility but not currently referenced by app code. -->
     <string name="lastfm_profile_hint">You can help by adding information to their Last.fm profile.</string>
     <!-- Translators: Heading for no bio; retained for translation compatibility but not currently referenced by app code. -->
     <string name="no_bio_title">No bio available</string>
     <!-- Translators: Input hint for no bio; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="no_bio_hint">This artist doesn\'t have a bio yet, but you can help by editing their Last.fm profile.</string>
+    <string name="no_bio_hint">This artist doesn\u0027t have a bio yet, but you can help by editing their Last.fm profile.</string>
     <!-- Translators: Option or section label for link text; retained for translation compatibility but not currently referenced by app code. -->
     <string name="lastfm_link_text">Last.fm profile</string>
 
@@ -2914,7 +2916,7 @@
     <!-- Translators: Imperative action label for disable load more when repeat all in the settings. -->
     <string name="disable_load_more_when_repeat_all">Disable auto-load in repeat all mode</string>
     <!-- Translators: Supporting text beneath the disable load more when repeat all option in the settings. -->
-    <string name="disable_load_more_when_repeat_all_desc">Don\'t automatically load more songs or similar content when repeat all is enabled</string>
+    <string name="disable_load_more_when_repeat_all_desc">Don\u0027t automatically load more songs or similar content when repeat all is enabled</string>
     <!-- Translators: Imperative action label for pause music when media is muted; retained for translation compatibility but not currently referenced by app code. -->
     <string name="pause_music_when_media_is_muted">Pause music when media is muted</string>
     <!-- Translators: Imperative action label for resume on bluetooth connect in the settings. -->
@@ -2932,7 +2934,7 @@
     <!-- Translators: Imperative action label for crossfade gapless in the settings. -->
     <string name="crossfade_gapless">Disable for gapless albums</string>
     <!-- Translators: Supporting text beneath the crossfade gapless option in the settings. -->
-    <string name="crossfade_gapless_desc">Don\'t crossfade if the album is gapless</string>
+    <string name="crossfade_gapless_desc">Don\u0027t crossfade if the album is gapless</string>
 
     <!-- Romanization Settings -->
     <!-- Translators: Heading for romanize in the lyrics. -->
@@ -2943,8 +2945,8 @@
     <string name="romanizer_feature_name">Romanization Libraries</string>
     <!-- Translators: Supporting text beneath the download option in the lyrics romanization. -->
     <string name="romanizer_download_description">Download local Japanese (15MB) and Chinese romanization libraries for better offline performance.</string>
-    <!-- Translators: Progress or status message for downloading in the lyrics romanization. %1$d is the percentage. -->
-    <string name="romanizer_downloading">Downloading (%1$d%%)…</string>
+    <!-- Translators: Progress or status message for downloading in the lyrics romanization. %1$d is the percentage; %2$s is the percent symbol. -->
+    <string name="romanizer_downloading">Downloading (%1$d%2$s)…</string>
     <!-- Translators: Label for installed in the lyrics romanization. -->
     <string name="romanizer_installed">Installed</string>
     <!-- Translators: Error message about download in the lyrics romanization. -->
@@ -3005,7 +3007,7 @@
     <string name="password">Password</string>
 
     <!-- Translators: Supporting text beneath the details option in the playback queue. -->
-    <string name="details_desc">View the song\'s information</string>
+    <string name="details_desc">View the song\u0027s information</string>
     <!-- Translators: Supporting text beneath the play next option in the media item menus and playback queue. -->
     <string name="play_next_desc">Add to the top of your queue</string>
     <!-- Translators: Supporting text beneath the add to queue option in the media item menus and playback queue. -->
@@ -3017,7 +3019,7 @@
     <!-- Translators: Heading for size warning in the download and cache management. -->
     <string name="cache_size_warning_title">Hold on!</string>
     <!-- Translators: Confirmation prompt for size warning in the download and cache management. %1$s is the current cache use; %2$s is the cached media type. -->
-    <string name="cache_size_warning_message">You\'ve chosen a cache size limit smaller than what the app is currently using (%1$s). If you continue, the app may remove some cached %2$s to match the new limit. Proceed anyway?</string>
+    <string name="cache_size_warning_message">You\u0027ve chosen a cache size limit smaller than what the app is currently using (%1$s). If you continue, the app may remove some cached %2$s to match the new limit. Proceed anyway?</string>
 
     <!-- Lyrics Animation Styles -->
     <!-- Translators: Label for animation style in the lyrics. -->
@@ -3296,7 +3298,7 @@
     <!-- Translators: Label for step of; retained for translation compatibility but not currently referenced by app code. %1$d is the current step number; %2$d is the total step count. -->
     <string name="onboarding_step_of">Step %1$d of %2$d</string>
     <!-- Translators: Heading for finish in the onboarding. -->
-    <string name="onboarding_finish_title">You\'re all set</string>
+    <string name="onboarding_finish_title">You\u0027re all set</string>
     <!-- Translators: Supporting text beneath the finish option in the onboarding. -->
     <string name="onboarding_finish_description">Setup is complete. Start listening, or bring your account and data with you first.</string>
     <!-- Translators: Label for finish in the onboarding. -->
@@ -3342,7 +3344,7 @@
     <!-- Translators: Supporting text beneath the discord integration option in the Last.fm activity settings. -->
     <string name="lastfm_activity_discord_integration_desc">Show your activity on Discord</string>
     <!-- Translators: Heading for activity in the Last.fm friend activity. %1$s is the friend's username. -->
-    <string name="lastfm_friend_activity_title">%1$s\'s activity</string>
+    <string name="lastfm_friend_activity_title">%1$s\u0027s activity</string>
     <!-- Translators: Label for go to profile in the Last.fm friend activity. -->
     <string name="lastfm_friend_go_to_profile">Go to profile</string>
     <!-- Translators: Label for you follow in the Last.fm friend activity. %1$s is the friend's username. -->
@@ -3946,7 +3948,7 @@
     <!-- Translators: Label for sync host volume; retained for translation compatibility but not currently referenced by app code. -->
     <string name="sync_host_volume">Sync host volume</string>
     <!-- Translators: Supporting text beneath the sync host volume option; retained for translation compatibility but not currently referenced by app code. -->
-    <string name="sync_host_volume_desc">Guests match the host\'s volume level when the host syncs volume</string>
+    <string name="sync_host_volume_desc">Guests match the host\u0027s volume level when the host syncs volume</string>
     <!-- Translators: Label for shared room code; retained for translation compatibility but not currently referenced by app code. -->
     <string name="shared_room_code">Shared room code</string>
     <!-- Translators: Label for auto join paired; retained for translation compatibility but not currently referenced by app code. -->
@@ -4194,7 +4196,7 @@
     <!-- Translators: Label for seek backward forward in the desktop keyboard shortcuts. -->
     <string name="shortcut_seek_backward_forward">Seek backward / forward 5s</string>
     <!-- Translators: Label for jump percent in the desktop keyboard shortcuts. -->
-    <string name="shortcut_jump_percent" formatted="false">Jump to 0% – 90%</string>
+    <string name="shortcut_jump_percent" formatted="false">Jump to 0\u0025 – 90\u0025</string>
     <!-- Translators: Imperative action label for next track in the desktop keyboard shortcuts. -->
     <string name="shortcut_next_track">Next track</string>
     <!-- Translators: Imperative action label for previous track in the desktop keyboard shortcuts. -->
@@ -4204,7 +4206,7 @@
     <!-- Translators: Label for cycle repeat in the desktop keyboard shortcuts. -->
     <string name="shortcut_cycle_repeat">Cycle repeat mode</string>
     <!-- Translators: Label for volume up down in the desktop keyboard shortcuts. -->
-    <string name="shortcut_volume_up_down">Volume up / down 10%</string>
+    <string name="shortcut_volume_up_down">Volume up / down 10\u0025</string>
     <!-- Translators: Label for volume step in the desktop keyboard shortcuts. -->
     <string name="shortcut_volume_step">Volume step up / down</string>
     <!-- Translators: Label for mute unmute in the desktop keyboard shortcuts. -->
@@ -4251,8 +4253,8 @@
     <string name="download_episodes">Download episodes</string>
     <!-- Translators: Imperative action label for playlist; retained for translation compatibility but not currently referenced by app code. -->
     <string name="download_playlist">Download playlist</string>
-    <!-- Translators: Progress or status message for downloading percent in the media item menus and media item menu. %1$d is the percentage. -->
-    <string name="downloading_percent">Downloading… %1$d%%</string>
+    <!-- Translators: Progress or status message for downloading percent in the media item menus and media item menu. %1$d is the percentage; %2$s is the percent symbol. -->
+    <string name="downloading_percent">Downloading… %1$d%2$s</string>
     <!-- Translators: Label for follow agent positioning hints in the player menu. -->
     <string name="follow_agent_positioning_hints">Follow agent positioning hints</string>
     <!-- Translators: Imperative action label for hide lyrics in the player menu. -->
@@ -4439,8 +4441,8 @@
     <string name="lastfm_scrobble_music">Scrobble your music to Last.fm</string>
     <!-- Translators: Heading for scrobble sensitivity; retained for translation compatibility but not currently referenced by app code. -->
     <string name="lastfm_scrobble_sensitivity_title">Scrobble Sensitivity</string>
-    <!-- Translators: Option or section label for scrobble percentage in the Last.fm settings. %1$d is the percentage. -->
-    <string name="lastfm_scrobble_percentage">Percentage: %1$d%%</string>
+    <!-- Translators: Option or section label for scrobble percentage in the Last.fm settings. %1$d is the percentage; %2$s is the percent symbol. -->
+    <string name="lastfm_scrobble_percentage">Percentage: %1$d%2$s</string>
     <!-- Translators: Option or section label for changes save automatically; retained for translation compatibility but not currently referenced by app code. -->
     <string name="lastfm_changes_save_automatically">Changes save automatically.</string>
     <!-- Translators: Option or section label for invalid credentials in the Last.fm settings. -->
@@ -4620,7 +4622,7 @@
     <!-- Translators: Heading for uploaded songs in the playlist screen. -->
     <string name="uploaded_songs_title">Uploaded Songs</string>
     <!-- Translators: Supporting label for uploaded songs subtitle in the playlist screen. -->
-    <string name="uploaded_songs_subtitle">Songs you\'ve uploaded to YouTube Music</string>
+    <string name="uploaded_songs_subtitle">Songs you\u0027ve uploaded to YouTube Music</string>
     <!-- Translators: Empty-state message for uploaded songs empty in the playlist screen. -->
     <string name="uploaded_songs_empty">No uploaded songs</string>
     <!-- Translators: Empty-state guidance for uploaded songs in the playlist screen. -->
@@ -4656,7 +4658,7 @@
     <!-- Translators: Accessibility label for the back to categories control in the desktop app. -->
     <string name="back_to_categories_cd">Back to categories</string>
     <!-- Translators: Label for searching for in the desktop app. %1$s is the search query. -->
-    <string name="searching_for">Searching: \"%1$s\"</string>
+    <string name="searching_for">Searching: \u0022%1$s\u0022</string>
 
     <!-- Desktop: tray menu / system (limited: requires @Composable) -->
     <!-- Translators: Label for playing; retained for translation compatibility but not currently referenced by app code. -->
@@ -5012,7 +5014,7 @@
     <!-- Translators: Heading for duplicate playlist in the playlist import. -->
     <string name="import_duplicate_playlist_title">Playlist already exists</string>
     <!-- Translators: Confirmation prompt for duplicate playlist in the playlist import. %1$s is the playlist name; %2$d is the existing song count. -->
-    <string name="import_duplicate_playlist_message">A playlist named \"%1$s\" already exists with %2$d songs. Import anyway?</string>
+    <string name="import_duplicate_playlist_message">A playlist named \u0022%1$s\u0022 already exists with %2$d songs. Import anyway?</string>
     <!-- Translators: Imperative action label for duplicate playlist import anyway in the playlist import. -->
     <string name="import_duplicate_playlist_import_anyway">Import anyway</string>
     <!-- Translators: Imperative action label for duplicate playlist skip in the playlist import. -->
@@ -5119,4 +5121,6 @@
     <string name="user">User</string>
     <!-- Translators: Label for ms unit in the Android app. -->
     <string name="ms_unit">ms</string>
+    <string name="bitrate_value">%1$d kbps</string>
+    <string name="sample_rate_value">%1$d Hz</string>
 </resources>

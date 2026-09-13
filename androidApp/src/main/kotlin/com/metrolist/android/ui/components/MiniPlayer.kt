@@ -33,8 +33,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -134,7 +134,6 @@ private const val MINI_PLAYER_BLUR_RADIUS_PX = 30f
 fun MiniPlayer(
     onExpand: () -> Unit = {},
     onDpadExpand: () -> Unit = onExpand,
-    onDismiss: (() -> Unit)? = null,
     onNavigateToAlbum: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     bottomSheetState: BottomSheetState? = null,
@@ -202,7 +201,7 @@ fun MiniPlayer(
             modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                 .padding(horizontal = 12.dp)
                 .miniPlayerGestures(
                     layoutDirection = layoutDirection,
@@ -268,23 +267,6 @@ fun MiniPlayer(
         )
     }
 }
-
-internal enum class MiniPlayerVerticalDragAction {
-    EXPAND,
-    DISMISS,
-    RESET,
-}
-
-internal fun resolveMiniPlayerVerticalDrag(
-    distanceY: Float,
-    threshold: Float,
-    canDismiss: Boolean,
-): MiniPlayerVerticalDragAction =
-    when {
-        distanceY <= -threshold -> MiniPlayerVerticalDragAction.EXPAND
-        distanceY >= threshold && canDismiss -> MiniPlayerVerticalDragAction.DISMISS
-        else -> MiniPlayerVerticalDragAction.RESET
-    }
 
 private fun Modifier.miniPlayerGestures(
     layoutDirection: LayoutDirection,

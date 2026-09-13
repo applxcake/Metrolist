@@ -26,7 +26,7 @@ expect fun PlayerConnectedButtonGroup(
     repeatMode: RepeatMode = RepeatMode.OFF,
     onSleepTimerClick: (() -> Unit)? = null,
     isSleepTimerActive: Boolean = false,
-    sleepTimerProgress: Float? = null,
+    sleepTimerDisplay: String? = null,
     sleepTimerContentDescription: String? = null,
     onVideoClick: (() -> Unit)? = null,
     isVideoActive: Boolean = false,

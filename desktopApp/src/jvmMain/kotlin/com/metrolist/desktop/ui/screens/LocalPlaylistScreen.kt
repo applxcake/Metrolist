@@ -70,6 +70,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.CollectionMeta
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.reconcileLikedSongsAfterRefresh
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
@@ -100,24 +101,29 @@ fun LocalPlaylistScreen(type: String) {
 
 @Composable
 private fun LikedPlaylistScreen() {
-    var remoteSongs by remember { mutableStateOf<List<SongItem>?>(null) }
+    var songs by remember { mutableStateOf(PlayerState.likedSongs) }
     var isLoading by remember { mutableStateOf(false) }
+
+    LaunchedEffect(PlayerState.likedSongs) {
+        songs = PlayerState.likedSongs
+    }
 
     LaunchedEffect(Unit) {
         if (runCatching { GlobalYouTubeRepository.instance.canManagePlaylists() }.getOrDefault(false)) {
             isLoading = true
-            remoteSongs =
-                runCatching {
-                    GlobalYouTubeRepository.instance
-                        .getPlaylist("VLLM")
-                        .playlistSongs()
-                        .distinctBy { it.id }
-                }.getOrNull()
-                    ?.takeIf { it.isNotEmpty() }
-            remoteSongs?.let {
-                PlayerState.likedSongs = it
-                PlayerState.saveLikedSongs()
-            }
+            val localSnapshot = PlayerState.likedSongs
+            runCatching {
+                GlobalYouTubeRepository.instance
+                    .getPlaylist("VLLM")
+                    .playlistSongs()
+                    .distinctBy { it.id }
+            }.getOrNull()
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { remote ->
+                    songs = reconcileLikedSongsAfterRefresh(localSnapshot, PlayerState.likedSongs, remote)
+                    PlayerState.likedSongs = songs
+                    PlayerState.saveLikedSongs()
+                }
             isLoading = false
         }
     }
@@ -130,9 +136,14 @@ private fun LikedPlaylistScreen() {
             title = stringResource(Res.string.liked_songs_title),
             subtitle = stringResource(Res.string.liked_songs_subtitle),
             icon = MetrolistIcons.Filled.Favorite,
-            songs = remoteSongs ?: PlayerState.likedSongs,
+            songs = songs,
             emptyMessage = stringResource(Res.string.liked_songs_empty),
             emptyHint = stringResource(Res.string.liked_songs_empty_hint),
+            onReorderSongs = { reordered ->
+                songs = reordered
+                PlayerState.likedSongs = reordered
+                PlayerState.saveLikedSongs()
+            },
         )
     }
 }
@@ -307,6 +318,7 @@ private fun LocalPlaylistLayout(
     collectionMetadata: Map<String, CollectionMeta>? = null,
     onRemoveSongs: ((Set<String>) -> Unit)? = null,
     onClearCollection: (() -> Unit)? = null,
+    onReorderSongs: ((List<SongItem>) -> Unit)? = null,
 ) {
     val navigator = LocalNavigator.current
     val collectionMenu = rememberCursorContextMenuState()
@@ -353,6 +365,7 @@ private fun LocalPlaylistLayout(
             collectionMetadata = collectionMetadata,
             onRemoveSongs = onRemoveSongs,
             onClearCollection = onClearCollection,
+            onReorderSongs = onReorderSongs,
         )
 
         CollectionContextMenu(

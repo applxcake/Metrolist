@@ -44,14 +44,38 @@ object UiState {
     var showPlayerBackgroundStyleDialog by mutableStateOf(false)
     var showLayoutDialog by mutableStateOf(false)
     var showPlayerSettings by mutableStateOf(false)
-    var showPersistentPlayerDrawer by mutableStateOf(false)
+    private val persistentPlayerDrawerState = mutableStateOf(false)
+    var showPersistentPlayerDrawer: Boolean
+        get() = persistentPlayerDrawerState.value
+        set(value) {
+            persistentPlayerDrawerState.value = value
+            if (value) showLyricsDrawer = false
+        }
     var isSearchFocused by mutableStateOf(false)
     var isTextInputFocused by mutableStateOf(false)
-    var showLyricsDrawer by mutableStateOf(false)
+    private val lyricsDrawerState = mutableStateOf(false)
+    var showLyricsDrawer: Boolean
+        get() = lyricsDrawerState.value
+        set(value) {
+            lyricsDrawerState.value = value
+            if (value) persistentPlayerDrawerState.value = false
+        }
     var showVideoViewer by mutableStateOf(false)
     var showVideoFullscreen by mutableStateOf(false)
-    var showVideoFullscreenQueue by mutableStateOf(false)
-    var showVideoFullscreenLyrics by mutableStateOf(false)
+    private val videoFullscreenQueueState = mutableStateOf(false)
+    var showVideoFullscreenQueue: Boolean
+        get() = videoFullscreenQueueState.value
+        set(value) {
+            videoFullscreenQueueState.value = value
+            if (value) videoFullscreenLyricsState.value = false
+        }
+    private val videoFullscreenLyricsState = mutableStateOf(false)
+    var showVideoFullscreenLyrics: Boolean
+        get() = videoFullscreenLyricsState.value
+        set(value) {
+            videoFullscreenLyricsState.value = value
+            if (value) videoFullscreenQueueState.value = false
+        }
     var showVideoStatsForNerds by mutableStateOf(false)
     var showContentSettings by mutableStateOf(false)
     var showLyricsSettings by mutableStateOf(false)

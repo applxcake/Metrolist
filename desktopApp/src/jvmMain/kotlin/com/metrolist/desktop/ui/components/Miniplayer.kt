@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import com.metrolist.desktop.state.ListenTogetherState
 import com.metrolist.desktop.state.PlayerState
@@ -89,6 +90,7 @@ import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.utils.OsUtil
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -97,7 +99,13 @@ fun MiniplayerWindow() {
 
     val isFocusMode = PlayerState.miniplayerFocusMode
     val windowSize = if (isFocusMode) DpSize(300.dp, 300.dp) else DpSize(380.dp, 120.dp)
-    val windowState = remember { WindowState(size = windowSize) }
+    val windowState =
+        remember {
+            WindowState(
+                position = WindowPosition.Aligned(Alignment.BottomEnd),
+                size = windowSize,
+            )
+        }
 
     // Sync window size when mode changes
     LaunchedEffect(isFocusMode) {
@@ -105,7 +113,7 @@ fun MiniplayerWindow() {
     }
 
     val seedColor = UiState.seedColor
-    val isNightMode = Settings.shared.pureBlack
+    val isNightMode = Settings.shared.isPureBlackTheme()
 
     Window(
         onCloseRequest = { PlayerState.showMiniplayer = false },
@@ -113,7 +121,9 @@ fun MiniplayerWindow() {
         resizable = false,
         visible = true,
         undecorated = true,
-        transparent = true,
+        // Transparent undecorated windows are not composited reliably by Linux
+        // desktop backends and can consume the main render loop without drawing.
+        transparent = !OsUtil.isLinux,
         state = windowState,
         alwaysOnTop = true,
     ) {
@@ -186,30 +196,28 @@ private fun StandardMiniplayer(
                     .fillMaxSize()
                     .clip(RoundedCornerShape(16.dp)),
         ) {
-            // Blurred Background - Uses album art for a rich blur effect
-            AsyncImage(
-                url = PlayerState.currentArtworkUrl ?: "",
-                modifier = Modifier.fillMaxSize().blur(250.dp),
-                shape = RoundedCornerShape(0.dp),
-                contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
-            )
-
-            // Tint/Opacity layer - Increased alpha for lower transparency
-            // Remove overlay in expanded mode (focus mode) so album art is not hidden
-            if (!PlayerState.miniplayerFocusMode) {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                if (isNightMode) {
-                                    Color.Black.copy(alpha = 0.99f)
-                                } else {
-                                    colorScheme.surfaceContainerHigh.copy(alpha = 0.98f)
-                                },
-                            ),
+            if (!OsUtil.isLinux) {
+                AsyncImage(
+                    url = PlayerState.currentArtworkUrl ?: "",
+                    modifier = Modifier.fillMaxSize().blur(250.dp),
+                    shape = RoundedCornerShape(0.dp),
+                    contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
                 )
+                if (!PlayerState.miniplayerFocusMode) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    if (isNightMode) {
+                                        Color.Black.copy(alpha = 0.99f)
+                                    } else {
+                                        colorScheme.surfaceContainerHigh.copy(alpha = 0.98f)
+                                    },
+                                ),
+                    )
+                }
             }
 
             // Main content shifted slightly up to remove gap and make room for slider
@@ -428,7 +436,7 @@ private fun FocusModeMiniplayer(
                 url = PlayerState.currentArtworkUrl ?: "",
                 modifier =
                     Modifier.fillMaxSize().then(
-                        if (showControls) Modifier.blur(150.dp) else Modifier,
+                        if (!OsUtil.isLinux && showControls) Modifier.blur(150.dp) else Modifier,
                     ),
                 shape = RoundedCornerShape(0.dp),
                 contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,

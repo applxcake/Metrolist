@@ -1,62 +1,526 @@
 {
-  "resources": ["lyrics_timing_unsynced", "lyrics_timing_line_synced", "lyrics_timing_word_synced"],
+  "resources": [
+    "lyrics_timing_unsynced",
+    "lyrics_timing_line_synced",
+    "lyrics_timing_word_synced",
+    "song_cache_location_custom",
+    "song_cache_location_custom_desc",
+    "bitrate_value",
+    "sample_rate_value"
+  ],
   "translations": {
-    "values-ar": ["كلمات غير متزامنة", "كلمات متزامنة حسب السطر", "كلمات متزامنة حسب الكلمة"],
-    "values-be": ["Несінхранізаваны тэкст", "Тэкст, сінхранізаваны па радках", "Тэкст, сінхранізаваны па словах"],
-    "values-bg": ["Несинхронизиран текст", "Текст, синхронизиран по редове", "Текст, синхронизиран по думи"],
-    "values-bn": ["সময়চিহ্ন ছাড়া গানের কথা", "লাইন অনুযায়ী সমলয় গানের কথা", "শব্দ অনুযায়ী সমলয় গানের কথা"],
-    "values-bn-rIN": ["সময়চিহ্ন ছাড়া গানের কথা", "লাইন অনুযায়ী সমলয় গানের কথা", "শব্দ অনুযায়ী সমলয় গানের কথা"],
-    "values-bs": ["Nesinhronizirani tekst", "Tekst sinhroniziran po redovima", "Tekst sinhroniziran po riječima"],
-    "values-ca": ["Lletres no sincronitzades", "Lletres sincronitzades per línia", "Lletres sincronitzades per paraula"],
-    "values-da": ["Usynkroniserede sangtekster", "Linjesynkroniserede sangtekster", "Ordsynkroniserede sangtekster"],
-    "values-cs": ["Nesynchronizovaný text", "Text synchronizovaný po řádcích", "Text synchronizovaný po slovech"],
-    "values-de": ["Nicht synchronisierter Liedtext", "Zeilensynchroner Liedtext", "Wortsynchroner Liedtext"],
-    "values-el": ["Μη συγχρονισμένοι στίχοι", "Στίχοι συγχρονισμένοι ανά γραμμή", "Στίχοι συγχρονισμένοι ανά λέξη"],
-    "values-en": null,
-    "values-en-rCA": null,
-    "values-es": ["Letra sin sincronizar", "Letra sincronizada por línea", "Letra sincronizada por palabra"],
-    "values-es-rUS": ["Letra sin sincronizar", "Letra sincronizada por línea", "Letra sincronizada por palabra"],
-    "values-et": ["Sünkroonimata laulusõnad", "Reapõhiselt sünkroonitud laulusõnad", "Sõnapõhiselt sünkroonitud laulusõnad"],
-    "values-fa": ["متن ترانه بدون همگام‌سازی", "متن ترانه همگام‌شده خط‌به‌خط", "متن ترانه همگام‌شده واژه‌به‌واژه"],
-    "values-fi": ["Synkronoimattomat sanoitukset", "Rivikohtaisesti synkronoidut sanoitukset", "Sanakohtaisesti synkronoidut sanoitukset"],
-    "values-fil": ["Lirikong walang tiyempo", "Lirikong may tiyempo bawat linya", "Lirikong may tiyempo bawat salita"],
-    "values-fr": ["Paroles non synchronisées", "Paroles synchronisées par ligne", "Paroles synchronisées par mot"],
-    "values-hi": ["बिना समन्वय वाले बोल", "पंक्ति के अनुसार समन्वित बोल", "शब्द के अनुसार समन्वित बोल"],
-    "values-hin": ["Bina sync ke lyrics", "Line se sync kiye lyrics", "Har shabd se sync kiye lyrics"],
-    "values-hr": ["Nesinkronizirani stihovi", "Stihovi sinkronizirani po retcima", "Stihovi sinkronizirani po riječima"],
-    "values-hu": ["Nem szinkronizált dalszöveg", "Soronként szinkronizált dalszöveg", "Szavanként szinkronizált dalszöveg"],
-    "values-in": ["Lirik tanpa sinkronisasi", "Lirik tersinkron per baris", "Lirik tersinkron per kata"],
-    "values-it": ["Testo non sincronizzato", "Testo sincronizzato per riga", "Testo sincronizzato per parola"],
-    "values-iw": ["מילים לא מסונכרנות", "מילים מסונכרנות לפי שורה", "מילים מסונכרנות לפי מילה"],
-    "values-ja": ["同期なしの歌詞", "行単位で同期した歌詞", "単語単位で同期した歌詞"],
-    "values-ko": ["동기화되지 않은 가사", "줄 단위로 동기화된 가사", "단어 단위로 동기화된 가사"],
-    "values-lt": ["Nesinchronizuoti dainų žodžiai", "Eilutėmis sinchronizuoti dainų žodžiai", "Žodžiais sinchronizuoti dainų žodžiai"],
-    "values-lv": ["Nesinhronizēti dziesmu vārdi", "Pa rindām sinhronizēti dziesmu vārdi", "Pa vārdiem sinhronizēti dziesmu vārdi"],
-    "values-ml": ["സമന്വയിപ്പിക്കാത്ത വരികൾ", "വരി അടിസ്ഥാനത്തിൽ സമന്വയിപ്പിച്ച വരികൾ", "വാക്ക് അടിസ്ഥാനത്തിൽ സമന്വയിപ്പിച്ച വരികൾ"],
-    "values-ms": ["Lirik tidak disegerakkan", "Lirik disegerakkan mengikut baris", "Lirik disegerakkan mengikut perkataan"],
-    "values-ne": ["असिङ्क्रोनाइज गरिएका लिरिक्स", "हरफअनुसार सिङ्क्रोनाइज गरिएका लिरिक्स", "शब्दअनुसार सिङ्क्रोनाइज गरिएका लिरिक्स"],
-    "values-nb-rNO": ["Usynkronisert sangtekst", "Linjesynkronisert sangtekst", "Ordsynkronisert sangtekst"],
-    "values-nl": ["Niet-gesynchroniseerde songtekst", "Regelgesynchroniseerde songtekst", "Woordgesynchroniseerde songtekst"],
-    "values-nn": ["Usynkronisert songtekst", "Linjesynkronisert songtekst", "Ordsynkronisert songtekst"],
-    "values-pa": ["ਸਮੇਂ ਨਾਲ ਨਾ ਮਿਲਾਏ ਗਏ ਬੋਲ", "ਹਰ ਲਾਈਨ ਅਨੁਸਾਰ ਸਮੇਂ ਨਾਲ ਮਿਲਾਏ ਬੋਲ", "ਹਰ ਸ਼ਬਦ ਅਨੁਸਾਰ ਸਮੇਂ ਨਾਲ ਮਿਲਾਏ ਬੋਲ"],
-    "values-pl": ["Niezsynchronizowany tekst", "Tekst zsynchronizowany wierszami", "Tekst zsynchronizowany słowami"],
-    "values-pt": ["Letra não sincronizada", "Letra sincronizada por linha", "Letra sincronizada por palavra"],
-    "values-pt-rBR": ["Letra não sincronizada", "Letra sincronizada por linha", "Letra sincronizada por palavra"],
-    "values-ro": ["Versuri nesincronizate", "Versuri sincronizate pe rânduri", "Versuri sincronizate pe cuvinte"],
-    "values-ru": ["Несинхронизированный текст", "Текст с построчной синхронизацией", "Текст с пословной синхронизацией"],
-    "values-si": ["සමමුහුර්ත නොකළ ගී පද", "පේළිය අනුව සමමුහුර්ත කළ ගී පද", "වචනය අනුව සමමුහුර්ත කළ ගී පද"],
-    "values-sk": ["Nesynchronizovaný text", "Text synchronizovaný po riadkoch", "Text synchronizovaný po slovách"],
-    "values-sl": ["Nesinhronizirano besedilo", "Besedilo sinhronizirano po vrsticah", "Besedilo sinhronizirano po besedah"],
-    "values-sr": ["Несинхронизовани стихови", "Стихови синхронизовани по редовима", "Стихови синхронизовани по речима"],
-    "values-sv": ["Osynkroniserad låttext", "Radsynkroniserad låttext", "Ordsynkroniserad låttext"],
-    "values-ta": ["ஒத்திசைக்கப்படாத பாடல்வரிகள்", "வரிவாரியாக ஒத்திசைக்கப்பட்ட பாடல்வரிகள்", "சொல்வாரியாக ஒத்திசைக்கப்பட்ட பாடல்வரிகள்"],
-    "values-te": ["సమకాలీకరించని పాట సాహిత్యం", "పంక్తుల వారీగా సమకాలీకరించిన పాట సాహిత్యం", "పదాల వారీగా సమకాలీకరించిన పాట సాహిత్యం"],
-    "values-th": ["เนื้อเพลงไม่มีการจับเวลา", "เนื้อเพลงที่จับเวลารายบรรทัด", "เนื้อเพลงที่จับเวลารายคำ"],
-    "values-tr": ["Eşzamanlanmamış şarkı sözleri", "Satır satır eşzamanlanmış şarkı sözleri", "Kelime kelime eşzamanlanmış şarkı sözleri"],
-    "values-uk": ["Несинхронізований текст", "Текст із синхронізацією за рядками", "Текст із синхронізацією за словами"],
-    "values-ur": ["غیر ہم وقت گانے کے بول", "سطر کے لحاظ سے ہم وقت گانے کے بول", "لفظ کے لحاظ سے ہم وقت گانے کے بول"],
-    "values-vi": ["Lời bài hát chưa đồng bộ", "Lời bài hát đồng bộ theo dòng", "Lời bài hát đồng bộ theo từ"],
-    "values-zh-rCN": ["未同步歌词", "逐行同步歌词", "逐字同步歌词"],
-    "values-zh-rTW": ["未同步歌詞", "逐行同步歌詞", "逐字同步歌詞"]
+    "values-ar": [
+      "كلمات غير متزامنة",
+      "كلمات متزامنة حسب السطر",
+      "كلمات متزامنة حسب الكلمة",
+      "مجلد مخصص",
+      "مجلد مخصص محدد عبر Storage Access Framework",
+      "%1$d كيلوبت/ث",
+      "%1$d هرتز"
+    ],
+    "values-be": [
+      "Несінхранізаваны тэкст",
+      "Тэкст, сінхранізаваны па радках",
+      "Тэкст, сінхранізаваны па словах",
+      "Уласная папка",
+      "Уласная папка, выбраная праз Storage Access Framework",
+      "%1$d кбіт/с",
+      "%1$d Гц"
+    ],
+    "values-bg": [
+      "Несинхронизиран текст",
+      "Текст, синхронизиран по редове",
+      "Текст, синхронизиран по думи",
+      "Персонализирана папка",
+      "Персонализирана папка, избрана чрез Storage Access Framework",
+      "%1$d кбит/с",
+      "%1$d Hz"
+    ],
+    "values-bn": [
+      "সময়চিহ্ন ছাড়া গানের কথা",
+      "লাইন অনুযায়ী সমলয় গানের কথা",
+      "শব্দ অনুযায়ী সমলয় গানের কথা",
+      "কাস্টম ফোল্ডার",
+      "Storage Access Framework-এর মাধ্যমে নির্বাচিত কাস্টম ফোল্ডার",
+      "%1$d কিলোবিট/সেকেন্ড",
+      "%1$d হার্টজ"
+    ],
+    "values-bn-rIN": [
+      "সময়চিহ্ন ছাড়া গানের কথা",
+      "লাইন অনুযায়ী সমলয় গানের কথা",
+      "শব্দ অনুযায়ী সমলয় গানের কথা",
+      "কাস্টম ফোল্ডার",
+      "Storage Access Framework-এর মাধ্যমে নির্বাচিত কাস্টম ফোল্ডার",
+      "%1$d কিলোবিট/সেকেন্ড",
+      "%1$d হার্টজ"
+    ],
+    "values-bs": [
+      "Nesinhronizirani tekst",
+      "Tekst sinhroniziran po redovima",
+      "Tekst sinhroniziran po riječima",
+      "Prilagođena fascikla",
+      "Prilagođena fascikla izabrana putem Storage Access Frameworka",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-ca": [
+      "Lletres no sincronitzades",
+      "Lletres sincronitzades per línia",
+      "Lletres sincronitzades per paraula",
+      "Carpeta personalitzada",
+      "Carpeta personalitzada seleccionada mitjançant Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-da": [
+      "Usynkroniserede sangtekster",
+      "Linjesynkroniserede sangtekster",
+      "Ordsynkroniserede sangtekster",
+      "Brugerdefineret mappe",
+      "Brugerdefineret mappe valgt via Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-cs": [
+      "Nesynchronizovaný text",
+      "Text synchronizovaný po řádcích",
+      "Text synchronizovaný po slovech",
+      "Vlastní složka",
+      "Vlastní složka vybraná pomocí Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-de": [
+      "Nicht synchronisierter Liedtext",
+      "Zeilensynchroner Liedtext",
+      "Wortsynchroner Liedtext",
+      "Benutzerdefinierter Ordner",
+      "Über Storage Access Framework ausgewählter benutzerdefinierter Ordner",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-el": [
+      "Μη συγχρονισμένοι στίχοι",
+      "Στίχοι συγχρονισμένοι ανά γραμμή",
+      "Στίχοι συγχρονισμένοι ανά λέξη",
+      "Προσαρμοσμένος φάκελος",
+      "Προσαρμοσμένος φάκελος που επιλέχθηκε μέσω του Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-en": [
+      "Unsynced lyrics",
+      "Line-synced lyrics",
+      "Word-synced lyrics",
+      "Custom folder",
+      "Custom folder selected via Storage Access Framework",
+      "%1$d kbps",
+      "%1$d Hz"
+    ],
+    "values-en-rCA": [
+      "Unsynced lyrics",
+      "Line-synced lyrics",
+      "Word-synced lyrics",
+      "Custom folder",
+      "Custom folder selected via Storage Access Framework",
+      "%1$d kbps",
+      "%1$d Hz"
+    ],
+    "values-es": [
+      "Letra sin sincronizar",
+      "Letra sincronizada por línea",
+      "Letra sincronizada por palabra",
+      "Carpeta personalizada",
+      "Carpeta personalizada seleccionada mediante Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-es-rUS": [
+      "Letra sin sincronizar",
+      "Letra sincronizada por línea",
+      "Letra sincronizada por palabra",
+      "Carpeta personalizada",
+      "Carpeta personalizada seleccionada mediante Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-et": [
+      "Sünkroonimata laulusõnad",
+      "Reapõhiselt sünkroonitud laulusõnad",
+      "Sõnapõhiselt sünkroonitud laulusõnad",
+      "Kohandatud kaust",
+      "Storage Access Frameworki kaudu valitud kohandatud kaust",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-fa": [
+      "متن ترانه بدون همگام‌سازی",
+      "متن ترانه همگام‌شده خط‌به‌خط",
+      "متن ترانه همگام‌شده واژه‌به‌واژه",
+      "پوشه سفارشی",
+      "پوشه سفارشی انتخاب‌شده از طریق Storage Access Framework",
+      "%1$d کیلوبیت/ثانیه",
+      "%1$d هرتز"
+    ],
+    "values-fi": [
+      "Synkronoimattomat sanoitukset",
+      "Rivikohtaisesti synkronoidut sanoitukset",
+      "Sanakohtaisesti synkronoidut sanoitukset",
+      "Mukautettu kansio",
+      "Storage Access Frameworkin kautta valittu mukautettu kansio",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-fil": [
+      "Lirikong walang tiyempo",
+      "Lirikong may tiyempo bawat linya",
+      "Lirikong may tiyempo bawat salita",
+      "Custom na folder",
+      "Custom na folder na pinili gamit ang Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-fr": [
+      "Paroles non synchronisées",
+      "Paroles synchronisées par ligne",
+      "Paroles synchronisées par mot",
+      "Dossier personnalisé",
+      "Dossier personnalisé sélectionné via Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-hi": [
+      "बिना समन्वय वाले बोल",
+      "पंक्ति के अनुसार समन्वित बोल",
+      "शब्द के अनुसार समन्वित बोल",
+      "कस्टम फ़ोल्डर",
+      "Storage Access Framework से चुना गया कस्टम फ़ोल्डर",
+      "%1$d किलोबिट/सेकंड",
+      "%1$d हर्ट्ज़"
+    ],
+    "values-hin": [
+      "Bina sync ke lyrics",
+      "Line se sync kiye lyrics",
+      "Har shabd se sync kiye lyrics",
+      "Custom folder",
+      "Storage Access Framework se chuna gaya custom folder",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-hr": [
+      "Nesinkronizirani stihovi",
+      "Stihovi sinkronizirani po retcima",
+      "Stihovi sinkronizirani po riječima",
+      "Prilagođena mapa",
+      "Prilagođena mapa odabrana putem Storage Access Frameworka",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-hu": [
+      "Nem szinkronizált dalszöveg",
+      "Soronként szinkronizált dalszöveg",
+      "Szavanként szinkronizált dalszöveg",
+      "Egyéni mappa",
+      "A Storage Access Frameworkön keresztül kiválasztott egyéni mappa",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-in": [
+      "Lirik tanpa sinkronisasi",
+      "Lirik tersinkron per baris",
+      "Lirik tersinkron per kata",
+      "Folder khusus",
+      "Folder khusus yang dipilih melalui Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-it": [
+      "Testo non sincronizzato",
+      "Testo sincronizzato per riga",
+      "Testo sincronizzato per parola",
+      "Cartella personalizzata",
+      "Cartella personalizzata selezionata tramite Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-iw": [
+      "מילים לא מסונכרנות",
+      "מילים מסונכרנות לפי שורה",
+      "מילים מסונכרנות לפי מילה",
+      "תיקייה מותאמת אישית",
+      "תיקייה מותאמת אישית שנבחרה דרך Storage Access Framework",
+      "%1$d קילוביט/שנייה",
+      "%1$d הרץ"
+    ],
+    "values-ja": [
+      "同期なしの歌詞",
+      "行単位で同期した歌詞",
+      "単語単位で同期した歌詞",
+      "カスタムフォルダ",
+      "Storage Access Framework で選択したカスタムフォルダ",
+      "%1$d kbps",
+      "%1$d Hz"
+    ],
+    "values-ko": [
+      "동기화되지 않은 가사",
+      "줄 단위로 동기화된 가사",
+      "단어 단위로 동기화된 가사",
+      "맞춤 폴더",
+      "Storage Access Framework를 통해 선택한 맞춤 폴더",
+      "%1$d kbps",
+      "%1$d Hz"
+    ],
+    "values-lt": [
+      "Nesinchronizuoti dainų žodžiai",
+      "Eilutėmis sinchronizuoti dainų žodžiai",
+      "Žodžiais sinchronizuoti dainų žodžiai",
+      "Pasirinktinis aplankas",
+      "Pasirinktinis aplankas, pasirinktas per Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-lv": [
+      "Nesinhronizēti dziesmu vārdi",
+      "Pa rindām sinhronizēti dziesmu vārdi",
+      "Pa vārdiem sinhronizēti dziesmu vārdi",
+      "Pielāgota mape",
+      "Pielāgota mape, kas atlasīta, izmantojot Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-ml": [
+      "സമന്വയിപ്പിക്കാത്ത വരികൾ",
+      "വരി അടിസ്ഥാനത്തിൽ സമന്വയിപ്പിച്ച വരികൾ",
+      "വാക്ക് അടിസ്ഥാനത്തിൽ സമന്വയിപ്പിച്ച വരികൾ",
+      "ഇഷ്ടാനുസൃത ഫോൾഡർ",
+      "Storage Access Framework വഴി തിരഞ്ഞെടുത്ത ഇഷ്ടാനുസൃത ഫോൾഡർ",
+      "%1$d കിലോബിറ്റ്/സെക്കൻഡ്",
+      "%1$d ഹെർട്സ്"
+    ],
+    "values-ms": [
+      "Lirik tidak disegerakkan",
+      "Lirik disegerakkan mengikut baris",
+      "Lirik disegerakkan mengikut perkataan",
+      "Folder tersuai",
+      "Folder tersuai yang dipilih melalui Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-ne": [
+      "असिङ्क्रोनाइज गरिएका लिरिक्स",
+      "हरफअनुसार सिङ्क्रोनाइज गरिएका लिरिक्स",
+      "शब्दअनुसार सिङ्क्रोनाइज गरिएका लिरिक्स",
+      "कस्टम फोल्डर",
+      "Storage Access Framework मार्फत चयन गरिएको कस्टम फोल्डर",
+      "%1$d किलोबिट/सेकेन्ड",
+      "%1$d हर्ट्ज"
+    ],
+    "values-nb-rNO": [
+      "Usynkronisert sangtekst",
+      "Linjesynkronisert sangtekst",
+      "Ordsynkronisert sangtekst",
+      "Egendefinert mappe",
+      "Egendefinert mappe valgt via Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-nl": [
+      "Niet-gesynchroniseerde songtekst",
+      "Regelgesynchroniseerde songtekst",
+      "Woordgesynchroniseerde songtekst",
+      "Aangepaste map",
+      "Aangepaste map geselecteerd via Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-nn": [
+      "Usynkronisert songtekst",
+      "Linjesynkronisert songtekst",
+      "Ordsynkronisert songtekst",
+      "Tilpassa mappe",
+      "Tilpassa mappe vald via Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-pa": [
+      "ਸਮੇਂ ਨਾਲ ਨਾ ਮਿਲਾਏ ਗਏ ਬੋਲ",
+      "ਹਰ ਲਾਈਨ ਅਨੁਸਾਰ ਸਮੇਂ ਨਾਲ ਮਿਲਾਏ ਬੋਲ",
+      "ਹਰ ਸ਼ਬਦ ਅਨੁਸਾਰ ਸਮੇਂ ਨਾਲ ਮਿਲਾਏ ਬੋਲ",
+      "ਕਸਟਮ ਫੋਲਡਰ",
+      "Storage Access Framework ਰਾਹੀਂ ਚੁਣਿਆ ਕਸਟਮ ਫੋਲਡਰ",
+      "%1$d ਕਿਲੋਬਿਟ/ਸਕਿੰਟ",
+      "%1$d ਹਰਟਜ਼"
+    ],
+    "values-pl": [
+      "Niezsynchronizowany tekst",
+      "Tekst zsynchronizowany wierszami",
+      "Tekst zsynchronizowany słowami",
+      "Niestandardowy folder",
+      "Niestandardowy folder wybrany przez Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-pt": [
+      "Letra não sincronizada",
+      "Letra sincronizada por linha",
+      "Letra sincronizada por palavra",
+      "Pasta personalizada",
+      "Pasta personalizada selecionada através do Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-pt-rBR": [
+      "Letra não sincronizada",
+      "Letra sincronizada por linha",
+      "Letra sincronizada por palavra",
+      "Pasta personalizada",
+      "Pasta personalizada selecionada pelo Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-ro": [
+      "Versuri nesincronizate",
+      "Versuri sincronizate pe rânduri",
+      "Versuri sincronizate pe cuvinte",
+      "Dosar personalizat",
+      "Dosar personalizat selectat prin Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-ru": [
+      "Несинхронизированный текст",
+      "Текст с построчной синхронизацией",
+      "Текст с пословной синхронизацией",
+      "Пользовательская папка",
+      "Пользовательская папка, выбранная через Storage Access Framework",
+      "%1$d кбит/с",
+      "%1$d Гц"
+    ],
+    "values-si": [
+      "සමමුහුර්ත නොකළ ගී පද",
+      "පේළිය අනුව සමමුහුර්ත කළ ගී පද",
+      "වචනය අනුව සමමුහුර්ත කළ ගී පද",
+      "අභිරුචි ෆෝල්ඩරය",
+      "Storage Access Framework හරහා තෝරාගත් අභිරුචි ෆෝල්ඩරය",
+      "%1$d කිලෝබිට්/තත්පර",
+      "%1$d හර්ට්ස්"
+    ],
+    "values-sk": [
+      "Nesynchronizovaný text",
+      "Text synchronizovaný po riadkoch",
+      "Text synchronizovaný po slovách",
+      "Vlastný priečinok",
+      "Vlastný priečinok vybraný cez Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-sl": [
+      "Nesinhronizirano besedilo",
+      "Besedilo sinhronizirano po vrsticah",
+      "Besedilo sinhronizirano po besedah",
+      "Mapa po meri",
+      "Mapa po meri, izbrana prek Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-sr": [
+      "Несинхронизовани стихови",
+      "Стихови синхронизовани по редовима",
+      "Стихови синхронизовани по речима",
+      "Прилагођена фасцикла",
+      "Прилагођена фасцикла изабрана преко Storage Access Framework-а",
+      "%1$d кбит/с",
+      "%1$d Hz"
+    ],
+    "values-sv": [
+      "Osynkroniserad låttext",
+      "Radsynkroniserad låttext",
+      "Ordsynkroniserad låttext",
+      "Anpassad mapp",
+      "Anpassad mapp vald via Storage Access Framework",
+      "%1$d kbit/s",
+      "%1$d Hz"
+    ],
+    "values-ta": [
+      "ஒத்திசைக்கப்படாத பாடல்வரிகள்",
+      "வரிவாரியாக ஒத்திசைக்கப்பட்ட பாடல்வரிகள்",
+      "சொல்வாரியாக ஒத்திசைக்கப்பட்ட பாடல்வரிகள்",
+      "தனிப்பயன் கோப்புறை",
+      "Storage Access Framework மூலம் தேர்ந்தெடுக்கப்பட்ட தனிப்பயன் கோப்புறை",
+      "%1$d கிலோபிட்/விநாடி",
+      "%1$d ஹெர்ட்ஸ்"
+    ],
+    "values-te": [
+      "సమకాలీకరించని పాట సాహిత్యం",
+      "పంక్తుల వారీగా సమకాలీకరించిన పాట సాహిత్యం",
+      "పదాల వారీగా సమకాలీకరించిన పాట సాహిత్యం",
+      "అనుకూల ఫోల్డర్",
+      "Storage Access Framework ద్వారా ఎంచుకున్న అనుకూల ఫోల్డర్",
+      "%1$d కిలోబిట్/సెకను",
+      "%1$d హెర్ట్జ్"
+    ],
+    "values-th": [
+      "เนื้อเพลงไม่มีการจับเวลา",
+      "เนื้อเพลงที่จับเวลารายบรรทัด",
+      "เนื้อเพลงที่จับเวลารายคำ",
+      "โฟลเดอร์ที่กำหนดเอง",
+      "โฟลเดอร์ที่กำหนดเองซึ่งเลือกผ่าน Storage Access Framework",
+      "%1$d กิโลบิต/วินาที",
+      "%1$d เฮิรตซ์"
+    ],
+    "values-tr": [
+      "Eşzamanlanmamış şarkı sözleri",
+      "Satır satır eşzamanlanmış şarkı sözleri",
+      "Kelime kelime eşzamanlanmış şarkı sözleri",
+      "Özel klasör",
+      "Storage Access Framework ile seçilen özel klasör",
+      "%1$d kbit/sn",
+      "%1$d Hz"
+    ],
+    "values-uk": [
+      "Несинхронізований текст",
+      "Текст із синхронізацією за рядками",
+      "Текст із синхронізацією за словами",
+      "Власна папка",
+      "Власна папка, вибрана через Storage Access Framework",
+      "%1$d кбіт/с",
+      "%1$d Гц"
+    ],
+    "values-ur": [
+      "غیر ہم وقت گانے کے بول",
+      "سطر کے لحاظ سے ہم وقت گانے کے بول",
+      "لفظ کے لحاظ سے ہم وقت گانے کے بول",
+      "حسب ضرورت فولڈر",
+      "Storage Access Framework کے ذریعے منتخب کردہ حسب ضرورت فولڈر",
+      "%1$d کلو بٹ/سیکنڈ",
+      "%1$d ہرٹز"
+    ],
+    "values-vi": [
+      "Lời bài hát chưa đồng bộ",
+      "Lời bài hát đồng bộ theo dòng",
+      "Lời bài hát đồng bộ theo từ",
+      "Thư mục tùy chỉnh",
+      "Thư mục tùy chỉnh được chọn qua Storage Access Framework",
+      "%1$d kbit/giây",
+      "%1$d Hz"
+    ],
+    "values-zh-rCN": [
+      "未同步歌词",
+      "逐行同步歌词",
+      "逐字同步歌词",
+      "自定义文件夹",
+      "通过 Storage Access Framework 选择的自定义文件夹",
+      "%1$d 千比特/秒",
+      "%1$d 赫兹"
+    ],
+    "values-zh-rTW": [
+      "未同步歌詞",
+      "逐行同步歌詞",
+      "逐字同步歌詞",
+      "自訂資料夾",
+      "透過 Storage Access Framework 選取的自訂資料夾",
+      "%1$d 千位元/秒",
+      "%1$d 赫茲"
+    ]
   }
 }

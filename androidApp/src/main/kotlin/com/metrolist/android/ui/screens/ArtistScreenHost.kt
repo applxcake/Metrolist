@@ -31,6 +31,7 @@ import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.ArtistViewModel
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
@@ -174,6 +175,7 @@ fun ArtistScreenHost(
                 viewModel.subscribe(artist.id, isSubscribed)
             }
         },
+        onUnblockClick = { displayArtist?.let { BlockedContent.unblockArtist(it.id) } },
         showMonthlyListeners = Settings.shared.showMonthlyListeners,
         showSubscriberCount = Settings.shared.showArtistSubscriberCount,
         description = displayArtist?.description?.takeIf(String::isNotBlank) ?: uiState.lastFmBio,

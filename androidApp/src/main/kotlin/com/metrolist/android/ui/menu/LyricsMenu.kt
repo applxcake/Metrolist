@@ -81,8 +81,6 @@ import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
-import com.metrolist.shared.ui.menu.MediaMenuHeader
-import com.metrolist.shared.ui.menu.MediaMenuHeaderAction
 import com.metrolist.shared.ui.theme.ComponentShapes
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -93,8 +91,6 @@ fun LyricsMenu(
     songTitle: String,
     artistName: String,
     artworkUrl: String? = null,
-    isLiked: Boolean = false,
-    isPlaying: Boolean = false,
     volume: Float = 1f,
     lyricsOffsetMs: Int = 0,
     manualAiTranslationEnabled: Boolean = false,
@@ -107,8 +103,6 @@ fun LyricsMenu(
     onLyricsOffsetChange: ((Int) -> Unit)? = null,
     onManualAiTranslationChange: (Boolean) -> Unit = {},
     onEditLyrics: ((String) -> Unit)? = null,
-    onToggleLike: () -> Unit = {},
-    onTogglePlayPause: () -> Unit = {},
     onVolumeChange: (Float) -> Unit = {},
     onNewAiTranslation: () -> Unit = {},
 ) {
@@ -272,6 +266,11 @@ fun LyricsMenu(
     }
 
     // --- Main Bottom Sheet ---
+    val menuCardColors =
+        CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        )
+
     AdaptiveModalBottomSheet(
         onDismissRequest = onDismiss,
         shape = ComponentShapes.BottomSheetShape,
@@ -287,29 +286,13 @@ fun LyricsMenu(
                     bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
                 ),
         ) {
-            // Header: Title, Artist, Thumbnail, Like, Play/Pause
+            // Header: Title, Artist, Thumbnail
             item {
                 ExpressiveMediaMenuHeader(
                     title = songTitle,
                     subtitle = artistName,
                     thumbnail = artworkUrl,
                     modifier = Modifier.padding(top = 12.dp),
-                    actions =
-                        listOf(
-                            MediaMenuHeaderAction(
-                                icon = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                                contentDescription = stringResource(if (isLiked) R.string.unlike else R.string.action_like),
-                                onClick = onToggleLike,
-                                isToggle = true,
-                                isChecked = isLiked,
-                            ),
-                            MediaMenuHeaderAction(
-                                icon = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                                contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
-                                onClick = onTogglePlayPause,
-                                isPrimary = true,
-                            ),
-                        ),
                 )
             }
 
@@ -363,6 +346,7 @@ fun LyricsMenu(
                         listOfNotNull(
                             Material3MenuItemData(
                                 title = { Text(stringResource(R.string.ai_translation_for_track)) },
+                                cardColors = menuCardColors,
                                 icon = {
                                     Icon(
                                         imageVector = MetrolistIcons.Outlined.Translate,
@@ -390,6 +374,7 @@ fun LyricsMenu(
                                 Material3MenuItemData(
                                     title = { Text(stringResource(R.string.ai_translation_new_title)) },
                                     description = { Text(stringResource(R.string.ai_translation_new_desc)) },
+                                    cardColors = menuCardColors,
                                     icon = {
                                         Icon(
                                             imageVector = MetrolistIcons.Outlined.Cached,
@@ -405,6 +390,7 @@ fun LyricsMenu(
                             },
                             Material3MenuItemData(
                                 title = { Text(stringResource(R.string.lyrics_romanize_title)) },
+                                cardColors = menuCardColors,
                                 icon = {
                                     Icon(
                                         imageVector = MetrolistIcons.Outlined.Translate,
@@ -429,6 +415,7 @@ fun LyricsMenu(
                                 Material3MenuItemData(
                                     title = { Text(stringResource(R.string.lyrics_offset)) },
                                     description = { Text("${lyricsOffsetMs}ms") },
+                                    cardColors = menuCardColors,
                                     icon = {
                                         Icon(
                                             imageVector = MetrolistIcons.Outlined.FastForward,
@@ -455,7 +442,7 @@ fun LyricsMenu(
                     shape = RoundedCornerShape(24.dp),
                     colors =
                         CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         ),
                 ) {
                     Column(

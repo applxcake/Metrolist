@@ -12,12 +12,14 @@ class LegacySettingsMigrationTest {
     fun acceptsCurrentOrdinalEnumsWithoutMigrationMarker() {
         val backing =
             MapSettings(
+                "libraryContentSort" to 3,
                 "playerThumbnailStyle" to PlayerThumbnailStyle.COMPACT.ordinal,
                 "playerBackgroundStyle" to PlayerBackgroundStyle.SOLID.ordinal,
             )
 
         val settings = Settings(StrictTypedSettings(backing))
 
+        assertEquals(LibraryContentSort.MANUAL, settings.libraryContentSort)
         assertEquals(PlayerThumbnailStyle.COMPACT, settings.playerThumbnailStyle)
         assertEquals(PlayerBackgroundStyle.SOLID, settings.playerBackgroundStyle)
         assertEquals(2, backing.getInt("settingsMigrationVersion", 0))

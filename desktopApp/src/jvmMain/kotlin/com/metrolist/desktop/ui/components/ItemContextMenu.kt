@@ -107,6 +107,7 @@ import com.metrolist.shared.generated.resources.hide_from_library
 import com.metrolist.shared.generated.resources.make_available_offline
 import com.metrolist.shared.generated.resources.move_down
 import com.metrolist.shared.generated.resources.move_up
+import com.metrolist.shared.generated.resources.percent_symbol
 import com.metrolist.shared.generated.resources.pin_to_speed_dial
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.play_next
@@ -684,7 +685,11 @@ internal fun songDownloadAction(
         DownloadState.DOWNLOADING -> {
             PlayerMenuAction(
                 MetrolistIcons.Outlined.Download,
-                stringResource(Res.string.downloading_percent, ((LibraryState.downloadProgress[song.id] ?: 0f) * 100).toInt()),
+                stringResource(
+                    Res.string.downloading_percent,
+                    ((LibraryState.downloadProgress[song.id] ?: 0f) * 100).toInt(),
+                    stringResource(Res.string.percent_symbol),
+                ),
                 enabled = false,
             ) {}
         }

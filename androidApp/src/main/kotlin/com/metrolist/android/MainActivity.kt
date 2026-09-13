@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.google.android.play.core.splitcompat.SplitCompat
 import com.metrolist.android.LocalIsInPipMode
+import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.onboarding.OnboardingDestination
 import com.metrolist.android.onboarding.OnboardingScreen
 import com.metrolist.android.ui.MetrolistApp
@@ -38,7 +39,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(newBase)
+        super.attachBaseContext(AppLocale.wrap(newBase))
         SplitCompat.installActivity(this)
     }
 

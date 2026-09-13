@@ -280,6 +280,7 @@ object HomeShelfBuilder {
                 }
             }
         }.filterRenderable(pageWidth)
+            .filter { Settings.shared.shouldShowHomeSection(it.title) }
 }
 
 internal fun List<HomeShelf>.filterRenderable(pageWidth: Dp): List<HomeShelf> =

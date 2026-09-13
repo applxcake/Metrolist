@@ -51,7 +51,7 @@ class StringResourcePlaceholderTest {
             basePlurals[el.getAttribute("name")] = items
         }
 
-        // 1. Verify base strings have no unindexed specifiers (except escaped %%)
+        // 1. Verify base strings use Compose's indexed placeholders and literal percent signs.
         for ((name, text) in baseStrings) {
             val unindexed = unindexedSpecRegex.findAll(text).map { it.value }.toList()
             assertTrue(
@@ -108,7 +108,6 @@ class StringResourcePlaceholderTest {
                 val el = locStrings.item(i) as Element
                 val name = el.getAttribute("name")
                 val text = el.textContent ?: ""
-
                 val unindexed = unindexedSpecRegex.findAll(text).map { it.value }.toList()
                 assertTrue(
                     unindexed.isEmpty(),
@@ -156,7 +155,6 @@ class StringResourcePlaceholderTest {
                     val itemEl = itemNodes.item(j) as Element
                     val qty = itemEl.getAttribute("quantity")
                     val text = itemEl.textContent ?: ""
-
                     val unindexed = unindexedSpecRegex.findAll(text).map { it.value }.toList()
                     assertTrue(
                         unindexed.isEmpty(),

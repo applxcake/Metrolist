@@ -72,7 +72,6 @@ private fun org.jetbrains.skia.Image.scaledTo(maxWidth: Int): org.jetbrains.skia
 
 private data class ArtworkThemeData(
     val seedColor: Color,
-    val isBright: Boolean,
 )
 
 private val artworkThemeCache =
@@ -132,12 +131,6 @@ fun AsyncImage(
             } ?: return@LaunchedEffect
         if (Settings.shared.dynamicTheme) {
             UiState.seedColor = themeData.seedColor
-            Settings.shared.applyAutoNightMode(
-                themeData.isBright,
-                themeData.seedColor.red,
-                themeData.seedColor.green,
-                themeData.seedColor.blue,
-            )
         }
     }
 
@@ -179,7 +172,6 @@ private suspend fun loadArtworkTheme(
             val extractor = ThemeColorExtractor()
             ArtworkThemeData(
                 seedColor = extractor.extractSeedColor(sampledImage),
-                isBright = extractor.isArtworkBright(sampledImage),
             )
         } finally {
             if (sampledImage !== rawImage) sampledImage.close()

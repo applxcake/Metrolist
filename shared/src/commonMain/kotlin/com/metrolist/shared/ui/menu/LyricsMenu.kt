@@ -54,7 +54,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.ai_translation_for_track
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.choose_lyrics
@@ -77,8 +76,6 @@ import com.metrolist.shared.generated.resources.ms_unit
 import com.metrolist.shared.generated.resources.no_provider_results_found
 import com.metrolist.shared.generated.resources.offset_ms
 import com.metrolist.shared.generated.resources.ok
-import com.metrolist.shared.generated.resources.pause
-import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.refetch
 import com.metrolist.shared.generated.resources.reset
 import com.metrolist.shared.generated.resources.save
@@ -86,7 +83,6 @@ import com.metrolist.shared.generated.resources.search_lyrics
 import com.metrolist.shared.generated.resources.song_artists
 import com.metrolist.shared.generated.resources.song_title
 import com.metrolist.shared.generated.resources.sources
-import com.metrolist.shared.generated.resources.unlike
 import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.SongItem
@@ -108,10 +104,6 @@ import org.jetbrains.compose.resources.stringResource
 fun LyricsMenu(
     song: SongItem,
     lyricsUiState: LyricsUiState,
-    isPlaying: Boolean,
-    isLiked: Boolean,
-    onToggleLike: () -> Unit,
-    onTogglePlayPause: () -> Unit,
     onDismiss: () -> Unit,
     onRefetch: (customTitle: String?, customArtist: String?) -> Unit,
     onLoadProviders: (customTitle: String?, customArtist: String?) -> Unit,
@@ -285,22 +277,6 @@ fun LyricsMenu(
                 title = song.title,
                 subtitle = song.artists.joinToString { it.name },
                 thumbnail = song.thumbnail,
-                actions =
-                    listOf(
-                        MediaMenuHeaderAction(
-                            icon = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                            contentDescription = stringResource(if (isLiked) Res.string.unlike else Res.string.action_like),
-                            onClick = onToggleLike,
-                            isToggle = true,
-                            isChecked = isLiked,
-                        ),
-                        MediaMenuHeaderAction(
-                            icon = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                            contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
-                            onClick = onTogglePlayPause,
-                            isPrimary = true,
-                        ),
-                    ),
             )
 
             // Primary actions: Edit, Refetch, Sources

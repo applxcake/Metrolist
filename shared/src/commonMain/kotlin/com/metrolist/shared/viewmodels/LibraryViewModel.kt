@@ -54,7 +54,41 @@ fun shouldRefreshLibrary(
 fun mergeLibraryItems(
     local: List<YTItem>,
     remote: List<YTItem>,
-): List<YTItem> = (remote + local).distinctBy(::libraryItemKey)
+): List<YTItem> {
+    val localByKey = local.associateBy(::libraryItemKey)
+    return (remote + local)
+        .distinctBy(::libraryItemKey)
+        .map { item -> item.withLibraryMetadata(localByKey[libraryItemKey(item)]) }
+}
+
+private fun YTItem.withLibraryMetadata(local: YTItem?): YTItem =
+    when {
+        this is ArtistItem && local is ArtistItem -> {
+            copy(
+                songCount = local.songCount ?: songCount,
+                playtime = local.playtime ?: playtime,
+            )
+        }
+
+        this is AlbumItem && local is AlbumItem -> {
+            copy(
+                songCount = local.songCount ?: songCount,
+                duration = local.duration ?: duration,
+                playtime = local.playtime ?: playtime,
+            )
+        }
+
+        this is PlaylistItem && local is PlaylistItem -> {
+            copy(
+                songCount = local.songCount ?: songCount,
+                playtime = local.playtime ?: playtime,
+            )
+        }
+
+        else -> {
+            this
+        }
+    }
 
 object LibraryDeletionTracker {
     private const val DELETION_SUPPRESSION_TIMEOUT_MILLIS = 10 * 60 * 1000L
@@ -356,7 +390,7 @@ class LibraryViewModel(
         }
     }
 
-    private suspend fun loadLocalItems(database: MusicDatabase): List<YTItem> {
+    internal suspend fun loadLocalItems(database: MusicDatabase): List<YTItem> {
         val dao = database.dao()
         val autoPlaylistIds =
             setOf(
@@ -365,26 +399,41 @@ class LibraryViewModel(
                 PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID,
                 PlaylistEntity.MONTHLY_MOST_PLAYLIST_ID,
             )
-        val playlists =
+        val playlistEntities =
             dao
                 .allPlaylists()
                 .first()
                 .filter { entity ->
                     entity.id !in autoPlaylistIds && (entity.bookmarkedAt != null || entity.isLocal)
-                }.map { entity ->
-                    PlaylistItem(
-                        id = entity.browseId ?: entity.id,
-                        title = entity.name,
-                        thumbnail = entity.thumbnailUrl,
-                        author = "You",
-                        songCount = entity.remoteSongCount?.toString(),
-                        playEndpointParams = entity.playEndpointParams,
-                        radioEndpointParams = entity.radioEndpointParams,
-                        isEditable = entity.isEditable,
-                        description = entity.description,
-                        isLocal = entity.isLocal || entity.browseId == null,
-                    )
                 }
+        val playlistStats =
+            playlistEntities
+                .takeIf { it.isNotEmpty() }
+                ?.let { dao.playlistLibraryStats(it.map(PlaylistEntity::id)) }
+                .orEmpty()
+                .associateBy { it.playlistId }
+        val playlists =
+            playlistEntities.map { entity ->
+                val stats = playlistStats[entity.id]
+                PlaylistItem(
+                    id = entity.browseId ?: entity.id,
+                    title = entity.name,
+                    thumbnail = entity.thumbnailUrl,
+                    author = "You",
+                    songCount =
+                        if (entity.isLocal || entity.browseId == null) {
+                            stats?.songCount?.toString()
+                        } else {
+                            (stats?.songCount?.takeIf { it > 0 } ?: entity.remoteSongCount)?.toString()
+                        },
+                    playtime = stats?.playtime,
+                    playEndpointParams = entity.playEndpointParams,
+                    radioEndpointParams = entity.radioEndpointParams,
+                    isEditable = entity.isEditable,
+                    description = entity.description,
+                    isLocal = entity.isLocal || entity.browseId == null,
+                )
+            }
         val episodes =
             dao.savedPodcastEpisodesByCreateDateAsc().first().asReversed().map { song ->
                 EpisodeItem(
@@ -402,7 +451,14 @@ class LibraryViewModel(
             }
         val artists =
             dao.artistsBookmarkedByCreateDateAsc().first().map {
-                ArtistItem(it.artist.id, it.artist.name, it.artist.thumbnailUrl, isSubscribed = true)
+                ArtistItem(
+                    id = it.artist.id,
+                    title = it.artist.name,
+                    thumbnail = it.artist.thumbnailUrl,
+                    isSubscribed = true,
+                    songCount = it.songCount,
+                    playtime = it.timeListened,
+                )
             }
         val albums =
             dao.albumsLikedByCreateDateAsc().first().map {
@@ -414,6 +470,12 @@ class LibraryViewModel(
                     year = it.album.year?.toString(),
                     playlistId = it.album.playlistId,
                     isExplicit = it.album.explicit,
+                    songCount = it.album.songCount.takeIf { count -> count > 0 },
+                    duration =
+                        it.album.duration
+                            .takeIf { duration -> duration > 0 }
+                            ?.toLong(),
+                    playtime = it.timeListened,
                 )
             }
         val podcasts =

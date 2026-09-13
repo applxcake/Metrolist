@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources>
     <string name="home">Home</string>
     <string name="songs">Brani</string>
     <string name="artists">Artisti</string>
@@ -84,19 +87,19 @@
     <string name="action_logout">Esci</string>
     <string name="action_login">Accedi</string>
     <string name="login">Accesso</string>
-    <string name="audio_quality">Qualità dell\'audio</string>
+    <string name="audio_quality">Qualità dell\u0027audio</string>
     <string name="audio_quality_auto">Automatica</string>
     <string name="audio_quality_high">Alta</string>
     <string name="audio_quality_low">Bassa</string>
     <string name="queue">Coda</string>
     <string name="persistent_queue">Coda persistente</string>
-    <string name="persistent_queue_desc">Ripristina l\'ultima coda all\'apertura dell\'app</string>
+    <string name="persistent_queue_desc">Ripristina l\u0027ultima coda all\u0027apertura dell\u0027app</string>
     <string name="auto_load_more">Carica automaticamente più canzoni</string>
     <string name="skip_silence">Salta il silenzio</string>
-    <string name="audio_normalization">Normalizzazione dell\'audio</string>
+    <string name="audio_normalization">Normalizzazione dell\u0027audio</string>
     <string name="auto_skip_next_on_error">Salta alla prossima canzone quando si verifica un errore</string>
     <string name="auto_skip_next_on_error_desc">Garantisci la tua esperienza di riproduzione continua</string>
-    <string name="stop_music_on_task_clear">Interrompi la musica quando l\'attività è interrotta</string>
+    <string name="stop_music_on_task_clear">Interrompi la musica quando l\u0027attività è interrotta</string>
     <string name="storage">Archiviazione</string>
     <string name="image_cache">Cache delle immagini</string>
     <string name="song_cache">Cache dei brani</string>
@@ -106,6 +109,8 @@
     <string name="clear_image_cache">Pulisci la cache delle immagini</string>
     <string name="max_song_cache_size">Grandezza massima della cache dei brani</string>
     <string name="clear_song_cache">Pulisci la cache dei brani</string>
+    <string name="song_cache_location_custom">Cartella personalizzata</string>
+    <string name="song_cache_location_custom_desc">Cartella personalizzata selezionata tramite Storage Access Framework</string>
     <string name="size_used">%1$s usati</string>
     <string name="pause_listen_history">Sospendi la cronologia degli ascolti</string>
     <string name="search_history">Cronologia ricerche</string>
@@ -115,11 +120,12 @@
     <string name="action_backup">Fai un backup</string>
     <string name="action_restore">Ripristina</string>
     <string name="backup_create_success">Backup creato con successo</string>
+    <string name="backup_create_failed">Impossibile eseguire il backup</string>
     <string name="restore_failed">Impossibile eseguire il ripristino dal backup</string>
     <string name="dismiss">Ignorare</string>
     <string name="preview">Anteprima</string>
     <string name="about">Informazioni</string>
-    <string name="app_version">Versione dell\'app</string>
+    <string name="app_version">Versione dell\u0027app</string>
     <string name="settings_content_title">Contenuti</string>
     <string name="appearance_title">Aspetto</string>
     <string name="appearance_theme">Tema</string>
@@ -136,6 +142,9 @@
     <string name="playlist_name">Nome della playlist</string>
     <string name="scrobble_login_failed">Login fallito</string>
     <string name="equalizer">Equalizzatore</string>
+    <string name="lyrics_timing_unsynced">Testo non sincronizzato</string>
+    <string name="lyrics_timing_line_synced">Testo sincronizzato per riga</string>
+    <string name="lyrics_timing_word_synced">Testo sincronizzato per parola</string>
     <string name="artist">Artista</string>
     <string name="settings_storage_used">%1$s usati</string>
     <string name="liked">Piaciuti</string>
@@ -146,7 +155,6 @@
     <string name="remove_from_playlist">Rimuovi da playlist</string>
     <string name="radio">Radio</string>
     <string name="imported_playlist">Playlist importata</string>
-    <string name="lyrics_timing_unsynced">Testo non sincronizzato</string>
-    <string name="lyrics_timing_line_synced">Testo sincronizzato per riga</string>
-    <string name="lyrics_timing_word_synced">Testo sincronizzato per parola</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
 </resources>

@@ -34,6 +34,16 @@ data class ListenTogetherPlaybackRequest(
     val queueTitle: String? = null,
 )
 
+internal fun preparePlayerDismissal(
+    currentRequestId: () -> Long?,
+    stop: () -> Unit,
+): () -> Unit {
+    val expectedRequestId = currentRequestId()
+    return {
+        if (expectedRequestId != null && expectedRequestId == currentRequestId()) stop()
+    }
+}
+
 class PlayerConnection(
     private val context: Context,
     private val scope: CoroutineScope,
@@ -577,6 +587,14 @@ class PlayerConnection(
 
     fun stop() {
         musicService?.player?.stop()
+    }
+
+    fun prepareDismissal(): () -> Unit {
+        val player = musicService?.player
+        return preparePlayerDismissal(
+            currentRequestId = { player?.takeIf { it === musicService?.player }?.latestQueuePlaybackRequestId },
+            stop = { player?.stop() },
+        )
     }
 
     fun applyAudioPreferences() {

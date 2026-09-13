@@ -32,7 +32,6 @@ import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,6 +54,8 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -109,7 +110,7 @@ actual fun PlayerConnectedButtonGroup(
     repeatMode: RepeatMode,
     onSleepTimerClick: (() -> Unit)?,
     isSleepTimerActive: Boolean,
-    sleepTimerProgress: Float?,
+    sleepTimerDisplay: String?,
     sleepTimerContentDescription: String?,
     onVideoClick: (() -> Unit)?,
     isVideoActive: Boolean,
@@ -185,7 +186,7 @@ actual fun PlayerConnectedButtonGroup(
                     contentDescription = sleepTimerContentDescription ?: stringResource(Res.string.sleep_timer),
                     onClick = it,
                     checked = isSleepTimerActive,
-                    progress = sleepTimerProgress,
+                    text = sleepTimerDisplay,
                 )
             },
             onShuffleClick?.let {
@@ -396,23 +397,27 @@ actual fun PlayerConnectedButtonGroup(
                         enabled = action.enabled,
                         shapes = shapes,
                         interactionSource = iconInteractionSource,
-                        contentPadding = PaddingValues(0.dp),
+                        contentPadding =
+                            if (action.text != null) {
+                                PaddingValues(horizontal = 8.dp)
+                            } else {
+                                PaddingValues(0.dp)
+                            },
                         colors = ToggleButtonDefaults.tonalToggleButtonColors(),
-                        modifier = Modifier.fillMaxSize(),
+                        modifier =
+                            if (action.text != null) {
+                                Modifier.widthIn(min = groupHeight + 2.dp)
+                            } else {
+                                Modifier.width(groupHeight + 2.dp)
+                            },
                     ) {
-                        if (action.progress != null) {
-                            Box(contentAlignment = Alignment.Center) {
-                                ContainedLoadingIndicator(
-                                    progress = { action.progress.coerceIn(0f, 1f) },
-                                    modifier = Modifier.size(iconSize + 6.dp),
-                                    indicatorColor = LocalContentColor.current,
-                                )
-                                Icon(
-                                    imageVector = action.icon,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(iconSize - 4.dp),
-                                )
-                            }
+                        if (action.text != null) {
+                            Text(
+                                text = action.text,
+                                modifier = Modifier.semantics { contentDescription = action.contentDescription },
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                            )
                         } else {
                             Icon(
                                 imageVector = action.icon,

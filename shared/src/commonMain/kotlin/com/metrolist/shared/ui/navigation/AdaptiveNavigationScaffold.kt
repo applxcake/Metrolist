@@ -464,7 +464,7 @@ private fun <T> DesktopWideNavigationScaffold(
                                         } else {
                                             NavigationItemIconPosition.Top
                                         },
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                    modifier = Modifier.padding(vertical = 4.dp),
                                 )
                             }
                         }

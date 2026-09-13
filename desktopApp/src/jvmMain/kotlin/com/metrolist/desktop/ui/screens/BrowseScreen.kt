@@ -12,6 +12,7 @@ import com.metrolist.desktop.state.BrowseState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PodcastState
+import com.metrolist.desktop.ui.components.AlbumContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -30,6 +31,7 @@ import com.metrolist.shared.ui.screens.BrowseContent
 fun BrowseScreen(colorScheme: ColorScheme) {
     val menu = rememberCursorContextMenuState()
     val selectedSong = remember { mutableStateOf<SongItem?>(null) }
+    val selectedAlbum = remember { mutableStateOf<AlbumItem?>(null) }
 
     Box(Modifier.fillMaxSize().cursorContextMenu(menu, openOnSecondaryClick = false)) {
         BrowseContent(
@@ -44,6 +46,10 @@ fun BrowseScreen(colorScheme: ColorScheme) {
                     selectedSong.value = it
                     menu.open()
                 }
+                if (it is AlbumItem) {
+                    selectedAlbum.value = it
+                    menu.open()
+                }
             },
             onSectionClick = { section ->
                 section.browseId?.let { BrowseState.fetchBrowseData(it, section.params, section.title) }
@@ -51,6 +57,17 @@ fun BrowseScreen(colorScheme: ColorScheme) {
             onLoadMore = {},
             hasMore = false,
         )
+        selectedAlbum.value?.let { album ->
+            AlbumContextMenu(
+                album = album,
+                expanded = menu.expanded,
+                offset = menu.offset,
+                onDismiss = {
+                    menu.dismiss()
+                    selectedAlbum.value = null
+                },
+            )
+        }
         selectedSong.value?.let { song ->
             SongContextMenu(
                 song = song,

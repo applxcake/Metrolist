@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources>
     <string name="home">בית</string>
     <string name="songs">שירים</string>
     <string name="artists">אמנים</string>
@@ -11,7 +14,7 @@
         <item quantity="other">%1$d נבחרו</item>
     </plurals>
     <string name="history">היסטוריה</string>
-    <string name="mood_and_genres">מצב רוח וז\'אנרים</string>
+    <string name="mood_and_genres">מצב רוח וז\u0027אנרים</string>
     <string name="account">חשבון</string>
     <string name="quick_picks">בחירות מהירות</string>
     <string name="forgotten_favorites">מועדפים שנשכחו</string>
@@ -136,6 +139,8 @@
     <string name="clear_image_cache">נקה את מטמון התמונה</string>
     <string name="max_song_cache_size">גודל מטמון מקסימלי של שירים</string>
     <string name="clear_song_cache">נקה את מטמון השירים</string>
+    <string name="song_cache_location_custom">תיקייה מותאמת אישית</string>
+    <string name="song_cache_location_custom_desc">תיקייה מותאמת אישית שנבחרה דרך Storage Access Framework</string>
     <string name="size_used">%1$s בשימוש</string>
     <string name="pause_listen_history">השהיית היסטוריית ההאזנה</string>
     <string name="search_history">היסטוריית חיפוש</string>
@@ -181,4 +186,6 @@
     <string name="remove_from_playlist">הסר מהפלייליסט</string>
     <string name="radio">רדיו</string>
     <string name="imported_playlist">רשימת השמעה מיובאת</string>
+    <string name="bitrate_value">%1$d קילוביט/שנייה</string>
+    <string name="sample_rate_value">%1$d הרץ</string>
 </resources>

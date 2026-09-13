@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources>
     <string name="home">Головна</string>
     <string name="songs">Музика</string>
     <string name="artists">Виконавці</string>
@@ -142,6 +145,8 @@
     <string name="clear_image_cache">Очистити кеш зображень</string>
     <string name="max_song_cache_size">Макс. розмір кешу аудіо</string>
     <string name="clear_song_cache">Очистити кеш аудіо</string>
+    <string name="song_cache_location_custom">Власна папка</string>
+    <string name="song_cache_location_custom_desc">Власна папка, вибрана через Storage Access Framework</string>
     <string name="size_used">%1$s використано</string>
     <string name="pause_listen_history">Призупинити історію прослуховування</string>
     <string name="search_history">Історія пошуку</string>
@@ -187,4 +192,6 @@
     <string name="remove_from_playlist">Видалити з плейлиста</string>
     <string name="radio">Радіо</string>
     <string name="imported_playlist">Імпортований плейлист</string>
+    <string name="bitrate_value">%1$d кбіт/с</string>
+    <string name="sample_rate_value">%1$d Гц</string>
 </resources>

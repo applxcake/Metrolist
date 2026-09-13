@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -26,7 +26,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -90,6 +89,7 @@ import com.metrolist.shared.model.HistoryEntryUi
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.historyDateBucket
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.HistoryEntryGroupPosition
 import com.metrolist.shared.ui.components.HistoryEntryRow
 import com.metrolist.shared.ui.components.HistoryFilterBar
 import com.metrolist.shared.ui.components.HistoryFilterBarText
@@ -161,7 +161,7 @@ fun HistoryContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onNavigateBack != null) {
-                IconButton(onClick = onNavigateBack) {
+                FilledTonalIconButton(onClick = onNavigateBack) {
                     Icon(
                         MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(Res.string.back),
@@ -285,7 +285,14 @@ fun HistoryContent(
                                         )
                                     }
                                 }
-                                items(sectionEntries, key = { "${it.id}_${it.playedAt}" }) { entry ->
+                                itemsIndexed(sectionEntries, key = { _, entry -> "${entry.id}_${entry.playedAt}" }) { index, entry ->
+                                    val groupPosition =
+                                        when {
+                                            sectionEntries.size == 1 -> HistoryEntryGroupPosition.SINGLE
+                                            index == 0 -> HistoryEntryGroupPosition.FIRST
+                                            index == sectionEntries.lastIndex -> HistoryEntryGroupPosition.LAST
+                                            else -> HistoryEntryGroupPosition.MIDDLE
+                                        }
                                     HistoryEntryRow(
                                         title = entry.title,
                                         artists = entry.artists,
@@ -294,6 +301,7 @@ fun HistoryContent(
                                         relativeTimeText = historyRelativeTime(entry.playedAt, nowMs),
                                         isSelected = entry.id in selectedIds,
                                         isSelectMode = isSelectMode,
+                                        groupPosition = groupPosition,
                                         onPlay = { onPlay(entry) },
                                         onToggleSelection = { onToggleSelection(entry.id) },
                                         onEdit = { editingEntry = entry },

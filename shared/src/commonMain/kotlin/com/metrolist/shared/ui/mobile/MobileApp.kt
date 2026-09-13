@@ -244,7 +244,6 @@ import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
-import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
@@ -773,12 +772,8 @@ fun MobileApp(
     @Suppress("UNUSED_EXPRESSION")
     appRevision
     Settings.shared.systemInDarkTheme = systemDark
-    val darkTheme =
-        when (Settings.shared.themeMode) {
-            ThemeMode.LIGHT -> false
-            ThemeMode.DARK, ThemeMode.PURE_BLACK -> true
-            ThemeMode.AUTO -> systemDark
-        }
+    val darkTheme = Settings.shared.getCurrentThemeIsDark()
+    val pureBlack = Settings.shared.isPureBlackTheme()
 
     fun openItem(item: YTItem) {
         when (item) {
@@ -929,7 +924,7 @@ fun MobileApp(
     MetrolistTheme(
         seedColor = artworkSeedColor ?: parseThemeSeedColor(Settings.shared.selectedThemeColor),
         darkTheme = darkTheme,
-        pureBlack = Settings.shared.themeMode == ThemeMode.PURE_BLACK,
+        pureBlack = pureBlack,
     ) {
         CompositionLocalProvider(LocalPlaybackController provides playbackController) {
             val isTopLevelRoute =
@@ -1070,7 +1065,7 @@ fun MobileApp(
                                 colors =
                                     TopAppBarDefaults.topAppBarColors(
                                         containerColor =
-                                            if (Settings.shared.themeMode == ThemeMode.PURE_BLACK) {
+                                            if (pureBlack) {
                                                 Color.Black
                                             } else {
                                                 MaterialTheme.colorScheme.surfaceContainer

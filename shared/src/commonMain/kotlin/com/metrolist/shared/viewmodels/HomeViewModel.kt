@@ -99,16 +99,23 @@ internal fun decodeCachedLastFmAvatars(value: String): Map<String, String>? {
 fun Song.toSongItem(): SongItem =
     SongItem(
         id = song.id,
-        title = song.title,
+        title = song.customTitle ?: song.title,
+        customTitle = song.customTitle,
+        customArtist = song.customArtist,
         thumbnail = song.thumbnailUrl,
         artists =
-            orderedArtists.map { artist ->
-                ArtistTiny(
-                    id = if (artist.isLocal) null else artist.id.withoutHistoryArtistPlaceholder(),
-                    name = artist.name,
-                    thumbnail = artist.thumbnailUrl,
-                )
-            },
+            orderedArtists
+                .map { artist ->
+                    ArtistTiny(
+                        id = if (artist.isLocal) null else artist.id.withoutHistoryArtistPlaceholder(),
+                        name = artist.name,
+                        thumbnail = artist.thumbnailUrl,
+                    )
+                }.let { artists ->
+                    song.customArtist?.takeIf(String::isNotBlank)?.let { name ->
+                        listOf(artists.firstOrNull()?.copy(name = name) ?: ArtistTiny(null, name))
+                    } ?: artists
+                },
         album = song.albumId?.let { AlbumTiny(it, song.albumName ?: "") },
         duration = song.duration.takeIf { it > 0 }?.toLong(),
         isExplicit = song.explicit,
@@ -167,6 +174,8 @@ internal fun SongItem.withFallbackMetadata(fallback: SongItem?): SongItem {
         playlistSetVideoId = playlistSetVideoId ?: fallback.playlistSetVideoId,
         podcastId = podcastId ?: fallback.podcastId,
         year = year ?: fallback.year,
+        customTitle = customTitle ?: fallback.customTitle,
+        customArtist = customArtist ?: fallback.customArtist,
     )
 }
 
@@ -346,7 +355,7 @@ class HomeViewModel(
                 .map(InnerTube.SessionSnapshot::homeSessionIdentity)
                 .distinctUntilChanged()
                 .collect {
-                    val selectedChip = _uiState.value.selectedChip
+                    val selectedChip = _uiState.value.selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
                     loadHomeData(
                         params = selectedChip?.params,
                         browseId = selectedChip?.browseId ?: "FEmusic_home",
@@ -362,7 +371,7 @@ class HomeViewModel(
                 .drop(1)
                 .collect { connected ->
                     if (connected) {
-                        val selectedChip = _uiState.value.selectedChip
+                        val selectedChip = _uiState.value.selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
                         loadHomeData(
                             params = selectedChip?.params,
                             browseId = selectedChip?.browseId ?: "FEmusic_home",
@@ -524,8 +533,12 @@ class HomeViewModel(
                     if (generation != contentLoadGeneration) return@launch
                     // API home cards omit some local status fields; preserve them when the song is cached.
                     val homeSections = rawHomeSections.withLocalSongMetadata(localSongMetadata)
+                    val discoverySections =
+                        exploreSections
+                            .withLocalSongMetadata(localSongMetadata)
+                            .withoutNonMusicalVideos()
                     val rawCombined =
-                        (homeSections + exploreSections.withLocalSongMetadata(localSongMetadata))
+                        (homeSections + discoverySections)
                             .withoutNonMusicalVideos()
                     val userPlaylistIds = userPlaylists.map { it.id.removePrefix("VL") }.toSet()
                     val sections = mergeAndDeduplicateHomeSections(rawCombined, userPlaylistIds)
@@ -587,7 +600,9 @@ class HomeViewModel(
 
                     val loadedState =
                         _uiState.value.copy(
+                            contentLocaleSignature = currentContentLocaleSignature(),
                             data = sections,
+                            discoverySections = discoverySections,
                             isLoading = false,
                             isRefreshing = false,
                             isContentLoading = false,
@@ -975,16 +990,10 @@ class HomeViewModel(
             this
         }
 
-    private fun String?.toSongCount(): Int? =
-        this
-            ?.toIntOrNull()
-            ?: this
-                ?.filter { it.isDigit() }
-                ?.takeIf { it.isNotEmpty() }
-                ?.toIntOrNull()
+    private fun String?.toSongCount(): Int? = this?.toIntOrNull()
 
     fun refresh(onComplete: () -> Unit) {
-        val selectedChip = _uiState.value.selectedChip
+        val selectedChip = _uiState.value.selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
         loadHomeData(
             params = selectedChip?.params,
             browseId = selectedChip?.browseId ?: "FEmusic_home",
@@ -999,7 +1008,7 @@ class HomeViewModel(
         cachedAllContent = null
         cachedSelectedChipContent = null
         Settings.shared.lastHomePageJson = ""
-        val selectedChip = _uiState.value.selectedChip
+        val selectedChip = _uiState.value.selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
         loadHomeData(
             params = selectedChip?.params,
             browseId = selectedChip?.browseId ?: "FEmusic_home",
@@ -1042,6 +1051,7 @@ class HomeViewModel(
     }
 
     fun toggleChip(chip: Chip?) {
+        if (chip?.isPodcastChip == true && Settings.shared.hidePodcasts) return
         val currentState = _uiState.value
         val currentChip = currentState.selectedChip
         val params = chip?.params
@@ -1112,7 +1122,10 @@ class HomeViewModel(
         val saved = Settings.shared.lastHomePageJson
         if (saved.isBlank()) return null
         return try {
-            homeCacheJson.decodeFromString<HomeUiState>(saved).normalizeCachedSections()
+            homeCacheJson
+                .decodeFromString<HomeUiState>(saved)
+                .let { cachedHomeStateForLocale(it, currentContentLocaleSignature()) }
+                ?.normalizeCachedSections()
         } catch (_: Exception) {
             null
         }
@@ -1157,6 +1170,7 @@ class HomeViewModel(
             Settings.shared.lastHomePageJson =
                 homeCacheJson.encodeToString(
                     state.copy(
+                        contentLocaleSignature = currentContentLocaleSignature(),
                         isLoading = false,
                         isRefreshing = false,
                         isContentLoading = false,
@@ -1271,6 +1285,8 @@ class HomeViewModel(
     @Serializable
     data class HomeUiState(
         val data: List<HomeSection>? = null,
+        val discoverySections: List<HomeSection> = emptyList(),
+        val contentLocaleSignature: String? = null,
         val isLoading: Boolean = false,
         val isRefreshing: Boolean = false,
         val isContentLoading: Boolean = false,
@@ -1362,6 +1378,13 @@ class HomeViewModel(
     )
 }
 
+private fun currentContentLocaleSignature(): String = GlobalYouTube.innerTube.locale.let { "${it.hl}:${it.gl}" }
+
+internal fun cachedHomeStateForLocale(
+    state: HomeViewModel.HomeUiState,
+    contentLocaleSignature: String,
+): HomeViewModel.HomeUiState? = state.takeIf { it.contentLocaleSignature == contentLocaleSignature }
+
 internal fun homeContentForCurrentSelection(
     currentState: HomeViewModel.HomeUiState,
     cachedAllContent: HomeViewModel.HomeUiState?,
@@ -1383,6 +1406,7 @@ internal fun homeContentAfterBlockedContentChange(
 internal fun HomeViewModel.HomeUiState.withoutBlockedContent(): HomeViewModel.HomeUiState =
     copy(
         data = data?.let(BlockedContent::filterSections),
+        discoverySections = BlockedContent.filterSections(discoverySections),
         chips = chips.filterPodcastChips(Settings.shared.hidePodcasts),
         trending = BlockedContent.filterSongs(trending),
         albumCharts = BlockedContent.filterItems(albumCharts).filterIsInstance<AlbumItem>(),
@@ -1477,7 +1501,7 @@ internal fun isFilteredHome(
 private fun HomeSection.isMoodAndGenresSection(): Boolean =
     browseId?.startsWith("FEmusic_moods_and_genres") == true && items.any { it is BrowseItem }
 
-internal fun uncategorizedHomeSections(sections: List<HomeSection>): List<HomeSection> =
+fun uncategorizedHomeSections(sections: List<HomeSection>): List<HomeSection> =
     sections.mapNotNull { section ->
         val remainingItems =
             when {
