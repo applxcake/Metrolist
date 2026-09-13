@@ -440,6 +440,7 @@ class Settings(
     // Desktop-specific settings
     var enableSystemWindowFrame by preference(false)
     var waylandDefaultFrameApplied by preference(false)
+    var disableWaylandScaleFix by preference(false)
     var macDefaultFrameApplied by preference(false)
     var desktopSidebarExpanded by preference(true)
     var desktopOnboardingComplete by preference(false)

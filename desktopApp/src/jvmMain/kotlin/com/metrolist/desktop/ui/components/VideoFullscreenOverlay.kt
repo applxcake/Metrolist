@@ -81,16 +81,21 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close_video_fullscreen
 import com.metrolist.shared.generated.resources.copy_debug_info
 import com.metrolist.shared.generated.resources.copy_url_at_current_time
+import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.generated.resources.stats_for_nerds
 import com.metrolist.shared.generated.resources.thumbnail
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
+import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
+import com.metrolist.shared.ui.components.VintagePlayerControls
+import com.metrolist.shared.ui.components.VintagePlayerControlsText
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -707,27 +712,53 @@ private fun FullscreenVideoControls(
                         contentAlignment = if (swapControls) Alignment.CenterStart else Alignment.Center,
                     ) {
                         if (!isListenTogetherGuest) {
-                            PlayerPrimaryControls(
-                                isPlaying = PlayerState.isPlaying,
-                                playText = stringResource(Res.string.play),
-                                pauseText = stringResource(Res.string.pause),
-                                onSkipPrevious = {
-                                    onUserInteract()
-                                    PlayerState.skipPrevious()
-                                },
-                                onTogglePlay = {
-                                    onUserInteract()
-                                    PlayerState.togglePlay()
-                                },
-                                onSkipNext = {
-                                    onUserInteract()
-                                    PlayerState.skipNext()
-                                },
-                                modifier = Modifier.widthIn(max = if (showPlayPauseLabel) 280.dp else 200.dp),
-                                buttonHeight = 52.dp,
-                                showLabels = showPlayPauseLabel,
-                                useRoundedRect = Settings.shared.useRoundedRectPlayButton,
-                            )
+                            if (Settings.shared.playerType == PlayerType.VINTAGE) {
+                                VintagePlayerControls(
+                                    text =
+                                        VintagePlayerControlsText(
+                                            previous = stringResource(Res.string.previous),
+                                            play = stringResource(Res.string.play),
+                                            pause = stringResource(Res.string.pause),
+                                            next = stringResource(Res.string.next),
+                                        ),
+                                    isPlaying = PlayerState.isPlaying,
+                                    onSkipPrevious = {
+                                        onUserInteract()
+                                        PlayerState.skipPrevious()
+                                    },
+                                    onTogglePlay = {
+                                        onUserInteract()
+                                        PlayerState.togglePlay()
+                                    },
+                                    onSkipNext = {
+                                        onUserInteract()
+                                        PlayerState.skipNext()
+                                    },
+                                    modifier = Modifier.widthIn(max = if (showPlayPauseLabel) 280.dp else 200.dp),
+                                )
+                            } else {
+                                PlayerPrimaryControls(
+                                    isPlaying = PlayerState.isPlaying,
+                                    playText = stringResource(Res.string.play),
+                                    pauseText = stringResource(Res.string.pause),
+                                    onSkipPrevious = {
+                                        onUserInteract()
+                                        PlayerState.skipPrevious()
+                                    },
+                                    onTogglePlay = {
+                                        onUserInteract()
+                                        PlayerState.togglePlay()
+                                    },
+                                    onSkipNext = {
+                                        onUserInteract()
+                                        PlayerState.skipNext()
+                                    },
+                                    modifier = Modifier.widthIn(max = if (showPlayPauseLabel) 280.dp else 200.dp),
+                                    buttonHeight = 52.dp,
+                                    showLabels = showPlayPauseLabel,
+                                    useRoundedRect = Settings.shared.useRoundedRectPlayButton,
+                                )
+                            }
                         }
                     }
                 }

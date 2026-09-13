@@ -995,6 +995,15 @@ fun rememberMetrolistSettingsRegistry(
                     settings.enableSystemWindowFrame = it
                     host.onSettingChanged(SettingsChangeEffect.RESTART, null)
                 }
+                switch(
+                    id = "disableWaylandScaleFix",
+                    title = stringResource(Res.string.settings_disable_wayland_fix),
+                    description = stringResource(Res.string.settings_disable_wayland_fix_description),
+                    checked = settings.disableWaylandScaleFix,
+                ) {
+                    settings.disableWaylandScaleFix = it
+                    host.onSettingChanged(SettingsChangeEffect.RESTART, null)
+                }
             }
         }
         if (host.platform != SettingsPlatform.DESKTOP) {

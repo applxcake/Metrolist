@@ -56,17 +56,22 @@ import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cd_playback_position
 import com.metrolist.shared.generated.resources.more
+import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.not_playing
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.settings.PlayerBackgroundStyle
+import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
+import com.metrolist.shared.ui.components.VintagePlayerControls
+import com.metrolist.shared.ui.components.VintagePlayerControlsText
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
@@ -239,23 +244,41 @@ fun PlayerCoreContent(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    PlayerPrimaryControls(
-                        isPlaying = isPlaying,
-                        isLoading = PlayerState.isPlaybackLoading,
-                        playText = stringResource(Res.string.play),
-                        pauseText = stringResource(Res.string.pause),
-                        onSkipPrevious = { PlayerState.skipPrevious() },
-                        onTogglePlay = { PlayerState.togglePlay() },
-                        onSkipNext = { PlayerState.skipNext() },
-                        buttonHeight = 68.dp,
-                        showLabels = true,
-                        sideButtonContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        sideButtonContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        centerButtonContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        centerButtonContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        useRoundedRect = Settings.shared.useRoundedRectPlayButton,
-                        modifier = Modifier.widthIn(max = 300.dp),
-                    )
+                    if (Settings.shared.playerType == PlayerType.VINTAGE) {
+                        VintagePlayerControls(
+                            text =
+                                VintagePlayerControlsText(
+                                    previous = stringResource(Res.string.previous),
+                                    play = stringResource(Res.string.play),
+                                    pause = stringResource(Res.string.pause),
+                                    next = stringResource(Res.string.next),
+                                ),
+                            isPlaying = isPlaying,
+                            onSkipPrevious = { PlayerState.skipPrevious() },
+                            onTogglePlay = { PlayerState.togglePlay() },
+                            onSkipNext = { PlayerState.skipNext() },
+                            sideButtonColor = textBackgroundColor,
+                            modifier = Modifier.widthIn(max = 300.dp),
+                        )
+                    } else {
+                        PlayerPrimaryControls(
+                            isPlaying = isPlaying,
+                            isLoading = PlayerState.isPlaybackLoading,
+                            playText = stringResource(Res.string.play),
+                            pauseText = stringResource(Res.string.pause),
+                            onSkipPrevious = { PlayerState.skipPrevious() },
+                            onTogglePlay = { PlayerState.togglePlay() },
+                            onSkipNext = { PlayerState.skipNext() },
+                            buttonHeight = 68.dp,
+                            showLabels = true,
+                            sideButtonContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            sideButtonContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            centerButtonContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            centerButtonContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            useRoundedRect = Settings.shared.useRoundedRectPlayButton,
+                            modifier = Modifier.widthIn(max = 300.dp),
+                        )
+                    }
                 }
             }
 

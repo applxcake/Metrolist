@@ -1522,12 +1522,6 @@ fun PlayerScreen(
                                         VintagePlayerControls(
                                             text = vintagePlayerControlsText(),
                                             isPlaying = isPlaying,
-                                            isShuffled = isShuffleOn,
-                                            onShuffleClick = {
-                                                Timber.tag("Haptics").d("Trigger PlayerScreen shuffle click")
-                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                viewModel.toggleShuffle()
-                                            },
                                             onSkipPrevious = {
                                                 Timber.tag("Haptics").d("Trigger PlayerScreen previous click")
                                                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
@@ -1542,16 +1536,6 @@ fun PlayerScreen(
                                                 Timber.tag("Haptics").d("Trigger PlayerScreen next click")
                                                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                                                 viewModel.next()
-                                            },
-                                            repeatMode =
-                                                when (repeatMode) {
-                                                    1 -> RepeatMode.ONE
-                                                    2 -> RepeatMode.ALL
-                                                    else -> RepeatMode.OFF
-                                                },
-                                            onRepeatClick = {
-                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                viewModel.toggleRepeat()
                                             },
                                             sideButtonColor = textBackgroundColor,
                                             modifier = Modifier.fillMaxWidth(),
@@ -1642,7 +1626,6 @@ fun PlayerScreen(
                             onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
                             isVideoAvailable = uiState.isVideoAvailable,
                             isListenTogetherGuest = isListenTogetherGuest,
-                            playerType = playerType,
                         )
                     },
                 ) {
@@ -2063,12 +2046,6 @@ private fun TabletPlayerContent(
                                         VintagePlayerControls(
                                             text = vintagePlayerControlsText(),
                                             isPlaying = isPlaying,
-                                            isShuffled = isShuffleOn,
-                                            onShuffleClick = {
-                                                Timber.tag("Haptics").d("Trigger PlayerScreen shuffle click")
-                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                onToggleShuffle()
-                                            },
                                             onSkipPrevious = {
                                                 Timber.tag("Haptics").d("Trigger PlayerScreen previous click")
                                                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
@@ -2083,16 +2060,6 @@ private fun TabletPlayerContent(
                                                 Timber.tag("Haptics").d("Trigger PlayerScreen next click")
                                                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                                                 viewModel.next()
-                                            },
-                                            repeatMode =
-                                                when (repeatMode) {
-                                                    1 -> RepeatMode.ONE
-                                                    2 -> RepeatMode.ALL
-                                                    else -> RepeatMode.OFF
-                                                },
-                                            onRepeatClick = {
-                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                onToggleRepeat()
                                             },
                                             sideButtonColor = textBackgroundColor,
                                             modifier = Modifier.fillMaxWidth(),
@@ -2145,7 +2112,6 @@ private fun TabletPlayerContent(
                                     isVideoAvailable = uiState.isVideoAvailable,
                                     modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
                                     isListenTogetherGuest = isListenTogetherGuest,
-                                    playerType = playerType,
                                     controlHeight = if (compactHeight) 48.dp else 56.dp,
                                     touchTarget = 48.dp,
                                 )
@@ -2413,12 +2379,6 @@ private fun LandscapePlayerContent(
                                 VintagePlayerControls(
                                     text = vintagePlayerControlsText(),
                                     isPlaying = isPlaying,
-                                    isShuffled = isShuffleOn,
-                                    onShuffleClick = {
-                                        Timber.tag("Haptics").d("Trigger PlayerScreen shuffle click")
-                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                        onToggleShuffle()
-                                    },
                                     onSkipPrevious = {
                                         Timber.tag("Haptics").d("Trigger PlayerScreen previous click")
                                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
@@ -2433,16 +2393,6 @@ private fun LandscapePlayerContent(
                                         Timber.tag("Haptics").d("Trigger PlayerScreen next click")
                                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                                         viewModel.next()
-                                    },
-                                    repeatMode =
-                                        when (repeatMode) {
-                                            1 -> RepeatMode.ONE
-                                            2 -> RepeatMode.ALL
-                                            else -> RepeatMode.OFF
-                                        },
-                                    onRepeatClick = {
-                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                        onToggleRepeat()
                                     },
                                     sideButtonColor = textBackgroundColor,
                                     modifier = Modifier.fillMaxWidth(),
@@ -2498,7 +2448,7 @@ private fun LandscapePlayerContent(
                                 volume = volume,
                                 onVolumeChange = { newVolume -> playerConnection?.setVolume(newVolume) },
                                 onShuffleClick =
-                                    if (!isListenTogetherGuest && playerType != PlayerType.VINTAGE) {
+                                    if (!isListenTogetherGuest) {
                                         {
                                             hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                                             onToggleShuffle()
@@ -2507,15 +2457,10 @@ private fun LandscapePlayerContent(
                                         null
                                     },
                                 isShuffled = isShuffleOn,
-                                onRepeatClick =
-                                    if (playerType != PlayerType.VINTAGE) {
-                                        {
-                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                            onToggleRepeat()
-                                        }
-                                    } else {
-                                        null
-                                    },
+                                onRepeatClick = {
+                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                    onToggleRepeat()
+                                },
                                 repeatMode =
                                     when (repeatMode) {
                                         1 -> RepeatMode.ONE
@@ -3136,15 +3081,10 @@ private fun ActiveLyricsLine(
 @Composable
 private fun vintagePlayerControlsText() =
     VintagePlayerControlsText(
-        shuffle = stringResource(R.string.shuffle),
         previous = stringResource(R.string.previous),
         play = stringResource(R.string.play),
         pause = stringResource(R.string.pause),
         next = stringResource(R.string.next),
-        repeat = stringResource(R.string.repeat),
-        repeatOff = stringResource(R.string.repeat_mode_off),
-        repeatOne = stringResource(R.string.repeat_mode_one),
-        repeatAll = stringResource(R.string.repeat_mode_all),
     )
 
 private fun lerp(

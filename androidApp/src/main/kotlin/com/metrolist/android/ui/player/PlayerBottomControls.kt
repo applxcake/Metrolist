@@ -60,8 +60,6 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.model.parseMusicVideoType
-import com.metrolist.shared.settings.PlayerType
-import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -98,7 +96,6 @@ internal fun PlayerBottomControls(
     isFullscreen: Boolean = false,
     modifier: Modifier = Modifier,
     isListenTogetherGuest: Boolean = false,
-    playerType: PlayerType = Settings.shared.playerType,
     controlHeight: Dp = QueuePeekHeight,
     touchTarget: Dp = 40.dp,
 ) {
@@ -107,8 +104,8 @@ internal fun PlayerBottomControls(
     val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
     val currentSong by playerConnection?.currentSong?.collectAsState() ?: remember { mutableStateOf(null) }
     var lastAudibleVolume by remember { mutableFloatStateOf(1f) }
-    val showShuffle = !isListenTogetherGuest && playerType != PlayerType.VINTAGE
-    val showRepeat = playerType != PlayerType.VINTAGE
+    val showShuffle = !isListenTogetherGuest
+    val showRepeat = true
 
     LaunchedEffect(volume) {
         if (volume > 0.01f) lastAudibleVolume = volume

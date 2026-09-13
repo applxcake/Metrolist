@@ -129,11 +129,6 @@ import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.playback_error_no_playable_stream
 import com.metrolist.shared.generated.resources.previous
-import com.metrolist.shared.generated.resources.repeat
-import com.metrolist.shared.generated.resources.repeat_mode_all
-import com.metrolist.shared.generated.resources.repeat_mode_off
-import com.metrolist.shared.generated.resources.repeat_mode_one
-import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.sleep_timer_end_current_song
 import com.metrolist.shared.generated.resources.sleep_timer_remaining
@@ -1127,27 +1122,18 @@ fun PlayerScreen(
                                         VintagePlayerControls(
                                             text =
                                                 VintagePlayerControlsText(
-                                                    shuffle = stringResource(Res.string.shuffle),
                                                     previous = stringResource(Res.string.previous),
                                                     play = stringResource(Res.string.play),
                                                     pause = stringResource(Res.string.pause),
                                                     next = stringResource(Res.string.next),
-                                                    repeat = stringResource(Res.string.repeat),
-                                                    repeatOff = stringResource(Res.string.repeat_mode_off),
-                                                    repeatOne = stringResource(Res.string.repeat_mode_one),
-                                                    repeatAll = stringResource(Res.string.repeat_mode_all),
                                                 ),
                                             isPlaying = state.isPlaying,
-                                            isShuffled = state.isShuffled,
-                                            onShuffleClick = playbackController::toggleShuffle,
                                             onSkipPrevious =
                                                 playbackController::skipToPrevious.takeIf {
                                                     playbackController.canSkipPrevious
                                                 },
                                             onTogglePlay = playbackController::togglePlayPause,
                                             onSkipNext = playbackController::skipToNext.takeIf { playbackController.canSkipNext },
-                                            repeatMode = state.repeatMode,
-                                            onRepeatClick = playbackController::toggleRepeat,
                                             modifier = Modifier.fillMaxWidth(),
                                         )
                                     } else {
@@ -1450,19 +1436,9 @@ private fun PlayerBottomControls(
                 isQueueActive = false,
                 modifier = Modifier,
                 compact = false,
-                onShuffleClick =
-                    if (Settings.shared.playerType != PlayerType.VINTAGE) {
-                        onToggleShuffle
-                    } else {
-                        null
-                    },
+                onShuffleClick = onToggleShuffle,
                 isShuffled = isShuffleOn,
-                onRepeatClick =
-                    if (Settings.shared.playerType != PlayerType.VINTAGE) {
-                        onToggleRepeat
-                    } else {
-                        null
-                    },
+                onRepeatClick = onToggleRepeat,
                 repeatMode = repeatMode,
                 onSleepTimerClick = { onShowSleepTimerChange(true) },
                 isSleepTimerActive = sleepTimerState.isActive,
@@ -1790,24 +1766,15 @@ private fun TabletPlayerContent(
                                     VintagePlayerControls(
                                         text =
                                             VintagePlayerControlsText(
-                                                shuffle = stringResource(Res.string.shuffle),
                                                 previous = stringResource(Res.string.previous),
                                                 play = stringResource(Res.string.play),
                                                 pause = stringResource(Res.string.pause),
                                                 next = stringResource(Res.string.next),
-                                                repeat = stringResource(Res.string.repeat),
-                                                repeatOff = stringResource(Res.string.repeat_mode_off),
-                                                repeatOne = stringResource(Res.string.repeat_mode_one),
-                                                repeatAll = stringResource(Res.string.repeat_mode_all),
                                             ),
                                         isPlaying = state.isPlaying,
-                                        isShuffled = state.isShuffled,
-                                        onShuffleClick = playbackController::toggleShuffle,
                                         onSkipPrevious = playbackController::skipToPrevious.takeIf { playbackController.canSkipPrevious },
                                         onTogglePlay = playbackController::togglePlayPause,
                                         onSkipNext = playbackController::skipToNext.takeIf { playbackController.canSkipNext },
-                                        repeatMode = state.repeatMode,
-                                        onRepeatClick = playbackController::toggleRepeat,
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                 } else {
@@ -2142,24 +2109,15 @@ private fun LandscapePlayerContent(
                             VintagePlayerControls(
                                 text =
                                     VintagePlayerControlsText(
-                                        shuffle = stringResource(Res.string.shuffle),
                                         previous = stringResource(Res.string.previous),
                                         play = stringResource(Res.string.play),
                                         pause = stringResource(Res.string.pause),
                                         next = stringResource(Res.string.next),
-                                        repeat = stringResource(Res.string.repeat),
-                                        repeatOff = stringResource(Res.string.repeat_mode_off),
-                                        repeatOne = stringResource(Res.string.repeat_mode_one),
-                                        repeatAll = stringResource(Res.string.repeat_mode_all),
                                     ),
                                 isPlaying = state.isPlaying,
-                                isShuffled = state.isShuffled,
-                                onShuffleClick = playbackController::toggleShuffle,
                                 onSkipPrevious = playbackController::skipToPrevious.takeIf { playbackController.canSkipPrevious },
                                 onTogglePlay = playbackController::togglePlayPause,
                                 onSkipNext = playbackController::skipToNext.takeIf { playbackController.canSkipNext },
-                                repeatMode = state.repeatMode,
-                                onRepeatClick = playbackController::toggleRepeat,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         } else {
@@ -2196,19 +2154,9 @@ private fun LandscapePlayerContent(
                                 isLyricsActive = showLyrics,
                                 isQueueActive = false,
                                 compact = compactHeight,
-                                onShuffleClick =
-                                    if (Settings.shared.playerType != PlayerType.VINTAGE) {
-                                        playbackController::toggleShuffle
-                                    } else {
-                                        null
-                                    },
+                                onShuffleClick = playbackController::toggleShuffle,
                                 isShuffled = state.isShuffled,
-                                onRepeatClick =
-                                    if (Settings.shared.playerType != PlayerType.VINTAGE) {
-                                        playbackController::toggleRepeat
-                                    } else {
-                                        null
-                                    },
+                                onRepeatClick = playbackController::toggleRepeat,
                                 repeatMode = state.repeatMode,
                                 onSleepTimerClick = onShowSleepTimer,
                                 isSleepTimerActive = sleepTimerState.isActive,

@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.window.WindowScope
 import com.metrolist.desktop.utils.WaylandScale
+import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.delay
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
@@ -25,7 +26,7 @@ import java.awt.event.ComponentEvent
 fun WindowScope.WaylandDensityProvider(content: @Composable () -> Unit) {
     // Only override density on Wayland. On X11/Windows/macOS the compositor
     // and skiko.uiScale already handle HiDPI; forcing Density(1f) would shrink the UI.
-    if (!WaylandScale.isWayland()) {
+    if (!WaylandScale.isWayland() || Settings.shared.disableWaylandScaleFix) {
         content()
         return
     }

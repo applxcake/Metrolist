@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.utils
 
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.XdgUtils
 import com.sun.jna.Library
 import com.sun.jna.Native
@@ -32,6 +33,11 @@ object WaylandScale {
     fun detectAndApply() {
         if (applied) return
         if (!isWayland()) return
+        if (Settings.shared.disableWaylandScaleFix) {
+            log("Wayland scale fix disabled by settings")
+            applied = true
+            return
+        }
 
         val forceScale =
             System.getProperty("metrolist.forceScale")?.toFloatOrNull()
@@ -188,6 +194,8 @@ object WaylandScale {
         windowX: Int,
         windowY: Int,
     ): Float {
+        if (Settings.shared.disableWaylandScaleFix) return 1.0f
+
         val forceScale =
             System.getProperty("metrolist.forceScale")?.toFloatOrNull()
                 ?: System.getenv("METROLIST_FORCE_SCALE")?.toFloatOrNull()
