@@ -52,6 +52,11 @@ jobs:
           cache-read-only: ${{ inputs.cache-read-only }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
+      - name: Raise iOS build daemon heap
+        run: |
+          sed -i 's/^org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx6g -Dkotlin.daemon.jvm.options\="-Xmx6g" -XX:+UseParallelGC/' gradle.properties
+          rg '^org\.gradle\.jvmargs=' gradle.properties
+
       - name: Verify Xcode device SDK
         run: |
           xcodebuild -version
