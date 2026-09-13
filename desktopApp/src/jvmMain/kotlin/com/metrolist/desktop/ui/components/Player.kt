@@ -110,6 +110,7 @@ import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.ListenTogetherState
 import com.metrolist.desktop.state.LyricsState
 import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_to_queue
@@ -595,6 +596,11 @@ internal fun formatQueueTime(durationSec: Long): String {
     return "$minutes:${seconds.toString().padStart(2, '0')}"
 }
 
+private fun openCurrentTrackCollection() {
+    val albumId = PlayerState.currentTrack?.album?.id ?: return
+    PlaylistAlbumState.fetchAlbumData(albumId)
+}
+
 @Composable
 internal fun SleepTimerDialog(onDismiss: () -> Unit) {
     var minutes by remember { mutableIntStateOf(30) }
@@ -1026,9 +1032,10 @@ fun StandardBottomPlayer(
                                             initialDelayMillis = 10000,
                                             velocity = 30.dp,
                                         ).clickable(
+                                            enabled = PlayerState.currentTrack?.album?.id != null,
                                             indication = null,
                                             interactionSource = remember { MutableInteractionSource() },
-                                        ) { PlayerState.enterExpanded() },
+                                        ) { openCurrentTrackCollection() },
                             )
 
                             Row(
@@ -1260,9 +1267,10 @@ fun StandardBottomPlayer(
                                                 initialDelayMillis = 10000,
                                                 velocity = 30.dp,
                                             ).clickable(
+                                                enabled = PlayerState.currentTrack?.album?.id != null,
                                                 indication = null,
                                                 interactionSource = remember { MutableInteractionSource() },
-                                            ) { PlayerState.enterExpanded() },
+                                            ) { openCurrentTrackCollection() },
                                 )
 
                                 Row(
