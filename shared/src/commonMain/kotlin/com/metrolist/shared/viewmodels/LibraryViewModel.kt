@@ -38,6 +38,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 
@@ -56,7 +57,8 @@ fun mergeLibraryItems(
 ): List<YTItem> = (remote + local).distinctBy(::libraryItemKey)
 
 object LibraryDeletionTracker {
-    private val deletedKeys = mutableSetOf<String>()
+    private const val DELETION_SUPPRESSION_TIMEOUT_MILLIS = 10 * 60 * 1000L
+    private val deletedKeysWithTimestamp = mutableMapOf<String, Long>()
     private var loaded = false
 
     private fun ensureLoaded() {
@@ -64,9 +66,23 @@ object LibraryDeletionTracker {
             loaded = true
             try {
                 val json = Settings.shared.deletedPlaylistIdsJson
-                if (json.isNotBlank() && json != "[]") {
-                    val ids: List<String> = Json.decodeFromString(json)
-                    ids.forEach { deletedKeys += it }
+                if (json.isNotBlank() && json != "[]" && json != "{}") {
+                    val parsed: Map<String, Long> =
+                        try {
+                            Json.decodeFromString<Map<String, Long>>(json)
+                        } catch (_: Exception) {
+                            try {
+                                Json.decodeFromString<List<String>>(json).associateWith { 0L }
+                            } catch (_: Exception) {
+                                emptyMap()
+                            }
+                        }
+                    val now = Clock.System.now().toEpochMilliseconds()
+                    parsed.forEach { (key, timestamp) ->
+                        if (now - timestamp <= DELETION_SUPPRESSION_TIMEOUT_MILLIS && timestamp > 0L) {
+                            deletedKeysWithTimestamp[key] = timestamp
+                        }
+                    }
                 }
             } catch (_: Exception) {
             }
@@ -75,43 +91,86 @@ object LibraryDeletionTracker {
 
     private fun persist() {
         try {
-            Settings.shared.deletedPlaylistIdsJson = Json.encodeToString(ListSerializer(String.serializer()), deletedKeys.toList())
+            Settings.shared.deletedPlaylistIdsJson = Json.encodeToString(deletedKeysWithTimestamp)
         } catch (_: Exception) {
         }
     }
 
-    fun trackDeletedKey(key: String) {
+    fun trackDeletedKey(
+        key: String,
+        timestamp: Long = Clock.System.now().toEpochMilliseconds(),
+    ) {
         ensureLoaded()
-        deletedKeys += key
+        deletedKeysWithTimestamp[key] = timestamp
         persist()
     }
 
-    fun trackDeletedPlaylist(id: String) {
+    fun trackDeletedPlaylist(
+        id: String,
+        timestamp: Long = Clock.System.now().toEpochMilliseconds(),
+    ) {
         ensureLoaded()
-        deletedKeys += "playlist:${id.removePrefix("VL")}"
+        deletedKeysWithTimestamp["playlist:${id.removePrefix("VL")}"] = timestamp
         persist()
     }
 
-    fun trackDeletedItem(item: YTItem) {
+    fun trackDeletedItem(
+        item: YTItem,
+        timestamp: Long = Clock.System.now().toEpochMilliseconds(),
+    ) {
         ensureLoaded()
-        deletedKeys += libraryItemKey(item)
+        deletedKeysWithTimestamp[libraryItemKey(item)] = timestamp
         persist()
     }
 
-    fun isDeleted(key: String): Boolean {
+    fun isDeleted(
+        key: String,
+        now: Long = Clock.System.now().toEpochMilliseconds(),
+    ): Boolean {
         ensureLoaded()
-        return key in deletedKeys
+        val timestamp = deletedKeysWithTimestamp[key] ?: return false
+        if (now - timestamp > DELETION_SUPPRESSION_TIMEOUT_MILLIS) {
+            deletedKeysWithTimestamp.remove(key)
+            persist()
+            return false
+        }
+        return true
     }
 
-    fun isDeleted(item: YTItem): Boolean {
+    fun isDeleted(
+        item: YTItem,
+        now: Long = Clock.System.now().toEpochMilliseconds(),
+    ): Boolean = isDeleted(libraryItemKey(item), now)
+
+    fun filterDeleted(
+        items: List<YTItem>,
+        now: Long = Clock.System.now().toEpochMilliseconds(),
+    ): List<YTItem> {
         ensureLoaded()
-        return libraryItemKey(item) in deletedKeys
+        return items.filterNot { isDeleted(it, now) }
     }
 
-    fun filterDeleted(items: List<YTItem>): List<YTItem> = items.filterNot { isDeleted(it) }
+    fun reconcile(currentRemoteKeys: Set<String>) {
+        ensureLoaded()
+        if (deletedKeysWithTimestamp.isEmpty()) return
+        val iterator = deletedKeysWithTimestamp.entries.iterator()
+        var changed = false
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            if (entry.key !in currentRemoteKeys) {
+                iterator.remove()
+                changed = true
+            }
+        }
+        if (changed) {
+            persist()
+        }
+    }
 
     fun clear() {
-        deletedKeys.clear()
+        ensureLoaded()
+        deletedKeysWithTimestamp.clear()
+        persist()
     }
 }
 
@@ -136,15 +195,27 @@ class LibraryViewModel(
     }
 
     fun onItemDeleted(item: YTItem) {
-        LibraryDeletionTracker.trackDeletedItem(item)
-        cachedRemoteItems = LibraryDeletionTracker.filterDeleted(cachedRemoteItems)
-        _uiState.update { it.copy(items = LibraryDeletionTracker.filterDeleted(it.items)) }
+        val key = libraryItemKey(item)
+        cachedRemoteItems = cachedRemoteItems.filterNot { libraryItemKey(it) == key }
+        _uiState.update { current ->
+            current.copy(items = current.items.filterNot { libraryItemKey(it) == key })
+        }
     }
 
     fun onPlaylistDeleted(id: String) {
-        LibraryDeletionTracker.trackDeletedPlaylist(id)
-        cachedRemoteItems = LibraryDeletionTracker.filterDeleted(cachedRemoteItems)
-        _uiState.update { it.copy(items = LibraryDeletionTracker.filterDeleted(it.items)) }
+        val normalizedId = id.removePrefix("VL")
+        cachedRemoteItems =
+            cachedRemoteItems.filterNot {
+                it is PlaylistItem && it.id.removePrefix("VL") == normalizedId
+            }
+        _uiState.update { current ->
+            current.copy(
+                items =
+                    current.items.filterNot {
+                        it is PlaylistItem && it.id.removePrefix("VL") == normalizedId
+                    },
+            )
+        }
     }
 
     init {
@@ -155,6 +226,7 @@ class LibraryViewModel(
             if (!accountChanged) {
                 loadLocal()
             } else {
+                LibraryDeletionTracker.clear()
                 cachedRemoteItems = emptyList()
                 Settings.shared.lastLibraryRefreshEpoch = 0L
                 _uiState.update { it.copy(isLoading = true, items = emptyList()) }
@@ -192,6 +264,7 @@ class LibraryViewModel(
             return
         }
         if (accountChanged) {
+            LibraryDeletionTracker.clear()
             Settings.shared.lastLibraryRefreshEpoch = 0L
             _uiState.update { it.copy(items = emptyList(), isLoading = true) }
         }
@@ -231,6 +304,10 @@ class LibraryViewModel(
                     return@launch
                 }
                 val completeRefresh = musicResult.complete && podcastsResult.isSuccess && episodesResult.isSuccess
+                if (canReconcile && completeRefresh) {
+                    val allRemoteKeys = (musicResult.items + podcasts + episodes).mapTo(mutableSetOf(), ::libraryItemKey)
+                    LibraryDeletionTracker.reconcile(allRemoteKeys)
+                }
                 database?.let { synchronizeRemote(it, remote, podcasts, episodes, reconcile = canReconcile && completeRefresh) }
                 if (generation != refreshGeneration || currentLibraryAccountKey() != accountKey) {
                     pendingRefresh = true

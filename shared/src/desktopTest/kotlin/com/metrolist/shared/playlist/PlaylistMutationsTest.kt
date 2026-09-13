@@ -29,6 +29,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -158,6 +159,149 @@ class PlaylistMutationsTest {
         }
 
     @Test
+    fun ownedPlaylistRecognizedByDeletePlaylistEndpoint() =
+        withDatabase { database ->
+            val engine =
+                MockEngine { request ->
+                    when {
+                        request.url.encodedPath.endsWith("/browse") -> {
+                            respondJson(
+                                """{"header":{"musicEditablePlaylistDetailHeaderRenderer":{"editHeader":{"menu":{"menuRenderer":{"items":[{"menuServiceItemRenderer":{"service":{"deletePlaylistEndpoint":{}}}}]}}}}}}""",
+                            )
+                        }
+
+                        request.url.encodedPath.endsWith("/playlist/delete") -> {
+                            respondJson("{}")
+                        }
+
+                        else -> {
+                            error("Unexpected request: ${request.url}")
+                        }
+                    }
+                }
+            val playlist = PlaylistEntity(id = "stored-owned-affordance", name = "Owned", browseId = "VLPLowned2", isEditable = true)
+            database.dao().insert(playlist)
+
+            assertTrue(deleteStoredPlaylist(database, authenticatedRepository(engine), playlist.id).isSuccess)
+
+            assertEquals(
+                listOf("/youtubei/v1/browse", "/youtubei/v1/playlist/delete"),
+                engine.requestHistory.map { it.url.encodedPath },
+            )
+            assertNull(database.dao().findPlaylistEntity(playlist.id))
+        }
+
+    @Test
+    fun ownedDeletionFallsBackToUnlikeOnBadRequest() =
+        withDatabase { database ->
+            val engine =
+                MockEngine { request ->
+                    when {
+                        request.url.encodedPath.endsWith("/browse") -> {
+                            respondJson(
+                                """{"header":{"musicEditablePlaylistDetailHeaderRenderer":{"editHeader":{"musicPlaylistEditHeaderRenderer":{}}}}}""",
+                            )
+                        }
+
+                        request.url.encodedPath.endsWith("/playlist/delete") -> {
+                            respondJson("{}", HttpStatusCode.BadRequest)
+                        }
+
+                        request.url.encodedPath.endsWith("/like/removelike") -> {
+                            respondJson("{}")
+                        }
+
+                        else -> {
+                            error("Unexpected request: ${request.url}")
+                        }
+                    }
+                }
+            val playlist = PlaylistEntity(id = "stored-owned-fallback", name = "Owned", browseId = "VLPLowned3", isEditable = true)
+            database.dao().insert(playlist)
+
+            assertTrue(deleteStoredPlaylist(database, authenticatedRepository(engine), playlist.id).isSuccess)
+
+            assertEquals(
+                listOf("/youtubei/v1/browse", "/youtubei/v1/playlist/delete", "/youtubei/v1/like/removelike"),
+                engine.requestHistory.map { it.url.encodedPath },
+            )
+            assertNull(database.dao().findPlaylistEntity(playlist.id))
+        }
+
+    @Test
+    fun sharedRemovalFallsBackToDeleteOnBadRequest() =
+        withDatabase { database ->
+            val engine =
+                MockEngine { request ->
+                    when {
+                        request.url.encodedPath.endsWith("/browse") -> {
+                            respondJson("{}")
+                        }
+
+                        request.url.encodedPath.endsWith("/like/removelike") -> {
+                            respondJson("{}", HttpStatusCode.BadRequest)
+                        }
+
+                        request.url.encodedPath.endsWith("/playlist/delete") -> {
+                            respondJson("{}")
+                        }
+
+                        else -> {
+                            error("Unexpected request: ${request.url}")
+                        }
+                    }
+                }
+            val playlist = PlaylistEntity(id = "stored-shared-fallback", name = "Shared", browseId = "VLPLshared2", isEditable = false)
+            database.dao().insert(playlist)
+
+            assertTrue(deleteStoredPlaylist(database, authenticatedRepository(engine), playlist.id).isSuccess)
+
+            assertEquals(
+                listOf("/youtubei/v1/browse", "/youtubei/v1/like/removelike", "/youtubei/v1/playlist/delete"),
+                engine.requestHistory.map { it.url.encodedPath },
+            )
+            assertNull(database.dao().findPlaylistEntity(playlist.id))
+        }
+
+    @Test
+    fun failedFallbackKeepsCachedPlaylistAndStableFailure() =
+        withDatabase { database ->
+            val engine =
+                MockEngine { request ->
+                    when {
+                        request.url.encodedPath.endsWith("/browse") -> {
+                            respondJson(
+                                """{"header":{"musicEditablePlaylistDetailHeaderRenderer":{"editHeader":{"musicPlaylistEditHeaderRenderer":{}}}}}""",
+                            )
+                        }
+
+                        request.url.encodedPath.endsWith("/playlist/delete") -> {
+                            respondJson("{}", HttpStatusCode.BadRequest)
+                        }
+
+                        request.url.encodedPath.endsWith("/like/removelike") -> {
+                            respondJson("{}", HttpStatusCode.BadRequest)
+                        }
+
+                        else -> {
+                            error("Unexpected request: ${request.url}")
+                        }
+                    }
+                }
+            val playlist = PlaylistEntity(id = "stored-fallback-fail", name = "Owned", browseId = "VLPLowned4", isEditable = true)
+            database.dao().insert(playlist)
+
+            val result = deleteStoredPlaylist(database, authenticatedRepository(engine), playlist.id)
+
+            assertTrue(result.exceptionOrNull() is PlaylistRemovalFailedException)
+            assertEquals(
+                listOf("/youtubei/v1/browse", "/youtubei/v1/playlist/delete", "/youtubei/v1/like/removelike"),
+                engine.requestHistory.map { it.url.encodedPath },
+            )
+            assertTrue(database.dao().findPlaylistEntity(playlist.id) != null)
+        }
+
+    @Test
     fun sharedPlaylistUsesUnlikeEndpoint() =
         withDatabase { database ->
             val engine =
@@ -243,7 +387,10 @@ class PlaylistMutationsTest {
 
     @Test
     fun expiredRemovalSessionKeepsCachedPlaylist() {
-        listOf(HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden).forEach { status ->
+        listOf(
+            HttpStatusCode.Unauthorized to false,
+            HttpStatusCode.Forbidden to true,
+        ).forEach { (status, expectSessionValid) ->
             withDatabase { database ->
                 val engine =
                     MockEngine { request ->
@@ -264,7 +411,7 @@ class PlaylistMutationsTest {
                     listOf("/youtubei/v1/browse", "/youtubei/v1/like/removelike"),
                     engine.requestHistory.map { it.url.encodedPath },
                 )
-                assertTrue(!repository.canManagePlaylists())
+                assertEquals(expectSessionValid, repository.canManagePlaylists())
                 assertTrue(database.dao().findPlaylistEntity(playlist.id) != null)
             }
         }
@@ -272,7 +419,10 @@ class PlaylistMutationsTest {
 
     @Test
     fun expiredOwnershipSessionKeepsCachedPlaylist() {
-        listOf(HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden).forEach { status ->
+        listOf(
+            HttpStatusCode.Unauthorized to false,
+            HttpStatusCode.Forbidden to true,
+        ).forEach { (status, expectSessionValid) ->
             withDatabase { database ->
                 val engine = MockEngine { respondJson("{}", status) }
                 val repository = authenticatedRepository(engine)
@@ -282,6 +432,7 @@ class PlaylistMutationsTest {
                 assertTrue(deleteStoredPlaylist(database, repository, playlist.id).isFailure)
 
                 assertTrue(engine.requestHistory.all { it.url.encodedPath == "/youtubei/v1/browse" })
+                assertEquals(expectSessionValid, repository.canManagePlaylists())
                 assertTrue(database.dao().findPlaylistEntity(playlist.id) != null)
             }
         }
@@ -394,6 +545,22 @@ class PlaylistMutationsTest {
             assertTrue(deleteStoredPlaylist(database, YouTubeRepository(InnerTube(HttpClient(engine))), playlist.id).isSuccess)
 
             assertTrue(engine.requestHistory.isEmpty())
+            assertNull(database.dao().findPlaylistEntity(playlist.id))
+            assertFalse(LibraryDeletionTracker.isDeleted("playlist:PLoffline"))
+            assertFalse(LibraryDeletionTracker.isDeleted("playlist:${playlist.id}"))
+        }
+
+    @Test
+    fun notFoundRemotePlaylistDeletesLocalEntitySuccessfully() =
+        withDatabase { database ->
+            val engine = MockEngine { respondJson("{}", HttpStatusCode.NotFound) }
+            val repository = authenticatedRepository(engine)
+            val playlist = PlaylistEntity(id = "stored-404", name = "Missing", browseId = "VLPLmissing")
+            database.dao().insert(playlist)
+
+            assertTrue(deleteStoredPlaylist(database, repository, playlist.id).isSuccess)
+
+            assertEquals(listOf("/youtubei/v1/browse"), engine.requestHistory.map { it.url.encodedPath })
             assertNull(database.dao().findPlaylistEntity(playlist.id))
         }
 

@@ -14,6 +14,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.sanitizeAuthUser
+import com.metrolist.shared.viewmodels.LibraryDeletionTracker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,6 +39,7 @@ object AuthState {
         authUser: String = Settings.shared.innerTubeAuthUser,
         refreshData: Boolean = true,
     ) {
+        LibraryDeletionTracker.clear()
         val sanitizedCookie = sanitizeCookieString(cookie)
         val sanitizedAuthUser = sanitizeAuthUser(authUser)
         GlobalYouTube.updateSession(sanitizedCookie, visitorData, dataSyncId, sanitizedAuthUser, useLoginForBrowse = true)

@@ -159,7 +159,8 @@ suspend fun deleteStoredPlaylist(
         val entity = database.dao().findPlaylistEntity(id)
         val remoteId = remotePlaylistId(entity, id)
         if (remoteId == null && entity == null) throw NoSuchElementException()
-        if (remoteId != null && repository.canManagePlaylists()) {
+        val canManageRemote = remoteId != null && repository.canManagePlaylists()
+        if (remoteId != null && canManageRemote) {
             repository.deletePlaylist(remoteId).getOrThrow()
         }
         if (entity != null) {
@@ -172,8 +173,8 @@ suspend fun deleteStoredPlaylist(
         database.dao().deletePlaylistById(normalizedId)
         database.dao().deletePlaylistById(id)
         database.dao().deletePlaylistById("VL$normalizedId")
-        LibraryDeletionTracker.trackDeletedPlaylist(id)
-        if (remoteId != null) {
+        if (remoteId != null && canManageRemote) {
+            LibraryDeletionTracker.trackDeletedPlaylist(id)
             LibraryDeletionTracker.trackDeletedPlaylist(remoteId)
         }
     }

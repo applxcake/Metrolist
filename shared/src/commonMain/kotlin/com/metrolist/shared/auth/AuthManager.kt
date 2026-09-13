@@ -8,6 +8,7 @@ import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.clearWebCookies
+import com.metrolist.shared.viewmodels.LibraryDeletionTracker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -50,6 +51,7 @@ class AuthManager {
         authUser: String = Settings.shared.innerTubeAuthUser,
     ) {
         YouTubeSessionState.dismissExpiredSessionNotice()
+        LibraryDeletionTracker.clear()
         val sanitizedCookie = sanitizeCookieString(cookie)
         val sanitizedAuthUser = sanitizeAuthUser(authUser)
         syncToInnerTube(sanitizedCookie, visitorData, dataSyncId, sanitizedAuthUser, useLoginForBrowse = true)

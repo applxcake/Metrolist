@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.viewmodels.LibraryDeletionTracker
 import com.metrolist.shared.youtube.logging.YtLogger
 
 object YouTubeSessionState {
@@ -30,6 +31,7 @@ internal fun isExpiredYouTubeSessionResponse(
 
 internal fun invalidateYouTubeSession(innerTube: InnerTube) {
     clearStoredYouTubeSession()
+    LibraryDeletionTracker.clear()
     innerTube.replaceSession(
         cookie = null,
         visitorData = null,
@@ -63,5 +65,6 @@ private fun clearStoredYouTubeSession() {
     runCatching { Settings.shared.lastLibraryRefreshAccount = "" }
     runCatching { Settings.shared.lastRemoteLibraryItemKeysJson = "[]" }
     runCatching { Settings.shared.pendingRemoteLibraryRemovalKeysJson = "[]" }
+    runCatching { Settings.shared.deletedPlaylistIdsJson = "[]" }
     runCatching { Settings.shared.queuedYouTubeHistoryJson = "" }
 }

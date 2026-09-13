@@ -1,6 +1,9 @@
 package com.metrolist.shared.viewmodels
 
 import com.metrolist.shared.model.PlaylistItem
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -44,4 +47,60 @@ class LibraryDeletionTest {
         assertEquals("PL1", merged[0].id)
         assertEquals("PL2", merged[1].id)
     }
+
+    @Test
+    fun deletionExpiresAfterTimeout() {
+        val baseTime = 1_000_000_000L
+        LibraryDeletionTracker.trackDeletedPlaylist("PL_timeout", timestamp = baseTime)
+
+        assertTrue(LibraryDeletionTracker.isDeleted("playlist:PL_timeout", now = baseTime + 300_000L))
+        assertFalse(LibraryDeletionTracker.isDeleted("playlist:PL_timeout", now = baseTime + 660_000L))
+    }
+
+    @Test
+    fun reconcileRemovesKeysConfirmedAbsentFromRemote() {
+        LibraryDeletionTracker.trackDeletedPlaylist("PL_confirmed")
+        LibraryDeletionTracker.trackDeletedPlaylist("PL_pending")
+
+        assertTrue(LibraryDeletionTracker.isDeleted("playlist:PL_confirmed"))
+        assertTrue(LibraryDeletionTracker.isDeleted("playlist:PL_pending"))
+
+        LibraryDeletionTracker.reconcile(setOf("playlist:PL_pending"))
+
+        assertFalse(LibraryDeletionTracker.isDeleted("playlist:PL_confirmed"))
+        assertTrue(LibraryDeletionTracker.isDeleted("playlist:PL_pending"))
+    }
+
+    @Test
+    fun clearPersistsEmptyState() {
+        LibraryDeletionTracker.trackDeletedPlaylist("PL_to_clear")
+        assertTrue(LibraryDeletionTracker.isDeleted("playlist:PL_to_clear"))
+
+        LibraryDeletionTracker.clear()
+        assertFalse(LibraryDeletionTracker.isDeleted("playlist:PL_to_clear"))
+    }
+
+    @Test
+    fun onPlaylistDeletedUpdatesUiWithoutTrackingInDeletionTracker() =
+        runTest {
+            val job = Job()
+            val testScope = CoroutineScope(coroutineContext + job)
+            try {
+                val viewModel = LibraryViewModel(testScope, database = null)
+                val playlist = PlaylistItem(id = "VLPL_local", title = "Local", thumbnail = null)
+
+                viewModel.onItemDeleted(playlist)
+
+                assertFalse(LibraryDeletionTracker.isDeleted("playlist:PL_local"))
+                assertFalse(LibraryDeletionTracker.isDeleted("playlist:VLPL_local"))
+                assertFalse(LibraryDeletionTracker.isDeleted(playlist))
+
+                viewModel.onPlaylistDeleted("VLPL_local_2")
+
+                assertFalse(LibraryDeletionTracker.isDeleted("playlist:PL_local_2"))
+                assertFalse(LibraryDeletionTracker.isDeleted("playlist:VLPL_local_2"))
+            } finally {
+                job.cancel()
+            }
+        }
 }
