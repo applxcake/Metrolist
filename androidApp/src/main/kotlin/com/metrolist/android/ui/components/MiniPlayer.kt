@@ -135,6 +135,7 @@ fun MiniPlayer(
     onExpand: () -> Unit = {},
     onDpadExpand: () -> Unit = onExpand,
     onDismiss: (() -> Unit)? = null,
+    onNavigateToAlbum: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     bottomSheetState: BottomSheetState? = null,
     cardFocusRequester: FocusRequester? = null,
@@ -233,6 +234,7 @@ fun MiniPlayer(
                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                 onExpand()
             },
+            onNavigateToAlbum = onNavigateToAlbum,
             onDpadExpand = {
                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                 onDpadExpand()
@@ -374,6 +376,7 @@ internal fun MiniPlayerCard(
     dragOffset: State<Offset>,
     reduceVisualEffects: Boolean,
     onExpand: () -> Unit,
+    onNavigateToAlbum: (String) -> Unit = {},
     onDpadExpand: () -> Unit,
     onTogglePlayPause: () -> Unit,
     isListenTogetherGuest: Boolean,
@@ -555,6 +558,7 @@ internal fun MiniPlayerCard(
                 isMuted = isMuted,
                 onSkipNext = onSkipNext,
                 onLike = onLike,
+                onNavigateToAlbum = onNavigateToAlbum,
                 videoPlayer = videoPlayer,
                 showVideo = showVideo,
             )
@@ -608,6 +612,7 @@ private fun MiniPlayerContent(
     isMuted: Boolean,
     onSkipNext: () -> Unit,
     onLike: (songId: String) -> Unit,
+    onNavigateToAlbum: (String) -> Unit = {},
     videoPlayer: androidx.media3.common.Player?,
     showVideo: Boolean,
 ) {
@@ -626,6 +631,7 @@ private fun MiniPlayerContent(
             isListenTogetherGuest = isListenTogetherGuest,
             isMuted = isMuted,
             onLike = onLike,
+            onNavigateToAlbum = onNavigateToAlbum,
             videoPlayer = videoPlayer,
             showVideo = showVideo,
         )
@@ -641,6 +647,7 @@ private fun MiniPlayerContent(
             isListenTogetherGuest = isListenTogetherGuest,
             isMuted = isMuted,
             onSkipNext = onSkipNext,
+            onNavigateToAlbum = onNavigateToAlbum,
             videoPlayer = videoPlayer,
             showVideo = showVideo,
         )
@@ -662,6 +669,7 @@ private fun ModernMiniPlayerContent(
     isListenTogetherGuest: Boolean,
     isMuted: Boolean,
     onLike: (songId: String) -> Unit,
+    onNavigateToAlbum: (String) -> Unit = {},
     videoPlayer: androidx.media3.common.Player?,
     showVideo: Boolean,
 ) {
@@ -705,7 +713,14 @@ private fun ModernMiniPlayerContent(
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 10000, velocity = 30.dp),
+                modifier =
+                    Modifier
+                        .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 10000, velocity = 30.dp)
+                        .clickable(
+                            enabled = currentSong.album?.id != null,
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() },
+                        ) { currentSong.album?.id?.let(onNavigateToAlbum) },
             )
 
             Text(
@@ -757,6 +772,7 @@ private fun VintageMiniPlayerContent(
     isListenTogetherGuest: Boolean,
     isMuted: Boolean,
     onSkipNext: () -> Unit,
+    onNavigateToAlbum: (String) -> Unit = {},
     videoPlayer: androidx.media3.common.Player?,
     showVideo: Boolean,
 ) {
@@ -798,7 +814,14 @@ private fun VintageMiniPlayerContent(
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 10000, velocity = 30.dp),
+                modifier =
+                    Modifier
+                        .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 10000, velocity = 30.dp)
+                        .clickable(
+                            enabled = currentSong.album?.id != null,
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() },
+                        ) { currentSong.album?.id?.let(onNavigateToAlbum) },
             )
 
             Text(

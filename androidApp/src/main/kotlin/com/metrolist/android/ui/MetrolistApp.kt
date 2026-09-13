@@ -1248,6 +1248,10 @@ fun MetrolistApp(
                                             playerConnection.stop()
                                             playerBottomSheetState.dismiss()
                                         },
+                                        onNavigateToAlbum = { albumId ->
+                                            playerBottomSheetState.collapseSoft()
+                                            navigator.navigate(Screen.Album(albumId))
+                                        },
                                         bottomSheetState = playerBottomSheetState,
                                         cardFocusRequester = miniPlayerFocusRequester,
                                     )
