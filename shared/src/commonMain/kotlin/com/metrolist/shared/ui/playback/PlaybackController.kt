@@ -120,6 +120,8 @@ interface PlaybackController {
 
     fun toggleVideoMode() = Unit
 
+    fun setVideoMode(wantVideo: Boolean) = Unit
+
     fun startCastDiscovery() = Unit
 
     fun stopCastDiscovery() = Unit

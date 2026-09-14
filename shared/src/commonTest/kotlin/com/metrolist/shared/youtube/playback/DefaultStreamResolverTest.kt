@@ -492,9 +492,49 @@ class DefaultStreamResolverTest {
             resolver.close()
         }
 
+    @Test
+    fun videoResolutionFallsBackToAudioWhenCounterpartNotFound() =
+        runBlocking {
+            val extractor = RecordingStreamExtractor()
+            val resolver =
+                DefaultStreamResolver(
+                    extractor = extractor,
+                    innerTube = InnerTube(HttpClient(MockEngine { respondOk() })),
+                    musicVideoResolver =
+                        MusicVideoResolver(
+                            counterpartLookup = { null },
+                        ),
+                    networkStateFlow = null,
+                )
+            val song =
+                SongItem(
+                    id = "audio-track",
+                    title = "Track",
+                    thumbnail = null,
+                    artists = emptyList(),
+                    album = null,
+                    musicVideoType = "MUSIC_VIDEO_TYPE_ATV",
+                )
+
+            val resource =
+                resolver.resolve(
+                    videoId = song.id,
+                    hints = ContentHints(wantVideo = true),
+                    sourceSong = song,
+                )
+
+            assertEquals("audio-track", extractor.lastVideoId)
+            assertEquals(false, extractor.lastHints?.wantVideo)
+            assertEquals(song.id, resource.videoId)
+            assertEquals(null, resource.musicVideoId)
+            assertEquals(false, resource.hasVideo)
+            resolver.close()
+        }
+
     private class RecordingStreamExtractor : StreamExtractor {
         var lastExcludedClients: Set<String>? = null
         var lastVideoId: String? = null
+        var lastHints: ContentHints? = null
 
         override suspend fun prewarm() = Unit
 
@@ -507,6 +547,7 @@ class DefaultStreamResolverTest {
         ): ExtractedStream? {
             lastVideoId = videoId
             lastExcludedClients = excludedClients
+            lastHints = hints
             return ExtractedStream(
                 videoId = videoId,
                 audioUrl = "https://example.test/$videoId/${audioQuality.name}/$excludedClients",

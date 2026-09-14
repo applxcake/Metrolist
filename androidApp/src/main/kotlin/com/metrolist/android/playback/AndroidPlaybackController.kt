@@ -93,6 +93,10 @@ class AndroidPlaybackController(
         connection.toggleVideoMode()
     }
 
+    override fun setVideoMode(wantVideo: Boolean) {
+        connection.setVideoMode(wantVideo)
+    }
+
     override fun startCastDiscovery() {
         connection.startCastDiscovery()
     }

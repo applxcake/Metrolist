@@ -520,6 +520,7 @@ class DefaultStreamResolver(
         // For ATV audio tracks in video mode, find the counterpart music video and extract from it.
         val extractVideoId: String
         var counterpartSource: String? = null
+        var extractWantVideo: Boolean = hints.wantVideo
         val shouldLookupMv =
             hints.wantVideo &&
                 sourceSong != null &&
@@ -548,22 +549,28 @@ class DefaultStreamResolver(
                 is MusicVideoResult.NotFound, is MusicVideoResult.Error -> {
                     YtLogger.d(
                         TAG,
-                        "no counterpart music video found in video mode, falling back to direct video stream",
+                        "no counterpart music video found in video mode, falling back to audio stream",
                     )
                     extractVideoId = videoId
-                    counterpartSource = "Direct Video Track"
+                    counterpartSource = null
+                    extractWantVideo = false
                 }
             }
         } else {
             extractVideoId = videoId
             if (sourceSong?.isVideoSong == true) {
                 counterpartSource = "Direct Video Track"
+            } else if (sourceSong != null && !sourceSong.isVideoSong && hints.wantVideo) {
+                extractWantVideo = false
             }
         }
 
         // Use the OMV video hints when redirecting to a music video ID.
         val extractHints =
-            if (extractVideoId != videoId) hints.copy(isUploaded = false) else hints
+            hints.copy(
+                wantVideo = extractWantVideo,
+                isUploaded = if (extractVideoId != videoId) false else hints.isUploaded,
+            )
 
         val stream =
             extractor.extract(extractVideoId, extractHints, excludedClients, audioQuality)

@@ -1010,10 +1010,8 @@ fun PlayerScreen(
                                                             checked = songSelected,
                                                             enabled = !isVideoResolving,
                                                             onCheckedChange = {
-                                                                if (isVideoActive) {
-                                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                                    playerConnection?.toggleVideoMode()
-                                                                }
+                                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                                playerConnection?.setVideoMode(false)
                                                             },
                                                             shapes = staticConnectedLeadingButtonShapes(),
                                                             contentPadding = PaddingValues(0.dp),
@@ -1078,10 +1076,8 @@ fun PlayerScreen(
                                                             text = { Text(songText) },
                                                             enabled = !isVideoResolving,
                                                             onClick = {
-                                                                if (isVideoActive) {
-                                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                                    playerConnection?.toggleVideoMode()
-                                                                }
+                                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                                playerConnection?.setVideoMode(false)
                                                             },
                                                         )
                                                     },
@@ -1093,10 +1089,8 @@ fun PlayerScreen(
                                                             checked = isVideoActive,
                                                             enabled = showVideoButton && !isVideoResolving,
                                                             onCheckedChange = {
-                                                                if (!isVideoActive) {
-                                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                                    playerConnection?.toggleVideoMode()
-                                                                }
+                                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                                playerConnection?.setVideoMode(true)
                                                             },
                                                             shapes = staticConnectedTrailingButtonShapes(),
                                                             contentPadding = PaddingValues(0.dp),
@@ -1161,10 +1155,8 @@ fun PlayerScreen(
                                                             text = { Text(videoText) },
                                                             enabled = showVideoButton && !isVideoResolving,
                                                             onClick = {
-                                                                if (!isVideoActive) {
-                                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                                    playerConnection?.toggleVideoMode()
-                                                                }
+                                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                                playerConnection?.setVideoMode(true)
                                                             },
                                                         )
                                                     },
@@ -2573,10 +2565,8 @@ private fun LandscapePlayerContent(
                                                 checked = songSelected,
                                                 enabled = !isVideoResolving,
                                                 onCheckedChange = {
-                                                    if (isVideoActive) {
-                                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                        playerConnection?.toggleVideoMode()
-                                                    }
+                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    playerConnection?.setVideoMode(false)
                                                 },
                                                 shapes = staticConnectedLeadingButtonShapes(),
                                                 contentPadding = PaddingValues(0.dp),
@@ -2638,10 +2628,8 @@ private fun LandscapePlayerContent(
                                                 text = { Text(songText) },
                                                 enabled = !isVideoResolving,
                                                 onClick = {
-                                                    if (isVideoActive) {
-                                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                        playerConnection?.toggleVideoMode()
-                                                    }
+                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    playerConnection?.setVideoMode(false)
                                                 },
                                             )
                                         },
@@ -2653,10 +2641,8 @@ private fun LandscapePlayerContent(
                                                 checked = isVideoActive,
                                                 enabled = showVideoButton && !isVideoResolving,
                                                 onCheckedChange = {
-                                                    if (!isVideoActive) {
-                                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                        playerConnection?.toggleVideoMode()
-                                                    }
+                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    playerConnection?.setVideoMode(true)
                                                 },
                                                 shapes = staticConnectedTrailingButtonShapes(),
                                                 contentPadding = PaddingValues(0.dp),
@@ -2718,10 +2704,8 @@ private fun LandscapePlayerContent(
                                                 text = { Text(videoText) },
                                                 enabled = showVideoButton && !isVideoResolving,
                                                 onClick = {
-                                                    if (!isVideoActive) {
-                                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                        playerConnection?.toggleVideoMode()
-                                                    }
+                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    playerConnection?.setVideoMode(true)
                                                 },
                                             )
                                         },

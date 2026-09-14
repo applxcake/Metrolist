@@ -739,9 +739,9 @@ fun PlayerScreen(
                                                 val isVideoActive = state.isVideoModeActive
                                                 val showVideoButton =
                                                     shouldShowVideoButton(
-                                                        isVideoModeActive = isVideoActive,
                                                         songId = song.id,
                                                         musicVideoType = song.musicVideoType,
+                                                        isVideoModeActive = isVideoActive,
                                                     )
 
                                                 ButtonGroup(
@@ -755,10 +755,8 @@ fun PlayerScreen(
                                                             ToggleButton(
                                                                 checked = songSelected,
                                                                 onCheckedChange = {
-                                                                    if (isVideoActive) {
-                                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                                        playbackController.toggleVideoMode()
-                                                                    }
+                                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                    playbackController.setVideoMode(false)
                                                                 },
                                                                 shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
                                                                 contentPadding = PaddingValues(0.dp),
@@ -801,10 +799,8 @@ fun PlayerScreen(
                                                                 },
                                                                 text = { Text(songText) },
                                                                 onClick = {
-                                                                    if (isVideoActive) {
-                                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                                        playbackController.toggleVideoMode()
-                                                                    }
+                                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                    playbackController.setVideoMode(false)
                                                                 },
                                                             )
                                                         },
@@ -816,10 +812,8 @@ fun PlayerScreen(
                                                                 checked = isVideoActive,
                                                                 enabled = showVideoButton,
                                                                 onCheckedChange = {
-                                                                    if (!isVideoActive) {
-                                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                                        playbackController.toggleVideoMode()
-                                                                    }
+                                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                    playbackController.setVideoMode(true)
                                                                 },
                                                                 shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
                                                                 contentPadding = PaddingValues(0.dp),
@@ -868,10 +862,8 @@ fun PlayerScreen(
                                                                 text = { Text(videoText) },
                                                                 enabled = showVideoButton,
                                                                 onClick = {
-                                                                    if (!isVideoActive) {
-                                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                                        playbackController.toggleVideoMode()
-                                                                    }
+                                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                    playbackController.setVideoMode(true)
                                                                 },
                                                             )
                                                         },
@@ -2235,9 +2227,9 @@ private fun LandscapePlayerContent(
                                 val isVideoActive = state.isVideoModeActive
                                 val showVideoButton =
                                     shouldShowVideoButton(
-                                        isVideoModeActive = isVideoActive,
                                         songId = song.id,
                                         musicVideoType = song.musicVideoType,
+                                        isVideoModeActive = isVideoActive,
                                     )
                                 ButtonGroup(
                                     overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
@@ -2250,10 +2242,8 @@ private fun LandscapePlayerContent(
                                             ToggleButton(
                                                 checked = songSelected,
                                                 onCheckedChange = {
-                                                    if (isVideoActive) {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        playbackController.toggleVideoMode()
-                                                    }
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    playbackController.setVideoMode(false)
                                                 },
                                                 shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
                                                 contentPadding = PaddingValues(0.dp),
@@ -2293,10 +2283,8 @@ private fun LandscapePlayerContent(
                                                 },
                                                 text = { Text(songText) },
                                                 onClick = {
-                                                    if (isVideoActive) {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        playbackController.toggleVideoMode()
-                                                    }
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    playbackController.setVideoMode(false)
                                                 },
                                             )
                                         },
@@ -2308,10 +2296,8 @@ private fun LandscapePlayerContent(
                                                 checked = isVideoActive,
                                                 enabled = showVideoButton,
                                                 onCheckedChange = {
-                                                    if (!isVideoActive) {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        playbackController.toggleVideoMode()
-                                                    }
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    playbackController.setVideoMode(true)
                                                 },
                                                 shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
                                                 contentPadding = PaddingValues(0.dp),
@@ -2355,10 +2341,8 @@ private fun LandscapePlayerContent(
                                                 text = { Text(videoText) },
                                                 enabled = showVideoButton,
                                                 onClick = {
-                                                    if (!isVideoActive) {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        playbackController.toggleVideoMode()
-                                                    }
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    playbackController.setVideoMode(true)
                                                 },
                                             )
                                         },

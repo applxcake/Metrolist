@@ -592,6 +592,10 @@ class PlayerConnection(
         musicService?.toggleVideoMode()
     }
 
+    fun setVideoMode(wantVideo: Boolean) {
+        musicService?.setVideoMode(wantVideo)
+    }
+
     fun stop() {
         musicService?.player?.stop()
     }

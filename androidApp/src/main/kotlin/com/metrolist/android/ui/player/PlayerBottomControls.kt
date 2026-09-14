@@ -266,7 +266,7 @@ internal fun shouldShowVideoButton(
     isListenTogetherGuest: Boolean,
     hideVideoSongs: Boolean,
     musicVideosEnabled: Boolean,
-    isVideoModeActive: Boolean,
+    isVideoModeActive: Boolean = false,
     songId: String?,
     musicVideoType: String?,
 ): Boolean {

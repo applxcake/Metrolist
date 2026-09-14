@@ -38,7 +38,19 @@ class MusicVideoPlaybackPolicyTest {
     }
 
     @Test
-    fun videoViewerPreferenceSurvivesQueueChangesWhenAutomaticVideoIsDisabled() {
+    fun audioModeActiveSuppressesVideoEvenForVideoSongs() {
+        assertFalse(
+            shouldRequestQueueVideo(
+                musicVideosEnabled = true,
+                autoPlayMusicVideos = true,
+                isVideoSong = true,
+                isVideoModeActive = false,
+            ),
+        )
+    }
+
+    @Test
+    fun videoModeActiveRequestsVideoForStandardSongs() {
         assertTrue(
             shouldRequestQueueVideo(
                 musicVideosEnabled = true,
@@ -47,7 +59,7 @@ class MusicVideoPlaybackPolicyTest {
                 isVideoModeActive = true,
             ),
         )
-        assertFalse(
+        assertTrue(
             shouldRequestQueueVideo(
                 musicVideosEnabled = false,
                 autoPlayMusicVideos = false,

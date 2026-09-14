@@ -789,6 +789,10 @@ class PlayerViewModel(
         playerConnection.toggleVideoMode()
     }
 
+    fun setVideoMode(wantVideo: Boolean) {
+        playerConnection.setVideoMode(wantVideo)
+    }
+
     fun toggleFullscreen() {
         _uiState.value = _uiState.value.copy(isFullscreen = !_uiState.value.isFullscreen)
     }

@@ -70,6 +70,16 @@ class DesktopPlaybackController(
 
     override fun toggleVideoMode() = PlayerState.requestVideoMode()
 
+    override fun setVideoMode(wantVideo: Boolean) {
+        if (wantVideo) {
+            if (!UiState.showVideoViewer) {
+                PlayerState.requestVideoMode()
+            }
+        } else {
+            PlayerState.closeVideoViewer()
+        }
+    }
+
     override fun startCastDiscovery() = PlayerState.startCastDiscovery()
 
     override fun stopCastDiscovery() = PlayerState.stopCastDiscovery()

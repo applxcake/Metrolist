@@ -274,14 +274,17 @@ internal fun shouldRequestQueueVideo(
     musicVideosEnabled: Boolean,
     autoPlayMusicVideos: Boolean,
     isVideoSong: Boolean,
-    isVideoModeActive: Boolean = false,
+    isVideoModeActive: Boolean? = null,
     isLocal: Boolean = false,
     isPodcast: Boolean = false,
-): Boolean =
-    musicVideosEnabled &&
-        !isLocal &&
-        !isPodcast &&
-        (isVideoModeActive || (autoPlayMusicVideos && isVideoSong))
+): Boolean {
+    if (isLocal || isPodcast) return false
+    return when (isVideoModeActive) {
+        true -> true
+        false -> false
+        null -> musicVideosEnabled && autoPlayMusicVideos && isVideoSong
+    }
+}
 
 internal fun manualVideoModeTarget(isVideoModeActive: Boolean): Boolean = !isVideoModeActive
 
@@ -1708,6 +1711,10 @@ class MusicService :
         val adjustedStartIndex = startIndex.coerceIn(0, playableSongs.lastIndex.coerceAtLeast(0))
         val seed = playableSongs.getOrNull(adjustedStartIndex) ?: return
 
+        if (seed.isVideoSong) {
+            setVideoViewerVisible(true)
+        }
+
         Settings.shared.androidMiniPlayerVisible = true
         synchronized(queueSessionLock) {
             resetQueueSession(seed.id, queueTitle, finite ?: true)
@@ -1907,9 +1914,18 @@ class MusicService :
             player.songQueue.value
                 .getOrNull(player.currentMediaItemIndex.value + 1)
                 ?.takeIf { it.id == trigger.nextVideoId } ?: return
+        val wantNextVideo =
+            shouldRequestQueueVideo(
+                musicVideosEnabled = Settings.shared.enableMusicVideos,
+                autoPlayMusicVideos = Settings.shared.autoPlayMusicVideos,
+                isVideoSong = nextSong.isVideoSong,
+                isVideoModeActive = Settings.shared.videoViewerVisible,
+                isLocal = nextSong.isLocal || nextSong.id.startsWith("local_"),
+                isPodcast = nextSong.isPodcast,
+            )
         nextTrackPreloadJob =
             serviceScope.launch {
-                val resource = fetchPlaybackResource(nextSong).resource ?: return@launch
+                val resource = fetchPlaybackResource(nextSong, wantVideo = wantNextVideo).resource ?: return@launch
                 if (
                     sessionId != queueSessionId ||
                     player.currentPlaybackInstanceId != trigger.currentPlaybackInstanceId ||
@@ -2352,7 +2368,19 @@ class MusicService :
     fun toggleVideoMode() {
         if (_isVideoModeResolving.value) return
         player.currentSong.value ?: return
-        requestVideoMode(manualVideoModeTarget(_isVideoModeActive.value))
+        setVideoMode(!_isVideoViewerVisible.value)
+    }
+
+    fun setVideoMode(wantVideo: Boolean) {
+        if (wantVideo) {
+            Settings.shared.enableMusicVideos = true
+        }
+        setVideoViewerVisible(wantVideo)
+        if (wantVideo && !_isVideoModeActive.value) {
+            requestVideoMode(wantVideo = true)
+        } else if (!wantVideo && _isVideoModeActive.value) {
+            requestVideoMode(wantVideo = false)
+        }
     }
 
     fun changeMusicVideoResolution(quality: MusicVideoQuality) {
@@ -2459,15 +2487,11 @@ class MusicService :
 
                             MusicTrackResult.NotFound, MusicTrackResult.Error -> {
                                 Timber.tag(MUSIC_VIDEO_TAG).w(
-                                    "counterpart track unavailable generation=%d sourceVideoId=%s result=%s",
+                                    "counterpart track unavailable generation=%d sourceVideoId=%s result=%s, falling back to audio stream",
                                     generation,
                                     sourceSong.id,
                                     result::class.simpleName,
                                 )
-                                if (isCurrentVideoModeTarget(target, generation)) {
-                                    showPlaybackErrorToast(getString(R.string.music_track_unavailable))
-                                }
-                                return@launch
                             }
                         }
                     } else {
