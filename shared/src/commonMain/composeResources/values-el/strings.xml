@@ -176,6 +176,7 @@
     <string name="import_playlist">Εισαγωγή λίστας</string>
     <string name="playlist_name">Όνομα λίστας</string>
     <string name="scrobble_login_failed">Η σύνδεση απέτυχε</string>
+    <string name="enable_music_videos_desc">Να επιτρέπεται η αναπαραγωγή επίσημων μουσικών βίντεο και να εμφανίζεται το κουμπί βίντεο</string>
     <string name="equalizer">Ισοσταθμιστής</string>
     <string name="lyrics_timing_unsynced">Μη συγχρονισμένοι στίχοι</string>
     <string name="lyrics_timing_line_synced">Στίχοι συγχρονισμένοι ανά γραμμή</string>
@@ -192,4 +193,9 @@
     <string name="imported_playlist">Έγινε εισαγωγή της λίστας</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Αυτόματη αναπαραγωγή μουσικών βίντεο</string>
+    <string name="auto_play_music_videos_desc">Αυτόματη έναρξη αναπαραγωγής βίντεο για κομμάτια βίντεο</string>
+    <string name="device_connect_confirm_pairing">Επιβεβαίωση σύζευξης</string>
+    <string name="device_connect_pairing_code">Κωδικός: %1$s</string>
+    <string name="device_connect_confirm">Οι κωδικοί ταιριάζουν</string>
 </resources>

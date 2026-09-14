@@ -5,8 +5,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,6 +66,7 @@ class JvmCastManager(
     private var sessionStateJob: Job? = null
     private var session: CastSession? = null
     private var proxy: CastProxyServer? = null
+    private var mediaGeneration = 0L
 
     fun startDiscovery() {
         if (!discovering.compareAndSet(false, true)) return
@@ -101,9 +104,16 @@ class JvmCastManager(
         operationLock.withLock {
             disconnectLocked(stopRemote = true)
             markMediaActive()
-            _state.value = CastState(status = CastConnectionStatus.CONNECTING, device = device, volume = volume.coerceIn(0f, 1f))
+            val nextMediaGeneration = ++mediaGeneration
+            _state.value =
+                CastState(
+                    status = CastConnectionStatus.CONNECTING,
+                    device = device,
+                    volume = volume.coerceIn(0f, 1f),
+                    mediaGeneration = nextMediaGeneration,
+                )
             if (!isCastable(media)) {
-                _state.value = CastState(error = CastError.UNSUPPORTED_STREAM)
+                _state.value = CastState(error = CastError.UNSUPPORTED_STREAM, mediaGeneration = nextMediaGeneration)
                 return@withLock false
             }
             var stage = "resolve_receiver"
@@ -133,40 +143,8 @@ class JvmCastManager(
                     positionMs = positionMs.coerceAtLeast(0L),
                     autoplay = autoplay,
                     volume = volume.coerceIn(0f, 1f),
+                    mediaGeneration = nextMediaGeneration,
                 )
-                sessionStateJob =
-                    scope.launch {
-                        nextSession.state.collect { playback ->
-                            if (session !== nextSession) return@collect
-                            if (!playback.connected) {
-                                val lastState = _state.value
-                                scope.launch {
-                                    operationLock.withLock {
-                                        if (session !== nextSession) return@withLock
-                                        disconnectLocked(stopRemote = false)
-                                        _state.value =
-                                            lastState.copy(
-                                                status = CastConnectionStatus.DISCONNECTED,
-                                                device = null,
-                                                error = CastError.PLAYBACK_FAILED,
-                                            )
-                                    }
-                                }
-                                return@collect
-                            }
-                            _state.value =
-                                _state.value.copy(
-                                    status = CastConnectionStatus.CONNECTED,
-                                    device = device,
-                                    isPlaying = playback.isPlaying,
-                                    positionMs = playback.positionMs,
-                                    durationMs = playback.durationMs,
-                                    volume = playback.volume,
-                                    hasEnded = acceptedCastPlaybackEnd(playback.hasEnded, operationLock.remoteStopRequested),
-                                    error = null,
-                                )
-                        }
-                    }
                 _state.value =
                     _state.value.copy(
                         status = CastConnectionStatus.CONNECTED,
@@ -177,6 +155,7 @@ class JvmCastManager(
                         hasEnded = false,
                         error = null,
                     )
+                observeSessionState(nextSession, device, nextMediaGeneration)
                 true
             } catch (e: CancellationException) {
                 disconnectLocked(stopRemote = false)
@@ -186,8 +165,10 @@ class JvmCastManager(
                     TAG,
                     "connection failed protocol=${device.protocol} stage=$stage type=${error::class.simpleName ?: "unknown"}",
                 )
-                disconnectLocked(stopRemote = false)
-                _state.value = CastState(error = CastError.CONNECTION_FAILED)
+                disconnectLocked(
+                    stopRemote = false,
+                    finalState = CastState(error = CastError.CONNECTION_FAILED, mediaGeneration = nextMediaGeneration),
+                )
                 false
             }
         }
@@ -206,6 +187,7 @@ class JvmCastManager(
                 return@withLock false
             }
             var nextProxy: CastProxyServer? = null
+            val nextMediaGeneration = mediaGeneration + 1L
             try {
                 val replacementProxy =
                     withContext(Dispatchers.IO) {
@@ -213,14 +195,18 @@ class JvmCastManager(
                         CastProxyServer(receiverAddress, localAddressFor(receiverAddress), media)
                     }
                 nextProxy = replacementProxy
+                sessionStateJob?.cancelAndJoin()
+                sessionStateJob = null
                 activeSession.load(
                     mediaUrl = replacementProxy.mediaUrl(),
                     media = media,
                     positionMs = positionMs.coerceAtLeast(0L),
                     autoplay = autoplay,
                     volume = volume.coerceIn(0f, 1f),
+                    mediaGeneration = nextMediaGeneration,
                 )
                 markMediaActive()
+                mediaGeneration = nextMediaGeneration
                 val oldProxy = proxy
                 proxy = replacementProxy
                 withContext(Dispatchers.IO) { runCatching { oldProxy?.close() } }
@@ -233,7 +219,9 @@ class JvmCastManager(
                         volume = volume.coerceIn(0f, 1f),
                         hasEnded = false,
                         error = null,
+                        mediaGeneration = nextMediaGeneration,
                     )
+                observeSessionState(activeSession, device, nextMediaGeneration)
                 true
             } catch (e: CancellationException) {
                 withContext(Dispatchers.IO) { runCatching { nextProxy?.close() } }
@@ -244,8 +232,11 @@ class JvmCastManager(
                     "media replacement failed protocol=${device.protocol} type=${error::class.simpleName ?: "unknown"}",
                 )
                 withContext(Dispatchers.IO) { runCatching { nextProxy?.close() } }
-                disconnectLocked(stopRemote = false)
-                _state.value = CastState(error = CastError.PLAYBACK_FAILED)
+                val lastState = _state.value
+                disconnectLocked(
+                    stopRemote = false,
+                    finalState = lastState.afterUnexpectedDisconnect(CastError.PLAYBACK_FAILED, mediaGeneration),
+                )
                 false
             }
         }
@@ -295,6 +286,55 @@ class JvmCastManager(
         _state.value = CastState()
     }
 
+    private fun observeSessionState(
+        activeSession: CastSession,
+        device: CastDevice,
+        expectedMediaGeneration: Long,
+    ) {
+        sessionStateJob =
+            scope.launch {
+                activeSession.state.collect { playback ->
+                    if (
+                        session !== activeSession ||
+                        _state.value.mediaGeneration != expectedMediaGeneration ||
+                        playback.mediaGeneration != expectedMediaGeneration
+                    ) {
+                        return@collect
+                    }
+                    if (!playback.connected) {
+                        val lastState = _state.value
+                        scope.launch {
+                            operationLock.withLock {
+                                if (
+                                    session !== activeSession ||
+                                    _state.value.mediaGeneration != expectedMediaGeneration
+                                ) {
+                                    return@withLock
+                                }
+                                disconnectLocked(
+                                    stopRemote = false,
+                                    finalState = lastState.afterUnexpectedDisconnect(CastError.PLAYBACK_FAILED),
+                                )
+                            }
+                        }
+                        return@collect
+                    }
+                    _state.value =
+                        _state.value.copy(
+                            status = CastConnectionStatus.CONNECTED,
+                            device = device,
+                            isPlaying = playback.isPlaying,
+                            positionMs = playback.positionMs,
+                            durationMs = playback.durationMs,
+                            volume = playback.volume,
+                            hasEnded = acceptedCastPlaybackEnd(playback.hasEnded, operationLock.remoteStopRequested),
+                            error = null,
+                            mediaGeneration = expectedMediaGeneration,
+                        )
+                }
+            }
+    }
+
     private suspend fun control(block: suspend (CastSession) -> Unit) {
         operationLock.withLock { controlLocked(block) }
     }
@@ -304,12 +344,18 @@ class JvmCastManager(
         try {
             block(activeSession)
         } catch (_: Exception) {
-            disconnectLocked(stopRemote = false)
-            _state.value = CastState(error = CastError.PLAYBACK_FAILED)
+            val lastState = _state.value
+            disconnectLocked(
+                stopRemote = false,
+                finalState = lastState.afterUnexpectedDisconnect(CastError.PLAYBACK_FAILED),
+            )
         }
     }
 
-    private suspend fun disconnectLocked(stopRemote: Boolean) {
+    private suspend fun disconnectLocked(
+        stopRemote: Boolean,
+        finalState: CastState = CastState(),
+    ) {
         operationLock.markMediaActive()
         val oldSession = session
         val oldProxy = proxy
@@ -317,12 +363,17 @@ class JvmCastManager(
         proxy = null
         sessionStateJob?.cancel()
         sessionStateJob = null
-        withContext(Dispatchers.IO) {
-            if (oldSession != null && stopRemote) runCatching { oldSession.stop() }
-            runCatching { oldSession?.close() }
-            runCatching { oldProxy?.close() }
-        }
-        _state.value = CastState()
+        completeCastDisconnect(
+            finalState = finalState,
+            closeResources = {
+                withContext(NonCancellable + Dispatchers.IO) {
+                    if (oldSession != null && stopRemote) runCatching { oldSession.stop() }
+                    runCatching { oldSession?.close() }
+                    runCatching { oldProxy?.close() }
+                }
+            },
+            publish = { _state.value = it },
+        )
     }
 
     private fun isCastable(media: CastMedia): Boolean {
@@ -456,6 +507,26 @@ class JvmCastManager(
         const val MAX_DLNA_DEVICES = 32
     }
 }
+
+internal suspend fun completeCastDisconnect(
+    finalState: CastState,
+    closeResources: suspend () -> Unit,
+    publish: (CastState) -> Unit,
+) {
+    closeResources()
+    publish(finalState)
+}
+
+internal fun CastState.afterUnexpectedDisconnect(
+    error: CastError,
+    mediaGeneration: Long = this.mediaGeneration,
+): CastState =
+    copy(
+        status = CastConnectionStatus.DISCONNECTED,
+        device = null,
+        error = error,
+        mediaGeneration = mediaGeneration,
+    )
 
 fun systemCastNetworkAddresses(): List<InetAddress> =
     runCatching {

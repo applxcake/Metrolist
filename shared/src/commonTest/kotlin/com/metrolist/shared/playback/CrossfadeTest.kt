@@ -1,0 +1,38 @@
+package com.metrolist.shared.playback
+
+import kotlin.math.nextDown
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class CrossfadeTest {
+    @Test
+    fun progressFollowsMediaPositionAcrossPlaybackSpeeds() {
+        assertEquals(0f, playbackCrossfadeProgress(175_000L, 180_000L, 175_000L))
+        assertEquals(0.5f, playbackCrossfadeProgress(175_000L, 180_000L, 177_500L))
+        assertEquals(1f, playbackCrossfadeProgress(175_000L, 180_000L, 180_000L))
+    }
+
+    @Test
+    fun progressIsBoundedForLateAndInvalidWindows() {
+        assertEquals(0f, playbackCrossfadeProgress(5_000L, 10_000L, 0L))
+        assertEquals(1f, playbackCrossfadeProgress(5_000L, 10_000L, 15_000L))
+        assertEquals(1f, playbackCrossfadeProgress(10_000L, 10_000L, 10_000L))
+    }
+
+    @Test
+    fun gainsStaySmoothAndIncomingReachesFullVolumeOnlyAtTheEnd() {
+        assertEquals(1f to 0f, playbackCrossfadeGains(0f))
+        val midpoint = playbackCrossfadeGains(0.5f)
+        assertTrue(midpoint.first in 0.7f..0.71f)
+        assertTrue(midpoint.second in 0.7f..0.71f)
+        assertTrue(playbackCrossfadeGains(1f.nextDown()).second < 1f)
+        assertEquals(0f to 1f, playbackCrossfadeGains(1f))
+    }
+
+    @Test
+    fun requestedVolumeSleepFadeAndCrossfadeComposeWithoutOverwritingEachOther() {
+        assertEquals(0.2f, playbackOutputGain(requestedVolume = 0.5f, sleepTimerGain = 0.8f, transitionGain = 0.5f))
+        assertEquals(0.4f, playbackOutputGain(requestedVolume = 1f, sleepTimerGain = 0.8f, transitionGain = 0.5f))
+    }
+}

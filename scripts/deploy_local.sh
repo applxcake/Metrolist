@@ -7,10 +7,10 @@ nix-shell --run "./gradlew clean :desktopApp:createAppImageLocal --no-daemon --n
 echo "Syncing build to haios configuration..."
 HAIOS_DIR="/home/lampu/haios/hjem/lampu/MetrolistSrc"
 mkdir -p "$HAIOS_DIR/dist"
-mkdir -p "$HAIOS_DIR/desktopApp/src/jvmMain/resources"
+mkdir -p "$HAIOS_DIR/desktopApp/src/desktopMain/resources"
 
 cp dist/Metrolist.AppImage "$HAIOS_DIR/dist/"
-cp desktopApp/src/jvmMain/resources/logo.png "$HAIOS_DIR/desktopApp/src/jvmMain/resources/"
+cp desktopApp/src/desktopMain/resources/logo.png "$HAIOS_DIR/desktopApp/src/desktopMain/resources/"
 
 echo "Applying NixOS configuration"
 cd /home/lampu/haios

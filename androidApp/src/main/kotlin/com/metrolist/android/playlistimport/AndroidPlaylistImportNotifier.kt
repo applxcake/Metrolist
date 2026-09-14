@@ -60,7 +60,7 @@ object AndroidPlaylistImportNotifier {
         val builder =
             NotificationCompat
                 .Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.small_icon)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(context.getString(R.string.import_notification_in_progress, playlistTitle))
                 .setContentText(statusText)
                 .setContentIntent(pendingIntent)
@@ -106,7 +106,7 @@ object AndroidPlaylistImportNotifier {
         val builder =
             NotificationCompat
                 .Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.small_icon)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(context.getString(R.string.import_status_completed))
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -139,7 +139,7 @@ object AndroidPlaylistImportNotifier {
         val builder =
             NotificationCompat
                 .Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.small_icon)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(context.getString(R.string.import_status_failed))
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))

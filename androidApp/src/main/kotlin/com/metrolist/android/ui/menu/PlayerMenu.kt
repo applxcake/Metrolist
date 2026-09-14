@@ -619,16 +619,21 @@ fun PlayerMenu(
                                     title = stringResource(R.string.equalizer),
                                     description = stringResource(R.string.adjust_audio_equalizer),
                                     onClick = {
-                                        val intent =
-                                            Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
-                                                putExtra(AudioEffect.EXTRA_AUDIO_SESSION, playerConnection?.audioSessionId ?: 0)
-                                                putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
-                                                putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
-                                            }
-                                        if (intent.resolveActivity(context.packageManager) != null) {
-                                            context.startActivity(intent)
-                                        } else {
+                                        val audioSessionId = playerConnection?.audioSessionId ?: 0
+                                        if (audioSessionId <= 0) {
                                             Toast.makeText(context, R.string.equalizer_not_found, Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            val intent =
+                                                Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
+                                                    putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSessionId)
+                                                    putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
+                                                    putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+                                                }
+                                            if (intent.resolveActivity(context.packageManager) != null) {
+                                                context.startActivity(intent)
+                                            } else {
+                                                Toast.makeText(context, R.string.equalizer_not_found, Toast.LENGTH_SHORT).show()
+                                            }
                                         }
                                         onDismiss()
                                     },

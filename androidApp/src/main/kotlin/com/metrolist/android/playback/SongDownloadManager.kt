@@ -345,7 +345,7 @@ class SongDownloadManager(
 
         return NotificationCompat
             .Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.small_icon)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(
                 downloadingTitle
                     ?: context.getString(
@@ -399,7 +399,7 @@ class SongDownloadManager(
             COMPLETION_NOTIFICATION_ID,
             NotificationCompat
                 .Builder(context, COMPLETION_CHANNEL_ID)
-                .setSmallIcon(R.drawable.small_icon)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(
                     context.getString(
                         if (failedCount == 0) R.string.downloads_completed else R.string.downloads_finished,

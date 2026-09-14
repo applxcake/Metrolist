@@ -1259,10 +1259,6 @@ fun MetrolistApp(
                                             focusPlayPauseOnPlayerExpand = true
                                             playerBottomSheetState.expandSoft()
                                         },
-                                        onNavigateToAlbum = { albumId ->
-                                            playerBottomSheetState.collapseSoft()
-                                            navigator.navigate(Screen.Album(albumId))
-                                        },
                                         bottomSheetState = playerBottomSheetState,
                                         cardFocusRequester = miniPlayerFocusRequester,
                                     )

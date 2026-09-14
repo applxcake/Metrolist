@@ -867,4 +867,9 @@
     <string name="imported_playlist">Zaimportowana playlista</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Odtwarzaj teledyski automatycznie</string>
+    <string name="auto_play_music_videos_desc">Automatycznie rozpoczynaj odtwarzanie wideo dla utworów wideo</string>
+    <string name="device_connect_confirm_pairing">Potwierdź parowanie</string>
+    <string name="device_connect_pairing_code">Kod: %1$s</string>
+    <string name="device_connect_confirm">Kody są zgodne</string>
 </resources>

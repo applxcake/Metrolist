@@ -14,6 +14,8 @@ import io.sentry.SentryOptions
 
 private const val APP_LAUNCH_MESSAGE = "app.launch"
 
+internal fun desktopSentryRelease(version: String): String = "com.metrolist.desktop@$version"
+
 object SentryManager {
     @Synchronized
     fun initialize() {
@@ -31,32 +33,27 @@ object SentryManager {
 
     private fun applyEnabled(enabled: Boolean) {
         if (!enabled || !isPackagedApplication()) {
-            Sentry.close()
+            shutdown()
             return
         }
         if (Sentry.isEnabled()) return
 
         Sentry.init { options ->
-            options.dsn = "https://fe4474514a54a507252b26c60e229016@o4511744603193344.ingest.de.sentry.io/4511744608436304"
-            options.sampleRate = 1.0
-            options.tracesSampleRate = 0.0
-            options.isDebug = System.getenv("SENTRY_DEBUG").toBoolean()
-            options.release = "com.metrolist.desktop@${BuildConfig.APP_VERSION}"
-            options.environment = System.getenv("SENTRY_ENVIRONMENT") ?: "production"
-            options.isSendDefaultPii = false
-            options.isAttachServerName = false
-            options.isEnableUncaughtExceptionHandler = true
-            options.addInAppInclude("com.metrolist")
-            options.beforeBreadcrumb =
-                SentryOptions.BeforeBreadcrumbCallback { breadcrumb, _ ->
-                    breadcrumb.takeIf { it.category == "playback" }
-                }
-            options.beforeSend =
-                SentryOptions.BeforeSendCallback { event, _ ->
-                    event.takeUnless { it.getTag("playback.recovered") == "true" }?.let(::sanitizeSentryEvent)
-                }
+            configureDesktopSentry(
+                options = options,
+                release = desktopSentryRelease(BuildConfig.APP_VERSION),
+                environment = System.getenv("SENTRY_ENVIRONMENT") ?: "production",
+            )
         }
+        Sentry.startSession()
         Sentry.captureMessage(APP_LAUNCH_MESSAGE, SentryLevel.INFO)
+    }
+
+    @Synchronized
+    fun shutdown() {
+        if (!Sentry.isEnabled()) return
+        Sentry.endSession()
+        Sentry.close()
     }
 
     private fun isPackagedApplication(): Boolean {
@@ -67,6 +64,34 @@ object SentryManager {
                 ?.location ?: return false
         return source.protocol == "file" && source.path.endsWith(".jar", ignoreCase = true)
     }
+}
+
+internal fun configureDesktopSentry(
+    options: SentryOptions,
+    release: String,
+    environment: String,
+    sourceRevision: String = BuildConfig.SOURCE_REVISION,
+) {
+    options.dsn = "https://fe4474514a54a507252b26c60e229016@o4511744603193344.ingest.de.sentry.io/4511744608436304"
+    options.sampleRate = 1.0
+    options.tracesSampleRate = 0.0
+    options.isDebug = System.getenv("SENTRY_DEBUG").toBoolean()
+    options.release = release
+    options.environment = environment
+    sourceRevision.takeIf(String::isNotBlank)?.let { options.setTag("source_revision", it) }
+    options.isSendDefaultPii = false
+    options.isAttachServerName = false
+    options.isEnableUncaughtExceptionHandler = true
+    options.isEnableAutoSessionTracking = false
+    options.addInAppInclude("com.metrolist")
+    options.beforeBreadcrumb =
+        SentryOptions.BeforeBreadcrumbCallback { breadcrumb, _ ->
+            breadcrumb.takeIf { it.category == "playback" }
+        }
+    options.beforeSend =
+        SentryOptions.BeforeSendCallback { event, _ ->
+            event.takeUnless { it.getTag("playback.recovered") == "true" }?.let(::sanitizeSentryEvent)
+        }
 }
 
 internal fun sanitizeSentryEvent(event: SentryEvent): SentryEvent {

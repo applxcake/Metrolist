@@ -1069,4 +1069,9 @@
     <string name="join_room">Gå med i rummet</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Spela upp musikvideor automatiskt</string>
+    <string name="auto_play_music_videos_desc">Starta videouppspelning automatiskt för videospår</string>
+    <string name="device_connect_confirm_pairing">Bekräfta parkoppling</string>
+    <string name="device_connect_pairing_code">Kod: %1$s</string>
+    <string name="device_connect_confirm">Koderna matchar</string>
 </resources>

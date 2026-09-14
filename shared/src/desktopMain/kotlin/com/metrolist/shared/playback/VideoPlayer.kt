@@ -527,7 +527,7 @@ actual class VideoPlayer actual constructor(
             true
         } catch (e: Exception) {
             if (loadJobId == currentLoadJobId) {
-                Logger.w("VideoPlayer", "prepare failed with exception: ${e.message}", e)
+                Logger.w("VideoPlayer", "prepare failed type=${e::class.simpleName ?: "unknown"}")
             }
             runCatching { close() }
             false
@@ -566,7 +566,7 @@ actual class VideoPlayer actual constructor(
                                 Logger.d("VideoPlayer", "Initial seek landed at ${landedMs}ms")
                                 onSeekLanded?.invoke(landedMs)
                             } catch (e: Exception) {
-                                Logger.w("VideoPlayer", "Initial seek failed: ${e.message}")
+                                Logger.w("VideoPlayer", "Initial seek failed type=${e::class.simpleName ?: "unknown"}")
                             }
                         }
                         if (looping) resetLoopClock(startMs)
@@ -584,7 +584,7 @@ actual class VideoPlayer actual constructor(
                                 landedMs = (g.timestamp / 1000).takeIf { it > 0 } ?: seekTarget
                                 Logger.d("VideoPlayer", "User seek landed at ${landedMs}ms")
                             } catch (e: Exception) {
-                                Logger.w("VideoPlayer", "Seek failed: ${e.message}")
+                                Logger.w("VideoPlayer", "Seek failed type=${e::class.simpleName ?: "unknown"}")
                             }
                             onSeekLanded?.invoke(landedMs)
                             if (looping) resetLoopClock(landedMs)
@@ -625,7 +625,7 @@ actual class VideoPlayer actual constructor(
                                     println("[VideoPlayer] Loop restarted using $restartAction")
                                     continue
                                 } catch (e: Exception) {
-                                    println("[VideoPlayer] Loop restart failed: ${e.message}")
+                                    Logger.w("VideoPlayer", "Loop restart failed type=${e::class.simpleName ?: "unknown"}")
                                 }
                             }
                             if (isRunning && !isPaused) {
@@ -658,7 +658,7 @@ actual class VideoPlayer actual constructor(
                                     "VideoPlayer",
                                     "Decode loop exit: null frame after buffer wait" +
                                         " decoded=$decodedFramesCount rendered=$renderedFramesCount dropped=$droppedFramesCount" +
-                                        " lastPts=${lastVideoPtsMs}ms streamError=$streamErr",
+                                        " lastPts=${lastVideoPtsMs}ms streamError=${streamErr != null}",
                                 )
                                 break
                             }
@@ -693,10 +693,10 @@ actual class VideoPlayer actual constructor(
                             }
                         }
                     }
-                } catch (e: InterruptedException) {
-                    Logger.d("VideoPlayer", "Interrupted: ${e.message}")
+                } catch (_: InterruptedException) {
+                    Logger.d("VideoPlayer", "Decode loop interrupted")
                 } catch (e: Exception) {
-                    Logger.e("VideoPlayer", "Exception in decode loop", e)
+                    Logger.e("VideoPlayer", "Decode loop failed type=${e::class.simpleName ?: "unknown"}")
                 } finally {
                     Logger.i("VideoPlayer", "decodeThread exiting (loadJobId matches=${loadJobId == playbackLoadJobId})")
                     if (loadJobId == playbackLoadJobId) {

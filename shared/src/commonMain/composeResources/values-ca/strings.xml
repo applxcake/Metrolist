@@ -386,6 +386,7 @@
     <string name="import_playlist">Importa una llista</string>
     <string name="playlist_name">Nom de la llista</string>
     <string name="scrobble_login_failed">Inici de sessió fallit</string>
+    <string name="enable_music_videos_desc">Permet reproduir vídeos musicals oficials i mostra el botó de vídeo</string>
     <string name="equalizer">Equalitzador</string>
     <string name="lyrics_timing_unsynced">Lletres no sincronitzades</string>
     <string name="lyrics_timing_line_synced">Lletres sincronitzades per línia</string>
@@ -402,4 +403,9 @@
     <string name="imported_playlist">Llista importada</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Reprodueix els vídeos musicals automàticament</string>
+    <string name="auto_play_music_videos_desc">Inicia automàticament la reproducció de vídeo per a les pistes de vídeo</string>
+    <string name="device_connect_confirm_pairing">Confirma l’aparellament</string>
+    <string name="device_connect_pairing_code">Codi: %1$s</string>
+    <string name="device_connect_confirm">Els codis coincideixen</string>
 </resources>

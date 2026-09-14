@@ -141,7 +141,7 @@ class AudioPlayer(
             val d = createDecoder()
             preparedDecoder = d
             if (startPaused) {
-                preparedRenderer = createRenderer(d)
+                preparedRenderer = createRenderer(d).also { it.pause() }
             }
             val committed =
                 synchronized(preparationLock) {
@@ -202,6 +202,7 @@ class AudioPlayer(
         isRunning = true
         isPaused = false
         playbackWasRequested = true
+        r.resume()
         val playbackQueue = frameQueue
 
         // 1. Decoder Thread (Producer): decodes audio into buffer
@@ -417,6 +418,7 @@ class AudioPlayer(
                                     synchronized(seekLock) {
                                         if (seekRequestVersion == requestVersion && decoder === d) {
                                             d.finishPlaybackSeek()
+                                            r?.resetPosition(d.getCurrentPosition())
                                             completedSeekVersion = requestVersion
                                             activeSeekPosition = null
                                             seekLock.notifyAll()
@@ -482,16 +484,8 @@ class AudioPlayer(
 
     fun getCurrentPosition(): Long {
         activeSeekPosition?.let { return it }
-        val currentDecoder = decoder ?: return 0L
-        val rawPos = currentDecoder.getCurrentPosition()
-        val bytesPerSecond = currentDecoder.sampleRate.toLong() * currentDecoder.audioChannels * PCM_BYTES_PER_SAMPLE
-        val bufferedMs =
-            if (bytesPerSecond > 0L) {
-                frameQueue.sumOf { it.data?.size ?: 0 } * 1_000L / bytesPerSecond
-            } else {
-                0L
-            }
-        return (rawPos - bufferedMs).coerceAtLeast(0L)
+        renderer?.let { return it.getPlayedPositionMs().coerceAtLeast(0L) }
+        return decoder?.getCurrentPosition()?.coerceAtLeast(0L) ?: 0L
     }
 
     fun getBufferedPositionMs(): Long {

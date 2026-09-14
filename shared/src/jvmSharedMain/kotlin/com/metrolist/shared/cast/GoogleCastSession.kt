@@ -173,6 +173,13 @@ internal class GoogleCastSession(
     private var transportId: String? = null
     private var receiverSessionId: String? = null
     private var mediaSessionId: Int? = null
+    private val mediaSessionGenerations = mutableMapOf<Int, Long>()
+
+    @Volatile
+    private var pendingMediaGeneration: Long? = null
+
+    @Volatile
+    private var mediaGeneration = 0L
 
     @Volatile
     private var closed = false
@@ -183,8 +190,10 @@ internal class GoogleCastSession(
         positionMs: Long,
         autoplay: Boolean,
         volume: Float,
+        mediaGeneration: Long,
     ) = withContext(Dispatchers.IO) {
         check(!closed)
+        this@GoogleCastSession.mediaGeneration = mediaGeneration
         if (!::socket.isInitialized) {
             connectSocket()
             readerJob = scope.launch(Dispatchers.IO) { readLoop() }
@@ -209,8 +218,12 @@ internal class GoogleCastSession(
             receiverSessionId = application["sessionId"]?.jsonPrimitive?.contentOrNull
             sendConnection(requireNotNull(transportId))
         }
-        _state.value = _state.value.withGoogleCastMedia(media.durationMs, positionMs, autoplay)
+        _state.value =
+            _state.value
+                .copy(mediaGeneration = mediaGeneration)
+                .withGoogleCastMedia(media.durationMs, positionMs, autoplay)
         mediaSessionId = null
+        pendingMediaGeneration = mediaGeneration
         val response =
             request(MEDIA_NAMESPACE, requireNotNull(transportId), "LOAD") {
                 receiverSessionId?.let { put("sessionId", it) }
@@ -237,7 +250,7 @@ internal class GoogleCastSession(
                 put("currentTime", positionMs / 1000.0)
             }
         check(response.type() != "LOAD_FAILED")
-        updateMediaStatus(response)
+        updateMediaStatus(response, loadedMediaGeneration = mediaGeneration)
         if (pollingJob == null) {
             pollingJob =
                 scope.launch(Dispatchers.IO) {
@@ -401,9 +414,31 @@ internal class GoogleCastSession(
         }
     }
 
-    private fun updateMediaStatus(payload: JsonObject) {
+    @Synchronized
+    private fun updateMediaStatus(
+        payload: JsonObject,
+        loadedMediaGeneration: Long? = null,
+    ) {
         val status = payload["status"]?.jsonArray?.firstOrNull()?.jsonObject ?: return
-        mediaSessionId = status["mediaSessionId"]?.jsonPrimitive?.intOrNull ?: mediaSessionId
+        val statusMediaSessionId = status["mediaSessionId"]?.jsonPrimitive?.intOrNull
+        val statusMediaGeneration =
+            if (loadedMediaGeneration != null) {
+                statusMediaSessionId?.let { mediaSessionGenerations[it] = loadedMediaGeneration }
+                if (statusMediaSessionId != null) pendingMediaGeneration = null
+                loadedMediaGeneration
+            } else {
+                val sessionId = statusMediaSessionId ?: return
+                mediaSessionGenerations[sessionId]
+                    ?: pendingMediaGeneration?.also {
+                        mediaSessionGenerations[sessionId] = it
+                        pendingMediaGeneration = null
+                    } ?: return
+            }
+        if (pendingMediaGeneration == null) {
+            mediaSessionGenerations.entries.removeIf { it.value < statusMediaGeneration - 1L }
+        }
+        if (statusMediaGeneration != mediaGeneration) return
+        mediaSessionId = statusMediaSessionId ?: mediaSessionId
         val current = _state.value
         val playerState = status["playerState"]?.jsonPrimitive?.contentOrNull
         val idleReason = status["idleReason"]?.jsonPrimitive?.contentOrNull
@@ -428,6 +463,7 @@ internal class GoogleCastSession(
                         ?.toLong() ?: current.positionMs,
                 durationMs = duration?.times(1000.0)?.toLong() ?: current.durationMs,
                 hasEnded = playerState == "IDLE" && idleReason == "FINISHED",
+                mediaGeneration = statusMediaGeneration,
             )
     }
 
@@ -462,7 +498,7 @@ internal class GoogleCastSession(
         pollingJob?.cancel()
         readerJob?.cancel()
         runCatching { socket.close() }
-        _state.value = CastSessionState()
+        _state.value = CastSessionState(mediaGeneration = mediaGeneration)
     }
 
     private companion object {

@@ -1431,7 +1431,7 @@
     <!-- Translators: Option or section label for enable music videos in the settings. -->
     <string name="enable_music_videos" tools:ignore="MissingTranslation">Music videos</string>
     <!-- Translators: Supporting text beneath the enable music videos option in the settings. -->
-    <string name="enable_music_videos_desc" tools:ignore="MissingTranslation">Show the music video button and play the official video when available</string>
+    <string name="enable_music_videos_desc">Allow official music-video playback and show the video button</string>
     <!-- Translators: Imperative action label for hide podcasts in the settings. -->
     <string name="hide_podcasts">Hide podcasts</string>
     <!-- Translators: Supporting text beneath the hide podcasts option in the settings. -->
@@ -5123,4 +5123,9 @@
     <string name="ms_unit">ms</string>
     <string name="bitrate_value">%1$d kbps</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Play music videos automatically</string>
+    <string name="auto_play_music_videos_desc">Start video playback automatically for video tracks</string>
+    <string name="device_connect_confirm_pairing">Confirm pairing</string>
+    <string name="device_connect_pairing_code">Code: %1$s</string>
+    <string name="device_connect_confirm">Codes match</string>
 </resources>

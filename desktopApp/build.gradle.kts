@@ -2,16 +2,20 @@ import groovy.json.JsonOutput
 import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.WriteProperties
 import org.gradle.api.tasks.bundling.Jar
 import org.gradle.api.tasks.bundling.Zip
+import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 import java.io.File
 import java.io.OutputStream
 import java.nio.file.Files
+import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.Properties
+import java.util.UUID
 import java.util.zip.ZipFile
 
 val currentOperatingSystem =
@@ -52,17 +56,6 @@ plugins {
     id("org.jetbrains.compose")
     kotlin("plugin.serialization")
     id("org.jetbrains.kotlin.plugin.compose")
-    alias(libs.plugins.sentry.jvm)
-}
-
-val sentryAuthToken = providers.environmentVariable("SENTRY_AUTH_TOKEN")
-
-sentry {
-    includeSourceContext.set(true)
-    autoUploadSourceContext.set(sentryAuthToken.isPresent)
-    org.set("metrolistgroup")
-    projectName.set("metrolist-kmp")
-    authToken.set(sentryAuthToken)
 }
 
 group = "com.metrolist"
@@ -201,6 +194,7 @@ val generateSidecarChecksums =
                 Triple("macos/bgutil-ytdlp-pot-provider-rs", "macos", "bgutil-ytdlp-pot-provider-rs.sha256"),
                 Triple("windows/bgutil-ytdlp-pot-provider-rs.exe", "windows", "bgutil-ytdlp-pot-provider-rs.exe.sha256"),
                 Triple("windows/metro-wv2-helper.exe", "windows", "metro-wv2-helper.exe.sha256"),
+                Triple("windows/metrolist-media-controls.dll", "windows", "metrolist-media-controls.dll.sha256"),
             )
         val resourcesDirectory = layout.projectDirectory.dir("src/desktopMain/resources")
         inputs
@@ -222,11 +216,9 @@ val generateSidecarChecksums =
             sidecars.forEach { (sourceName, platform, checksumName) ->
                 val source = File(externalDir, sourceName)
                 if (!source.isFile) return@forEach
-                val checksum =
-                    MessageDigest
-                        .getInstance("SHA-256")
-                        .digest(source.readBytes())
-                        .joinToString("") { "%02x".format(it) }
+                val digest = MessageDigest.getInstance("SHA-256")
+                DigestInputStream(source.inputStream(), digest).use { it.transferTo(OutputStream.nullOutputStream()) }
+                val checksum = digest.digest().joinToString("") { "%02x".format(it) }
                 File(output, "$platform/$checksumName").also {
                     it.parentFile.mkdirs()
                     it.writeText(checksum)
@@ -489,6 +481,32 @@ tasks.withType<JavaExec>().configureEach {
     }
 }
 
+val sentryDebugMetaProperties = layout.buildDirectory.file("generated/sentry/sentry-debug-meta.properties")
+val sentrySourceRevision =
+    providers
+        .environmentVariable("GITHUB_SHA")
+        .map(String::trim)
+        .filter { it.matches(Regex("[0-9a-fA-F]{40}")) }
+        .orElse("local")
+        .get()
+val sentryBundleId = UUID.nameUUIDFromBytes("com.metrolist.desktop:$platform:$appVersion:$sentrySourceRevision".encodeToByteArray())
+val generateSentryDebugMetaProperties =
+    tasks.register<WriteProperties>("generateSentryDebugMetaProperties") {
+        destinationFile.set(sentryDebugMetaProperties)
+        encoding = "UTF-8"
+        lineSeparator = "\n"
+        property("io.sentry.build-tool", "gradle")
+        property("io.sentry.bundle-ids", sentryBundleId)
+    }
+
+tasks.named<ProcessResources>("jvmProcessResources") {
+    dependsOn(generateSentryDebugMetaProperties)
+    from(sentryDebugMetaProperties)
+    from(layout.projectDirectory.dir("src/desktopMain/resources")) {
+        include("logo.svg", "logo.png", "logo_dark.png", "logo.ico", "logo.icns")
+    }
+}
+
 compose.resources {
     packageOfResClass = "com.metrolist.desktop.generated.resources"
 }
@@ -583,6 +601,7 @@ compose.desktop {
                 listOf(
                     "--add-opens=java.base/java.lang=ALL-UNNAMED",
                     "--add-opens=java.desktop/sun.awt=ALL-UNNAMED",
+                    "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED",
                     "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
                     "--add-opens=java.desktop/sun.swing=ALL-UNNAMED",
                     "--add-opens=jdk.security.auth/com.sun.security.auth.module=ALL-UNNAMED",
@@ -602,10 +621,10 @@ compose.desktop {
                 )
 
             windows {
-                iconFile.set(project.file("src/jvmMain/resources/logo.ico"))
+                iconFile.set(project.file("src/desktopMain/resources/logo.ico"))
             }
             linux {
-                iconFile.set(project.file("src/jvmMain/resources/logo.png"))
+                iconFile.set(project.file("src/desktopMain/resources/logo.png"))
                 jvmArgs += listOf("-Djava.locale.providers=CLDR,SPI", "-Dwebkit.disable.dmabuf.renderer=1")
             }
             macOS {
@@ -627,7 +646,7 @@ compose.desktop {
                         </array>
                         """.trimIndent()
                 }
-                iconFile.set(project.file("src/jvmMain/resources/logo.icns"))
+                iconFile.set(project.file("src/desktopMain/resources/logo.icns"))
                 dmgPackageVersion = packageVersion
                 dockName = "Metrolist"
             }
@@ -737,7 +756,7 @@ abstract class PatchDmgVolumeIconTask : DefaultTask() {
 if (platform == "mac") {
     val patchPackageDmgVolumeIcon =
         tasks.register<PatchDmgVolumeIconTask>("patchPackageDmgVolumeIcon") {
-            iconFile.set(layout.projectDirectory.file("src/jvmMain/resources/logo.icns"))
+            iconFile.set(layout.projectDirectory.file("src/desktopMain/resources/logo.icns"))
             dmgDirectory.set(layout.buildDirectory.dir("compose/binaries/main/dmg"))
         }
     tasks.matching { it.name == "packageDmg" }.configureEach {
@@ -746,7 +765,7 @@ if (platform == "mac") {
 
     val patchPackageReleaseDmgVolumeIcon =
         tasks.register<PatchDmgVolumeIconTask>("patchPackageReleaseDmgVolumeIcon") {
-            iconFile.set(layout.projectDirectory.file("src/jvmMain/resources/logo.icns"))
+            iconFile.set(layout.projectDirectory.file("src/desktopMain/resources/logo.icns"))
             dmgDirectory.set(layout.buildDirectory.dir("compose/binaries/main-release/dmg"))
         }
     tasks.matching { it.name == "packageReleaseDmg" }.configureEach {
@@ -868,6 +887,7 @@ Type=Application
 Name=Metrolist
 Exec=bin/Metrolist
 Icon=Metrolist
+StartupWMClass=Metrolist
 Comment=Metrolist music client
 Categories=AudioVideo;Player;
 Terminal=false
@@ -886,7 +906,7 @@ exec "$APPDIR/bin/Metrolist" "$@"
         appRunFile.setExecutable(true, false)
 
         val appIconFile = file("${appDir.absolutePath}/Metrolist.png")
-        val sourceIcon = file("src/jvmMain/resources/logo.png")
+        val sourceIcon = file("src/desktopMain/resources/logo.png")
         if (!sourceIcon.exists()) {
             throw GradleException("Missing AppImage icon source at ${sourceIcon.absolutePath}")
         }
@@ -1106,6 +1126,8 @@ fun registerWindowsPortableArchive(
                 setOf(
                     "metro-wv2-helper.exe",
                     "metro-wv2-helper.exe.sha256",
+                    "metrolist-media-controls.dll",
+                    "metrolist-media-controls.dll.sha256",
                 )
             val packagedFiles =
                 directory

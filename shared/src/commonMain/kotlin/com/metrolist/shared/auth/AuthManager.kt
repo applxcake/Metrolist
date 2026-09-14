@@ -22,8 +22,10 @@ private val supportedAuthCookieNames =
         "__Secure-1PAPISID",
     )
 
-fun hasSupportedYouTubeAuthCookie(cookie: String): Boolean =
-    parseCookieString(cookie).any { (name, value) -> name in supportedAuthCookieNames && value.isNotEmpty() }
+internal fun supportedYouTubeAuthCookies(cookie: String): Map<String, String> =
+    parseCookieString(cookie).filter { (name, value) -> name in supportedAuthCookieNames && value.isNotEmpty() }
+
+fun hasSupportedYouTubeAuthCookie(cookie: String): Boolean = supportedYouTubeAuthCookies(cookie).isNotEmpty()
 
 class AuthManager {
     val cookieMap: Map<String, String>

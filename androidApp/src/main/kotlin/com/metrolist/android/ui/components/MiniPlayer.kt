@@ -42,8 +42,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -134,7 +132,6 @@ private const val MINI_PLAYER_BLUR_RADIUS_PX = 30f
 fun MiniPlayer(
     onExpand: () -> Unit = {},
     onDpadExpand: () -> Unit = onExpand,
-    onNavigateToAlbum: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     bottomSheetState: BottomSheetState? = null,
     cardFocusRequester: FocusRequester? = null,
@@ -158,6 +155,7 @@ fun MiniPlayer(
     val canSkipNext by playerConnection.canSkipNext.collectAsState(initial = true)
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState(initial = false)
     val playbackResource by playerConnection.currentPlaybackResource.collectAsState(initial = null)
+    val crossfadeState by playerConnection.crossfadeState.collectAsState()
     val isVideoModeActive by playerConnection.isVideoModeActive.collectAsState()
     val isVideoViewerVisible by playerConnection.isVideoViewerVisible.collectAsState()
 
@@ -222,6 +220,8 @@ fun MiniPlayer(
         MiniPlayerCard(
             currentSong = song,
             effectiveArtworkUrl = effectiveArtworkUrl,
+            nextArtworkUrl = crossfadeState?.nextSong?.thumbnail,
+            artworkCrossfadeProgress = crossfadeState?.progress ?: 0f,
             isPlaying = isPlaying,
             isPlaybackLoading = isPlaybackLoading,
             progress = progress,
@@ -233,7 +233,6 @@ fun MiniPlayer(
                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                 onExpand()
             },
-            onNavigateToAlbum = onNavigateToAlbum,
             onDpadExpand = {
                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                 onDpadExpand()
@@ -248,10 +247,6 @@ fun MiniPlayer(
             },
             isListenTogetherGuest = isListenTogetherGuest,
             isMuted = isMuted,
-            onSkipNext = {
-                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                playerConnection.skipToNext()
-            },
             onLike = { songId ->
                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                 SongLikeState.toggleLike(song)
@@ -350,6 +345,8 @@ private fun onHorizontalDragEnd(
 internal fun MiniPlayerCard(
     currentSong: SongItem,
     effectiveArtworkUrl: String?,
+    nextArtworkUrl: String? = null,
+    artworkCrossfadeProgress: Float = 0f,
     isPlaying: Boolean,
     isPlaybackLoading: Boolean,
     progress: Float,
@@ -358,12 +355,10 @@ internal fun MiniPlayerCard(
     dragOffset: State<Offset>,
     reduceVisualEffects: Boolean,
     onExpand: () -> Unit,
-    onNavigateToAlbum: (String) -> Unit = {},
     onDpadExpand: () -> Unit,
     onTogglePlayPause: () -> Unit,
     isListenTogetherGuest: Boolean,
     isMuted: Boolean,
-    onSkipNext: () -> Unit,
     onLike: (songId: String) -> Unit,
     videoPlayer: androidx.media3.common.Player?,
     showVideo: Boolean,
@@ -527,6 +522,8 @@ internal fun MiniPlayerCard(
             MiniPlayerContent(
                 currentSong = currentSong,
                 artworkUrl = artworkUrl,
+                nextArtworkUrl = nextArtworkUrl,
+                artworkCrossfadeProgress = artworkCrossfadeProgress,
                 isPlaying = isPlaying,
                 isPlaybackLoading = isPlaybackLoading,
                 progress = progress,
@@ -538,9 +535,7 @@ internal fun MiniPlayerCard(
                 onTogglePlayPause = onTogglePlayPause,
                 isListenTogetherGuest = isListenTogetherGuest,
                 isMuted = isMuted,
-                onSkipNext = onSkipNext,
                 onLike = onLike,
-                onNavigateToAlbum = onNavigateToAlbum,
                 videoPlayer = videoPlayer,
                 showVideo = showVideo,
             )
@@ -581,6 +576,8 @@ internal fun MiniPlayerCard(
 private fun MiniPlayerContent(
     currentSong: SongItem,
     artworkUrl: String?,
+    nextArtworkUrl: String?,
+    artworkCrossfadeProgress: Float,
     isPlaying: Boolean,
     isPlaybackLoading: Boolean,
     progress: Float,
@@ -592,9 +589,7 @@ private fun MiniPlayerContent(
     onTogglePlayPause: () -> Unit,
     isListenTogetherGuest: Boolean,
     isMuted: Boolean,
-    onSkipNext: () -> Unit,
     onLike: (songId: String) -> Unit,
-    onNavigateToAlbum: (String) -> Unit = {},
     videoPlayer: androidx.media3.common.Player?,
     showVideo: Boolean,
 ) {
@@ -602,6 +597,8 @@ private fun MiniPlayerContent(
         ModernMiniPlayerContent(
             currentSong = currentSong,
             artworkUrl = artworkUrl,
+            nextArtworkUrl = nextArtworkUrl,
+            artworkCrossfadeProgress = artworkCrossfadeProgress,
             isPlaying = isPlaying,
             isPlaybackLoading = isPlaybackLoading,
             progress = progress,
@@ -613,7 +610,6 @@ private fun MiniPlayerContent(
             isListenTogetherGuest = isListenTogetherGuest,
             isMuted = isMuted,
             onLike = onLike,
-            onNavigateToAlbum = onNavigateToAlbum,
             videoPlayer = videoPlayer,
             showVideo = showVideo,
         )
@@ -621,15 +617,17 @@ private fun MiniPlayerContent(
         VintageMiniPlayerContent(
             currentSong = currentSong,
             artworkUrl = artworkUrl,
+            nextArtworkUrl = nextArtworkUrl,
+            artworkCrossfadeProgress = artworkCrossfadeProgress,
             isPlaying = isPlaying,
             isPlaybackLoading = isPlaybackLoading,
             contentColor = contentColor,
             secondaryContentColor = secondaryContentColor,
+            buttonBorderColor = buttonBorderColor,
             onTogglePlayPause = onTogglePlayPause,
             isListenTogetherGuest = isListenTogetherGuest,
             isMuted = isMuted,
-            onSkipNext = onSkipNext,
-            onNavigateToAlbum = onNavigateToAlbum,
+            onLike = onLike,
             videoPlayer = videoPlayer,
             showVideo = showVideo,
         )
@@ -640,6 +638,8 @@ private fun MiniPlayerContent(
 private fun ModernMiniPlayerContent(
     currentSong: SongItem,
     artworkUrl: String?,
+    nextArtworkUrl: String?,
+    artworkCrossfadeProgress: Float,
     isPlaying: Boolean,
     isPlaybackLoading: Boolean,
     progress: Float,
@@ -651,7 +651,6 @@ private fun ModernMiniPlayerContent(
     isListenTogetherGuest: Boolean,
     isMuted: Boolean,
     onLike: (songId: String) -> Unit,
-    onNavigateToAlbum: (String) -> Unit = {},
     videoPlayer: androidx.media3.common.Player?,
     showVideo: Boolean,
 ) {
@@ -671,6 +670,8 @@ private fun ModernMiniPlayerContent(
             isLoading = isPlaybackLoading,
             progress = progress,
             thumbnailUrl = artworkUrl,
+            nextThumbnailUrl = nextArtworkUrl,
+            artworkCrossfadeProgress = artworkCrossfadeProgress,
             videoPlayer = videoPlayer,
             showVideo = showVideo,
             isListenTogetherGuest = isListenTogetherGuest,
@@ -695,14 +696,7 @@ private fun ModernMiniPlayerContent(
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier =
-                    Modifier
-                        .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 10000, velocity = 30.dp)
-                        .clickable(
-                            enabled = currentSong.album?.id != null,
-                            indication = null,
-                            interactionSource = remember { MutableInteractionSource() },
-                        ) { currentSong.album?.id?.let(onNavigateToAlbum) },
+                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 10000, velocity = 30.dp),
             )
 
             Text(
@@ -718,27 +712,41 @@ private fun ModernMiniPlayerContent(
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        val btnModifier =
+        MiniPlayerLikeButton(
+            songId = currentSong.id,
+            isLiked = isLiked,
+            buttonBorderColor = buttonBorderColor,
+            contentColor = secondaryContentColor,
+            onLike = onLike,
+        )
+    }
+}
+
+@Composable
+private fun MiniPlayerLikeButton(
+    songId: String,
+    isLiked: Boolean,
+    buttonBorderColor: Color,
+    contentColor: Color,
+    onLike: (String) -> Unit,
+) {
+    Box(
+        modifier =
             Modifier
                 .size(40.dp)
                 .clip(CircleShape)
                 .border(1.dp, buttonBorderColor, CircleShape)
                 .tvFocusHighlight(CircleShape, scale = 1.08f, borderWidth = 4.dp)
-
-        Box(
-            modifier =
-                btnModifier
-                    .testTag("mini_player_like")
-                    .clickable { onLike(currentSong.id) },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                contentDescription = stringResource(if (isLiked) R.string.remove_from_favorites else R.string.add_to_favorites),
-                modifier = Modifier.size(20.dp),
-                tint = if (isLiked) MaterialTheme.colorScheme.error else secondaryContentColor,
-            )
-        }
+                .testTag("mini_player_like")
+                .clickable { onLike(songId) },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+            contentDescription = stringResource(if (isLiked) R.string.remove_from_favorites else R.string.add_to_favorites),
+            modifier = Modifier.size(20.dp),
+            tint = if (isLiked) MaterialTheme.colorScheme.error else contentColor,
+        )
     }
 }
 
@@ -746,18 +754,22 @@ private fun ModernMiniPlayerContent(
 private fun VintageMiniPlayerContent(
     currentSong: SongItem,
     artworkUrl: String?,
+    nextArtworkUrl: String?,
+    artworkCrossfadeProgress: Float,
     isPlaying: Boolean,
     isPlaybackLoading: Boolean,
     contentColor: Color,
     secondaryContentColor: Color,
+    buttonBorderColor: Color,
     onTogglePlayPause: () -> Unit,
     isListenTogetherGuest: Boolean,
     isMuted: Boolean,
-    onSkipNext: () -> Unit,
-    onNavigateToAlbum: (String) -> Unit = {},
+    onLike: (songId: String) -> Unit,
     videoPlayer: androidx.media3.common.Player?,
     showVideo: Boolean,
 ) {
+    val isLiked = SongLikeState.isLiked(currentSong.id)
+
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
@@ -765,23 +777,52 @@ private fun VintageMiniPlayerContent(
                 .fillMaxSize()
                 .padding(horizontal = 10.dp),
     ) {
-        if (showVideo) {
-            MusicVideoSurface(
-                player = videoPlayer,
-                modifier = Modifier.size(44.dp),
-                cornerRadius = 8.dp,
-                fillContainer = true,
-            )
-        } else {
-            LoadingArtwork(
-                url = artworkUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier =
-                    Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(8.dp)),
-            )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .testTag("mini_player_play")
+                    .clickable(enabled = !isPlaybackLoading, onClick = onTogglePlayPause),
+        ) {
+            if (showVideo) {
+                MusicVideoSurface(
+                    player = videoPlayer,
+                    modifier = Modifier.fillMaxSize(),
+                    cornerRadius = 8.dp,
+                    fillContainer = true,
+                )
+            } else {
+                CrossfadeArtwork(
+                    currentUrl = artworkUrl,
+                    nextUrl = nextArtworkUrl,
+                    progress = artworkCrossfadeProgress,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            if (isPlaybackLoading) {
+                ContainedLoadingIndicator(Modifier.size(32.dp))
+            } else if (isListenTogetherGuest || !isPlaying) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)))
+                Icon(
+                    imageVector =
+                        if (isListenTogetherGuest) {
+                            if (isMuted) {
+                                MetrolistIcons.AutoMirrored.Filled.VolumeUp
+                            } else {
+                                MetrolistIcons.AutoMirrored.Filled.VolumeOff
+                            }
+                        } else {
+                            MetrolistIcons.Outlined.PlayArrow
+                        },
+                    contentDescription = if (isListenTogetherGuest) null else stringResource(R.string.play),
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
 
         Spacer(modifier = Modifier.width(12.dp))
@@ -796,14 +837,7 @@ private fun VintageMiniPlayerContent(
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier =
-                    Modifier
-                        .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 10000, velocity = 30.dp)
-                        .clickable(
-                            enabled = currentSong.album?.id != null,
-                            indication = null,
-                            interactionSource = remember { MutableInteractionSource() },
-                        ) { currentSong.album?.id?.let(onNavigateToAlbum) },
+                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 10000, velocity = 30.dp),
             )
 
             Text(
@@ -816,62 +850,13 @@ private fun VintageMiniPlayerContent(
             )
         }
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(
-                onClick = onTogglePlayPause,
-                enabled = !isPlaybackLoading,
-                modifier = Modifier.testTag("mini_player_play"),
-            ) {
-                if (isPlaybackLoading) {
-                    ContainedLoadingIndicator(Modifier.size(32.dp))
-                } else {
-                    Icon(
-                        imageVector =
-                            if (isListenTogetherGuest) {
-                                if (isMuted) {
-                                    MetrolistIcons.AutoMirrored.Filled.VolumeUp
-                                } else {
-                                    MetrolistIcons.AutoMirrored.Filled.VolumeOff
-                                }
-                            } else if (isPlaying) {
-                                MetrolistIcons.Rounded.Pause
-                            } else {
-                                MetrolistIcons.Rounded.PlayArrow
-                            },
-                        contentDescription =
-                            if (isListenTogetherGuest) {
-                                null
-                            } else {
-                                stringResource(if (isPlaying) R.string.pause else R.string.play)
-                            },
-                        modifier = Modifier.size(28.dp),
-                        tint = contentColor,
-                    )
-                }
-            }
-
-            if (!isListenTogetherGuest) {
-                IconButton(
-                    onClick = onSkipNext,
-                    modifier = Modifier.testTag("mini_player_skip_next"),
-                    colors =
-                        IconButtonDefaults.iconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        ),
-                ) {
-                    Icon(
-                        imageVector = MetrolistIcons.Rounded.SkipNext,
-                        contentDescription = stringResource(R.string.next),
-                        modifier = Modifier.size(28.dp),
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                }
-            }
-        }
+        MiniPlayerLikeButton(
+            songId = currentSong.id,
+            isLiked = isLiked,
+            buttonBorderColor = buttonBorderColor,
+            contentColor = secondaryContentColor,
+            onLike = onLike,
+        )
     }
 }
 
@@ -883,6 +868,8 @@ private fun PlayButtonWithProgress(
     isLoading: Boolean,
     progress: Float,
     thumbnailUrl: String?,
+    nextThumbnailUrl: String?,
+    artworkCrossfadeProgress: Float,
     primaryColor: Color,
     outlineColor: Color,
     onClick: () -> Unit,
@@ -942,8 +929,10 @@ private fun PlayButtonWithProgress(
                     fillContainer = true,
                 )
             } else {
-                LoadingArtwork(
-                    url = thumbnailUrl,
+                CrossfadeArtwork(
+                    currentUrl = thumbnailUrl,
+                    nextUrl = nextThumbnailUrl,
+                    progress = artworkCrossfadeProgress,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -983,6 +972,34 @@ private fun PlayButtonWithProgress(
                     modifier = Modifier.size(20.dp),
                 )
             }
+        }
+    }
+}
+
+@Composable
+internal fun CrossfadeArtwork(
+    currentUrl: String?,
+    nextUrl: String?,
+    progress: Float,
+    contentDescription: String?,
+    contentScale: ContentScale,
+    modifier: Modifier,
+) {
+    val crossfadeProgress = if (nextUrl == null) 0f else progress.coerceIn(0f, 1f)
+    Box(modifier, contentAlignment = Alignment.Center) {
+        LoadingArtwork(
+            url = currentUrl,
+            contentDescription = contentDescription,
+            contentScale = contentScale,
+            modifier = Modifier.matchParentSize().alpha(1f - crossfadeProgress),
+        )
+        if (crossfadeProgress > 0f) {
+            LoadingArtwork(
+                url = nextUrl,
+                contentDescription = null,
+                contentScale = contentScale,
+                modifier = Modifier.matchParentSize().alpha(crossfadeProgress),
+            )
         }
     }
 }

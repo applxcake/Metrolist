@@ -30,12 +30,43 @@ class CastProtocolTest {
     @Test
     fun googleCastLoadKeepsObservedReceiverVolume() {
         val loaded =
-            CastSessionState(volume = 0.35f)
+            CastSessionState(volume = 0.35f, mediaGeneration = 4L)
                 .withGoogleCastMedia(durationMs = 12_000L, positionMs = 500L, autoplay = true)
 
         assertEquals(0.35f, loaded.volume)
         assertEquals(12_000L, loaded.durationMs)
+        assertEquals(4L, loaded.mediaGeneration)
         assertTrue(loaded.isPlaying)
+    }
+
+    @Test
+    fun fcastRejectsOldPlaybackUpdatesWhileAReplacementLoads() {
+        fun accepts(
+            awaiting: Boolean = true,
+            ended: Boolean = false,
+            expectedDurationMs: Long = 10_000L,
+            actualDurationMs: Long = 10_000L,
+            expectedPositionMs: Long = 0L,
+            actualPositionMs: Long = 0L,
+            hasPosition: Boolean = true,
+        ) = isCurrentFcastPlaybackUpdate(
+            awaiting,
+            ended,
+            expectedDurationMs,
+            actualDurationMs,
+            expectedPositionMs,
+            actualPositionMs,
+            hasPosition,
+        )
+
+        assertFalse(accepts(ended = true))
+        assertFalse(accepts(actualDurationMs = 20_000L))
+        assertFalse(accepts(actualPositionMs = 9_000L))
+        assertFalse(accepts(actualDurationMs = 0L, actualPositionMs = 9_000L))
+        assertFalse(accepts(hasPosition = false))
+        assertTrue(accepts(actualPositionMs = 1_000L))
+        assertTrue(accepts(actualDurationMs = 0L, actualPositionMs = 1_000L))
+        assertTrue(accepts(awaiting = false, ended = true, actualPositionMs = 10_000L))
     }
 
     @Test
@@ -84,6 +115,59 @@ class CastProtocolTest {
         assertEquals(3_723_000L, parseDlnaTime("01:02:03.500"))
         assertNull(parseDlnaTime("01:99:00"))
     }
+
+    @Test
+    fun unexpectedDisconnectRetainsTheLastReceiverPositionAndPlayIntent() {
+        val state =
+            CastState(
+                status = CastConnectionStatus.CONNECTED,
+                device = CastDevice("id", "receiver", CastProtocol.GOOGLE_CAST, "127.0.0.1", 8009),
+                isPlaying = true,
+                positionMs = 42_000L,
+                durationMs = 180_000L,
+                mediaGeneration = 7L,
+            )
+
+        val disconnected = state.afterUnexpectedDisconnect(CastError.PLAYBACK_FAILED)
+
+        assertEquals(42_000L, disconnected.positionMs)
+        assertTrue(disconnected.isPlaying)
+        assertEquals(7L, disconnected.mediaGeneration)
+        assertEquals(CastConnectionStatus.DISCONNECTED, disconnected.status)
+    }
+
+    @Test
+    fun disconnectPublishesOnlyTheRetainedFinalStateAfterCleanup() =
+        runBlocking {
+            val finalState =
+                CastState(
+                    isPlaying = true,
+                    positionMs = 42_000L,
+                    error = CastError.PLAYBACK_FAILED,
+                    mediaGeneration = 7L,
+                )
+            val cleanupStarted = CompletableDeferred<Unit>()
+            val finishCleanup = CompletableDeferred<Unit>()
+            val published = mutableListOf<CastState>()
+            val disconnect =
+                async {
+                    completeCastDisconnect(
+                        finalState = finalState,
+                        closeResources = {
+                            cleanupStarted.complete(Unit)
+                            finishCleanup.await()
+                        },
+                        publish = published::add,
+                    )
+                }
+
+            cleanupStarted.await()
+            assertTrue(published.isEmpty())
+            finishCleanup.complete(Unit)
+            disconnect.await()
+
+            assertEquals(listOf(finalState), published)
+        }
 
     @Test
     fun stopMarkerIsSetAfterQueuedMediaReplacement() =

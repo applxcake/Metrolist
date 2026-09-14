@@ -337,7 +337,7 @@ object AppUpdateManager {
         val notification =
             NotificationCompat
                 .Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_launcher_monochrome)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(context.getString(R.string.updates_notification_title, release.version))
                 .setContentText(context.getString(R.string.updates_notification_text))
                 .setContentIntent(pendingIntent)
@@ -381,27 +381,39 @@ object AppUpdateManager {
             val archive = packageManager.getPackageArchiveInfo(file.absolutePath, flags) ?: return false
             if (archive.packageName != context.packageName) return false
             val installed = packageManager.getPackageInfo(context.packageName, flags)
-            signerDigestsMatch(installed.signerBytes(), archive.signerBytes())
+            signerDigestsMatch(
+                installedCurrentSigners = installed.currentSignerBytes(),
+                archiveCurrentSigners = archive.currentSignerBytes(),
+                archiveSignerHistory = archive.signerHistoryBytes(),
+            )
         }.getOrDefault(false)
 
     @Suppress("DEPRECATION")
-    private fun PackageInfo.signerBytes(): List<ByteArray> {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val info = signingInfo ?: return emptyList()
-            info.apkContentsSigners.orEmpty().map { it.toByteArray() } +
-                info.signingCertificateHistory.orEmpty().map { it.toByteArray() }
+    private fun PackageInfo.currentSignerBytes(): List<ByteArray> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            signingInfo?.apkContentsSigners.orEmpty().map { it.toByteArray() }
         } else {
             signatures.orEmpty().map { it.toByteArray() }
         }
-    }
+
+    @Suppress("DEPRECATION")
+    private fun PackageInfo.signerHistoryBytes(): List<ByteArray> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            signingInfo?.signingCertificateHistory.orEmpty().map { it.toByteArray() }
+        } else {
+            signatures.orEmpty().map { it.toByteArray() }
+        }
 
     internal fun signerDigestsMatch(
-        installedSigners: List<ByteArray>,
-        archiveSigners: List<ByteArray>,
+        installedCurrentSigners: List<ByteArray>,
+        archiveCurrentSigners: List<ByteArray>,
+        archiveSignerHistory: List<ByteArray>,
     ): Boolean {
-        if (installedSigners.isEmpty() || archiveSigners.isEmpty()) return false
-        val installedDigests = installedSigners.mapTo(mutableSetOf(), ::sha256)
-        return archiveSigners.any { sha256(it) in installedDigests }
+        if (installedCurrentSigners.isEmpty() || archiveCurrentSigners.isEmpty()) return false
+        val installed = installedCurrentSigners.mapTo(mutableSetOf(), ::sha256)
+        val archive = archiveCurrentSigners.mapTo(mutableSetOf(), ::sha256)
+        if (installed.size != 1 || archive.size != 1) return installed == archive
+        return installed == archive || archiveSignerHistory.any { sha256(it) in installed }
     }
 
     private fun sha256(value: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(value).joinToString("") { "%02x".format(it) }

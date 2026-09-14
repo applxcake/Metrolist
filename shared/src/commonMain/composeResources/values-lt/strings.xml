@@ -5,9 +5,15 @@
 <resources>
     <string name="song_cache_location_custom">Pasirinktinis aplankas</string>
     <string name="song_cache_location_custom_desc">Pasirinktinis aplankas, pasirinktas per Storage Access Framework</string>
+    <string name="enable_music_videos_desc">Leisti atkurti oficialius muzikinius vaizdo įrašus ir rodyti vaizdo įrašo mygtuką</string>
     <string name="lyrics_timing_unsynced">Nesinchronizuoti dainų žodžiai</string>
     <string name="lyrics_timing_line_synced">Eilutėmis sinchronizuoti dainų žodžiai</string>
     <string name="lyrics_timing_word_synced">Žodžiais sinchronizuoti dainų žodžiai</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Automatiškai leisti muzikinius vaizdo įrašus</string>
+    <string name="auto_play_music_videos_desc">Automatiškai pradėti vaizdo įrašų takelių atkūrimą</string>
+    <string name="device_connect_confirm_pairing">Patvirtinti susiejimą</string>
+    <string name="device_connect_pairing_code">Kodas: %1$s</string>
+    <string name="device_connect_confirm">Kodai sutampa</string>
 </resources>

@@ -1181,4 +1181,9 @@
     <string name="import_error_no_library_matches">No se pudo encontrar ninguna coincidencia en la biblioteca de música</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Reproducir videos musicales automáticamente</string>
+    <string name="auto_play_music_videos_desc">Iniciar automáticamente la reproducción de video en las pistas de video</string>
+    <string name="device_connect_confirm_pairing">Confirmar vinculación</string>
+    <string name="device_connect_pairing_code">Código: %1$s</string>
+    <string name="device_connect_confirm">Los códigos coinciden</string>
 </resources>

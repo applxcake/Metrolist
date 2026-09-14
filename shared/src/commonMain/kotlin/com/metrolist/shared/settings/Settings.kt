@@ -17,6 +17,7 @@ import com.metrolist.shared.constants.AppIconKey
 import com.metrolist.shared.constants.AppleMusicArtistImagesKey
 import com.metrolist.shared.constants.AppleMusicArtistVideoResolutionKey
 import com.metrolist.shared.constants.AppleMusicArtistVideosKey
+import com.metrolist.shared.constants.AutoPlayMusicVideosKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
 import com.metrolist.shared.constants.DeletedPlaylistIdsJsonKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
@@ -110,6 +111,7 @@ class Settings(
     var hideVideoSongs by preference(false)
     var hideNonMusicalVideos by preference(HideNonMusicalVideosKey.name, false)
     var enableMusicVideos by preference(EnableMusicVideosKey.name, true)
+    var autoPlayMusicVideos by preference(AutoPlayMusicVideosKey.name, true)
     var hidePodcasts by preference(false)
     var hideShortSongs by preference(HideShortSongsKey.name, false)
     var minimumSongDurationSeconds by preference(MinimumSongDurationSecondsKey.name, 30)

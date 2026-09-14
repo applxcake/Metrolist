@@ -26,6 +26,24 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.abs
+
+internal fun isCurrentFcastPlaybackUpdate(
+    awaitingCurrentMediaUpdate: Boolean,
+    hasEnded: Boolean,
+    expectedDurationMs: Long,
+    actualDurationMs: Long,
+    expectedStartPositionMs: Long,
+    actualPositionMs: Long,
+    hasReportedPosition: Boolean,
+): Boolean =
+    !awaitingCurrentMediaUpdate ||
+        (
+            !hasEnded &&
+                hasReportedPosition &&
+                abs(expectedStartPositionMs - actualPositionMs) <= 5_000L &&
+                (expectedDurationMs <= 0L || actualDurationMs <= 0L || abs(expectedDurationMs - actualDurationMs) <= 1_500L)
+        )
 
 internal class FcastSession(
     private val scope: CoroutineScope,
@@ -45,6 +63,15 @@ internal class FcastSession(
     private var heartbeatJob: Job? = null
 
     @Volatile
+    private var mediaGeneration = 0L
+
+    @Volatile
+    private var awaitingCurrentMediaUpdate = false
+
+    @Volatile
+    private var awaitingMediaStartPositionMs = 0L
+
+    @Volatile
     private var closed = false
 
     override suspend fun load(
@@ -53,8 +80,21 @@ internal class FcastSession(
         positionMs: Long,
         autoplay: Boolean,
         volume: Float,
+        mediaGeneration: Long,
     ) = withContext(Dispatchers.IO) {
         check(!closed)
+        this@FcastSession.mediaGeneration = mediaGeneration
+        awaitingCurrentMediaUpdate = true
+        awaitingMediaStartPositionMs = positionMs
+        _state.value =
+            CastSessionState(
+                connected = true,
+                isPlaying = autoplay,
+                positionMs = positionMs,
+                durationMs = media.durationMs,
+                volume = volume,
+                mediaGeneration = mediaGeneration,
+            )
         if (!socket.isConnected) {
             socket.connect(InetSocketAddress(address, port), CONNECT_TIMEOUT_MS)
             socket.soTimeout = READ_TIMEOUT_MS
@@ -83,14 +123,6 @@ internal class FcastSession(
                     }
                 }
         }
-        _state.value =
-            CastSessionState(
-                connected = true,
-                isPlaying = autoplay,
-                positionMs = positionMs,
-                durationMs = media.durationMs,
-                volume = volume,
-            )
         val mimeType = requireNotNull(media.resource.mimeType).substringBefore(';').trim()
         send(
             OPCODE_PLAY,
@@ -170,30 +202,48 @@ internal class FcastSession(
                 val current = _state.value
                 val playbackState = payload["state"]?.jsonPrimitive?.intOrNull
                 val isPlaying = playbackState == PLAYBACK_STATE_PLAYING
-                val positionMs =
+                val reportedPositionMs =
                     payload["time"]
                         ?.jsonPrimitive
                         ?.doubleOrNull
                         ?.times(1000.0)
-                        ?.toLong() ?: current.positionMs
+                        ?.toLong()
+                val positionMs = reportedPositionMs ?: current.positionMs
                 val durationMs =
                     payload["duration"]
                         ?.jsonPrimitive
                         ?.doubleOrNull
                         ?.times(1000.0)
                         ?.toLong() ?: current.durationMs
+                val hasEnded =
+                    castPlaybackEndedNearDuration(
+                        current.isPlaying,
+                        playbackState == PLAYBACK_STATE_IDLE,
+                        positionMs,
+                        durationMs,
+                    )
+                // ponytail: FCast sends no media ID; replace this heuristic if its protocol adds one.
+                if (
+                    !isCurrentFcastPlaybackUpdate(
+                        awaitingCurrentMediaUpdate,
+                        hasEnded,
+                        current.durationMs,
+                        durationMs,
+                        awaitingMediaStartPositionMs,
+                        positionMs,
+                        reportedPositionMs != null,
+                    )
+                ) {
+                    return
+                }
+                awaitingCurrentMediaUpdate = false
                 _state.value =
                     current.copy(
                         isPlaying = isPlaying,
                         positionMs = positionMs,
                         durationMs = durationMs,
-                        hasEnded =
-                            castPlaybackEndedNearDuration(
-                                current.isPlaying,
-                                playbackState == PLAYBACK_STATE_IDLE,
-                                positionMs,
-                                durationMs,
-                            ),
+                        hasEnded = hasEnded,
+                        mediaGeneration = mediaGeneration,
                     )
             }
 
@@ -246,7 +296,7 @@ internal class FcastSession(
         heartbeatJob?.cancel()
         readerJob?.cancel()
         runCatching { socket.close() }
-        _state.value = CastSessionState()
+        _state.value = CastSessionState(mediaGeneration = mediaGeneration)
     }
 
     private companion object {

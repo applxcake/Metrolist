@@ -2409,4 +2409,9 @@
     <string name="ms_unit">ms</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Redă automat videoclipurile muzicale</string>
+    <string name="auto_play_music_videos_desc">Pornește automat redarea video pentru piesele video</string>
+    <string name="device_connect_confirm_pairing">Confirmați asocierea</string>
+    <string name="device_connect_pairing_code">Cod: %1$s</string>
+    <string name="device_connect_confirm">Codurile coincid</string>
 </resources>

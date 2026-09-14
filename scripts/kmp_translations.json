@@ -6,7 +6,13 @@
     "song_cache_location_custom",
     "song_cache_location_custom_desc",
     "bitrate_value",
-    "sample_rate_value"
+    "sample_rate_value",
+    "enable_music_videos_desc",
+    "auto_play_music_videos",
+    "auto_play_music_videos_desc",
+    "device_connect_confirm_pairing",
+    "device_connect_pairing_code",
+    "device_connect_confirm"
   ],
   "translations": {
     "values-ar": [
@@ -16,7 +22,13 @@
       "مجلد مخصص",
       "مجلد مخصص محدد عبر Storage Access Framework",
       "%1$d كيلوبت/ث",
-      "%1$d هرتز"
+      "%1$d هرتز",
+      "السماح بتشغيل مقاطع الفيديو الموسيقية الرسمية وإظهار زر الفيديو",
+      "تشغيل مقاطع الفيديو الموسيقية تلقائيًا",
+      "بدء تشغيل الفيديو تلقائيًا للمقاطع المرئية",
+      "تأكيد الاقتران",
+      "الرمز: %1$s",
+      "الرمزان متطابقان"
     ],
     "values-be": [
       "Несінхранізаваны тэкст",
@@ -25,7 +37,13 @@
       "Уласная папка",
       "Уласная папка, выбраная праз Storage Access Framework",
       "%1$d кбіт/с",
-      "%1$d Гц"
+      "%1$d Гц",
+      "Дазволіць прайграванне афіцыйных музычных відэа і паказваць кнопку відэа",
+      "Аўтаматычна прайграваць музычныя відэа",
+      "Аўтаматычна запускаць відэа для відэатрэкаў",
+      "Пацвердзіць спалучэнне",
+      "Код: %1$s",
+      "Коды супадаюць"
     ],
     "values-bg": [
       "Несинхронизиран текст",
@@ -34,7 +52,13 @@
       "Персонализирана папка",
       "Персонализирана папка, избрана чрез Storage Access Framework",
       "%1$d кбит/с",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Разрешаване на възпроизвеждането на официални музикални видеоклипове и показване на бутона за видео",
+      "Автоматично възпроизвеждане на музикални видеоклипове",
+      "Автоматично стартиране на видеото за видео записи",
+      "Потвърждаване на сдвояването",
+      "Код: %1$s",
+      "Кодовете съвпадат"
     ],
     "values-bn": [
       "সময়চিহ্ন ছাড়া গানের কথা",
@@ -43,7 +67,13 @@
       "কাস্টম ফোল্ডার",
       "Storage Access Framework-এর মাধ্যমে নির্বাচিত কাস্টম ফোল্ডার",
       "%1$d কিলোবিট/সেকেন্ড",
-      "%1$d হার্টজ"
+      "%1$d হার্টজ",
+      "অফিশিয়াল মিউজিক ভিডিও চালানোর অনুমতি দিন এবং ভিডিও বোতাম দেখান",
+      "মিউজিক ভিডিও স্বয়ংক্রিয়ভাবে চালান",
+      "ভিডিও ট্র্যাকের জন্য স্বয়ংক্রিয়ভাবে ভিডিও চালু করুন",
+      "পেয়ারিং নিশ্চিত করুন",
+      "কোড: %1$s",
+      "কোড মিলেছে"
     ],
     "values-bn-rIN": [
       "সময়চিহ্ন ছাড়া গানের কথা",
@@ -52,7 +82,13 @@
       "কাস্টম ফোল্ডার",
       "Storage Access Framework-এর মাধ্যমে নির্বাচিত কাস্টম ফোল্ডার",
       "%1$d কিলোবিট/সেকেন্ড",
-      "%1$d হার্টজ"
+      "%1$d হার্টজ",
+      "অফিশিয়াল মিউজিক ভিডিও চালানোর অনুমতি দিন এবং ভিডিও বোতাম দেখান",
+      "মিউজিক ভিডিও স্বয়ংক্রিয়ভাবে চালান",
+      "ভিডিও ট্র্যাকের জন্য স্বয়ংক্রিয়ভাবে ভিডিও চালু করুন",
+      "পেয়ারিং নিশ্চিত করুন",
+      "কোড: %1$s",
+      "কোড মিলেছে"
     ],
     "values-bs": [
       "Nesinhronizirani tekst",
@@ -61,7 +97,13 @@
       "Prilagođena fascikla",
       "Prilagođena fascikla izabrana putem Storage Access Frameworka",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Dozvoli reprodukciju službenih muzičkih spotova i prikaži dugme za video",
+      "Automatski reproduciraj muzičke spotove",
+      "Automatski pokreni video za videozapise",
+      "Potvrdite uparivanje",
+      "Kôd: %1$s",
+      "Kodovi se podudaraju"
     ],
     "values-ca": [
       "Lletres no sincronitzades",
@@ -70,7 +112,13 @@
       "Carpeta personalitzada",
       "Carpeta personalitzada seleccionada mitjançant Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Permet reproduir vídeos musicals oficials i mostra el botó de vídeo",
+      "Reprodueix els vídeos musicals automàticament",
+      "Inicia automàticament la reproducció de vídeo per a les pistes de vídeo",
+      "Confirma l’aparellament",
+      "Codi: %1$s",
+      "Els codis coincideixen"
     ],
     "values-da": [
       "Usynkroniserede sangtekster",
@@ -79,7 +127,13 @@
       "Brugerdefineret mappe",
       "Brugerdefineret mappe valgt via Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Tillad afspilning af officielle musikvideoer, og vis videoknappen",
+      "Afspil musikvideoer automatisk",
+      "Start automatisk videoafspilning for videonumre",
+      "Bekræft parring",
+      "Kode: %1$s",
+      "Koderne matcher"
     ],
     "values-cs": [
       "Nesynchronizovaný text",
@@ -88,7 +142,13 @@
       "Vlastní složka",
       "Vlastní složka vybraná pomocí Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Povolit přehrávání oficiálních hudebních videí a zobrazit tlačítko videa",
+      "Přehrávat hudební videa automaticky",
+      "Automaticky spustit přehrávání videa u video skladeb",
+      "Potvrdit párování",
+      "Kód: %1$s",
+      "Kódy se shodují"
     ],
     "values-de": [
       "Nicht synchronisierter Liedtext",
@@ -97,7 +157,13 @@
       "Benutzerdefinierter Ordner",
       "Über Storage Access Framework ausgewählter benutzerdefinierter Ordner",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Offizielle Musikvideos wiedergeben und die Videoschaltfläche anzeigen",
+      "Musikvideos automatisch wiedergeben",
+      "Videowiedergabe für Videotitel automatisch starten",
+      "Kopplung bestätigen",
+      "Code: %1$s",
+      "Codes stimmen überein"
     ],
     "values-el": [
       "Μη συγχρονισμένοι στίχοι",
@@ -106,7 +172,13 @@
       "Προσαρμοσμένος φάκελος",
       "Προσαρμοσμένος φάκελος που επιλέχθηκε μέσω του Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Να επιτρέπεται η αναπαραγωγή επίσημων μουσικών βίντεο και να εμφανίζεται το κουμπί βίντεο",
+      "Αυτόματη αναπαραγωγή μουσικών βίντεο",
+      "Αυτόματη έναρξη αναπαραγωγής βίντεο για κομμάτια βίντεο",
+      "Επιβεβαίωση σύζευξης",
+      "Κωδικός: %1$s",
+      "Οι κωδικοί ταιριάζουν"
     ],
     "values-en": [
       "Unsynced lyrics",
@@ -115,7 +187,13 @@
       "Custom folder",
       "Custom folder selected via Storage Access Framework",
       "%1$d kbps",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Allow official music-video playback and show the video button",
+      "Play music videos automatically",
+      "Start video playback automatically for video tracks",
+      "Confirm pairing",
+      "Code: %1$s",
+      "Codes match"
     ],
     "values-en-rCA": [
       "Unsynced lyrics",
@@ -124,7 +202,13 @@
       "Custom folder",
       "Custom folder selected via Storage Access Framework",
       "%1$d kbps",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Allow official music-video playback and show the video button",
+      "Play music videos automatically",
+      "Start video playback automatically for video tracks",
+      "Confirm pairing",
+      "Code: %1$s",
+      "Codes match"
     ],
     "values-es": [
       "Letra sin sincronizar",
@@ -133,7 +217,13 @@
       "Carpeta personalizada",
       "Carpeta personalizada seleccionada mediante Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Permitir la reproducción de videos musicales oficiales y mostrar el botón de video",
+      "Reproducir videos musicales automáticamente",
+      "Iniciar automáticamente la reproducción de video en las pistas de video",
+      "Confirmar vinculación",
+      "Código: %1$s",
+      "Los códigos coinciden"
     ],
     "values-es-rUS": [
       "Letra sin sincronizar",
@@ -142,7 +232,13 @@
       "Carpeta personalizada",
       "Carpeta personalizada seleccionada mediante Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Permitir la reproducción de videos musicales oficiales y mostrar el botón de video",
+      "Reproducir videos musicales automáticamente",
+      "Iniciar automáticamente la reproducción de video en las pistas de video",
+      "Confirmar vinculación",
+      "Código: %1$s",
+      "Los códigos coinciden"
     ],
     "values-et": [
       "Sünkroonimata laulusõnad",
@@ -151,7 +247,13 @@
       "Kohandatud kaust",
       "Storage Access Frameworki kaudu valitud kohandatud kaust",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Luba esitada ametlikke muusikavideoid ja kuva videonupp",
+      "Esita muusikavideoid automaatselt",
+      "Alusta videolugude puhul video esitamist automaatselt",
+      "Kinnita sidumine",
+      "Kood: %1$s",
+      "Koodid kattuvad"
     ],
     "values-fa": [
       "متن ترانه بدون همگام‌سازی",
@@ -160,7 +262,13 @@
       "پوشه سفارشی",
       "پوشه سفارشی انتخاب‌شده از طریق Storage Access Framework",
       "%1$d کیلوبیت/ثانیه",
-      "%1$d هرتز"
+      "%1$d هرتز",
+      "پخش نماهنگ‌های رسمی را مجاز کن و دکمهٔ ویدیو را نمایش بده",
+      "نماهنگ‌ها به‌طور خودکار پخش شوند",
+      "پخش ویدیو برای قطعه‌های ویدیویی به‌طور خودکار آغاز شود",
+      "تأیید جفت‌سازی",
+      "کد: %1$s",
+      "کدها مطابقت دارند"
     ],
     "values-fi": [
       "Synkronoimattomat sanoitukset",
@@ -169,7 +277,13 @@
       "Mukautettu kansio",
       "Storage Access Frameworkin kautta valittu mukautettu kansio",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Salli virallisten musiikkivideoiden toisto ja näytä videopainike",
+      "Toista musiikkivideot automaattisesti",
+      "Aloita videon toisto automaattisesti videokappaleille",
+      "Vahvista laitepari",
+      "Koodi: %1$s",
+      "Koodit täsmäävät"
     ],
     "values-fil": [
       "Lirikong walang tiyempo",
@@ -178,7 +292,13 @@
       "Custom na folder",
       "Custom na folder na pinili gamit ang Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Payagan ang pag-play ng mga opisyal na music video at ipakita ang button ng video",
+      "Awtomatikong i-play ang mga music video",
+      "Awtomatikong simulan ang video para sa mga video track",
+      "Kumpirmahin ang pagpapares",
+      "Code: %1$s",
+      "Magkatugma ang mga code"
     ],
     "values-fr": [
       "Paroles non synchronisées",
@@ -187,7 +307,13 @@
       "Dossier personnalisé",
       "Dossier personnalisé sélectionné via Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Autoriser la lecture des clips musicaux officiels et afficher le bouton vidéo",
+      "Lire automatiquement les clips musicaux",
+      "Démarrer automatiquement la lecture vidéo pour les pistes vidéo",
+      "Confirmer l’association",
+      "Code : %1$s",
+      "Les codes correspondent"
     ],
     "values-hi": [
       "बिना समन्वय वाले बोल",
@@ -196,7 +322,13 @@
       "कस्टम फ़ोल्डर",
       "Storage Access Framework से चुना गया कस्टम फ़ोल्डर",
       "%1$d किलोबिट/सेकंड",
-      "%1$d हर्ट्ज़"
+      "%1$d हर्ट्ज़",
+      "आधिकारिक संगीत वीडियो चलाने की अनुमति दें और वीडियो बटन दिखाएँ",
+      "संगीत वीडियो अपने आप चलाएँ",
+      "वीडियो ट्रैक के लिए वीडियो अपने आप शुरू करें",
+      "पेयरिंग की पुष्टि करें",
+      "कोड: %1$s",
+      "कोड मेल खाते हैं"
     ],
     "values-hin": [
       "Bina sync ke lyrics",
@@ -205,7 +337,13 @@
       "Custom folder",
       "Storage Access Framework se chuna gaya custom folder",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Official music video chalane dein aur video button dikhayein",
+      "Music video apne aap chalayein",
+      "Video track ke liye video apne aap shuru karein",
+      "Pairing confirm karo",
+      "Code: %1$s",
+      "Codes match karte hain"
     ],
     "values-hr": [
       "Nesinkronizirani stihovi",
@@ -214,7 +352,13 @@
       "Prilagođena mapa",
       "Prilagođena mapa odabrana putem Storage Access Frameworka",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Omogući reprodukciju službenih glazbenih spotova i prikaži gumb za video",
+      "Automatski reproduciraj glazbene spotove",
+      "Automatski pokreni video za videozapise",
+      "Potvrdite uparivanje",
+      "Kôd: %1$s",
+      "Kodovi se podudaraju"
     ],
     "values-hu": [
       "Nem szinkronizált dalszöveg",
@@ -223,7 +367,13 @@
       "Egyéni mappa",
       "A Storage Access Frameworkön keresztül kiválasztott egyéni mappa",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Hivatalos zenei videók lejátszásának engedélyezése és a videógomb megjelenítése",
+      "Zenei videók automatikus lejátszása",
+      "Videós zeneszámok videolejátszásának automatikus indítása",
+      "Párosítás megerősítése",
+      "Kód: %1$s",
+      "A kódok egyeznek"
     ],
     "values-in": [
       "Lirik tanpa sinkronisasi",
@@ -232,7 +382,13 @@
       "Folder khusus",
       "Folder khusus yang dipilih melalui Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Izinkan pemutaran video musik resmi dan tampilkan tombol video",
+      "Putar video musik secara otomatis",
+      "Mulai pemutaran video secara otomatis untuk trek video",
+      "Konfirmasi penyandingan",
+      "Kode: %1$s",
+      "Kode cocok"
     ],
     "values-it": [
       "Testo non sincronizzato",
@@ -241,7 +397,13 @@
       "Cartella personalizzata",
       "Cartella personalizzata selezionata tramite Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Consenti la riproduzione dei video musicali ufficiali e mostra il pulsante video",
+      "Riproduci automaticamente i video musicali",
+      "Avvia automaticamente la riproduzione video per i brani video",
+      "Conferma associazione",
+      "Codice: %1$s",
+      "I codici corrispondono"
     ],
     "values-iw": [
       "מילים לא מסונכרנות",
@@ -250,7 +412,13 @@
       "תיקייה מותאמת אישית",
       "תיקייה מותאמת אישית שנבחרה דרך Storage Access Framework",
       "%1$d קילוביט/שנייה",
-      "%1$d הרץ"
+      "%1$d הרץ",
+      "אפשר הפעלה של סרטוני מוזיקה רשמיים והצג את לחצן הווידאו",
+      "הפעל סרטוני מוזיקה באופן אוטומטי",
+      "התחל הפעלת וידאו באופן אוטומטי עבור רצועות וידאו",
+      "אישור צימוד",
+      "קוד: %1$s",
+      "הקודים תואמים"
     ],
     "values-ja": [
       "同期なしの歌詞",
@@ -259,7 +427,13 @@
       "カスタムフォルダ",
       "Storage Access Framework で選択したカスタムフォルダ",
       "%1$d kbps",
-      "%1$d Hz"
+      "%1$d Hz",
+      "公式ミュージックビデオの再生を許可し、動画ボタンを表示します",
+      "ミュージックビデオを自動再生",
+      "動画トラックの動画再生を自動的に開始します",
+      "ペア設定を確認",
+      "コード: %1$s",
+      "コードが一致しています"
     ],
     "values-ko": [
       "동기화되지 않은 가사",
@@ -268,7 +442,13 @@
       "맞춤 폴더",
       "Storage Access Framework를 통해 선택한 맞춤 폴더",
       "%1$d kbps",
-      "%1$d Hz"
+      "%1$d Hz",
+      "공식 뮤직비디오 재생을 허용하고 동영상 버튼 표시",
+      "뮤직비디오 자동 재생",
+      "동영상 트랙의 동영상 재생을 자동으로 시작",
+      "페어링 확인",
+      "코드: %1$s",
+      "코드가 일치합니다"
     ],
     "values-lt": [
       "Nesinchronizuoti dainų žodžiai",
@@ -277,7 +457,13 @@
       "Pasirinktinis aplankas",
       "Pasirinktinis aplankas, pasirinktas per Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Leisti atkurti oficialius muzikinius vaizdo įrašus ir rodyti vaizdo įrašo mygtuką",
+      "Automatiškai leisti muzikinius vaizdo įrašus",
+      "Automatiškai pradėti vaizdo įrašų takelių atkūrimą",
+      "Patvirtinti susiejimą",
+      "Kodas: %1$s",
+      "Kodai sutampa"
     ],
     "values-lv": [
       "Nesinhronizēti dziesmu vārdi",
@@ -286,7 +472,13 @@
       "Pielāgota mape",
       "Pielāgota mape, kas atlasīta, izmantojot Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Atļaut oficiālo mūzikas videoklipu atskaņošanu un rādīt video pogu",
+      "Automātiski atskaņot mūzikas videoklipus",
+      "Automātiski sākt video atskaņošanu video ierakstiem",
+      "Apstiprināt savienošanu pārī",
+      "Kods: %1$s",
+      "Kodi sakrīt"
     ],
     "values-ml": [
       "സമന്വയിപ്പിക്കാത്ത വരികൾ",
@@ -295,7 +487,13 @@
       "ഇഷ്ടാനുസൃത ഫോൾഡർ",
       "Storage Access Framework വഴി തിരഞ്ഞെടുത്ത ഇഷ്ടാനുസൃത ഫോൾഡർ",
       "%1$d കിലോബിറ്റ്/സെക്കൻഡ്",
-      "%1$d ഹെർട്സ്"
+      "%1$d ഹെർട്സ്",
+      "ഔദ്യോഗിക മ്യൂസിക് വീഡിയോകൾ പ്ലേ ചെയ്യാൻ അനുവദിക്കുകയും വീഡിയോ ബട്ടൺ കാണിക്കുകയും ചെയ്യുക",
+      "മ്യൂസിക് വീഡിയോകൾ സ്വയമേവ പ്ലേ ചെയ്യുക",
+      "വീഡിയോ ട്രാക്കുകൾക്കായി വീഡിയോ പ്ലേബാക്ക് സ്വയമേവ ആരംഭിക്കുക",
+      "ജോടിയാക്കൽ സ്ഥിരീകരിക്കുക",
+      "കോഡ്: %1$s",
+      "കോഡുകൾ പൊരുത്തപ്പെടുന്നു"
     ],
     "values-ms": [
       "Lirik tidak disegerakkan",
@@ -304,7 +502,13 @@
       "Folder tersuai",
       "Folder tersuai yang dipilih melalui Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Benarkan video muzik rasmi dimainkan dan tunjukkan butang video",
+      "Mainkan video muzik secara automatik",
+      "Mulakan main balik video secara automatik untuk runut video",
+      "Sahkan pemasangan",
+      "Kod: %1$s",
+      "Kod sepadan"
     ],
     "values-ne": [
       "असिङ्क्रोनाइज गरिएका लिरिक्स",
@@ -313,7 +517,13 @@
       "कस्टम फोल्डर",
       "Storage Access Framework मार्फत चयन गरिएको कस्टम फोल्डर",
       "%1$d किलोबिट/सेकेन्ड",
-      "%1$d हर्ट्ज"
+      "%1$d हर्ट्ज",
+      "आधिकारिक सङ्गीत भिडियो प्ले गर्न अनुमति दिनुहोस् र भिडियो बटन देखाउनुहोस्",
+      "सङ्गीत भिडियोहरू स्वतः प्ले गर्नुहोस्",
+      "भिडियो ट्र्याकका लागि भिडियो स्वतः सुरु गर्नुहोस्",
+      "जोडा बनाउने कार्य पुष्टि गर्नुहोस्",
+      "कोड: %1$s",
+      "कोडहरू मेल खान्छन्"
     ],
     "values-nb-rNO": [
       "Usynkronisert sangtekst",
@@ -322,7 +532,13 @@
       "Egendefinert mappe",
       "Egendefinert mappe valgt via Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Tillat avspilling av offisielle musikkvideoer og vis videoknappen",
+      "Spill av musikkvideoer automatisk",
+      "Start videoavspilling automatisk for videospor",
+      "Bekreft sammenkobling",
+      "Kode: %1$s",
+      "Kodene samsvarer"
     ],
     "values-nl": [
       "Niet-gesynchroniseerde songtekst",
@@ -331,7 +547,13 @@
       "Aangepaste map",
       "Aangepaste map geselecteerd via Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Sta het afspelen van officiële muziekvideo\\'s toe en toon de videoknop",
+      "Speel muziekvideo\\'s automatisch af",
+      "Start het afspelen van video automatisch voor videotracks",
+      "Koppeling bevestigen",
+      "Code: %1$s",
+      "Codes komen overeen"
     ],
     "values-nn": [
       "Usynkronisert songtekst",
@@ -340,7 +562,13 @@
       "Tilpassa mappe",
       "Tilpassa mappe vald via Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Tillat avspeling av offisielle musikkvideoar og vis videoknappen",
+      "Spel musikkvideoar automatisk",
+      "Start videoavspeling automatisk for videospor",
+      "Stadfest paring",
+      "Kode: %1$s",
+      "Kodane samsvarar"
     ],
     "values-pa": [
       "ਸਮੇਂ ਨਾਲ ਨਾ ਮਿਲਾਏ ਗਏ ਬੋਲ",
@@ -349,7 +577,13 @@
       "ਕਸਟਮ ਫੋਲਡਰ",
       "Storage Access Framework ਰਾਹੀਂ ਚੁਣਿਆ ਕਸਟਮ ਫੋਲਡਰ",
       "%1$d ਕਿਲੋਬਿਟ/ਸਕਿੰਟ",
-      "%1$d ਹਰਟਜ਼"
+      "%1$d ਹਰਟਜ਼",
+      "ਅਧਿਕਾਰਤ ਸੰਗੀਤ ਵੀਡੀਓ ਚਲਾਉਣ ਦੀ ਆਗਿਆ ਦਿਓ ਅਤੇ ਵੀਡੀਓ ਬਟਨ ਦਿਖਾਓ",
+      "ਸੰਗੀਤ ਵੀਡੀਓ ਆਪਣੇ ਆਪ ਚਲਾਓ",
+      "ਵੀਡੀਓ ਟਰੈਕਾਂ ਲਈ ਵੀਡੀਓ ਆਪਣੇ ਆਪ ਸ਼ੁਰੂ ਕਰੋ",
+      "ਪੇਅਰਿੰਗ ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ",
+      "ਕੋਡ: %1$s",
+      "ਕੋਡ ਮੇਲ ਖਾਂਦੇ ਹਨ"
     ],
     "values-pl": [
       "Niezsynchronizowany tekst",
@@ -358,7 +592,13 @@
       "Niestandardowy folder",
       "Niestandardowy folder wybrany przez Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Zezwalaj na odtwarzanie oficjalnych teledysków i pokazuj przycisk wideo",
+      "Odtwarzaj teledyski automatycznie",
+      "Automatycznie rozpoczynaj odtwarzanie wideo dla utworów wideo",
+      "Potwierdź parowanie",
+      "Kod: %1$s",
+      "Kody są zgodne"
     ],
     "values-pt": [
       "Letra não sincronizada",
@@ -367,7 +607,13 @@
       "Pasta personalizada",
       "Pasta personalizada selecionada através do Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Permitir a reprodução de vídeos musicais oficiais e mostrar o botão de vídeo",
+      "Reproduzir vídeos musicais automaticamente",
+      "Iniciar automaticamente a reprodução de vídeo em faixas de vídeo",
+      "Confirmar emparelhamento",
+      "Código: %1$s",
+      "Os códigos coincidem"
     ],
     "values-pt-rBR": [
       "Letra não sincronizada",
@@ -376,7 +622,13 @@
       "Pasta personalizada",
       "Pasta personalizada selecionada pelo Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Permitir a reprodução de videoclipes oficiais e mostrar o botão de vídeo",
+      "Reproduzir videoclipes automaticamente",
+      "Iniciar automaticamente a reprodução de vídeo em faixas de vídeo",
+      "Confirmar pareamento",
+      "Código: %1$s",
+      "Os códigos coincidem"
     ],
     "values-ro": [
       "Versuri nesincronizate",
@@ -385,7 +637,13 @@
       "Dosar personalizat",
       "Dosar personalizat selectat prin Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Permite redarea videoclipurilor muzicale oficiale și afișează butonul video",
+      "Redă automat videoclipurile muzicale",
+      "Pornește automat redarea video pentru piesele video",
+      "Confirmați asocierea",
+      "Cod: %1$s",
+      "Codurile coincid"
     ],
     "values-ru": [
       "Несинхронизированный текст",
@@ -394,7 +652,13 @@
       "Пользовательская папка",
       "Пользовательская папка, выбранная через Storage Access Framework",
       "%1$d кбит/с",
-      "%1$d Гц"
+      "%1$d Гц",
+      "Разрешить воспроизведение официальных музыкальных видео и показывать кнопку видео",
+      "Автоматически воспроизводить музыкальные видео",
+      "Автоматически запускать видео для видеотреков",
+      "Подтвердить сопряжение",
+      "Код: %1$s",
+      "Коды совпадают"
     ],
     "values-si": [
       "සමමුහුර්ත නොකළ ගී පද",
@@ -403,7 +667,13 @@
       "අභිරුචි ෆෝල්ඩරය",
       "Storage Access Framework හරහා තෝරාගත් අභිරුචි ෆෝල්ඩරය",
       "%1$d කිලෝබිට්/තත්පර",
-      "%1$d හර්ට්ස්"
+      "%1$d හර්ට්ස්",
+      "නිල සංගීත වීඩියෝ වාදනයට ඉඩ දී වීඩියෝ බොත්තම පෙන්වන්න",
+      "සංගීත වීඩියෝ ස්වයංක්‍රීයව වාදනය කරන්න",
+      "වීඩියෝ ධාවන පථ සඳහා වීඩියෝව ස්වයංක්‍රීයව ආරම්භ කරන්න",
+      "යුගල කිරීම තහවුරු කරන්න",
+      "කේතය: %1$s",
+      "කේත ගැළපේ"
     ],
     "values-sk": [
       "Nesynchronizovaný text",
@@ -412,7 +682,13 @@
       "Vlastný priečinok",
       "Vlastný priečinok vybraný cez Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Povoliť prehrávanie oficiálnych hudobných videí a zobraziť tlačidlo videa",
+      "Prehrávať hudobné videá automaticky",
+      "Automaticky spustiť prehrávanie videa pri video skladbách",
+      "Potvrdiť párovanie",
+      "Kód: %1$s",
+      "Kódy sa zhodujú"
     ],
     "values-sl": [
       "Nesinhronizirano besedilo",
@@ -421,7 +697,13 @@
       "Mapa po meri",
       "Mapa po meri, izbrana prek Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Dovoli predvajanje uradnih glasbenih videov in prikaži gumb za video",
+      "Samodejno predvajaj glasbene videe",
+      "Samodejno začni predvajanje videa pri video posnetkih",
+      "Potrdite seznanjanje",
+      "Koda: %1$s",
+      "Kodi se ujemata"
     ],
     "values-sr": [
       "Несинхронизовани стихови",
@@ -430,7 +712,13 @@
       "Прилагођена фасцикла",
       "Прилагођена фасцикла изабрана преко Storage Access Framework-а",
       "%1$d кбит/с",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Дозволи репродукцију званичних музичких спотова и прикажи дугме за видео",
+      "Аутоматски репродукуј музичке спотове",
+      "Аутоматски покрени видео за видео записе",
+      "Потврдите упаривање",
+      "Код: %1$s",
+      "Кодови се подударају"
     ],
     "values-sv": [
       "Osynkroniserad låttext",
@@ -439,7 +727,13 @@
       "Anpassad mapp",
       "Anpassad mapp vald via Storage Access Framework",
       "%1$d kbit/s",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Tillåt uppspelning av officiella musikvideor och visa videoknappen",
+      "Spela upp musikvideor automatiskt",
+      "Starta videouppspelning automatiskt för videospår",
+      "Bekräfta parkoppling",
+      "Kod: %1$s",
+      "Koderna matchar"
     ],
     "values-ta": [
       "ஒத்திசைக்கப்படாத பாடல்வரிகள்",
@@ -448,7 +742,13 @@
       "தனிப்பயன் கோப்புறை",
       "Storage Access Framework மூலம் தேர்ந்தெடுக்கப்பட்ட தனிப்பயன் கோப்புறை",
       "%1$d கிலோபிட்/விநாடி",
-      "%1$d ஹெர்ட்ஸ்"
+      "%1$d ஹெர்ட்ஸ்",
+      "அதிகாரப்பூர்வ இசை வீடியோக்களை இயக்க அனுமதித்து, வீடியோ பொத்தானைக் காட்டு",
+      "இசை வீடியோக்களைத் தானாக இயக்கு",
+      "வீடியோ தடங்களுக்கு வீடியோவைத் தானாகத் தொடங்கு",
+      "இணைத்தலை உறுதிப்படுத்தவும்",
+      "குறியீடு: %1$s",
+      "குறியீடுகள் பொருந்துகின்றன"
     ],
     "values-te": [
       "సమకాలీకరించని పాట సాహిత్యం",
@@ -457,7 +757,13 @@
       "అనుకూల ఫోల్డర్",
       "Storage Access Framework ద్వారా ఎంచుకున్న అనుకూల ఫోల్డర్",
       "%1$d కిలోబిట్/సెకను",
-      "%1$d హెర్ట్జ్"
+      "%1$d హెర్ట్జ్",
+      "అధికారిక మ్యూజిక్ వీడియోలను ప్లే చేయడానికి అనుమతించి, వీడియో బటన్‌ను చూపండి",
+      "మ్యూజిక్ వీడియోలను స్వయంచాలకంగా ప్లే చేయండి",
+      "వీడియో ట్రాక్‌ల కోసం వీడియోను స్వయంచాలకంగా ప్రారంభించండి",
+      "జత చేయడాన్ని నిర్ధారించండి",
+      "కోడ్: %1$s",
+      "కోడ్‌లు సరిపోలాయి"
     ],
     "values-th": [
       "เนื้อเพลงไม่มีการจับเวลา",
@@ -466,7 +772,13 @@
       "โฟลเดอร์ที่กำหนดเอง",
       "โฟลเดอร์ที่กำหนดเองซึ่งเลือกผ่าน Storage Access Framework",
       "%1$d กิโลบิต/วินาที",
-      "%1$d เฮิรตซ์"
+      "%1$d เฮิรตซ์",
+      "อนุญาตให้เล่นมิวสิกวิดีโออย่างเป็นทางการและแสดงปุ่มวิดีโอ",
+      "เล่นมิวสิกวิดีโอโดยอัตโนมัติ",
+      "เริ่มเล่นวิดีโอโดยอัตโนมัติสำหรับแทร็กวิดีโอ",
+      "ยืนยันการจับคู่",
+      "รหัส: %1$s",
+      "รหัสตรงกัน"
     ],
     "values-tr": [
       "Eşzamanlanmamış şarkı sözleri",
@@ -475,7 +787,13 @@
       "Özel klasör",
       "Storage Access Framework ile seçilen özel klasör",
       "%1$d kbit/sn",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Resmî müzik videolarının oynatılmasına izin ver ve video düğmesini göster",
+      "Müzik videolarını otomatik oynat",
+      "Video parçaları için video oynatmayı otomatik başlat",
+      "Eşleştirmeyi onayla",
+      "Kod: %1$s",
+      "Kodlar eşleşiyor"
     ],
     "values-uk": [
       "Несинхронізований текст",
@@ -484,7 +802,13 @@
       "Власна папка",
       "Власна папка, вибрана через Storage Access Framework",
       "%1$d кбіт/с",
-      "%1$d Гц"
+      "%1$d Гц",
+      "Дозволити відтворення офіційних музичних відео та показувати кнопку відео",
+      "Автоматично відтворювати музичні відео",
+      "Автоматично запускати відео для відеотреків",
+      "Підтвердити сполучення",
+      "Код: %1$s",
+      "Коди збігаються"
     ],
     "values-ur": [
       "غیر ہم وقت گانے کے بول",
@@ -493,7 +817,13 @@
       "حسب ضرورت فولڈر",
       "Storage Access Framework کے ذریعے منتخب کردہ حسب ضرورت فولڈر",
       "%1$d کلو بٹ/سیکنڈ",
-      "%1$d ہرٹز"
+      "%1$d ہرٹز",
+      "آفیشل میوزک ویڈیوز چلانے کی اجازت دیں اور ویڈیو بٹن دکھائیں",
+      "میوزک ویڈیوز خودکار طور پر چلائیں",
+      "ویڈیو ٹریکس کے لیے ویڈیو خودکار طور پر شروع کریں",
+      "جوڑا بنانے کی تصدیق کریں",
+      "کوڈ: %1$s",
+      "کوڈ مماثل ہیں"
     ],
     "values-vi": [
       "Lời bài hát chưa đồng bộ",
@@ -502,7 +832,13 @@
       "Thư mục tùy chỉnh",
       "Thư mục tùy chỉnh được chọn qua Storage Access Framework",
       "%1$d kbit/giây",
-      "%1$d Hz"
+      "%1$d Hz",
+      "Cho phép phát video ca nhạc chính thức và hiển thị nút video",
+      "Tự động phát video ca nhạc",
+      "Tự động bắt đầu phát video cho các bản nhạc video",
+      "Xác nhận ghép nối",
+      "Mã: %1$s",
+      "Các mã trùng khớp"
     ],
     "values-zh-rCN": [
       "未同步歌词",
@@ -511,7 +847,13 @@
       "自定义文件夹",
       "通过 Storage Access Framework 选择的自定义文件夹",
       "%1$d 千比特/秒",
-      "%1$d 赫兹"
+      "%1$d 赫兹",
+      "允许播放官方音乐视频并显示视频按钮",
+      "自动播放音乐视频",
+      "自动为视频曲目开始播放视频",
+      "确认配对",
+      "验证码：%1$s",
+      "验证码一致"
     ],
     "values-zh-rTW": [
       "未同步歌詞",
@@ -520,7 +862,13 @@
       "自訂資料夾",
       "透過 Storage Access Framework 選取的自訂資料夾",
       "%1$d 千位元/秒",
-      "%1$d 赫茲"
+      "%1$d 赫茲",
+      "允許播放官方音樂影片並顯示影片按鈕",
+      "自動播放音樂影片",
+      "自動為影片曲目開始播放影片",
+      "確認配對",
+      "驗證碼：%1$s",
+      "驗證碼相符"
     ]
   }
 }

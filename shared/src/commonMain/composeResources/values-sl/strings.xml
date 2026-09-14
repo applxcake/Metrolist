@@ -256,6 +256,7 @@
     <string name="hidden_playlists_empty">Nobenih skritih elementov knjižnice</string>
     <string name="import_playlist">Uvozi seznam predvajanja</string>
     <string name="playlist_name">Ime seznama predvajanja</string>
+    <string name="enable_music_videos_desc">Dovoli predvajanje uradnih glasbenih videov in prikaži gumb za video</string>
     <string name="lyrics_timing_unsynced">Nesinhronizirano besedilo</string>
     <string name="lyrics_timing_line_synced">Besedilo sinhronizirano po vrsticah</string>
     <string name="lyrics_timing_word_synced">Besedilo sinhronizirano po besedah</string>
@@ -266,4 +267,9 @@
     <string name="radio">Radio</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Samodejno predvajaj glasbene videe</string>
+    <string name="auto_play_music_videos_desc">Samodejno začni predvajanje videa pri video posnetkih</string>
+    <string name="device_connect_confirm_pairing">Potrdite seznanjanje</string>
+    <string name="device_connect_pairing_code">Koda: %1$s</string>
+    <string name="device_connect_confirm">Kodi se ujemata</string>
 </resources>

@@ -166,6 +166,7 @@
     <string name="import_playlist">Lejátszási lista importálása</string>
     <string name="playlist_name">Lejátszási lista neve</string>
     <string name="scrobble_login_failed">Sikertelen bejelentkezés</string>
+    <string name="enable_music_videos_desc">Hivatalos zenei videók lejátszásának engedélyezése és a videógomb megjelenítése</string>
     <string name="equalizer">Hangszínszabályzó</string>
     <string name="lyrics_timing_unsynced">Nem szinkronizált dalszöveg</string>
     <string name="lyrics_timing_line_synced">Soronként szinkronizált dalszöveg</string>
@@ -182,4 +183,9 @@
     <string name="imported_playlist">Importált lejátszási lista</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Zenei videók automatikus lejátszása</string>
+    <string name="auto_play_music_videos_desc">Videós zeneszámok videolejátszásának automatikus indítása</string>
+    <string name="device_connect_confirm_pairing">Párosítás megerősítése</string>
+    <string name="device_connect_pairing_code">Kód: %1$s</string>
+    <string name="device_connect_confirm">A kódok egyeznek</string>
 </resources>

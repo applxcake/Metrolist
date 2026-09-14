@@ -6,6 +6,8 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class PlaybackQueuePolicyTest {
     private fun createSong(id: String) =
@@ -126,6 +128,15 @@ class PlaybackQueuePolicyTest {
             )
 
         assertEquals(PlaybackQueueAction.AUTOPLAY, decision.action)
+    }
+
+    @Test
+    fun castMediaTransitionsIncludeQueueRestart() {
+        assertTrue(PlaybackQueueAction.REPLAY_CURRENT.replacesCastMedia())
+        assertTrue(PlaybackQueueAction.PLAY_NEXT.replacesCastMedia())
+        assertTrue(PlaybackQueueAction.RESTART_QUEUE.replacesCastMedia())
+        assertFalse(PlaybackQueueAction.AUTOPLAY.replacesCastMedia())
+        assertFalse(PlaybackQueueAction.STOP.replacesCastMedia())
     }
 
     @Test

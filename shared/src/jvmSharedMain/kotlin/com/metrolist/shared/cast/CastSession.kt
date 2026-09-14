@@ -30,6 +30,7 @@ internal data class CastSessionState(
     val durationMs: Long = 0L,
     val volume: Float = 1f,
     val hasEnded: Boolean = false,
+    val mediaGeneration: Long = 0L,
 )
 
 internal fun InputStream.readUpTo(count: Int): ByteArray {
@@ -53,6 +54,7 @@ internal interface CastSession : Closeable {
         positionMs: Long,
         autoplay: Boolean,
         volume: Float,
+        mediaGeneration: Long,
     )
 
     suspend fun play()

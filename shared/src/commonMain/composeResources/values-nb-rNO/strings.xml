@@ -165,6 +165,7 @@
     <string name="import_playlist">Importer spilleliste</string>
     <string name="playlist_name">Spillelistenavn</string>
     <string name="scrobble_login_failed">Innlogging mislyktes</string>
+    <string name="enable_music_videos_desc">Tillat avspilling av offisielle musikkvideoer og vis videoknappen</string>
     <string name="equalizer">Tonekontroll</string>
     <string name="lyrics_timing_unsynced">Usynkronisert sangtekst</string>
     <string name="lyrics_timing_line_synced">Linjesynkronisert sangtekst</string>
@@ -181,4 +182,9 @@
     <string name="imported_playlist">Spilleliste importert</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Spill av musikkvideoer automatisk</string>
+    <string name="auto_play_music_videos_desc">Start videoavspilling automatisk for videospor</string>
+    <string name="device_connect_confirm_pairing">Bekreft sammenkobling</string>
+    <string name="device_connect_pairing_code">Kode: %1$s</string>
+    <string name="device_connect_confirm">Kodene samsvarer</string>
 </resources>

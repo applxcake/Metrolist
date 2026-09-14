@@ -20,6 +20,7 @@ on:
       - 'metroproto/**'
       - 'listenTogetherProto/**'
       - 'scripts/gen_icons.py'
+      - 'scripts/build_windows_media_controls.ps1'
   pull_request:
     branches: [ main ]
     paths:
@@ -39,12 +40,28 @@ on:
       - 'metroproto/**'
       - 'listenTogetherProto/**'
       - 'scripts/gen_icons.py'
+      - 'scripts/build_windows_media_controls.ps1'
 
 concurrency:
   group: desktop-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  windows-native:
+    name: Windows native bridge
+    runs-on: blacksmith-4vcpu-windows-2025
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Compile and verify media controls exports
+        shell: pwsh
+        run: ./scripts/build_windows_media_controls.ps1
+
   build:
     name: Desktop
     uses: ./.github/workflows/reusable-desktop-verify.yml

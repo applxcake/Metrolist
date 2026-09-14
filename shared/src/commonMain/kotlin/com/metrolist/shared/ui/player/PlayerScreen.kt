@@ -218,20 +218,19 @@ private fun Modifier.artworkSwipe(
 
 internal fun shouldShowVideoButton(
     isListenTogetherGuest: Boolean = false,
-    musicVideosEnabled: Boolean = Settings.shared.enableMusicVideos,
     hideVideoSongs: Boolean = Settings.shared.hideVideoSongs,
-    isVideoAvailable: Boolean = false,
+    musicVideosEnabled: Boolean = Settings.shared.enableMusicVideos,
+    isVideoModeActive: Boolean = false,
     songId: String? = null,
     musicVideoType: String? = null,
 ): Boolean {
     if (isListenTogetherGuest) return false
+    if (!musicVideosEnabled && !isVideoModeActive) return false
     if (hideVideoSongs) return false
     if (songId == null) return false
     if (parseMusicVideoType(musicVideoType) == MusicVideoType.PODCAST_EPISODE) return false
     if (songId.startsWith("local_")) return false
-    val alreadyVideo = isVideoType(musicVideoType)
-    if (alreadyVideo) return true
-    return isVideoAvailable || musicVideosEnabled
+    return true
 }
 
 @OptIn(
@@ -740,7 +739,7 @@ fun PlayerScreen(
                                                 val isVideoActive = state.isVideoModeActive
                                                 val showVideoButton =
                                                     shouldShowVideoButton(
-                                                        isVideoAvailable = state.isVideoAvailable,
+                                                        isVideoModeActive = isVideoActive,
                                                         songId = song.id,
                                                         musicVideoType = song.musicVideoType,
                                                     )
@@ -2236,7 +2235,7 @@ private fun LandscapePlayerContent(
                                 val isVideoActive = state.isVideoModeActive
                                 val showVideoButton =
                                     shouldShowVideoButton(
-                                        isVideoAvailable = state.isVideoAvailable,
+                                        isVideoModeActive = isVideoActive,
                                         songId = song.id,
                                         musicVideoType = song.musicVideoType,
                                     )

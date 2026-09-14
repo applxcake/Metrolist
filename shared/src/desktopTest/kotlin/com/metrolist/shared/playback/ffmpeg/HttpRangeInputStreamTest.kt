@@ -340,35 +340,63 @@ class HttpRangeInputStreamTest {
     }
 
     @Test
-    fun expiredStreamsNotifyRecoveryWithoutRetryingTheSameUrl() {
+    fun expiredStreamsNotifyRecoveryAndARefreshedUrlResumesAtTheRequestedPosition() {
         for (status in listOf(401, 403, 404, 410, 416)) {
-            var requests = 0
+            val requestedHosts = mutableListOf<String>()
             val expired = mutableListOf<Int?>()
             val client =
                 OkHttpClient
                     .Builder()
                     .addInterceptor { chain ->
-                        requests++
-                        Response
-                            .Builder()
-                            .request(chain.request())
-                            .protocol(Protocol.HTTP_1_1)
-                            .code(status)
-                            .message("Rejected")
-                            .body(ByteArray(0).toResponseBody())
-                            .build()
+                        val request = chain.request()
+                        requestedHosts += request.url.host
+                        if (request.url.host == "expired.example.test") {
+                            Response
+                                .Builder()
+                                .request(request)
+                                .protocol(Protocol.HTTP_1_1)
+                                .code(status)
+                                .message("Rejected")
+                                .body(ByteArray(0).toResponseBody())
+                                .build()
+                        } else {
+                            val (start, end) =
+                                checkNotNull(request.header("Range"))
+                                    .removePrefix("bytes=")
+                                    .split('-')
+                                    .map(String::toLong)
+                            Response
+                                .Builder()
+                                .request(request)
+                                .protocol(Protocol.HTTP_1_1)
+                                .code(206)
+                                .message("Partial Content")
+                                .header("Content-Range", "bytes $start-$end/32")
+                                .body(ByteArray((end - start + 1).toInt()) { (start + it).toByte() }.toResponseBody())
+                                .build()
+                        }
                     }.build()
             HttpRangeInputStream(
                 httpClient = client,
-                url = "https://media.example.test/videoplayback",
+                url = "https://expired.example.test/videoplayback",
                 requestHeaders = emptyMap(),
                 mediaSize = 32,
                 onStreamExpired = { expired += it },
             ).use { input ->
+                input.seekToMediaPosition(7L)
                 assertEquals(status, assertFailsWith<HttpMediaStatusException> { input.read() }.playbackHttpStatusCode)
-                assertEquals(listOf<Int?>(status), expired)
-                assertEquals(1, requests)
             }
+            HttpRangeInputStream(
+                httpClient = client,
+                url = "https://fresh.example.test/videoplayback",
+                requestHeaders = emptyMap(),
+                mediaSize = 32,
+            ).use { refreshed ->
+                refreshed.seekToMediaPosition(7L)
+                assertEquals(7, refreshed.read())
+            }
+            assertEquals(listOf<Int?>(status), expired)
+            assertEquals(listOf("expired.example.test", "fresh.example.test"), requestedHosts)
         }
     }
 

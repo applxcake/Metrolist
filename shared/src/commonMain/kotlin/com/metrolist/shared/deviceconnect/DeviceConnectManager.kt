@@ -1,4 +1,4 @@
-/**
+/*
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  *
@@ -62,6 +62,7 @@ class DeviceConnectManager {
         CONNECTING,
         HANDSHAKING,
         CONNECTED,
+        APPROVAL_REQUIRED,
         ACCOUNT_MISMATCH,
         DISCONNECTED,
         ERROR,
@@ -75,7 +76,14 @@ class DeviceConnectManager {
         val state: PeerState,
         val model: String = "",
         val isActive: Boolean = false,
-    )
+        val pairingCode: String = "",
+        val connectionId: String? = null,
+    ) {
+        internal fun matchesPendingApproval(current: PeerDevice): Boolean =
+            connectionId != null && connectionId == current.connectionId &&
+                state == PeerState.APPROVAL_REQUIRED && current.state == PeerState.APPROVAL_REQUIRED &&
+                pairingCode == current.pairingCode
+    }
 
     data class State(
         val enabled: Boolean = false,
@@ -105,13 +113,13 @@ class DeviceConnectManager {
     // and from scope coroutines for reads (benign races on Native).
     private val connections = mutableMapOf<String, PeerSession>()
 
-    @Volatile
     private var connectionCounter = 0
     private val connectionSlots = Semaphore(MAX_CONNECTIONS)
+    private val lifecycleMutex = Mutex()
     private val stateMutex = Mutex()
 
-    private var secret: String? = null
-    private var fingerprint: String = ""
+    private var account: DeviceConnectAccount? = null
+    private var accountHints: Map<String, String> = emptyMap()
 
     // Written from the UI thread (updateDeviceName) and read from scope coroutines
     // (Dispatchers.Default), so visibility must be guaranteed.
@@ -119,30 +127,31 @@ class DeviceConnectManager {
     private var localInfo: DeviceInfoPayload? = null
 
     suspend fun enable(context: Any?) {
-        this.context = context
-        val secret = AccountIdentity.accountSecret()
-        this.secret = secret
-        this.fingerprint = AccountIdentity.accountFingerprint(secret)
-        val anonymous = AccountIdentity.isAnonymous(secret)
-        if (anonymous) {
-            logInfo("Open mode: not signed in — any nearby device can pair on this LAN.")
-        } else {
-            logInfo("Account mode: only devices on the same YouTube Music account can pair.")
-        }
-        val local = buildLocalDeviceInfo(isActive = true)
-        this.localInfo = local
-        // Always bind a fresh port (0 = OS picks) to avoid colliding with a lingering
-        // socket from a previous session that may still be in TIME_WAIT.
-        val actualPort = startServer(0)
-        if (actualPort <= 0) {
-            logError("Failed to start local server.")
-            return
-        }
+        lifecycleMutex.withLock {
+            disposeLocked()
+            this.context = context
+            val account = AccountIdentity.account()
+            this.account = account
+            this.accountHints = AccountIdentity.accountHints(account)
+            val anonymous = account.anonymous
+            if (anonymous) {
+                logInfo("Open mode: not signed in — any nearby device can pair on this LAN.")
+            } else {
+                logInfo("Account mode: only devices on the same YouTube Music account can pair.")
+            }
+            val local = buildLocalDeviceInfo(isActive = true)
+            this.localInfo = local
+            // Always bind a fresh port (0 = OS picks) to avoid colliding with a lingering
+            // socket from a previous session that may still be in TIME_WAIT.
+            val actualPort = startServer(0)
+            if (actualPort <= 0) {
+                logError("Failed to start local server.")
+                return@withLock
+            }
 
-        startDiscovery(local.deviceName, actualPort)
-        startHeartbeat()
+            startDiscovery(local.deviceName, actualPort)
+            startHeartbeat()
 
-        scope.launch {
             stateMutex.withLock {
                 _state.value =
                     _state.value.copy(
@@ -155,8 +164,8 @@ class DeviceConnectManager {
                         localAddress = getLocalIpV4Address().orEmpty(),
                     )
             }
+            logInfo("DeviceConnect enabled on port $actualPort (id=${local.deviceId}).")
         }
-        logInfo("DeviceConnect enabled on port $actualPort (id=${local.deviceId}).")
     }
 
     fun disable() {
@@ -165,9 +174,14 @@ class DeviceConnectManager {
     }
 
     /** Synchronous teardown; safe to call from [release] via runBlocking. */
-    private suspend fun dispose() {
-        connections.values.forEach { it.close() }
-        connections.clear()
+    private suspend fun dispose() = lifecycleMutex.withLock { disposeLocked() }
+
+    private suspend fun disposeLocked() {
+        val sessions =
+            stateMutex.withLock {
+                connections.values.toList().also { connections.clear() }
+            }
+        sessions.forEach { it.close() }
         server?.stop()
         server = null
         discovery?.unregisterService()
@@ -190,9 +204,12 @@ class DeviceConnectManager {
 
     /** Connect to a discovered peer by device id. */
     fun connectToDiscovered(deviceId: String) {
-        val peer = peerById[deviceId] ?: return
-        if (peer.state == PeerState.CONNECTED || peer.state == PeerState.CONNECTING) return
-        scope.launch { connectTo(peer.host, peer.port, deviceId, peer.name) }
+        scope.launch {
+            val peer = stateMutex.withLock { peerById[deviceId] } ?: return@launch
+            if (peer.state != PeerState.CONNECTED && peer.state != PeerState.CONNECTING) {
+                connectTo(peer.host, peer.port, deviceId, peer.name)
+            }
+        }
     }
 
     /** Loopback self-test: connect to our own local server over localhost. */
@@ -207,18 +224,32 @@ class DeviceConnectManager {
         }
     }
 
+    fun approve(peer: PeerDevice) {
+        val connectionId = peer.connectionId ?: return
+        scope.launch {
+            val session =
+                stateMutex.withLock {
+                    connections[connectionId]?.takeIf { peer.matchesPendingApproval(it.device) }
+                }
+            session?.approve()
+        }
+    }
+
     fun disconnect(deviceId: String) {
         scope.launch {
             // A peer may be keyed by its mDNS service id (discovered) or its handshake
             // device id (connected); match either, and fall back to host:port.
-            val peer = peerById[deviceId]
-            val targetHost = peer?.host
-            val targetPort = peer?.port
-            connections.values
-                .filter {
-                    it.device.id == deviceId ||
-                        (targetHost != null && targetPort != 0 && it.device.host == targetHost && it.device.port == targetPort)
-                }.forEach { it.close() }
+            val sessions =
+                stateMutex.withLock {
+                    val peer = peerById[deviceId]
+                    val targetHost = peer?.host
+                    val targetPort = peer?.port
+                    connections.values.filter {
+                        it.device.id == deviceId ||
+                            (targetHost != null && targetPort != 0 && it.device.host == targetHost && it.device.port == targetPort)
+                    }
+                }
+            sessions.forEach { it.close() }
         }
     }
 
@@ -292,16 +323,13 @@ class DeviceConnectManager {
     private suspend fun onDeviceDiscovered(device: DiscoveredDevice) {
         stateMutex.withLock {
             val existing = peerById[device.deviceId]
-            val state = existing?.state ?: PeerState.DISCOVERED
             peerById[device.deviceId] =
-                PeerDevice(
-                    id = device.deviceId,
-                    name = device.deviceName.ifBlank { device.serviceName },
-                    host = device.host,
-                    port = device.port,
-                    state = if (state == PeerState.CONNECTED) PeerState.CONNECTED else PeerState.DISCOVERED,
-                    model = "",
-                )
+                (existing ?: PeerDevice(device.deviceId, device.deviceName, device.host, device.port, PeerState.DISCOVERED))
+                    .copy(
+                        name = device.deviceName.ifBlank { device.serviceName },
+                        host = device.host,
+                        port = device.port,
+                    )
             rebuildPeers()
         }
         logInfo("Discovered ${device.deviceName} @ ${device.host}:${device.port}")
@@ -325,7 +353,7 @@ class DeviceConnectManager {
     }
 
     private suspend fun handleIncomingChannel(channel: DeviceChannel) {
-        val connId = "in-${++connectionCounter}"
+        val connId = nextConnectionId("in")
         val remote = channel.remoteHost
         if (!connectionSlots.tryAcquire()) {
             logWarn("[$connId] rejecting incoming WebSocket from ${remote ?: "unknown"}: limit ($MAX_CONNECTIONS) reached.")
@@ -348,7 +376,7 @@ class DeviceConnectManager {
                     channel.close()
                     return
                 }
-        connections[connId] = session
+        stateMutex.withLock { connections[connId] = session }
         session.start()
         // Keep this coroutine (and the Ktor webSocket block that invoked us) alive until
         // the link is torn down. If we returned here, Ktor would close the session.
@@ -362,7 +390,7 @@ class DeviceConnectManager {
         deviceName: String,
     ) {
         val client = httpClient ?: createDeviceConnectHttpClient().also { httpClient = it }
-        val connId = "out-${++connectionCounter}"
+        val connId = nextConnectionId("out")
         if (!connectionSlots.tryAcquire()) {
             logWarn("[$connId] rejecting outgoing connection: limit ($MAX_CONNECTIONS) reached.")
             return
@@ -374,7 +402,7 @@ class DeviceConnectManager {
             val sessionWs: ClientWebSocketSession = client.webSocketSession { url(deviceConnectWebSocketUrl(host, port)) }
             val channel = ClientDeviceChannel(sessionWs, host)
             val peer =
-                peerById[deviceId] ?: PeerDevice(
+                stateMutex.withLock { peerById[deviceId] } ?: PeerDevice(
                     id = deviceId,
                     name = deviceName,
                     host = host,
@@ -388,7 +416,7 @@ class DeviceConnectManager {
                     channel = channel,
                     isIncoming = false,
                 )
-            connections[connId] = link
+            stateMutex.withLock { connections[connId] = link }
             link.start()
             ownsSlot = false
             logInfo("Outgoing connection to $deviceName ($host:$port) opened.")
@@ -411,7 +439,7 @@ class DeviceConnectManager {
                     kotlin.time.Clock.System
                         .now()
                         .toEpochMilliseconds()
-                connections.values.forEach { it.ping(now) }
+                stateMutex.withLock { connections.values.toList() }.forEach { it.ping(now) }
             }
         }
     }
@@ -429,14 +457,21 @@ class DeviceConnectManager {
         private val keypair = DeviceCrypto.generateEcKeyPair()
         private var peerPub: ByteArray? = null
         private var sessionKey: ByteArray? = null
+        private var outgoingKey: ByteArray? = null
+        private var incomingKey: ByteArray? = null
 
-        @Volatile var device: PeerDevice = initial
+        @Volatile var device: PeerDevice = initial.copy(connectionId = connectionId)
             private set
         private var collectJob: Job? = null
         private var handshakeTimeoutJob: Job? = null
+        private var pendingProof: AuthProofPayload? = null
+        private var localApproved = false
+        private var peerApproved = false
+        private var handshakeCompleted = false
         private val done = CompletableDeferred<Unit>()
 
         // Replay protection: per-direction monotonic counters.
+        private val authMutex = Mutex()
         private val sendMutex = Mutex()
         private var outSeq = 0L
         private var lastInSeq = -1L
@@ -489,34 +524,43 @@ class DeviceConnectManager {
                     logWarn("$logTag received malformed frame (ignored).")
                     return
                 }
-            // Encrypted frames must arrive with a strictly increasing sequence number.
-            if (wire.encrypted) {
-                if (wire.seq <= lastInSeq) {
-                    logWarn("$logTag dropped replayed/old frame (seq=${wire.seq}, last=$lastInSeq).")
+            logDebug("$logTag ← ${wire.type}${if (wire.encrypted) " (enc)" else ""}")
+            if (wire.type == DcMessageTypes.HELLO) {
+                if (!wire.encrypted) onHello(wire)
+                return
+            }
+            if (!wire.encrypted || wire.type !in DcMessageTypes.ENCRYPTED_TYPES) {
+                logWarn("$logTag rejected a message without the required encryption.")
+                return
+            }
+            if (wire.seq <= lastInSeq) {
+                logWarn("$logTag dropped replayed/old frame (seq=${wire.seq}, last=$lastInSeq).")
+                return
+            }
+            val key = incomingKey ?: return
+            val json =
+                try {
+                    decryptAuthenticatedPayload(key, wire)
+                } catch (_: Exception) {
+                    logWarn("$logTag rejected an unauthenticated encrypted frame.")
                     return
                 }
-                lastInSeq = wire.seq
-            }
-            logDebug("$logTag ← ${wire.type}${if (wire.encrypted) " (enc)" else ""}")
+            lastInSeq = wire.seq
             when (wire.type) {
-                DcMessageTypes.HELLO -> {
-                    onHello(wire)
-                }
-
                 DcMessageTypes.AUTH_PROOF -> {
-                    onAuthProof(wire)
+                    onAuthProof(json)
                 }
 
                 DcMessageTypes.AUTH_RESULT -> {
-                    onAuthResult(wire)
+                    onAuthResult(json)
                 }
 
                 DcMessageTypes.DEVICE_INFO -> {
-                    onDeviceInfo(wire)
+                    onDeviceInfo(json)
                 }
 
                 DcMessageTypes.PING -> {
-                    onPing(wire)
+                    onPing(json)
                 }
 
                 DcMessageTypes.BYE -> {
@@ -531,15 +575,19 @@ class DeviceConnectManager {
         private suspend fun onHello(wire: DcWire) {
             // Ignore a re-key attempt once the session is established; a mid-session HELLO
             // would silently reset the session key and break an active link.
-            if (device.state == PeerState.CONNECTED) {
-                logWarn("$logTag HELLO received after connect — ignoring (possible re-key/replay).")
+            if (sessionKey != null) {
+                logWarn("$logTag duplicate HELLO ignored (possible re-key/replay).")
                 return
             }
             val pub = wire.payload.fromBase64()
             if (pub.isEmpty()) return
             peerPub = pub
             val shared = DeviceCrypto.deriveSharedSecret(keypair.privateKeyPkcs8, pub)
-            sessionKey = DeviceCrypto.hkdfSha256(shared, null, HKDF_INFO.encodeToByteArray())
+            val sessionKey = DeviceCrypto.hkdfSha256(shared, null, HKDF_INFO.encodeToByteArray())
+            val directionalKeys = deriveDirectionalSessionKeys(sessionKey, keypair.publicKeyUncompressed, pub)
+            this.sessionKey = sessionKey
+            outgoingKey = directionalKeys.outgoing
+            incomingKey = directionalKeys.incoming
             logInfo("$logTag HELLO received; ECDH session key derived.")
             sendAuthProof()
         }
@@ -547,91 +595,117 @@ class DeviceConnectManager {
         private suspend fun sendAuthProof() {
             val key = sessionKey ?: return
             val info = localInfo ?: return
+            val proofSecret = account?.proofSecret ?: return
             val payload =
                 AuthProofPayload(
-                    fingerprint = fingerprint,
-                    challenge = AccountIdentity.accountProof(key, secret.orEmpty()),
+                    accountHints = accountHints,
+                    challenge = AccountIdentity.accountProof(key, proofSecret, keypair.publicKeyUncompressed),
                     deviceId = info.deviceId,
                     deviceName = info.deviceName,
                 )
             sendEncrypted(DcMessageTypes.AUTH_PROOF, payload)
         }
 
-        private suspend fun onAuthProof(wire: DcWire) {
-            val key = sessionKey
-            if (key == null) {
-                logWarn("$logTag auth proof before hello — ignoring.")
-                return
-            }
-            val json =
-                try {
-                    DeviceCrypto.aesGcmDecrypt(key, wire.payload.fromBase64()).decodeToString()
-                } catch (_: Exception) {
-                    logError("$logTag failed to decrypt auth proof.")
-                    rejectAndClose("decrypt failed")
-                    return
-                }
+        private suspend fun onAuthProof(json: String) {
+            val key = sessionKey ?: return
             val payload = decodePayload(DcMessageTypes.AUTH_PROOF, json) as? AuthProofPayload ?: return
-            val sameAccount =
-                payload.fingerprint == fingerprint &&
-                    AccountIdentity.verifyAccountProof(key, secret.orEmpty(), payload.challenge)
-            if (!sameAccount) {
-                logWarn(
-                    "$logTag account mismatch — devices must be signed into the SAME YouTube Music account (or both signed out).",
+            if (authMutex.withLock { pendingProof != null || handshakeCompleted }) return
+            when (
+                AccountIdentity.authDecision(
+                    sessionKey = key,
+                    account = account ?: return,
+                    peerHints = payload.accountHints,
+                    peerProof = payload.challenge,
+                    peerPublicKey = peerPub ?: return,
                 )
-                sendEncrypted(DcMessageTypes.AUTH_RESULT, AuthResultPayload(false, "account mismatch"))
-                notifyPeerState(payload.deviceId, payload.deviceName, PeerState.ACCOUNT_MISMATCH)
-                close()
-                return
+            ) {
+                AccountAuthDecision.REJECT -> {
+                    logWarn("$logTag account mismatch.")
+                    sendEncrypted(DcMessageTypes.AUTH_RESULT, AuthResultPayload(false, "account mismatch"))
+                    notifyPeerState(payload.deviceId, payload.deviceName, PeerState.ACCOUNT_MISMATCH)
+                    close()
+                }
+
+                AccountAuthDecision.TRUSTED -> {
+                    authMutex.withLock {
+                        pendingProof = payload
+                        localApproved = true
+                    }
+                    sendEncrypted(DcMessageTypes.AUTH_RESULT, AuthResultPayload(true))
+                    completeHandshakeIfMutual()
+                }
+
+                AccountAuthDecision.CONFIRM -> {
+                    authMutex.withLock { pendingProof = payload }
+                    handshakeTimeoutJob?.cancel()
+                    handshakeTimeoutJob =
+                        scope.launch {
+                            delay(APPROVAL_TIMEOUT.milliseconds)
+                            if (device.state == PeerState.APPROVAL_REQUIRED) close()
+                        }
+                    notifyPeerState(
+                        id = payload.deviceId,
+                        name = payload.deviceName,
+                        state = PeerState.APPROVAL_REQUIRED,
+                        pairingCode = AccountIdentity.confirmationCode(key),
+                    )
+                }
             }
-            // Same account + valid proof: accept.
-            sendEncrypted(DcMessageTypes.AUTH_RESULT, AuthResultPayload(true))
-            notifyPeerState(payload.deviceId, payload.deviceName, PeerState.CONNECTED)
-            // Announce ourselves.
-            sendDeviceInfo()
-            logInfo("$logTag connected to ${payload.deviceName} (same account).")
         }
 
-        private suspend fun onAuthResult(wire: DcWire) {
-            val key = sessionKey ?: return
-            val json =
-                try {
-                    DeviceCrypto.aesGcmDecrypt(key, wire.payload.fromBase64()).decodeToString()
-                } catch (_: Exception) {
-                    return
-                }
+        private suspend fun onAuthResult(json: String) {
             val payload = decodePayload(DcMessageTypes.AUTH_RESULT, json) as? AuthResultPayload ?: return
-            if (payload.accepted) {
-                notifyPeerState(device.id, device.name, PeerState.CONNECTED)
-                logInfo("$logTag handshake accepted.")
-            } else {
+            if (!payload.accepted) {
                 notifyPeerState(device.id, device.name, PeerState.ACCOUNT_MISMATCH)
                 logWarn("$logTag handshake rejected: ${payload.reason}")
                 close()
+                return
+            }
+            authMutex.withLock { peerApproved = true }
+            completeHandshakeIfMutual()
+        }
+
+        fun approve() {
+            scope.launch {
+                val shouldApprove =
+                    authMutex.withLock {
+                        if (device.state != PeerState.APPROVAL_REQUIRED || localApproved) {
+                            false
+                        } else {
+                            localApproved = true
+                            true
+                        }
+                    }
+                if (!shouldApprove) return@launch
+                sendEncrypted(DcMessageTypes.AUTH_RESULT, AuthResultPayload(true))
+                completeHandshakeIfMutual()
             }
         }
 
-        private suspend fun onDeviceInfo(wire: DcWire) {
-            val key = sessionKey ?: return
-            val json =
-                try {
-                    DeviceCrypto.aesGcmDecrypt(key, wire.payload.fromBase64()).decodeToString()
-                } catch (_: Exception) {
-                    return
-                }
+        private suspend fun completeHandshakeIfMutual() {
+            val payload =
+                authMutex.withLock {
+                    val pending = pendingProof
+                    if (pending == null || !localApproved || !peerApproved || handshakeCompleted) {
+                        null
+                    } else {
+                        handshakeCompleted = true
+                        pending
+                    }
+                } ?: return
+            notifyPeerState(payload.deviceId, payload.deviceName, PeerState.CONNECTED)
+            sendDeviceInfo()
+            logInfo("$logTag handshake accepted.")
+        }
+
+        private suspend fun onDeviceInfo(json: String) {
+            if (device.state != PeerState.CONNECTED) return
             val payload = decodePayload(DcMessageTypes.DEVICE_INFO, json) as? DeviceInfoPayload ?: return
             // Frame is already authenticated/encrypted under the session, so always apply.
             notifyPeerState(payload.deviceId, payload.deviceName, PeerState.CONNECTED, payload.model)
         }
 
-        private suspend fun onPing(wire: DcWire) {
-            val key = sessionKey ?: return
-            val json =
-                try {
-                    DeviceCrypto.aesGcmDecrypt(key, wire.payload.fromBase64()).decodeToString()
-                } catch (_: Exception) {
-                    return
-                }
+        private suspend fun onPing(json: String) {
             val payload = decodePayload(DcMessageTypes.PING, json) as? PingPayload ?: return
             sendEncrypted(DcMessageTypes.PONG, PongPayload(payload.t))
         }
@@ -652,19 +726,14 @@ class DeviceConnectManager {
             type: String,
             payload: T,
         ) {
-            val key = sessionKey ?: return
+            val key = outgoingKey ?: return
             val json = DcJson.encodeToString(payload)
-            val ct = DeviceCrypto.aesGcmEncrypt(key, json.encodeToByteArray())
             sendMutex.withLock {
-                val wire = DcWire(type, ct.toBase64(), encrypted = true, seq = ++outSeq)
+                val seq = ++outSeq
+                val wire = DcWire(type, encryptAuthenticatedPayload(key, type, seq, json), encrypted = true, seq = seq)
                 channel.send(DcJson.encodeToString(wire))
+                logDebug("$logTag → $type (enc, seq=$seq)")
             }
-            logDebug("$logTag → $type (enc, seq=$outSeq)")
-        }
-
-        private suspend fun rejectAndClose(reason: String) {
-            sendEncrypted(DcMessageTypes.AUTH_RESULT, AuthResultPayload(false, reason))
-            close()
         }
 
         fun close() {
@@ -685,9 +754,9 @@ class DeviceConnectManager {
             val id = device.id
             val host = device.host
             val port = device.port
-            connections.remove(connectionId)
             connectionSlots.release()
             stateMutex.withLock {
+                if (connections.remove(connectionId) !== this@PeerSession) return@withLock
                 // Remove the peer entirely rather than leaving a stale DISCONNECTED row;
                 // discovery will re-advertise it if the device is still present.
                 peerById.remove(id)
@@ -713,23 +782,34 @@ class DeviceConnectManager {
             name: String,
             state: PeerState,
             model: String = device.model,
+            pairingCode: String = "",
         ) {
-            handshakeTimeoutJob?.cancel()
+            if (state != PeerState.APPROVAL_REQUIRED) handshakeTimeoutJob?.cancel()
             val safeName = sanitizeDeviceName(name)
-            val prev = peerById[id]
-            val host = prev?.host?.takeIf { it.isNotBlank() } ?: device.host
-            val port = prev?.port?.takeIf { it != 0 } ?: device.port
-            device = device.copy(id = id, name = safeName, state = state, model = model, host = host, port = port)
             stateMutex.withLock {
+                if (connections[connectionId] !== this@PeerSession) return@withLock
+                val prev = peerById[id]
+                val host = prev?.host?.takeIf { it.isNotBlank() } ?: device.host
+                val port = prev?.port?.takeIf { it != 0 } ?: device.port
+                device =
+                    device.copy(
+                        id = id,
+                        name = safeName,
+                        state = state,
+                        model = model,
+                        host = host,
+                        port = port,
+                        pairingCode = pairingCode,
+                    )
                 // Merge any other entry that is the same physical device (same host:port) but
                 // was keyed differently (e.g. a discovered mDNS id vs the handshake device id).
                 // Without this, one device shows up twice in the list.
                 val dup =
                     peerById.entries.firstOrNull {
-                        it.key != id && it.value.host == host && it.value.port == port && port != 0
+                        it.key != id && it.value.host == device.host && it.value.port == device.port && device.port != 0
                     }
                 if (dup != null) peerById.remove(dup.key)
-                peerById[id] = PeerDevice(id, safeName, host, port, state, model)
+                peerById[id] = device
                 rebuildPeers()
             }
         }
@@ -738,6 +818,8 @@ class DeviceConnectManager {
     // -------------------------------------------------------------------------
     // State helpers
     // -------------------------------------------------------------------------
+
+    private suspend fun nextConnectionId(prefix: String): String = stateMutex.withLock { "$prefix-${++connectionCounter}" }
 
     private suspend fun setStateFor(
         deviceId: String,
@@ -840,7 +922,7 @@ class DeviceConnectManager {
                 discovery = null
                 startDiscovery(info.deviceName, port)
             }
-            connections.values.forEach { session -> session.sendDeviceInfo() }
+            stateMutex.withLock { connections.values.toList() }.forEach { session -> session.sendDeviceInfo() }
             logInfo("Local device name set to \"${info.deviceName}\".")
         }
     }
@@ -857,6 +939,7 @@ class DeviceConnectManager {
         private const val HKDF_INFO = "metrolist-device-connect-v1"
         private const val PING_INTERVAL = 5_000L
         private const val HANDSHAKE_TIMEOUT = 10_000L
+        private const val APPROVAL_TIMEOUT = 120_000L
         private const val MAX_CONNECTIONS = 8
         private const val MAX_LOG_ENTRIES = 200
         private const val MAX_LOG_MESSAGE_CHARS = 4_096

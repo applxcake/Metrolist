@@ -21,8 +21,13 @@ actual class AudioRenderer actual constructor(
     @Volatile
     private var isPlaying = false
 
+    @Volatile
+    private var hasWrittenAudio = false
+
     private var playbackSpeed = 1f
+    private var writtenFrameCount = 0L
     private var tempoProcessor: AudioTempoProcessor? = null
+    private val positionClock = AudioPositionClock(audioFormat.sampleRate)
 
     @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
     private val safeLock = Object()
@@ -48,17 +53,18 @@ actual class AudioRenderer actual constructor(
 
     actual fun writePcmData(data: ByteArray?) {
         if (data == null || data.isEmpty()) return
-        if (!line.isOpen || !isPlaying) return
-
-        val frames: List<ByteArray>? =
-            synchronized(safeLock) {
-                if (playbackSpeed != 1f && tempoProcessor == null) {
-                    tempoProcessor = AudioTempoProcessor(sampleRate, channelCount, playbackSpeed)
-                }
-                val processor = tempoProcessor
-                if (processor == null) null else buildList { processor.process(data, ::add) }
+        synchronized(safeLock) {
+            if (!line.isOpen || !isPlaying) return
+            if (playbackSpeed != 1f && tempoProcessor == null) {
+                tempoProcessor = AudioTempoProcessor(sampleRate, channelCount, playbackSpeed)
             }
-        if (frames == null) writeOutput(data) else frames.forEach(::writeOutput)
+            val processor = tempoProcessor
+            if (processor == null) {
+                writeOutput(data)
+            } else {
+                buildList { processor.process(data, ::add) }.forEach(::writeOutput)
+            }
+        }
     }
 
     private fun writeOutput(data: ByteArray) {
@@ -72,7 +78,11 @@ actual class AudioRenderer actual constructor(
 
         try {
             if (line.isOpen && isPlaying) {
-                line.write(processedData, 0, processedData.size)
+                val writtenBytes = line.write(processedData, 0, processedData.size)
+                if (writtenBytes > 0) {
+                    writtenFrameCount += writtenBytes / audioFormat.frameSize
+                    hasWrittenAudio = true
+                }
             }
         } catch (_: Exception) {
             // Line closed or interrupted
@@ -103,28 +113,26 @@ actual class AudioRenderer actual constructor(
         return result
     }
 
-    @Volatile
-    private var positionAnchorMediaMs = 0L
-
-    @Volatile
-    private var positionAnchorLineFrame = 0L
-
     actual fun resetPosition(mediaMs: Long) {
-        positionAnchorMediaMs = mediaMs
-        positionAnchorLineFrame = line.getLongFramePosition()
+        synchronized(safeLock) {
+            val lineFrame = line.getLongFramePosition()
+            writtenFrameCount = lineFrame
+            positionClock.reset(mediaMs, lineFrame, playbackSpeed)
+            hasWrittenAudio = false
+        }
     }
 
     /**
      * Milliseconds of audio actually played through the line since [mediaMs] was anchored.
      */
-    actual fun getPlayedPositionMs(): Long {
-        val sampleRate = audioFormat.sampleRate
-        return if (line.isOpen && sampleRate > 0f) {
-            positionAnchorMediaMs + (line.getLongFramePosition() - positionAnchorLineFrame) * 1000L / sampleRate.toLong()
-        } else {
-            0L
+    actual fun getPlayedPositionMs(): Long =
+        synchronized(safeLock) {
+            if (line.isOpen) {
+                positionClock.position(line.getLongFramePosition())
+            } else {
+                0L
+            }
         }
-    }
 
     actual fun pause() {
         synchronized(safeLock) {
@@ -163,20 +171,21 @@ actual class AudioRenderer actual constructor(
     actual fun setPlaybackSpeed(speed: Float) {
         require(speed.isFinite() && speed in 0.5f..2f)
         synchronized(safeLock) {
-            tempoProcessor?.setSpeed(speed)
-            playbackSpeed = speed
+            if (speed != playbackSpeed) {
+                positionClock.changeSpeed(writtenFrameCount, speed)
+                tempoProcessor?.setSpeed(speed)
+                playbackSpeed = speed
+            }
         }
     }
 
     actual fun drain(shouldContinue: () -> Boolean): Boolean {
-        val frames =
-            synchronized(safeLock) {
-                if (!shouldContinue()) return false
-                buildList { tempoProcessor?.process(null, ::add) }
-            }
-        frames.forEach {
+        synchronized(safeLock) {
             if (!shouldContinue()) return false
-            writeOutput(it)
+            buildList { tempoProcessor?.process(null, ::add) }.forEach {
+                if (!shouldContinue()) return false
+                writeOutput(it)
+            }
         }
         // SourceDataLine.drain() cannot be interrupted reliably on every mixer.
         return awaitAudioDrain(shouldContinue) { line.isOpen && line.available() < line.bufferSize }
@@ -201,7 +210,7 @@ actual class AudioRenderer actual constructor(
 
     actual fun getVolume(): Float = this.volume
 
-    actual fun isPlaying(): Boolean = this.isPlaying
+    actual fun isPlaying(): Boolean = isPlaying && hasWrittenAudio
 
     actual fun getAudioSessionId(): Int = 0
 
@@ -212,6 +221,7 @@ actual class AudioRenderer actual constructor(
     actual fun close() {
         synchronized(safeLock) {
             isPlaying = false
+            hasWrittenAudio = false
             tempoProcessor?.close()
             tempoProcessor = null
             if (line.isOpen) {
@@ -221,4 +231,56 @@ actual class AudioRenderer actual constructor(
             }
         }
     }
+}
+
+internal class AudioPositionClock(
+    private val sampleRate: Float,
+) {
+    private data class Segment(
+        val lineFrame: Long,
+        val mediaMs: Long,
+        val speed: Float,
+    )
+
+    private val segments = mutableListOf(Segment(0L, 0L, 1f))
+    private var lastPositionMs = 0L
+
+    fun reset(
+        mediaMs: Long,
+        lineFrame: Long,
+        playbackSpeed: Float,
+    ) {
+        lastPositionMs = mediaMs.coerceAtLeast(0L)
+        segments.clear()
+        segments += Segment(lineFrame, lastPositionMs, playbackSpeed)
+    }
+
+    fun changeSpeed(
+        firstFrameAtNewSpeed: Long,
+        playbackSpeed: Float,
+    ) {
+        val previous = segments.last()
+        segments +=
+            Segment(
+                lineFrame = firstFrameAtNewSpeed,
+                mediaMs = positionIn(previous, firstFrameAtNewSpeed),
+                speed = playbackSpeed,
+            )
+    }
+
+    fun position(lineFrame: Long): Long {
+        if (sampleRate <= 0f) return lastPositionMs
+        val segmentIndex = segments.indexOfLast { lineFrame >= it.lineFrame }.coerceAtLeast(0)
+        val position = positionIn(segments[segmentIndex], lineFrame)
+        if (segmentIndex > 0) segments.subList(0, segmentIndex).clear()
+        lastPositionMs = position.coerceAtLeast(lastPositionMs)
+        return lastPositionMs
+    }
+
+    private fun positionIn(
+        segment: Segment,
+        lineFrame: Long,
+    ): Long =
+        segment.mediaMs +
+            (((lineFrame - segment.lineFrame).coerceAtLeast(0L) * 1_000.0 * segment.speed) / sampleRate).toLong()
 }

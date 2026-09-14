@@ -141,6 +141,7 @@
     <string name="import_playlist">Importa playlist</string>
     <string name="playlist_name">Nome della playlist</string>
     <string name="scrobble_login_failed">Login fallito</string>
+    <string name="enable_music_videos_desc">Consenti la riproduzione dei video musicali ufficiali e mostra il pulsante video</string>
     <string name="equalizer">Equalizzatore</string>
     <string name="lyrics_timing_unsynced">Testo non sincronizzato</string>
     <string name="lyrics_timing_line_synced">Testo sincronizzato per riga</string>
@@ -157,4 +158,9 @@
     <string name="imported_playlist">Playlist importata</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Riproduci automaticamente i video musicali</string>
+    <string name="auto_play_music_videos_desc">Avvia automaticamente la riproduzione video per i brani video</string>
+    <string name="device_connect_confirm_pairing">Conferma associazione</string>
+    <string name="device_connect_pairing_code">Codice: %1$s</string>
+    <string name="device_connect_confirm">I codici corrispondono</string>
 </resources>

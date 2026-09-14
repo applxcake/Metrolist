@@ -55,6 +55,7 @@ import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.CastError
 import com.metrolist.shared.cast.CastMedia
 import com.metrolist.shared.cast.JvmCastManager
+import com.metrolist.shared.cast.shouldHandleCastPlaybackEnd
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.discord.DiscordActivityBuilder
 import com.metrolist.shared.discord.DiscordDefaults
@@ -78,6 +79,8 @@ import com.metrolist.shared.playback.PlaybackRecoveryBudget
 import com.metrolist.shared.playback.PlaybackRecoveryPolicy
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
+import com.metrolist.shared.playback.playbackCrossfadeGains
+import com.metrolist.shared.playback.playbackCrossfadeProgress
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
@@ -122,6 +125,13 @@ import com.metrolist.shared.generated.resources.start_radio as sharedStartRadio
 
 internal const val NEXT_TRACK_PRELOAD_DELAY_MS = 5_000L
 private const val NEXT_TRACK_PRELOAD_SETTLE_DELAY_MS = 500L
+private const val CROSSFADE_UPDATE_INTERVAL_MS = 16L
+
+internal data class AndroidCrossfadeState(
+    val nextSong: SongItem,
+    val progress: Float,
+)
+
 internal const val QUEUE_AUTO_LOAD_LIMIT = 2
 internal const val QUEUE_PRE_CACHE_LIMIT = 2
 private const val PLAYBACK_PERSISTENCE_INTERVAL_MS = 30_000L
@@ -178,10 +188,57 @@ internal fun shouldPreloadNextTrack(
     playbackPositionMs: Long,
     nextVideoId: String?,
     repeatMode: Int,
+    stopAfterCurrentSong: Boolean,
 ): Boolean =
     playbackPositionMs >= NEXT_TRACK_PRELOAD_DELAY_MS &&
         nextVideoId != null &&
-        repeatMode != Player.REPEAT_MODE_ONE
+        repeatMode != Player.REPEAT_MODE_ONE &&
+        !stopAfterCurrentSong
+
+internal fun shouldStartAndroidCrossfade(
+    playbackPositionMs: Long,
+    durationMs: Long,
+    crossfadeDurationMs: Long,
+    isPlaying: Boolean,
+    crossfadeEnabled: Boolean,
+    isCrossfading: Boolean,
+    repeatMode: Int,
+    isGapless: Boolean,
+    stopAfterCurrentSong: Boolean,
+): Boolean {
+    if (!isPlaying || !crossfadeEnabled || isCrossfading || isGapless || stopAfterCurrentSong || durationMs <= 0L) return false
+    if (repeatMode == Player.REPEAT_MODE_ONE || playbackPositionMs <= 500L) return false
+    val remainingMs = durationMs - playbackPositionMs
+    return remainingMs in 1L..crossfadeDurationMs
+}
+
+internal class CrossfadeCompletionGuard {
+    private var playbackInstanceId: Long? = null
+    private var completionConsumed = false
+
+    fun arm(playbackInstanceId: Long) {
+        this.playbackInstanceId = playbackInstanceId
+        completionConsumed = false
+    }
+
+    fun clear() {
+        playbackInstanceId = null
+        completionConsumed = false
+    }
+
+    fun consume(completedPlaybackInstanceId: Long?): Boolean {
+        if (completedPlaybackInstanceId == null || completedPlaybackInstanceId != playbackInstanceId) return false
+        playbackInstanceId = null
+        completionConsumed = true
+        return true
+    }
+
+    fun takeConsumedCompletion(): Boolean = completionConsumed.also { completionConsumed = false }
+
+    fun discardConsumedCompletion() {
+        completionConsumed = false
+    }
+}
 
 internal fun repeatedQueueIndex(
     repeatMode: Int,
@@ -195,6 +252,18 @@ internal fun repeatedQueueIndex(
         else -> null
     }
 
+internal fun nextQueuedIndex(
+    queueSize: Int,
+    currentIndex: Int,
+    repeatMode: Int,
+): Int? =
+    if (currentIndex !in 0 until queueSize) {
+        null
+    } else {
+        (currentIndex + 1).takeIf { it < queueSize }
+            ?: repeatedQueueIndex(repeatMode, currentIndex, queueSize - 1)
+    }
+
 internal suspend fun <T> cachedAudioResource(
     wantVideo: Boolean,
     videoResolutionFailed: Boolean = false,
@@ -203,11 +272,111 @@ internal suspend fun <T> cachedAudioResource(
 
 internal fun shouldRequestQueueVideo(
     musicVideosEnabled: Boolean,
+    autoPlayMusicVideos: Boolean,
     isVideoSong: Boolean,
     isVideoModeActive: Boolean = false,
     isLocal: Boolean = false,
     isPodcast: Boolean = false,
-): Boolean = musicVideosEnabled && !isLocal && !isPodcast && (isVideoSong || isVideoModeActive)
+): Boolean =
+    musicVideosEnabled &&
+        !isLocal &&
+        !isPodcast &&
+        (isVideoModeActive || (autoPlayMusicVideos && isVideoSong))
+
+internal fun manualVideoModeTarget(isVideoModeActive: Boolean): Boolean = !isVideoModeActive
+
+internal fun shouldResolveMusicTrackCounterpart(
+    sourceIsVideoSong: Boolean,
+    wantVideo: Boolean,
+): Boolean = sourceIsVideoSong && !wantVideo
+
+internal enum class CastQueueReplacementResult {
+    REMOTE,
+    LOCAL,
+    STALE,
+}
+
+internal class CastDisconnectSuppression {
+    private var explicitDisconnectInProgress = false
+    private var explicitDisconnectPending = false
+    private var replacementPending = false
+
+    fun beginExplicitDisconnect() {
+        explicitDisconnectInProgress = true
+        explicitDisconnectPending = false
+    }
+
+    fun finishExplicitDisconnect(disconnected: Boolean) {
+        if (!explicitDisconnectInProgress) return
+        explicitDisconnectInProgress = false
+        explicitDisconnectPending = disconnected
+    }
+
+    fun beginReplacement() {
+        replacementPending = true
+    }
+
+    fun cancelReplacement() {
+        replacementPending = false
+    }
+
+    fun finishReplacement(disconnected: Boolean) {
+        if (!replacementPending) return
+        replacementPending = false
+        if (disconnected) explicitDisconnectPending = true
+    }
+
+    fun onConnectionState(isConnected: Boolean): Boolean {
+        if (isConnected) {
+            if (!explicitDisconnectInProgress && !replacementPending) explicitDisconnectPending = false
+            return false
+        }
+        val suppress = explicitDisconnectInProgress || explicitDisconnectPending || replacementPending
+        explicitDisconnectInProgress = false
+        explicitDisconnectPending = false
+        replacementPending = false
+        return suppress
+    }
+}
+
+internal suspend fun routeCastQueueReplacement(
+    suppression: CastDisconnectSuppression,
+    isCurrentRequest: () -> Boolean,
+    isConnected: () -> Boolean,
+    replace: suspend () -> Boolean,
+    disconnect: suspend () -> Unit,
+    onFailure: (Exception) -> Unit = {},
+): CastQueueReplacementResult {
+    if (!isCurrentRequest()) return CastQueueReplacementResult.STALE
+    suppression.beginReplacement()
+    val replaced =
+        try {
+            replace()
+        } catch (error: CancellationException) {
+            suppression.cancelReplacement()
+            throw error
+        } catch (error: Exception) {
+            onFailure(error)
+            false
+        }
+    val connected = isConnected()
+    suppression.finishReplacement(disconnected = !connected)
+    if (!isCurrentRequest()) return CastQueueReplacementResult.STALE
+    if (replaced && connected) return CastQueueReplacementResult.REMOTE
+    if (connected) {
+        suppression.beginExplicitDisconnect()
+        try {
+            disconnect()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            onFailure(error)
+        } finally {
+            suppression.finishExplicitDisconnect(disconnected = !isConnected())
+        }
+    }
+    return if (isCurrentRequest()) CastQueueReplacementResult.LOCAL else CastQueueReplacementResult.STALE
+}
 
 internal fun androidVideoMaxHeight(
     quality: MusicVideoQuality,
@@ -350,6 +519,12 @@ class MusicService :
     private var nextTrackPreloadResource: PlaybackResource? = null
     private var nextTrackPreloadExpectedInstanceId = 0L
     private var nextTrackPreloadAttempt: NextTrackPreloadAttempt? = null
+    private var crossfadeJob: Job? = null
+    private var isCrossfading = false
+    private val crossfadeCompletionGuard = CrossfadeCompletionGuard()
+    private val crossfadeStateValue = MutableStateFlow<AndroidCrossfadeState?>(null)
+    internal val crossfadeState: StateFlow<AndroidCrossfadeState?> = crossfadeStateValue.asStateFlow()
+    private val castDisconnectSuppression = CastDisconnectSuppression()
     private var queuePreCacheJob: Job? = null
     private var queueCacheCurrentSongId: String? = null
 
@@ -388,9 +563,13 @@ class MusicService :
 
         setupNotificationChannel()
 
-        val defaultNotifProvider = DefaultMediaNotificationProvider(this)
-        defaultNotifProvider.setSmallIcon(R.drawable.small_icon)
-        setMediaNotificationProvider(defaultNotifProvider)
+        val mediaNotificationProvider =
+            PromotedMediaNotificationProvider(
+                DefaultMediaNotificationProvider(this).apply {
+                    setSmallIcon(R.drawable.ic_notification)
+                },
+            )
+        setMediaNotificationProvider(mediaNotificationProvider)
 
         castManager =
             JvmCastManager(
@@ -412,7 +591,14 @@ class MusicService :
             )
         automotiveLibrary = AutomotiveMediaLibrary(this, database)
         scrobbleManager = ScrobbleManager(serviceScope)
-        sleepTimerController = SleepTimerController(serviceScope, MusicSleepTimerPlayer(player))
+        sleepTimerController =
+            SleepTimerController(
+                serviceScope,
+                MusicSleepTimerPlayer(player) {
+                    cancelAndroidCrossfade()
+                    cancelNextTrackPreload()
+                },
+            )
 
         LastFM.initialize(BuildConfig.LASTFM_API_KEY, BuildConfig.LASTFM_SECRET)
         ScrobbleSessions
@@ -446,19 +632,18 @@ class MusicService :
     private fun observeCastState() {
         serviceScope.launch {
             var wasConnected = false
-            var handledEnd = false
+            var handledEndGeneration: Long? = null
             castManager.state.collect { state ->
-                val connectionLost = wasConnected && !state.isConnected && state.error != null
+                val suppressConnectionLoss = castDisconnectSuppression.onConnectionState(state.isConnected)
+                val connectionLost = wasConnected && !state.isConnected && !suppressConnectionLoss
                 wasConnected = state.isConnected
-                if (connectionLost) {
-                    player.seekTo(state.positionMs)
-                    if (state.isPlaying) player.resume()
+                if (!state.isConnected) {
+                    handledEndGeneration = null
                 }
-                if (state.hasEnded && !handledEnd) {
-                    handledEnd = true
+                if (connectionLost) restoreLocalPlaybackAfterCast(state.positionMs, state.isPlaying)
+                if (shouldHandleCastPlaybackEnd(state, handledEndGeneration)) {
+                    handledEndGeneration = state.mediaGeneration
                     handlePlaybackCompletion()
-                } else if (!state.hasEnded) {
-                    handledEnd = false
                 }
             }
         }
@@ -480,18 +665,30 @@ class MusicService :
                 castManager.showError(CastError.UNSUPPORTED_STREAM)
                 return@launch
             }
-            val position = player.currentPosition.value
-            val playing = player.isPlaying.value
-            if (playing) player.pause()
+            val previousCastState = castManager.state.value.takeIf { it.isConnected }
+            val position = previousCastState?.positionMs ?: player.getRealtimePositionMs()
+            val playing = previousCastState?.isPlaying ?: player.isPlaying.value
+            val duration = previousCastState?.durationMs?.takeIf { it > 0L } ?: player.duration.value
+            val volume = previousCastState?.volume ?: player.volume.value
+            if (previousCastState == null && playing) player.pause()
+            previousCastState?.let { castDisconnectSuppression.beginReplacement() }
             val connected =
-                castManager.cast(
-                    device = device,
-                    media = CastMedia(song.title, song.previewThumbnailUrl, resource, player.duration.value),
-                    positionMs = position,
-                    autoplay = playing,
-                    volume = player.volume.value,
-                )
-            if (!connected && playing) player.resume()
+                try {
+                    castManager.cast(
+                        device = device,
+                        media = CastMedia(song.title, song.previewThumbnailUrl, resource, duration),
+                        positionMs = position,
+                        autoplay = playing,
+                        volume = volume,
+                    )
+                } finally {
+                    previousCastState?.let {
+                        castDisconnectSuppression.finishReplacement(
+                            disconnected = !castManager.state.value.isConnected,
+                        )
+                    }
+                }
+            if (!connected) restoreLocalPlaybackAfterCast(position, playing)
         }
     }
 
@@ -513,12 +710,27 @@ class MusicService :
         }
 
     fun disconnectCast() {
-        val remoteState = castManager.state.value
         serviceScope.launch {
-            castManager.disconnect()
-            player.seekTo(remoteState.positionMs)
-            if (remoteState.isPlaying) player.resume()
+            val remoteState = castManager.state.value
+            castDisconnectSuppression.beginExplicitDisconnect()
+            try {
+                castManager.disconnect()
+            } finally {
+                castDisconnectSuppression.finishExplicitDisconnect(
+                    disconnected = !castManager.state.value.isConnected,
+                )
+            }
+            restoreLocalPlaybackAfterCast(remoteState.positionMs, remoteState.isPlaying)
         }
+    }
+
+    private fun restoreLocalPlaybackAfterCast(
+        positionMs: Long,
+        resumePlayback: Boolean,
+    ) {
+        if (player.retryPendingQueuePlayback(positionMs, resumePlayback)) return
+        player.seekTo(positionMs)
+        if (resumePlayback) player.resume() else player.pause()
     }
 
     fun toggleCastPlayback() = setCastPlayback(!castManager.state.value.isPlaying)
@@ -667,21 +879,75 @@ class MusicService :
                 player.songQueue,
                 repeatMode,
             ) { position, currentIndex, queue, repeatMode ->
-                val nextVideoId = queue.getOrNull(currentIndex + 1)?.id
+                val nextVideoId = nextQueuedIndex(queue.size, currentIndex, repeatMode)?.let { queue[it].id }
+                val preloadToken = nextTrackPreloadToken
                 NextTrackPreloadTrigger(
                     currentPlaybackInstanceId = player.currentPlaybackInstanceId,
                     nextVideoId = nextVideoId,
-                    shouldPreload = shouldPreloadNextTrack(position, nextVideoId, repeatMode),
+                    shouldPreload =
+                        shouldPreloadNextTrack(
+                            position,
+                            nextVideoId,
+                            repeatMode,
+                            sleepTimerController.isStopAfterCurrentSong,
+                        ),
+                    hasValidPreload =
+                        preloadToken != null &&
+                            preloadToken.videoId == nextVideoId &&
+                            nextTrackPreloadExpectedInstanceId == player.currentPlaybackInstanceId &&
+                            player.isPreloadedPlaybackActive(preloadToken),
                 )
             }.distinctUntilChanged()
                 .collectLatest { trigger ->
                     if (trigger.shouldPreload && trigger.nextVideoId != null) {
-                        delay(NEXT_TRACK_PRELOAD_SETTLE_DELAY_MS)
-                        scheduleNextTrackPreload(trigger)
+                        if (!trigger.hasValidPreload) {
+                            if (nextTrackPreloadToken != null) cancelNextTrackPreload()
+                            delay(NEXT_TRACK_PRELOAD_SETTLE_DELAY_MS)
+                            scheduleNextTrackPreload(trigger)
+                        }
                     } else if (nextTrackPreloadToken != null || nextTrackPreloadJob?.isActive == true) {
-                        cancelNextTrackPreload(resetAttempt = false)
+                        cancelNextTrackPreload()
                     }
                 }
+        }
+
+        serviceScope.launch {
+            combine(
+                player.currentPosition,
+                player.duration,
+                player.isPlaying,
+            ) { position, duration, isPlaying ->
+                Triple(position, duration, isPlaying)
+            }.collect { (position, duration, isPlaying) ->
+                val crossfadeDurationMs =
+                    (Settings.shared.crossfadeDuration * 1_000f).toLong().coerceAtLeast(1_000L)
+                val queue = player.songQueue.value
+                val next =
+                    nextQueuedIndex(queue.size, player.currentMediaItemIndex.value, repeatMode.value)
+                        ?.let(queue::getOrNull)
+                        ?: return@collect
+                val current = player.currentSong.value
+                val isGapless =
+                    Settings.shared.crossfadeGapless &&
+                        current?.album != null &&
+                        next.album != null &&
+                        current.album == next.album
+                if (
+                    shouldStartAndroidCrossfade(
+                        playbackPositionMs = position,
+                        durationMs = duration,
+                        crossfadeDurationMs = crossfadeDurationMs,
+                        isPlaying = isPlaying,
+                        crossfadeEnabled = Settings.shared.crossfadeEnabled,
+                        isCrossfading = isCrossfading,
+                        repeatMode = repeatMode.value,
+                        isGapless = isGapless,
+                        stopAfterCurrentSong = sleepTimerController.isStopAfterCurrentSong,
+                    )
+                ) {
+                    startAndroidCrossfade()
+                }
+            }
         }
 
         serviceScope.launch {
@@ -816,8 +1082,9 @@ class MusicService :
     }
 
     private suspend fun handleStreamFailure(failure: PlaybackFailure) {
+        cancelAndroidCrossfade()
         cancelNextTrackPreload()
-        Timber.tag(TAG).e("Playback failure: ${failure.message} in stage ${failure.stage}")
+        Timber.tag(TAG).e("Playback failure stage=%s category=%s", failure.stage, failure.category)
         val song = player.currentSong.value ?: return
         val videoId = failure.videoId ?: song.id
         val failedPlaybackInstanceId = failure.playbackInstanceId ?: return
@@ -924,7 +1191,7 @@ class MusicService :
             player.latestQueuePlaybackRequestId == queueRequestId &&
             player.currentSong.value?.id == videoId
         ) {
-            Timber.tag(TAG).e(lastFailure, "Stream recovery exhausted")
+            Timber.tag(TAG).e("Stream recovery exhausted type=%s", lastFailure::class.simpleName)
             player.finishInterruptedPlayback(failedPlaybackInstanceId, failure.playbackPositionMs)
             streamRecoveryBudget = null
             advanceQueueAfterCurrent()
@@ -961,39 +1228,71 @@ class MusicService :
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "Failed to refresh stream")
+            Timber.tag(TAG).e("Failed to refresh stream type=%s", e::class.simpleName)
             RecoveryResourceResult(null, nextBudget, e)
         }
     }
 
     private suspend fun playQueueRequest(request: QueuePlaybackRequest) {
+        cancelAndroidCrossfade()
+        cancelNextTrackPreload()
         val remoteState = castManager.state.value.takeIf { it.isConnected }
         clearVideoMode(resetViewerPreference = false)
         val sessionId = queueSessionId
+        var resumePlayback = request.resumePlayback
         if (remoteState != null) {
             val resource = withQueueLoading(isPlaybackLoading = true) { resolveCastResource(request.song) }
             if (!isCurrentQueueRequest(sessionId, request)) return
-            if (
-                resource != null &&
-                castManager.replaceMedia(
-                    media = CastMedia(request.song.title, request.song.previewThumbnailUrl, resource, player.duration.value),
-                    positionMs = request.positionMs,
-                    autoplay = remoteState.isPlaying || remoteState.hasEnded,
-                    volume = remoteState.volume,
+            if (resource == null) castManager.showError(CastError.UNSUPPORTED_STREAM)
+            val remoteAutoplay = remoteState.isPlaying || remoteState.hasEnded
+            when (
+                routeCastQueueReplacement(
+                    suppression = castDisconnectSuppression,
+                    isCurrentRequest = { isCurrentQueueRequest(sessionId, request) },
+                    isConnected = { castManager.state.value.isConnected },
+                    replace = {
+                        resource != null &&
+                            castManager.replaceMedia(
+                                media =
+                                    CastMedia(
+                                        request.song.title,
+                                        request.song.previewThumbnailUrl,
+                                        resource,
+                                        player.duration.value,
+                                    ),
+                                positionMs = request.positionMs,
+                                autoplay = remoteAutoplay,
+                                volume = remoteState.volume,
+                            )
+                    },
+                    disconnect = { castManager.disconnect() },
+                    onFailure = { error ->
+                        Timber.tag(TAG).w("Cast queue replacement failed type=%s", error::class.simpleName)
+                    },
                 )
             ) {
-                streamRecoveryVideoId = null
-                streamRecoveryBudget = null
-                if ((!isFiniteQueue || Settings.shared.autoLoadMore) && recommendationBootstrapJob == null) {
-                    bootstrapRecommendations(recommendationSeedSongId ?: request.song.id)
+                CastQueueReplacementResult.REMOTE -> {
+                    streamRecoveryVideoId = null
+                    streamRecoveryBudget = null
+                    if ((!isFiniteQueue || Settings.shared.autoLoadMore) && recommendationBootstrapJob == null) {
+                        bootstrapRecommendations(recommendationSeedSongId ?: request.song.id)
+                    }
+                    return
                 }
-                return
+
+                CastQueueReplacementResult.STALE -> {
+                    return
+                }
+
+                CastQueueReplacementResult.LOCAL -> {
+                    resumePlayback = remoteAutoplay
+                }
             }
-            castManager.disconnect()
         }
         val wantVideo =
             shouldRequestQueueVideo(
                 musicVideosEnabled = Settings.shared.enableMusicVideos,
+                autoPlayMusicVideos = Settings.shared.autoPlayMusicVideos,
                 isVideoSong = request.song.isVideoSong,
                 isVideoModeActive = Settings.shared.videoViewerVisible,
                 isLocal = request.song.isLocal || request.song.id.startsWith("local_"),
@@ -1022,6 +1321,7 @@ class MusicService :
                             song = request.song,
                             resource = resource,
                             positionMs = targetPosition,
+                            resumePlayback = resumePlayback,
                             shouldCommit = { isCurrentQueueRequest(sessionId, request) },
                             onPrepareFailure = { prepareFailure = it },
                         )
@@ -1590,9 +1890,11 @@ class MusicService :
 
     private fun scheduleNextTrackPreload(trigger: NextTrackPreloadTrigger) {
         val attempt = NextTrackPreloadAttempt(trigger.currentPlaybackInstanceId, trigger.nextVideoId ?: return)
+        val preloadToken = nextTrackPreloadToken
         if (
-            nextTrackPreloadToken?.videoId == trigger.nextVideoId &&
-            nextTrackPreloadExpectedInstanceId == trigger.currentPlaybackInstanceId
+            preloadToken?.videoId == trigger.nextVideoId &&
+            nextTrackPreloadExpectedInstanceId == trigger.currentPlaybackInstanceId &&
+            player.isPreloadedPlaybackActive(preloadToken)
         ) {
             return
         }
@@ -1651,6 +1953,97 @@ class MusicService :
         nextTrackPreloadExpectedInstanceId = 0L
         if (resetAttempt) nextTrackPreloadAttempt = null
         player.cancelNext()
+    }
+
+    private fun startAndroidCrossfade() {
+        val token = nextTrackPreloadToken ?: return
+        val resource = nextTrackPreloadResource ?: return
+        val expectedInstanceId = nextTrackPreloadExpectedInstanceId
+        val nextSong = player.songQueue.value.firstOrNull { it.id == token.videoId } ?: return
+        if (expectedInstanceId != player.currentPlaybackInstanceId) return
+        isCrossfading = true
+        crossfadeCompletionGuard.arm(expectedInstanceId)
+        crossfadeJob?.cancel()
+        crossfadeJob =
+            serviceScope.launch {
+                if (!player.startNextPlayback()) {
+                    val advanceAfterAbort = crossfadeCompletionGuard.takeConsumedCompletion()
+                    crossfadeCompletionGuard.clear()
+                    cancelNextTrackPreload(resetAttempt = false)
+                    isCrossfading = false
+                    if (advanceAfterAbort) advanceQueueAfterCurrent()
+                    return@launch
+                }
+                val startPositionMs = player.getRealtimePositionMs()
+                val endPositionMs = player.duration.value
+                var progress = 0f
+                crossfadeStateValue.value = AndroidCrossfadeState(nextSong, progress)
+                while (isActive) {
+                    if (!player.isPreloadedPlaybackActive(token)) {
+                        val advanceAfterAbort = crossfadeCompletionGuard.takeConsumedCompletion()
+                        player.setTransitionVolume(100f)
+                        crossfadeStateValue.value = null
+                        crossfadeCompletionGuard.clear()
+                        cancelNextTrackPreload()
+                        isCrossfading = false
+                        crossfadeJob = null
+                        if (advanceAfterAbort) advanceQueueAfterCurrent()
+                        return@launch
+                    }
+                    progress =
+                        maxOf(
+                            progress,
+                            playbackCrossfadeProgress(
+                                startPositionMs,
+                                endPositionMs,
+                                player.getRealtimePositionMs(),
+                            ),
+                        )
+                    val (outgoingGain, incomingGain) = playbackCrossfadeGains(progress)
+                    player.setTransitionVolume(outgoingGain * 100f)
+                    player.setNextVolume(incomingGain * 100f)
+                    crossfadeStateValue.value = AndroidCrossfadeState(nextSong, progress)
+                    if (progress >= 1f) break
+                    delay(CROSSFADE_UPDATE_INTERVAL_MS)
+                }
+                player.setTransitionVolume(0f)
+                player.setNextVolume(100f)
+                crossfadeStateValue.value = AndroidCrossfadeState(nextSong, 1f)
+                var advanceAfterAbort = false
+                if (
+                    expectedInstanceId == player.currentPlaybackInstanceId &&
+                    player.swapToPreloadedQueueNext(token, resource)
+                ) {
+                    crossfadeCompletionGuard.discardConsumedCompletion()
+                    nextTrackPreloadJob = null
+                    nextTrackPreloadToken = null
+                    nextTrackPreloadResource = null
+                    nextTrackPreloadExpectedInstanceId = 0L
+                    nextTrackPreloadAttempt = null
+                } else {
+                    advanceAfterAbort = crossfadeCompletionGuard.takeConsumedCompletion()
+                    player.setTransitionVolume(100f)
+                    cancelNextTrackPreload(resetAttempt = false)
+                    if (!advanceAfterAbort && expectedInstanceId == player.currentPlaybackInstanceId) player.skipToNext()
+                }
+                crossfadeStateValue.value = null
+                isCrossfading = false
+                crossfadeJob = null
+                if (advanceAfterAbort) advanceQueueAfterCurrent()
+            }
+    }
+
+    private fun cancelAndroidCrossfade() {
+        crossfadeJob?.cancel()
+        crossfadeJob = null
+        crossfadeStateValue.value = null
+        crossfadeCompletionGuard.clear()
+        if (isCrossfading) {
+            player.setTransitionVolume(100f)
+            player.setNextVolume(0f)
+        }
+        player.cancelNext()
+        isCrossfading = false
     }
 
     private fun cancelSongCache() {
@@ -1914,6 +2307,7 @@ class MusicService :
     }
 
     private suspend fun advanceQueueAfterCurrent(completedPlaybackInstanceId: Long? = null) {
+        if (crossfadeCompletionGuard.consume(completedPlaybackInstanceId) || isCrossfading) return
         repeatedQueueIndex(
             repeatMode = repeatMode.value,
             currentIndex = player.currentMediaItemIndex.value,
@@ -1957,9 +2351,8 @@ class MusicService :
 
     fun toggleVideoMode() {
         if (_isVideoModeResolving.value) return
-        val song = player.currentSong.value ?: return
-        val wantVideo = !_isVideoModeActive.value
-        requestVideoMode(wantVideo)
+        player.currentSong.value ?: return
+        requestVideoMode(manualVideoModeTarget(_isVideoModeActive.value))
     }
 
     fun changeMusicVideoResolution(quality: MusicVideoQuality) {
@@ -1970,6 +2363,7 @@ class MusicService :
 
     private fun requestVideoMode(wantVideo: Boolean) {
         val sourceSong = player.currentSong.value ?: return
+        if (wantVideo && !Settings.shared.enableMusicVideos) return
         val wasVideoModeActive = _isVideoModeActive.value
         if (
             sourceSong.id.startsWith("local_") ||
@@ -2049,7 +2443,7 @@ class MusicService :
                                 return@launch
                             }
                         }
-                    } else if (!wantVideo && sourceSong.isVideoSong) {
+                    } else if (shouldResolveMusicTrackCounterpart(sourceSong.isVideoSong, wantVideo)) {
                         when (val result = musicVideoResolver.resolveMusicTrack(sourceSong)) {
                             is MusicTrackResult.Found -> {
                                 Timber.tag(MUSIC_VIDEO_TAG).d(
@@ -2095,13 +2489,12 @@ class MusicService :
                     val resource = result.resource
                     if (resource == null || (wantVideo && !resource.hasVideo)) {
                         Timber.tag(MUSIC_VIDEO_TAG).w(
-                            "mode resource unusable generation=%d targetVideoId=%s wantVideo=%s resourcePresent=%s hasVideo=%s error=%s",
+                            "mode resource unusable generation=%d targetVideoId=%s wantVideo=%s resourcePresent=%s hasVideo=%s",
                             generation,
                             playbackSong.id,
                             wantVideo,
                             resource != null,
                             resource?.hasVideo,
-                            result.errorReason,
                         )
                         showPlaybackErrorToast(
                             getString(
@@ -2187,11 +2580,11 @@ class MusicService :
                 } catch (error: Exception) {
                     if (isCurrentVideoModeTarget(target, generation)) {
                         Timber.tag(MUSIC_VIDEO_TAG).w(
-                            error,
-                            "mode failed generation=%d sourceVideoId=%s wantVideo=%s",
+                            "mode failed generation=%d sourceVideoId=%s wantVideo=%s type=%s",
                             generation,
                             sourceSong.id,
                             wantVideo,
+                            error::class.simpleName,
                         )
                         showPlaybackErrorToast(
                             getString(
@@ -2398,6 +2791,7 @@ class MusicService :
         val currentPlaybackInstanceId: Long,
         val nextVideoId: String?,
         val shouldPreload: Boolean,
+        val hasValidPreload: Boolean,
     )
 
     private data class NextTrackPreloadAttempt(

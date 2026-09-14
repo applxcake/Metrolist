@@ -522,6 +522,7 @@
     </plurals>
     <string name="backup_sensitive_message">ब्याकअपमा तपाईंका API कुञ्जीहरू, खाता प्रमाणहरू, प्रमाणीकरण कुकीहरू, सेसन टोकनहरू र अन्य संवेदनशील जानकारीहरू समावेश हुन्छन्। यो फाइल भएको जोसुकैले पनि तपाईंका खाताहरूमा पहुँच गर्न सक्नेछ। यसलाई सुरक्षित रूपमा भण्डारण गर्नुहोस् र यसलाई कहिल्यै पनि शेयर नगर्नुहोस्।</string>
     <string name="restore_database_incompatible">यो ब्याकअपले %1$d संस्करणको डाटाबेस प्रयोग गर्छ, तर यो एपले %2$d संस्करणसम्म मात्र समर्थन गर्छ। Metrolist अपडेट गरेर फेरि प्रयास गर्नुहोस्।</string>
+    <string name="enable_music_videos_desc">आधिकारिक सङ्गीत भिडियो प्ले गर्न अनुमति दिनुहोस् र भिडियो बटन देखाउनुहोस्</string>
     <string name="lyrics_timing_unsynced">असिङ्क्रोनाइज गरिएका लिरिक्स</string>
     <string name="lyrics_timing_line_synced">हरफअनुसार सिङ्क्रोनाइज गरिएका लिरिक्स</string>
     <string name="lyrics_timing_word_synced">शब्दअनुसार सिङ्क्रोनाइज गरिएका लिरिक्स</string>
@@ -545,4 +546,9 @@
     <string name="startup_error_message">Metrolist ले आफ्नो नेटिभ रनटाइम वा अस्थायी भण्डारण सुरु गर्न सकेन।\n\nस्थान: %1$s\nत्रुटि: %2$s\n\nडिस्कमा खाली ठाउँ बनाउनुहोस् वा अस्थायी डाइरेक्टरी परिवर्तन गर्नुहोस्, त्यसपछि Metrolist पुनः सुरु गर्नुहोस्।</string>
     <string name="bitrate_value">%1$d किलोबिट/सेकेन्ड</string>
     <string name="sample_rate_value">%1$d हर्ट्ज</string>
+    <string name="auto_play_music_videos">सङ्गीत भिडियोहरू स्वतः प्ले गर्नुहोस्</string>
+    <string name="auto_play_music_videos_desc">भिडियो ट्र्याकका लागि भिडियो स्वतः सुरु गर्नुहोस्</string>
+    <string name="device_connect_confirm_pairing">जोडा बनाउने कार्य पुष्टि गर्नुहोस्</string>
+    <string name="device_connect_pairing_code">कोड: %1$s</string>
+    <string name="device_connect_confirm">कोडहरू मेल खान्छन्</string>
 </resources>

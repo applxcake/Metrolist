@@ -71,6 +71,8 @@ class AudioPlayerTest {
             assertTrue(player.isPrepared)
             assertFalse(player.workersActive)
             assertFalse(player.isPlaying())
+            assertTrue(player.prebuffer())
+            assertEquals(0L, player.getCurrentPosition())
 
             player.close()
             assertFalse(player.isPrepared)

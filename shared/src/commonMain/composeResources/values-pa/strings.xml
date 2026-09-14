@@ -146,6 +146,7 @@
     <string name="backup_restore_title">ਬੈਕਅੱਪ ਅਤੇ ਰੀਸਟੋਰ</string>
     <string name="import_playlist">ਪਲੇਲਿਸਟ ਅਯਾਤ ਕਰੋ</string>
     <string name="playlist_name">ਪਲੇਲਿਸਟ ਦਾ ਨਾਮ</string>
+    <string name="enable_music_videos_desc">ਅਧਿਕਾਰਤ ਸੰਗੀਤ ਵੀਡੀਓ ਚਲਾਉਣ ਦੀ ਆਗਿਆ ਦਿਓ ਅਤੇ ਵੀਡੀਓ ਬਟਨ ਦਿਖਾਓ</string>
     <string name="equalizer">ਈਕੋਲਾਈਜ਼ਰ</string>
     <string name="lyrics_timing_unsynced">ਸਮੇਂ ਨਾਲ ਨਾ ਮਿਲਾਏ ਗਏ ਬੋਲ</string>
     <string name="lyrics_timing_line_synced">ਹਰ ਲਾਈਨ ਅਨੁਸਾਰ ਸਮੇਂ ਨਾਲ ਮਿਲਾਏ ਬੋਲ</string>
@@ -160,4 +161,9 @@
     <string name="imported_playlist">ਇੰਪੋਰਟ ਕੀਤੀ ਪਲੇਲਿਸਟ</string>
     <string name="bitrate_value">%1$d ਕਿਲੋਬਿਟ/ਸਕਿੰਟ</string>
     <string name="sample_rate_value">%1$d ਹਰਟਜ਼</string>
+    <string name="auto_play_music_videos">ਸੰਗੀਤ ਵੀਡੀਓ ਆਪਣੇ ਆਪ ਚਲਾਓ</string>
+    <string name="auto_play_music_videos_desc">ਵੀਡੀਓ ਟਰੈਕਾਂ ਲਈ ਵੀਡੀਓ ਆਪਣੇ ਆਪ ਸ਼ੁਰੂ ਕਰੋ</string>
+    <string name="device_connect_confirm_pairing">ਪੇਅਰਿੰਗ ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ</string>
+    <string name="device_connect_pairing_code">ਕੋਡ: %1$s</string>
+    <string name="device_connect_confirm">ਕੋਡ ਮੇਲ ਖਾਂਦੇ ਹਨ</string>
 </resources>

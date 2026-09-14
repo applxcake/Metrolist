@@ -583,6 +583,7 @@
     <string name="lastfm_show_on_home">Näytä kotinäytössä</string>
     <string name="lastfm_show_on_home_description">Näytä suosikkiartistisi ja pakkomielteesi kotinäytöllä</string>
     <string name="lastfm_friends_title">Kavereiden aktiivisuus</string>
+    <string name="enable_music_videos_desc">Salli virallisten musiikkivideoiden toisto ja näytä videopainike</string>
     <string name="equalizer">Taajuuskorjain</string>
     <string name="lyrics_timing_unsynced">Synkronoimattomat sanoitukset</string>
     <string name="lyrics_timing_line_synced">Rivikohtaisesti synkronoidut sanoitukset</string>
@@ -602,4 +603,9 @@
     <string name="imported_playlist">Tuotu soittolista</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Toista musiikkivideot automaattisesti</string>
+    <string name="auto_play_music_videos_desc">Aloita videon toisto automaattisesti videokappaleille</string>
+    <string name="device_connect_confirm_pairing">Vahvista laitepari</string>
+    <string name="device_connect_pairing_code">Koodi: %1$s</string>
+    <string name="device_connect_confirm">Koodit täsmäävät</string>
 </resources>

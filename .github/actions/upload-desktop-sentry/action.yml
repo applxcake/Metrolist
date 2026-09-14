@@ -1,0 +1,128 @@
+name: Upload desktop Sentry debug files
+description: Upload artifact-bound JVM source context and Windows native symbols
+inputs:
+  sentry-auth-token:
+    description: Sentry auth token
+    required: true
+  source-revision:
+    description: Exact commit used to build the package
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Download pinned Sentry CLI
+      shell: bash
+      env:
+        SENTRY_AUTH_TOKEN: ${{ inputs.sentry-auth-token }}
+      run: |
+        set -euo pipefail
+        version="3.7.0"
+        case "${RUNNER_OS}:${RUNNER_ARCH}" in
+          Linux:X64)
+            asset="sentry-cli-Linux-x86_64"
+            sha256="cec71d46a7cc394c94b6e75f1601985c710d457376c546ef3975567b3671563b"
+            ;;
+          macOS:X64)
+            asset="sentry-cli-Darwin-x86_64"
+            sha256="fcd74786b4d95c6b7531662607897aadd5ab5d64c5d0468a6f4bd97ad04bedb8"
+            ;;
+          macOS:ARM64)
+            asset="sentry-cli-Darwin-arm64"
+            sha256="c66564094fbe56ee3b359f7574541f858b8d1df0328a0a759da972fbf1886048"
+            ;;
+          Windows:X64)
+            asset="sentry-cli-Windows-x86_64.exe"
+            sha256="8643986aec8d8cf8d69cd476d67427578e5dbbda378eba506d199681082abe5a"
+            ;;
+          *)
+            echo "Unsupported runner: ${RUNNER_OS}:${RUNNER_ARCH}" >&2
+            exit 1
+            ;;
+        esac
+        cli="${RUNNER_TEMP}/${asset}"
+        curl --fail --location --silent --show-error --retry 3 \
+          "https://downloads.sentry-cdn.com/sentry-cli/${version}/${asset}" \
+          --output "$cli"
+        printf '%s  %s\n' "$sha256" "$cli" | sha256sum --check --status
+        chmod +x "$cli"
+        echo "SENTRY_CLI=$cli" >> "$GITHUB_ENV"
+
+    - name: Verify packaged JVM debug identity
+      shell: bash
+      env:
+        SOURCE_REVISION: ${{ inputs.source-revision }}
+      run: |
+        set -euo pipefail
+        [[ "$(git rev-parse HEAD)" == "$SOURCE_REVISION" ]] || {
+          echo "Source checkout does not match packaged revision" >&2
+          exit 1
+        }
+        meta="desktopApp/build/generated/sentry/sentry-debug-meta.properties"
+        test -f "$meta"
+        bundle_id="$(awk -F= '$1 == "io.sentry.bundle-ids" { print $2; exit }' "$meta")"
+        [[ "$bundle_id" =~ ^[0-9a-fA-F-]{36}$ ]] || { echo "Invalid Sentry JVM bundle ID" >&2; exit 1; }
+        found=false
+        unpack="${RUNNER_TEMP}/metrolist-sentry-meta"
+        while IFS= read -r -d '' jar_file; do
+          rm -rf "$unpack"
+          mkdir -p "$unpack"
+          absolute_jar="$(cd "$(dirname "$jar_file")" && pwd)/$(basename "$jar_file")"
+          if command -v cygpath >/dev/null 2>&1; then absolute_jar="$(cygpath -w "$absolute_jar")"; fi
+          (cd "$unpack" && jar xf "$absolute_jar" sentry-debug-meta.properties)
+          if [[ -f "$unpack/sentry-debug-meta.properties" ]]; then
+            cmp "$meta" "$unpack/sentry-debug-meta.properties"
+            found=true
+          fi
+        done < <(find desktopApp/build/compose/binaries -type f -name '*.jar' -print0)
+        [[ "$found" == true ]] || { echo "Packaged desktop artifact has no Sentry JVM debug identity" >&2; exit 1; }
+
+    - name: Upload JVM source context
+      shell: bash
+      env:
+        SENTRY_AUTH_TOKEN: ${{ inputs.sentry-auth-token }}
+      run: |
+        set -euo pipefail
+        test -n "$SENTRY_AUTH_TOKEN"
+        meta="desktopApp/build/generated/sentry/sentry-debug-meta.properties"
+        bundle_id="$(awk -F= '$1 == "io.sentry.bundle-ids" { print $2; exit }' "$meta")"
+        source_root="${RUNNER_TEMP}/metrolist-sentry-sources"
+        bundle_dir="${RUNNER_TEMP}/metrolist-sentry-jvm"
+        rm -rf "$source_root" "$bundle_dir"
+        mkdir -p "$source_root" "$bundle_dir"
+        for source in \
+          desktopApp/src/jvmMain/kotlin \
+          shared/src/commonMain/kotlin \
+          shared/src/jvmSharedMain/kotlin \
+          shared/src/desktopMain/kotlin; do
+          test -d "$source"
+          tar -cf - "$source" | tar -C "$source_root" -xf -
+        done
+        "$SENTRY_CLI" debug-files bundle-jvm \
+          --org metrolistgroup \
+          --output "$bundle_dir" \
+          --debug-id "$bundle_id" \
+          "$source_root"
+        "$SENTRY_CLI" debug-files upload \
+          --org metrolistgroup \
+          --project metrolist-kmp \
+          --auth-token "$SENTRY_AUTH_TOKEN" \
+          --type jvm \
+          --wait \
+          "$bundle_dir"
+
+    - name: Upload Windows bridge symbols
+      if: runner.os == 'Windows'
+      shell: bash
+      env:
+        SENTRY_AUTH_TOKEN: ${{ inputs.sentry-auth-token }}
+      run: |
+        set -euo pipefail
+        pdb="external/windows/metrolist-media-controls.pdb"
+        test -f "$pdb"
+        "$SENTRY_CLI" debug-files upload \
+          --org metrolistgroup \
+          --project metrolist-kmp \
+          --auth-token "$SENTRY_AUTH_TOKEN" \
+          --type pdb \
+          --wait \
+          "$pdb"

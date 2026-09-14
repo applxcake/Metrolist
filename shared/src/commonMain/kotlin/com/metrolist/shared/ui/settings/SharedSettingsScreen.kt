@@ -1544,30 +1544,32 @@ fun rememberMetrolistSettingsRegistry(
                 id = "seekDuration",
                 title = stringResource(Res.string.seek_duration),
                 description = stringResource(Res.string.seek_duration_description),
-                valueLabel = "${settings.seekDurationSeconds} s",
+                valueLabel = stringResource(Res.string.settings_seconds_value, settings.seekDurationSeconds),
                 value = settings.seekDurationSeconds.toFloat(),
                 range = 5f..30f,
                 steps = 4,
-                valueFormatter = { "${it.roundToInt()} s" },
+                valueFormatter = { stringResource(Res.string.settings_seconds_value, it.roundToInt()) },
             ) { settings.seekDurationSeconds = it.roundToInt() }
         }
-        if (host.platform == SettingsPlatform.DESKTOP) {
+        if (host.platform != SettingsPlatform.IOS) {
             group("crossfade", stringResource(Res.string.crossfade)) {
-                val playbackSpeed = host.playbackSpeedOverride ?: settings.playbackSpeed
-                slider(
-                    id = "playbackSpeed",
-                    title = stringResource(Res.string.playback_speed),
-                    description = host.playbackSpeedDescription,
-                    valueLabel = stringResource(Res.string.playback_speed_value, formatPlaybackSpeed(playbackSpeed)),
-                    value = playbackSpeed.coerceIn(0.5f, 2f),
-                    range = 0.5f..2f,
-                    steps = 29,
-                    enabled = host.playbackSpeedEnabled,
-                    valueFormatter = { stringResource(Res.string.playback_speed_value, formatPlaybackSpeed(it)) },
-                ) { value ->
-                    val rounded = (value * 20).roundToInt() / 20f
-                    settings.playbackSpeed = rounded
-                    host.onFloatSettingChanged(SettingsChangeEffect.PLAYBACK_SPEED, rounded)
+                if (host.platform == SettingsPlatform.DESKTOP) {
+                    val playbackSpeed = host.playbackSpeedOverride ?: settings.playbackSpeed
+                    slider(
+                        id = "playbackSpeed",
+                        title = stringResource(Res.string.playback_speed),
+                        description = host.playbackSpeedDescription,
+                        valueLabel = stringResource(Res.string.playback_speed_value, formatPlaybackSpeed(playbackSpeed)),
+                        value = playbackSpeed.coerceIn(0.5f, 2f),
+                        range = 0.5f..2f,
+                        steps = 29,
+                        enabled = host.playbackSpeedEnabled,
+                        valueFormatter = { stringResource(Res.string.playback_speed_value, formatPlaybackSpeed(it)) },
+                    ) { value ->
+                        val rounded = (value * 20).roundToInt() / 20f
+                        settings.playbackSpeed = rounded
+                        host.onFloatSettingChanged(SettingsChangeEffect.PLAYBACK_SPEED, rounded)
+                    }
                 }
                 switch(
                     id = "crossfadeEnabled",
@@ -1582,11 +1584,12 @@ fun rememberMetrolistSettingsRegistry(
                     slider(
                         id = "crossfadeDuration",
                         title = stringResource(Res.string.crossfade_duration),
-                        valueLabel = "${settings.crossfadeDuration.roundToInt()} s",
+                        valueLabel =
+                            stringResource(Res.string.settings_seconds_value, settings.crossfadeDuration.roundToInt()),
                         value = settings.crossfadeDuration,
                         range = 1f..15f,
                         steps = 13,
-                        valueFormatter = { "${it.roundToInt()} s" },
+                        valueFormatter = { stringResource(Res.string.settings_seconds_value, it.roundToInt()) },
                     ) { settings.crossfadeDuration = it.roundToInt().toFloat() }
                 }
                 switch(
@@ -1777,6 +1780,14 @@ fun rememberMetrolistSettingsRegistry(
                     description = stringResource(Res.string.enable_music_videos_desc),
                     checked = settings.enableMusicVideos,
                 ) { settings.enableMusicVideos = it }
+                if (settings.enableMusicVideos) {
+                    switch(
+                        id = "autoPlayMusicVideos",
+                        title = stringResource(Res.string.auto_play_music_videos),
+                        description = stringResource(Res.string.auto_play_music_videos_desc),
+                        checked = settings.autoPlayMusicVideos,
+                    ) { settings.autoPlayMusicVideos = it }
+                }
             }
             switch(
                 id = "hideNonMusicalVideos",

@@ -274,6 +274,43 @@ class MusicPlayerRestoreTest {
         }
     }
 
+    @Test
+    fun seekingAndPausingKeepPreparedGaplessTrackReadyForPromotion() {
+        val currentFile = Files.createTempFile("metrolist-player-gapless-current", ".wav")
+        val nextFile = Files.createTempFile("metrolist-player-gapless-next", ".wav")
+        val player = MusicPlayer()
+        try {
+            Files.write(currentFile, silentWav())
+            Files.write(nextFile, silentWav())
+            assumeAudioOutputAvailable()
+            val current = SongItem("current", "Current", null, emptyList(), null)
+            val next = SongItem("next", "Next", null, emptyList(), null)
+            val currentResource = resource(current.id, currentFile.toString())
+            val nextResource = resource(next.id, nextFile.toString())
+
+            assertTrue(player.playPaused(current, currentResource))
+            val token =
+                assertNotNull(
+                    player.prepareNextTrack(
+                        resource = nextResource,
+                        expectedCurrentPlaybackInstanceId = player.currentPlaybackInstanceId,
+                        expectedCurrentVideoId = current.id,
+                        startPaused = true,
+                    ),
+                )
+
+            player.seekTo(500L)
+            player.pause()
+
+            assertTrue(player.swapToNext(token, nextResource))
+            assertEquals(next.id, player.currentPlaybackResource.value?.videoId)
+        } finally {
+            player.release()
+            Files.deleteIfExists(currentFile)
+            Files.deleteIfExists(nextFile)
+        }
+    }
+
     private fun resource(
         videoId: String,
         url: String,

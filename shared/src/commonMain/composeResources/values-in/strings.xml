@@ -1159,4 +1159,9 @@
     <string name="ms_unit">ms</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Putar video musik secara otomatis</string>
+    <string name="auto_play_music_videos_desc">Mulai pemutaran video secara otomatis untuk trek video</string>
+    <string name="device_connect_confirm_pairing">Konfirmasi penyandingan</string>
+    <string name="device_connect_pairing_code">Kode: %1$s</string>
+    <string name="device_connect_confirm">Kode cocok</string>
 </resources>

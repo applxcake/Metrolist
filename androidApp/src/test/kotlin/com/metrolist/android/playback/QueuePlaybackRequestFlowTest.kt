@@ -2,6 +2,7 @@ package com.metrolist.android.playback
 
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.QueuePlaybackRequest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.onEach
@@ -13,6 +14,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class QueuePlaybackRequestFlowTest {
@@ -53,6 +55,132 @@ class QueuePlaybackRequestFlowTest {
     }
 
     @Test
+    fun connectedUpdateDuringExplicitDisconnectDoesNotConsumeItsGuard() {
+        val suppression = CastDisconnectSuppression()
+
+        suppression.beginExplicitDisconnect()
+        assertFalse(suppression.onConnectionState(isConnected = true))
+        suppression.finishExplicitDisconnect(disconnected = true)
+
+        assertTrue(suppression.onConnectionState(isConnected = false))
+    }
+
+    @Test
+    fun switchingCastReceiversSuppressesTheIntermediateDisconnect() {
+        val suppression = CastDisconnectSuppression()
+
+        suppression.beginReplacement()
+
+        assertTrue(suppression.onConnectionState(isConnected = false))
+        assertFalse(suppression.onConnectionState(isConnected = true))
+    }
+
+    @Test
+    fun aNewCastConnectionClearsAnUnobservedOldDisconnectGuard() {
+        val suppression = CastDisconnectSuppression()
+
+        suppression.beginExplicitDisconnect()
+        suppression.finishExplicitDisconnect(disconnected = true)
+
+        assertFalse(suppression.onConnectionState(isConnected = true))
+        assertFalse(suppression.onConnectionState(isConnected = false))
+    }
+
+    @Test
+    fun failedCastReplacementDisconnectsAndRecoversLocally() =
+        runBlocking {
+            val suppression = CastDisconnectSuppression()
+            var connected = true
+            var disconnectCalls = 0
+            val failures = mutableListOf<Exception>()
+
+            val result =
+                routeCastQueueReplacement(
+                    suppression = suppression,
+                    isCurrentRequest = { true },
+                    isConnected = { connected },
+                    replace = { throw IllegalStateException("receiver failed") },
+                    disconnect = {
+                        disconnectCalls++
+                        connected = false
+                    },
+                    onFailure = failures::add,
+                )
+
+            assertEquals(CastQueueReplacementResult.LOCAL, result)
+            assertEquals(1, disconnectCalls)
+            assertEquals(1, failures.size)
+            assertTrue(suppression.onConnectionState(isConnected = false))
+            assertFalse(suppression.onConnectionState(isConnected = false))
+        }
+
+    @Test
+    fun replacementFailureThatAlreadyDisconnectedStillRecoversLocally() =
+        runBlocking {
+            val suppression = CastDisconnectSuppression()
+            var connected = true
+            var disconnectCalls = 0
+            var observerSuppressed = false
+
+            val result =
+                routeCastQueueReplacement(
+                    suppression = suppression,
+                    isCurrentRequest = { true },
+                    isConnected = { connected },
+                    replace = {
+                        connected = false
+                        observerSuppressed = suppression.onConnectionState(isConnected = false)
+                        false
+                    },
+                    disconnect = { disconnectCalls++ },
+                )
+
+            assertEquals(CastQueueReplacementResult.LOCAL, result)
+            assertEquals(0, disconnectCalls)
+            assertTrue(observerSuppressed)
+            assertFalse(suppression.onConnectionState(isConnected = false))
+        }
+
+    @Test
+    fun staleCastReplacementDoesNotRecoverAnObsoleteQueueRequest() =
+        runBlocking {
+            var current = true
+
+            val result =
+                routeCastQueueReplacement(
+                    suppression = CastDisconnectSuppression(),
+                    isCurrentRequest = { current },
+                    isConnected = { true },
+                    replace = {
+                        current = false
+                        true
+                    },
+                    disconnect = {},
+                )
+
+            assertEquals(CastQueueReplacementResult.STALE, result)
+        }
+
+    @Test
+    fun cancelledCastReplacementClearsItsDisconnectGuard() =
+        runBlocking {
+            val suppression = CastDisconnectSuppression()
+
+            try {
+                routeCastQueueReplacement(
+                    suppression = suppression,
+                    isCurrentRequest = { true },
+                    isConnected = { true },
+                    replace = { throw CancellationException("superseded request") },
+                    disconnect = {},
+                )
+                fail("Cancellation must propagate")
+            } catch (_: CancellationException) {
+                assertFalse(suppression.onConnectionState(isConnected = false))
+            }
+        }
+
+    @Test
     fun stoppedPlayerRequestsRestoredCurrentSongDespiteCachedRequest() {
         val restored = request(1).song
 
@@ -63,9 +191,11 @@ class QueuePlaybackRequestFlowTest {
     private fun request(
         id: Long,
         positionMs: Long = 0L,
+        resumePlayback: Boolean = true,
     ) = QueuePlaybackRequest(
         requestId = id,
         song = SongItem("song-$id", "Song $id", null, emptyList(), null),
         positionMs = positionMs,
+        resumePlayback = resumePlayback,
     )
 }

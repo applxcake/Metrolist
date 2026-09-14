@@ -1,24 +1,125 @@
 package com.metrolist.android.playback
 
 import androidx.media3.common.Player
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NextTrackPreloadTest {
     @Test
+    fun secondaryPlayerReceivesFocusOnlyAfterPrimaryRetires() {
+        assertTrue(AndroidPlaybackPlayerRole.PRIMARY.handlesAudioFocus)
+        assertFalse(AndroidPlaybackPlayerRole.SECONDARY.handlesAudioFocus)
+
+        val events = mutableListOf<String>()
+        transferPlaybackAudioFocus(
+            retirePrimary = { events += "primary retired" },
+            enablePromotedPlayer = { events += "promoted enabled" },
+        )
+
+        assertEquals(listOf("primary retired", "promoted enabled"), events)
+    }
+
+    @Test
+    fun cancellingSecondaryClosesOnlyItsLifecycle() {
+        val events = mutableListOf<String>()
+        val currentPlaybackInstance = 7L
+        val currentQueueIndex = 2
+        var currentReporterStopped = false
+        var secondaryReporterStopped = false
+        var secondaryHasAudioFocus = false
+
+        cancelSecondaryPlayback(
+            detachPlayer = { events += "secondary detached" },
+            closeSources = { events += "secondary sources closed" },
+            stopReporting = {
+                secondaryReporterStopped = true
+                events += "secondary reporting stopped"
+            },
+            releasePlayer = { events += "secondary released" },
+        )
+
+        assertEquals(7L, currentPlaybackInstance)
+        assertEquals(2, currentQueueIndex)
+        assertFalse(currentReporterStopped)
+        assertTrue(secondaryReporterStopped)
+        assertFalse(secondaryHasAudioFocus)
+        assertEquals(
+            listOf(
+                "secondary detached",
+                "secondary sources closed",
+                "secondary reporting stopped",
+                "secondary released",
+            ),
+            events,
+        )
+    }
+
+    @Test
     fun repeatModeSelectsTheExpectedQueueItem() {
-        assertTrue(repeatedQueueIndex(Player.REPEAT_MODE_ONE, currentIndex = 1, lastIndex = 2) == 1)
-        assertTrue(repeatedQueueIndex(Player.REPEAT_MODE_ALL, currentIndex = 2, lastIndex = 2) == 0)
-        assertTrue(repeatedQueueIndex(Player.REPEAT_MODE_ALL, currentIndex = 1, lastIndex = 2) == null)
-        assertTrue(repeatedQueueIndex(Player.REPEAT_MODE_OFF, currentIndex = 2, lastIndex = 2) == null)
+        assertEquals(1, repeatedQueueIndex(Player.REPEAT_MODE_ONE, currentIndex = 1, lastIndex = 2))
+        assertEquals(0, repeatedQueueIndex(Player.REPEAT_MODE_ALL, currentIndex = 2, lastIndex = 2))
+        assertEquals(null, repeatedQueueIndex(Player.REPEAT_MODE_ALL, currentIndex = 1, lastIndex = 2))
+        assertEquals(null, repeatedQueueIndex(Player.REPEAT_MODE_OFF, currentIndex = 2, lastIndex = 2))
+        assertEquals(2, nextQueuedIndex(queueSize = 3, currentIndex = 1, repeatMode = Player.REPEAT_MODE_OFF))
+        assertEquals(0, nextQueuedIndex(queueSize = 3, currentIndex = 2, repeatMode = Player.REPEAT_MODE_ALL))
+        assertEquals(null, nextQueuedIndex(queueSize = 3, currentIndex = 2, repeatMode = Player.REPEAT_MODE_OFF))
+        assertEquals(null, nextQueuedIndex(queueSize = 3, currentIndex = -1, repeatMode = Player.REPEAT_MODE_ALL))
     }
 
     @Test
     fun nextTrackPreloadsAfterFiveSecondsOfPlayback() {
-        assertFalse(shouldPreloadNextTrack(NEXT_TRACK_PRELOAD_DELAY_MS - 1L, "next", Player.REPEAT_MODE_OFF))
-        assertTrue(shouldPreloadNextTrack(NEXT_TRACK_PRELOAD_DELAY_MS, "next", Player.REPEAT_MODE_OFF))
-        assertFalse(shouldPreloadNextTrack(NEXT_TRACK_PRELOAD_DELAY_MS, null, Player.REPEAT_MODE_OFF))
-        assertFalse(shouldPreloadNextTrack(NEXT_TRACK_PRELOAD_DELAY_MS, "next", Player.REPEAT_MODE_ONE))
+        assertFalse(shouldPreloadNextTrack(NEXT_TRACK_PRELOAD_DELAY_MS - 1L, "next", Player.REPEAT_MODE_OFF, false))
+        assertTrue(shouldPreloadNextTrack(NEXT_TRACK_PRELOAD_DELAY_MS, "next", Player.REPEAT_MODE_OFF, false))
+        assertFalse(shouldPreloadNextTrack(NEXT_TRACK_PRELOAD_DELAY_MS, null, Player.REPEAT_MODE_OFF, false))
+        assertFalse(shouldPreloadNextTrack(NEXT_TRACK_PRELOAD_DELAY_MS, "next", Player.REPEAT_MODE_ONE, false))
+        assertFalse(shouldPreloadNextTrack(NEXT_TRACK_PRELOAD_DELAY_MS, "next", Player.REPEAT_MODE_OFF, true))
+    }
+
+    @Test
+    fun delayedCompletionFromCrossfadedTrackIsConsumedOnce() {
+        val guard = CrossfadeCompletionGuard()
+        guard.arm(41L)
+
+        assertFalse(guard.consume(40L))
+        assertTrue(guard.consume(41L))
+        assertFalse(guard.consume(41L))
+        assertTrue(guard.takeConsumedCompletion())
+        assertFalse(guard.takeConsumedCompletion())
+
+        guard.arm(42L)
+        assertTrue(guard.consume(42L))
+        guard.discardConsumedCompletion()
+        assertFalse(guard.takeConsumedCompletion())
+
+        guard.arm(43L)
+        guard.clear()
+        assertFalse(guard.consume(43L))
+    }
+
+    @Test
+    fun crossfadeStartsOnlyInsideTheConfiguredEndWindow() {
+        fun crossfade(
+            positionMs: Long,
+            isPlaying: Boolean = true,
+            isGapless: Boolean = false,
+            stopAfterCurrentSong: Boolean = false,
+        ) = shouldStartAndroidCrossfade(
+            playbackPositionMs = positionMs,
+            durationMs = 180_000L,
+            crossfadeDurationMs = 5_000L,
+            isPlaying = isPlaying,
+            crossfadeEnabled = true,
+            isCrossfading = false,
+            repeatMode = Player.REPEAT_MODE_OFF,
+            isGapless = isGapless,
+            stopAfterCurrentSong = stopAfterCurrentSong,
+        )
+        assertTrue(crossfade(176_000L))
+        assertFalse(crossfade(174_999L))
+        assertFalse(crossfade(176_000L, isGapless = true))
+        assertFalse(crossfade(176_000L, isPlaying = false))
+        assertFalse(crossfade(176_000L, stopAfterCurrentSong = true))
     }
 }

@@ -2367,4 +2367,9 @@
     <string name="ms_unit">ms</string>
     <string name="bitrate_value">%1$d kbit/sn</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Müzik videolarını otomatik oynat</string>
+    <string name="auto_play_music_videos_desc">Video parçaları için video oynatmayı otomatik başlat</string>
+    <string name="device_connect_confirm_pairing">Eşleştirmeyi onayla</string>
+    <string name="device_connect_pairing_code">Kod: %1$s</string>
+    <string name="device_connect_confirm">Kodlar eşleşiyor</string>
 </resources>

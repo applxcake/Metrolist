@@ -8,7 +8,9 @@
 package com.metrolist.desktop.utils
 
 import androidx.compose.runtime.snapshotFlow
+import com.metrolist.desktop.state.ListenTogetherState
 import com.metrolist.desktop.state.PlayerState
+import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.utils.OsUtil
@@ -24,10 +26,19 @@ import org.freedesktop.dbus.annotations.DBusInterfaceName
 import org.freedesktop.dbus.connections.impl.DBusConnection
 import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
 import org.freedesktop.dbus.exceptions.DBusException
+import org.freedesktop.dbus.interfaces.DBus
 import org.freedesktop.dbus.interfaces.DBusInterface
 import org.freedesktop.dbus.interfaces.Properties
 import org.freedesktop.dbus.messages.DBusSignal
+import org.freedesktop.dbus.types.UInt32
 import org.freedesktop.dbus.types.Variant
+import java.net.URI
+import java.util.ArrayList
+import java.util.HashMap
+
+private const val MPRIS_PLAYER_INTERFACE = "org.mpris.MediaPlayer2.Player"
+private val CONTROL_CAPABILITY_PROPERTIES =
+    listOf("CanControl", "CanPlay", "CanPause", "CanSeek", "CanGoNext", "CanGoPrevious")
 
 object MprisManager {
     private val scopeJob = Job()
@@ -36,6 +47,7 @@ object MprisManager {
     private var lifecycleGeneration = 0L
     private var shutdown = false
     private var connection: DBusConnection? = null
+    private var busName: String? = null
     private var mediaPlayer: MprisMediaPlayer? = null
     var onQuit: (() -> Unit)? = null
     var onRaise: (() -> Unit)? = null
@@ -50,31 +62,13 @@ object MprisManager {
 
         scope.launch {
             var localConnection: DBusConnection? = null
+            var localBusName: String? = null
             try {
                 println("[MPRIS] Initializing (V14)...")
                 localConnection = DBusConnectionBuilder.forSessionBus().build()
 
                 val primaryName = "org.mpris.MediaPlayer2.metrolist"
-                try {
-                    // Try to claim the primary name. Don't queue if taken.
-                    localConnection.requestBusName(primaryName)
-                } catch (e: DBusException) {
-                    // If primary name is taken, try a unique name with PID
-                    val pid =
-                        java.lang.management.ManagementFactory
-                            .getRuntimeMXBean()
-                            .name
-                            .split("@")[0]
-                    val fallbackName = "$primaryName.instance$pid"
-                    try {
-                        localConnection.requestBusName(fallbackName)
-                    } catch (e2: Exception) {
-                        // If even fallback fails, just give up on MPRIS for this instance
-                        println("[MPRIS] Could not claim any bus name. MPRIS disabled for this instance.")
-                        closeConnection(localConnection)
-                        return@launch
-                    }
-                }
+                localBusName = requestMprisBusName(localConnection, primaryName)
 
                 val localPlayer = MprisMediaPlayer()
                 localConnection.exportObject("/org/mpris/MediaPlayer2", localPlayer)
@@ -84,12 +78,13 @@ object MprisManager {
                             false
                         } else {
                             connection = localConnection
+                            busName = localBusName
                             mediaPlayer = localPlayer
                             true
                         }
                     }
                 if (!published) {
-                    closeConnection(localConnection)
+                    closeConnection(localConnection, localBusName)
                     localConnection = null
                     return@launch
                 }
@@ -98,16 +93,17 @@ object MprisManager {
             } catch (e: DBusException) {
                 // This is caught if the session bus is not available at all
                 println("[MPRIS] DBus session bus not available, MPRIS disabled.")
-                localConnection?.let(::closeConnection)
+                localConnection?.let { closeConnection(it, localBusName) }
             } catch (e: Throwable) {
                 localConnection?.let { failedConnection ->
                     synchronized(lifecycleLock) {
                         if (connection === failedConnection) {
                             connection = null
+                            busName = null
                             mediaPlayer = null
                         }
                     }
-                    closeConnection(failedConnection)
+                    closeConnection(failedConnection, localBusName)
                 }
                 println("[MPRIS] Failed to initialize: ${e.message}")
                 e.printStackTrace()
@@ -121,53 +117,71 @@ object MprisManager {
                 if (shutdown) return
                 shutdown = true
                 lifecycleGeneration++
-                connection.also {
+                connection?.let { it to busName }.also {
                     connection = null
+                    busName = null
                     mediaPlayer = null
                     onQuit = null
                     onRaise = null
                 }
             }
         scope.cancel()
-        connectionToClose?.let(::closeConnection)
+        connectionToClose?.let { (connection, name) -> closeConnection(connection, name) }
     }
 
-    private fun closeConnection(connection: DBusConnection) {
+    private fun closeConnection(
+        connection: DBusConnection,
+        name: String?,
+    ) {
         runCatching { connection.unExportObject("/org/mpris/MediaPlayer2") }
-        runCatching { connection.releaseBusName("org.mpris.MediaPlayer2.metrolist") }
+        name?.let { runCatching { connection.releaseBusName(it) } }
         runCatching { connection.disconnect() }
     }
 
     private fun observePlayerState() {
         scope.launch {
-            combine(PlayerState.player.isPlaying, PlayerState.player.currentSong) { playing, song ->
-                when {
-                    song == null -> "Stopped"
-                    playing -> "Playing"
-                    else -> "Paused"
+            snapshotFlow { PlayerState.currentTrack to PlayerState.isPlaying }
+                .collectLatest { (song, playing) ->
+                    val status =
+                        when {
+                            song == null -> "Stopped"
+                            playing -> "Playing"
+                            else -> "Paused"
+                        }
+                    mediaPlayer?.updatePlaybackStatus(status)
+                    emitPropertyChange("org.mpris.MediaPlayer2.Player", "PlaybackStatus", Variant(status, "s"))
                 }
-            }.collectLatest { status ->
-                mediaPlayer?.updatePlaybackStatus(status)
-                emitPropertyChange("org.mpris.MediaPlayer2.Player", "PlaybackStatus", Variant(status, "s"))
-            }
         }
 
         scope.launch {
             combine(
                 snapshotFlow { PlayerState.currentTrack },
-                PlayerState.player.duration,
+                PlayerState.playbackDuration,
                 ::songWithPlaybackDuration,
             ).collectLatest { song ->
                 mediaPlayer?.updateMetadata(song)
                 val meta = mediaPlayer?.getMetadata()
                 if (!meta.isNullOrEmpty()) {
-                    emitPropertyChange("org.mpris.MediaPlayer2.Player", "Metadata", Variant(java.util.HashMap(meta), "a{sv}"))
+                    emitPropertyChange("org.mpris.MediaPlayer2.Player", "Metadata", Variant(HashMap(meta), "a{sv}"))
                 }
             }
         }
 
         scope.launch {
-            PlayerState.player.currentPosition.collectLatest { pos ->
+            combine(
+                snapshotFlow { PlayerState.currentTrack != null },
+                ListenTogetherState.listenTogetherManager.role,
+                ListenTogetherState.listenTogetherManager.isInRoom,
+            ) { hasTrack, role, isInRoom ->
+                hasTrack && !(isInRoom && role == ListenTogetherRoomRole.GUEST)
+            }.collectLatest { controlsAvailable ->
+                val properties = mediaPlayer?.controlCapabilityProperties(controlsAvailable) ?: return@collectLatest
+                emitPropertyChanges(MPRIS_PLAYER_INTERFACE, properties)
+            }
+        }
+
+        scope.launch {
+            PlayerState.playbackPosition.collectLatest { pos ->
                 mediaPlayer?.updatePosition(pos * 1000)
             }
         }
@@ -202,13 +216,15 @@ object MprisManager {
         interfaceName: String,
         propertyName: String,
         variantValue: Variant<*>,
+    ) = emitPropertyChanges(interfaceName, mapOf(propertyName to variantValue))
+
+    private fun emitPropertyChanges(
+        interfaceName: String,
+        changedProperties: Map<String, Variant<*>>,
     ) {
         val conn = synchronized(lifecycleLock) { connection } ?: return
         try {
-            val changedProps = java.util.HashMap<String, Variant<*>>()
-            changedProps[propertyName] = variantValue
-            val signal = Properties.PropertiesChanged("/org/mpris/MediaPlayer2", interfaceName, changedProps, java.util.ArrayList())
-            conn.sendMessage(signal)
+            sendMprisPropertyChanges(conn, interfaceName, changedProperties)
         } catch (e: Exception) {
             println("[MPRIS] Failed to emit property change: ${e.message}")
         }
@@ -252,12 +268,14 @@ object MprisManager {
 
     class MprisMediaPlayer(
         private val isGuestPlaybackLocked: () -> Boolean = { PlayerState.isListenTogetherGuest() },
+        private val hasTrack: () -> Boolean = { PlayerState.currentTrack != null },
     ) : IMprisMediaPlayer2,
         IMprisPlayer,
         Properties {
         @Volatile
         private var playbackStatus = "Stopped"
-        private var metadata = java.util.HashMap<String, Variant<*>>()
+        private var metadata = HashMap<String, Variant<*>>()
+        private val desktopEntry = System.getenv("FLATPAK_ID")?.takeIf(String::isNotBlank) ?: "Metrolist"
 
         @Volatile
         private var position: Long = 0
@@ -276,7 +294,7 @@ object MprisManager {
 
         @Synchronized
         fun updateMetadata(song: SongItem?) {
-            val map = java.util.HashMap<String, Variant<*>>()
+            val map = HashMap<String, Variant<*>>()
             if (song != null) {
                 map["mpris:trackid"] = Variant(mprisTrackPath(song.id), "o")
                 map["mpris:length"] = Variant((song.duration ?: 0) * 1000000L, "x")
@@ -291,11 +309,16 @@ object MprisManager {
         }
 
         @Synchronized
-        fun getMetadata(): java.util.HashMap<String, Variant<*>> = java.util.HashMap(metadata)
+        fun getMetadata(): HashMap<String, Variant<*>> = HashMap(metadata)
 
         fun updatePosition(pos: Long) {
             position = pos
         }
+
+        private fun controlsAvailable(): Boolean = hasTrack() && !isGuestPlaybackLocked()
+
+        internal fun controlCapabilityProperties(available: Boolean = controlsAvailable()): Map<String, Variant<*>> =
+            CONTROL_CAPABILITY_PROPERTIES.associateWith { Variant(available, "b") }
 
         @Suppress("UNCHECKED_CAST")
         override fun <A : Any> Get(
@@ -310,7 +333,7 @@ object MprisManager {
                             "CanRaise" -> true
                             "HasTrackList" -> false
                             "Identity" -> "Metrolist"
-                            "DesktopEntry" -> "metrolist"
+                            "DesktopEntry" -> desktopEntry
                             "SupportedUriSchemes" -> arrayOf("https")
                             "SupportedMimeTypes" -> arrayOf("audio/mpeg", "audio/ogg", "audio/flac")
                             else -> null
@@ -360,12 +383,8 @@ object MprisManager {
                                 1.0
                             }
 
-                            "CanGoNext", "CanGoPrevious", "CanPlay", "CanPause", "CanSeek" -> {
-                                !isGuestPlaybackLocked()
-                            }
-
-                            "CanControl" -> {
-                                true
+                            "CanGoNext", "CanGoPrevious", "CanPlay", "CanPause", "CanSeek", "CanControl" -> {
+                                controlsAvailable()
                             }
 
                             else -> {
@@ -385,38 +404,38 @@ object MprisManager {
             interface_name: String?,
             property_name: String?,
             value: A,
-        ) {
-            if (interface_name == "org.mpris.MediaPlayer2.Player") {
-                when (property_name) {
-                    "LoopStatus" -> {
-                        when (value as String) {
-                            "None" -> PlayerState.repeatMode = RepeatMode.OFF
-                            "Playlist" -> PlayerState.repeatMode = RepeatMode.ALL
-                            "Track" -> PlayerState.repeatMode = RepeatMode.ONE
-                        }
+        ) = dispatch {
+            if (interface_name != "org.mpris.MediaPlayer2.Player" || isGuestPlaybackLocked()) return@dispatch
+            when (property_name) {
+                "LoopStatus" -> {
+                    when (value as? String) {
+                        "None" -> PlayerState.repeatMode = RepeatMode.OFF
+                        "Playlist" -> PlayerState.repeatMode = RepeatMode.ALL
+                        "Track" -> PlayerState.repeatMode = RepeatMode.ONE
                     }
+                }
 
-                    "Shuffle" -> {
-                        val shuffle = value as Boolean
-                        if (PlayerState.shuffleEnabled != shuffle) PlayerState.toggleShuffle()
-                    }
+                "Shuffle" -> {
+                    val shuffle = value as? Boolean ?: return@dispatch
+                    if (PlayerState.shuffleEnabled != shuffle) PlayerState.toggleShuffle()
+                }
 
-                    "Volume" -> {
-                        PlayerState.setVolumeLevel((value as Double).toFloat())
-                    }
+                "Volume" -> {
+                    val volume = value as? Double ?: return@dispatch
+                    PlayerState.setVolumeLevel(volume.toFloat())
                 }
             }
         }
 
         override fun GetAll(interface_name: String?): Map<String, Variant<*>> {
-            val props = java.util.HashMap<String, Variant<*>>()
+            val props = HashMap<String, Variant<*>>()
             when (interface_name) {
                 "org.mpris.MediaPlayer2" -> {
                     props["CanQuit"] = Variant(true, "b")
                     props["CanRaise"] = Variant(true, "b")
                     props["HasTrackList"] = Variant(false, "b")
                     props["Identity"] = Variant("Metrolist", "s")
-                    props["DesktopEntry"] = Variant("metrolist", "s")
+                    props["DesktopEntry"] = Variant(desktopEntry, "s")
                     props["SupportedUriSchemes"] = Variant(arrayOf("https"), "as")
                     props["SupportedMimeTypes"] =
                         Variant(arrayOf("audio/mpeg", "audio/ogg", "audio/flac"), "as")
@@ -435,69 +454,127 @@ object MprisManager {
                         )
                     props["Rate"] = Variant(1.0, "d")
                     props["Shuffle"] = Variant(PlayerState.shuffleEnabled, "b")
-                    props["Metadata"] = Variant(java.util.HashMap(metadata), "a{sv}")
+                    props["Metadata"] = Variant(HashMap(metadata), "a{sv}")
                     props["Volume"] = Variant(PlayerState.volume.toDouble(), "d")
                     props["Position"] = Variant(position, "x")
                     props["MinimumRate"] = Variant(1.0, "d")
                     props["MaximumRate"] = Variant(1.0, "d")
-                    props["CanGoNext"] = Variant(!isGuestPlaybackLocked(), "b")
-                    props["CanGoPrevious"] = Variant(!isGuestPlaybackLocked(), "b")
-                    props["CanPlay"] = Variant(!isGuestPlaybackLocked(), "b")
-                    props["CanPause"] = Variant(!isGuestPlaybackLocked(), "b")
-                    props["CanSeek"] = Variant(!isGuestPlaybackLocked(), "b")
-                    props["CanControl"] = Variant(true, "b")
+                    props.putAll(controlCapabilityProperties())
                 }
             }
             return props
         }
 
-        override fun Quit() = onQuit?.invoke() ?: Unit
+        override fun Quit() = dispatch { onQuit?.invoke() }
 
-        override fun Raise() = onRaise?.invoke() ?: Unit
+        override fun Raise() = dispatch { onRaise?.invoke() }
 
-        override fun Next() = PlayerState.skipNext()
+        override fun Next() = dispatch { if (!isGuestPlaybackLocked()) PlayerState.skipNext() }
 
-        override fun Previous() = PlayerState.skipPrevious()
+        override fun Previous() = dispatch { if (!isGuestPlaybackLocked()) PlayerState.skipPrevious() }
 
-        override fun Pause() {
-            if (PlayerState.isPlaying) PlayerState.togglePlay()
-        }
+        override fun Pause() = dispatch { PlayerState.pause() }
 
-        override fun PlayPause() = PlayerState.togglePlay()
+        override fun PlayPause() = dispatch { PlayerState.togglePlay() }
 
-        override fun Stop() {
-            if (PlayerState.isPlaying) PlayerState.togglePlay()
-        }
+        override fun Stop() = dispatch { PlayerState.stop() }
 
-        override fun Play() {
-            if (!PlayerState.isPlaying) PlayerState.togglePlay()
-        }
+        override fun Play() = dispatch { PlayerState.play() }
 
-        override fun Seek(Offset: Long) {
-            if (isGuestPlaybackLocked()) return
-            val dur = PlayerState.player.duration.value
-            if (dur > 0) {
-                val currentPos = PlayerState.player.currentPosition.value
-                val newPos = (currentPos + Offset / 1000).coerceIn(0, dur)
-                PlayerState.seekTo(newPos.toFloat() / dur.toFloat())
-                emitSeeked(newPos * 1000)
+        override fun Seek(Offset: Long) =
+            dispatch {
+                if (isGuestPlaybackLocked()) return@dispatch
+                val dur = PlayerState.playbackDuration.value
+                if (dur > 0) {
+                    val currentPos = PlayerState.playbackPosition.value
+                    val newPos = (currentPos + Offset / 1000).coerceIn(0, dur)
+                    PlayerState.seekToPosition(newPos)
+                    emitSeeked(newPos * 1000)
+                }
             }
-        }
 
         override fun SetPosition(
             TrackId: DBusPath,
             Position: Long,
-        ) {
-            if (isGuestPlaybackLocked()) return
+        ) = dispatch {
+            if (isGuestPlaybackLocked()) return@dispatch
             val currentTrackId = getMetadata()["mpris:trackid"]?.value as? DBusPath
-            if (TrackId != currentTrackId) return
-            val dur = PlayerState.player.duration.value
+            if (TrackId != currentTrackId) return@dispatch
+            val dur = PlayerState.playbackDuration.value
             if (dur > 0) {
-                PlayerState.seekTo((Position / 1000).toFloat() / dur.toFloat())
-                emitSeeked(Position)
+                val target = (Position / 1000).coerceIn(0, dur)
+                PlayerState.seekToPosition(target)
+                emitSeeked(target * 1000)
             }
         }
 
-        override fun OpenUri(Uri: String) { }
+        override fun OpenUri(Uri: String) {
+            youtubeVideoId(Uri)?.let { id ->
+                dispatch {
+                    if (!isGuestPlaybackLocked()) PlayerState.playFromId(id)
+                }
+            }
+        }
+
+        private fun dispatch(action: () -> Unit) {
+            scope.launch(Dispatchers.Main) { action() }
+        }
     }
+}
+
+internal fun sendMprisPropertyChanges(
+    connection: DBusConnection,
+    interfaceName: String,
+    changedProperties: Map<String, Variant<*>>,
+) {
+    connection.sendMessage(
+        Properties.PropertiesChanged(
+            "/org/mpris/MediaPlayer2",
+            interfaceName,
+            HashMap(changedProperties),
+            ArrayList(),
+        ),
+    )
+}
+
+internal fun requestMprisBusName(
+    connection: DBusConnection,
+    primaryName: String,
+): String {
+    val dbus = connection.getRemoteObject("org.freedesktop.DBus", "/org/freedesktop/DBus", DBus::class.java)
+
+    fun request(name: String): Boolean {
+        val reply = dbus.RequestName(name, UInt32(DBus.DBUS_NAME_FLAG_DO_NOT_QUEUE.toLong())).toInt()
+        return reply == DBus.DBUS_REQUEST_NAME_REPLY_PRIMARY_OWNER || reply == DBus.DBUS_REQUEST_NAME_REPLY_ALREADY_OWNER
+    }
+
+    if (request(primaryName)) return primaryName
+    val instanceName = "$primaryName.instance${ProcessHandle.current().pid()}"
+    if (request(instanceName)) return instanceName
+    throw DBusException("No MPRIS bus name is available")
+}
+
+internal fun youtubeVideoId(value: String): String? {
+    val uri = runCatching { URI(value) }.getOrNull() ?: return null
+    if (uri.scheme?.lowercase() != "https") return null
+    val host = uri.host?.lowercase() ?: return null
+    val id =
+        when {
+            host == "youtu.be" -> {
+                uri.path.removePrefix("/").substringBefore('/')
+            }
+
+            host == "youtube.com" || host == "www.youtube.com" || host == "music.youtube.com" -> {
+                if (uri.path != "/watch") return null
+                uri.rawQuery
+                    ?.split('&')
+                    ?.firstOrNull { it.substringBefore('=') == "v" }
+                    ?.substringAfter('=', "")
+            }
+
+            else -> {
+                null
+            }
+        }
+    return id?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
 }

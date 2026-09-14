@@ -1,18 +1,45 @@
 package com.metrolist.desktop.utils
 
 import io.sentry.Breadcrumb
+import io.sentry.Hint
+import io.sentry.ITransportFactory
+import io.sentry.Sentry
+import io.sentry.SentryEnvelope
 import io.sentry.SentryEvent
+import io.sentry.SentryOptions
 import io.sentry.protocol.Message
 import io.sentry.protocol.Request
 import io.sentry.protocol.SentryException
 import io.sentry.protocol.SentryStackFrame
 import io.sentry.protocol.SentryStackTrace
 import io.sentry.protocol.SentryThread
+import io.sentry.transport.ITransport
+import io.sentry.transport.RateLimiter
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SentryManagerTest {
+    @Test
+    fun usesStableDesktopReleaseName() {
+        assertEquals("com.metrolist.desktop@14.0.0-a16", desktopSentryRelease("14.0.0-a16"))
+    }
+
+    @Test
+    fun carriesSourceRevisionIntoEvents() {
+        val options = SentryOptions()
+        val revision = "0123456789abcdef0123456789abcdef01234567"
+
+        configureDesktopSentry(options, "release", "test", revision)
+
+        assertEquals(revision, options.tags["source_revision"])
+    }
+
     @Test
     fun sanitizerKeepsTheSafeLaunchPing() {
         val event =
@@ -23,6 +50,66 @@ class SentryManagerTest {
         sanitizeSentryEvent(event)
 
         assertEquals("app.launch", event.message?.formatted)
+    }
+
+    @Test
+    fun capturesOnlySanitizedDataInTheActualEnvelope() {
+        val captured = AtomicReference<SentryEvent>()
+        val sent = CountDownLatch(1)
+        Sentry.init { options ->
+            configureDesktopSentry(options, desktopSentryRelease("test"), "test")
+            options.isEnableUncaughtExceptionHandler = false
+            options.setTransportFactory(
+                ITransportFactory { transportOptions, _ ->
+                    object : ITransport {
+                        private val rateLimiter = RateLimiter(transportOptions)
+
+                        override fun send(
+                            envelope: SentryEnvelope,
+                            hint: Hint,
+                        ) {
+                            envelope.items.forEach { item ->
+                                runCatching { item.getEvent(transportOptions.serializer) }
+                                    .getOrNull()
+                                    ?.let {
+                                        captured.set(it)
+                                        sent.countDown()
+                                    }
+                            }
+                        }
+
+                        override fun flush(timeoutMillis: Long) = Unit
+
+                        override fun getRateLimiter(): RateLimiter = rateLimiter
+
+                        override fun isHealthy(): Boolean = true
+
+                        override fun close() = Unit
+
+                        override fun close(isRestarting: Boolean) = Unit
+                    }
+                },
+            )
+        }
+        try {
+            Sentry.captureEvent(
+                SentryEvent().apply {
+                    message = Message().apply { formatted = "private title" }
+                    request = Request().apply { url = "https://private.example/token" }
+                    setExtra("playback.video_id", "stable-id")
+                    setExtra("private", "token")
+                },
+            )
+            assertTrue(sent.await(5, TimeUnit.SECONDS), "Sentry transport did not receive an envelope")
+            val event = assertNotNull(captured.get())
+            assertEquals(desktopSentryRelease("test"), event.release)
+            assertEquals("test", event.environment)
+            assertNull(event.message)
+            assertNull(event.request)
+            assertEquals(mapOf("playback.video_id" to "stable-id"), event.extras)
+        } finally {
+            Sentry.close()
+        }
     }
 
     @Test

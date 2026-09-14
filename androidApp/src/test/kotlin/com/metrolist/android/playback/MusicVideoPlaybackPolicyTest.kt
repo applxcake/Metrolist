@@ -15,17 +15,34 @@ class MusicVideoPlaybackPolicyTest {
     }
 
     @Test
-    fun disabledMusicVideosRequestAudioForVideoSongs() {
-        assertFalse(shouldRequestQueueVideo(musicVideosEnabled = false, isVideoSong = true))
-        assertTrue(shouldRequestQueueVideo(musicVideosEnabled = true, isVideoSong = true))
-        assertFalse(shouldRequestQueueVideo(musicVideosEnabled = true, isVideoSong = false))
+    fun availabilityAndAutomaticActivationAreIndependent() {
+        assertFalse(shouldRequestQueueVideo(musicVideosEnabled = false, autoPlayMusicVideos = true, isVideoSong = true))
+        assertTrue(shouldRequestQueueVideo(musicVideosEnabled = true, autoPlayMusicVideos = true, isVideoSong = true))
+        assertFalse(shouldRequestQueueVideo(musicVideosEnabled = true, autoPlayMusicVideos = false, isVideoSong = true))
+        assertFalse(shouldRequestQueueVideo(musicVideosEnabled = true, autoPlayMusicVideos = true, isVideoSong = false))
     }
 
     @Test
-    fun videoModeActiveRequestsVideoForStandardSongs() {
+    fun manualSelectionEnablesAnInitiallyAudioOnlyVideoSong() {
+        val automaticVideo =
+            shouldRequestQueueVideo(
+                musicVideosEnabled = true,
+                autoPlayMusicVideos = false,
+                isVideoSong = true,
+            )
+        val manualVideo = manualVideoModeTarget(isVideoModeActive = automaticVideo)
+
+        assertFalse(automaticVideo)
+        assertTrue(manualVideo)
+        assertFalse(shouldResolveMusicTrackCounterpart(sourceIsVideoSong = true, wantVideo = manualVideo))
+    }
+
+    @Test
+    fun videoViewerPreferenceSurvivesQueueChangesWhenAutomaticVideoIsDisabled() {
         assertTrue(
             shouldRequestQueueVideo(
                 musicVideosEnabled = true,
+                autoPlayMusicVideos = false,
                 isVideoSong = false,
                 isVideoModeActive = true,
             ),
@@ -33,6 +50,7 @@ class MusicVideoPlaybackPolicyTest {
         assertFalse(
             shouldRequestQueueVideo(
                 musicVideosEnabled = false,
+                autoPlayMusicVideos = false,
                 isVideoSong = false,
                 isVideoModeActive = true,
             ),
@@ -40,6 +58,7 @@ class MusicVideoPlaybackPolicyTest {
         assertFalse(
             shouldRequestQueueVideo(
                 musicVideosEnabled = true,
+                autoPlayMusicVideos = false,
                 isVideoSong = false,
                 isVideoModeActive = true,
                 isLocal = true,
@@ -48,6 +67,7 @@ class MusicVideoPlaybackPolicyTest {
         assertFalse(
             shouldRequestQueueVideo(
                 musicVideosEnabled = true,
+                autoPlayMusicVideos = false,
                 isVideoSong = false,
                 isVideoModeActive = true,
                 isPodcast = true,

@@ -1,4 +1,4 @@
-/**
+/*
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  *
@@ -6,6 +6,8 @@
  * discover same-account devices on the LAN, run a loopback self-test, and watch the
  * encrypted handshake / connection states + a live log.
  */
+
+@file:Suppress("FunctionName")
 
 package com.metrolist.android.ui.screens
 
@@ -231,6 +233,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                     DeviceConnectPeerRow(
                         peer = peer,
                         onConnect = { manager.connectToDiscovered(peer.id) },
+                        onApprove = { manager.approve(peer) },
                         onDisconnect = { manager.disconnect(peer.id) },
                     )
                 }
@@ -292,6 +295,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
 private fun DeviceConnectPeerRow(
     peer: DeviceConnectManager.PeerDevice,
     onConnect: () -> Unit,
+    onApprove: () -> Unit,
     onDisconnect: () -> Unit,
 ) {
     val stateText =
@@ -299,6 +303,7 @@ private fun DeviceConnectPeerRow(
             DeviceConnectManager.PeerState.CONNECTED -> stringResource(R.string.listen_together_connected)
             DeviceConnectManager.PeerState.CONNECTING -> stringResource(R.string.scrobble_connecting)
             DeviceConnectManager.PeerState.HANDSHAKING -> stringResource(R.string.device_connect_handshaking)
+            DeviceConnectManager.PeerState.APPROVAL_REQUIRED -> stringResource(R.string.device_connect_confirm_pairing)
             DeviceConnectManager.PeerState.ACCOUNT_MISMATCH -> stringResource(R.string.device_connect_account_mismatch)
             DeviceConnectManager.PeerState.ERROR -> stringResource(R.string.error_title)
             DeviceConnectManager.PeerState.DISCONNECTED -> stringResource(R.string.listen_together_disconnected)
@@ -326,9 +331,17 @@ private fun DeviceConnectPeerRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (peer.state == DeviceConnectManager.PeerState.APPROVAL_REQUIRED) {
+                Text(
+                    stringResource(R.string.device_connect_pairing_code, peer.pairingCode),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
         }
         if (peer.state == DeviceConnectManager.PeerState.CONNECTED) {
             Button(onClick = onDisconnect) { Text(stringResource(R.string.device_connect_disconnect)) }
+        } else if (peer.state == DeviceConnectManager.PeerState.APPROVAL_REQUIRED) {
+            Button(onClick = onApprove) { Text(stringResource(R.string.device_connect_confirm)) }
         } else if (peer.state == DeviceConnectManager.PeerState.ACCOUNT_MISMATCH) {
             Text(
                 stringResource(R.string.device_connect_account_mismatch),

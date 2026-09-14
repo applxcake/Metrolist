@@ -264,6 +264,7 @@
     <string name="import_playlist">I-import ang playlist</string>
     <string name="playlist_name">Pangalan ng playlist</string>
     <string name="scrobble_login_failed">Nabigong mag-login</string>
+    <string name="enable_music_videos_desc">Payagan ang pag-play ng mga opisyal na music video at ipakita ang button ng video</string>
     <string name="equalizer">Pangbalanse</string>
     <string name="lyrics_timing_unsynced">Lirikong walang tiyempo</string>
     <string name="lyrics_timing_line_synced">Lirikong may tiyempo bawat linya</string>
@@ -295,4 +296,9 @@
     <string name="ms_unit">ms</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Awtomatikong i-play ang mga music video</string>
+    <string name="auto_play_music_videos_desc">Awtomatikong simulan ang video para sa mga video track</string>
+    <string name="device_connect_confirm_pairing">Kumpirmahin ang pagpapares</string>
+    <string name="device_connect_pairing_code">Code: %1$s</string>
+    <string name="device_connect_confirm">Magkatugma ang mga code</string>
 </resources>

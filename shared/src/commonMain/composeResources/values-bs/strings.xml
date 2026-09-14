@@ -172,6 +172,7 @@
     <string name="import_playlist">Uvezi spisku</string>
     <string name="playlist_name">Ime spiske</string>
     <string name="scrobble_login_failed">Neuspješno upisivanje</string>
+    <string name="enable_music_videos_desc">Dozvoli reprodukciju službenih muzičkih spotova i prikaži dugme za video</string>
     <string name="equalizer">Ekvalizator</string>
     <string name="lyrics_timing_unsynced">Nesinhronizirani tekst</string>
     <string name="lyrics_timing_line_synced">Tekst sinhroniziran po redovima</string>
@@ -188,4 +189,9 @@
     <string name="imported_playlist">Spiska je uvezena</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Automatski reproduciraj muzičke spotove</string>
+    <string name="auto_play_music_videos_desc">Automatski pokreni video za videozapise</string>
+    <string name="device_connect_confirm_pairing">Potvrdite uparivanje</string>
+    <string name="device_connect_pairing_code">Kôd: %1$s</string>
+    <string name="device_connect_confirm">Kodovi se podudaraju</string>
 </resources>

@@ -5,9 +5,15 @@
 <resources>
     <string name="song_cache_location_custom">Brugerdefineret mappe</string>
     <string name="song_cache_location_custom_desc">Brugerdefineret mappe valgt via Storage Access Framework</string>
+    <string name="enable_music_videos_desc">Tillad afspilning af officielle musikvideoer, og vis videoknappen</string>
     <string name="lyrics_timing_unsynced">Usynkroniserede sangtekster</string>
     <string name="lyrics_timing_line_synced">Linjesynkroniserede sangtekster</string>
     <string name="lyrics_timing_word_synced">Ordsynkroniserede sangtekster</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Afspil musikvideoer automatisk</string>
+    <string name="auto_play_music_videos_desc">Start automatisk videoafspilning for videonumre</string>
+    <string name="device_connect_confirm_pairing">Bekræft parring</string>
+    <string name="device_connect_pairing_code">Kode: %1$s</string>
+    <string name="device_connect_confirm">Koderne matcher</string>
 </resources>

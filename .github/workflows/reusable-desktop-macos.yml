@@ -23,8 +23,15 @@ on:
         required: false
         default: false
         type: boolean
+      upload-sentry:
+        description: Require Sentry credentials and upload desktop source context
+        required: false
+        default: false
+        type: boolean
     secrets:
       GRADLE_ENCRYPTION_KEY:
+        required: false
+      SENTRY_AUTH_TOKEN:
         required: false
       LASTFM_API_KEY:
         required: true
@@ -64,9 +71,17 @@ jobs:
       - name: Generate installer icons
         uses: ./.github/actions/generate-icons
 
+      - name: Validate Sentry configuration
+        if: inputs.upload-sentry
+        shell: bash
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: test -n "$SENTRY_AUTH_TOKEN" || { echo "SENTRY_AUTH_TOKEN is required when Sentry upload is enabled" >&2; exit 1; }
+
       - name: Build macOS DMG
         shell: bash
         env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
           LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
@@ -90,6 +105,13 @@ jobs:
           test -d "$app"
           test -x "$app/Contents/MacOS/Metrolist"
           lipo "$app/Contents/MacOS/Metrolist" -verify_arch "$NATIVE_ARCH"
+
+      - name: Upload desktop Sentry source context
+        if: inputs.upload-sentry
+        uses: ./.github/actions/upload-desktop-sentry
+        with:
+          sentry-auth-token: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          source-revision: ${{ github.sha }}
 
       - name: Collect macOS DMG
         id: package

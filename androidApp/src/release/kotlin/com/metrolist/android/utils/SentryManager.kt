@@ -6,6 +6,7 @@
 package com.metrolist.android.utils
 
 import android.app.Application
+import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.settings.Settings
 import io.sentry.Sentry
 import io.sentry.SentryEvent
@@ -14,6 +15,8 @@ import io.sentry.SentryOptions
 import io.sentry.android.core.SentryAndroid
 
 private const val APP_LAUNCH_MESSAGE = "app.launch"
+
+internal fun androidSentryRelease(version: String): String = "com.metrolist.music.kmp@$version"
 
 object SentryManager {
     private lateinit var application: Application
@@ -39,6 +42,8 @@ object SentryManager {
 
         SentryAndroid.init(application) { options ->
             options.dsn = "https://fe4474514a54a507252b26c60e229016@o4511744603193344.ingest.de.sentry.io/4511744608436304"
+            options.release = androidSentryRelease(BuildConfig.APP_VERSION)
+            BuildConfig.SOURCE_REVISION.takeIf(String::isNotBlank)?.let { options.setTag("source_revision", it) }
             options.sampleRate = 1.0
             options.tracesSampleRate = 0.0
             options.isDebug = false
@@ -46,6 +51,7 @@ object SentryManager {
             options.isSendDefaultPii = false
             options.isAttachServerName = false
             options.isEnableUncaughtExceptionHandler = true
+            options.isEnableAutoSessionTracking = true
             options.isAnrEnabled = true
             options.isAttachAnrThreadDump = false
             options.isTombstoneEnabled = true

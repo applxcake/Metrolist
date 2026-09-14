@@ -228,7 +228,8 @@ class MediaSessionPlayer(
             }
         }
         scope.launch {
-            isPlaybackLockedFlow.collectLatest {
+            isPlaybackLockedFlow.collectLatest { isLocked ->
+                if (isLocked) musicPlayer.cancelNext()
                 listeners.forEach {
                     it.onAvailableCommandsChanged(getAvailableCommands())
                     it.onTimelineChanged(getCurrentTimeline(), Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)

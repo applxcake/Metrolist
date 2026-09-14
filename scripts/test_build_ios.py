@@ -29,7 +29,7 @@ def main():
     assert 'gh release upload "$STAGING_RELEASE_TAG" dist/Metrolist.ipa' in reusable
 
     tester = (repository / ".github/workflows/tester-release.yml").read_text()
-    assert tester.count("      - ios\n") == 2
+    assert tester.count("      - ios\n") == 3
     for expected in (
         '"release-assets/Metrolist.ipa"',
         '"release-assets/metrolist-ios-${APP_VERSION}.ipa"',

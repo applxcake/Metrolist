@@ -3,6 +3,7 @@ package com.metrolist.shared.cast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -64,6 +65,9 @@ internal class DlnaSession(
     private var pollingJob: Job? = null
 
     @Volatile
+    private var mediaGeneration = 0L
+
+    @Volatile
     private var closed = false
 
     override suspend fun load(
@@ -72,8 +76,12 @@ internal class DlnaSession(
         positionMs: Long,
         autoplay: Boolean,
         volume: Float,
+        mediaGeneration: Long,
     ) = withContext(Dispatchers.IO) {
         check(!closed)
+        pollingJob?.cancelAndJoin()
+        pollingJob = null
+        this@DlnaSession.mediaGeneration = mediaGeneration
         if (::descriptor.isInitialized) {
             runCatching { stop() }
         } else {
@@ -119,6 +127,7 @@ internal class DlnaSession(
                 positionMs = positionMs,
                 durationMs = media.durationMs,
                 volume = volume,
+                mediaGeneration = mediaGeneration,
             )
         if (pollingJob == null) {
             pollingJob =
@@ -192,6 +201,7 @@ internal class DlnaSession(
         }
 
     private fun pollState() {
+        val pollGeneration = mediaGeneration
         val position =
             soap(
                 descriptor.avTransportUrl,
@@ -206,6 +216,7 @@ internal class DlnaSession(
                 "GetTransportInfo",
                 "<InstanceID>0</InstanceID>",
             )
+        if (pollGeneration != mediaGeneration) return
         val current = _state.value
         val positionMs = position.text("RelTime")?.let(::parseDlnaTime) ?: current.positionMs
         val durationMs = position.text("TrackDuration")?.let(::parseDlnaTime)?.takeIf { it > 0L } ?: current.durationMs
@@ -242,6 +253,7 @@ internal class DlnaSession(
                         positionMs,
                         durationMs,
                     ),
+                mediaGeneration = pollGeneration,
             )
     }
 
@@ -275,7 +287,7 @@ internal class DlnaSession(
         if (closed) return
         closed = true
         pollingJob?.cancel()
-        _state.value = CastSessionState()
+        _state.value = CastSessionState(mediaGeneration = mediaGeneration)
     }
 }
 

@@ -160,6 +160,7 @@
     <string name="import_playlist">Nhập danh sách phát</string>
     <string name="playlist_name">Tên danh sách phát</string>
     <string name="scrobble_login_failed">Đăng nhập không thành công</string>
+    <string name="enable_music_videos_desc">Cho phép phát video ca nhạc chính thức và hiển thị nút video</string>
     <string name="equalizer">Bộ chỉnh âm</string>
     <string name="lyrics_timing_unsynced">Lời bài hát chưa đồng bộ</string>
     <string name="lyrics_timing_line_synced">Lời bài hát đồng bộ theo dòng</string>
@@ -176,4 +177,9 @@
     <string name="imported_playlist">Đã nhập danh sách phát</string>
     <string name="bitrate_value">%1$d kbit/giây</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Tự động phát video ca nhạc</string>
+    <string name="auto_play_music_videos_desc">Tự động bắt đầu phát video cho các bản nhạc video</string>
+    <string name="device_connect_confirm_pairing">Xác nhận ghép nối</string>
+    <string name="device_connect_pairing_code">Mã: %1$s</string>
+    <string name="device_connect_confirm">Các mã trùng khớp</string>
 </resources>

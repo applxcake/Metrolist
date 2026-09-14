@@ -1424,4 +1424,9 @@
     <string name="imported_playlist">Импортированный плейлист</string>
     <string name="bitrate_value">%1$d кбит/с</string>
     <string name="sample_rate_value">%1$d Гц</string>
+    <string name="auto_play_music_videos">Автоматически воспроизводить музыкальные видео</string>
+    <string name="auto_play_music_videos_desc">Автоматически запускать видео для видеотреков</string>
+    <string name="device_connect_confirm_pairing">Подтвердить сопряжение</string>
+    <string name="device_connect_pairing_code">Код: %1$s</string>
+    <string name="device_connect_confirm">Коды совпадают</string>
 </resources>

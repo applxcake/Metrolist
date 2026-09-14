@@ -252,8 +252,10 @@ jobs:
       contents: write
     with:
       staging-release-tag: ${{ needs.stage.outputs.tag }}
+      upload-sentry: true
     secrets:
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
       LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
       LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
@@ -270,8 +272,10 @@ jobs:
       contents: write
     with:
       staging-release-tag: ${{ needs.stage.outputs.tag }}
+      upload-sentry: true
     secrets:
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
       LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
       LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
@@ -306,6 +310,7 @@ jobs:
       - linux
       - macos
       - ios
+      - finalize-sentry
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 15
     permissions:
@@ -602,6 +607,67 @@ jobs:
             --output /dev/null \
             "$DISCORD_WEBHOOK_URL"
 
+  finalize-sentry:
+    name: Finalize Sentry releases
+    needs:
+      - prepare
+      - android
+      - windows
+      - linux
+      - macos
+      - ios
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Finalize uploaded releases
+        shell: bash
+        env:
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$SENTRY_AUTH_TOKEN" || { echo "SENTRY_AUTH_TOKEN is required" >&2; exit 1; }
+          for release in "com.metrolist.music.kmp@$APP_VERSION" "com.metrolist.desktop@$APP_VERSION"; do
+            readarray -t release_data < <(python3 - "$release" "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" "$GITHUB_REPOSITORY" "$GITHUB_SHA" <<'PY'
+          import json
+          import sys
+          from urllib.parse import quote
+          print(quote(sys.argv[1], safe=""))
+          print(json.dumps({"version": sys.argv[1], "projects": ["metrolist-kmp"], "refs": [{"repository": sys.argv[3], "commit": sys.argv[4]}]}, separators=(",", ":")))
+          print(json.dumps({"dateReleased": sys.argv[2]}, separators=(",", ":")))
+          PY
+            )
+            encoded_release="${release_data[0]}"
+            response="$(mktemp)"
+            create_status="$(curl --silent --show-error --retry 3 --connect-timeout 20 --max-time 60 \
+              --output "$response" --write-out '%{http_code}' \
+              --request POST \
+              --header "Authorization: Bearer $SENTRY_AUTH_TOKEN" \
+              --header 'Content-Type: application/json' \
+              --data-binary "${release_data[1]}" \
+              'https://sentry.io/api/0/organizations/metrolistgroup/releases/')"
+            [[ "$create_status" == 2* ]] || {
+              cat "$response" >&2
+              echo "Could not create or find Sentry release $release (HTTP $create_status)" >&2
+              exit 1
+            }
+            finalize_status="$(curl --silent --show-error --retry 3 --connect-timeout 20 --max-time 60 \
+              --output "$response" --write-out '%{http_code}' \
+              --request PUT \
+              --header "Authorization: Bearer $SENTRY_AUTH_TOKEN" \
+              --header 'Content-Type: application/json' \
+              --data-binary "${release_data[2]}" \
+              "https://sentry.io/api/0/organizations/metrolistgroup/releases/$encoded_release/")"
+            [[ "$finalize_status" == 2* ]] || {
+              cat "$response" >&2
+              echo "Could not finalize Sentry release $release (HTTP $finalize_status)" >&2
+              exit 1
+            }
+            rm -f "$response"
+          done
+
   cleanup-staging:
     name: Clean up package staging release
     if: always() && needs.prepare.outputs.should-release == 'true'
@@ -614,6 +680,7 @@ jobs:
       - macos
       - ios
       - publish
+      - finalize-sentry
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 5
     permissions:

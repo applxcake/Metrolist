@@ -1414,4 +1414,9 @@
     <string name="startup_error_title">Metrolist-Startfehler</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Musikvideos automatisch wiedergeben</string>
+    <string name="auto_play_music_videos_desc">Videowiedergabe für Videotitel automatisch starten</string>
+    <string name="device_connect_confirm_pairing">Kopplung bestätigen</string>
+    <string name="device_connect_pairing_code">Code: %1$s</string>
+    <string name="device_connect_confirm">Codes stimmen überein</string>
 </resources>

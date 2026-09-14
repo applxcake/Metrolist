@@ -7,7 +7,7 @@ that matches the app's default dynamic icon (DefaultThemeColor = #000000).
 Usage:
   python3 scripts/gen_icons.py
 
-Inputs  (from desktopApp/src/jvmMain/resources/):
+Inputs  (from desktopApp/src/desktopMain/resources/):
   logo.svg  — rendered via cairosvg when available (best quality)
   logo.png  — fallback; must be the raw white-on-transparent version from git
 
@@ -26,7 +26,7 @@ from pathlib import Path
 from io import BytesIO
 
 REPO_ROOT = Path(__file__).parent.parent
-RESOURCES = REPO_ROOT / "desktopApp" / "src" / "jvmMain" / "resources"
+RESOURCES = REPO_ROOT / "desktopApp" / "src" / "desktopMain" / "resources"
 
 # Matches DefaultThemeColor = Color(0xFFED5564) in Constants.kt
 ICON_COLOR = (0x00, 0x00, 0x00, 255)

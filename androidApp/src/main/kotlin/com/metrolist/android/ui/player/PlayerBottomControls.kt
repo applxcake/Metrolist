@@ -264,20 +264,19 @@ internal fun PlayerBottomControls(
 
 internal fun shouldShowVideoButton(
     isListenTogetherGuest: Boolean,
-    musicVideosEnabled: Boolean,
     hideVideoSongs: Boolean,
-    isVideoAvailable: Boolean,
+    musicVideosEnabled: Boolean,
+    isVideoModeActive: Boolean,
     songId: String?,
     musicVideoType: String?,
 ): Boolean {
     if (isListenTogetherGuest) return false
+    if (!musicVideosEnabled && !isVideoModeActive) return false
     if (hideVideoSongs) return false
     if (songId == null) return false
     if (parseMusicVideoType(musicVideoType) == MusicVideoType.PODCAST_EPISODE) return false
     if (songId.startsWith("local_")) return false
-    val alreadyVideo = isVideoType(musicVideoType)
-    if (alreadyVideo) return true
-    return isVideoAvailable || musicVideosEnabled
+    return true
 }
 
 @Composable

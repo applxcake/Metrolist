@@ -1004,4 +1004,9 @@
     <string name="remove_from_playlist">Buang dari senarai lagu</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Mainkan video muzik secara automatik</string>
+    <string name="auto_play_music_videos_desc">Mulakan main balik video secara automatik untuk runut video</string>
+    <string name="device_connect_confirm_pairing">Sahkan pemasangan</string>
+    <string name="device_connect_pairing_code">Kod: %1$s</string>
+    <string name="device_connect_confirm">Kod sepadan</string>
 </resources>

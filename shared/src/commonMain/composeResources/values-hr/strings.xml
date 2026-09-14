@@ -281,6 +281,7 @@
     <string name="import_playlist">Uvezi playlistu</string>
     <string name="playlist_name">Ime playliste</string>
     <string name="scrobble_login_failed">Prijava nije uspjela</string>
+    <string name="enable_music_videos_desc">Omogući reprodukciju službenih glazbenih spotova i prikaži gumb za video</string>
     <string name="equalizer">Ekvilajzer</string>
     <string name="lyrics_timing_unsynced">Nesinkronizirani stihovi</string>
     <string name="lyrics_timing_line_synced">Stihovi sinkronizirani po retcima</string>
@@ -297,4 +298,9 @@
     <string name="imported_playlist">Uvezena playlista</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Automatski reproduciraj glazbene spotove</string>
+    <string name="auto_play_music_videos_desc">Automatski pokreni video za videozapise</string>
+    <string name="device_connect_confirm_pairing">Potvrdite uparivanje</string>
+    <string name="device_connect_pairing_code">Kôd: %1$s</string>
+    <string name="device_connect_confirm">Kodovi se podudaraju</string>
 </resources>

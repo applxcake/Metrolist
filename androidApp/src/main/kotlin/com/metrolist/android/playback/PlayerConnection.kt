@@ -117,6 +117,9 @@ class PlayerConnection(
     private val _currentPlaybackResource = MutableStateFlow<PlaybackResource?>(null)
     val currentPlaybackResource: StateFlow<PlaybackResource?> = _currentPlaybackResource.asStateFlow()
 
+    private val crossfadeStateValue = MutableStateFlow<AndroidCrossfadeState?>(null)
+    internal val crossfadeState: StateFlow<AndroidCrossfadeState?> = crossfadeStateValue.asStateFlow()
+
     private val _isVideoViewerVisible = MutableStateFlow(Settings.shared.videoViewerVisible)
     val isVideoViewerVisible: StateFlow<Boolean> = _isVideoViewerVisible.asStateFlow()
 
@@ -164,6 +167,7 @@ class PlayerConnection(
 
             override fun onServiceDisconnected(name: ComponentName?) {
                 musicService = null
+                crossfadeStateValue.value = null
                 _isConnected.value = false
             }
         }
@@ -258,6 +262,9 @@ class PlayerConnection(
         }
         scope.launch {
             player.currentPlaybackResource.collect { _currentPlaybackResource.value = it }
+        }
+        scope.launch {
+            service.crossfadeState.collect { crossfadeStateValue.value = it }
         }
         scope.launch {
             service.isVideoModeActive.collect {

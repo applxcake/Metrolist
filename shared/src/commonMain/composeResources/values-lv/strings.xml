@@ -5,9 +5,15 @@
 <resources>
     <string name="song_cache_location_custom">Pielāgota mape</string>
     <string name="song_cache_location_custom_desc">Pielāgota mape, kas atlasīta, izmantojot Storage Access Framework</string>
+    <string name="enable_music_videos_desc">Atļaut oficiālo mūzikas videoklipu atskaņošanu un rādīt video pogu</string>
     <string name="lyrics_timing_unsynced">Nesinhronizēti dziesmu vārdi</string>
     <string name="lyrics_timing_line_synced">Pa rindām sinhronizēti dziesmu vārdi</string>
     <string name="lyrics_timing_word_synced">Pa vārdiem sinhronizēti dziesmu vārdi</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Automātiski atskaņot mūzikas videoklipus</string>
+    <string name="auto_play_music_videos_desc">Automātiski sākt video atskaņošanu video ierakstiem</string>
+    <string name="device_connect_confirm_pairing">Apstiprināt savienošanu pārī</string>
+    <string name="device_connect_pairing_code">Kods: %1$s</string>
+    <string name="device_connect_confirm">Kodi sakrīt</string>
 </resources>

@@ -55,6 +55,16 @@ interface AndroidPlaybackPlayer {
 
     fun setVolume(level: Int)
 
+    fun setSleepTimerGain(gain: Float)
+
+    fun setTransitionVolume(level: Float)
+
+    fun setNextVolume(level: Float)
+
+    fun startNextPlayback(): Boolean
+
+    fun isPreloadedPlaybackActive(token: PlaybackPreloadToken): Boolean
+
     fun playbackSpeed(): Float
 
     fun setPlaybackSpeed(speed: Float)
@@ -117,7 +127,10 @@ interface AndroidPlaybackPlayer {
 
     fun release()
 
-    fun retryPendingQueuePlayback(): Boolean
+    fun retryPendingQueuePlayback(
+        positionMs: Long = 0L,
+        resumePlayback: Boolean = true,
+    ): Boolean
 
     fun finishInterruptedPlayback(
         playbackInstanceId: Long,
@@ -136,7 +149,7 @@ interface AndroidPlaybackPlayer {
         positionMsProvider: (() -> Long)? = null,
     ): Boolean
 
-    fun prepareNextTrack(
+    suspend fun prepareNextTrack(
         resource: PlaybackResource,
         expectedCurrentPlaybackInstanceId: Long = currentPlaybackInstanceId,
         expectedCurrentVideoId: String? = currentPlaybackResource.value?.videoId,

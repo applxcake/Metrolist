@@ -697,4 +697,9 @@
     <string name="music_video_type">Videoclipe</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
+    <string name="auto_play_music_videos">Reproduzir videoclipes automaticamente</string>
+    <string name="auto_play_music_videos_desc">Iniciar automaticamente a reprodução de vídeo em faixas de vídeo</string>
+    <string name="device_connect_confirm_pairing">Confirmar pareamento</string>
+    <string name="device_connect_pairing_code">Código: %1$s</string>
+    <string name="device_connect_confirm">Os códigos coincidem</string>
 </resources>

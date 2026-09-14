@@ -1,7 +1,9 @@
-/**
+/*
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
+
+@file:Suppress("FunctionName")
 
 @file:OptIn(
     ExperimentalMaterial3Api::class,
@@ -116,6 +118,7 @@ import com.metrolist.desktop.utils.SkiaCacheCleaner
 import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.desktop.utils.ThemeUtils
 import com.metrolist.desktop.utils.WaylandScale
+import com.metrolist.desktop.utils.WindowsMediaManager
 import com.metrolist.desktop.utils.WindowsThemeUtils
 import com.metrolist.desktop.utils.isDesktopPlatformSupported
 import com.metrolist.desktop.window.WindowFrame
@@ -155,7 +158,6 @@ import com.metrolist.shared.youtube.di.sharedModule
 import com.metrolist.shared.youtube.playback.PreprocessedPlayerCache
 import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.WinReg
-import io.sentry.Sentry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -170,6 +172,7 @@ import org.koin.core.context.stopKoin
 import sun.misc.Signal
 import sun.misc.SignalHandler
 import java.awt.EventQueue
+import java.awt.Frame
 import java.awt.GraphicsEnvironment
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
@@ -178,6 +181,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.DriverManager
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.imageio.ImageIO
 import javax.swing.JOptionPane
 import javax.swing.SwingUtilities
 import kotlin.system.exitProcess
@@ -507,6 +511,18 @@ private fun startupRuntimeAvailable(): Boolean {
     }
 }
 
+private fun configureLinuxWindowIdentity() {
+    if (!OsUtil.isLinux) return
+    System.setProperty("awt.app.id", "Metrolist")
+    runCatching {
+        val xToolkit = Class.forName("sun.awt.X11.XToolkit")
+        xToolkit.getDeclaredField("awtAppClassName").apply {
+            isAccessible = true
+            set(null, "Metrolist")
+        }
+    }
+}
+
 private fun shutdownApp(onComplete: () -> Unit) {
     if (!isShuttingDown.compareAndSet(false, true)) return
     shutdownScope.launch {
@@ -515,13 +531,15 @@ private fun shutdownApp(onComplete: () -> Unit) {
             runCatching { ComposeTrayManager.cleanup() }
             runCatching { SongCacheManager.release() }
             runCatching { DownloadManager.release() }
+            runCatching { WindowsMediaManager.shutdown() }
+            runCatching { MprisManager.shutdown() }
             runCatching { AppState.release() }
             runCatching {
                 stopKoin()
             }
             runCatching { PlayerState.player.release() }
             runCatching { DesktopImageLoader.release() }
-            runCatching { Sentry.close() }
+            runCatching { SentryManager.shutdown() }
             runCatching { AppLogger.shutdown() }
             applicationScope.cancel()
         } finally {
@@ -554,6 +572,7 @@ private fun installGracefulShutdownSignals() {
 fun main() {
     if (!isDesktopPlatformSupported()) exitProcess(1)
     val isLinux = OsUtil.isLinux
+    configureLinuxWindowIdentity()
     if (isLinux) {
         WaylandScale.ensureDisplay()
     }
@@ -837,6 +856,18 @@ fun main() {
             transparent = false,
             icon = dynamicIcon,
         ) {
+            LaunchedEffect(window) {
+                runCatching {
+                    val icon =
+                        Thread
+                            .currentThread()
+                            .contextClassLoader
+                            .getResourceAsStream("logo.png")
+                            ?.use(ImageIO::read)
+                    if (icon != null) (window as? Frame)?.iconImage = icon
+                }
+            }
+
             if (OsUtil.isMac) {
                 DesktopMenuBar(
                     navigator = navigator,
@@ -999,6 +1030,10 @@ fun main() {
                     window.removeWindowStateListener(windowStateListener)
                     window.removeComponentListener(componentListener)
                 }
+            }
+
+            LaunchedEffect(window) {
+                WindowsMediaManager.initialize(window)
             }
 
             LaunchedEffect(window) {
