@@ -384,7 +384,10 @@ private fun WebViewContent(
                     val musicCookies = webViewState.cookieManager.getCookies("https://music.youtube.com")
                     val youtubeCookies = webViewState.cookieManager.getCookies("https://www.youtube.com")
                     val rootYoutubeCookies = webViewState.cookieManager.getCookies("https://youtube.com")
-                    buildCookiePairs(musicCookies, youtubeCookies + rootYoutubeCookies)
+                    // Auth cookies are set on the .google.com scope; the per-domain API only returns cookies for the requested host.
+                    val googleCookies = webViewState.cookieManager.getCookies("https://accounts.google.com")
+                    val rootGoogleCookies = webViewState.cookieManager.getCookies("https://google.com")
+                    buildCookiePairs(musicCookies, youtubeCookies + rootYoutubeCookies + googleCookies + rootGoogleCookies)
                 } catch (_: Exception) {
                     emptyList()
                 }
