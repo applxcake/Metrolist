@@ -4892,43 +4892,20 @@ class YouTubeRepository(
                 ?.jsonObject
                 ?.get("runs")
                 ?.jsonArray
-        val artists = mutableListOf<ArtistTiny>()
-        var album: AlbumTiny? = null
-        if (longBylineRuns != null) {
-            for (run in longBylineRuns) {
-                val text = run.jsonObject["text"]?.jsonPrimitive?.contentOrNull ?: continue
-                val browseId =
-                    run.jsonObject["navigationEndpoint"]
-                        ?.jsonObject
-                        ?.get("browseEndpoint")
-                        ?.jsonObject
-                        ?.get("browseId")
-                        ?.jsonPrimitive
-                        ?.contentOrNull ?: continue
-                if (browseId.startsWith("UC")) {
-                    artists.add(ArtistTiny(browseId, text))
-                } else if (browseId.startsWith("MPREb") || browseId.contains("release_detail")) {
-                    album = AlbumTiny(browseId, text)
-                }
-            }
-        }
+        val metadata = YouTubeItemParser.extractMetadata(longBylineRuns)
+        val artists = metadata.artists.toMutableList()
+        var album = metadata.album
         if (artists.isEmpty()) {
-            renderer["shortBylineText"]
-                ?.jsonObject
-                ?.get("runs")
-                ?.jsonArray
-                ?.mapNotNull { run ->
-                    val text = run.jsonObject["text"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-                    val artistId =
-                        run.jsonObject["navigationEndpoint"]
-                            ?.jsonObject
-                            ?.get("browseEndpoint")
-                            ?.jsonObject
-                            ?.get("browseId")
-                            ?.jsonPrimitive
-                            ?.contentOrNull
-                    ArtistTiny(artistId, text)
-                }?.let { artists.addAll(it) }
+            val shortMetadata =
+                renderer["shortBylineText"]
+                    ?.jsonObject
+                    ?.get("runs")
+                    ?.jsonArray
+                    ?.let { YouTubeItemParser.extractMetadata(it) }
+            if (shortMetadata != null) {
+                artists.addAll(shortMetadata.artists)
+                if (album == null) album = shortMetadata.album
+            }
         }
         val durationText =
             renderer["lengthText"]

@@ -165,6 +165,57 @@ class YouTubeItemParserTest {
     }
 
     @Test
+    fun splitsCombinedUnlinkedBylineIntoArtistAndDuration() {
+        val renderer =
+            renderer(
+                """
+                {
+                  "flexColumns": [
+                    {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Track"}]}}},
+                    {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [
+                      {"text": "Seven Lions, Last Heroes & HALIENE • 3:52"}
+                    ]}}}
+                  ],
+                  "playlistItemData": {"videoId": "video"}
+                }
+                """,
+            )
+
+        val song = assertIs<SongItem>(YouTubeItemParser.parseItem(renderer))
+
+        assertEquals("Seven Lions, Last Heroes & HALIENE", song.artists.single().name)
+        assertNull(song.artists.single().id)
+        assertEquals(232L, song.duration)
+    }
+
+    @Test
+    fun keepsUnlinkedArtistRunAmongLinkedAlbum() {
+        val renderer =
+            renderer(
+                """
+                {
+                  "flexColumns": [
+                    {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Track"}]}}},
+                    {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [
+                      {"text": "Maroon 5"},
+                      {"text": " • "},
+                      {"text": "Songs About Jane", "navigationEndpoint": {"browseEndpoint": {"browseId": "MPREb_album"}}}
+                    ]}}}
+                  ],
+                  "playlistItemData": {"videoId": "video"}
+                }
+                """,
+            )
+
+        val song = assertIs<SongItem>(YouTubeItemParser.parseItem(renderer))
+
+        assertEquals("Maroon 5", song.artists.single().name)
+        assertNull(song.artists.single().id)
+        assertEquals("Songs About Jane", song.album?.name)
+        assertEquals("MPREb_album", song.album?.id)
+    }
+
+    @Test
     fun doesNotAssignAlbumBrowseIdToAmbiguousArtist() {
         val renderer =
             renderer(

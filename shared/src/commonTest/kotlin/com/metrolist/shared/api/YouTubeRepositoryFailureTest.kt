@@ -57,6 +57,33 @@ class YouTubeRepositoryFailureTest {
         }
 
     @Test
+    fun songMetadataKeepsUnlinkedAndCombinedArtistNames() =
+        runBlocking<Unit> {
+            val bodies = mutableListOf(SONG_METADATA_UNLINKED_ARTIST, SONG_METADATA_COMBINED_BYLINE)
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(bodies.removeAt(0), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+            try {
+                val unlinked = repository.getSongMetadata("UNLINKED")
+                assertEquals("Maroon 5", unlinked?.artists?.single()?.name)
+                assertNull(unlinked?.artists?.single()?.id)
+                assertEquals("Songs About Jane", unlinked?.album?.name)
+
+                val combined = repository.getSongMetadata("COMBINED")
+                assertEquals("Seven Lions, Last Heroes & HALIENE", combined?.artists?.single()?.name)
+                assertEquals(232, combined?.duration)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
     fun playlistMembershipStopsAfterFindingSong() =
         runBlocking {
             var requestCount = 0
@@ -123,6 +150,10 @@ class YouTubeRepositoryFailureTest {
     }
 
     companion object {
+        private const val SONG_METADATA_UNLINKED_ARTIST =
+            """{"queueDatas":[{"content":{"playlistPanelVideoRenderer":{"videoId":"UNLINKED","title":{"runs":[{"text":"Title"}]},"longBylineText":{"runs":[{"text":"Maroon 5"},{"text":" • "},{"text":"Songs About Jane","navigationEndpoint":{"browseEndpoint":{"browseId":"MPREb_album"}}}]},"lengthText":{"runs":[{"text":"3:20"}]}}}}]}"""
+        private const val SONG_METADATA_COMBINED_BYLINE =
+            """{"queueDatas":[{"content":{"playlistPanelVideoRenderer":{"videoId":"COMBINED","title":{"runs":[{"text":"Title"}]},"longBylineText":{"runs":[{"text":"Seven Lions, Last Heroes & HALIENE • 3:52"}]},"lengthText":{"runs":[{"text":"3:52"}]}}}}]}"""
         private const val SONG_METADATA =
             """{"queueDatas":[{"content":{"playlistPanelVideoRenderer":{"videoId":"ABCDEFGHIJK","title":{"runs":[{"text":"Title"}]},"longBylineText":{"runs":[{"text":"Artist","navigationEndpoint":{"browseEndpoint":{"browseId":"UCartist"}}}]},"lengthText":{"runs":[{"text":"3:20"}]}}}}]}"""
         private const val PLAYLIST_WITH_TARGET_AND_CONTINUATION =

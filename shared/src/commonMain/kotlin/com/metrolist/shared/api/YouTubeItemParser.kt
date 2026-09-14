@@ -24,7 +24,7 @@ internal object YouTubeItemParser {
     private val yearRegex = Regex("\\d{4}")
     private val podcastDateRegex =
         Regex(
-            "(?i)^(?:today|yesterday|just now|\\d+\\s+(?:minute|minutes|hour|hours|day|days|week|weeks|month|months|year|years)\\s+ago|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\s+\\d{1,2}(?:,\\s*\\d{4})?|\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4})$",
+            "(?i)^(?:today|yesterday|just now|\\d+\\s+(?:minute|minutes|hour|hours|day|days|week|weeks|month|months|year|years)\\s+ago|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?\\s+\\d{1,2}(?:,\\s*\\d{4})?|\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4})$",
         )
 
     private fun String.isPodcastDateText(): Boolean =
@@ -375,7 +375,7 @@ internal object YouTubeItemParser {
             }
         }
 
-    private fun extractMetadata(runs: JsonArray?): Metadata {
+    private class MetadataCollector {
         val artists = mutableListOf<ArtistTiny>()
         val ambiguousLinks = mutableListOf<Pair<String, String>>()
         val unlinked = mutableListOf<String>()
@@ -384,46 +384,59 @@ internal object YouTubeItemParser {
         var playCountText: String? = null
         var type: String? = null
 
-        runs?.forEach { element ->
-            val run = element.jsonObject
-            val text = run.string("text")?.trim().orEmpty()
-            if (text.isBlank() || text in setOf("•", "&", ",") || text.isPodcastDateText()) return@forEach
-            val lower = text.lowercase()
-            val endpoint = run["navigationEndpoint"]?.jsonObject
+        fun classify(
+            text: String,
+            endpoint: JsonObject?,
+        ) {
             val browseId = endpoint.browseId()
+            if (browseId != null && (endpoint.browsePageType().isAlbumPageType() || browseId.isAlbumBrowseId())) {
+                album = AlbumTiny(browseId, text)
+                return
+            }
+            if (browseId != null && (endpoint.browsePageType().isArtistPageType() || browseId.startsWith("UC"))) {
+                artists += ArtistTiny(browseId, text)
+                return
+            }
+            if (browseId != null) {
+                ambiguousLinks += browseId to text
+                return
+            }
+            val lower = text.lowercase()
             when {
-                browseId != null && (endpoint.browsePageType().isAlbumPageType() || browseId.isAlbumBrowseId()) -> {
-                    album = AlbumTiny(browseId, text)
-                }
-
-                browseId != null && (endpoint.browsePageType().isArtistPageType() || browseId.startsWith("UC")) -> {
-                    artists += ArtistTiny(browseId, text)
-                }
-
-                browseId != null -> {
-                    ambiguousLinks += browseId to text
-                }
-
-                lower in setOf("song", "video", "album", "single", "ep") -> {
-                    type = text
-                }
+                lower in setOf("song", "video", "album", "single", "ep") -> type = text
 
                 lower.contains("views") ||
                     lower.contains("plays") ||
                     lower.contains("listeners") ||
-                    lower.contains("audience") -> {
-                    playCountText = text
-                }
+                    lower.contains("audience") -> playCountText = text
 
-                parseDurationSeconds(text) != null -> {
-                    duration = parseDurationSeconds(text)
-                }
+                parseDurationSeconds(text) != null -> duration = parseDurationSeconds(text)
 
-                else -> {
-                    unlinked += text
-                }
+                else -> unlinked += text
             }
         }
+    }
+
+    internal fun extractMetadata(runs: JsonArray?): Metadata {
+        val collector = MetadataCollector()
+        runs?.forEach { element ->
+            val run = element.jsonObject
+            val text = run.string("text")?.trim().orEmpty()
+            if (text.isBlank() || text in setOf("•", "&", ",") || text.isPodcastDateText()) return@forEach
+            val endpoint = run["navigationEndpoint"]?.jsonObject
+            if (endpoint?.browseId() == null && " • " in text) {
+                text.split(" • ").forEach { collector.classify(it.trim(), null) }
+            } else {
+                collector.classify(text, endpoint)
+            }
+        }
+        val artists = collector.artists
+        val ambiguousLinks = collector.ambiguousLinks
+        val unlinked = collector.unlinked
+        var album = collector.album
+        val duration = collector.duration
+        val playCountText = collector.playCountText
+        val type = collector.type
         val names =
             unlinked.filterNot {
                 it.matches(yearRegex) || it.firstOrNull()?.isDigit() == true
@@ -561,7 +574,7 @@ internal object YouTubeItemParser {
     private fun String.isPlaylistBrowseId(): Boolean =
         startsWith("FEmusic_library_") || startsWith("VL") || startsWith("PL") || startsWith("RD") || startsWith("LM:")
 
-    private data class Metadata(
+    internal data class Metadata(
         val artists: List<ArtistTiny>,
         val album: AlbumTiny?,
         val duration: Long?,
