@@ -280,4 +280,7 @@
     <string name="device_connect_confirm_pairing">Confirmar emparelhamento</string>
     <string name="device_connect_pairing_code">Código: %1$s</string>
     <string name="device_connect_confirm">Os códigos coincidem</string>
+    <string name="import_error_unsupported_playlist_entries">Esta lista de reprodução contém ficheiros locais ou ligações diretas a que o Android não consegue aceder. Importe uma lista com ligações do YouTube ou escolha os ficheiros locais no computador.</string>
+    <string name="import_error_local_files_require_local_playlist">Os ficheiros de áudio locais só podem ser importados para uma lista de reprodução local.</string>
+    <string name="import_error_file_read_failed">Não foi possível ler o ficheiro da lista de reprodução. Escolha-o novamente e conceda acesso ao ficheiro.</string>
 </resources>

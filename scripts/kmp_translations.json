@@ -12,7 +12,10 @@
     "auto_play_music_videos_desc",
     "device_connect_confirm_pairing",
     "device_connect_pairing_code",
-    "device_connect_confirm"
+    "device_connect_confirm",
+    "import_error_unsupported_playlist_entries",
+    "import_error_local_files_require_local_playlist",
+    "import_error_file_read_failed"
   ],
   "translations": {
     "values-ar": [
@@ -28,7 +31,10 @@
       "بدء تشغيل الفيديو تلقائيًا للمقاطع المرئية",
       "تأكيد الاقتران",
       "الرمز: %1$s",
-      "الرمزان متطابقان"
+      "الرمزان متطابقان",
+      "تحتوي قائمة التشغيل هذه على ملفات محلية أو روابط مباشرة لا يستطيع Android الوصول إليها. استورد قائمة تشغيل تحتوي على روابط YouTube، أو اختر الملفات المحلية على سطح المكتب.",
+      "لا يمكن استيراد ملفات الصوت المحلية إلا إلى قائمة تشغيل محلية.",
+      "تعذرت قراءة ملف قائمة التشغيل. اختره مرة أخرى وامنح إذن الوصول إلى الملف."
     ],
     "values-be": [
       "Несінхранізаваны тэкст",
@@ -43,7 +49,10 @@
       "Аўтаматычна запускаць відэа для відэатрэкаў",
       "Пацвердзіць спалучэнне",
       "Код: %1$s",
-      "Коды супадаюць"
+      "Коды супадаюць",
+      "Гэты плэйліст змяшчае лакальныя файлы або прамыя спасылкі, да якіх Android не мае доступу. Імпартуйце плэйліст са спасылкамі YouTube або выберыце лакальныя файлы на камп’ютары.",
+      "Лакальныя аўдыяфайлы можна імпартаваць толькі ў лакальны плэйліст.",
+      "Не ўдалося прачытаць файл плэйліста. Выберыце яго яшчэ раз і дайце доступ да файла."
     ],
     "values-bg": [
       "Несинхронизиран текст",
@@ -58,7 +67,10 @@
       "Автоматично стартиране на видеото за видео записи",
       "Потвърждаване на сдвояването",
       "Код: %1$s",
-      "Кодовете съвпадат"
+      "Кодовете съвпадат",
+      "Този плейлист съдържа локални файлове или директни връзки, до които Android няма достъп. Импортирайте плейлист с връзки към YouTube или изберете локалните файлове на настолен компютър.",
+      "Локалните аудиофайлове могат да се импортират само в локален плейлист.",
+      "Файлът на плейлиста не можа да бъде прочетен. Изберете го отново и разрешете достъп до файла."
     ],
     "values-bn": [
       "সময়চিহ্ন ছাড়া গানের কথা",
@@ -73,7 +85,10 @@
       "ভিডিও ট্র্যাকের জন্য স্বয়ংক্রিয়ভাবে ভিডিও চালু করুন",
       "পেয়ারিং নিশ্চিত করুন",
       "কোড: %1$s",
-      "কোড মিলেছে"
+      "কোড মিলেছে",
+      "এই প্লেলিস্টে এমন স্থানীয় ফাইল বা সরাসরি লিংক আছে যা Android ব্যবহার করতে পারে না। YouTube লিংকসহ একটি প্লেলিস্ট আমদানি করুন, অথবা ডেস্কটপে স্থানীয় ফাইলগুলো বেছে নিন।",
+      "স্থানীয় অডিও ফাইল শুধু স্থানীয় প্লেলিস্টে আমদানি করা যায়।",
+      "প্লেলিস্ট ফাইলটি পড়া যায়নি। আবার ফাইলটি বেছে নিয়ে প্রবেশাধিকার দিন।"
     ],
     "values-bn-rIN": [
       "সময়চিহ্ন ছাড়া গানের কথা",
@@ -88,7 +103,10 @@
       "ভিডিও ট্র্যাকের জন্য স্বয়ংক্রিয়ভাবে ভিডিও চালু করুন",
       "পেয়ারিং নিশ্চিত করুন",
       "কোড: %1$s",
-      "কোড মিলেছে"
+      "কোড মিলেছে",
+      "এই প্লেলিস্টে এমন স্থানীয় ফাইল বা সরাসরি লিংক আছে যা Android ব্যবহার করতে পারে না। YouTube লিংকসহ একটি প্লেলিস্ট আমদানি করুন, অথবা ডেস্কটপে স্থানীয় ফাইলগুলো বেছে নিন।",
+      "স্থানীয় অডিও ফাইল শুধু স্থানীয় প্লেলিস্টে আমদানি করা যায়।",
+      "প্লেলিস্ট ফাইলটি পড়া যায়নি। আবার ফাইলটি বেছে নিয়ে প্রবেশাধিকার দিন।"
     ],
     "values-bs": [
       "Nesinhronizirani tekst",
@@ -103,7 +121,10 @@
       "Automatski pokreni video za videozapise",
       "Potvrdite uparivanje",
       "Kôd: %1$s",
-      "Kodovi se podudaraju"
+      "Kodovi se podudaraju",
+      "Ova plejlista sadrži lokalne datoteke ili direktne veze kojima Android ne može pristupiti. Uvezite plejlistu s YouTube vezama ili odaberite lokalne datoteke na računaru.",
+      "Lokalne audio datoteke mogu se uvesti samo u lokalnu plejlistu.",
+      "Datoteku plejliste nije moguće pročitati. Odaberite je ponovo i odobrite pristup datoteci."
     ],
     "values-ca": [
       "Lletres no sincronitzades",
@@ -118,7 +139,10 @@
       "Inicia automàticament la reproducció de vídeo per a les pistes de vídeo",
       "Confirma l’aparellament",
       "Codi: %1$s",
-      "Els codis coincideixen"
+      "Els codis coincideixen",
+      "Aquesta llista de reproducció conté fitxers locals o enllaços directes als quals Android no pot accedir. Importeu una llista amb enllaços de YouTube o trieu els fitxers locals a l’ordinador.",
+      "Els fitxers d’àudio locals només es poden importar a una llista de reproducció local.",
+      "No s’ha pogut llegir el fitxer de la llista de reproducció. Torneu-lo a triar i concediu accés al fitxer."
     ],
     "values-da": [
       "Usynkroniserede sangtekster",
@@ -133,7 +157,10 @@
       "Start automatisk videoafspilning for videonumre",
       "Bekræft parring",
       "Kode: %1$s",
-      "Koderne matcher"
+      "Koderne matcher",
+      "Denne playliste indeholder lokale filer eller direkte links, som Android ikke kan få adgang til. Importér en playliste med YouTube-links, eller vælg de lokale filer på computeren.",
+      "Lokale lydfiler kan kun importeres til en lokal playliste.",
+      "Playlistens fil kunne ikke læses. Vælg den igen, og giv adgang til filen."
     ],
     "values-cs": [
       "Nesynchronizovaný text",
@@ -148,7 +175,10 @@
       "Automaticky spustit přehrávání videa u video skladeb",
       "Potvrdit párování",
       "Kód: %1$s",
-      "Kódy se shodují"
+      "Kódy se shodují",
+      "Tento playlist obsahuje místní soubory nebo přímé odkazy, ke kterým Android nemá přístup. Importujte playlist s odkazy na YouTube nebo vyberte místní soubory na počítači.",
+      "Místní zvukové soubory lze importovat pouze do místního playlistu.",
+      "Soubor playlistu se nepodařilo přečíst. Vyberte jej znovu a povolte přístup k souboru."
     ],
     "values-de": [
       "Nicht synchronisierter Liedtext",
@@ -163,7 +193,10 @@
       "Videowiedergabe für Videotitel automatisch starten",
       "Kopplung bestätigen",
       "Code: %1$s",
-      "Codes stimmen überein"
+      "Codes stimmen überein",
+      "Diese Playlist enthält lokale Dateien oder direkte Links, auf die Android nicht zugreifen kann. Importiere eine Playlist mit YouTube-Links oder wähle die lokalen Dateien auf dem Desktop aus.",
+      "Lokale Audiodateien können nur in eine lokale Playlist importiert werden.",
+      "Die Playlist-Datei konnte nicht gelesen werden. Wähle sie erneut aus und erlaube den Dateizugriff."
     ],
     "values-el": [
       "Μη συγχρονισμένοι στίχοι",
@@ -178,7 +211,10 @@
       "Αυτόματη έναρξη αναπαραγωγής βίντεο για κομμάτια βίντεο",
       "Επιβεβαίωση σύζευξης",
       "Κωδικός: %1$s",
-      "Οι κωδικοί ταιριάζουν"
+      "Οι κωδικοί ταιριάζουν",
+      "Αυτή η λίστα αναπαραγωγής περιέχει τοπικά αρχεία ή άμεσους συνδέσμους στους οποίους δεν έχει πρόσβαση το Android. Εισαγάγετε μια λίστα με συνδέσμους YouTube ή επιλέξτε τα τοπικά αρχεία σε υπολογιστή.",
+      "Τα τοπικά αρχεία ήχου μπορούν να εισαχθούν μόνο σε τοπική λίστα αναπαραγωγής.",
+      "Δεν ήταν δυνατή η ανάγνωση του αρχείου λίστας αναπαραγωγής. Επιλέξτε το ξανά και παραχωρήστε πρόσβαση στο αρχείο."
     ],
     "values-en": [
       "Unsynced lyrics",
@@ -193,7 +229,10 @@
       "Start video playback automatically for video tracks",
       "Confirm pairing",
       "Code: %1$s",
-      "Codes match"
+      "Codes match",
+      "This playlist contains local files or direct URLs that Android cannot access. Import a playlist containing YouTube links, or choose the local files on desktop.",
+      "Local audio files can only be imported into a local playlist.",
+      "Could not read the playlist file. Choose it again and grant file access."
     ],
     "values-en-rCA": [
       "Unsynced lyrics",
@@ -208,7 +247,10 @@
       "Start video playback automatically for video tracks",
       "Confirm pairing",
       "Code: %1$s",
-      "Codes match"
+      "Codes match",
+      "This playlist contains local files or direct URLs that Android cannot access. Import a playlist containing YouTube links, or choose the local files on desktop.",
+      "Local audio files can only be imported into a local playlist.",
+      "Could not read the playlist file. Choose it again and grant file access."
     ],
     "values-es": [
       "Letra sin sincronizar",
@@ -223,7 +265,10 @@
       "Iniciar automáticamente la reproducción de video en las pistas de video",
       "Confirmar vinculación",
       "Código: %1$s",
-      "Los códigos coinciden"
+      "Los códigos coinciden",
+      "Esta lista de reproducción contiene archivos locales o enlaces directos a los que Android no puede acceder. Importa una lista con enlaces de YouTube o elige los archivos locales en el equipo de escritorio.",
+      "Los archivos de audio locales solo se pueden importar en una lista de reproducción local.",
+      "No se pudo leer el archivo de la lista de reproducción. Vuelve a elegirlo y concede acceso al archivo."
     ],
     "values-es-rUS": [
       "Letra sin sincronizar",
@@ -238,7 +283,10 @@
       "Iniciar automáticamente la reproducción de video en las pistas de video",
       "Confirmar vinculación",
       "Código: %1$s",
-      "Los códigos coinciden"
+      "Los códigos coinciden",
+      "Esta lista de reproducción contiene archivos locales o enlaces directos a los que Android no puede acceder. Importa una lista con enlaces de YouTube o elige los archivos locales en la computadora.",
+      "Los archivos de audio locales solo se pueden importar en una lista de reproducción local.",
+      "No se pudo leer el archivo de la lista de reproducción. Vuelve a elegirlo y concede acceso al archivo."
     ],
     "values-et": [
       "Sünkroonimata laulusõnad",
@@ -253,7 +301,10 @@
       "Alusta videolugude puhul video esitamist automaatselt",
       "Kinnita sidumine",
       "Kood: %1$s",
-      "Koodid kattuvad"
+      "Koodid kattuvad",
+      "See esitusloend sisaldab kohalikke faile või otselinke, millele Android ei pääse juurde. Impordi YouTube’i linkidega esitusloend või vali kohalikud failid arvutis.",
+      "Kohalikke helifaile saab importida ainult kohalikku esitusloendisse.",
+      "Esitusloendi faili ei õnnestunud lugeda. Vali see uuesti ja anna failile juurdepääs."
     ],
     "values-fa": [
       "متن ترانه بدون همگام‌سازی",
@@ -268,7 +319,10 @@
       "پخش ویدیو برای قطعه‌های ویدیویی به‌طور خودکار آغاز شود",
       "تأیید جفت‌سازی",
       "کد: %1$s",
-      "کدها مطابقت دارند"
+      "کدها مطابقت دارند",
+      "این فهرست پخش دارای پرونده‌های محلی یا پیوندهای مستقیمی است که Android نمی‌تواند به آن‌ها دسترسی داشته باشد. فهرستی با پیوندهای YouTube وارد کنید یا پرونده‌های محلی را در رایانه انتخاب کنید.",
+      "پرونده‌های صوتی محلی فقط در فهرست پخش محلی قابل وارد کردن هستند.",
+      "پروندهٔ فهرست پخش خوانده نشد. دوباره آن را انتخاب کنید و اجازهٔ دسترسی به پرونده را بدهید."
     ],
     "values-fi": [
       "Synkronoimattomat sanoitukset",
@@ -283,7 +337,10 @@
       "Aloita videon toisto automaattisesti videokappaleille",
       "Vahvista laitepari",
       "Koodi: %1$s",
-      "Koodit täsmäävät"
+      "Koodit täsmäävät",
+      "Tämä soittolista sisältää paikallisia tiedostoja tai suoria linkkejä, joita Android ei voi käyttää. Tuo YouTube-linkkejä sisältävä soittolista tai valitse paikalliset tiedostot tietokoneella.",
+      "Paikallisia äänitiedostoja voi tuoda vain paikalliseen soittolistaan.",
+      "Soittolistatiedostoa ei voitu lukea. Valitse se uudelleen ja myönnä tiedoston käyttöoikeus."
     ],
     "values-fil": [
       "Lirikong walang tiyempo",
@@ -298,7 +355,10 @@
       "Awtomatikong simulan ang video para sa mga video track",
       "Kumpirmahin ang pagpapares",
       "Code: %1$s",
-      "Magkatugma ang mga code"
+      "Magkatugma ang mga code",
+      "May mga lokal na file o direktang link ang playlist na ito na hindi maa-access ng Android. Mag-import ng playlist na may mga link sa YouTube, o piliin ang mga lokal na file sa desktop.",
+      "Sa lokal na playlist lang maaaring i-import ang mga lokal na audio file.",
+      "Hindi mabasa ang file ng playlist. Piliin itong muli at payagan ang pag-access sa file."
     ],
     "values-fr": [
       "Paroles non synchronisées",
@@ -313,7 +373,10 @@
       "Démarrer automatiquement la lecture vidéo pour les pistes vidéo",
       "Confirmer l’association",
       "Code : %1$s",
-      "Les codes correspondent"
+      "Les codes correspondent",
+      "Cette playlist contient des fichiers locaux ou des liens directs auxquels Android ne peut pas accéder. Importez une playlist contenant des liens YouTube ou sélectionnez les fichiers locaux sur ordinateur.",
+      "Les fichiers audio locaux ne peuvent être importés que dans une playlist locale.",
+      "Impossible de lire le fichier de playlist. Sélectionnez-le à nouveau et autorisez l’accès au fichier."
     ],
     "values-hi": [
       "बिना समन्वय वाले बोल",
@@ -328,7 +391,10 @@
       "वीडियो ट्रैक के लिए वीडियो अपने आप शुरू करें",
       "पेयरिंग की पुष्टि करें",
       "कोड: %1$s",
-      "कोड मेल खाते हैं"
+      "कोड मेल खाते हैं",
+      "इस प्लेलिस्ट में स्थानीय फ़ाइलें या सीधे लिंक हैं जिन्हें Android खोल नहीं सकता। YouTube लिंक वाली प्लेलिस्ट आयात करें या डेस्कटॉप पर स्थानीय फ़ाइलें चुनें।",
+      "स्थानीय ऑडियो फ़ाइलें केवल स्थानीय प्लेलिस्ट में आयात की जा सकती हैं।",
+      "प्लेलिस्ट फ़ाइल पढ़ी नहीं जा सकी। इसे फिर से चुनें और फ़ाइल की अनुमति दें।"
     ],
     "values-hin": [
       "Bina sync ke lyrics",
@@ -343,7 +409,10 @@
       "Video track ke liye video apne aap shuru karein",
       "Pairing confirm karo",
       "Code: %1$s",
-      "Codes match karte hain"
+      "Codes match karte hain",
+      "Is playlist mein local file ya seedhe link hain jinhein Android khol nahi sakta. YouTube link wali playlist import karein, ya desktop par local file chunein.",
+      "Local audio file sirf local playlist mein import ki ja sakti hain.",
+      "Playlist file padhi nahi ja saki. Ise dobara chunein aur file ki anumati dein."
     ],
     "values-hr": [
       "Nesinkronizirani stihovi",
@@ -358,7 +427,10 @@
       "Automatski pokreni video za videozapise",
       "Potvrdite uparivanje",
       "Kôd: %1$s",
-      "Kodovi se podudaraju"
+      "Kodovi se podudaraju",
+      "Ovaj popis za reprodukciju sadrži lokalne datoteke ili izravne poveznice kojima Android ne može pristupiti. Uvezite popis s poveznicama na YouTube ili odaberite lokalne datoteke na računalu.",
+      "Lokalne audiodatoteke mogu se uvesti samo u lokalni popis za reprodukciju.",
+      "Datoteku popisa za reprodukciju nije moguće pročitati. Odaberite je ponovno i dopustite pristup datoteci."
     ],
     "values-hu": [
       "Nem szinkronizált dalszöveg",
@@ -373,7 +445,10 @@
       "Videós zeneszámok videolejátszásának automatikus indítása",
       "Párosítás megerősítése",
       "Kód: %1$s",
-      "A kódok egyeznek"
+      "A kódok egyeznek",
+      "Ez a lejátszási lista olyan helyi fájlokat vagy közvetlen hivatkozásokat tartalmaz, amelyekhez az Android nem fér hozzá. Importálj YouTube-hivatkozásokat tartalmazó listát, vagy válaszd ki a helyi fájlokat asztali gépen.",
+      "Helyi hangfájlok csak helyi lejátszási listába importálhatók.",
+      "A lejátszási lista fájlja nem olvasható. Válaszd ki újra, és engedélyezd a fájl elérését."
     ],
     "values-in": [
       "Lirik tanpa sinkronisasi",
@@ -388,7 +463,10 @@
       "Mulai pemutaran video secara otomatis untuk trek video",
       "Konfirmasi penyandingan",
       "Kode: %1$s",
-      "Kode cocok"
+      "Kode cocok",
+      "Playlist ini berisi file lokal atau tautan langsung yang tidak dapat diakses Android. Impor playlist berisi tautan YouTube, atau pilih file lokal di desktop.",
+      "File audio lokal hanya dapat diimpor ke playlist lokal.",
+      "File playlist tidak dapat dibaca. Pilih lagi dan berikan akses file."
     ],
     "values-it": [
       "Testo non sincronizzato",
@@ -403,7 +481,10 @@
       "Avvia automaticamente la riproduzione video per i brani video",
       "Conferma associazione",
       "Codice: %1$s",
-      "I codici corrispondono"
+      "I codici corrispondono",
+      "Questa playlist contiene file locali o collegamenti diretti a cui Android non può accedere. Importa una playlist con collegamenti YouTube oppure scegli i file locali sul computer.",
+      "I file audio locali possono essere importati solo in una playlist locale.",
+      "Impossibile leggere il file della playlist. Selezionalo di nuovo e concedi l’accesso al file."
     ],
     "values-iw": [
       "מילים לא מסונכרנות",
@@ -418,7 +499,10 @@
       "התחל הפעלת וידאו באופן אוטומטי עבור רצועות וידאו",
       "אישור צימוד",
       "קוד: %1$s",
-      "הקודים תואמים"
+      "הקודים תואמים",
+      "רשימת ההשמעה הזו מכילה קבצים מקומיים או קישורים ישירים שאין ל-Android גישה אליהם. יש לייבא רשימה עם קישורי YouTube או לבחור את הקבצים המקומיים במחשב.",
+      "אפשר לייבא קובצי שמע מקומיים רק לרשימת השמעה מקומית.",
+      "לא ניתן לקרוא את קובץ רשימת ההשמעה. יש לבחור אותו שוב ולהעניק גישה לקובץ."
     ],
     "values-ja": [
       "同期なしの歌詞",
@@ -433,7 +517,10 @@
       "動画トラックの動画再生を自動的に開始します",
       "ペア設定を確認",
       "コード: %1$s",
-      "コードが一致しています"
+      "コードが一致しています",
+      "このプレイリストには、Android からアクセスできないローカルファイルまたは直接リンクが含まれています。YouTube リンクを含むプレイリストを読み込むか、デスクトップ版でローカルファイルを選択してください。",
+      "ローカル音声ファイルはローカルプレイリストにのみ読み込めます。",
+      "プレイリストファイルを読み取れませんでした。もう一度選択し、ファイルへのアクセスを許可してください。"
     ],
     "values-ko": [
       "동기화되지 않은 가사",
@@ -448,7 +535,10 @@
       "동영상 트랙의 동영상 재생을 자동으로 시작",
       "페어링 확인",
       "코드: %1$s",
-      "코드가 일치합니다"
+      "코드가 일치합니다",
+      "이 재생목록에는 Android에서 접근할 수 없는 로컬 파일이나 직접 링크가 있습니다. YouTube 링크가 포함된 재생목록을 가져오거나 데스크톱에서 로컬 파일을 선택하세요.",
+      "로컬 오디오 파일은 로컬 재생목록으로만 가져올 수 있습니다.",
+      "재생목록 파일을 읽을 수 없습니다. 파일을 다시 선택하고 접근 권한을 허용하세요."
     ],
     "values-lt": [
       "Nesinchronizuoti dainų žodžiai",
@@ -463,7 +553,10 @@
       "Automatiškai pradėti vaizdo įrašų takelių atkūrimą",
       "Patvirtinti susiejimą",
       "Kodas: %1$s",
-      "Kodai sutampa"
+      "Kodai sutampa",
+      "Šiame grojaraštyje yra vietinių failų arba tiesioginių nuorodų, kurių „Android“ negali pasiekti. Importuokite grojaraštį su „YouTube“ nuorodomis arba pasirinkite vietinius failus kompiuteryje.",
+      "Vietinius garso failus galima importuoti tik į vietinį grojaraštį.",
+      "Nepavyko perskaityti grojaraščio failo. Pasirinkite jį dar kartą ir suteikite prieigą prie failo."
     ],
     "values-lv": [
       "Nesinhronizēti dziesmu vārdi",
@@ -478,7 +571,10 @@
       "Automātiski sākt video atskaņošanu video ierakstiem",
       "Apstiprināt savienošanu pārī",
       "Kods: %1$s",
-      "Kodi sakrīt"
+      "Kodi sakrīt",
+      "Šajā atskaņošanas sarakstā ir lokāli faili vai tiešas saites, kam Android nevar piekļūt. Importējiet sarakstu ar YouTube saitēm vai izvēlieties lokālos failus datorā.",
+      "Lokālus audiofailus var importēt tikai lokālā atskaņošanas sarakstā.",
+      "Neizdevās nolasīt atskaņošanas saraksta failu. Izvēlieties to vēlreiz un piešķiriet piekļuvi failam."
     ],
     "values-ml": [
       "സമന്വയിപ്പിക്കാത്ത വരികൾ",
@@ -493,7 +589,10 @@
       "വീഡിയോ ട്രാക്കുകൾക്കായി വീഡിയോ പ്ലേബാക്ക് സ്വയമേവ ആരംഭിക്കുക",
       "ജോടിയാക്കൽ സ്ഥിരീകരിക്കുക",
       "കോഡ്: %1$s",
-      "കോഡുകൾ പൊരുത്തപ്പെടുന്നു"
+      "കോഡുകൾ പൊരുത്തപ്പെടുന്നു",
+      "Android-ന് ആക്‌സസ് ചെയ്യാനാകാത്ത ലോക്കൽ ഫയലുകളോ നേരിട്ടുള്ള ലിങ്കുകളോ ഈ പ്ലേലിസ്റ്റിലുണ്ട്. YouTube ലിങ്കുകളുള്ള പ്ലേലിസ്റ്റ് ഇറക്കുമതി ചെയ്യുക, അല്ലെങ്കിൽ ഡെസ്‌ക്‌ടോപ്പിൽ ലോക്കൽ ഫയലുകൾ തിരഞ്ഞെടുക്കുക.",
+      "ലോക്കൽ ഓഡിയോ ഫയലുകൾ ഒരു ലോക്കൽ പ്ലേലിസ്റ്റിലേക്ക് മാത്രമേ ഇറക്കുമതി ചെയ്യാനാകൂ.",
+      "പ്ലേലിസ്റ്റ് ഫയൽ വായിക്കാനായില്ല. അത് വീണ്ടും തിരഞ്ഞെടുത്ത് ഫയൽ ആക്‌സസ് അനുവദിക്കുക."
     ],
     "values-ms": [
       "Lirik tidak disegerakkan",
@@ -508,7 +607,10 @@
       "Mulakan main balik video secara automatik untuk runut video",
       "Sahkan pemasangan",
       "Kod: %1$s",
-      "Kod sepadan"
+      "Kod sepadan",
+      "Senarai main ini mengandungi fail setempat atau pautan terus yang tidak dapat dicapai oleh Android. Import senarai main dengan pautan YouTube atau pilih fail setempat pada desktop.",
+      "Fail audio setempat hanya boleh diimport ke senarai main setempat.",
+      "Fail senarai main tidak dapat dibaca. Pilih sekali lagi dan benarkan akses fail."
     ],
     "values-ne": [
       "असिङ्क्रोनाइज गरिएका लिरिक्स",
@@ -523,7 +625,10 @@
       "भिडियो ट्र्याकका लागि भिडियो स्वतः सुरु गर्नुहोस्",
       "जोडा बनाउने कार्य पुष्टि गर्नुहोस्",
       "कोड: %1$s",
-      "कोडहरू मेल खान्छन्"
+      "कोडहरू मेल खान्छन्",
+      "यो प्लेलिस्टमा Android ले पहुँच गर्न नसक्ने स्थानीय फाइल वा प्रत्यक्ष लिङ्कहरू छन्। YouTube लिङ्क भएको प्लेलिस्ट आयात गर्नुहोस् वा डेस्कटपमा स्थानीय फाइलहरू छान्नुहोस्।",
+      "स्थानीय अडियो फाइलहरू स्थानीय प्लेलिस्टमा मात्र आयात गर्न सकिन्छ।",
+      "प्लेलिस्ट फाइल पढ्न सकिएन। यसलाई फेरि छानेर फाइल पहुँच अनुमति दिनुहोस्।"
     ],
     "values-nb-rNO": [
       "Usynkronisert sangtekst",
@@ -538,7 +643,10 @@
       "Start videoavspilling automatisk for videospor",
       "Bekreft sammenkobling",
       "Kode: %1$s",
-      "Kodene samsvarer"
+      "Kodene samsvarer",
+      "Denne spillelisten inneholder lokale filer eller direktekoblinger som Android ikke har tilgang til. Importer en spilleliste med YouTube-koblinger, eller velg de lokale filene på en datamaskin.",
+      "Lokale lydfiler kan bare importeres til en lokal spilleliste.",
+      "Kunne ikke lese spillelistefilen. Velg den på nytt og gi tilgang til filen."
     ],
     "values-nl": [
       "Niet-gesynchroniseerde songtekst",
@@ -553,7 +661,10 @@
       "Start het afspelen van video automatisch voor videotracks",
       "Koppeling bevestigen",
       "Code: %1$s",
-      "Codes komen overeen"
+      "Codes komen overeen",
+      "Deze afspeellijst bevat lokale bestanden of rechtstreekse links die Android niet kan openen. Importeer een afspeellijst met YouTube-links of kies de lokale bestanden op de desktop.",
+      "Lokale audiobestanden kunnen alleen in een lokale afspeellijst worden geïmporteerd.",
+      "Het afspeellijstbestand kon niet worden gelezen. Kies het opnieuw en verleen toegang tot het bestand."
     ],
     "values-nn": [
       "Usynkronisert songtekst",
@@ -568,7 +679,10 @@
       "Start videoavspeling automatisk for videospor",
       "Stadfest paring",
       "Kode: %1$s",
-      "Kodane samsvarar"
+      "Kodane samsvarar",
+      "Denne spelelista inneheld lokale filer eller direkte lenkjer som Android ikkje har tilgang til. Importer ei speleliste med YouTube-lenkjer, eller vel dei lokale filene på ei datamaskin.",
+      "Lokale lydfiler kan berre importerast til ei lokal speleliste.",
+      "Klarte ikkje å lese spelelistefila. Vel henne på nytt og gje tilgang til fila."
     ],
     "values-pa": [
       "ਸਮੇਂ ਨਾਲ ਨਾ ਮਿਲਾਏ ਗਏ ਬੋਲ",
@@ -583,7 +697,10 @@
       "ਵੀਡੀਓ ਟਰੈਕਾਂ ਲਈ ਵੀਡੀਓ ਆਪਣੇ ਆਪ ਸ਼ੁਰੂ ਕਰੋ",
       "ਪੇਅਰਿੰਗ ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ",
       "ਕੋਡ: %1$s",
-      "ਕੋਡ ਮੇਲ ਖਾਂਦੇ ਹਨ"
+      "ਕੋਡ ਮੇਲ ਖਾਂਦੇ ਹਨ",
+      "ਇਸ ਪਲੇਲਿਸਟ ਵਿੱਚ ਲੋਕਲ ਫ਼ਾਈਲਾਂ ਜਾਂ ਸਿੱਧੇ ਲਿੰਕ ਹਨ ਜਿਨ੍ਹਾਂ ਤੱਕ Android ਪਹੁੰਚ ਨਹੀਂ ਕਰ ਸਕਦਾ। YouTube ਲਿੰਕਾਂ ਵਾਲੀ ਪਲੇਲਿਸਟ ਇੰਪੋਰਟ ਕਰੋ ਜਾਂ ਡੈਸਕਟਾਪ ਉੱਤੇ ਲੋਕਲ ਫ਼ਾਈਲਾਂ ਚੁਣੋ।",
+      "ਲੋਕਲ ਆਡੀਓ ਫ਼ਾਈਲਾਂ ਸਿਰਫ਼ ਲੋਕਲ ਪਲੇਲਿਸਟ ਵਿੱਚ ਇੰਪੋਰਟ ਕੀਤੀਆਂ ਜਾ ਸਕਦੀਆਂ ਹਨ।",
+      "ਪਲੇਲਿਸਟ ਫ਼ਾਈਲ ਪੜ੍ਹੀ ਨਹੀਂ ਜਾ ਸਕੀ। ਇਸ ਨੂੰ ਦੁਬਾਰਾ ਚੁਣੋ ਅਤੇ ਫ਼ਾਈਲ ਦੀ ਪਹੁੰਚ ਦਿਓ।"
     ],
     "values-pl": [
       "Niezsynchronizowany tekst",
@@ -598,7 +715,10 @@
       "Automatycznie rozpoczynaj odtwarzanie wideo dla utworów wideo",
       "Potwierdź parowanie",
       "Kod: %1$s",
-      "Kody są zgodne"
+      "Kody są zgodne",
+      "Ta playlista zawiera pliki lokalne lub bezpośrednie odnośniki, do których Android nie ma dostępu. Zaimportuj playlistę z odnośnikami YouTube albo wybierz pliki lokalne na komputerze.",
+      "Lokalne pliki dźwiękowe można importować tylko do lokalnej playlisty.",
+      "Nie udało się odczytać pliku playlisty. Wybierz go ponownie i przyznaj dostęp do pliku."
     ],
     "values-pt": [
       "Letra não sincronizada",
@@ -613,7 +733,10 @@
       "Iniciar automaticamente a reprodução de vídeo em faixas de vídeo",
       "Confirmar emparelhamento",
       "Código: %1$s",
-      "Os códigos coincidem"
+      "Os códigos coincidem",
+      "Esta lista de reprodução contém ficheiros locais ou ligações diretas a que o Android não consegue aceder. Importe uma lista com ligações do YouTube ou escolha os ficheiros locais no computador.",
+      "Os ficheiros de áudio locais só podem ser importados para uma lista de reprodução local.",
+      "Não foi possível ler o ficheiro da lista de reprodução. Escolha-o novamente e conceda acesso ao ficheiro."
     ],
     "values-pt-rBR": [
       "Letra não sincronizada",
@@ -628,7 +751,10 @@
       "Iniciar automaticamente a reprodução de vídeo em faixas de vídeo",
       "Confirmar pareamento",
       "Código: %1$s",
-      "Os códigos coincidem"
+      "Os códigos coincidem",
+      "Esta playlist contém arquivos locais ou links diretos que o Android não consegue acessar. Importe uma playlist com links do YouTube ou escolha os arquivos locais no computador.",
+      "Arquivos de áudio locais só podem ser importados para uma playlist local.",
+      "Não foi possível ler o arquivo da playlist. Escolha-o novamente e conceda acesso ao arquivo."
     ],
     "values-ro": [
       "Versuri nesincronizate",
@@ -643,7 +769,10 @@
       "Pornește automat redarea video pentru piesele video",
       "Confirmați asocierea",
       "Cod: %1$s",
-      "Codurile coincid"
+      "Codurile coincid",
+      "Această listă de redare conține fișiere locale sau linkuri directe pe care Android nu le poate accesa. Importă o listă cu linkuri YouTube sau alege fișierele locale pe computer.",
+      "Fișierele audio locale pot fi importate doar într-o listă de redare locală.",
+      "Fișierul listei de redare nu a putut fi citit. Alege-l din nou și acordă acces la fișier."
     ],
     "values-ru": [
       "Несинхронизированный текст",
@@ -658,7 +787,10 @@
       "Автоматически запускать видео для видеотреков",
       "Подтвердить сопряжение",
       "Код: %1$s",
-      "Коды совпадают"
+      "Коды совпадают",
+      "Этот плейлист содержит локальные файлы или прямые ссылки, к которым Android не может получить доступ. Импортируйте плейлист со ссылками YouTube или выберите локальные файлы на компьютере.",
+      "Локальные аудиофайлы можно импортировать только в локальный плейлист.",
+      "Не удалось прочитать файл плейлиста. Выберите его снова и предоставьте доступ к файлу."
     ],
     "values-si": [
       "සමමුහුර්ත නොකළ ගී පද",
@@ -673,7 +805,10 @@
       "වීඩියෝ ධාවන පථ සඳහා වීඩියෝව ස්වයංක්‍රීයව ආරම්භ කරන්න",
       "යුගල කිරීම තහවුරු කරන්න",
       "කේතය: %1$s",
-      "කේත ගැළපේ"
+      "කේත ගැළපේ",
+      "මෙම ධාවන ලැයිස්තුවේ Android හට ප්‍රවේශ විය නොහැකි දේශීය ගොනු හෝ සෘජු සබැඳි ඇත. YouTube සබැඳි සහිත ධාවන ලැයිස්තුවක් ආයාත කරන්න, නැතහොත් පරිගණකයේ දේශීය ගොනු තෝරන්න.",
+      "දේශීය ශ්‍රව්‍ය ගොනු ආයාත කළ හැක්කේ දේශීය ධාවන ලැයිස්තුවකට පමණි.",
+      "ධාවන ලැයිස්තු ගොනුව කියවිය නොහැකි විය. එය නැවත තෝරා ගොනු ප්‍රවේශය ලබා දෙන්න."
     ],
     "values-sk": [
       "Nesynchronizovaný text",
@@ -688,7 +823,10 @@
       "Automaticky spustiť prehrávanie videa pri video skladbách",
       "Potvrdiť párovanie",
       "Kód: %1$s",
-      "Kódy sa zhodujú"
+      "Kódy sa zhodujú",
+      "Tento playlist obsahuje miestne súbory alebo priame odkazy, ku ktorým Android nemá prístup. Importujte playlist s odkazmi na YouTube alebo vyberte miestne súbory v počítači.",
+      "Miestne zvukové súbory možno importovať iba do miestneho playlistu.",
+      "Súbor playlistu sa nepodarilo prečítať. Vyberte ho znova a povoľte prístup k súboru."
     ],
     "values-sl": [
       "Nesinhronizirano besedilo",
@@ -703,7 +841,10 @@
       "Samodejno začni predvajanje videa pri video posnetkih",
       "Potrdite seznanjanje",
       "Koda: %1$s",
-      "Kodi se ujemata"
+      "Kodi se ujemata",
+      "Ta seznam predvajanja vsebuje lokalne datoteke ali neposredne povezave, do katerih Android ne more dostopati. Uvozite seznam s povezavami YouTube ali izberite lokalne datoteke v računalniku.",
+      "Lokalne zvočne datoteke je mogoče uvoziti samo v lokalni seznam predvajanja.",
+      "Datoteke seznama predvajanja ni bilo mogoče prebrati. Izberite jo znova in dovolite dostop do datoteke."
     ],
     "values-sr": [
       "Несинхронизовани стихови",
@@ -718,7 +859,10 @@
       "Аутоматски покрени видео за видео записе",
       "Потврдите упаривање",
       "Код: %1$s",
-      "Кодови се подударају"
+      "Кодови се подударају",
+      "Ова плејлиста садржи локалне датотеке или директне везе којима Android не може да приступи. Увезите плејлисту са YouTube везама или изаберите локалне датотеке на рачунару.",
+      "Локалне аудио-датотеке могу да се увезу само у локалну плејлисту.",
+      "Датотека плејлисте није могла да се прочита. Изаберите је поново и одобрите приступ датотеци."
     ],
     "values-sv": [
       "Osynkroniserad låttext",
@@ -733,7 +877,10 @@
       "Starta videouppspelning automatiskt för videospår",
       "Bekräfta parkoppling",
       "Kod: %1$s",
-      "Koderna matchar"
+      "Koderna matchar",
+      "Den här spellistan innehåller lokala filer eller direktlänkar som Android inte kan komma åt. Importera en spellista med YouTube-länkar eller välj de lokala filerna på datorn.",
+      "Lokala ljudfiler kan bara importeras till en lokal spellista.",
+      "Det gick inte att läsa spellistefilen. Välj den igen och ge åtkomst till filen."
     ],
     "values-ta": [
       "ஒத்திசைக்கப்படாத பாடல்வரிகள்",
@@ -748,7 +895,10 @@
       "வீடியோ தடங்களுக்கு வீடியோவைத் தானாகத் தொடங்கு",
       "இணைத்தலை உறுதிப்படுத்தவும்",
       "குறியீடு: %1$s",
-      "குறியீடுகள் பொருந்துகின்றன"
+      "குறியீடுகள் பொருந்துகின்றன",
+      "இந்த பிளேலிஸ்ட்டில் Android அணுக முடியாத உள்ளூர் கோப்புகள் அல்லது நேரடி இணைப்புகள் உள்ளன. YouTube இணைப்புகள் கொண்ட பிளேலிஸ்ட்டை இறக்குமதி செய்யவும் அல்லது கணினியில் உள்ளூர் கோப்புகளைத் தேர்ந்தெடுக்கவும்.",
+      "உள்ளூர் ஆடியோ கோப்புகளை உள்ளூர் பிளேலிஸ்ட்டில் மட்டுமே இறக்குமதி செய்ய முடியும்.",
+      "பிளேலிஸ்ட் கோப்பைப் படிக்க முடியவில்லை. அதை மீண்டும் தேர்ந்தெடுத்து கோப்பு அணுகலை வழங்கவும்."
     ],
     "values-te": [
       "సమకాలీకరించని పాట సాహిత్యం",
@@ -763,7 +913,10 @@
       "వీడియో ట్రాక్‌ల కోసం వీడియోను స్వయంచాలకంగా ప్రారంభించండి",
       "జత చేయడాన్ని నిర్ధారించండి",
       "కోడ్: %1$s",
-      "కోడ్‌లు సరిపోలాయి"
+      "కోడ్‌లు సరిపోలాయి",
+      "ఈ ప్లేలిస్ట్‌లో Android యాక్సెస్ చేయలేని స్థానిక ఫైళ్లు లేదా ప్రత్యక్ష లింకులు ఉన్నాయి. YouTube లింకులు ఉన్న ప్లేలిస్ట్‌ను దిగుమతి చేయండి లేదా డెస్క్‌టాప్‌లో స్థానిక ఫైళ్లను ఎంచుకోండి.",
+      "స్థానిక ఆడియో ఫైళ్లను స్థానిక ప్లేలిస్ట్‌లోకి మాత్రమే దిగుమతి చేయవచ్చు.",
+      "ప్లేలిస్ట్ ఫైల్‌ను చదవలేకపోయాము. దాన్ని మళ్లీ ఎంచుకుని ఫైల్ యాక్సెస్‌ను అనుమతించండి."
     ],
     "values-th": [
       "เนื้อเพลงไม่มีการจับเวลา",
@@ -778,7 +931,10 @@
       "เริ่มเล่นวิดีโอโดยอัตโนมัติสำหรับแทร็กวิดีโอ",
       "ยืนยันการจับคู่",
       "รหัส: %1$s",
-      "รหัสตรงกัน"
+      "รหัสตรงกัน",
+      "เพลย์ลิสต์นี้มีไฟล์ในเครื่องหรือลิงก์โดยตรงที่ Android เข้าถึงไม่ได้ โปรดนำเข้าเพลย์ลิสต์ที่มีลิงก์ YouTube หรือเลือกไฟล์ในเครื่องบนเดสก์ท็อป",
+      "ไฟล์เสียงในเครื่องสามารถนำเข้าได้เฉพาะในเพลย์ลิสต์ในเครื่องเท่านั้น",
+      "ไม่สามารถอ่านไฟล์เพลย์ลิสต์ได้ โปรดเลือกอีกครั้งและอนุญาตการเข้าถึงไฟล์"
     ],
     "values-tr": [
       "Eşzamanlanmamış şarkı sözleri",
@@ -793,7 +949,10 @@
       "Video parçaları için video oynatmayı otomatik başlat",
       "Eşleştirmeyi onayla",
       "Kod: %1$s",
-      "Kodlar eşleşiyor"
+      "Kodlar eşleşiyor",
+      "Bu çalma listesi, Android’in erişemediği yerel dosyalar veya doğrudan bağlantılar içeriyor. YouTube bağlantıları içeren bir çalma listesi aktarın ya da masaüstünde yerel dosyaları seçin.",
+      "Yerel ses dosyaları yalnızca yerel bir çalma listesine aktarılabilir.",
+      "Çalma listesi dosyası okunamadı. Dosyayı yeniden seçip erişim izni verin."
     ],
     "values-uk": [
       "Несинхронізований текст",
@@ -808,7 +967,10 @@
       "Автоматично запускати відео для відеотреків",
       "Підтвердити сполучення",
       "Код: %1$s",
-      "Коди збігаються"
+      "Коди збігаються",
+      "Цей плейліст містить локальні файли або прямі посилання, до яких Android не має доступу. Імпортуйте плейліст із посиланнями YouTube або виберіть локальні файли на комп’ютері.",
+      "Локальні аудіофайли можна імпортувати лише до локального плейліста.",
+      "Не вдалося прочитати файл плейліста. Виберіть його ще раз і надайте доступ до файлу."
     ],
     "values-ur": [
       "غیر ہم وقت گانے کے بول",
@@ -823,7 +985,10 @@
       "ویڈیو ٹریکس کے لیے ویڈیو خودکار طور پر شروع کریں",
       "جوڑا بنانے کی تصدیق کریں",
       "کوڈ: %1$s",
-      "کوڈ مماثل ہیں"
+      "کوڈ مماثل ہیں",
+      "اس پلے لسٹ میں مقامی فائلیں یا براہ راست روابط ہیں جن تک Android رسائی حاصل نہیں کر سکتا۔ YouTube روابط والی پلے لسٹ درآمد کریں، یا ڈیسک ٹاپ پر مقامی فائلیں منتخب کریں۔",
+      "مقامی آڈیو فائلیں صرف مقامی پلے لسٹ میں درآمد کی جا سکتی ہیں۔",
+      "پلے لسٹ فائل پڑھی نہیں جا سکی۔ اسے دوبارہ منتخب کریں اور فائل تک رسائی کی اجازت دیں۔"
     ],
     "values-vi": [
       "Lời bài hát chưa đồng bộ",
@@ -838,7 +1003,10 @@
       "Tự động bắt đầu phát video cho các bản nhạc video",
       "Xác nhận ghép nối",
       "Mã: %1$s",
-      "Các mã trùng khớp"
+      "Các mã trùng khớp",
+      "Danh sách phát này chứa tệp cục bộ hoặc liên kết trực tiếp mà Android không thể truy cập. Hãy nhập danh sách phát có liên kết YouTube hoặc chọn tệp cục bộ trên máy tính.",
+      "Chỉ có thể nhập tệp âm thanh cục bộ vào danh sách phát cục bộ.",
+      "Không thể đọc tệp danh sách phát. Hãy chọn lại và cấp quyền truy cập tệp."
     ],
     "values-zh-rCN": [
       "未同步歌词",
@@ -853,7 +1021,10 @@
       "自动为视频曲目开始播放视频",
       "确认配对",
       "验证码：%1$s",
-      "验证码一致"
+      "验证码一致",
+      "此播放列表包含 Android 无法访问的本地文件或直接链接。请导入包含 YouTube 链接的播放列表，或在桌面端选择本地文件。",
+      "本地音频文件只能导入本地播放列表。",
+      "无法读取播放列表文件。请重新选择并授予文件访问权限。"
     ],
     "values-zh-rTW": [
       "未同步歌詞",
@@ -868,7 +1039,10 @@
       "自動為影片曲目開始播放影片",
       "確認配對",
       "驗證碼：%1$s",
-      "驗證碼相符"
+      "驗證碼相符",
+      "此播放清單包含 Android 無法存取的本機檔案或直接連結。請匯入包含 YouTube 連結的播放清單，或在桌面版選擇本機檔案。",
+      "本機音訊檔案只能匯入本機播放清單。",
+      "無法讀取播放清單檔案。請重新選擇並授予檔案存取權限。"
     ]
   }
 }

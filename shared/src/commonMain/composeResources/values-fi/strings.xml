@@ -608,4 +608,7 @@
     <string name="device_connect_confirm_pairing">Vahvista laitepari</string>
     <string name="device_connect_pairing_code">Koodi: %1$s</string>
     <string name="device_connect_confirm">Koodit täsmäävät</string>
+    <string name="import_error_unsupported_playlist_entries">Tämä soittolista sisältää paikallisia tiedostoja tai suoria linkkejä, joita Android ei voi käyttää. Tuo YouTube-linkkejä sisältävä soittolista tai valitse paikalliset tiedostot tietokoneella.</string>
+    <string name="import_error_local_files_require_local_playlist">Paikallisia äänitiedostoja voi tuoda vain paikalliseen soittolistaan.</string>
+    <string name="import_error_file_read_failed">Soittolistatiedostoa ei voitu lukea. Valitse se uudelleen ja myönnä tiedoston käyttöoikeus.</string>
 </resources>

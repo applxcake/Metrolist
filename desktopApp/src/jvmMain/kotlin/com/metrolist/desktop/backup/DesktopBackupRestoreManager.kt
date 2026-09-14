@@ -29,26 +29,39 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import org.sqlite.SQLiteConfig
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+import java.lang.management.ManagementFactory
 import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermission
 import java.sql.Connection
 import java.sql.DriverManager
+import java.sql.Statement
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.system.exitProcess
 
 object DesktopBackupRestoreManager {
     private val json = Json { ignoreUnknownKeys = true }
-    private val databaseFile get() = File(XdgUtils.getXdgDataHome(), "metrolist/metrolist.db")
-    private val restoreDir get() = File(XdgUtils.getXdgStateHome(), "metrolist/pending-restore")
+    internal var databaseFileOverride: File? = null
+    internal var restoreDirOverride: File? = null
+    private val databaseFile get() = databaseFileOverride ?: File(XdgUtils.getXdgDataHome(), "metrolist/metrolist.db")
+    private val restoreDir get() = restoreDirOverride ?: File(XdgUtils.getXdgStateHome(), "metrolist/pending-restore")
 
     fun backup(destination: File): Result<Unit> =
         runCatching {
             ensureCurrentDatabaseExists()
+            check(
+                destination.absoluteFile.parentFile?.let { it.mkdirs() || it.isDirectory } != false,
+            ) { "Could not create backup directory" }
             restoreDir.parentFile.mkdirs()
             val snapshot = File(restoreDir.parentFile, "backup-database.tmp")
             val archive = File(destination.parentFile ?: File("."), ".${destination.name}.tmp")
@@ -67,7 +80,7 @@ object DesktopBackupRestoreManager {
                     )
                     zip.closeEntry()
                     zip.putNextEntry(ZipEntry(BACKUP_SETTINGS_ENTRY))
-                    zip.write(json.encodeToString(PortableSettings.serializer(), Settings.shared.exportPortableSettings()).toByteArray())
+                    zip.write(json.encodeToString(PortableSettings.serializer(), Settings.shared.exportBackupSettings()).toByteArray())
                     zip.closeEntry()
                     zip.putNextEntry(ZipEntry(BACKUP_DATABASE_ENTRY))
                     snapshot.inputStream().buffered().use { it.copyTo(zip) }
@@ -83,12 +96,13 @@ object DesktopBackupRestoreManager {
 
     fun stageRestore(source: File): Result<Unit> =
         runCatching {
+            val manifest = preflightManifest(source)
+            restoreDir.parentFile?.let { check(it.mkdirs() || it.isDirectory) { "Could not create restore directory" } }
             restoreDir.deleteRecursively()
-            check(restoreDir.mkdirs()) { "Could not create restore staging directory" }
+            check(restoreDir.mkdirs() || restoreDir.isDirectory) { "Could not create restore staging directory" }
             restrictToOwner(restoreDir, directory = true)
             var foundData = false
             var foundLegacySettings = false
-            var manifest: BackupManifest? = null
             var entryCount = 0
             var extractedBytes = 0L
             ZipInputStream(source.inputStream().buffered()).use { zip ->
@@ -103,10 +117,7 @@ object DesktopBackupRestoreManager {
                             else -> null
                         }
                     if (entry.name == BACKUP_MANIFEST_ENTRY) {
-                        check(manifest == null) { "Backup contains duplicate manifests" }
-                        val bytes = zip.readLimited(BackupArchiveLimits.MANIFEST_BYTES)
-                        extractedBytes += bytes.size
-                        manifest = json.decodeFromString(BackupManifest.serializer(), bytes.decodeToString())
+                        extractedBytes += zip.discard(BackupArchiveLimits.MANIFEST_BYTES)
                     } else if (destination != null) {
                         check(!destination.exists()) { "Backup contains duplicate ${entry.name}" }
                         val limit =
@@ -129,7 +140,6 @@ object DesktopBackupRestoreManager {
                 }
             }
             check(foundData) { "Backup does not contain Metrolist data" }
-            manifest?.requireSupportedFormat()
             val portableSettings = File(restoreDir, BACKUP_SETTINGS_ENTRY).takeIf(File::exists)
             portableSettings?.let {
                 json.decodeFromString(PortableSettings.serializer(), it.readText()).also(Settings.shared::validatePortableSettings)
@@ -142,6 +152,9 @@ object DesktopBackupRestoreManager {
             File(restoreDir, LEGACY_SETTINGS_ENTRY).delete()
             File(restoreDir, BACKUP_DATABASE_ENTRY).takeIf(File::exists)?.let { staged ->
                 val version = validateDatabase(staged)
+                manifest?.databaseVersion?.let { declared ->
+                    check(declared == version) { "Backup database version does not match its manifest" }
+                }
                 ensureCurrentDatabaseExists()
                 val requiresConversion =
                     shouldConvertRestoredDatabase(
@@ -156,7 +169,12 @@ object DesktopBackupRestoreManager {
             restrictToOwner(File(restoreDir, MARKER), directory = false)
         }.onFailure { restoreDir.deleteRecursively() }
 
-    fun applyPendingRestore(settings: Settings): Boolean {
+    fun applyPendingRestore(settings: Settings): Boolean = applyPendingRestore(settings, ::verifyRestoredDatabaseOpens)
+
+    internal fun applyPendingRestore(
+        settings: Settings,
+        verifyRestored: () -> List<SongItem>,
+    ): Boolean {
         if (!File(restoreDir, MARKER).exists()) return false
         val restoredSettings =
             File(restoreDir, BACKUP_SETTINGS_ENTRY).takeIf(File::exists)?.let {
@@ -164,7 +182,7 @@ object DesktopBackupRestoreManager {
             }
         val migrateDatabaseLikes =
             shouldMigrateDatabaseLikes(restoredSettings?.entries?.mapTo(mutableSetOf()) { it.key })
-        val previousSettings = settings.exportPortableSettings()
+        val previousSettings = settings.exportBackupSettings()
         val previousDatabase = File(databaseFile.path + ".restore-backup")
         val previousWal = File(databaseFile.path + ".restore-backup-wal")
         val previousShm = File(databaseFile.path + ".restore-backup-shm")
@@ -179,24 +197,26 @@ object DesktopBackupRestoreManager {
                 databaseFile.parentFile.mkdirs()
                 listOf(previousDatabase, previousWal, previousShm).forEach(File::delete)
                 if (hadDatabase) {
-                    check(databaseFile.renameTo(previousDatabase)) { "Could not preserve current database" }
+                    Files.move(databaseFile.toPath(), previousDatabase.toPath(), StandardCopyOption.REPLACE_EXISTING)
                     databasePreserved = true
                 }
                 moveIfExists(File(databaseFile.path + "-wal"), previousWal)
                 moveIfExists(File(databaseFile.path + "-shm"), previousShm)
-                if (!staged.renameTo(databaseFile)) {
-                    error("Could not install restored database")
-                }
+                val stagedLiveDatabase = File(databaseFile.path + ".restore-staged")
+                Files.deleteIfExists(stagedLiveDatabase.toPath())
+                Files.copy(staged.toPath(), stagedLiveDatabase.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                atomicMove(stagedLiveDatabase, databaseFile)
                 databasePromoted = true
-                val verifiedLikes = verifyRestoredDatabaseOpens()
+                val verifiedLikes = verifyRestored()
                 if (migrateDatabaseLikes) databaseLikedSongs = verifiedLikes
             }
-            restoredSettings?.let(settings::importPortableSettings)
+            restoredSettings?.let(settings::importBackupSettings)
             if (databasePromoted && migrateDatabaseLikes) {
                 settings.likedSongsJson = json.encodeToString(databaseLikedSongs)
                 settings.likedSongIds = databaseLikedSongs.joinToString(",") { it.id }
             }
             restoreDir.deleteRecursively()
+            File(databaseFile.path + ".restore-staged").delete()
             listOf(previousDatabase, previousWal, previousShm).forEach(File::delete)
             return true
         } catch (error: Throwable) {
@@ -205,7 +225,8 @@ object DesktopBackupRestoreManager {
                     restoreDatabaseFiles(previousDatabase, previousWal, previousShm, hadDatabase, hadWal, hadShm, databasePromoted)
                 }.onFailure(error::addSuppressed)
             }
-            runCatching { settings.importPortableSettings(previousSettings) }
+            runCatching { settings.importBackupSettings(previousSettings) }.onFailure(error::addSuppressed)
+            File(databaseFile.path + ".restore-staged").delete()
             restoreDir.deleteRecursively()
             throw error
         }
@@ -218,11 +239,18 @@ object DesktopBackupRestoreManager {
                 System.getenv("APPIMAGE")?.takeIf(String::isNotBlank)
                     ?: info.command().orElse(null)
                     ?: error("Current application command is unavailable")
-            val arguments = info.arguments().orElse(emptyArray())
-            val appCommand = listOf(command) + arguments
+            val appCommand =
+                desktopRestartCommand(
+                    appImage = System.getenv("APPIMAGE"),
+                    command = command,
+                    processArguments = info.arguments().orElse(null)?.toList(),
+                    jvmArguments = ManagementFactory.getRuntimeMXBean().inputArguments,
+                    classPath = System.getProperty("java.class.path"),
+                    mainClass = System.getProperty("sun.java.command").substringBefore(' '),
+                )
             val process =
                 if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
-                    ProcessBuilder(listOf("cmd", "/c", "ping -n 2 127.0.0.1 >nul & start \"\"", command) + arguments)
+                    ProcessBuilder(listOf("cmd", "/c", "ping -n 2 127.0.0.1 >nul & start \"\"") + appCommand)
                 } else {
                     ProcessBuilder(
                         listOf(
@@ -239,35 +267,62 @@ object DesktopBackupRestoreManager {
             exitProcess(0)
         }
 
+    private fun preflightManifest(source: File): BackupManifest? =
+        ZipFile(source).use { zip ->
+            val entries = zip.entries().asSequence().toList()
+            check(entries.size <= BackupArchiveLimits.ENTRY_COUNT) { "Backup contains too many entries" }
+            val manifests = entries.filter { it.name == BACKUP_MANIFEST_ENTRY }
+            check(manifests.size <= 1) { "Backup contains duplicate manifests" }
+            manifests.singleOrNull()?.let { entry ->
+                json
+                    .decodeFromString(
+                        BackupManifest.serializer(),
+                        zip.getInputStream(entry).readLimited(BackupArchiveLimits.MANIFEST_BYTES).decodeToString(),
+                    ).also { manifest ->
+                        manifest.requireSupportedFormat()
+                        manifest.databaseVersion?.let { version ->
+                            check(version in 1..DATABASE_VERSION) { "Backup database version $version is not supported" }
+                        }
+                    }
+            }
+        }
+
     private fun snapshotDatabase(
         source: File,
         destination: File,
     ) {
-        destination.delete()
-        DriverManager.getConnection("jdbc:sqlite:${source.absolutePath}").use { connection ->
-            connection.createStatement().use { it.execute("VACUUM main INTO '${destination.absolutePath.sqliteLiteral()}'") }
+        check(source.isFile) { "Database file does not exist" }
+        check(destination.parentFile?.let { it.mkdirs() || it.isDirectory } != false) { "Could not create database snapshot directory" }
+        Files.deleteIfExists(destination.toPath())
+        val sourcePath = source.canonicalFile
+        val destinationPath = destination.canonicalFile
+        DriverManager.getConnection("jdbc:sqlite:${sourcePath.path}").use { connection ->
+            connection.createStatement().use { it.execute("VACUUM main INTO '${destinationPath.path.sqliteLiteral()}'") }
         }
-        validateDatabase(destination)
+        validateDatabase(destinationPath)
     }
 
     private fun validateDatabase(file: File): Int {
-        DriverManager.getConnection("jdbc:sqlite:${file.absolutePath}?mode=ro").use { connection ->
+        readOnlyConnection(file).use { connection ->
             connection.createStatement().use { statement ->
                 statement.executeQuery("PRAGMA integrity_check").use { result ->
                     check(result.next() && result.getString(1) == "ok") { "Backup database failed integrity check" }
                 }
+                check(tableColumns(connection, "main", "song").containsAll(setOf("id", "title"))) {
+                    "Backup database schema is not supported"
+                }
                 statement.executeQuery("PRAGMA user_version").use { result ->
                     check(result.next()) { "Backup database version is unavailable" }
-                    return result.getInt(1).also { version ->
-                        check(version in 1..DATABASE_VERSION) { "Backup database version $version is not supported" }
-                    }
+                    val version = result.getInt(1)
+                    check(version in 1..DATABASE_VERSION) { "Backup database version $version is not supported" }
+                    return version
                 }
             }
         }
     }
 
     private fun databaseIdentityHash(file: File): String? =
-        DriverManager.getConnection("jdbc:sqlite:${file.absolutePath}?mode=ro").use { connection ->
+        readOnlyConnection(file).use { connection ->
             runCatching {
                 connection.createStatement().use { statement ->
                     statement.executeQuery("SELECT identity_hash FROM room_master_table WHERE id = 42").use { result ->
@@ -277,8 +332,22 @@ object DesktopBackupRestoreManager {
             }.getOrNull()
         }
 
+    private fun readOnlyConnection(file: File): Connection {
+        check(file.isFile) { "Database file does not exist" }
+        val uri = file.canonicalFile.toURI().toASCIIString()
+        return SQLiteConfig().apply { setReadOnly(true) }.createConnection("jdbc:sqlite:$uri?mode=ro&immutable=1")
+    }
+
     private fun ensureCurrentDatabaseExists() {
-        if (!databaseFile.exists()) getDatabaseBuilder().build().close()
+        databaseFile.parentFile?.let { check(it.mkdirs() || it.isDirectory) { "Could not create database directory" } }
+        if (!databaseFile.exists()) {
+            val database = getDatabaseBuilder(databaseFile).build()
+            try {
+                runBlocking { database.dao().allSongs().first() }
+            } finally {
+                database.close()
+            }
+        }
     }
 
     private fun convertLegacyDatabase(legacy: File) {
@@ -367,7 +436,7 @@ object DesktopBackupRestoreManager {
         Files.move(converted.toPath(), legacy.toPath(), StandardCopyOption.REPLACE_EXISTING)
     }
 
-    private fun importVersionOne(statement: java.sql.Statement) {
+    private fun importVersionOne(statement: Statement) {
         statement.executeUpdate(
             """
             INSERT INTO main.song (id,title,duration,liked,totalPlayTime,inLibrary,isDownloaded)
@@ -402,7 +471,7 @@ object DesktopBackupRestoreManager {
         table: String,
     ): LinkedHashSet<String> =
         connection.createStatement().use { statement ->
-            statement.executeQuery("PRAGMA $schema.table_info(${table.sqlIdentifier()})").use { result ->
+            statement.executeQuery("PRAGMA $schema.table_info('${table.replace("'", "''")}')").use { result ->
                 buildList { while (result.next()) add(result.getString("name")) }.toCollection(linkedSetOf())
             }
         }
@@ -412,7 +481,7 @@ object DesktopBackupRestoreManager {
         table: String,
     ): Set<String> =
         connection.createStatement().use { statement ->
-            statement.executeQuery("PRAGMA main.table_info(${table.sqlIdentifier()})").use { result ->
+            statement.executeQuery("PRAGMA main.table_info('${table.replace("'", "''")}')").use { result ->
                 buildSet {
                     while (result.next()) {
                         if (result.getInt("notnull") != 0 && result.getString("dflt_value") == null) add(result.getString("name"))
@@ -439,7 +508,7 @@ object DesktopBackupRestoreManager {
     }
 
     private fun verifyRestoredDatabaseOpens(): List<SongItem> {
-        val database = getDatabaseBuilder().build()
+        val database = getDatabaseBuilder(databaseFile).build()
         return try {
             runBlocking {
                 database.dao().eventCount().first()
@@ -463,8 +532,10 @@ object DesktopBackupRestoreManager {
         hadShm: Boolean,
         promoted: Boolean,
     ) {
-        if (promoted || !hadDatabase) databaseFile.delete()
-        if (hadDatabase && database.exists()) check(database.renameTo(databaseFile)) { "Could not roll back database" }
+        if (promoted || !hadDatabase) Files.deleteIfExists(databaseFile.toPath())
+        if (hadDatabase && database.exists()) {
+            Files.move(database.toPath(), databaseFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
         restoreSidecar(File(databaseFile.path + "-wal"), wal, hadWal, promoted)
         restoreSidecar(File(databaseFile.path + "-shm"), shm, hadShm, promoted)
     }
@@ -476,10 +547,10 @@ object DesktopBackupRestoreManager {
         promoted: Boolean,
     ) {
         if (backup.exists()) {
-            current.delete()
-            check(backup.renameTo(current)) { "Could not roll back ${current.name}" }
+            Files.deleteIfExists(current.toPath())
+            Files.move(backup.toPath(), current.toPath(), StandardCopyOption.REPLACE_EXISTING)
         } else if (!existed || promoted) {
-            current.delete()
+            Files.deleteIfExists(current.toPath())
         }
     }
 
@@ -487,11 +558,13 @@ object DesktopBackupRestoreManager {
         source: File,
         destination: File,
     ) {
-        if (source.exists()) check(source.renameTo(destination)) { "Could not move ${source.name}" }
+        if (source.exists()) {
+            Files.move(source.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
     }
 
-    private fun java.io.InputStream.copyTo(
-        output: java.io.OutputStream,
+    private fun InputStream.copyTo(
+        output: OutputStream,
         limit: Long,
     ): Long {
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -506,15 +579,15 @@ object DesktopBackupRestoreManager {
         return total
     }
 
-    private fun java.io.InputStream.readLimited(limit: Long): ByteArray =
-        java.io.ByteArrayOutputStream().use { output ->
+    private fun InputStream.readLimited(limit: Long): ByteArray =
+        ByteArrayOutputStream().use { output ->
             copyTo(output, limit)
             output.toByteArray()
         }
 
-    private fun java.io.InputStream.discard(limit: Long): Long =
+    private fun InputStream.discard(limit: Long): Long =
         copyTo(
-            object : java.io.OutputStream() {
+            object : OutputStream() {
                 override fun write(value: Int) = Unit
             },
             limit,
@@ -527,6 +600,8 @@ object DesktopBackupRestoreManager {
         try {
             Files.move(source.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(source.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: FileAlreadyExistsException) {
             Files.move(source.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
     }
@@ -554,4 +629,21 @@ object DesktopBackupRestoreManager {
     private const val MARKER = "ready"
     private val VERSION_ONE_EXPLICIT_TABLES =
         setOf("song", "artist", "playlist", "song_artist_map", "playlist_song_map")
+}
+
+internal fun desktopRestartCommand(
+    appImage: String?,
+    command: String,
+    processArguments: List<String>?,
+    jvmArguments: List<String>,
+    classPath: String,
+    mainClass: String,
+): List<String> {
+    if (!appImage.isNullOrBlank()) return listOf(appImage)
+    if (!File(command).nameWithoutExtension.equals("java", ignoreCase = true)) {
+        return listOf(command) + processArguments.orEmpty()
+    }
+    if (processArguments?.contains(mainClass) == true) return listOf(command) + processArguments
+    require(classPath.isNotBlank() && mainClass.isNotBlank()) { "Cannot determine desktop restart command" }
+    return listOf(command) + jvmArguments + listOf("-cp", classPath, mainClass)
 }

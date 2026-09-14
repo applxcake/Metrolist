@@ -65,6 +65,87 @@ class PortableSettingsTest {
     }
 
     @Test
+    fun backupSettingsIncludeAndRestoreCredentials() {
+        val source =
+            Settings(FakeSettings()).apply {
+                innerTubeCookie = "youtube-cookie"
+                visitorData = "visitor"
+                dataSyncId = "sync"
+                innerTubeAuthUser = "2"
+                accountName = "Account"
+                accountEmail = "account@example.com"
+                accountChannelHandle = "@channel"
+                accountThumbnail = "https://example.com/avatar"
+                lastFmSession = "lastfm-session"
+                listenBrainzToken = "listenbrainz-token"
+                lyricsAiApiKey = "ai-key"
+                lyricsDeepLApiKey = "deepl-key"
+                discordAccessToken = "discord-access"
+                discordRefreshToken = "discord-refresh"
+                listenTogetherDesktopSession = "listen-together-session"
+            }
+        val backup = source.exportBackupSettings()
+        val exportedKeys = backup.entries.mapTo(mutableSetOf()) { it.key }
+
+        assertTrue(
+            setOf(
+                "innerTubeCookie",
+                "visitorData",
+                "dataSyncId",
+                "innerTubeAuthUser",
+                "accountName",
+                "accountEmail",
+                "accountChannelHandle",
+                "accountThumbnail",
+                "lastFmSession",
+                "listenBrainzToken",
+                "lyricsAiApiKey",
+                "lyricsDeepLApiKey",
+                "discordAccessToken",
+                "discordRefreshToken",
+                "listenTogetherDesktopSession",
+            ).all(exportedKeys::contains),
+        )
+
+        val restoredBacking = FakeSettings()
+        Settings(restoredBacking)
+            .apply {
+                innerTubeCookie = "stale-cookie"
+                discordAccessToken = "stale-token"
+            }.importBackupSettings(backup)
+        val restored = Settings(restoredBacking)
+
+        assertEquals("youtube-cookie", restored.innerTubeCookie)
+        assertEquals("Account", restored.accountName)
+        assertEquals("lastfm-session", restored.lastFmSession)
+        assertEquals("listenbrainz-token", restored.listenBrainzToken)
+        assertEquals("discord-access", restored.discordAccessToken)
+        assertEquals("listen-together-session", restored.listenTogetherDesktopSession)
+    }
+
+    @Test
+    fun backupRestoreClearsCredentialsMissingFromBackupAfterValidation() {
+        val backing = FakeSettings()
+        val settings =
+            Settings(backing).apply {
+                innerTubeCookie = "current-cookie"
+                discordAccessToken = "current-token"
+            }
+
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            settings.importBackupSettings(
+                PortableSettings(entries = listOf(PortableSetting("dynamicTheme", SettingType.BOOLEAN, "invalid"))),
+            )
+        }
+        assertEquals("current-cookie", Settings(backing).innerTubeCookie)
+        assertEquals("current-token", Settings(backing).discordAccessToken)
+
+        settings.importBackupSettings(PortableSettings(entries = emptyList()))
+        assertEquals("", Settings(backing).innerTubeCookie)
+        assertEquals("", Settings(backing).discordAccessToken)
+    }
+
+    @Test
     fun importIgnoresSensitiveEntries() {
         val backing = FakeSettings()
         val settings = Settings(backing)

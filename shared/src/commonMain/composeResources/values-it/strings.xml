@@ -163,4 +163,7 @@
     <string name="device_connect_confirm_pairing">Conferma associazione</string>
     <string name="device_connect_pairing_code">Codice: %1$s</string>
     <string name="device_connect_confirm">I codici corrispondono</string>
+    <string name="import_error_unsupported_playlist_entries">Questa playlist contiene file locali o collegamenti diretti a cui Android non può accedere. Importa una playlist con collegamenti YouTube oppure scegli i file locali sul computer.</string>
+    <string name="import_error_local_files_require_local_playlist">I file audio locali possono essere importati solo in una playlist locale.</string>
+    <string name="import_error_file_read_failed">Impossibile leggere il file della playlist. Selezionalo di nuovo e concedi l’accesso al file.</string>
 </resources>

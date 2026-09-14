@@ -4,9 +4,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import java.util.concurrent.atomic.AtomicLong
 
 data class ActivePlaylistImport(
     val id: String,
@@ -14,51 +11,91 @@ data class ActivePlaylistImport(
     val source: String,
     val state: ImportProgressState,
     val job: Job? = null,
-)
+) {
+    val isRunning: Boolean
+        get() = state !is ImportProgressState.Completed && state !is ImportProgressState.Failed
+}
 
 object PlaylistImportStatusManager {
     private val _activeImport = MutableStateFlow<ActivePlaylistImport?>(null)
     val activeImport: StateFlow<ActivePlaylistImport?> = _activeImport.asStateFlow()
-    private val mutex = Mutex()
-    private val idCounter = AtomicLong(0)
+    private var idCounter = 0L
 
+    @Synchronized
     fun startImport(
         playlistTitle: String,
         source: String,
         job: Job? = null,
-    ) {
+    ): String {
+        val id = (++idCounter).toString()
+        val previous = _activeImport.value
         _activeImport.value =
             ActivePlaylistImport(
-                id = idCounter.incrementAndGet().toString(),
+                id = id,
                 playlistTitle = playlistTitle,
                 source = source,
                 state = ImportProgressState.FetchingMetadata(source),
                 job = job,
             )
+        if (previous?.job !== job) previous?.job?.cancel()
+        return id
     }
 
-    fun updateProgress(state: ImportProgressState) {
+    @Synchronized
+    fun attachJob(
+        id: String,
+        job: Job,
+    ) {
+        val current = _activeImport.value
+        if (current?.id == id && current.isRunning) {
+            _activeImport.value = current.copy(job = job)
+        } else {
+            job.cancel()
+        }
+    }
+
+    @Synchronized
+    fun updateProgress(
+        id: String,
+        state: ImportProgressState,
+    ) {
         val current = _activeImport.value ?: return
-        _activeImport.value = current.copy(state = state)
+        if (current.id == id && current.isRunning) _activeImport.value = current.copy(state = state)
     }
 
-    fun complete(completed: ImportProgressState.Completed) {
+    @Synchronized
+    fun complete(
+        id: String,
+        completed: ImportProgressState.Completed,
+    ) {
+        updateProgress(id, completed)
+    }
+
+    @Synchronized
+    fun fail(
+        id: String,
+        failed: ImportProgressState.Failed,
+    ) {
+        updateProgress(id, failed)
+    }
+
+    @Synchronized
+    fun cancel(id: String) {
         val current = _activeImport.value ?: return
-        _activeImport.value = current.copy(state = completed)
+        if (current.id == id) {
+            _activeImport.value = null
+            current.job?.cancel()
+        }
     }
 
-    fun fail(failed: ImportProgressState.Failed) {
+    @Synchronized
+    fun dismiss(id: String) {
         val current = _activeImport.value ?: return
-        _activeImport.value = current.copy(state = failed)
+        if (current.id == id && !current.isRunning) _activeImport.value = null
     }
 
-    fun cancel() {
-        val import = _activeImport.value ?: return
-        import.job?.cancel()
-        _activeImport.value = null
-    }
-
-    fun dismiss() {
-        _activeImport.value = null
+    @Synchronized
+    fun clear(id: String) {
+        if (_activeImport.value?.id == id) _activeImport.value = null
     }
 }

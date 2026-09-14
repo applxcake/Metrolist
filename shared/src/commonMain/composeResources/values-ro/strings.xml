@@ -2414,4 +2414,7 @@
     <string name="device_connect_confirm_pairing">Confirmați asocierea</string>
     <string name="device_connect_pairing_code">Cod: %1$s</string>
     <string name="device_connect_confirm">Codurile coincid</string>
+    <string name="import_error_unsupported_playlist_entries">Această listă de redare conține fișiere locale sau linkuri directe pe care Android nu le poate accesa. Importă o listă cu linkuri YouTube sau alege fișierele locale pe computer.</string>
+    <string name="import_error_local_files_require_local_playlist">Fișierele audio locale pot fi importate doar într-o listă de redare locală.</string>
+    <string name="import_error_file_read_failed">Fișierul listei de redare nu a putut fi citit. Alege-l din nou și acordă acces la fișier.</string>
 </resources>

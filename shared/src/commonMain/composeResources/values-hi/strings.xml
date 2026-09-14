@@ -522,4 +522,7 @@
     <string name="device_connect_confirm_pairing">पेयरिंग की पुष्टि करें</string>
     <string name="device_connect_pairing_code">कोड: %1$s</string>
     <string name="device_connect_confirm">कोड मेल खाते हैं</string>
+    <string name="import_error_unsupported_playlist_entries">इस प्लेलिस्ट में स्थानीय फ़ाइलें या सीधे लिंक हैं जिन्हें Android खोल नहीं सकता। YouTube लिंक वाली प्लेलिस्ट आयात करें या डेस्कटॉप पर स्थानीय फ़ाइलें चुनें।</string>
+    <string name="import_error_local_files_require_local_playlist">स्थानीय ऑडियो फ़ाइलें केवल स्थानीय प्लेलिस्ट में आयात की जा सकती हैं।</string>
+    <string name="import_error_file_read_failed">प्लेलिस्ट फ़ाइल पढ़ी नहीं जा सकी। इसे फिर से चुनें और फ़ाइल की अनुमति दें।</string>
 </resources>

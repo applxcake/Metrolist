@@ -26,7 +26,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -34,7 +33,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,15 +55,16 @@ import androidx.compose.ui.window.DialogProperties
 import com.metrolist.android.R
 import com.metrolist.android.backup.BackupRestoreManager
 import com.metrolist.android.playlistimport.AmazonMusicLoginScreen
-import com.metrolist.android.playlistimport.AndroidPlaylistImportNotifier
+import com.metrolist.android.playlistimport.AndroidPlaylistImportTransfer
 import com.metrolist.android.playlistimport.AppleMusicLoginScreen
 import com.metrolist.android.playlistimport.DeezerLoginScreen
+import com.metrolist.android.playlistimport.PlaylistImportPreparationType
 import com.metrolist.android.playlistimport.TidalLoginScreen
 import com.metrolist.android.playlistimport.readCsv
 import com.metrolist.android.spotifyimport.SpotifyLoginScreen
 import com.metrolist.android.spotifyimport.SpotifyPlaylistPickerSheet
 import com.metrolist.android.spotifyimport.SpotifyPlaylistPreviewSheet
-import com.metrolist.android.spotifyimport.createAndroidSpotifyImportManager
+import com.metrolist.android.spotifyimport.androidSpotifyImportManager
 import com.metrolist.shared.amazonmusicimport.AmazonMusicImportManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
@@ -74,6 +73,7 @@ import com.metrolist.shared.playlistimport.AppleMusicPlaylistImporter
 import com.metrolist.shared.playlistimport.ImportErrorKey
 import com.metrolist.shared.playlistimport.ImportException
 import com.metrolist.shared.playlistimport.ImportProgressState
+import com.metrolist.shared.playlistimport.ImportSourceType
 import com.metrolist.shared.playlistimport.ImportedPlaylistData
 import com.metrolist.shared.playlistimport.PlaylistImportManager
 import com.metrolist.shared.playlistimport.PlaylistImportProgressCard
@@ -83,11 +83,10 @@ import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.tidalimport.TidalImportManager
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import meow.nyx.spotlib.PlaylistMeta
 import org.koin.compose.koinInject
@@ -99,6 +98,11 @@ enum class DestinationType {
     FAVORITES,
     SYNCED,
 }
+
+private data class ApplePlaylistPreparation(
+    val token: String,
+    val playlists: List<PlaylistMeta>,
+)
 
 private fun resolveImportError(
     throwable: Throwable?,
@@ -112,12 +116,16 @@ private fun resolveImportError(
         ImportErrorKey.NoTracksRecognized -> resources.getString(R.string.import_error_no_tracks_recognized)
         ImportErrorKey.NoTracksToImport -> resources.getString(R.string.import_error_no_tracks_to_import)
         ImportErrorKey.NoLibraryMatches -> resources.getString(R.string.import_error_no_library_matches)
+        ImportErrorKey.UnsupportedPlaylistEntries -> resources.getString(R.string.import_error_unsupported_playlist_entries)
+        ImportErrorKey.LocalFilesRequireLocalPlaylist -> resources.getString(R.string.import_error_local_files_require_local_playlist)
+        ImportErrorKey.FileReadFailed -> resources.getString(R.string.import_error_file_read_failed)
         ImportErrorKey.Generic -> resources.getString(R.string.import_error_generic)
         null -> throwable?.message ?: resources.getString(R.string.import_error_unsupported_link)
     }
 }
 
 @Composable
+@Suppress("FunctionName")
 fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -133,12 +141,14 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         remember(database) {
             PlaylistImportManager(database, GlobalYouTubeRepository.instance)
         }
-    val spotifyImportManager = remember { createAndroidSpotifyImportManager() }
+    val spotifyImportManager = androidSpotifyImportManager
 
     val playlists by database.dao().allPlaylists().collectAsState(emptyList())
     val editablePlaylists = remember(playlists) { playlists.filter { it.isEditable } }
 
     var isBusy by remember { mutableStateOf(false) }
+    val activeImport by PlaylistImportStatusManager.activeImport.collectAsState()
+    val controlsEnabled = !isBusy && activeImport?.isRunning != true
 
     var isRestoring by remember { mutableStateOf(false) }
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
@@ -153,10 +163,8 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     var inputDialogIsMultiline by remember { mutableStateOf(false) }
     var onInputSubmitted by remember { mutableStateOf<((String) -> Unit)?>(null) }
 
-    var currentImportJob by remember { mutableStateOf<Job?>(null) }
-    var liveProgressState by remember { mutableStateOf<ImportProgressState>(ImportProgressState.Idle) }
-
     var pendingImportData by remember { mutableStateOf<ImportedPlaylistData?>(null) }
+    var retainedPreparationRequestId by remember { mutableStateOf<String?>(null) }
     var showDestinationPicker by remember { mutableStateOf(false) }
     var destinationType by remember { mutableStateOf(DestinationType.LOCAL) }
     var selectedDestinationPlaylist by remember { mutableStateOf<PlaylistEntity?>(null) }
@@ -208,10 +216,6 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     var isAmazonAuthenticating by remember { mutableStateOf(false) }
     var amazonAuthenticationError by remember { mutableStateOf<String?>(null) }
 
-    DisposableEffect(spotifyImportManager) {
-        onDispose(spotifyImportManager::close)
-    }
-
     LaunchedEffect(showBackupWarning) {
         if (showBackupWarning) {
             warningSeconds = 5
@@ -224,6 +228,29 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
 
     val backupSuccess = stringResource(R.string.backup_create_success)
     val backupFailed = stringResource(R.string.backup_create_failed)
+    val fileSource = stringResource(R.string.import_provider_file)
+    val spotifySource = stringResource(R.string.import_provider_spotify)
+    val appleMusicSource = stringResource(R.string.import_provider_apple_music)
+    val youtubeSource = stringResource(R.string.import_provider_youtube)
+    val deezerSource = stringResource(R.string.import_provider_deezer)
+    val tidalSource = stringResource(R.string.import_provider_tidal)
+    val amazonSource = stringResource(R.string.import_provider_amazon)
+
+    fun clearRetainedPreparationResult() {
+        retainedPreparationRequestId?.let(AndroidPlaylistImportTransfer::clearPreparationResult)
+        retainedPreparationRequestId = null
+    }
+
+    fun reportPreparationStartFailure(
+        result: Result<String>,
+        showError: Boolean = true,
+        onFailure: (Throwable) -> Unit = {},
+    ) {
+        result.exceptionOrNull()?.let { error ->
+            onFailure(error)
+            if (showError) errorDetails = resolveImportError(error, resources) to emptyList()
+        }
+    }
 
     val createBackupLauncher =
         rememberLauncherForActivityResult(
@@ -253,36 +280,24 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
             contract = ActivityResultContracts.OpenDocument(),
         ) { uri ->
             if (uri != null) {
-                scope.launch {
-                    isBusy = true
-                    liveProgressState = ImportProgressState.FetchingMetadata("File")
-                    val readResult = playlistImportManager.readCsv(context, uri)
-                    isBusy = false
-                    liveProgressState = ImportProgressState.Idle
-                    readResult
-                        .onSuccess { tracks ->
-                            if (tracks.isEmpty()) {
-                                errorDetails = resources.getString(R.string.import_error_empty_playlist) to emptyList()
-                            } else {
-                                val fullFileName = context.getDisplayName(uri) ?: uri.lastPathSegment?.substringAfterLast('/')
-                                val baseName =
-                                    fullFileName?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
-                                        ?: resources.getString(R.string.imported_playlist)
-                                val extension = fullFileName?.substringAfterLast('.', "")?.uppercase()?.takeIf { it.isNotBlank() }
-                                val source = if (extension != null) "File ($extension)" else "File"
-                                customPlaylistTitle = baseName
-                                pendingImportData =
-                                    ImportedPlaylistData(
-                                        title = baseName,
-                                        tracks = tracks,
-                                        source = source,
-                                    )
-                                showDestinationPicker = true
-                            }
-                        }.onFailure { err ->
-                            errorDetails = resolveImportError(err, resources) to emptyList()
-                        }
-                }
+                val fullFileName = context.getDisplayName(uri) ?: uri.lastPathSegment?.substringAfterLast('/')
+                val baseName =
+                    fullFileName?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+                        ?: resources.getString(R.string.imported_playlist)
+                reportPreparationStartFailure(
+                    AndroidPlaylistImportTransfer.prepareForeground(
+                        context = context,
+                        playlistTitle = baseName,
+                        source = fileSource,
+                        type = PlaylistImportPreparationType.IMPORT_DATA,
+                    ) {
+                        ImportedPlaylistData(
+                            title = baseName,
+                            tracks = playlistImportManager.readCsv(context, uri).getOrThrow(),
+                            source = fileSource,
+                        )
+                    },
+                )
             }
         }
 
@@ -292,132 +307,32 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         ignoreDuplicate: Boolean = false,
     ) {
         val targetTitle = customPlaylistTitle.ifBlank { data.title }
-        val job =
-            applicationScope.launch(Dispatchers.Main.immediate) {
-                isBusy = true
-                try {
-                    if (!ignoreDuplicate) {
-                        val dup = UnifiedPlaylistImporter.checkForDuplicate(database, targetTitle, destination)
-                        if (dup != null) {
-                            duplicateWarning = dup
-                            pendingDuplicateDestination = destination
-                            isBusy = false
-                            return@launch
-                        }
+        applicationScope.launch(Dispatchers.Main.immediate) {
+            isBusy = true
+            try {
+                if (!ignoreDuplicate) {
+                    val dup = UnifiedPlaylistImporter.checkForDuplicate(database, targetTitle, destination)
+                    if (dup != null) {
+                        duplicateWarning = dup
+                        pendingDuplicateDestination = destination
+                        return@launch
                     }
-
-                    AndroidPlaylistImportNotifier.showProgress(
-                        context = context,
-                        playlistTitle = targetTitle,
-                        statusText = resources.getString(R.string.import_status_fetching_metadata),
-                        current = 0,
-                        total = data.tracks.size,
-                    )
-
-                    val result =
-                        UnifiedPlaylistImporter.executeImport(
-                            manager = playlistImportManager,
-                            title = targetTitle,
-                            tracks = data.tracks,
-                            destination = destination,
-                        ) { state ->
-                            liveProgressState = state
-                            PlaylistImportStatusManager.updateProgress(state)
-                            when (state) {
-                                is ImportProgressState.ResolvingTracks -> {
-                                    val text =
-                                        resources.getString(
-                                            R.string.import_status_matching_tracks,
-                                            state.resolved,
-                                            state.total,
-                                            state.currentTrackTitle,
-                                        )
-                                    AndroidPlaylistImportNotifier.showProgress(
-                                        context = context,
-                                        playlistTitle = targetTitle,
-                                        statusText = text,
-                                        current = state.resolved,
-                                        total = state.total,
-                                    )
-                                }
-
-                                is ImportProgressState.SavingToLibrary -> {
-                                    val text =
-                                        resources.getString(
-                                            R.string.import_status_saving_tracks,
-                                            state.saved,
-                                            state.total,
-                                        )
-                                    AndroidPlaylistImportNotifier.showProgress(
-                                        context = context,
-                                        playlistTitle = targetTitle,
-                                        statusText = text,
-                                        current = state.saved,
-                                        total = state.total,
-                                    )
-                                }
-
-                                is ImportProgressState.Completed -> {
-                                    AndroidPlaylistImportNotifier.showSuccess(
-                                        context = context,
-                                        playlistTitle = state.playlistTitle,
-                                        importedCount = state.importedTracks,
-                                        unimportedTracks = state.unresolvedTracks,
-                                    )
-                                }
-
-                                is ImportProgressState.Failed -> {
-                                    AndroidPlaylistImportNotifier.showFailure(
-                                        context = context,
-                                        playlistTitle = targetTitle,
-                                        errorMessage = state.message,
-                                    )
-                                }
-
-                                else -> {}
-                            }
-                        }
-
-                    result
-                        .onSuccess { completed ->
-                            PlaylistImportStatusManager.complete(completed)
-                            if (completed.unresolvedTracks.isNotEmpty()) {
-                                errorDetails =
-                                    resources.getString(
-                                        R.string.import_error_details_summary,
-                                        completed.unresolvedTracks.size,
-                                    ) to completed.unresolvedTracks
-                            }
-                        }.onFailure { err ->
-                            val failMsg = resolveImportError(err, resources)
-                            PlaylistImportStatusManager.fail(ImportProgressState.Failed(failMsg, err))
-                            errorDetails = failMsg to emptyList()
-                        }
-                } catch (e: CancellationException) {
-                    AndroidPlaylistImportNotifier.cancelProgress(context)
-                    PlaylistImportStatusManager.cancel()
-                    throw e
-                } catch (e: Exception) {
-                    Timber.e(e, "Playlist import failed")
-                    val failMsg = resolveImportError(e, resources)
-                    AndroidPlaylistImportNotifier.showFailure(
-                        context = context,
-                        playlistTitle = targetTitle,
-                        errorMessage = failMsg,
-                    )
-                    PlaylistImportStatusManager.fail(ImportProgressState.Failed(failMsg, e))
-                    errorDetails = failMsg to emptyList()
-                } finally {
-                    isBusy = false
-                    liveProgressState = ImportProgressState.Idle
                 }
+                pendingImportData = null
+                PlaylistImportStatusManager.activeImport.value
+                    ?.id
+                    ?.let(PlaylistImportStatusManager::dismiss)
+                clearRetainedPreparationResult()
+                AndroidPlaylistImportTransfer
+                    .start(context, playlistImportManager, data, targetTitle, destination)
+                    .onFailure { error ->
+                        val message = resolveImportError(error, resources)
+                        errorDetails = message to emptyList()
+                    }
+            } finally {
+                isBusy = false
             }
-        currentImportJob = job
-        PlaylistImportStatusManager.startImport(
-            playlistTitle = targetTitle,
-            source = data.source,
-            job = job,
-        )
+        }
     }
 
     fun openLinkOrTextInput(
@@ -436,43 +351,27 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     }
 
     fun loadSpotifyLibrary() {
-        scope.launch {
-            isBusy = true
-            liveProgressState = ImportProgressState.FetchingMetadata("Spotify")
-            try {
-                val metas = spotifyImportManager.loadPlaylists()
-                spotifyPlaylistMetas = metas
-                selectedSpotifyPlaylistUris = emptySet()
-                showSpotifyPlaylistPicker = true
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to load Spotify playlists")
-                errorDetails = resolveImportError(e, resources) to emptyList()
-            } finally {
-                isBusy = false
-                liveProgressState = ImportProgressState.Idle
-            }
-        }
+        reportPreparationStartFailure(
+            AndroidPlaylistImportTransfer.prepareForeground(
+                context = context,
+                playlistTitle = spotifySource,
+                source = spotifySource,
+                type = PlaylistImportPreparationType.SPOTIFY_PLAYLISTS,
+            ) { spotifyImportManager.loadPlaylists() },
+        )
     }
 
     fun loadAppleMusicLibrary(token: String) {
-        appleMusicUserToken = token
-        scope.launch {
-            isBusy = true
-            liveProgressState = ImportProgressState.FetchingMetadata("Apple Music")
-            try {
-                val result = AppleMusicPlaylistImporter.loadUserPlaylists(token)
-                val metas = result.getOrThrow()
-                appleMusicPlaylistMetas = metas
-                selectedAppleMusicPlaylistUris = emptySet()
-                showAppleMusicPlaylistPicker = true
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to load Apple Music playlists")
-                errorDetails = resolveImportError(e, resources) to emptyList()
-            } finally {
-                isBusy = false
-                liveProgressState = ImportProgressState.Idle
-            }
-        }
+        reportPreparationStartFailure(
+            AndroidPlaylistImportTransfer.prepareForeground(
+                context = context,
+                playlistTitle = appleMusicSource,
+                source = appleMusicSource,
+                type = PlaylistImportPreparationType.APPLE_PLAYLISTS,
+            ) {
+                ApplePlaylistPreparation(token, AppleMusicPlaylistImporter.loadUserPlaylists(token).getOrThrow())
+            },
+        )
     }
 
     fun handleLinkOrTextSubmitted(rawInput: String) {
@@ -488,76 +387,125 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
             return
         }
 
-        scope.launch {
-            isBusy = true
-            val initialSource = UnifiedPlaylistImporter.detectSource(trimmed).name.replace('_', ' ')
-            val guessedTitle =
-                trimmed
-                    .substringAfterLast('/')
-                    .substringBefore('?')
-                    .take(30)
-                    .ifBlank { resources.getString(R.string.playlist) }
-            PlaylistImportStatusManager.startImport(
+        val sourceType = UnifiedPlaylistImporter.detectSource(trimmed)
+        val initialSource =
+            when (sourceType) {
+                ImportSourceType.SPOTIFY -> spotifySource
+                ImportSourceType.APPLE_MUSIC -> appleMusicSource
+                ImportSourceType.YOUTUBE -> youtubeSource
+                ImportSourceType.DEEZER -> deezerSource
+                ImportSourceType.TIDAL -> tidalSource
+                ImportSourceType.AMAZON -> amazonSource
+                else -> fileSource
+            }
+        val guessedTitle =
+            trimmed
+                .substringAfterLast('/')
+                .substringBefore('?')
+                .take(30)
+                .ifBlank { resources.getString(R.string.playlist) }
+        reportPreparationStartFailure(
+            AndroidPlaylistImportTransfer.prepareForeground(
+                context = context,
                 playlistTitle = guessedTitle,
                 source = initialSource,
-            )
-            liveProgressState = ImportProgressState.FetchingMetadata(initialSource)
-            try {
+                type = PlaylistImportPreparationType.IMPORT_DATA,
+            ) { update ->
                 val ytId = PlaylistImportManager.parsePlaylistId(trimmed)
                 if (ytId != null && (trimmed.contains("youtube.com") || trimmed.contains("youtu.be"))) {
-                    PlaylistImportStatusManager.updateProgress(ImportProgressState.FetchingMetadata("YouTube Music"))
-                    val ytResult = playlistImportManager.loadYouTubePlaylist(trimmed)
-                    ytResult
-                        .onSuccess { (title, songs) ->
-                            customPlaylistTitle = title
-                            val tracks =
-                                songs.map {
-                                    PlaylistImportManager.CsvTrack(
-                                        it.title,
-                                        it.artists.joinToString { a -> a.name },
-                                        it.id,
-                                    )
-                                }
-                            pendingImportData =
-                                ImportedPlaylistData(
-                                    title = title,
-                                    tracks = tracks,
-                                    source = "YouTube Music",
+                    update(ImportProgressState.FetchingMetadata(youtubeSource))
+                    val (title, songs) = playlistImportManager.loadYouTubePlaylist(trimmed).getOrThrow()
+                    ImportedPlaylistData(
+                        title = title,
+                        tracks =
+                            songs.map {
+                                PlaylistImportManager.CsvTrack(
+                                    it.title,
+                                    it.artists.joinToString { artist -> artist.name },
+                                    it.id,
                                 )
-                            showDestinationPicker = true
-                        }.onFailure { err ->
-                            val msg = resolveImportError(err, resources)
-                            PlaylistImportStatusManager.fail(ImportProgressState.Failed(msg, err))
-                            errorDetails = msg to emptyList()
-                        }
+                            },
+                        source = youtubeSource,
+                    )
                 } else {
-                    val parsedResult =
-                        UnifiedPlaylistImporter.parseFromInput(trimmed) { loaded, total ->
-                            val state = ImportProgressState.LoadingTracks(initialSource, loaded, total)
-                            liveProgressState = state
-                            PlaylistImportStatusManager.updateProgress(state)
-                        }
-                    parsedResult
-                        .onSuccess { data ->
-                            customPlaylistTitle = data.title
-                            pendingImportData = data
-                            showDestinationPicker = true
-                        }.onFailure { err ->
-                            val msg = resolveImportError(err, resources)
-                            PlaylistImportStatusManager.fail(ImportProgressState.Failed(msg, err))
-                            errorDetails = msg to emptyList()
-                        }
+                    UnifiedPlaylistImporter
+                        .parseFromInput(trimmed) { loaded, total ->
+                            update(ImportProgressState.LoadingTracks(initialSource, loaded, total))
+                        }.getOrThrow()
                 }
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to parse playlist from input")
-                if (e !is CancellationException) {
-                    val msg = resolveImportError(e, resources)
-                    PlaylistImportStatusManager.fail(ImportProgressState.Failed(msg, e))
-                    errorDetails = msg to emptyList()
+            },
+        )
+    }
+
+    LaunchedEffect(Unit) {
+        AndroidPlaylistImportTransfer.preparationResult.collect { available ->
+            if (available == null) {
+                retainedPreparationRequestId = null
+                return@collect
+            }
+            val outcome =
+                AndroidPlaylistImportTransfer.currentPreparationResult(available.requestId)
+                    ?: return@collect
+            retainedPreparationRequestId = outcome.requestId
+            isSpotifyAuthenticating = false
+            isAppleMusicAuthenticating = false
+            isDeezerAuthenticating = false
+            isTidalAuthenticating = false
+            isAmazonAuthenticating = false
+            showSpotifyLogin = false
+            showAppleMusicLogin = false
+            showDeezerLogin = false
+            showTidalLogin = false
+            showAmazonLogin = false
+            outcome.result.exceptionOrNull()?.let { error ->
+                Timber.e(error, "Playlist import preparation failed")
+                errorDetails = resolveImportError(error, resources) to emptyList()
+                return@collect
+            }
+            when (outcome.type) {
+                PlaylistImportPreparationType.IMPORT_DATA -> {
+                    val data = outcome.result.getOrThrow() as ImportedPlaylistData
+                    if (data.tracks.isEmpty()) {
+                        errorDetails = resources.getString(R.string.import_error_empty_playlist) to emptyList()
+                    } else {
+                        customPlaylistTitle = data.title
+                        pendingImportData = data
+                        showDestinationPicker = true
+                    }
                 }
-            } finally {
-                isBusy = false
-                liveProgressState = ImportProgressState.Idle
+
+                PlaylistImportPreparationType.SPOTIFY_PLAYLISTS -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val playlists = outcome.result.getOrThrow() as List<PlaylistMeta>
+                    spotifyPlaylistMetas = playlists
+                    selectedSpotifyPlaylistUris = emptySet()
+                    showSpotifyLogin = false
+                    showSpotifyPlaylistPicker = true
+                }
+
+                PlaylistImportPreparationType.SPOTIFY_TRACKS -> {
+                    val loaded = (outcome.result.getOrThrow() as SpotifyImportManager.LoadedPlaylists).playlists
+                    loadedSpotifyPlaylists = loaded
+                    previewSelectedUri = loaded.firstOrNull()?.uri
+                    showSpotifyPreviewSheet = true
+                }
+
+                PlaylistImportPreparationType.APPLE_PLAYLISTS -> {
+                    val preparation = outcome.result.getOrThrow() as ApplePlaylistPreparation
+                    appleMusicUserToken = preparation.token
+                    appleMusicPlaylistMetas = preparation.playlists
+                    selectedAppleMusicPlaylistUris = emptySet()
+                    showAppleMusicLogin = false
+                    showAppleMusicPlaylistPicker = true
+                }
+
+                PlaylistImportPreparationType.APPLE_TRACKS -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val loaded = outcome.result.getOrThrow() as List<SpotifyImportManager.LoadedPlaylist>
+                    loadedAppleMusicPlaylists = loaded
+                    appleMusicPreviewSelectedUri = loaded.firstOrNull()?.uri
+                    showAppleMusicPreviewSheet = true
+                }
             }
         }
     }
@@ -945,6 +893,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                 onDismissRequest = {
                     showDestinationPicker = false
                     pendingImportData = null
+                    clearRetainedPreparationResult()
                 },
                 title = { Text(stringResource(R.string.import_playlist)) },
                 text = {
@@ -1067,7 +1016,10 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         onClick = {
                             showDestinationPicker = false
                             pendingImportData = null
-                            PlaylistImportStatusManager.dismiss()
+                            PlaylistImportStatusManager.activeImport.value
+                                ?.id
+                                ?.let(PlaylistImportStatusManager::dismiss)
+                            clearRetainedPreparationResult()
                         },
                     ) {
                         Text(stringResource(android.R.string.cancel))
@@ -1079,7 +1031,10 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
 
     errorDetails?.let { (message, unimported) ->
         AlertDialog(
-            onDismissRequest = { errorDetails = null },
+            onDismissRequest = {
+                errorDetails = null
+                clearRetainedPreparationResult()
+            },
             title = { Text(stringResource(R.string.import_error_details_title)) },
             text = {
                 Column {
@@ -1104,7 +1059,12 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                 }
             },
             confirmButton = {
-                Button(onClick = { errorDetails = null }) {
+                Button(
+                    onClick = {
+                        errorDetails = null
+                        clearRetainedPreparationResult()
+                    },
+                ) {
                     Text(stringResource(R.string.close))
                 }
             },
@@ -1116,6 +1076,8 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
             onDismissRequest = {
                 duplicateWarning = null
                 pendingDuplicateDestination = null
+                pendingImportData = null
+                clearRetainedPreparationResult()
             },
             title = { Text(stringResource(R.string.import_duplicate_playlist_title)) },
             text = {
@@ -1141,6 +1103,8 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                     onClick = {
                         duplicateWarning = null
                         pendingDuplicateDestination = null
+                        pendingImportData = null
+                        clearRetainedPreparationResult()
                     },
                 ) {
                     Text(stringResource(R.string.import_duplicate_playlist_skip))
@@ -1158,17 +1122,20 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                 if (!isSpotifyAuthenticating) {
                     isSpotifyAuthenticating = true
                     spotifyAuthenticationError = null
-                    scope.launch {
-                        try {
+                    reportPreparationStartFailure(
+                        AndroidPlaylistImportTransfer.prepareForeground(
+                            context = context,
+                            playlistTitle = spotifySource,
+                            source = spotifySource,
+                            type = PlaylistImportPreparationType.SPOTIFY_PLAYLISTS,
+                        ) {
                             spotifyImportManager.authenticate(cookie)
-                            showSpotifyLogin = false
-                            loadSpotifyLibrary()
-                        } catch (e: Exception) {
-                            Timber.e(e, "Spotify login error")
-                            spotifyAuthenticationError = e.message ?: resources.getString(R.string.spotify_import_error_sign_in_failed)
-                        } finally {
-                            isSpotifyAuthenticating = false
-                        }
+                            spotifyImportManager.loadPlaylists()
+                        },
+                        showError = false,
+                    ) { error ->
+                        isSpotifyAuthenticating = false
+                        spotifyAuthenticationError = resolveImportError(error, resources)
                     }
                 }
             },
@@ -1188,31 +1155,28 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                 onSelectionChange = { selectedSpotifyPlaylistUris = it },
                 onReview = {
                     showSpotifyPlaylistPicker = false
-                    scope.launch {
-                        isBusy = true
-                        liveProgressState = ImportProgressState.FetchingMetadata("Spotify")
-                        try {
-                            val selectedMetas = metas.filter { it.uri in selectedSpotifyPlaylistUris }
-                            val loadResult =
-                                spotifyImportManager.loadPlaylistsForImport(
-                                    playlists = selectedMetas,
-                                    onTrackProgress = { _, _, loaded, tracksTot ->
-                                        liveProgressState = ImportProgressState.LoadingTracks("Spotify", loaded, tracksTot)
-                                    },
-                                )
-                            loadedSpotifyPlaylists = loadResult.playlists
-                            previewSelectedUri = loadResult.playlists.firstOrNull()?.uri
-                            showSpotifyPreviewSheet = true
-                        } catch (e: Exception) {
-                            Timber.e(e, "Failed to load Spotify tracks")
-                            errorDetails = (e.message ?: resources.getString(R.string.spotify_import_error_load_playlists)) to emptyList()
-                        } finally {
-                            isBusy = false
-                            liveProgressState = ImportProgressState.Idle
-                        }
-                    }
+                    val selectedMetas = metas.filter { it.uri in selectedSpotifyPlaylistUris }
+                    reportPreparationStartFailure(
+                        AndroidPlaylistImportTransfer.prepareForeground(
+                            context = context,
+                            playlistTitle = spotifySource,
+                            source = spotifySource,
+                            type = PlaylistImportPreparationType.SPOTIFY_TRACKS,
+                            replaceRetainedResult = true,
+                        ) { update ->
+                            spotifyImportManager.loadPlaylistsForImport(
+                                playlists = selectedMetas,
+                                onTrackProgress = { _, _, loaded, total ->
+                                    update(ImportProgressState.LoadingTracks(spotifySource, loaded, total))
+                                },
+                            )
+                        },
+                    )
                 },
-                onDismiss = { showSpotifyPlaylistPicker = false },
+                onDismiss = {
+                    showSpotifyPlaylistPicker = false
+                    clearRetainedPreparationResult()
+                },
             )
         }
     }
@@ -1223,7 +1187,10 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                 playlists = loaded,
                 selectedPlaylistUri = previewSelectedUri,
                 onPlaylistSelected = { previewSelectedUri = it },
-                onBack = { showSpotifyPreviewSheet = false },
+                onBack = {
+                    showSpotifyPreviewSheet = false
+                    clearRetainedPreparationResult()
+                },
                 onContinue = {
                     showSpotifyPreviewSheet = false
                     val allTracks =
@@ -1233,12 +1200,17 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                     val spotifyDefaultName = resources.getString(R.string.import_provider_spotify)
                     val name = if (loaded.size == 1) loaded.first().name else spotifyDefaultName
                     customPlaylistTitle = name
-                    pendingImportData =
+                    val data =
                         ImportedPlaylistData(
                             title = name,
                             tracks = allTracks,
-                            source = "Spotify",
+                            source = spotifySource,
                         )
+                    pendingImportData = data
+                    AndroidPlaylistImportTransfer.replacePreparationResult(
+                        PlaylistImportPreparationType.IMPORT_DATA,
+                        data,
+                    )
                     showDestinationPicker = true
                 },
             )
@@ -1272,47 +1244,48 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                 onReview = {
                     showAppleMusicPlaylistPicker = false
                     val token = appleMusicUserToken ?: return@SpotifyPlaylistPickerSheet
-                    scope.launch {
-                        isBusy = true
-                        liveProgressState = ImportProgressState.FetchingMetadata("Apple Music")
-                        try {
-                            val selectedMetas = metas.filter { it.uri in selectedAppleMusicPlaylistUris }
-                            val loaded = mutableListOf<SpotifyImportManager.LoadedPlaylist>()
-                            selectedMetas.forEachIndexed { index, meta ->
-                                liveProgressState = ImportProgressState.LoadingTracks("Apple Music", index + 1, selectedMetas.size)
-                                val tracksRes =
-                                    AppleMusicPlaylistImporter.loadUserPlaylistTracks(
-                                        userToken = token,
-                                        playlistUriOrId = meta.uri,
-                                        playlistName = meta.name,
-                                        onProgress = { current, total ->
-                                            liveProgressState = ImportProgressState.LoadingTracks("Apple Music", current, total ?: 0)
-                                        },
-                                    )
-                                val importedData = tracksRes.getOrThrow()
-                                loaded.add(
-                                    SpotifyImportManager.LoadedPlaylist(
-                                        uri = meta.uri,
-                                        name = meta.name,
-                                        image = meta.image,
-                                        tracks = importedData.tracks.map { SpotifyImportManager.ImportTrack(it.title, it.artist) },
-                                        reachedTrackLimit = false,
-                                    ),
+                    val selectedMetas = metas.filter { it.uri in selectedAppleMusicPlaylistUris }
+                    reportPreparationStartFailure(
+                        AndroidPlaylistImportTransfer.prepareForeground(
+                            context = context,
+                            playlistTitle = appleMusicSource,
+                            source = appleMusicSource,
+                            type = PlaylistImportPreparationType.APPLE_TRACKS,
+                            replaceRetainedResult = true,
+                        ) { update ->
+                            selectedMetas.mapIndexed { index, meta ->
+                                update(ImportProgressState.LoadingTracks(appleMusicSource, index + 1, selectedMetas.size))
+                                val importedData =
+                                    AppleMusicPlaylistImporter
+                                        .loadUserPlaylistTracks(
+                                            userToken = token,
+                                            playlistUriOrId = meta.uri,
+                                            playlistName = meta.name,
+                                            onProgress = { current, total ->
+                                                update(
+                                                    ImportProgressState.LoadingTracks(
+                                                        appleMusicSource,
+                                                        current,
+                                                        total,
+                                                    ),
+                                                )
+                                            },
+                                        ).getOrThrow()
+                                SpotifyImportManager.LoadedPlaylist(
+                                    uri = meta.uri,
+                                    name = meta.name,
+                                    image = meta.image,
+                                    tracks = importedData.tracks.map { SpotifyImportManager.ImportTrack(it.title, it.artist) },
+                                    reachedTrackLimit = false,
                                 )
                             }
-                            loadedAppleMusicPlaylists = loaded
-                            appleMusicPreviewSelectedUri = loaded.firstOrNull()?.uri
-                            showAppleMusicPreviewSheet = true
-                        } catch (e: Exception) {
-                            Timber.e(e, "Failed to load Apple Music tracks")
-                            errorDetails = resolveImportError(e, resources) to emptyList()
-                        } finally {
-                            isBusy = false
-                            liveProgressState = ImportProgressState.Idle
-                        }
-                    }
+                        },
+                    )
                 },
-                onDismiss = { showAppleMusicPlaylistPicker = false },
+                onDismiss = {
+                    showAppleMusicPlaylistPicker = false
+                    clearRetainedPreparationResult()
+                },
             )
         }
     }
@@ -1324,7 +1297,10 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                 playlists = loaded,
                 selectedPlaylistUri = appleMusicPreviewSelectedUri,
                 onPlaylistSelected = { appleMusicPreviewSelectedUri = it },
-                onBack = { showAppleMusicPreviewSheet = false },
+                onBack = {
+                    showAppleMusicPreviewSheet = false
+                    clearRetainedPreparationResult()
+                },
                 onContinue = {
                     showAppleMusicPreviewSheet = false
                     val allTracks =
@@ -1333,12 +1309,17 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         }
                     val name = if (loaded.size == 1) loaded.first().name else appleMusicDefaultName
                     customPlaylistTitle = name
-                    pendingImportData =
+                    val data =
                         ImportedPlaylistData(
                             title = name,
                             tracks = allTracks,
-                            source = "Apple Music",
+                            source = appleMusicSource,
                         )
+                    pendingImportData = data
+                    AndroidPlaylistImportTransfer.replacePreparationResult(
+                        PlaylistImportPreparationType.IMPORT_DATA,
+                        data,
+                    )
                     showDestinationPicker = true
                 },
             )
@@ -1447,32 +1428,27 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                 if (!isDeezerAuthenticating) {
                     isDeezerAuthenticating = true
                     deezerAuthenticationError = null
-                    scope.launch {
-                        try {
-                            val deezerManager = DeezerImportManager()
-                            deezerManager.authenticate(arl)
-                            val playlists = deezerManager.loadPlaylists(likedSongsName = resources.getString(R.string.liked_songs))
-                            val allTracks = mutableListOf<PlaylistImportManager.CsvTrack>()
-                            for (playlist in playlists.filter { it.id != "liked" }) {
-                                val data = deezerManager.loadPlaylist(playlist)
-                                allTracks.addAll(data.tracks)
-                            }
-                            val name = resources.getString(R.string.import_provider_deezer)
-                            customPlaylistTitle = name
-                            pendingImportData =
-                                ImportedPlaylistData(
-                                    title = name,
-                                    tracks = allTracks,
-                                    source = "Deezer",
-                                )
-                            showDeezerLogin = false
-                            showDestinationPicker = true
-                        } catch (e: Exception) {
-                            Timber.e(e, "Deezer import error")
-                            deezerAuthenticationError = e.message ?: resources.getString(R.string.deezer_login_failed)
-                        } finally {
-                            isDeezerAuthenticating = false
-                        }
+                    reportPreparationStartFailure(
+                        AndroidPlaylistImportTransfer.prepareForeground(
+                            context = context,
+                            playlistTitle = deezerSource,
+                            source = deezerSource,
+                            type = PlaylistImportPreparationType.IMPORT_DATA,
+                        ) { update ->
+                            val manager = DeezerImportManager()
+                            manager.authenticate(arl)
+                            val playlists = manager.loadPlaylists(likedSongsName = resources.getString(R.string.liked_songs))
+                            val tracks =
+                                playlists.filter { it.id != "liked" }.flatMapIndexed { index, playlist ->
+                                    update(ImportProgressState.LoadingTracks(deezerSource, index + 1, playlists.size))
+                                    manager.loadPlaylist(playlist).tracks
+                                }
+                            ImportedPlaylistData(deezerSource, tracks, source = deezerSource)
+                        },
+                        showError = false,
+                    ) { error ->
+                        isDeezerAuthenticating = false
+                        deezerAuthenticationError = resolveImportError(error, resources)
                     }
                 }
             },
@@ -1586,32 +1562,28 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                 if (!isTidalAuthenticating) {
                     isTidalAuthenticating = true
                     tidalAuthenticationError = null
-                    scope.launch {
-                        try {
-                            val tidalManager = TidalImportManager()
-                            tidalManager.authenticate(sid, uid)
-                            val playlists = tidalManager.loadPlaylists(likedSongsName = resources.getString(R.string.liked_songs))
-                            val allTracks = mutableListOf<PlaylistImportManager.CsvTrack>()
-                            for (playlist in playlists.filter { it.id != "favorites" }) {
-                                val data = tidalManager.loadPlaylist(playlist)
-                                allTracks.addAll(data.tracks)
-                            }
-                            val name = resources.getString(R.string.import_provider_tidal)
-                            customPlaylistTitle = name
-                            pendingImportData =
-                                ImportedPlaylistData(
-                                    title = name,
-                                    tracks = allTracks,
-                                    source = "Tidal",
-                                )
-                            showTidalLogin = false
-                            showDestinationPicker = true
-                        } catch (e: Exception) {
-                            Timber.e(e, "Tidal import error")
-                            tidalAuthenticationError = e.message ?: resources.getString(R.string.tidal_login_failed)
-                        } finally {
-                            isTidalAuthenticating = false
-                        }
+                    reportPreparationStartFailure(
+                        AndroidPlaylistImportTransfer.prepareForeground(
+                            context = context,
+                            playlistTitle = tidalSource,
+                            source = tidalSource,
+                            type = PlaylistImportPreparationType.IMPORT_DATA,
+                        ) { update ->
+                            val manager = TidalImportManager()
+                            manager.authenticate(sid, uid)
+                            val playlists = manager.loadPlaylists(likedSongsName = resources.getString(R.string.liked_songs))
+                            val selected = playlists.filter { it.id != "favorites" }
+                            val tracks =
+                                selected.flatMapIndexed { index, playlist ->
+                                    update(ImportProgressState.LoadingTracks(tidalSource, index + 1, selected.size))
+                                    manager.loadPlaylist(playlist).tracks
+                                }
+                            ImportedPlaylistData(tidalSource, tracks, source = tidalSource)
+                        },
+                        showError = false,
+                    ) { error ->
+                        isTidalAuthenticating = false
+                        tidalAuthenticationError = resolveImportError(error, resources)
                     }
                 }
             },
@@ -1725,32 +1697,28 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                 if (!isAmazonAuthenticating) {
                     isAmazonAuthenticating = true
                     amazonAuthenticationError = null
-                    scope.launch {
-                        try {
-                            val amazonManager = AmazonMusicImportManager()
-                            amazonManager.authenticate(cookies)
-                            val playlists = amazonManager.loadPlaylists(likedSongsName = resources.getString(R.string.liked_songs))
-                            val allTracks = mutableListOf<PlaylistImportManager.CsvTrack>()
-                            for (playlist in playlists.filter { it.id != "liked" }) {
-                                val data = amazonManager.loadPlaylist(playlist)
-                                allTracks.addAll(data.tracks)
-                            }
-                            val name = resources.getString(R.string.import_provider_amazon)
-                            customPlaylistTitle = name
-                            pendingImportData =
-                                ImportedPlaylistData(
-                                    title = name,
-                                    tracks = allTracks,
-                                    source = "Amazon Music",
-                                )
-                            showAmazonLogin = false
-                            showDestinationPicker = true
-                        } catch (e: Exception) {
-                            Timber.e(e, "Amazon Music import error")
-                            amazonAuthenticationError = e.message ?: resources.getString(R.string.amazon_music_login_failed)
-                        } finally {
-                            isAmazonAuthenticating = false
-                        }
+                    reportPreparationStartFailure(
+                        AndroidPlaylistImportTransfer.prepareForeground(
+                            context = context,
+                            playlistTitle = amazonSource,
+                            source = amazonSource,
+                            type = PlaylistImportPreparationType.IMPORT_DATA,
+                        ) { update ->
+                            val manager = AmazonMusicImportManager()
+                            manager.authenticate(cookies)
+                            val playlists = manager.loadPlaylists(likedSongsName = resources.getString(R.string.liked_songs))
+                            val selected = playlists.filter { it.id != "liked" }
+                            val tracks =
+                                selected.flatMapIndexed { index, playlist ->
+                                    update(ImportProgressState.LoadingTracks(amazonSource, index + 1, selected.size))
+                                    manager.loadPlaylist(playlist).tracks
+                                }
+                            ImportedPlaylistData(amazonSource, tracks, source = amazonSource)
+                        },
+                        showError = false,
+                    ) { error ->
+                        isAmazonAuthenticating = false
+                        amazonAuthenticationError = resolveImportError(error, resources)
                     }
                 }
             },
@@ -1765,6 +1733,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     SettingsSubScreen(
         title = stringResource(R.string.backup_restore_title),
         onNavigateBack = onNavigateBack,
+        persistentHeader = { PlaylistImportProgressCard() },
     ) {
         SettingsSubScreenGroup(
             title = stringResource(R.string.backup_restore_title),
@@ -1780,7 +1749,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             } else {
                                 stringResource(R.string.backup_restore_export_desc)
                             },
-                        enabled = !isBusy,
+                        enabled = controlsEnabled,
                         onClick = { showBackupWarning = true },
                     ),
                     SettingsSubScreenItem(
@@ -1793,14 +1762,10 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                             } else {
                                 stringResource(R.string.backup_restore_import_desc)
                             },
-                        enabled = !isBusy,
+                        enabled = controlsEnabled,
                         onClick = { runCatching { restoreLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) } },
                     ),
                 ),
-        )
-
-        PlaylistImportProgressCard(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )
 
         SettingsSubScreenGroup(
@@ -1811,7 +1776,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                     SettingsSubScreenItem(
                         title = stringResource(R.string.import_provider_spotify),
                         description = stringResource(R.string.import_provider_spotify_desc),
-                        enabled = !isBusy,
+                        enabled = controlsEnabled,
                         onClick = {
                             spotifyInputUrl = ""
                             showSpotifyProviderDialog = true
@@ -1820,7 +1785,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                     SettingsSubScreenItem(
                         title = stringResource(R.string.import_provider_apple_music),
                         description = stringResource(R.string.import_provider_apple_music_desc),
-                        enabled = !isBusy,
+                        enabled = controlsEnabled,
                         onClick = {
                             appleMusicInputUrl = ""
                             showAppleMusicProviderDialog = true
@@ -1829,7 +1794,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                     SettingsSubScreenItem(
                         title = stringResource(R.string.import_provider_youtube),
                         description = stringResource(R.string.import_provider_youtube_desc),
-                        enabled = !isBusy,
+                        enabled = controlsEnabled,
                         onClick = {
                             openLinkOrTextInput(
                                 titleRes = R.string.import_provider_youtube,
@@ -1843,7 +1808,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                     SettingsSubScreenItem(
                         title = stringResource(R.string.import_provider_deezer),
                         description = stringResource(R.string.import_provider_deezer_desc),
-                        enabled = !isBusy,
+                        enabled = controlsEnabled,
                         onClick = {
                             deezerInputUrl = ""
                             showDeezerProviderDialog = true
@@ -1852,7 +1817,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                     SettingsSubScreenItem(
                         title = stringResource(R.string.import_provider_tidal),
                         description = stringResource(R.string.import_provider_tidal_desc),
-                        enabled = !isBusy,
+                        enabled = controlsEnabled,
                         onClick = {
                             tidalInputUrl = ""
                             showTidalProviderDialog = true
@@ -1861,7 +1826,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                     SettingsSubScreenItem(
                         title = stringResource(R.string.import_provider_amazon),
                         description = stringResource(R.string.import_provider_amazon_desc),
-                        enabled = !isBusy,
+                        enabled = controlsEnabled,
                         onClick = {
                             amazonInputUrl = ""
                             showAmazonProviderDialog = true
@@ -1870,7 +1835,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                     SettingsSubScreenItem(
                         title = stringResource(R.string.import_provider_file),
                         description = stringResource(R.string.import_provider_file_desc),
-                        enabled = !isBusy,
+                        enabled = controlsEnabled,
                         onClick = {
                             filePickerLauncher.launch(
                                 arrayOf(

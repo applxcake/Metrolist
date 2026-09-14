@@ -187,4 +187,7 @@
     <string name="device_connect_confirm_pairing">Bekreft sammenkobling</string>
     <string name="device_connect_pairing_code">Kode: %1$s</string>
     <string name="device_connect_confirm">Kodene samsvarer</string>
+    <string name="import_error_unsupported_playlist_entries">Denne spillelisten inneholder lokale filer eller direktekoblinger som Android ikke har tilgang til. Importer en spilleliste med YouTube-koblinger, eller velg de lokale filene på en datamaskin.</string>
+    <string name="import_error_local_files_require_local_playlist">Lokale lydfiler kan bare importeres til en lokal spilleliste.</string>
+    <string name="import_error_file_read_failed">Kunne ikke lese spillelistefilen. Velg den på nytt og gi tilgang til filen.</string>
 </resources>

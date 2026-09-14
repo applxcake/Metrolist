@@ -15,6 +15,9 @@ enum class ImportErrorKey {
     NoTracksRecognized,
     NoTracksToImport,
     NoLibraryMatches,
+    UnsupportedPlaylistEntries,
+    LocalFilesRequireLocalPlaylist,
+    FileReadFailed,
     Generic,
 }
 
@@ -238,9 +241,8 @@ object UnifiedPlaylistImporter {
 
             val resolvedSongIds = resolvedSongs.map { it.id }.toSet()
             for (track in tracks) {
-                if (track.videoId != null && !resolvedSongIds.contains(track.videoId)) {
-                    unresolvedTracks += track
-                }
+                val directId = track.videoId ?: track.directReference
+                if (directId != null && directId !in resolvedSongIds) unresolvedTracks += track
             }
 
             if (resolvedSongs.isEmpty()) {
@@ -291,7 +293,7 @@ object UnifiedPlaylistImporter {
                 ImportProgressState.Failed(
                     message = "",
                     cause = e,
-                    errorKey = ImportErrorKey.Generic,
+                    errorKey = (e as? ImportException)?.errorKey ?: ImportErrorKey.Generic,
                 )
             onStateUpdate(failure)
             Result.failure(e)

@@ -303,4 +303,7 @@
     <string name="device_connect_confirm_pairing">Potvrdite uparivanje</string>
     <string name="device_connect_pairing_code">Kôd: %1$s</string>
     <string name="device_connect_confirm">Kodovi se podudaraju</string>
+    <string name="import_error_unsupported_playlist_entries">Ovaj popis za reprodukciju sadrži lokalne datoteke ili izravne poveznice kojima Android ne može pristupiti. Uvezite popis s poveznicama na YouTube ili odaberite lokalne datoteke na računalu.</string>
+    <string name="import_error_local_files_require_local_playlist">Lokalne audiodatoteke mogu se uvesti samo u lokalni popis za reprodukciju.</string>
+    <string name="import_error_file_read_failed">Datoteku popisa za reprodukciju nije moguće pročitati. Odaberite je ponovno i dopustite pristup datoteci.</string>
 </resources>

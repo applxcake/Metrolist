@@ -16,4 +16,7 @@
     <string name="device_connect_confirm_pairing">Apstiprināt savienošanu pārī</string>
     <string name="device_connect_pairing_code">Kods: %1$s</string>
     <string name="device_connect_confirm">Kodi sakrīt</string>
+    <string name="import_error_unsupported_playlist_entries">Šajā atskaņošanas sarakstā ir lokāli faili vai tiešas saites, kam Android nevar piekļūt. Importējiet sarakstu ar YouTube saitēm vai izvēlieties lokālos failus datorā.</string>
+    <string name="import_error_local_files_require_local_playlist">Lokālus audiofailus var importēt tikai lokālā atskaņošanas sarakstā.</string>
+    <string name="import_error_file_read_failed">Neizdevās nolasīt atskaņošanas saraksta failu. Izvēlieties to vēlreiz un piešķiriet piekļuvi failam.</string>
 </resources>

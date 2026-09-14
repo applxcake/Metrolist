@@ -169,4 +169,7 @@
     <string name="device_connect_confirm_pairing">تأیید جفت‌سازی</string>
     <string name="device_connect_pairing_code">کد: %1$s</string>
     <string name="device_connect_confirm">کدها مطابقت دارند</string>
+    <string name="import_error_unsupported_playlist_entries">این فهرست پخش دارای پرونده‌های محلی یا پیوندهای مستقیمی است که Android نمی‌تواند به آن‌ها دسترسی داشته باشد. فهرستی با پیوندهای YouTube وارد کنید یا پرونده‌های محلی را در رایانه انتخاب کنید.</string>
+    <string name="import_error_local_files_require_local_playlist">پرونده‌های صوتی محلی فقط در فهرست پخش محلی قابل وارد کردن هستند.</string>
+    <string name="import_error_file_read_failed">پروندهٔ فهرست پخش خوانده نشد. دوباره آن را انتخاب کنید و اجازهٔ دسترسی به پرونده را بدهید.</string>
 </resources>

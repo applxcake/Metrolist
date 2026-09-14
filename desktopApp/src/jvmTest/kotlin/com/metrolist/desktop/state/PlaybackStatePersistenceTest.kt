@@ -1,8 +1,19 @@
 package com.metrolist.desktop.state
 
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueSnapshot
+import com.metrolist.shared.playlistimport.PlaylistImportManager
+import com.metrolist.shared.playlistimport.UniversalPlaylistParser
+import com.metrolist.shared.viewmodels.toSongItem
+import com.metrolist.shared.youtube.extraction.models.toContentHints
+import io.ktor.client.HttpClient
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -12,30 +23,79 @@ import kotlin.test.assertTrue
 
 class PlaybackStatePersistenceTest {
     @Test
+    fun importedLocalPlaylistEntryResolvesThroughDatabaseMappingToLocalPlayback() =
+        runBlocking {
+            val directory = Files.createTempDirectory("metrolist-local-import-playback")
+            val media = Files.createFile(directory.resolve("song.audio"))
+            val database = getDatabaseBuilder(directory.resolve("music.db").toFile()).build()
+            val client = HttpClient()
+            try {
+                val tracks =
+                    UniversalPlaylistParser.parse("#EXTM3U\n#EXTINF:-1,Artist - Song\nsong.audio") { reference ->
+                        validatedLocalMediaUrl(reference, directory)
+                    }
+                val manager = PlaylistImportManager(database, YouTubeRepository(InnerTube(client)))
+                val songs = manager.resolveCsvTracks(tracks)
+                val playlist =
+                    manager
+                        .import("Local files", songs, PlaylistImportManager.Destination.NewLocal)
+                        .getOrThrow()
+                        .playlist
+                val restored =
+                    database
+                        .dao()
+                        .playlistSongs(playlist.id)
+                        .first()
+                        .single()
+                        .song
+                        .toSongItem()
+                val resource = localPlaybackResource(restored.id, restored.toContentHints())
+
+                assertTrue(restored.isLocal)
+                assertEquals(media.toRealPath().toUri().toString(), restored.endpointParams)
+                assertEquals(media.toRealPath().toUri().toString(), resource?.url)
+                assertEquals("device-file", resource?.profileId)
+            } finally {
+                client.close()
+                database.close()
+                directory.toFile().deleteRecursively()
+            }
+        }
+
+    @Test
     fun restoredLocalMediaMustResolveToAnExistingLocalFile() {
-        val file = Files.createTempFile("metrolist-local-media", ".audio")
+        val directory = Files.createTempDirectory("metrolist local media")
+        val file = Files.createFile(directory.resolve("song with spaces.audio"))
         try {
             val expected = file.toRealPath().toUri().toString()
             val nativePath = file.toString()
-            val isWindowsNativePath =
-                nativePath.length >= 3 &&
-                    nativePath[0].isLetter() &&
-                    nativePath[1] == ':' &&
-                    (nativePath[2] == '\\' || nativePath[2] == '/')
 
-            // URI parsing treats a Windows drive letter as a URI scheme, so the portable
-            // persisted representation is the canonical file URI. Raw paths remain covered
-            // on platforms where they are unambiguously path strings.
-            if (!isWindowsNativePath) {
-                assertEquals(expected, validatedLocalMediaUrl(nativePath))
-            }
+            assertEquals(expected, validatedLocalMediaUrl(nativePath))
             assertEquals(expected, validatedLocalMediaUrl(file.toUri().toString()))
+            assertEquals(expected, validatedLocalMediaUrl(file.fileName.toString(), file.parent))
+
+            val parsed =
+                UniversalPlaylistParser.parse("#EXTM3U\n#EXTINF:-1,Artist - Song\n$nativePath") { reference ->
+                    validatedLocalMediaUrl(reference)
+                }
+            assertEquals(expected, parsed.single().directReference)
+            assertTrue(parsed.single().isResolvedLocalReference)
+            val csv =
+                UniversalPlaylistParser.parse("title,artist,url\nLocal song,Local artist,$nativePath") { reference ->
+                    validatedLocalMediaUrl(reference)
+                }
+            assertEquals(expected, csv.single().directReference)
+            assertTrue(csv.single().isResolvedLocalReference)
+
+            if (File.separatorChar != '\\') {
+                assertNull(validatedLocalMediaUrl("C:\\\\Music\\\\song with spaces.mp3"))
+            }
             assertNull(validatedLocalMediaUrl("https://attacker.invalid/audio"))
             assertNull(validatedLocalMediaUrl("file://attacker.invalid/share/audio"))
             assertNull(validatedLocalMediaUrl(file.resolveSibling("missing.audio").toString()))
-            assertTrue(Files.exists(file))
+            assertTrue(Files.isRegularFile(file))
         } finally {
-            Files.deleteIfExists(file)
+            directory.toFile().deleteRecursively()
         }
     }
 

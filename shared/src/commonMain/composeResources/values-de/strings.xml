@@ -1419,4 +1419,7 @@
     <string name="device_connect_confirm_pairing">Kopplung bestätigen</string>
     <string name="device_connect_pairing_code">Code: %1$s</string>
     <string name="device_connect_confirm">Codes stimmen überein</string>
+    <string name="import_error_unsupported_playlist_entries">Diese Playlist enthält lokale Dateien oder direkte Links, auf die Android nicht zugreifen kann. Importiere eine Playlist mit YouTube-Links oder wähle die lokalen Dateien auf dem Desktop aus.</string>
+    <string name="import_error_local_files_require_local_playlist">Lokale Audiodateien können nur in eine lokale Playlist importiert werden.</string>
+    <string name="import_error_file_read_failed">Die Playlist-Datei konnte nicht gelesen werden. Wähle sie erneut aus und erlaube den Dateizugriff.</string>
 </resources>

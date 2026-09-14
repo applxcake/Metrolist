@@ -16,4 +16,7 @@
     <string name="device_connect_confirm_pairing">جوڑا بنانے کی تصدیق کریں</string>
     <string name="device_connect_pairing_code">کوڈ: %1$s</string>
     <string name="device_connect_confirm">کوڈ مماثل ہیں</string>
+    <string name="import_error_unsupported_playlist_entries">اس پلے لسٹ میں مقامی فائلیں یا براہ راست روابط ہیں جن تک Android رسائی حاصل نہیں کر سکتا۔ YouTube روابط والی پلے لسٹ درآمد کریں، یا ڈیسک ٹاپ پر مقامی فائلیں منتخب کریں۔</string>
+    <string name="import_error_local_files_require_local_playlist">مقامی آڈیو فائلیں صرف مقامی پلے لسٹ میں درآمد کی جا سکتی ہیں۔</string>
+    <string name="import_error_file_read_failed">پلے لسٹ فائل پڑھی نہیں جا سکی۔ اسے دوبارہ منتخب کریں اور فائل تک رسائی کی اجازت دیں۔</string>
 </resources>

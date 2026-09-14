@@ -456,12 +456,16 @@ class Settings(
         ).joinToString(",") { "${it.id}:${it.visible}" },
     )
 
-    fun exportPortableSettings(): PortableSettings =
+    fun exportPortableSettings(): PortableSettings = exportSettings(nonPortableKeys)
+
+    fun exportBackupSettings(): PortableSettings = exportSettings(backupExcludedKeys)
+
+    private fun exportSettings(excludedKeys: Set<String>): PortableSettings =
         PortableSettings(
             entries =
                 settings.keys
                     .asSequence()
-                    .filterNot { it in nonPortableKeys }
+                    .filterNot { it in excludedKeys }
                     .mapNotNull { key ->
                         val type = settingTypes[key] ?: return@mapNotNull null
                         val value =
@@ -479,8 +483,20 @@ class Settings(
 
     fun importPortableSettings(backup: PortableSettings) {
         validatePortableSettings(backup)
-        val entries = backup.entries
-        entries.filterNot { it.key in nonPortableKeys }.forEach { entry ->
+        importSettings(backup, nonPortableKeys)
+    }
+
+    fun importBackupSettings(backup: PortableSettings) {
+        validatePortableSettings(backup)
+        backupCredentialKeys.forEach(settings::remove)
+        importSettings(backup, backupExcludedKeys)
+    }
+
+    private fun importSettings(
+        backup: PortableSettings,
+        excludedKeys: Set<String>,
+    ) {
+        backup.entries.filterNot { it.key in excludedKeys }.forEach { entry ->
             when (entry.type) {
                 SettingType.STRING -> settings.putString(entry.key, entry.value)
                 SettingType.BOOLEAN -> settings.putBoolean(entry.key, entry.value.toBooleanStrict())
@@ -619,43 +635,30 @@ class Settings(
     fun isPureBlackTheme(): Boolean = getCurrentThemeIsDark() && (pureBlack || themeMode == ThemeMode.PURE_BLACK)
 
     companion object {
+        private val backupCredentialKeys = secureSettingsKeys - "listenTogetherPairedRoomCode"
         private val nonPortableKeys =
-            setOf(
-                "aiSlopBlocklistCache",
-                "aiSlopBlocklistUpdatedAt",
-                "knownUploadIdsJson",
-                "hasNewUploads",
-                "desktopOnboardingComplete",
-                "desktopOnboardingInitialized",
-                "desktopPendingOnboardingSentryConsent",
-                "innerTubeCookie",
-                "visitorData",
-                "dataSyncId",
-                "innerTubeAuthUser",
-                "lastFmSession",
-                "listenBrainzToken",
-                "lyricsAiApiKey",
-                "lyricsDeepLApiKey",
-                "accountName",
-                "accountEmail",
-                "accountChannelHandle",
-                "accountThumbnail",
-                "discordAccessToken",
-                "discordRefreshToken",
-                "listenTogetherDesktopSession",
-                // Keep removed pairing keys out of backups that may still contain legacy values.
-                "listenTogetherPairedRoomCode",
-                "listenTogetherAutoJoinPairedRoom",
-                "cachedAvailableUpdateJson",
-                "cachedUpdateReleasesJson",
-                "pendingUpdateReleaseJson",
-                "lastUpdateCheckTime",
-                DevtoolsUnlockedKey.name,
-                DevtoolsPlaybackClientKey.name,
-                DevtoolsBenchmarkClientsKey.name,
-                "playbackClientHealthJson",
-                "appleMusicArtistCacheJson",
-            )
+            secureSettingsKeys +
+                setOf(
+                    "aiSlopBlocklistCache",
+                    "aiSlopBlocklistUpdatedAt",
+                    "knownUploadIdsJson",
+                    "hasNewUploads",
+                    "desktopOnboardingComplete",
+                    "desktopOnboardingInitialized",
+                    "desktopPendingOnboardingSentryConsent",
+                    // Keep removed pairing keys out of backups that may still contain legacy values.
+                    "listenTogetherAutoJoinPairedRoom",
+                    "cachedAvailableUpdateJson",
+                    "cachedUpdateReleasesJson",
+                    "pendingUpdateReleaseJson",
+                    "lastUpdateCheckTime",
+                    DevtoolsUnlockedKey.name,
+                    DevtoolsPlaybackClientKey.name,
+                    DevtoolsBenchmarkClientsKey.name,
+                    "playbackClientHealthJson",
+                    "appleMusicArtistCacheJson",
+                )
+        private val backupExcludedKeys = nonPortableKeys - backupCredentialKeys
         private const val PORTABLE_SETTINGS_VERSION = 1
         const val DEFAULT_LISTEN_TOGETHER_SERVER_URL = "wss://metroserverx.meowery.eu/ws"
         const val DEFAULT_FARADAY_PLAYER_CONFIG_URL =

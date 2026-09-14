@@ -31,6 +31,7 @@ object UiState {
 
     var showSettings by mutableStateOf(false)
     var openDevtoolsSettingsRequested by mutableStateOf(false)
+    var openPlaylistImportRequested by mutableStateOf(false)
     var showSignIn by mutableStateOf(false)
     var showSwitchChannel by mutableStateOf(false)
     var availableUpdate by mutableStateOf<String?>(null)

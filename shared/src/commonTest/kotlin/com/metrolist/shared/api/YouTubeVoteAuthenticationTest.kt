@@ -58,6 +58,71 @@ class YouTubeVoteAuthenticationTest {
         }
 
     @Test
+    fun authenticatedBatchLikesUseTheSameSessionSnapshot() =
+        runBlocking {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        respond("{}", HttpStatusCode.OK, JSON_HEADERS)
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            Settings.shared.innerTubeCookie = "SAPISID=test"
+            val innerTube = InnerTube(client).apply { cookie = Settings.shared.innerTubeCookie }
+
+            YouTubeRepository(innerTube).likeVideos(listOf("one", "two"))
+
+            assertEquals(2, requests)
+            client.close()
+        }
+
+    @Test
+    fun batchReportsOnlySettledSuccessfulLikes() =
+        runBlocking {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        respond("{}", if (requests == 2) HttpStatusCode.InternalServerError else HttpStatusCode.OK, JSON_HEADERS)
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            Settings.shared.innerTubeCookie = "SAPISID=test"
+            val innerTube = InnerTube(client).apply { cookie = Settings.shared.innerTubeCookie }
+            val settled = mutableListOf<String>()
+
+            val result = YouTubeRepository(innerTube).likeVideos(listOf("one", "two", "three")) { settled += it }
+
+            assertEquals(listOf("one", "three"), settled)
+            assertEquals(listOf("one", "three"), result.succeededIds)
+            client.close()
+        }
+
+    @Test
+    fun loggedOutBatchDoesNotIssueRequests() =
+        runBlocking {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        respond("{}", HttpStatusCode.OK, JSON_HEADERS)
+                    },
+                )
+
+            val result = YouTubeRepository(InnerTube(client)).likeVideos(listOf("one", "two"))
+
+            assertFalse(result.authenticated)
+            assertEquals(0, requests)
+            client.close()
+        }
+
+    @Test
     fun rejectedVoteClearsInMemorySessionOnly() =
         runBlocking {
             var requests = 0
@@ -78,6 +143,40 @@ class YouTubeVoteAuthenticationTest {
             assertEquals(1, requests)
             assertFalse(innerTube.hasSapCookieAuth())
             assertEquals("SAPISID=test", Settings.shared.innerTubeCookie)
+            client.close()
+        }
+
+    @Test
+    fun batchKeepsSettledProgressWhenTheSessionChanges() =
+        runBlocking {
+            var requests = 0
+            val secondStarted = CompletableDeferred<Unit>()
+            val respondToSecond = CompletableDeferred<Unit>()
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        if (requests == 2) {
+                            secondStarted.complete(Unit)
+                            respondToSecond.await()
+                        }
+                        respond("{}", HttpStatusCode.OK, JSON_HEADERS)
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            Settings.shared.innerTubeCookie = "SAPISID=old"
+            val innerTube = InnerTube(client).apply { cookie = Settings.shared.innerTubeCookie }
+            val settled = mutableListOf<String>()
+            val vote = async { YouTubeRepository(innerTube).likeVideos(listOf("one", "two")) { settled += it } }
+
+            secondStarted.await()
+            innerTube.cookie = "SAPISID=new"
+            respondToSecond.complete(Unit)
+            assertFailsWith<CancellationException> { vote.await() }
+
+            assertEquals(listOf("one"), settled)
+            assertEquals("SAPISID=new", innerTube.cookie)
             client.close()
         }
 

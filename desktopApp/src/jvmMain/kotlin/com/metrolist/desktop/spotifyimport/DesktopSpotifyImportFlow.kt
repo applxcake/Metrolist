@@ -16,6 +16,7 @@ import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.import_provider_spotify
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.spotify_import_alert_title
 import com.metrolist.shared.generated.resources.spotify_import_all_already_in_destination
@@ -42,10 +43,8 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import io.ktor.client.engine.cio.CIO
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import meow.nyx.spotlib.LogLevel
 import meow.nyx.spotlib.PlaylistMeta
 import meow.nyx.spotlib.SpotifyClient
@@ -70,6 +69,7 @@ internal fun DesktopSpotifyImportFlow(
     val loadingPlaylists = stringResource(Res.string.spotify_import_loading_playlists)
     val noPlaylists = stringResource(Res.string.spotify_import_error_no_playlists)
     val signInFailed = stringResource(Res.string.spotify_import_error_sign_in_failed)
+    val providerName = stringResource(Res.string.import_provider_spotify)
     val loadPlaylistsFailed = stringResource(Res.string.spotify_import_error_load_playlists)
     val noMatchedSongs = stringResource(Res.string.spotify_import_error_no_matched_songs)
     val importFailed = stringResource(Res.string.spotify_import_error_import_failed)
@@ -121,19 +121,22 @@ internal fun DesktopSpotifyImportFlow(
     fun authenticate(cookie: String) {
         operationJob =
             scope.launch {
-                PlaylistImportStatusManager.startImport(
-                    playlistTitle = loadingLibrary,
-                    source = "Spotify",
-                    job = currentCoroutineContext()[Job],
-                )
+                val statusId =
+                    PlaylistImportStatusManager.startImport(
+                        playlistTitle = loadingLibrary,
+                        source = providerName,
+                        job = currentCoroutineContext()[Job],
+                    )
                 try {
                     spotifyManager.authenticate(cookie)
                     PlaylistImportStatusManager.updateProgress(
-                        ImportProgressState.LoadingTracks("Spotify", 0, 0),
+                        statusId,
+                        ImportProgressState.LoadingTracks(providerName, 0, 0),
                     )
                     spotifyPlaylists = spotifyManager.loadPlaylists()
                     check(spotifyPlaylists.isNotEmpty()) { noPlaylists }
                     PlaylistImportStatusManager.complete(
+                        statusId,
                         ImportProgressState.Completed(
                             playlistTitle = "",
                             totalSourceTracks = 0,
@@ -146,11 +149,12 @@ internal fun DesktopSpotifyImportFlow(
                     selectedUris = emptySet()
                     stage = SpotifyImportStage.PICKER
                 } catch (_: CancellationException) {
-                    PlaylistImportStatusManager.cancel()
+                    PlaylistImportStatusManager.cancel(statusId)
                     stage = SpotifyImportStage.LOGIN
                 } catch (error: Exception) {
                     logger.warning("Spotify authentication failed: ${error.message}")
                     PlaylistImportStatusManager.fail(
+                        statusId,
                         ImportProgressState.Failed(error.message ?: signInFailed),
                     )
                     stage = SpotifyImportStage.LOGIN
@@ -166,18 +170,20 @@ internal fun DesktopSpotifyImportFlow(
         if (selected.isEmpty()) return
         operationJob =
             scope.launch {
-                PlaylistImportStatusManager.startImport(
-                    playlistTitle = loadingPlaylists,
-                    source = "Spotify",
-                    job = currentCoroutineContext()[Job],
-                )
+                val statusId =
+                    PlaylistImportStatusManager.startImport(
+                        playlistTitle = loadingPlaylists,
+                        source = providerName,
+                        job = currentCoroutineContext()[Job],
+                    )
                 try {
                     val result =
                         spotifyManager.loadPlaylistsForImport(
                             selected,
                             onProgress = { current, total ->
                                 PlaylistImportStatusManager.updateProgress(
-                                    ImportProgressState.LoadingTracks("Spotify", current, total),
+                                    statusId,
+                                    ImportProgressState.LoadingTracks(providerName, current, total),
                                 )
                             },
                             onError = { playlist, error ->
@@ -198,6 +204,7 @@ internal fun DesktopSpotifyImportFlow(
                         errorMessage = "$summary\n\n$details"
                     }
                     PlaylistImportStatusManager.complete(
+                        statusId,
                         ImportProgressState.Completed(
                             playlistTitle = "",
                             totalSourceTracks = 0,
@@ -209,11 +216,12 @@ internal fun DesktopSpotifyImportFlow(
                     )
                     stage = SpotifyImportStage.PREVIEW
                 } catch (_: CancellationException) {
-                    PlaylistImportStatusManager.cancel()
+                    PlaylistImportStatusManager.cancel(statusId)
                     stage = SpotifyImportStage.PICKER
                 } catch (error: Exception) {
                     logger.warning("Failed to load selected playlists: ${error.message}")
                     PlaylistImportStatusManager.fail(
+                        statusId,
                         ImportProgressState.Failed(error.message ?: loadPlaylistsFailed),
                     )
                     stage = if (spotifyManager.isAuthenticated) SpotifyImportStage.PICKER else SpotifyImportStage.LOGIN
@@ -234,16 +242,19 @@ internal fun DesktopSpotifyImportFlow(
             var failedPlaylists = 0
             try {
                 sourcePlaylists.forEachIndexed { index, playlist ->
-                    try {
+                    val statusId =
                         PlaylistImportStatusManager.startImport(
                             playlistTitle = playlist.name,
-                            source = "Spotify (${index + 1}/${sourcePlaylists.size})",
+                            source = "$providerName (${index + 1}/${sourcePlaylists.size})",
                             job = currentCoroutineContext()[Job],
                         )
+
+                    try {
                         val tracks = playlist.tracks.map { PlaylistImportManager.CsvTrack(it.title, it.artist, null) }
                         val songs =
                             playlistManager.resolveCsvTracks(tracks) { resolved, total ->
                                 PlaylistImportStatusManager.updateProgress(
+                                    statusId,
                                     ImportProgressState.ResolvingTracks(
                                         resolved = resolved,
                                         total = total,
@@ -255,27 +266,25 @@ internal fun DesktopSpotifyImportFlow(
                         check(songs.isNotEmpty()) { noMatchedSongs }
 
                         PlaylistImportStatusManager.updateProgress(
+                            statusId,
                             ImportProgressState.SavingToLibrary(0, songs.size),
                         )
-                        val parentJob = currentCoroutineContext()[Job]
                         val result =
-                            withContext(NonCancellable) {
-                                playlistManager
-                                    .import(
-                                        playlist.name,
-                                        songs,
-                                        PlaylistImportManager.Destination.NewSynced,
-                                    ) { imported, total ->
-                                        if (parentJob?.isActive != false) {
-                                            PlaylistImportStatusManager.updateProgress(
-                                                ImportProgressState.SavingToLibrary(imported, total),
-                                            )
-                                        }
-                                    }.getOrThrow()
-                            }
+                            playlistManager
+                                .import(
+                                    playlist.name,
+                                    songs,
+                                    PlaylistImportManager.Destination.NewSynced,
+                                ) { imported, total ->
+                                    PlaylistImportStatusManager.updateProgress(
+                                        statusId,
+                                        ImportProgressState.SavingToLibrary(imported, total),
+                                    )
+                                }.getOrThrow()
                         importedPlaylists++
                         importedSongs += result.importedSongCount
                         PlaylistImportStatusManager.complete(
+                            statusId,
                             ImportProgressState.Completed(
                                 playlistTitle = playlist.name,
                                 totalSourceTracks = playlist.tracks.size,
@@ -286,7 +295,7 @@ internal fun DesktopSpotifyImportFlow(
                             ),
                         )
                     } catch (error: CancellationException) {
-                        PlaylistImportStatusManager.cancel()
+                        PlaylistImportStatusManager.cancel(statusId)
                         throw error
                     } catch (error: Exception) {
                         logger.warning(
@@ -296,6 +305,7 @@ internal fun DesktopSpotifyImportFlow(
                             importedSongs += it.importedSongCount
                         }
                         PlaylistImportStatusManager.fail(
+                            statusId,
                             ImportProgressState.Failed(error.message ?: importFailed),
                         )
                         failedPlaylists++
@@ -335,16 +345,18 @@ internal fun DesktopSpotifyImportFlow(
         onDismissRequest()
         AppState.scope.launch {
             if (!SpotifyImportOperationGate.tryStart()) return@launch
-            PlaylistImportStatusManager.startImport(
-                playlistTitle = name,
-                source = "Spotify",
-                job = currentCoroutineContext()[Job],
-            )
+            val statusId =
+                PlaylistImportStatusManager.startImport(
+                    playlistTitle = name,
+                    source = providerName,
+                    job = currentCoroutineContext()[Job],
+                )
             try {
                 val tracks = source.tracks.map { PlaylistImportManager.CsvTrack(it.title, it.artist, null) }
                 val songs =
                     playlistManager.resolveCsvTracks(tracks) { resolved, total ->
                         PlaylistImportStatusManager.updateProgress(
+                            statusId,
                             ImportProgressState.ResolvingTracks(
                                 resolved = resolved,
                                 total = total,
@@ -358,22 +370,20 @@ internal fun DesktopSpotifyImportFlow(
                     selectedDestination?.let(PlaylistImportManager.Destination::EXISTING)
                         ?: PlaylistImportManager.Destination.NewSynced
                 PlaylistImportStatusManager.updateProgress(
+                    statusId,
                     ImportProgressState.SavingToLibrary(0, songs.size),
                 )
-                val parentJob = currentCoroutineContext()[Job]
                 val result =
-                    withContext(NonCancellable) {
-                        playlistManager
-                            .import(name, songs, destination) { imported, total ->
-                                if (parentJob?.isActive != false) {
-                                    PlaylistImportStatusManager.updateProgress(
-                                        ImportProgressState.SavingToLibrary(imported, total),
-                                    )
-                                }
-                            }.getOrThrow()
-                    }
+                    playlistManager
+                        .import(name, songs, destination) { imported, total ->
+                            PlaylistImportStatusManager.updateProgress(
+                                statusId,
+                                ImportProgressState.SavingToLibrary(imported, total),
+                            )
+                        }.getOrThrow()
                 LibraryContentState.fetchLibraryData(force = true)
                 PlaylistImportStatusManager.complete(
+                    statusId,
                     ImportProgressState.Completed(
                         playlistTitle = name,
                         totalSourceTracks = source.tracks.size,
@@ -394,10 +404,11 @@ internal fun DesktopSpotifyImportFlow(
                     },
                 )
             } catch (_: CancellationException) {
-                PlaylistImportStatusManager.cancel()
+                PlaylistImportStatusManager.cancel(statusId)
             } catch (error: Exception) {
                 logger.warning("Failed to import playlist '$name': ${error.message}")
                 PlaylistImportStatusManager.fail(
+                    statusId,
                     ImportProgressState.Failed(error.message ?: importFailed),
                 )
                 (error as? PlaylistImportManager.IncompleteImportException)?.let {

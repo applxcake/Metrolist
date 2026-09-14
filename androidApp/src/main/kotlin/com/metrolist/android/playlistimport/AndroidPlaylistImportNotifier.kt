@@ -1,5 +1,6 @@
 package com.metrolist.android.playlistimport
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -13,7 +14,7 @@ import com.metrolist.shared.playlistimport.PlaylistImportManager
 
 object AndroidPlaylistImportNotifier {
     const val CHANNEL_ID = "playlist_import"
-    private const val PROGRESS_NOTIFICATION_ID = 4101
+    const val PROGRESS_NOTIFICATION_ID = 4101
     private const val RESULT_NOTIFICATION_ID = 4102
 
     private var lastProgressNotificationTime = 0L
@@ -26,7 +27,7 @@ object AndroidPlaylistImportNotifier {
                 NotificationChannel(
                     CHANNEL_ID,
                     context.getString(R.string.import_notification_channel_name),
-                    NotificationManager.IMPORTANCE_DEFAULT,
+                    NotificationManager.IMPORTANCE_LOW,
                 ).apply {
                     description = context.getString(R.string.import_notification_channel_desc)
                 }
@@ -36,27 +37,49 @@ object AndroidPlaylistImportNotifier {
 
     fun showProgress(
         context: Context,
+        requestId: String,
         playlistTitle: String,
         statusText: String,
         current: Int,
         total: Int?,
     ) {
         val now = System.currentTimeMillis()
-        if (now - lastProgressNotificationTime < NOTIFICATION_THROTTLE_MS && current < (total ?: 0)) {
-            return
-        }
+        if (now - lastProgressNotificationTime < NOTIFICATION_THROTTLE_MS && current < (total ?: 0)) return
         lastProgressNotificationTime = now
-        ensureChannel(context)
+        context.getSystemService(NotificationManager::class.java)?.notify(
+            PROGRESS_NOTIFICATION_ID,
+            progressNotification(context, requestId, playlistTitle, statusText, current, total),
+        )
+    }
 
-        val intent = Intent(context, MainActivity::class.java)
+    fun progressNotification(
+        context: Context,
+        requestId: String,
+        playlistTitle: String,
+        statusText: String,
+        current: Int,
+        total: Int?,
+    ): Notification {
+        ensureChannel(context)
         val pendingIntent =
             PendingIntent.getActivity(
                 context,
                 PROGRESS_NOTIFICATION_ID,
-                intent,
+                Intent(context, MainActivity::class.java),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-
+        val cancelIntent =
+            Intent(context, AndroidPlaylistImportService::class.java).apply {
+                action = AndroidPlaylistImportTransfer.ACTION_CANCEL
+                putExtra(AndroidPlaylistImportTransfer.EXTRA_REQUEST_ID, requestId)
+            }
+        val cancelPendingIntent =
+            PendingIntent.getService(
+                context,
+                requestId.hashCode(),
+                cancelIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
         val builder =
             NotificationCompat
                 .Builder(context, CHANNEL_ID)
@@ -68,14 +91,9 @@ object AndroidPlaylistImportNotifier {
                 .setOnlyAlertOnce(true)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-
-        if (total != null && total > 0) {
-            builder.setProgress(total, current, false)
-        } else {
-            builder.setProgress(0, 0, true)
-        }
-
-        context.getSystemService(NotificationManager::class.java)?.notify(PROGRESS_NOTIFICATION_ID, builder.build())
+                .addAction(0, context.getString(R.string.import_cancel), cancelPendingIntent)
+        if (total != null && total > 0) builder.setProgress(total, current, false) else builder.setProgress(0, 0, true)
+        return builder.build()
     }
 
     fun showSuccess(

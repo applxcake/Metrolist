@@ -161,6 +161,11 @@ data class SongVoteInformation(
     val viewCount: Long? = null,
 )
 
+internal data class SongVoteBatchResult(
+    val authenticated: Boolean,
+    val succeededIds: List<String>,
+)
+
 data class UploadSongResult(
     val success: Boolean,
     val errorMessage: String? = null,
@@ -4044,30 +4049,68 @@ class YouTubeRepository(
             null
         }
 
-    suspend fun likeVideo(videoId: String) = runSongVote { session -> innerTube.likeVideo(YouTubeClient.WEB_REMIX, videoId, session) }
+    suspend fun likeVideo(videoId: String) {
+        runSongVote { session -> innerTube.likeVideo(YouTubeClient.WEB_REMIX, videoId, session) }
+    }
 
-    suspend fun dislikeVideo(videoId: String) = runSongVote { session -> innerTube.dislikeVideo(YouTubeClient.WEB_REMIX, videoId, session) }
-
-    suspend fun unlikeVideo(videoId: String) = runSongVote { session -> innerTube.unlikeVideo(YouTubeClient.WEB_REMIX, videoId, session) }
-
-    private suspend fun runSongVote(request: suspend (InnerTube.SessionSnapshot) -> HttpResponse) {
+    internal suspend fun likeVideos(
+        videoIds: List<String>,
+        onLiked: suspend (String) -> Unit = {},
+    ): SongVoteBatchResult {
         val requestSession = innerTube.sessionSnapshot()
-        if (!innerTube.hasSapCookieAuth(requestSession)) return
+        if (!innerTube.hasSapCookieAuth(requestSession)) return SongVoteBatchResult(authenticated = false, succeededIds = emptyList())
+        val succeeded = mutableListOf<String>()
+        videoIds.forEach { videoId ->
+            val success =
+                try {
+                    runSongVote(requestSession) { session -> innerTube.likeVideo(YouTubeClient.WEB_REMIX, videoId, session) }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    false
+                }
+            if (success) {
+                onLiked(videoId)
+                succeeded += videoId
+            }
+        }
+        return SongVoteBatchResult(authenticated = true, succeededIds = succeeded)
+    }
+
+    suspend fun dislikeVideo(videoId: String) {
+        runSongVote { session -> innerTube.dislikeVideo(YouTubeClient.WEB_REMIX, videoId, session) }
+    }
+
+    suspend fun unlikeVideo(videoId: String) {
+        runSongVote { session -> innerTube.unlikeVideo(YouTubeClient.WEB_REMIX, videoId, session) }
+    }
+
+    private suspend fun runSongVote(request: suspend (InnerTube.SessionSnapshot) -> HttpResponse): Boolean =
+        runSongVote(innerTube.sessionSnapshot(), request)
+
+    private suspend fun runSongVote(
+        requestSession: InnerTube.SessionSnapshot,
+        request: suspend (InnerTube.SessionSnapshot) -> HttpResponse,
+    ): Boolean {
+        if (!innerTube.hasSapCookieAuth(requestSession)) return false
+        if (innerTube.sessionSnapshot() != requestSession) throw CancellationException("YouTube session changed")
         val response =
             try {
                 request(requestSession)
             } catch (error: ResponseException) {
                 if (isExpiredYouTubeSessionResponse(error.response.status.value, hasAuthenticatedSession = true)) {
                     invalidateExpiredSession(requestSession)
-                    return
+                    return false
                 }
                 throw error
             }
+        if (innerTube.sessionSnapshot() != requestSession) throw CancellationException("YouTube session changed")
         if (isExpiredYouTubeSessionResponse(response.status.value, hasAuthenticatedSession = true)) {
             invalidateExpiredSession(requestSession)
-            return
+            return false
         }
         check(response.status.isSuccess()) { "Song vote failed with HTTP ${response.status.value}" }
+        return true
     }
 
     fun isYouTubeHistoryAvailable(): Boolean = innerTube.hasSapCookieAuth()

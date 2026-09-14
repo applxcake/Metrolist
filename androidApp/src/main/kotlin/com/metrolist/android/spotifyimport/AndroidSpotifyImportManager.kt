@@ -10,7 +10,9 @@ import meow.nyx.spotlib.SpotifyLogger
 import timber.log.Timber
 import java.util.concurrent.TimeUnit
 
-internal fun createAndroidSpotifyImportManager(): SpotifyImportManager =
+internal val androidSpotifyImportManager: SpotifyImportManager by lazy(::createAndroidSpotifyImportManager)
+
+private fun createAndroidSpotifyImportManager(): SpotifyImportManager =
     SpotifyImportManager {
         SpotifyClient.create(
             SpotifyConfig(

@@ -182,4 +182,7 @@
     <string name="device_connect_confirm_pairing">ペア設定を確認</string>
     <string name="device_connect_pairing_code">コード: %1$s</string>
     <string name="device_connect_confirm">コードが一致しています</string>
+    <string name="import_error_unsupported_playlist_entries">このプレイリストには、Android からアクセスできないローカルファイルまたは直接リンクが含まれています。YouTube リンクを含むプレイリストを読み込むか、デスクトップ版でローカルファイルを選択してください。</string>
+    <string name="import_error_local_files_require_local_playlist">ローカル音声ファイルはローカルプレイリストにのみ読み込めます。</string>
+    <string name="import_error_file_read_failed">プレイリストファイルを読み取れませんでした。もう一度選択し、ファイルへのアクセスを許可してください。</string>
 </resources>

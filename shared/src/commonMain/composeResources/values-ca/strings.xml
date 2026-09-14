@@ -408,4 +408,7 @@
     <string name="device_connect_confirm_pairing">Confirma l’aparellament</string>
     <string name="device_connect_pairing_code">Codi: %1$s</string>
     <string name="device_connect_confirm">Els codis coincideixen</string>
+    <string name="import_error_unsupported_playlist_entries">Aquesta llista de reproducció conté fitxers locals o enllaços directes als quals Android no pot accedir. Importeu una llista amb enllaços de YouTube o trieu els fitxers locals a l’ordinador.</string>
+    <string name="import_error_local_files_require_local_playlist">Els fitxers d’àudio locals només es poden importar a una llista de reproducció local.</string>
+    <string name="import_error_file_read_failed">No s’ha pogut llegir el fitxer de la llista de reproducció. Torneu-lo a triar i concediu accés al fitxer.</string>
 </resources>

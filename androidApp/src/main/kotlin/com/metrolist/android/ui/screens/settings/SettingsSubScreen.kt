@@ -79,6 +79,7 @@ fun SettingsSubScreen(
     modifier: Modifier = Modifier,
     floatingActionButton: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
+    persistentHeader: @Composable () -> Unit = {},
     contentScrollable: Boolean = true,
     content: @Composable () -> Unit,
 ) {
@@ -116,22 +117,25 @@ fun SettingsSubScreen(
             }
         },
     ) { paddingValues ->
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .then(
-                        if (contentScrollable) {
-                            Modifier.verticalScroll(rememberScrollState())
-                        } else {
-                            Modifier
-                        },
-                    ).focusGroup()
-                    .padding(PaddingValues(top = 16.dp, bottom = 16.dp + miniPlayerInset)),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            content()
+        Column(Modifier.fillMaxSize().padding(paddingValues)) {
+            persistentHeader()
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .then(
+                            if (contentScrollable) {
+                                Modifier.verticalScroll(rememberScrollState())
+                            } else {
+                                Modifier
+                            },
+                        ).focusGroup()
+                        .padding(PaddingValues(top = 16.dp, bottom = 16.dp + miniPlayerInset)),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                content()
+            }
         }
     }
 }

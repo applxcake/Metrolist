@@ -278,4 +278,7 @@
     <string name="device_connect_confirm_pairing">Kinnita sidumine</string>
     <string name="device_connect_pairing_code">Kood: %1$s</string>
     <string name="device_connect_confirm">Koodid kattuvad</string>
+    <string name="import_error_unsupported_playlist_entries">See esitusloend sisaldab kohalikke faile või otselinke, millele Android ei pääse juurde. Impordi YouTube’i linkidega esitusloend või vali kohalikud failid arvutis.</string>
+    <string name="import_error_local_files_require_local_playlist">Kohalikke helifaile saab importida ainult kohalikku esitusloendisse.</string>
+    <string name="import_error_file_read_failed">Esitusloendi faili ei õnnestunud lugeda. Vali see uuesti ja anna failile juurdepääs.</string>
 </resources>

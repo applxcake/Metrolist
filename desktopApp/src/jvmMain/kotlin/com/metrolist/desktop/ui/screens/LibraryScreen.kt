@@ -23,6 +23,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +52,7 @@ import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PodcastState
+import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.ui.components.AlbumContextMenu
 import com.metrolist.desktop.ui.components.ArtistContextMenu
@@ -74,6 +77,7 @@ import com.metrolist.shared.generated.resources.auto_playlist_uploaded_subtitle
 import com.metrolist.shared.generated.resources.auto_playlist_uploaded_title
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.create_playlist
 import com.metrolist.shared.generated.resources.create_playlist_dialog_title
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.delete_playlist_confirm
@@ -81,6 +85,7 @@ import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.grid_view
 import com.metrolist.shared.generated.resources.hidden_items_count
 import com.metrolist.shared.generated.resources.hidden_library_items
+import com.metrolist.shared.generated.resources.import_playlist
 import com.metrolist.shared.generated.resources.library_empty
 import com.metrolist.shared.generated.resources.library_filter_albums
 import com.metrolist.shared.generated.resources.library_filter_owned
@@ -174,6 +179,7 @@ fun LibraryScreen(
     var isSearchOpen by remember { mutableStateOf(false) }
     var hiddenItemVersion by remember { mutableStateOf(0) }
     var showCreateDialog by remember { mutableStateOf(false) }
+    var showNewPlaylistMenu by remember { mutableStateOf(false) }
     var createName by remember { mutableStateOf("") }
     var playlistToRename by remember { mutableStateOf<PlaylistItem?>(null) }
     var renameName by remember { mutableStateOf("") }
@@ -357,18 +363,34 @@ fun LibraryScreen(
             )
         }
         if (GlobalYouTubeRepository.instance.canManagePlaylists()) {
-            ExtendedFloatingActionButton(
-                expanded =
-                    libraryGridState.firstVisibleItemIndex == 0 &&
-                        libraryGridState.firstVisibleItemScrollOffset == 0,
-                onClick = { showCreateDialog = true },
-                icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
-                text = { Text(stringResource(Res.string.new_playlist)) },
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 16.dp, bottom = 16.dp),
-            )
+            Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)) {
+                ExtendedFloatingActionButton(
+                    expanded = libraryGridState.firstVisibleItemIndex == 0 && libraryGridState.firstVisibleItemScrollOffset == 0,
+                    onClick = { showNewPlaylistMenu = true },
+                    icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
+                    text = { Text(stringResource(Res.string.new_playlist)) },
+                )
+                DropdownMenu(
+                    expanded = showNewPlaylistMenu,
+                    onDismissRequest = { showNewPlaylistMenu = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.create_playlist)) },
+                        onClick = {
+                            showNewPlaylistMenu = false
+                            showCreateDialog = true
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.import_playlist)) },
+                        onClick = {
+                            showNewPlaylistMenu = false
+                            UiState.openPlaylistImportRequested = true
+                            UiState.showSettings = true
+                        },
+                    )
+                }
+            }
         }
         if (hiddenItems.isNotEmpty()) {
             TextButton(

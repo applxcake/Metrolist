@@ -94,7 +94,7 @@ val MIGRATION_36_37 =
     }
 
 actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase> {
-    val dbFile = File(XdgUtils.getXdgDataHome(), "metrolist/metrolist.db")
+    val dbFile = context as? File ?: File(XdgUtils.getXdgDataHome(), "metrolist/metrolist.db")
     dbFile.parentFile.mkdirs() // Ensure the directory exists
     return getDesktopDatabaseBuilder(dbFile)
 }

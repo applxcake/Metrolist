@@ -288,4 +288,7 @@
     <string name="device_connect_confirm_pairing">Potvrdiť párovanie</string>
     <string name="device_connect_pairing_code">Kód: %1$s</string>
     <string name="device_connect_confirm">Kódy sa zhodujú</string>
+    <string name="import_error_unsupported_playlist_entries">Tento playlist obsahuje miestne súbory alebo priame odkazy, ku ktorým Android nemá prístup. Importujte playlist s odkazmi na YouTube alebo vyberte miestne súbory v počítači.</string>
+    <string name="import_error_local_files_require_local_playlist">Miestne zvukové súbory možno importovať iba do miestneho playlistu.</string>
+    <string name="import_error_file_read_failed">Súbor playlistu sa nepodarilo prečítať. Vyberte ho znova a povoľte prístup k súboru.</string>
 </resources>

@@ -200,4 +200,7 @@
     <string name="device_connect_confirm_pairing">Підтвердити сполучення</string>
     <string name="device_connect_pairing_code">Код: %1$s</string>
     <string name="device_connect_confirm">Коди збігаються</string>
+    <string name="import_error_unsupported_playlist_entries">Цей плейліст містить локальні файли або прямі посилання, до яких Android не має доступу. Імпортуйте плейліст із посиланнями YouTube або виберіть локальні файли на комп’ютері.</string>
+    <string name="import_error_local_files_require_local_playlist">Локальні аудіофайли можна імпортувати лише до локального плейліста.</string>
+    <string name="import_error_file_read_failed">Не вдалося прочитати файл плейліста. Виберіть його ще раз і надайте доступ до файлу.</string>
 </resources>

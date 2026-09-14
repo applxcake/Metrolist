@@ -188,4 +188,7 @@
     <string name="device_connect_confirm_pairing">இணைத்தலை உறுதிப்படுத்தவும்</string>
     <string name="device_connect_pairing_code">குறியீடு: %1$s</string>
     <string name="device_connect_confirm">குறியீடுகள் பொருந்துகின்றன</string>
+    <string name="import_error_unsupported_playlist_entries">இந்த பிளேலிஸ்ட்டில் Android அணுக முடியாத உள்ளூர் கோப்புகள் அல்லது நேரடி இணைப்புகள் உள்ளன. YouTube இணைப்புகள் கொண்ட பிளேலிஸ்ட்டை இறக்குமதி செய்யவும் அல்லது கணினியில் உள்ளூர் கோப்புகளைத் தேர்ந்தெடுக்கவும்.</string>
+    <string name="import_error_local_files_require_local_playlist">உள்ளூர் ஆடியோ கோப்புகளை உள்ளூர் பிளேலிஸ்ட்டில் மட்டுமே இறக்குமதி செய்ய முடியும்.</string>
+    <string name="import_error_file_read_failed">பிளேலிஸ்ட் கோப்பைப் படிக்க முடியவில்லை. அதை மீண்டும் தேர்ந்தெடுத்து கோப்பு அணுகலை வழங்கவும்.</string>
 </resources>

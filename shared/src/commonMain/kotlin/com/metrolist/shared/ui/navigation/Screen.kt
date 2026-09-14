@@ -129,6 +129,7 @@ sealed class Screen : NavKey {
     @Serializable
     data object BackupRestore : Screen()
 
+    /** Stable destination for the New Playlist menu; hosts the shared import screen. */
     @Serializable
     data object PlaylistImport : Screen()
 

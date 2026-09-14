@@ -1429,4 +1429,7 @@
     <string name="device_connect_confirm_pairing">Подтвердить сопряжение</string>
     <string name="device_connect_pairing_code">Код: %1$s</string>
     <string name="device_connect_confirm">Коды совпадают</string>
+    <string name="import_error_unsupported_playlist_entries">Этот плейлист содержит локальные файлы или прямые ссылки, к которым Android не может получить доступ. Импортируйте плейлист со ссылками YouTube или выберите локальные файлы на компьютере.</string>
+    <string name="import_error_local_files_require_local_playlist">Локальные аудиофайлы можно импортировать только в локальный плейлист.</string>
+    <string name="import_error_file_read_failed">Не удалось прочитать файл плейлиста. Выберите его снова и предоставьте доступ к файлу.</string>
 </resources>

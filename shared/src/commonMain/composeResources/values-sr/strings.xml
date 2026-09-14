@@ -202,4 +202,7 @@
     <string name="device_connect_confirm_pairing">Потврдите упаривање</string>
     <string name="device_connect_pairing_code">Код: %1$s</string>
     <string name="device_connect_confirm">Кодови се подударају</string>
+    <string name="import_error_unsupported_playlist_entries">Ова плејлиста садржи локалне датотеке или директне везе којима Android не може да приступи. Увезите плејлисту са YouTube везама или изаберите локалне датотеке на рачунару.</string>
+    <string name="import_error_local_files_require_local_playlist">Локалне аудио-датотеке могу да се увезу само у локалну плејлисту.</string>
+    <string name="import_error_file_read_failed">Датотека плејлисте није могла да се прочита. Изаберите је поново и одобрите приступ датотеци.</string>
 </resources>

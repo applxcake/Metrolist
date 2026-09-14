@@ -12,6 +12,7 @@ import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.favorites
 import com.metrolist.shared.generated.resources.imported_playlist
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
@@ -26,9 +27,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.getString
+import java.net.URI
 import kotlin.time.Clock
 
 class PlaylistImportManager(
@@ -96,36 +99,69 @@ class PlaylistImportManager(
         var importedSongCount = 0
         var resumablePlaylist: PlaylistEntity? = null
         return try {
-            require(name.isNotBlank()) { "Playlist name cannot be empty" }
-            require(songs.isNotEmpty()) { "No songs were resolved" }
-            require(destination !is Destination.EXISTING || destination.playlist.isEditable) { "This playlist cannot be edited" }
+            if (name.isBlank()) throw ImportException(ImportErrorKey.EmptyInput)
+            if (songs.isEmpty()) throw ImportException(ImportErrorKey.NoTracksToImport)
+            if (destination is Destination.EXISTING && !destination.playlist.isEditable) {
+                throw ImportException(ImportErrorKey.Generic)
+            }
             val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
             val uniqueSongs = songs.distinctBy { it.id }
+            val remoteDestination =
+                destination == Destination.NewSynced ||
+                    (destination is Destination.EXISTING && !destination.playlist.isLocal)
+            if (remoteDestination && uniqueSongs.any(SongItem::isLocal)) {
+                throw ImportException(ImportErrorKey.LocalFilesRequireLocalPlaylist)
+            }
 
             if (destination == Destination.Favorites) {
-                val batchSize = 250
-                uniqueSongs.chunked(batchSize).forEach { chunk ->
-                    database.useWriterConnection { connection ->
-                        connection.immediateTransaction {
-                            chunk.forEach { song ->
-                                if (persistSongToFavorites(song, now)) importedSongCount++
-                                onProgress(importedSongCount, uniqueSongs.size, song)
-                            }
-                        }
+                val playlist =
+                    PlaylistEntity(
+                        id = "favorites",
+                        name = name.ifBlank { getString(Res.string.favorites) },
+                        isLocal = true,
+                    )
+                resumablePlaylist = playlist
+                val songsToLike =
+                    uniqueSongs.filter {
+                        database
+                            .dao()
+                            .getSongById(it.id)
+                            ?.song
+                            ?.liked != true
                     }
+
+                val persistedLikes = mutableListOf<SongItem>()
+                try {
+                    suspend fun persistLikedSong(song: SongItem) {
+                        val persisted =
+                            database.useWriterConnection { connection ->
+                                connection.immediateTransaction { persistSongToFavorites(song, now) }
+                            }
+                        if (persisted) {
+                            importedSongCount++
+                            persistedLikes += song
+                        }
+                        onProgress(importedSongCount, uniqueSongs.size, song)
+                    }
+
+                    val remoteSongs = songsToLike.filterNot(SongItem::isLocal)
+                    val remoteById = remoteSongs.associateBy(SongItem::id)
+                    val voteResult =
+                        repository.likeVideos(remoteSongs.map(SongItem::id)) { id ->
+                            remoteById[id]?.let { persistLikedSong(it) }
+                        }
+                    if (!voteResult.authenticated) remoteSongs.forEach { persistLikedSong(it) }
+                    songsToLike.filter(SongItem::isLocal).forEach { persistLikedSong(it) }
+                    val failedSongCount = if (voteResult.authenticated) remoteSongs.size - voteResult.succeededIds.size else 0
+                    if (failedSongCount > 0) {
+                        return Result.failure(
+                            IncompleteImportException(playlist, importedSongCount, failedSongCount, null),
+                        )
+                    }
+                    return Result.success(ImportResult(playlist, importedSongCount))
+                } finally {
+                    SongLikeState.appendLikes(persistedLikes)
                 }
-                SongLikeState.addLikes(uniqueSongs)
-                return Result.success(
-                    ImportResult(
-                        playlist =
-                            PlaylistEntity(
-                                id = "favorites",
-                                name = name.ifBlank { getString(Res.string.favorites) },
-                                isLocal = true,
-                            ),
-                        importedSongCount = importedSongCount,
-                    ),
-                )
             }
 
             val firstThumbnail = uniqueSongs.firstOrNull { !it.thumbnail.isNullOrBlank() }?.thumbnail
@@ -247,14 +283,29 @@ class PlaylistImportManager(
     }
 
     private suspend fun resolveTrack(track: CsvTrack): SongItem? {
+        if (track.isResolvedLocalReference) {
+            val uri = track.directReference ?: return null
+            return SongItem(
+                id = uri,
+                title = track.title,
+                thumbnail = null,
+                artists =
+                    track.artist
+                        .takeIf(String::isNotBlank)
+                        ?.let { listOf(ArtistTiny(null, it)) }
+                        .orEmpty(),
+                album = null,
+                endpointParams = uri,
+                isLocal = true,
+            )
+        }
+        val searchQuery = resolutionSearchQuery(track) ?: return null
         repeat(RESOLVE_RETRIES) { attempt ->
             try {
                 return track.videoId?.let { repository.getSongMetadata(it) }
                     ?: repository
-                        .searchFiltered(
-                            listOf(track.title, track.artist).filter { it.isNotBlank() }.joinToString(" "),
-                            SearchFilter.SONG,
-                        ).items
+                        .searchFiltered(searchQuery, SearchFilter.SONG)
+                        .items
                         .filterIsInstance<SongItem>()
                         .firstOrNull()
             } catch (error: CancellationException) {
@@ -316,11 +367,11 @@ class PlaylistImportManager(
 
     private suspend fun persistSongToFavorites(
         song: SongItem,
-        now: kotlinx.datetime.LocalDateTime,
+        now: LocalDateTime,
     ): Boolean {
         val dao = database.dao()
         val existing = dao.getSongById(song.id)?.song
-        if (existing?.inLibrary != null) return false
+        if (existing?.liked == true) return false
         val entity =
             existing?.copy(
                 title = song.title,
@@ -379,6 +430,8 @@ class PlaylistImportManager(
         val title: String,
         val artist: String,
         val videoId: String?,
+        val directReference: String? = null,
+        val isResolvedLocalReference: Boolean = false,
     )
 
     companion object {
@@ -408,7 +461,30 @@ class PlaylistImportManager(
             return (fromQuery ?: trimmed.takeIf { it.matches(Regex("[A-Za-z0-9_-]{10,}")) })?.removePrefix("VL")
         }
 
-        fun parseCsv(text: String): List<CsvTrack> {
+        fun isLocalReference(input: String): Boolean {
+            val value = input.trim()
+            if (value.startsWith("//") || value.startsWith("\\\\") || value.startsWith("/") || value.startsWith("\\")) {
+                return true
+            }
+            if (value.length >= 3 && value[0].isLetter() && value[1] == ':' && value[2] in setOf('\\', '/')) return true
+            val scheme = runCatching { URI(value).scheme }.getOrNull()
+            return scheme == null || scheme.equals("file", ignoreCase = true)
+        }
+
+        internal fun resolutionSearchQuery(track: CsvTrack): String? {
+            if (
+                track.directReference != null &&
+                (isLocalReference(track.directReference) || track.title.isBlank() || track.artist.isBlank())
+            ) {
+                return null
+            }
+            return listOf(track.title, track.artist).filter(String::isNotBlank).joinToString(" ")
+        }
+
+        fun parseCsv(
+            text: String,
+            resolveLocalReference: (String) -> String? = { null },
+        ): List<CsvTrack> {
             require(text.length <= MAX_CSV_CHARACTERS) { "CSV file is too large" }
             val rows = parseRows(text).filter { row -> row.any(String::isNotBlank) }
             if (rows.isEmpty()) return emptyList()
@@ -427,18 +503,23 @@ class PlaylistImportManager(
                     val artist = row.getOrNull(effectiveArtistIndex)?.trim().orEmpty()
                     val rawId = row.getOrNull(idIndex)?.trim().orEmpty()
                     if (title.isBlank() && rawId.isBlank()) return@mapNotNull null
-                    CsvTrack(title, artist, parseVideoId(rawId))
+                    val videoId = parseVideoId(rawId)
+                    val resolvedLocal = rawId.takeIf { videoId == null }?.let(resolveLocalReference)
+                    val directReference =
+                        when {
+                            resolvedLocal != null -> resolvedLocal
+                            videoId == null && rawId.looksLikeDirectReference() -> rawId
+                            else -> null
+                        }
+                    CsvTrack(title, artist, videoId, directReference, resolvedLocal != null)
                 }
         }
 
-        private fun parseVideoId(input: String): String? {
-            if (input.isBlank()) return null
-            return Regex("(?:[?&]v=|youtu\\.be/|music\\.youtube\\.com/watch\\?v=)([A-Za-z0-9_-]{11})")
-                .find(input)
-                ?.groupValues
-                ?.get(1)
-                ?: input.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
-        }
+        private fun parseVideoId(input: String): String? = UniversalPlaylistParser.extractVideoId(input)
+
+        private fun String.looksLikeDirectReference(): Boolean =
+            startsWith(".") || startsWith("/") || startsWith("\\") || contains('/') || contains('\\') ||
+                runCatching { URI(this).scheme != null }.getOrDefault(false)
 
         private fun parseRows(text: String): List<List<String>> {
             val rows = mutableListOf<MutableList<String>>()

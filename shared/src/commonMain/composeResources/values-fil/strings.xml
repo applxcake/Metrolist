@@ -301,4 +301,7 @@
     <string name="device_connect_confirm_pairing">Kumpirmahin ang pagpapares</string>
     <string name="device_connect_pairing_code">Code: %1$s</string>
     <string name="device_connect_confirm">Magkatugma ang mga code</string>
+    <string name="import_error_unsupported_playlist_entries">May mga lokal na file o direktang link ang playlist na ito na hindi maa-access ng Android. Mag-import ng playlist na may mga link sa YouTube, o piliin ang mga lokal na file sa desktop.</string>
+    <string name="import_error_local_files_require_local_playlist">Sa lokal na playlist lang maaaring i-import ang mga lokal na audio file.</string>
+    <string name="import_error_file_read_failed">Hindi mabasa ang file ng playlist. Piliin itong muli at payagan ang pag-access sa file.</string>
 </resources>

@@ -167,9 +167,20 @@ object SongLikeState {
     fun addLikes(songs: List<SongItem>) {
         val currentList = _likedSongsFlow.value.toMutableList()
         val existingIds = currentList.mapTo(HashSet()) { it.id }
-        val toAdd = songs.filter { it.id !in existingIds }
+        val toAdd = songs.filter { existingIds.add(it.id) }
         if (toAdd.isNotEmpty()) {
             currentList.addAll(0, toAdd)
+            updateLikedSongs(currentList)
+            saveLikedSongs()
+        }
+    }
+
+    fun appendLikes(songs: List<SongItem>) {
+        val currentList = _likedSongsFlow.value.toMutableList()
+        val existingIds = currentList.mapTo(HashSet()) { it.id }
+        val toAdd = songs.filter { existingIds.add(it.id) }
+        if (toAdd.isNotEmpty()) {
+            currentList.addAll(toAdd)
             updateLikedSongs(currentList)
             saveLikedSongs()
         }

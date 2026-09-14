@@ -97,6 +97,7 @@ import java.util.Locale
 fun SettingsOverlay(colorScheme: ColorScheme) {
     var devtoolsUnlocked by remember { mutableStateOf(Settings.shared.devtoolsUnlocked) }
     val openDevtoolsOnLaunch = remember { UiState.openDevtoolsSettingsRequested }
+    val openPlaylistImportOnLaunch = remember { UiState.openPlaylistImportRequested }
     val isInListenTogetherRoom by ListenTogetherState.listenTogetherManager.isInRoom.collectAsState()
     val inlinePages =
         buildSet {
@@ -265,6 +266,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
 
     LaunchedEffect(Unit) {
         UiState.openDevtoolsSettingsRequested = false
+        UiState.openPlaylistImportRequested = false
         installedFontOptions = withContext(Dispatchers.IO) { DesktopFontManager.installedOptions() }
     }
 
@@ -272,6 +274,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
         onDismissRequest = {
             UiState.showSettings = false
             UiState.openDevtoolsSettingsRequested = false
+            UiState.openPlaylistImportRequested = false
         },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
@@ -310,6 +313,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                         onClose = {
                             UiState.showSettings = false
                             UiState.openDevtoolsSettingsRequested = false
+                            UiState.openPlaylistImportRequested = false
                         },
                         onOpenArtist = { artistId ->
                             UiState.showSettings = false
@@ -317,7 +321,12 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                         },
                         availablePages = availablePages,
                         inlinePages = inlinePages,
-                        initialPage = SettingsPageId.DEVTOOLS.takeIf { openDevtoolsOnLaunch && devtoolsUnlocked },
+                        initialPage =
+                            when {
+                                openPlaylistImportOnLaunch -> SettingsPageId.BACKUP_RESTORE
+                                openDevtoolsOnLaunch && devtoolsUnlocked -> SettingsPageId.DEVTOOLS
+                                else -> null
+                            },
                         onSettingChanged = { effect, value ->
                             when (effect) {
                                 SettingsChangeEffect.SENTRY -> {

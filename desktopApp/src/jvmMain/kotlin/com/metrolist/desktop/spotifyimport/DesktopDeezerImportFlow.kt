@@ -19,6 +19,7 @@ import com.metrolist.shared.deezerimport.DeezerImportManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.import_error_load_failed
 import com.metrolist.shared.generated.resources.import_notification_matching
+import com.metrolist.shared.generated.resources.import_provider_deezer
 import com.metrolist.shared.generated.resources.import_status_fetching_metadata
 import com.metrolist.shared.generated.resources.import_status_fetching_tracks
 import com.metrolist.shared.generated.resources.import_status_saving_tracks
@@ -44,10 +45,8 @@ import com.metrolist.shared.spotifyimport.SpotifyImportOperationGate
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import java.util.Locale
@@ -77,6 +76,7 @@ internal fun DesktopDeezerImportFlow(
     val fetchingMetadata = stringResource(Res.string.import_status_fetching_metadata)
     val fetchingTracks = stringResource(Res.string.import_status_fetching_tracks)
     val signInFailed = stringResource(Res.string.spotify_import_error_sign_in_failed)
+    val providerName = stringResource(Res.string.import_provider_deezer)
 
     val scope = rememberCoroutineScope()
     val logger = remember { Logger.getLogger("DeezerImport") }
@@ -109,19 +109,22 @@ internal fun DesktopDeezerImportFlow(
     fun authenticate(arl: String) {
         operationJob =
             scope.launch {
-                PlaylistImportStatusManager.startImport(
-                    playlistTitle = fetchingMetadata,
-                    source = "Deezer",
-                    job = currentCoroutineContext()[Job],
-                )
+                val statusId =
+                    PlaylistImportStatusManager.startImport(
+                        playlistTitle = fetchingMetadata,
+                        source = providerName,
+                        job = currentCoroutineContext()[Job],
+                    )
                 try {
                     deezerManager.authenticate(arl)
                     PlaylistImportStatusManager.updateProgress(
-                        ImportProgressState.LoadingTracks("Deezer", 0, 0),
+                        statusId,
+                        ImportProgressState.LoadingTracks(providerName, 0, 0),
                     )
                     deezerPlaylists = deezerManager.loadPlaylists(likedSongsName = getString(Res.string.liked_songs))
                     check(deezerPlaylists.isNotEmpty()) { noPlaylists }
                     PlaylistImportStatusManager.complete(
+                        statusId,
                         ImportProgressState.Completed(
                             playlistTitle = "",
                             totalSourceTracks = 0,
@@ -134,11 +137,12 @@ internal fun DesktopDeezerImportFlow(
                     selectedIds = emptySet()
                     stage = DeezerImportStage.PICKER
                 } catch (_: CancellationException) {
-                    PlaylistImportStatusManager.cancel()
+                    PlaylistImportStatusManager.cancel(statusId)
                     stage = DeezerImportStage.LOGIN
                 } catch (error: Exception) {
                     logger.warning("Deezer authentication failed: ${error.message}")
                     PlaylistImportStatusManager.fail(
+                        statusId,
                         ImportProgressState.Failed(error.message ?: signInFailed),
                     )
                     stage = DeezerImportStage.LOGIN
@@ -154,21 +158,24 @@ internal fun DesktopDeezerImportFlow(
         if (selected.isEmpty()) return
         operationJob =
             scope.launch {
-                PlaylistImportStatusManager.startImport(
-                    playlistTitle = fetchingTracks,
-                    source = "Deezer",
-                    job = currentCoroutineContext()[Job],
-                )
+                val statusId =
+                    PlaylistImportStatusManager.startImport(
+                        playlistTitle = fetchingTracks,
+                        source = providerName,
+                        job = currentCoroutineContext()[Job],
+                    )
                 try {
                     val loadedList = mutableListOf<SpotifyImportManager.LoadedPlaylist>()
                     for ((index, playlist) in selected.withIndex()) {
                         PlaylistImportStatusManager.updateProgress(
-                            ImportProgressState.LoadingTracks("Deezer", index + 1, selected.size),
+                            statusId,
+                            ImportProgressState.LoadingTracks(providerName, index + 1, selected.size),
                         )
                         val importedData =
                             deezerManager.loadPlaylist(playlist, likedSongsName = getString(Res.string.liked_songs)) { loaded, total ->
                                 PlaylistImportStatusManager.updateProgress(
-                                    ImportProgressState.LoadingTracks("Deezer", loaded, total ?: 0),
+                                    statusId,
+                                    ImportProgressState.LoadingTracks(providerName, loaded, total ?: 0),
                                 )
                             }
                         loadedList.add(
@@ -184,6 +191,7 @@ internal fun DesktopDeezerImportFlow(
                     previewPlaylists = loadedList
                     previewedId = loadedList.first().uri
                     PlaylistImportStatusManager.complete(
+                        statusId,
                         ImportProgressState.Completed(
                             playlistTitle = "",
                             totalSourceTracks = 0,
@@ -195,11 +203,12 @@ internal fun DesktopDeezerImportFlow(
                     )
                     stage = DeezerImportStage.PREVIEW
                 } catch (_: CancellationException) {
-                    PlaylistImportStatusManager.cancel()
+                    PlaylistImportStatusManager.cancel(statusId)
                     stage = DeezerImportStage.PICKER
                 } catch (error: Exception) {
                     logger.warning("Failed to load selected Deezer playlists: ${error.message}")
                     PlaylistImportStatusManager.fail(
+                        statusId,
                         ImportProgressState.Failed(error.message ?: getString(Res.string.import_error_load_failed, "")),
                     )
                     stage = DeezerImportStage.PICKER
@@ -220,16 +229,19 @@ internal fun DesktopDeezerImportFlow(
             var failedPlaylists = 0
             try {
                 sourcePlaylists.forEachIndexed { index, playlist ->
-                    try {
+                    val statusId =
                         PlaylistImportStatusManager.startImport(
                             playlistTitle = playlist.name,
-                            source = "Deezer (${index + 1}/${sourcePlaylists.size})",
+                            source = "$providerName (${index + 1}/${sourcePlaylists.size})",
                             job = currentCoroutineContext()[Job],
                         )
+
+                    try {
                         val tracks = playlist.tracks.map { PlaylistImportManager.CsvTrack(it.title, it.artist, null) }
                         val songs =
                             playlistManager.resolveCsvTracks(tracks) { resolved, total ->
                                 PlaylistImportStatusManager.updateProgress(
+                                    statusId,
                                     ImportProgressState.ResolvingTracks(
                                         resolved = resolved,
                                         total = total,
@@ -241,27 +253,25 @@ internal fun DesktopDeezerImportFlow(
                         check(songs.isNotEmpty()) { noMatchedSongs }
 
                         PlaylistImportStatusManager.updateProgress(
+                            statusId,
                             ImportProgressState.SavingToLibrary(0, songs.size),
                         )
-                        val parentJob = currentCoroutineContext()[Job]
                         val result =
-                            withContext(NonCancellable) {
-                                playlistManager
-                                    .import(
-                                        playlist.name,
-                                        songs,
-                                        PlaylistImportManager.Destination.NewSynced,
-                                    ) { imported, total ->
-                                        if (parentJob?.isActive != false) {
-                                            PlaylistImportStatusManager.updateProgress(
-                                                ImportProgressState.SavingToLibrary(imported, total),
-                                            )
-                                        }
-                                    }.getOrThrow()
-                            }
+                            playlistManager
+                                .import(
+                                    playlist.name,
+                                    songs,
+                                    PlaylistImportManager.Destination.NewSynced,
+                                ) { imported, total ->
+                                    PlaylistImportStatusManager.updateProgress(
+                                        statusId,
+                                        ImportProgressState.SavingToLibrary(imported, total),
+                                    )
+                                }.getOrThrow()
                         importedPlaylists++
                         importedSongs += result.importedSongCount
                         PlaylistImportStatusManager.complete(
+                            statusId,
                             ImportProgressState.Completed(
                                 playlistTitle = playlist.name,
                                 totalSourceTracks = playlist.tracks.size,
@@ -272,7 +282,7 @@ internal fun DesktopDeezerImportFlow(
                             ),
                         )
                     } catch (error: CancellationException) {
-                        PlaylistImportStatusManager.cancel()
+                        PlaylistImportStatusManager.cancel(statusId)
                         throw error
                     } catch (error: Exception) {
                         logger.warning(
@@ -282,6 +292,7 @@ internal fun DesktopDeezerImportFlow(
                             importedSongs += it.importedSongCount
                         }
                         PlaylistImportStatusManager.fail(
+                            statusId,
                             ImportProgressState.Failed(error.message ?: importFailed),
                         )
                         failedPlaylists++
@@ -321,16 +332,18 @@ internal fun DesktopDeezerImportFlow(
         onDismissRequest()
         AppState.scope.launch {
             if (!SpotifyImportOperationGate.tryStart()) return@launch
-            PlaylistImportStatusManager.startImport(
-                playlistTitle = name,
-                source = "Deezer",
-                job = currentCoroutineContext()[Job],
-            )
+            val statusId =
+                PlaylistImportStatusManager.startImport(
+                    playlistTitle = name,
+                    source = providerName,
+                    job = currentCoroutineContext()[Job],
+                )
             try {
                 val tracks = source.tracks.map { PlaylistImportManager.CsvTrack(it.title, it.artist, null) }
                 val songs =
                     playlistManager.resolveCsvTracks(tracks) { resolved, total ->
                         PlaylistImportStatusManager.updateProgress(
+                            statusId,
                             ImportProgressState.ResolvingTracks(
                                 resolved = resolved,
                                 total = total,
@@ -344,22 +357,20 @@ internal fun DesktopDeezerImportFlow(
                     selectedDestination?.let(PlaylistImportManager.Destination::EXISTING)
                         ?: PlaylistImportManager.Destination.NewSynced
                 PlaylistImportStatusManager.updateProgress(
+                    statusId,
                     ImportProgressState.SavingToLibrary(0, songs.size),
                 )
-                val parentJob = currentCoroutineContext()[Job]
                 val result =
-                    withContext(NonCancellable) {
-                        playlistManager
-                            .import(name, songs, destination) { imported, total ->
-                                if (parentJob?.isActive != false) {
-                                    PlaylistImportStatusManager.updateProgress(
-                                        ImportProgressState.SavingToLibrary(imported, total),
-                                    )
-                                }
-                            }.getOrThrow()
-                    }
+                    playlistManager
+                        .import(name, songs, destination) { imported, total ->
+                            PlaylistImportStatusManager.updateProgress(
+                                statusId,
+                                ImportProgressState.SavingToLibrary(imported, total),
+                            )
+                        }.getOrThrow()
                 LibraryContentState.fetchLibraryData(force = true)
                 PlaylistImportStatusManager.complete(
+                    statusId,
                     ImportProgressState.Completed(
                         playlistTitle = name,
                         totalSourceTracks = source.tracks.size,
@@ -380,10 +391,11 @@ internal fun DesktopDeezerImportFlow(
                     },
                 )
             } catch (_: CancellationException) {
-                PlaylistImportStatusManager.cancel()
+                PlaylistImportStatusManager.cancel(statusId)
             } catch (error: Exception) {
                 logger.warning("Failed to import playlist '$name': ${error.message}")
                 PlaylistImportStatusManager.fail(
+                    statusId,
                     ImportProgressState.Failed(error.message ?: importFailed),
                 )
                 (error as? PlaylistImportManager.IncompleteImportException)?.let {

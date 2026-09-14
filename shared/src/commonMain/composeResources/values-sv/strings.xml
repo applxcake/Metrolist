@@ -1074,4 +1074,7 @@
     <string name="device_connect_confirm_pairing">Bekräfta parkoppling</string>
     <string name="device_connect_pairing_code">Kod: %1$s</string>
     <string name="device_connect_confirm">Koderna matchar</string>
+    <string name="import_error_unsupported_playlist_entries">Den här spellistan innehåller lokala filer eller direktlänkar som Android inte kan komma åt. Importera en spellista med YouTube-länkar eller välj de lokala filerna på datorn.</string>
+    <string name="import_error_local_files_require_local_playlist">Lokala ljudfiler kan bara importeras till en lokal spellista.</string>
+    <string name="import_error_file_read_failed">Det gick inte att läsa spellistefilen. Välj den igen och ge åtkomst till filen.</string>
 </resources>

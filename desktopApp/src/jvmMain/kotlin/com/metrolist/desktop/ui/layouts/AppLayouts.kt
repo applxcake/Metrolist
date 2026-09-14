@@ -67,7 +67,6 @@ import com.metrolist.shared.generated.resources.filter_library
 import com.metrolist.shared.generated.resources.home
 import com.metrolist.shared.generated.resources.menu_history
 import com.metrolist.shared.generated.resources.statistics
-import com.metrolist.shared.playlistimport.PlaylistImportSidebarNotifier
 import com.metrolist.shared.settings.NavItem
 import com.metrolist.shared.settings.NavigationId
 import com.metrolist.shared.settings.Settings
@@ -226,9 +225,6 @@ private fun DesktopNavigationScaffold(
                     if (it.id == id) it.copy(visible = !it.visible) else it
                 }
             LibraryState.saveSidebarNavItems(newList)
-        },
-        navigationFooter = {
-            PlaylistImportSidebarNotifier(isExpanded = false)
         },
     ) {
         content(isNavigationRail)

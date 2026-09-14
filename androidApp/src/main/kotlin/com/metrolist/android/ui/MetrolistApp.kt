@@ -1771,6 +1771,7 @@ fun getEntryProvider(
                 onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
                 onNavigateToPlaylist = { playlistId -> navigator.navigate(Screen.Playlist(playlistId)) },
                 onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
+                onNavigateToPlaylistImport = { navigator.navigate(Screen.PlaylistImport) },
                 onNavigateToAutoPlaylist = { type ->
                     // Keep auto playlists opened from Library on the Library stack,
                     // so system/back navigation returns to the podcast library.

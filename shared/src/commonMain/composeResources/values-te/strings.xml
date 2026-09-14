@@ -188,4 +188,7 @@
     <string name="device_connect_confirm_pairing">జత చేయడాన్ని నిర్ధారించండి</string>
     <string name="device_connect_pairing_code">కోడ్: %1$s</string>
     <string name="device_connect_confirm">కోడ్‌లు సరిపోలాయి</string>
+    <string name="import_error_unsupported_playlist_entries">ఈ ప్లేలిస్ట్‌లో Android యాక్సెస్ చేయలేని స్థానిక ఫైళ్లు లేదా ప్రత్యక్ష లింకులు ఉన్నాయి. YouTube లింకులు ఉన్న ప్లేలిస్ట్‌ను దిగుమతి చేయండి లేదా డెస్క్‌టాప్‌లో స్థానిక ఫైళ్లను ఎంచుకోండి.</string>
+    <string name="import_error_local_files_require_local_playlist">స్థానిక ఆడియో ఫైళ్లను స్థానిక ప్లేలిస్ట్‌లోకి మాత్రమే దిగుమతి చేయవచ్చు.</string>
+    <string name="import_error_file_read_failed">ప్లేలిస్ట్ ఫైల్‌ను చదవలేకపోయాము. దాన్ని మళ్లీ ఎంచుకుని ఫైల్ యాక్సెస్‌ను అనుమతించండి.</string>
 </resources>

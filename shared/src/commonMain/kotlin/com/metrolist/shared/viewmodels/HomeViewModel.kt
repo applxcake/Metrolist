@@ -119,6 +119,7 @@ fun Song.toSongItem(): SongItem =
         album = song.albumId?.let { AlbumTiny(it, song.albumName ?: "") },
         duration = song.duration.takeIf { it > 0 }?.toLong(),
         isExplicit = song.explicit,
+        endpointParams = song.id.takeIf { song.isLocal && it.startsWith("file:") },
         libraryAddToken = song.libraryAddToken,
         libraryRemoveToken = song.libraryRemoveToken,
         isUploaded = song.isUploaded,

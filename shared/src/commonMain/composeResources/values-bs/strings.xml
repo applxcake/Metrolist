@@ -194,4 +194,7 @@
     <string name="device_connect_confirm_pairing">Potvrdite uparivanje</string>
     <string name="device_connect_pairing_code">Kôd: %1$s</string>
     <string name="device_connect_confirm">Kodovi se podudaraju</string>
+    <string name="import_error_unsupported_playlist_entries">Ova plejlista sadrži lokalne datoteke ili direktne veze kojima Android ne može pristupiti. Uvezite plejlistu s YouTube vezama ili odaberite lokalne datoteke na računaru.</string>
+    <string name="import_error_local_files_require_local_playlist">Lokalne audio datoteke mogu se uvesti samo u lokalnu plejlistu.</string>
+    <string name="import_error_file_read_failed">Datoteku plejliste nije moguće pročitati. Odaberite je ponovo i odobrite pristup datoteci.</string>
 </resources>

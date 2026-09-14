@@ -187,4 +187,7 @@
     <string name="device_connect_confirm_pairing">確認配對</string>
     <string name="device_connect_pairing_code">驗證碼：%1$s</string>
     <string name="device_connect_confirm">驗證碼相符</string>
+    <string name="import_error_unsupported_playlist_entries">此播放清單包含 Android 無法存取的本機檔案或直接連結。請匯入包含 YouTube 連結的播放清單，或在桌面版選擇本機檔案。</string>
+    <string name="import_error_local_files_require_local_playlist">本機音訊檔案只能匯入本機播放清單。</string>
+    <string name="import_error_file_read_failed">無法讀取播放清單檔案。請重新選擇並授予檔案存取權限。</string>
 </resources>

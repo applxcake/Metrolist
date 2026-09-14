@@ -1164,4 +1164,7 @@
     <string name="device_connect_confirm_pairing">Konfirmasi penyandingan</string>
     <string name="device_connect_pairing_code">Kode: %1$s</string>
     <string name="device_connect_confirm">Kode cocok</string>
+    <string name="import_error_unsupported_playlist_entries">Playlist ini berisi file lokal atau tautan langsung yang tidak dapat diakses Android. Impor playlist berisi tautan YouTube, atau pilih file lokal di desktop.</string>
+    <string name="import_error_local_files_require_local_playlist">File audio lokal hanya dapat diimpor ke playlist lokal.</string>
+    <string name="import_error_file_read_failed">File playlist tidak dapat dibaca. Pilih lagi dan berikan akses file.</string>
 </resources>

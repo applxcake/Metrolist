@@ -125,21 +125,47 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.time.Duration.Companion.milliseconds
 
-internal fun validatedLocalMediaUrl(value: String?): String? {
+private val WINDOWS_ABSOLUTE_PATH = Regex("^[A-Za-z]:[\\\\/].*")
+private val URI_SCHEME_PREFIX = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
+
+internal fun validatedLocalMediaUrl(
+    value: String?,
+    relativeTo: Path? = null,
+): String? {
     val raw = value?.trim()?.takeIf(String::isNotEmpty) ?: return null
     if (raw.startsWith("//") || raw.startsWith("\\\\")) return null
     return runCatching {
-        val uri = URI(raw)
         val path =
-            if (uri.scheme == null) {
-                Path.of(raw)
-            } else {
-                if (!uri.scheme.equals("file", ignoreCase = true) || !uri.authority.isNullOrEmpty()) return null
-                Path.of(uri)
+            when {
+                WINDOWS_ABSOLUTE_PATH.matches(raw) || URI_SCHEME_PREFIX.find(raw) == null -> {
+                    relativeTo?.resolve(raw) ?: Path.of(raw)
+                }
+
+                else -> {
+                    val uri = URI(raw)
+                    if (!uri.scheme.equals("file", ignoreCase = true) || !uri.authority.isNullOrEmpty()) return null
+                    Path.of(uri)
+                }
             }
         val canonical = path.toRealPath()
         canonical.takeIf { Files.isRegularFile(it) }?.toUri()?.toString()
     }.getOrNull()
+}
+
+internal fun localPlaybackResource(
+    videoId: String,
+    hints: ContentHints,
+): PlaybackResource? {
+    val uri = validatedLocalMediaUrl(hints.endpointParams ?: videoId.takeIf { it.startsWith("file:") }) ?: return null
+    return PlaybackResource(
+        videoId = videoId,
+        url = uri,
+        headers = emptyMap(),
+        loudnessDb = null,
+        expiresAt = null,
+        clientName = "local",
+        profileId = "device-file",
+    )
 }
 
 internal fun shouldRequestDesktopVideo(
@@ -2424,21 +2450,8 @@ object PlayerState {
     ): PlaybackFetchResult =
         try {
             val resource =
-                if (videoId.startsWith("local_")) {
-                    val uri = validatedLocalMediaUrl(hints.endpointParams)
-                    if (uri != null) {
-                        PlaybackResource(
-                            videoId = videoId,
-                            url = uri,
-                            headers = emptyMap(),
-                            loudnessDb = null,
-                            expiresAt = null,
-                            clientName = "local",
-                            profileId = "device-file",
-                        )
-                    } else {
-                        null
-                    }
+                if (hints.isLocal == true || videoId.startsWith("local_")) {
+                    localPlaybackResource(videoId, hints)
                 } else {
                     val resolver =
                         GlobalYouTubeRepository.streamResolver

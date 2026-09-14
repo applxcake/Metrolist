@@ -386,6 +386,12 @@
         </activity-alias>
 
         <service
+            android:name="com.metrolist.android.playlistimport.AndroidPlaylistImportService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+            android:stopWithTask="false" />
+
+        <service
             android:name="com.metrolist.android.playback.DownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync"

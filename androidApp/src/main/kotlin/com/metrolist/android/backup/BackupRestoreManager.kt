@@ -1,4 +1,4 @@
-/**
+/*
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -63,8 +63,9 @@ class BackupRestoreManager(
         withContext(Dispatchers.IO) {
             runCatching {
                 val databasePath = database.openHelper.writableDatabase.path ?: error("Database path unavailable")
-                val snapshot = File(context.cacheDir, "backup-$BACKUP_DATABASE_ENTRY")
-                val archive = File(context.cacheDir, "metrolist-backup.zip.tmp")
+                val snapshot = File(context.cacheDir, "backup-$BACKUP_DATABASE_ENTRY").canonicalFile
+                val archive = File(context.cacheDir, "metrolist-backup.zip.tmp").canonicalFile
+                check(snapshot.parentFile?.let { it.mkdirs() || it.isDirectory } != false) { "Could not create backup directory" }
                 snapshot.delete()
                 archive.delete()
                 try {
@@ -85,7 +86,7 @@ class BackupRestoreManager(
                         zip.closeEntry()
                         zip.putNextEntry(ZipEntry(BACKUP_SETTINGS_ENTRY))
                         zip.write(
-                            json.encodeToString(PortableSettings.serializer(), Settings.shared.exportPortableSettings()).toByteArray(),
+                            json.encodeToString(PortableSettings.serializer(), Settings.shared.exportBackupSettings()).toByteArray(),
                         )
                         zip.closeEntry()
                         zip.putNextEntry(ZipEntry(BACKUP_DATABASE_ENTRY))
@@ -94,6 +95,7 @@ class BackupRestoreManager(
                     }
                     context.contentResolver.openOutputStream(uri, "wt")?.use { output ->
                         archive.inputStream().buffered().use { it.copyTo(output) }
+                        output.flush()
                     } ?: error("Could not open backup destination")
                     Unit
                 } finally {
@@ -218,7 +220,7 @@ class BackupRestoreManager(
                     }
                 }
 
-                val previousSettings = Settings.shared.exportPortableSettings()
+                val previousSettings = Settings.shared.exportBackupSettings()
                 val migrateDatabaseLikes =
                     shouldMigrateDatabaseLikes(restoredSettings?.entries?.mapTo(mutableSetOf()) { it.key })
                 var databaseLikedSongs = emptyList<SongItem>()
@@ -242,7 +244,7 @@ class BackupRestoreManager(
                         if (migrateDatabaseLikes) databaseLikedSongs = verifiedLikes
                     }
                     restoreStage = RestoreStage.APPLYING_SETTINGS
-                    restoredSettings?.let(Settings.shared::importPortableSettings)
+                    restoredSettings?.let(Settings.shared::importBackupSettings)
                     if (foundDb && migrateDatabaseLikes) {
                         Settings.shared.likedSongsJson = json.encodeToString(databaseLikedSongs)
                         Settings.shared.likedSongIds = databaseLikedSongs.joinToString(",") { it.id }
@@ -258,7 +260,7 @@ class BackupRestoreManager(
                     }
                 } catch (error: Throwable) {
                     runCatching { databaseRollback?.rollback() }.onFailure(error::addSuppressed)
-                    runCatching { Settings.shared.importPortableSettings(previousSettings) }
+                    runCatching { Settings.shared.importBackupSettings(previousSettings) }
                     if (foundDb) {
                         runCatching { scheduleRestart() }
                         withContext(Dispatchers.Main) { Process.killProcess(Process.myPid()) }
@@ -275,12 +277,13 @@ class BackupRestoreManager(
         source: File,
         destination: File,
     ) {
+        check(destination.parentFile?.let { it.mkdirs() || it.isDirectory } != false) { "Could not create snapshot directory" }
         destination.delete()
         val writableDatabase = database.openHelper.writableDatabase
         val openPath = writableDatabase.path ?: error("Database path unavailable")
         check(File(openPath).canonicalFile == source.canonicalFile) { "Unexpected database snapshot source" }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            writableDatabase.execSQL("VACUUM main INTO '${destination.absolutePath.sqliteLiteral()}'")
+            writableDatabase.execSQL("VACUUM main INTO '${destination.canonicalPath.sqliteLiteral()}'")
         } else {
             copyLockedDatabaseSnapshot(writableDatabase, source, destination)
         }
@@ -543,7 +546,7 @@ class BackupRestoreManager(
             if (hadDatabase) check(currentDb.renameTo(backupDb)) { "Failed to preserve current database" }
             moveIfExists(File(currentDb.path + "-wal"), backupWal)
             moveIfExists(File(currentDb.path + "-shm"), backupShm)
-            check(stagedLiveDb.renameTo(currentDb)) { "Failed to promote restored database" }
+            moveAtomically(stagedLiveDb, currentDb)
         } catch (error: Throwable) {
             rollback.rollback(promotionCompleted = currentDb.exists() && backupDb.exists())
             throw error
@@ -555,7 +558,14 @@ class BackupRestoreManager(
         source: File,
         destination: File,
     ) {
-        if (source.exists()) check(source.renameTo(destination)) { "Failed to move ${source.name}" }
+        if (source.exists()) moveAtomically(source, destination)
+    }
+
+    private fun moveAtomically(
+        source: File,
+        destination: File,
+    ) {
+        check(source.renameTo(destination)) { "Failed to move ${source.name}" }
     }
 
     private suspend fun scheduleRestart() =

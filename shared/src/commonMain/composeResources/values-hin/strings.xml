@@ -420,4 +420,7 @@
     <string name="device_connect_confirm_pairing">Pairing confirm karo</string>
     <string name="device_connect_pairing_code">Code: %1$s</string>
     <string name="device_connect_confirm">Codes match karte hain</string>
+    <string name="import_error_unsupported_playlist_entries">Is playlist mein local file ya seedhe link hain jinhein Android khol nahi sakta. YouTube link wali playlist import karein, ya desktop par local file chunein.</string>
+    <string name="import_error_local_files_require_local_playlist">Local audio file sirf local playlist mein import ki ja sakti hain.</string>
+    <string name="import_error_file_read_failed">Playlist file padhi nahi ja saki. Ise dobara chunein aur file ki anumati dein.</string>
 </resources>

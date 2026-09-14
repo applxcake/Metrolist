@@ -337,4 +337,7 @@
     <string name="device_connect_confirm_pairing">Koppeling bevestigen</string>
     <string name="device_connect_pairing_code">Code: %1$s</string>
     <string name="device_connect_confirm">Codes komen overeen</string>
+    <string name="import_error_unsupported_playlist_entries">Deze afspeellijst bevat lokale bestanden of rechtstreekse links die Android niet kan openen. Importeer een afspeellijst met YouTube-links of kies de lokale bestanden op de desktop.</string>
+    <string name="import_error_local_files_require_local_playlist">Lokale audiobestanden kunnen alleen in een lokale afspeellijst worden geïmporteerd.</string>
+    <string name="import_error_file_read_failed">Het afspeellijstbestand kon niet worden gelezen. Kies het opnieuw en verleen toegang tot het bestand.</string>
 </resources>

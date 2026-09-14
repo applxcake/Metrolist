@@ -73,6 +73,18 @@ class SongLikeStateTest {
     }
 
     @Test
+    fun importedLikesAppendWithoutReorderingExistingLikes() {
+        val existing = testSong.copy(id = "existing")
+        val first = testSong.copy(id = "first")
+        val second = testSong.copy(id = "second")
+        SongLikeState.replaceLikesFromRemote(listOf(existing))
+
+        SongLikeState.appendLikes(listOf(first, second, first))
+
+        assertEquals(listOf(existing, first, second), SongLikeState.likedSongsFlow.value)
+    }
+
+    @Test
     fun testIsLikedWithBlankOrNull() {
         assertFalse(SongLikeState.isLiked(""))
         assertFalse(SongLikeState.isLiked("   "))

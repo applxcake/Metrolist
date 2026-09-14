@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -122,6 +124,7 @@ fun LibraryScreen(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToAutoPlaylist: ((String) -> Unit)? = null,
+    onNavigateToPlaylistImport: () -> Unit = {},
     topAppBarScrollBehavior: TopAppBarScrollBehavior? = null,
     scrollToTopEvents: Flow<Unit> = emptyFlow(),
     viewModel: LibraryViewModel = koinViewModel(),
@@ -139,6 +142,7 @@ fun LibraryScreen(
     LaunchedEffect(scrollToTopEvents) {
         scrollToTopEvents.collect { libraryGridState.scrollToItem(0) }
     }
+    var showNewPlaylistMenu by remember { mutableStateOf(false) }
     var selectedFilter by
         remember {
             mutableStateOf(
@@ -675,18 +679,38 @@ fun LibraryScreen(
         }
 
         if (viewModel.canManagePlaylists) {
-            ExtendedFloatingActionButton(
-                expanded =
-                    libraryGridState.firstVisibleItemIndex == 0 &&
-                        libraryGridState.firstVisibleItemScrollOffset == 0,
-                onClick = { showCreateDialog = true },
-                icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.new_playlist)) },
+            Box(
                 modifier =
                     Modifier
                         .align(Alignment.BottomEnd)
                         .padding(end = 16.dp, bottom = bottomInset + 16.dp),
-            )
+            ) {
+                ExtendedFloatingActionButton(
+                    expanded = libraryGridState.firstVisibleItemIndex == 0 && libraryGridState.firstVisibleItemScrollOffset == 0,
+                    onClick = { showNewPlaylistMenu = true },
+                    icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
+                    text = { Text(stringResource(R.string.new_playlist)) },
+                )
+                DropdownMenu(
+                    expanded = showNewPlaylistMenu,
+                    onDismissRequest = { showNewPlaylistMenu = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.create_playlist)) },
+                        onClick = {
+                            showNewPlaylistMenu = false
+                            showCreateDialog = true
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.import_playlist)) },
+                        onClick = {
+                            showNewPlaylistMenu = false
+                            onNavigateToPlaylistImport()
+                        },
+                    )
+                }
+            }
         }
     }
 

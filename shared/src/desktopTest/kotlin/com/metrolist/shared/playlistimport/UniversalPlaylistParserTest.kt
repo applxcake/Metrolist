@@ -2,8 +2,10 @@ package com.metrolist.shared.playlistimport
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
 
 class UniversalPlaylistParserTest {
     @Test
@@ -48,6 +50,64 @@ class UniversalPlaylistParserTest {
     }
 
     @Test
+    fun parsesM3uBomUtf16AndDoesNotTreatLocalNamesAsVideoIds() {
+        val input =
+            "#EXTM3U\r\n#EXT-X-VERSION:3\r\n#EXTINF:-1,Custom title\r\n" +
+                "../Music/abcdefghijk.mp3\r\n#EXTINF:-1,Artist - YouTube song\r\n" +
+                "https://www.youtube.com/watch?list=PL1234567890&v=dQw4w9WgXcQ\r\n"
+        val utf16 = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + input.toByteArray(Charsets.UTF_16LE)
+
+        val tracks = UniversalPlaylistParser.parse(readPlaylistText(ByteArrayInputStream(utf16)))
+
+        assertEquals(2, tracks.size)
+        assertEquals("Custom title", tracks[0].title)
+        assertNull(tracks[0].videoId)
+        assertEquals("YouTube song", tracks[1].title)
+        assertEquals("Artist", tracks[1].artist)
+        assertEquals("dQw4w9WgXcQ", tracks[1].videoId)
+        assertNull(UniversalPlaylistParser.extractVideoId("https://example.invalid/watch?v=dQw4w9WgXcQ"))
+        assertNull(UniversalPlaylistParser.extractVideoId("file://youtube.com/watch?v=dQw4w9WgXcQ"))
+        assertNull(UniversalPlaylistParser.extractVideoId("http:/watch?v=dQw4w9WgXcQ"))
+
+        val csv = UniversalPlaylistParser.parse("title,artist,url\nLocal song,Local artist,file:///music/song.mp3?v=dQw4w9WgXcQ")
+        assertEquals(1, csv.size)
+        assertNull(csv.single().videoId)
+
+        val relative = UniversalPlaylistParser.parse("#EXTM3U\nrelative/my+song.mp3")
+        assertEquals("my+song", relative.single().title)
+    }
+
+    @Test
+    fun resolvesM3uFilesWithoutSearchingForLookalikeYouTubeIds() {
+        val tracks =
+            UniversalPlaylistParser.parse(
+                "#EXTM3U\n#EXTINF:-1,Local song\n../music/abcdefghijk.mp3\nfile:///music/dQw4w9WgXcQ.flac",
+            ) { reference ->
+                "file:///resolved/${reference.substringAfterLast('/')}"
+            }
+
+        assertEquals(2, tracks.size)
+        assertNull(tracks[0].videoId)
+        assertEquals("file:///resolved/abcdefghijk.mp3", tracks[0].directReference)
+        assertTrue(tracks[0].isResolvedLocalReference)
+        assertNull(tracks[1].videoId)
+        assertTrue(tracks[1].isResolvedLocalReference)
+    }
+
+    @Test
+    fun boundedReaderHandlesUtf16WithoutBomAndRejectsMalformedOrOversizedInput() {
+        val utf16 = "#EXTM3U\nArtist - Song".toByteArray(Charsets.UTF_16LE)
+        assertEquals("#EXTM3U\nArtist - Song", readPlaylistText(ByteArrayInputStream(utf16)))
+
+        org.junit.Assert.assertThrows(Exception::class.java) {
+            readPlaylistText(ByteArrayInputStream(byteArrayOf(0xC3.toByte(), 0x28)))
+        }
+        org.junit.Assert.assertThrows(Exception::class.java) {
+            readPlaylistText(ByteArrayInputStream("too long".toByteArray()), maxCharacters = 3)
+        }
+    }
+
+    @Test
     fun parsesPlainTextTracklist() {
         val textInput =
             """
@@ -66,6 +126,29 @@ class UniversalPlaylistParserTest {
         assertEquals("Comfortably Numb", tracks[2].title)
         assertEquals("Pink Floyd", tracks[2].artist)
         assertEquals("dQw4w9WgXcQ", tracks[3].videoId)
+    }
+
+    @Test
+    fun retainsProviderReferencesAndTheirSearchMetadata() {
+        val tracks =
+            UniversalPlaylistParser.parse(
+                "title,artist,uri\n" +
+                    "Spotify song,Spotify artist,spotify:track:abc123\n" +
+                    "Apple song,Apple artist,https://music.apple.com/us/song/example/123\n" +
+                    "Deezer song,Deezer artist,https://www.deezer.com/track/456",
+            )
+
+        assertEquals(listOf("Spotify song", "Apple song", "Deezer song"), tracks.map { it.title })
+        assertEquals(listOf("Spotify artist", "Apple artist", "Deezer artist"), tracks.map { it.artist })
+        assertEquals(
+            listOf(
+                "spotify:track:abc123",
+                "https://music.apple.com/us/song/example/123",
+                "https://www.deezer.com/track/456",
+            ),
+            tracks.map { it.directReference },
+        )
+        assertTrue(tracks.none { it.isResolvedLocalReference })
     }
 
     @Test
