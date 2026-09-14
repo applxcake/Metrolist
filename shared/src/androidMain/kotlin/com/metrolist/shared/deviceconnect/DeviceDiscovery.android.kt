@@ -278,8 +278,11 @@ actual class DeviceDiscoveryController actual constructor(
 
     private fun hostAddress(service: NsdServiceInfo): String? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            service.hostAddresses.firstOrNull { it is Inet4Address }?.hostAddress
-                ?: service.hostAddresses.firstOrNull()?.hostAddress
+            selectDeviceConnectHost(
+                service.hostAddresses
+                    .filterIsInstance<Inet4Address>()
+                    .mapNotNull { it.hostAddress },
+            ) ?: selectDeviceConnectHost(service.hostAddresses.mapNotNull { it.hostAddress })
         } else {
             legacyHostAddress(service)
         }

@@ -2448,6 +2448,22 @@ internal fun deviceConnectWebSocketUrl(
     return "ws://$authorityHost:$port/connect"
 }
 
+internal fun selectDeviceConnectHost(
+    hosts: List<String>,
+    localHost: String? = getLocalIpV4Address(),
+): String? {
+    val cleanHosts = hosts.map { it.removePrefix("[").removeSuffix("]") }.filter { it.isNotBlank() }
+    if (cleanHosts.isEmpty()) return null
+    val localPrefix = localHost?.ipv424Prefix()
+    return localPrefix?.let { prefix -> cleanHosts.firstOrNull { it.ipv424Prefix() == prefix } } ?: cleanHosts.first()
+}
+
+private fun String.ipv424Prefix(): String? {
+    val parts = split('.')
+    if (parts.size != 4 || parts.any { it.toIntOrNull() !in 0..255 }) return null
+    return parts.take(3).joinToString(".")
+}
+
 /** Adapter from a Ktor client WebSocket session to [DeviceChannel]. */
 private class ClientDeviceChannel(
     private val session: ClientWebSocketSession,

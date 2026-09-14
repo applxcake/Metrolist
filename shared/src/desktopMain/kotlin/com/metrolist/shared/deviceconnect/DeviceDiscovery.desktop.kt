@@ -102,8 +102,10 @@ actual class DeviceDiscoveryController actual constructor(
                     override fun serviceResolved(event: ServiceEvent) {
                         val info = event.info
                         val host =
-                            info.inet4Addresses.firstOrNull()
-                                ?: info.inetAddresses.firstOrNull { it is Inet4Address }
+                            selectDeviceConnectHost(
+                                info.inet4Addresses.map { it.hostAddress },
+                                jmDns.inetAddress.hostAddress,
+                            ) ?: selectDeviceConnectHost(info.inetAddresses.mapNotNull { it.hostAddress })
                                 ?: return
                         val deviceId = info.getPropertyString(DEVICE_CONNECT_DEVICE_ID_TXT_KEY).orEmpty()
                         if (
@@ -118,7 +120,7 @@ actual class DeviceDiscoveryController actual constructor(
                                 serviceName = event.name,
                                 deviceId = deviceId,
                                 deviceName = "",
-                                host = host.hostAddress,
+                                host = host,
                                 port = info.port,
                                 deviceType = deviceConnectTypeFromTxtRecord(info::getPropertyString),
                             )

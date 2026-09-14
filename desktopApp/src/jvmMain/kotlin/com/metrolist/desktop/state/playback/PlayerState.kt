@@ -422,7 +422,7 @@ object PlayerState {
 
             override suspend fun seekTo(positionMs: Long) =
                 withContext(Dispatchers.Main) {
-                    seekToPositionInternal(positionMs)
+                    if (deviceConnectDesiredPlaying) seekToPositionInternal(positionMs)
                 }
 
             override suspend fun setSpeed(speed: Float) =

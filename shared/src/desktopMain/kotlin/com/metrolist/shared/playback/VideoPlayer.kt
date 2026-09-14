@@ -592,14 +592,6 @@ actual class VideoPlayer actual constructor(
                             initialVideoFrameRendered = false
                         }
                         if (isPaused && initialVideoFrameRendered) {
-                            val currentPos = currentPositionProvider()
-                            val now = System.nanoTime()
-                            val anchor = masterClock
-                            if (anchor.startedNanos > 0L && currentPos > anchor.positionMs + 30L) {
-                                isPaused = false
-                                resetMasterClock(currentPos)
-                                continue
-                            }
                             Thread.sleep(20)
                             continue
                         }
