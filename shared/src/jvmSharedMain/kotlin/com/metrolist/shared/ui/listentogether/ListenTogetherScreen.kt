@@ -179,7 +179,7 @@ private val ListenTogetherScreenPadding = 16.dp
 @Composable
 fun ListenTogetherScreen(
     manager: ListenTogetherManager?,
-    onNavigateBack: () -> Unit,
+    onNavigateBack: (() -> Unit)?,
     onNavigateToSettings: () -> Unit,
     onCopyText: (label: String, text: String) -> Unit,
     onEventMessage: (message: String, isFailure: Boolean) -> Unit = { _, _ -> },
@@ -647,7 +647,7 @@ private fun ListenTogetherCreateJoinScreen(
     onRoomCodeChange: (String) -> Unit,
     onCreateRoom: () -> Unit,
     onJoinRoom: () -> Unit,
-    onNavigateBack: () -> Unit,
+    onNavigateBack: (() -> Unit)?,
     onNavigateToSettings: () -> Unit,
     bottomInset: Dp,
 ) {
@@ -846,7 +846,7 @@ private fun ListenTogetherRoomScreen(
     role: ListenTogetherRoomRole,
     pendingJoinRequests: List<ListenTogetherJoinRequest>,
     pendingSuggestions: List<ListenTogetherSuggestion>,
-    onNavigateBack: () -> Unit,
+    onNavigateBack: (() -> Unit)?,
     onNavigateToSettings: () -> Unit,
     onCopyText: (label: String, text: String) -> Unit,
     bottomInset: Dp,
@@ -965,7 +965,7 @@ private fun ListenTogetherRoomScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ListenTogetherScaffold(
-    onNavigateBack: () -> Unit,
+    onNavigateBack: (() -> Unit)?,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
@@ -973,8 +973,10 @@ private fun ListenTogetherScaffold(
             TopAppBar(
                 title = {},
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+                    if (onNavigateBack != null) {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+                        }
                     }
                 },
                 colors =
@@ -1425,7 +1427,7 @@ private fun ListenTogetherTextDialog(
 
 @Composable
 private fun ListenTogetherUnavailable(
-    onNavigateBack: () -> Unit,
+    onNavigateBack: (() -> Unit)?,
     bottomInset: Dp,
 ) {
     SettingsSubScreen(

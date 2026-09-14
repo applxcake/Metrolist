@@ -156,24 +156,24 @@ fun HistoryContent(
         }
 
     Column(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (onNavigateBack != null) {
+        if (onNavigateBack != null) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 FilledTonalIconButton(onClick = onNavigateBack) {
                     Icon(
                         MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(Res.string.back),
                     )
                 }
+                Text(
+                    stringResource(Res.string.history),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
             }
-            Text(
-                stringResource(Res.string.history),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-            )
         }
         if (error != null && entries.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -52,7 +52,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun SettingsSubScreen(
     title: String,
-    onNavigateBack: () -> Unit,
+    onNavigateBack: (() -> Unit)?,
     bottomInset: Dp = 0.dp,
     floatingActionButton: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
@@ -65,11 +65,13 @@ internal fun SettingsSubScreen(
             LargeTopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(Res.string.back),
-                        )
+                    if (onNavigateBack != null) {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(
+                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(Res.string.back),
+                            )
+                        }
                     }
                 },
                 colors =

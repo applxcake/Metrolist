@@ -249,6 +249,7 @@ fun <T> AdaptiveNavigationScaffold(
     navigationHeader: @Composable (NavigationSuiteType) -> Unit = {},
     navigationFooter: (@Composable (isExpanded: Boolean) -> Unit)? = null,
     isSidebarExpanded: Boolean = true,
+    isSidebarExpandable: Boolean = true,
     onToggleSidebar: () -> Unit = {},
     isEditing: Boolean = false,
     onMove: ((Int, Int) -> Unit)? = null,
@@ -307,6 +308,7 @@ fun <T> AdaptiveNavigationScaffold(
             navigationHeader = navigationHeader,
             navigationFooter = navigationFooter,
             isSidebarExpanded = isSidebarExpanded,
+            isSidebarExpandable = isSidebarExpandable,
             onToggleSidebar = onToggleSidebar,
             isEditing = isEditing,
             onMove = onMove,
@@ -351,6 +353,7 @@ private fun <T> DesktopWideNavigationScaffold(
     navigationHeader: @Composable (NavigationSuiteType) -> Unit,
     navigationFooter: (@Composable (isExpanded: Boolean) -> Unit)?,
     isSidebarExpanded: Boolean,
+    isSidebarExpandable: Boolean,
     onToggleSidebar: () -> Unit,
     isEditing: Boolean,
     onMove: ((Int, Int) -> Unit)?,
@@ -385,9 +388,7 @@ private fun <T> DesktopWideNavigationScaffold(
                         state = railState,
                         modifier = Modifier.fillMaxSize(),
                         header = {
-                            if (isSidebarExpanded) {
-                                navigationHeader(NavigationSuiteType.WideNavigationRailExpanded)
-                            } else {
+                            if (!isSidebarExpanded && isSidebarExpandable) {
                                 Box(
                                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                     contentAlignment = Alignment.Center,
@@ -404,6 +405,14 @@ private fun <T> DesktopWideNavigationScaffold(
                                         )
                                     }
                                 }
+                            } else {
+                                navigationHeader(
+                                    if (isSidebarExpanded) {
+                                        NavigationSuiteType.WideNavigationRailExpanded
+                                    } else {
+                                        NavigationSuiteType.WideNavigationRailCollapsed
+                                    },
+                                )
                             }
                         },
                         colors =
@@ -431,6 +440,7 @@ private fun <T> DesktopWideNavigationScaffold(
                                         EditingSidebarNavItem(
                                             item = item,
                                             onToggleVisibility = { onToggleVisibility(item.key) },
+                                            expanded = isSidebarExpanded,
                                             modifier = Modifier.draggableHandle(),
                                         )
                                     }
@@ -571,43 +581,60 @@ private fun <T> SlimNavigationBarContent(
 private fun <T> EditingSidebarNavItem(
     item: AdaptiveNavigationItem<T>,
     onToggleVisibility: () -> Unit,
+    expanded: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val contentColor = if (item.visible) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.3f)
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .height(56.dp)
-                .padding(start = 36.dp, end = 12.dp),
+                .padding(start = if (expanded) 36.dp else 8.dp, end = if (expanded) 12.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            item.icon,
-            contentDescription = item.label,
-            tint = if (item.visible) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.3f),
-            modifier = Modifier.size(24.dp),
-        )
+        if (expanded) {
+            Icon(
+                item.icon,
+                contentDescription = item.label,
+                tint = contentColor,
+                modifier = Modifier.size(24.dp),
+            )
 
-        Spacer(Modifier.width(12.dp))
-        Text(
-            item.label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (item.visible) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.3f),
-            modifier = Modifier.weight(1f),
-        )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                item.label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = contentColor,
+                modifier = Modifier.weight(1f),
+            )
 
-        Checkbox(
-            checked = item.visible,
-            onCheckedChange = { onToggleVisibility() },
-            colors = CheckboxDefaults.colors(checkedColor = colorScheme.primary),
-        )
+            Checkbox(
+                checked = item.visible,
+                onCheckedChange = { onToggleVisibility() },
+                colors = CheckboxDefaults.colors(checkedColor = colorScheme.primary),
+            )
+        } else {
+            IconButton(
+                onClick = onToggleVisibility,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(
+                    item.icon,
+                    contentDescription = item.label,
+                    tint = contentColor,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+        }
 
         Icon(
             MetrolistIcons.Default.DragIndicator,
             contentDescription = stringResource(Res.string.drag_to_reorder_x, item.label),
             tint = colorScheme.onSurface.copy(alpha = 0.4f),
-            modifier = modifier.size(24.dp).padding(start = 4.dp),
+            modifier = modifier.size(24.dp).padding(start = if (expanded) 4.dp else 0.dp),
         )
     }
 }

@@ -11,7 +11,6 @@
 package com.metrolist.desktop.ui.layouts
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -32,7 +31,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -62,13 +60,12 @@ import com.metrolist.desktop.ui.components.VideoMiniViewer
 import com.metrolist.desktop.ui.screens.settings.SettingsOverlay
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_name
-import com.metrolist.shared.generated.resources.collapse_sidebar
+import com.metrolist.shared.generated.resources.desktop_navigation_together
 import com.metrolist.shared.generated.resources.done
 import com.metrolist.shared.generated.resources.edit_sidebar
 import com.metrolist.shared.generated.resources.filter_library
-import com.metrolist.shared.generated.resources.history
 import com.metrolist.shared.generated.resources.home
-import com.metrolist.shared.generated.resources.listen_together
+import com.metrolist.shared.generated.resources.menu_history
 import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.playlistimport.PlaylistImportSidebarNotifier
 import com.metrolist.shared.settings.NavItem
@@ -95,14 +92,11 @@ data class LayoutState(
     val onSearchFocusChange: (Boolean) -> Unit,
     val selectedNavIndex: Int,
     val onNavSelect: (Int) -> Unit,
-    val isSidebarExpanded: Boolean,
-    val onToggleSidebar: () -> Unit,
 )
 
 private var searchText by mutableStateOf("")
 private var isSearchFocused by mutableStateOf(false)
 private var selectedNavId by mutableStateOf(Settings.shared.defaultOpenTab)
-private var isSidebarExpanded by mutableStateOf<Boolean>(Settings.shared.desktopSidebarExpanded)
 
 private fun currentSelectedNavIndex(
     visibleItems: List<NavItem>,
@@ -156,9 +150,9 @@ private fun DesktopNavigationScaffold(
                 when (item.id) {
                     NavigationId.HOME -> Res.string.home
                     NavigationId.LIBRARY -> Res.string.filter_library
-                    NavigationId.HISTORY -> Res.string.history
+                    NavigationId.HISTORY -> Res.string.menu_history
                     NavigationId.STATISTICS -> Res.string.statistics
-                    NavigationId.LISTEN_TOGETHER -> Res.string.listen_together
+                    NavigationId.LISTEN_TOGETHER -> Res.string.desktop_navigation_together
                     else -> return@mapNotNull null
                 }
             AdaptiveNavigationItem(
@@ -196,50 +190,26 @@ private fun DesktopNavigationScaffold(
                 Modifier
             }
         },
-        isSidebarExpanded = layoutState.isSidebarExpanded,
-        onToggleSidebar = layoutState.onToggleSidebar,
-        navigationHeader = { type ->
-            if (type == NavigationSuiteType.WideNavigationRailExpanded) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+        isSidebarExpanded = false,
+        isSidebarExpandable = false,
+        navigationHeader = {
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                IconButton(
+                    onClick = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
+                    modifier = Modifier.size(36.dp),
                 ) {
-                    IconButton(
-                        onClick = {
-                            if (LibraryState.isEditingSidebar) {
-                                LibraryState.isEditingSidebar = false
-                            }
-                            layoutState.onToggleSidebar()
-                        },
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        Icon(
-                            imageVector = MetrolistIcons.AutoMirrored.Filled.MenuOpen,
-                            contentDescription = stringResource(Res.string.collapse_sidebar),
-                            tint = colorScheme.primary,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-
-                    IconButton(
-                        onClick = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
-                        modifier = Modifier.size(40.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (LibraryState.isEditingSidebar) MetrolistIcons.Default.Check else MetrolistIcons.Default.Edit,
-                            contentDescription =
-                                if (LibraryState.isEditingSidebar) {
-                                    stringResource(
-                                        Res.string.done,
-                                    )
-                                } else {
-                                    stringResource(Res.string.edit_sidebar)
-                                },
-                            tint = if (LibraryState.isEditingSidebar) colorScheme.primary else colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
+                    Icon(
+                        imageVector = if (LibraryState.isEditingSidebar) MetrolistIcons.Default.Check else MetrolistIcons.Default.Edit,
+                        contentDescription =
+                            stringResource(
+                                if (LibraryState.isEditingSidebar) Res.string.done else Res.string.edit_sidebar,
+                            ),
+                        tint = if (LibraryState.isEditingSidebar) colorScheme.primary else colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
         },
@@ -257,15 +227,8 @@ private fun DesktopNavigationScaffold(
                 }
             LibraryState.saveSidebarNavItems(newList)
         },
-        navigationFooter = { isExpanded ->
-            PlaylistImportSidebarNotifier(
-                isExpanded = isExpanded,
-                onExpandSidebar = {
-                    if (!layoutState.isSidebarExpanded) {
-                        layoutState.onToggleSidebar()
-                    }
-                },
-            )
+        navigationFooter = {
+            PlaylistImportSidebarNotifier(isExpanded = false)
         },
     ) {
         content(isNavigationRail)
@@ -363,12 +326,6 @@ private fun WindowScope.AdaptiveDesktopLayout(
                 searchText = ""
                 focusManager.clearFocus()
                 navigator.navigate(destination)
-            },
-            isSidebarExpanded = isSidebarExpanded,
-            onToggleSidebar = {
-                isSidebarExpanded = !isSidebarExpanded
-                Settings.shared.desktopSidebarExpanded = isSidebarExpanded
-                focusManager.clearFocus()
             },
         )
 
