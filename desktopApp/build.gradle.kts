@@ -958,11 +958,30 @@ tasks.register("patchLinuxLauncher") {
         val cfgFile = libAppDir.resolve("Metrolist.cfg")
         val newCfgFile = binDir.resolve("Metrolist.bin.cfg")
 
+        fun patchCfgFile(file: File) {
+            if (!file.exists()) return
+            val lines = file.readLines()
+            var classpathReplaced = false
+            val patchedLines = mutableListOf<String>()
+            for (line in lines) {
+                if (line.startsWith("app.classpath=")) {
+                    if (!classpathReplaced) {
+                        patchedLines.add("app.classpath=\$APPDIR/*")
+                        classpathReplaced = true
+                    }
+                } else {
+                    patchedLines.add(line)
+                }
+            }
+            file.writeText(patchedLines.joinToString("\n") + "\n")
+        }
+
         if (!launcher.exists()) {
             logger.warn("patchLinuxLauncher: ${launcher.absolutePath} not found, skipping.")
             return@doLast
         }
         if (realBinary.exists()) {
+            listOf(cfgFile, newCfgFile, libAppDir.resolve("Metrolist.bin.cfg")).forEach { patchCfgFile(it) }
             logger.info("patchLinuxLauncher: already patched, skipping.")
             return@doLast
         }
@@ -970,10 +989,14 @@ tasks.register("patchLinuxLauncher") {
         // Rename the real binary
         launcher.renameTo(realBinary)
 
-        // Copy the config file next to the renamed binary AND in lib/app (launcher looks for <binary>.cfg)
+        // Patch config file to use wildcard classpath (JDK-8380085 fix) and copy for launcher
         if (cfgFile.exists()) {
+            patchCfgFile(cfgFile)
             cfgFile.copyTo(newCfgFile, overwrite = true)
             cfgFile.copyTo(libAppDir.resolve("Metrolist.bin.cfg"), overwrite = true)
+        } else {
+            patchCfgFile(newCfgFile)
+            patchCfgFile(libAppDir.resolve("Metrolist.bin.cfg"))
         }
 
         // Write the wrapper script
