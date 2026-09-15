@@ -1070,7 +1070,7 @@
     <!-- Translators: Label for sources in the player menu and lyrics view. -->
     <string name="sources">Sources</string>
     <!-- Translators: Supporting text beneath the upstream providers option in the lyrics. -->
-    <string name="lyrics_upstream_providers_desc">Set source priority with the arrow buttons. Toggle each source on or off. The app tries enabled sources in this order.</string>
+    <string name="lyrics_upstream_providers_desc">Choose and order sources in the manual picker. Automatic fetching uses Lyprio, then LRCLIB and Zemer; the other direct sources are used only when Lyprio is unavailable.</string>
     <!-- Translators: Supporting text beneath the provider better lyrics option in the lyrics. -->
     <string name="lyrics_provider_better_lyrics_description">Word-synced TTML with singer roles, background vocals, and transliterations when available.</string>
     <!-- Translators: Supporting text beneath the provider unison option in the lyrics. -->
@@ -1102,7 +1102,7 @@
     <!-- Translators: Label for behavior in the lyrics. -->
     <string name="lyrics_behavior">Lyrics behavior</string>
     <!-- Translators: Label for source preference in the lyrics. -->
-    <string name="lyrics_source_preference">Lyrics source preference</string>
+    <string name="lyrics_source_preference">Manual lyrics sources</string>
     <!-- Translators: Imperative action label for hide status bar fullscreen in the lyrics. -->
     <string name="lyrics_hide_status_bar_fullscreen">Hide media control on fullscreen</string>
     <!-- Translators: Supporting text beneath the hide status bar fullscreen option in the lyrics. -->
@@ -1772,6 +1772,8 @@
     <string name="brand_deepl" translatable="false">DeepL</string>
     <!-- Translators: Option or section label for google translate in the settings. -->
     <string name="brand_google_translate" translatable="false">Google Translate</string>
+    <!-- Translators: Option or section label for Lyprio in the settings. -->
+    <string name="brand_lyprio" translatable="false">Lyprio</string>
     <!-- Translators: Option or section label for lyrics plus in the settings. -->
     <string name="brand_lyrics_plus" translatable="false">LyricsPlus</string>
     <!-- Translators: Option or section label for better lyrics in the settings. -->
@@ -2937,6 +2939,8 @@
     <string name="crossfade_gapless_desc">Don\u0027t crossfade if the album is gapless</string>
 
     <!-- Romanization Settings -->
+    <!-- Translators: Option to show translations included with lyrics. -->
+    <string name="lyrics_show_translations">Show translations</string>
     <!-- Translators: Heading for romanize in the lyrics. -->
     <string name="lyrics_romanize_title">Romanization</string>
     <!-- Translators: Option or section label for offline content in the settings. -->
@@ -2954,7 +2958,7 @@
 
     <!-- Lyrics Offset Settings -->
     <!-- Translators: Label for offset in the lyrics. -->
-    <string name="lyrics_offset">Lyrics Offset</string>
+    <string name="lyrics_offset">Lyrics offset</string>
 
     <!-- Settings home items -->
     <!-- Translators: Option or section label for lyrics translation in the settings. -->

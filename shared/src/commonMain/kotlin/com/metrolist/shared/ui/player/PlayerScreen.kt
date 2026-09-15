@@ -163,6 +163,7 @@ import com.metrolist.shared.ui.components.VintagePlayerControlsText
 import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
+import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.components.rememberBottomSheetState
@@ -258,6 +259,7 @@ fun PlayerScreen(
     var showLyrics by remember { mutableStateOf(false) }
     var isLyricsExpanded by remember { mutableStateOf(false) }
     var showLyricsMenu by remember { mutableStateOf(false) }
+    var showLyricsOffsetEditor by remember(song.id) { mutableStateOf(false) }
     var showPlayerMenu by remember { mutableStateOf(false) }
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var showCastDialog by remember { mutableStateOf(false) }
@@ -354,10 +356,16 @@ fun PlayerScreen(
         }
     }
 
-    val shouldLoadLyrics = showLyrics || Settings.shared.showLyricsOnPlayer
-    LaunchedEffect(song.id, shouldLoadLyrics) {
-        if (shouldLoadLyrics) {
-            lyricsViewModel.loadLyrics(song)
+    LaunchedEffect(song.id, showLyrics) {
+        if (showLyrics) lyricsViewModel.loadLyrics(song)
+    }
+
+    val nextSong = state.queue.getOrNull(state.currentQueueIndex + 1)
+    val shouldPrefetchLyrics = showLyrics && state.positionMs >= 30_000L
+    LaunchedEffect(song.id, nextSong?.id, shouldPrefetchLyrics) {
+        if (shouldPrefetchLyrics && nextSong != null) {
+            delay(1_000L)
+            lyricsViewModel.prefetchLyrics(nextSong)
         }
     }
 
@@ -455,13 +463,17 @@ fun PlayerScreen(
             }
 
         BackHandler(enabled = queueSheetState.progress <= 0.2f) {
-            coroutineScope.launch {
-                playerTranslationY.animateTo(
-                    targetValue = screenHeightPx,
-                    animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-                )
-                onDismiss()
-                playerTranslationY.snapTo(0f)
+            if (showLyricsOffsetEditor) {
+                showLyricsOffsetEditor = false
+            } else {
+                coroutineScope.launch {
+                    playerTranslationY.animateTo(
+                        targetValue = screenHeightPx,
+                        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                    )
+                    onDismiss()
+                    playerTranslationY.snapTo(0f)
+                }
             }
         }
 
@@ -588,6 +600,9 @@ fun PlayerScreen(
                     if (useTabletLayout) {
                         TabletPlayerContent(
                             song = song,
+                            showLyricsOffsetEditor = showLyricsOffsetEditor,
+                            onLyricsOffsetChange = { offset -> lyricsViewModel.updateLyricsOffset(song.id, offset) },
+                            onDoneLyricsOffset = { showLyricsOffsetEditor = false },
                             state = state,
                             lyricsUiState = lyricsUiState,
                             showLyrics = showLyrics,
@@ -624,6 +639,9 @@ fun PlayerScreen(
                     } else {
                         LandscapePlayerContent(
                             song = song,
+                            showLyricsOffsetEditor = showLyricsOffsetEditor,
+                            onLyricsOffsetChange = { offset -> lyricsViewModel.updateLyricsOffset(song.id, offset) },
+                            onDoneLyricsOffset = { showLyricsOffsetEditor = false },
                             state = state,
                             lyricsUiState = lyricsUiState,
                             showLyrics = showLyrics,
@@ -982,6 +1000,19 @@ fun PlayerScreen(
                             }
                         }
 
+                        AnimatedVisibility(
+                            visible = showLyrics && showLyricsOffsetEditor,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut(),
+                        ) {
+                            LyricsOffsetEditor(
+                                offsetMs = lyricsUiState.timingOffsetMs,
+                                onOffsetChange = { offset -> lyricsViewModel.updateLyricsOffset(song.id, offset) },
+                                onDone = { showLyricsOffsetEditor = false },
+                                contentColor = contentColor,
+                            )
+                        }
+
                         Column(
                             modifier = Modifier.fillMaxWidth().then(playerDragModifier),
                         ) {
@@ -1335,8 +1366,9 @@ fun PlayerScreen(
                         onSelectProvider = { providerResult ->
                             lyricsViewModel.selectProviderResult(song, providerResult)
                         },
-                        onOffsetChange = { offset ->
-                            lyricsViewModel.updateLyricsOffset(song.id, offset)
+                        onShowLyricsOffset = {
+                            showLyricsMenu = false
+                            showLyricsOffsetEditor = true
                         },
                         onSaveCustomLyrics = { customLyricsText ->
                             lyricsViewModel.saveCustomLyrics(song.id, customLyricsText)
@@ -1583,6 +1615,9 @@ private val LandscapePlayerPaneGap = 56.dp
 @Composable
 private fun TabletPlayerContent(
     song: SongItem,
+    showLyricsOffsetEditor: Boolean,
+    onLyricsOffsetChange: (Int) -> Unit,
+    onDoneLyricsOffset: () -> Unit,
     state: PlaybackUiState,
     lyricsUiState: LyricsUiState,
     showLyrics: Boolean,
@@ -1831,7 +1866,7 @@ private fun TabletPlayerContent(
                             alpha = lyricsFraction
                         },
             ) {
-                Box(
+                Column(
                     modifier =
                         Modifier
                             .fillMaxSize()
@@ -1866,8 +1901,16 @@ private fun TabletPlayerContent(
                         isLoading = lyricsUiState.isLoading,
                         textColor = contentColor,
                         songId = song.id,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.weight(1f),
                     )
+                    AnimatedVisibility(visible = showLyricsOffsetEditor) {
+                        LyricsOffsetEditor(
+                            offsetMs = lyricsUiState.timingOffsetMs,
+                            onOffsetChange = onLyricsOffsetChange,
+                            onDone = onDoneLyricsOffset,
+                            contentColor = contentColor,
+                        )
+                    }
                 }
             }
         }
@@ -1878,6 +1921,9 @@ private fun TabletPlayerContent(
 @Composable
 private fun LandscapePlayerContent(
     song: SongItem,
+    showLyricsOffsetEditor: Boolean,
+    onLyricsOffsetChange: (Int) -> Unit,
+    onDoneLyricsOffset: () -> Unit,
     state: PlaybackUiState,
     lyricsUiState: LyricsUiState,
     showLyrics: Boolean,
@@ -1939,59 +1985,69 @@ private fun LandscapePlayerContent(
                 contentAlignment = Alignment.Center,
             ) {
                 val artworkSize = minOf(maxWidth, maxHeight)
-                AnimatedContent(
-                    targetState = showLyrics,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    label = "landscapeLyricsToggle",
-                    modifier = Modifier.fillMaxSize(),
-                ) { isLyricsShowing ->
-                    if (isLyricsShowing) {
-                        val providerText =
-                            if (lyricsUiState.provider == "Local" || lyricsUiState.provider == "METROLIST_LOCAL") {
-                                stringResource(Res.string.local)
-                            } else {
-                                lyricsUiState.provider
-                            }
-                        val providedByTemplate = stringResource(Res.string.lyrics_provided_by, "%s")
-                        val writtenByTemplate = stringResource(Res.string.lyrics_written_by, "%s")
+                Column(modifier = Modifier.fillMaxSize()) {
+                    AnimatedContent(
+                        targetState = showLyrics,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "landscapeLyricsToggle",
+                        modifier = Modifier.weight(1f),
+                    ) { isLyricsShowing ->
+                        if (isLyricsShowing) {
+                            val providerText =
+                                if (lyricsUiState.provider == "Local" || lyricsUiState.provider == "METROLIST_LOCAL") {
+                                    stringResource(Res.string.local)
+                                } else {
+                                    lyricsUiState.provider
+                                }
+                            val providedByTemplate = stringResource(Res.string.lyrics_provided_by, "%s")
+                            val writtenByTemplate = stringResource(Res.string.lyrics_written_by, "%s")
 
-                        LyricsView(
-                            noLyricsText = stringResource(Res.string.lyrics_not_found),
-                            autoScrollText = stringResource(Res.string.lyrics_auto_scroll_btn),
-                            lyricsProvidedBy = { providerName ->
-                                providedByTemplate.replace("%s", providerName)
-                            },
-                            lyricsWrittenBy = { writers ->
-                                writtenByTemplate.replace("%s", writers.joinToString())
-                            },
-                            lyrics = lyricsUiState.lyrics,
-                            songwriters = lyricsUiState.songwriters,
-                            agents = lyricsUiState.agents,
-                            provider = providerText,
-                            currentPosition = displayedPosition.toLong(),
-                            timingOffsetMs = lyricsUiState.timingOffsetMs,
-                            isPlaying = state.isPlaying,
-                            onSeek = { playbackController.seekTo(it) },
-                            isLoading = lyricsUiState.isLoading,
-                            textColor = contentColor,
-                            songId = song.id,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else if (song.thumbnail != null) {
-                        AsyncImage(
-                            url = song.thumbnail,
-                            contentDescription = stringResource(Res.string.album_art),
-                            modifier =
-                                Modifier
-                                    .size(artworkSize)
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .artworkSwipe(
-                                        enabled = Settings.shared.swipeThumbnail,
-                                        sensitivity = Settings.shared.swipeSensitivity,
-                                        onPrevious = playbackController::skipToPrevious,
-                                        onNext = playbackController::skipToNext,
-                                    ),
-                            contentScale = ContentScale.Crop,
+                            LyricsView(
+                                noLyricsText = stringResource(Res.string.lyrics_not_found),
+                                autoScrollText = stringResource(Res.string.lyrics_auto_scroll_btn),
+                                lyricsProvidedBy = { providerName ->
+                                    providedByTemplate.replace("%s", providerName)
+                                },
+                                lyricsWrittenBy = { writers ->
+                                    writtenByTemplate.replace("%s", writers.joinToString())
+                                },
+                                lyrics = lyricsUiState.lyrics,
+                                songwriters = lyricsUiState.songwriters,
+                                agents = lyricsUiState.agents,
+                                provider = providerText,
+                                currentPosition = displayedPosition.toLong(),
+                                timingOffsetMs = lyricsUiState.timingOffsetMs,
+                                isPlaying = state.isPlaying,
+                                onSeek = { playbackController.seekTo(it) },
+                                isLoading = lyricsUiState.isLoading,
+                                textColor = contentColor,
+                                songId = song.id,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else if (song.thumbnail != null) {
+                            AsyncImage(
+                                url = song.thumbnail,
+                                contentDescription = stringResource(Res.string.album_art),
+                                modifier =
+                                    Modifier
+                                        .size(artworkSize)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .artworkSwipe(
+                                            enabled = Settings.shared.swipeThumbnail,
+                                            sensitivity = Settings.shared.swipeSensitivity,
+                                            onPrevious = playbackController::skipToPrevious,
+                                            onNext = playbackController::skipToNext,
+                                        ),
+                                contentScale = ContentScale.Crop,
+                            )
+                        }
+                    }
+                    AnimatedVisibility(visible = showLyrics && showLyricsOffsetEditor) {
+                        LyricsOffsetEditor(
+                            offsetMs = lyricsUiState.timingOffsetMs,
+                            onOffsetChange = onLyricsOffsetChange,
+                            onDone = onDoneLyricsOffset,
+                            contentColor = contentColor,
                         )
                     }
                 }

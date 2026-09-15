@@ -126,6 +126,98 @@ class LyricsRepositoryTest {
         }
 
     @Test
+    fun automaticDefaultUsesOnlyLrcLibZemerAndYouTubeAfterLyprioMiss() =
+        runBlocking {
+            val calls = mutableListOf<LyricsProvider>()
+            val lyrics = MlxBuilder().meta("YouTube").line(1_000, "Line").build()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider? {
+                        calls += provider
+                        return if (provider == LyricsProvider.YOUTUBE) LyricsWithProvider(lyrics, "YouTube") else null
+                    }
+                }
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+
+            client.use {
+                val result =
+                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getLyrics(
+                        videoId = "video",
+                        title = "Title",
+                        artist = "Artist",
+                        duration = 180_000,
+                    )
+
+                assertEquals("YouTube", result?.provider)
+                assertEquals(
+                    listOf(
+                        LyricsProvider.LYPRIO,
+                        LyricsProvider.LRCLIB,
+                        LyricsProvider.ZEMER,
+                        LyricsProvider.YOUTUBESUBTITLE,
+                        LyricsProvider.YOUTUBE,
+                    ),
+                    calls,
+                )
+            }
+        }
+
+    @Test
+    fun automaticDefaultUsesDirectProvidersWhenLyprioFails() =
+        runBlocking {
+            val lyrics = MlxBuilder().meta("BetterLyrics").line(1_000, "Line").build()
+            val calls = mutableListOf<LyricsProvider>()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider? {
+                        calls += provider
+                        if (provider == LyricsProvider.LYPRIO) error("offline")
+                        return if (provider == LyricsProvider.BETTERLYRICS) {
+                            LyricsWithProvider(lyrics, "BetterLyrics")
+                        } else {
+                            null
+                        }
+                    }
+                }
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+
+            client.use {
+                val result =
+                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getLyrics(
+                        videoId = "video",
+                        title = "Title",
+                        artist = "Artist",
+                        duration = 180_000,
+                    )
+
+                assertEquals("BetterLyrics", result?.provider)
+                assertEquals(
+                    listOf(
+                        LyricsProvider.LYPRIO,
+                        LyricsProvider.LRCLIB,
+                        LyricsProvider.ZEMER,
+                        LyricsProvider.BETTERLYRICS,
+                    ),
+                    calls,
+                )
+            }
+        }
+
+    @Test
     fun automaticSelectionHonorsProviderPriorityBeforeSyncQuality() =
         runBlocking {
             val plain = MlxBuilder().meta("Plain").unsyncedLine("Plain text").build()
@@ -382,17 +474,20 @@ class LyricsRepositoryTest {
         }
 
     @Test
-    fun mlxParserParsesRomanLyricsSection() {
+    fun mlxParserParsesRomanAndTranslatedLyricsSections() {
         val mlx =
             """
             [meta]
-            mlx_version=1.0
+            mlx_version=2.0
 
             [lyrics]
             [00:10.000~00:12.000]<00:10.000>あ <00:11.000>い<00:12.000>
 
             [romanLyrics]
             [00:10.000~00:12.000]<00:10.000>a <00:11.000>i<00:12.000>
+
+            [translatedLyrics]
+            [00:10.000~00:12.000]love
             """.trimIndent()
 
         val doc = MlxParser.parse(mlx)
@@ -400,9 +495,52 @@ class LyricsRepositoryTest {
         val line = doc.lines.first()
         assertEquals("あ い", line.text)
         assertEquals("a i", line.romanizedText)
+        assertEquals("love", line.translatedText)
         assertEquals(2, line.romanizedWords?.size)
         assertEquals("a", line.romanizedWords?.get(0)?.text)
         assertEquals("i", line.romanizedWords?.get(1)?.text)
+    }
+
+    @Test
+    fun mlxParserParsesJsonV2() {
+        val mlx =
+            """
+            {
+              "version": 2,
+              "provider": "LYPRIO",
+              "subprovider": "APPLE_MUSIC",
+              "sourceFormat": "ttml",
+              "syncType": "word",
+              "source": {"name": "Apple Music", "id": "source-id"},
+              "song": {"title": "Song", "album": "Album", "durationMs": 2000, "language": "ja"},
+              "colors": {"background": "#000", "text": "#fff"},
+              "agents": {"v1": {"type": "person", "name": "Singer", "color": "#123456"}},
+              "parts": [{"name": "Verse", "startMs": 1000, "endMs": 2000}],
+              "lines": [{
+                "startMs": 1000,
+                "endMs": 2000,
+                "text": "主",
+                "agent": "v1",
+                "part": 0,
+                "words": [{"text": "主", "startMs": 1000, "endMs": 2000}],
+                "backgroundWords": [{"text": "背景", "startMs": 1250, "endMs": 1750}],
+                "romanizedText": "shu",
+                "translatedText": "main"
+              }]
+            }
+            """.trimIndent()
+
+        val doc = MlxParser.parse(mlx)
+        val line = doc.lines.single()
+        assertEquals("LYPRIO", doc.meta.provider)
+        assertEquals("APPLE_MUSIC", doc.meta.subprovider)
+        assertEquals("ttml", doc.meta.sourceFormat)
+        assertEquals("Album", doc.song.album)
+        assertEquals("#123456", doc.agents.getValue("v1").color)
+        assertEquals("Verse", line.songPart)
+        assertEquals("shu", line.romanizedText)
+        assertEquals("main", line.translatedText)
+        assertEquals(true, line.words?.last()?.isBackground)
     }
 
     @Test
@@ -449,6 +587,9 @@ class LyricsRepositoryTest {
 
     @Test
     fun parseEnabledFromStoredCsvHandlesNoneAndSubsets() {
+        val previousDefault = "BETTERLYRICS,UNISON,LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS,ZEMER"
+        assertEquals(LyricsProvider.userConfigurable, LyricsProvider.parseUserOrderFromStoredCsv(previousDefault))
+        assertEquals(LyricsProvider.userConfigurable.toSet(), LyricsProvider.parseEnabledFromStoredCsv(previousDefault))
         assertEquals(LyricsProvider.userConfigurable.toSet(), LyricsProvider.parseEnabledFromStoredCsv(""))
         assertEquals(LyricsProvider.userConfigurable.toSet(), LyricsProvider.parseEnabledFromStoredCsv("   "))
         assertEquals(emptySet(), LyricsProvider.parseEnabledFromStoredCsv("NONE"))

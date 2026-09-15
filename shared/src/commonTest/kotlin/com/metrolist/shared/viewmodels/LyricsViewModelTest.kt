@@ -97,7 +97,7 @@ class LyricsViewModelTest {
         }
 
     @Test
-    fun updateLyricsOffset_updatesStateAndClamps() =
+    fun updateLyricsOffset_updatesStateWithoutRangeLimit() =
         runTest {
             val repository = createRepository()
             val viewModel = LyricsViewModel(repository, backgroundScope, StandardTestDispatcher(testScheduler))
@@ -108,10 +108,10 @@ class LyricsViewModelTest {
             assertEquals(250, viewModel.uiState.value.timingOffsetMs)
 
             viewModel.updateLyricsOffset("test_song_1", 9999)
-            assertEquals(3000, viewModel.uiState.value.timingOffsetMs)
+            assertEquals(9999, viewModel.uiState.value.timingOffsetMs)
 
             viewModel.updateLyricsOffset("test_song_1", -5000)
-            assertEquals(-3000, viewModel.uiState.value.timingOffsetMs)
+            assertEquals(-5000, viewModel.uiState.value.timingOffsetMs)
         }
 
     @Test

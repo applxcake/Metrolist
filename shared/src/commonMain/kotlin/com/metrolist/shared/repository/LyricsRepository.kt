@@ -1,7 +1,6 @@
 package com.metrolist.shared.repository
 
 import com.metrolist.shared.api.lyrics.LyricsAiResult
-import com.metrolist.shared.api.lyrics.LyricsAvailabilityClient
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.LyricsUtils
@@ -94,7 +93,6 @@ class LyricsRepository(
     private val lyricsTranslationClient: LyricsTranslationClient,
     private val databaseDao: DatabaseDao? = null,
     private val youtubeLyricsApi: YouTubeLyricsApi? = null,
-    private val lyricsAvailabilityClient: LyricsAvailabilityClient? = null,
 ) {
     private val translationLocksGuard = Mutex()
     private val translationLocks = linkedMapOf<String, Mutex>()
@@ -130,7 +128,7 @@ class LyricsRepository(
         artist: String,
         duration: Long?,
         album: String? = null,
-        preferredProviders: List<LyricsProvider> = LyricsProvider.userConfigurable + LyricsProvider.afterUserLyricsFallbacks,
+        preferredProviders: List<LyricsProvider>? = null,
         skipCache: Boolean = false,
     ): LyricsWithProviderModel? {
         val cachedLyrics = databaseDao?.cachedLyrics(videoId)
@@ -143,18 +141,18 @@ class LyricsRepository(
                 }?.let { entity -> return LyricsWithProviderModel(entity.lyrics, entity.provider) }
         }
 
-        val upstream =
-            preferredProviders
+        val providers =
+            (preferredProviders ?: listOf(LyricsProvider.LYPRIO))
                 .asSequence()
                 .filter { it != LyricsProvider.AUTO }
                 .distinct()
-                .toList()
+                .toMutableList()
 
-        val unavailable = if (skipCache) emptySet() else lyricsAvailabilityClient?.unavailableProviders(videoId, upstream).orEmpty()
-        val reports = linkedMapOf<LyricsProvider, Boolean>()
         var finalResult: LyricsWithProviderModel? = null
         var hadProviderFailure = false
-        for (provider in upstream.filterNot { it in unavailable }) {
+        var index = 0
+        while (index < providers.size) {
+            val provider = providers[index++]
             val fetch = fetchProviderLyrics(videoId, title, artist, duration, album, provider)
             hadProviderFailure = hadProviderFailure || fetch.failed
             val result =
@@ -162,13 +160,14 @@ class LyricsRepository(
                     candidate.lyrics.isNotBlank() &&
                         LyricsUtils.parseLyrics(candidate.lyrics).any { it.text.isNotBlank() }
                 }
-            if (!fetch.failed) reports[provider] = result != null
             if (result != null) {
                 finalResult = result
                 break
             }
+            if (preferredProviders == null && provider == LyricsProvider.LYPRIO) {
+                providers += if (fetch.failed) LyricsProvider.lyprioFailureFallbacks else LyricsProvider.lyprioMissFallbacks
+            }
         }
-        lyricsAvailabilityClient?.report(videoId, reports)
 
         if (databaseDao != null && (finalResult != null || !hadProviderFailure)) {
             currentCoroutineContext().ensureActive()
@@ -200,17 +199,11 @@ class LyricsRepository(
     ): Flow<LyricsProviderResult> =
         flow {
             val providers = preferredProviders.filter { it != LyricsProvider.AUTO }.distinct()
-            val unavailable = lyricsAvailabilityClient?.unavailableProviders(videoId, providers).orEmpty()
-            val reports = linkedMapOf<LyricsProvider, Boolean>()
-            for (provider in providers.filterNot { it in unavailable }) {
+            for (provider in providers) {
                 val fetch = fetchProviderLyrics(videoId, title, artist, duration, album, provider)
                 val result = fetch.lyrics
                 val parsed = result?.lyrics?.let(LyricsUtils::parseLyrics).orEmpty()
-                if (result == null || parsed.none { it.text.isNotBlank() }) {
-                    if (!fetch.failed) reports[provider] = false
-                    continue
-                }
-                reports[provider] = true
+                if (result == null || parsed.none { it.text.isNotBlank() }) continue
 
                 emit(
                     LyricsProviderResult(
@@ -221,7 +214,6 @@ class LyricsRepository(
                     ),
                 )
             }
-            lyricsAvailabilityClient?.report(videoId, reports)
         }
 
     suspend fun getProviderResults(
@@ -289,7 +281,7 @@ class LyricsRepository(
         offsetMs: Int,
     ): Boolean {
         val dao = databaseDao ?: return false
-        dao.setLyricsOffset(videoId, offsetMs.coerceIn(-3000, 3000))
+        dao.setLyricsOffset(videoId, offsetMs)
         return true
     }
 
@@ -315,52 +307,39 @@ class LyricsRepository(
         duration: Long? = null,
         album: String? = null,
     ): MlxDocument? {
-        val providers = listOf(LyricsProvider.UNISON, LyricsProvider.YOUTUBESUBTITLE)
-        val unavailable = lyricsAvailabilityClient?.unavailableProviders(videoId, providers).orEmpty()
-        val reports = linkedMapOf<LyricsProvider, Boolean>()
-        if (LyricsProvider.UNISON !in unavailable) {
-            val unisonResult =
-                try {
-                    lyricsClient.getLyrics(
-                        title = title ?: richLyrics.song.title.orEmpty(),
-                        artist = artist ?: richLyrics.song.artist.orEmpty(),
-                        duration = duration,
-                        album = album,
-                        videoId = videoId,
-                        provider = LyricsProvider.UNISON,
-                    )
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    null
-                }
-            reports[LyricsProvider.UNISON] = unisonResult != null
+        val unisonResult =
+            try {
+                lyricsClient.getLyrics(
+                    title = title ?: richLyrics.song.title.orEmpty(),
+                    artist = artist ?: richLyrics.song.artist.orEmpty(),
+                    duration = duration,
+                    album = album,
+                    videoId = videoId,
+                    provider = LyricsProvider.UNISON,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
 
-            if (unisonResult != null) {
-                val unisonDoc = withContext(Dispatchers.Default) { LyricsUtils.parseMlxDocument(unisonResult.lyrics) }
-                if (unisonDoc != null) {
-                    val retimed =
-                        withContext(Dispatchers.Default) {
-                            MusicVideoLyricsRetimer.retimeLyrics(richLyrics, unisonDoc.toTranscriptCues())
-                        }
-                    if (retimed != null && retimed.score >= MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE) {
-                        lyricsAvailabilityClient?.report(videoId, reports)
-                        return retimed.document
+        if (unisonResult != null) {
+            val unisonDoc = withContext(Dispatchers.Default) { LyricsUtils.parseMlxDocument(unisonResult.lyrics) }
+            if (unisonDoc != null) {
+                val retimed =
+                    withContext(Dispatchers.Default) {
+                        MusicVideoLyricsRetimer.retimeLyrics(richLyrics, unisonDoc.toTranscriptCues())
                     }
+                if (retimed != null && retimed.score >= MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE) {
+                    return retimed.document
                 }
             }
         }
 
-        val api = youtubeLyricsApi
-        if (api == null || LyricsProvider.YOUTUBESUBTITLE in unavailable) {
-            lyricsAvailabilityClient?.report(videoId, reports)
-            return null
-        }
+        val api = youtubeLyricsApi ?: return null
         val subtitleProvider = YouTubeSubtitleLyricsProvider(api)
 
         val allCueTracks = subtitleProvider.getAllTranscriptCueTracks(videoId)
-        reports[LyricsProvider.YOUTUBESUBTITLE] = allCueTracks.isNotEmpty()
-        lyricsAvailabilityClient?.report(videoId, reports)
         if (allCueTracks.isEmpty()) return null
 
         val finalResult =

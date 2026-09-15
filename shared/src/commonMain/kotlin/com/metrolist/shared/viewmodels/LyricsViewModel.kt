@@ -6,6 +6,7 @@ import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.lyricsProviderLabel
 import com.metrolist.shared.repository.LOCAL_LYRICS_PROVIDER
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.Settings
@@ -63,10 +64,7 @@ class LyricsViewModel(
     ) {
         val requestTitle = customTitle ?: song.title
         val requestArtist = customArtist ?: song.artists.joinToString { it.name }
-        val providerOrder = Settings.shared.lyricsProviderOrder
-        val enabledProviders = Settings.shared.lyricsEnabledProviders
-        val requestKey =
-            "${song.id}\u0000$requestTitle\u0000$requestArtist\u0000$providerOrder\u0000$enabledProviders\u0000$forceAiTranslation"
+        val requestKey = "${song.id}\u0000$requestTitle\u0000$requestArtist\u0000$forceAiTranslation"
 
         if (!skipCache && lyricsRequestKey == requestKey && _uiState.value.songId == song.id) {
             return
@@ -97,10 +95,6 @@ class LyricsViewModel(
         lyricsFetchJob =
             scope.launch {
                 try {
-                    val userOrder = LyricsProvider.parseUserOrderFromStoredCsv(providerOrder)
-                    val enabledParsed = LyricsProvider.parseEnabledFromStoredCsv(enabledProviders)
-                    val preferred = LyricsProvider.preferredProvidersForFetch(userOrder, enabledParsed)
-
                     // Read after queued edits, without holding the lock during a network fetch.
                     lyricsWriteMutex.withLock {}
                     val offsetMs =
@@ -116,7 +110,6 @@ class LyricsViewModel(
                                 artist = requestArtist,
                                 duration = (song.duration ?: 0) * 1000L,
                                 album = song.album?.name,
-                                preferredProviders = preferred,
                                 skipCache = skipCache,
                             )
                         }
@@ -143,7 +136,7 @@ class LyricsViewModel(
                             rawLyrics = rawLyrics,
                             songwriters = mlxSongwriters,
                             agents = document?.agents ?: emptyMap(),
-                            provider = result?.provider,
+                            provider = lyricsProviderLabel(result?.provider, document),
                             timingOffsetMs = if (offsetRequestId == lyricsOffsetRequestId) offsetMs else current.timingOffsetMs,
                             isLoading = false,
                             manualAiTranslationEnabled = forceAiTranslation,
@@ -265,7 +258,7 @@ class LyricsViewModel(
                             rawLyrics = result.lyrics,
                             songwriters = songwriters,
                             agents = document?.agents ?: emptyMap(),
-                            provider = result.providerName,
+                            provider = lyricsProviderLabel(result.providerName, document),
                             timingOffsetMs = if (offsetRequestId == lyricsOffsetRequestId) offsetMs else it.timingOffsetMs,
                             isLoading = false,
                         )
@@ -287,15 +280,14 @@ class LyricsViewModel(
         songId: String,
         offsetMs: Int,
     ) {
-        val clamped = offsetMs.coerceIn(-3000, 3000)
         if (_uiState.value.songId == songId) ++lyricsOffsetRequestId
         _uiState.update { current ->
-            if (current.songId == songId) current.copy(timingOffsetMs = clamped) else current
+            if (current.songId == songId) current.copy(timingOffsetMs = offsetMs) else current
         }
         scope.launch {
             lyricsWriteMutex.withLock {
                 withContext(workerDispatcher) {
-                    lyricsRepository.setLyricsOffset(songId, clamped)
+                    lyricsRepository.setLyricsOffset(songId, offsetMs)
                 }
             }
         }
@@ -364,6 +356,25 @@ class LyricsViewModel(
                     _uiState.update { it.copy(isLoading = false) }
                 }
             }
+        }
+    }
+
+    suspend fun prefetchLyrics(song: SongItem) {
+        try {
+            lyricsFetchJob?.join()
+            withContext(workerDispatcher) {
+                lyricsRepository.getLyrics(
+                    videoId = song.id,
+                    title = song.title,
+                    artist = song.artists.joinToString { it.name },
+                    duration = (song.duration ?: 0) * 1000L,
+                    album = song.album?.name,
+                )
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // Prefetch failures are retried if the user opens the next song's lyrics.
         }
     }
 

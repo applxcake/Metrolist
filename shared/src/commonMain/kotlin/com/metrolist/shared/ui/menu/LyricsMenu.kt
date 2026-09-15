@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -28,15 +27,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,10 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
@@ -59,25 +51,20 @@ import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.choose_lyrics
 import com.metrolist.shared.generated.resources.copied
 import com.metrolist.shared.generated.resources.copy
-import com.metrolist.shared.generated.resources.decrease
 import com.metrolist.shared.generated.resources.edit
 import com.metrolist.shared.generated.resources.edit_lyrics
-import com.metrolist.shared.generated.resources.increase
 import com.metrolist.shared.generated.resources.loading_provider_results
 import com.metrolist.shared.generated.resources.lyrics_offset
-import com.metrolist.shared.generated.resources.lyrics_offset_invalid_format
-import com.metrolist.shared.generated.resources.lyrics_offset_out_of_range
 import com.metrolist.shared.generated.resources.lyrics_providers_loading
 import com.metrolist.shared.generated.resources.lyrics_romanize_title
+import com.metrolist.shared.generated.resources.lyrics_show_translations
 import com.metrolist.shared.generated.resources.lyrics_timing_line_synced
 import com.metrolist.shared.generated.resources.lyrics_timing_unsynced
 import com.metrolist.shared.generated.resources.lyrics_timing_word_synced
-import com.metrolist.shared.generated.resources.ms_unit
 import com.metrolist.shared.generated.resources.no_provider_results_found
 import com.metrolist.shared.generated.resources.offset_ms
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.refetch
-import com.metrolist.shared.generated.resources.reset
 import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.search_lyrics
 import com.metrolist.shared.generated.resources.song_artists
@@ -108,14 +95,13 @@ fun LyricsMenu(
     onRefetch: (customTitle: String?, customArtist: String?) -> Unit,
     onLoadProviders: (customTitle: String?, customArtist: String?) -> Unit,
     onSelectProvider: (LyricsProviderResult) -> Unit,
-    onOffsetChange: (Int) -> Unit,
+    onShowLyricsOffset: () -> Unit,
     onSaveCustomLyrics: (String) -> Unit,
     onManualAiTranslationChange: ((Boolean) -> Unit)? = null,
 ) {
     val clipboard = LocalClipboardManager.current
     val coroutineScope = rememberCoroutineScope()
 
-    var showOffsetDialog by remember { mutableStateOf(false) }
     var showEditDialog by remember { mutableStateOf(false) }
     var showProviderDialog by remember { mutableStateOf(false) }
 
@@ -126,18 +112,6 @@ fun LyricsMenu(
     var romanizationEnabled by remember { mutableStateOf(Settings.shared.lyricsRomanizationEnabled) }
     var manualAiTranslationChecked by remember(lyricsUiState.manualAiTranslationEnabled) {
         mutableStateOf(lyricsUiState.manualAiTranslationEnabled)
-    }
-
-    // --- Offset Dialog ---
-    if (showOffsetDialog) {
-        LyricsOffsetDialog(
-            initialOffsetMs = lyricsUiState.timingOffsetMs,
-            onDismiss = { showOffsetDialog = false },
-            onSave = {
-                onOffsetChange(it)
-                showOffsetDialog = false
-            },
-        )
     }
 
     // --- Edit Dialog ---
@@ -342,6 +316,28 @@ fun LyricsMenu(
                         } else {
                             null
                         },
+                        if (lyricsUiState.lyrics.any { !it.translatedText.isNullOrBlank() }) {
+                            Material3MenuItemData(
+                                title = { Text(stringResource(Res.string.lyrics_show_translations)) },
+                                icon = {
+                                    Icon(
+                                        imageVector = MetrolistIcons.Outlined.Translate,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    Settings.shared.lyricsShowTranslations = !Settings.shared.lyricsShowTranslations
+                                },
+                                trailingContent = {
+                                    ExpressiveSwitch(
+                                        checked = Settings.shared.lyricsShowTranslations,
+                                        onCheckedChange = { Settings.shared.lyricsShowTranslations = it },
+                                    )
+                                },
+                            )
+                        } else {
+                            null
+                        },
                         Material3MenuItemData(
                             title = { Text(stringResource(Res.string.lyrics_romanize_title)) },
                             icon = {
@@ -377,7 +373,10 @@ fun LyricsMenu(
                                         contentDescription = null,
                                     )
                                 },
-                                onClick = { showOffsetDialog = true },
+                                onClick = {
+                                    onDismiss()
+                                    onShowLyricsOffset()
+                                },
                             )
                         } else {
                             null
@@ -516,174 +515,4 @@ fun LyricsMenu(
             Spacer(Modifier.height(24.dp))
         }
     }
-}
-
-@Composable
-fun LyricsOffsetDialog(
-    initialOffsetMs: Int,
-    onDismiss: () -> Unit,
-    onSave: (Int) -> Unit,
-) {
-    var lyricsOffset by remember(initialOffsetMs) { mutableIntStateOf(initialOffsetMs.coerceIn(-3000, 3000)) }
-    var textFieldValue by remember(initialOffsetMs) { mutableStateOf(initialOffsetMs.toString()) }
-    val parsedOffset = textFieldValue.toIntOrNull()
-    val inputError =
-        when {
-            parsedOffset == null -> stringResource(Res.string.lyrics_offset_invalid_format)
-            parsedOffset !in -3000..3000 -> stringResource(Res.string.lyrics_offset_out_of_range)
-            else -> null
-        }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(Res.string.lyrics_offset),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-            )
-        },
-        text = {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    TextField(
-                        value = textFieldValue,
-                        onValueChange = { newText ->
-                            textFieldValue = newText
-                            newText.toIntOrNull()?.takeIf { it in -3000..3000 }?.let {
-                                lyricsOffset = it
-                            }
-                        },
-                        isError = inputError != null,
-                        supportingText =
-                            inputError?.let { error ->
-                                { Text(text = error, style = MaterialTheme.typography.bodySmall) }
-                            },
-                        singleLine = true,
-                        textStyle =
-                            MaterialTheme.typography.displaySmall.copy(
-                                textAlign = TextAlign.Center,
-                                fontWeight = FontWeight.Bold,
-                            ),
-                        modifier = Modifier.widthIn(min = 120.dp, max = 160.dp),
-                        colors =
-                            TextFieldDefaults.colors(
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                            ),
-                        keyboardOptions =
-                            KeyboardOptions(
-                                keyboardType = KeyboardType.Number,
-                                imeAction = ImeAction.Done,
-                            ),
-                    )
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Text(
-                        text = stringResource(Res.string.ms_unit),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Medium,
-                    )
-
-                    if (lyricsOffset != 0) {
-                        Spacer(Modifier.width(8.dp))
-                        IconButton(
-                            onClick = {
-                                lyricsOffset = 0
-                                textFieldValue = "0"
-                            },
-                        ) {
-                            Icon(
-                                imageVector = MetrolistIcons.Default.Refresh,
-                                tint = MaterialTheme.colorScheme.primary,
-                                contentDescription = stringResource(Res.string.reset),
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    IconButton(
-                        onClick = {
-                            lyricsOffset = (lyricsOffset - 50).coerceIn(-3000, 3000)
-                            textFieldValue = lyricsOffset.toString()
-                        },
-                    ) {
-                        Icon(
-                            imageVector = MetrolistIcons.Default.Remove,
-                            contentDescription = stringResource(Res.string.decrease),
-                        )
-                    }
-
-                    Slider(
-                        value = lyricsOffset.toFloat(),
-                        onValueChange = { newValue ->
-                            val rounded = (newValue / 50).toInt() * 50
-                            lyricsOffset = rounded.coerceIn(-3000, 3000)
-                            textFieldValue = lyricsOffset.toString()
-                        },
-                        valueRange = -3000f..3000f,
-                        modifier = Modifier.weight(1f),
-                    )
-
-                    IconButton(
-                        onClick = {
-                            lyricsOffset = (lyricsOffset + 50).coerceIn(-3000, 3000)
-                            textFieldValue = lyricsOffset.toString()
-                        },
-                    ) {
-                        Icon(
-                            imageVector = MetrolistIcons.Default.Add,
-                            contentDescription = stringResource(Res.string.increase),
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.offset_ms, -3000),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = stringResource(Res.string.offset_ms, 3000),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onSave(lyricsOffset) },
-                enabled = inputError == null,
-            ) {
-                Text(stringResource(Res.string.save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.cancel))
-            }
-        },
-    )
 }

@@ -3,6 +3,7 @@ package com.metrolist.shared.api.lyrics
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.AgentType
 import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.model.MlxColors
 import com.metrolist.shared.model.MlxDocument
 import com.metrolist.shared.model.MlxMeta
 import com.metrolist.shared.model.MlxSong
@@ -53,20 +54,25 @@ object MlxParser {
 
     private val SECTION_HEADER = """^\[([a-zA-Z_]+)\]$""".toRegex()
     private val LINE_HEADER =
-        """\[(\d{1,2}:\d{2}[.:]\d{2,3})(?:~(\d{1,2}:\d{2}[.:]\d{2,3}))?(?:\|([^\]|]+))?\]""".toRegex()
+        """\[(\d+:\d{2}[.:]\d{2,3})(?:~(\d+:\d{2}[.:]\d{2,3}))?(?:\|([^\]|]+))?\]""".toRegex()
     private val PART_TAG =
-        """^\[(?:part|songpart):?(?:(\d{1,2}:\d{2}[.:]\d{2,3})(?:~(\d{1,2}:\d{2}[.:]\d{2,3}))?)?\]\s*(.*)$""".toRegex(
+        """^\[(?:part|songpart):?(?:(\d+:\d{2}[.:]\d{2,3})(?:~(\d+:\d{2}[.:]\d{2,3}))?)?\]\s*(.*)$""".toRegex(
             RegexOption.IGNORE_CASE,
         )
 
-    private val WORD_TS = """<(\d{1,2}):(\d{2})[.:](\d{2,3})>""".toRegex()
+    private val WORD_TS = """<(\d+):(\d{2})[.:](\d{2,3})>""".toRegex()
     private val INLINE_BG = """\s*\[bg:(.*)\]$""".toRegex()
 
     fun isMlxFormat(text: String): Boolean =
-        text.trimStart().startsWith("[meta]") ||
+        MlxJsonParser.isMlxJson(text) ||
+            text.trimStart().startsWith("[meta]") ||
             (text.contains("[meta]") && text.contains("[lyrics]"))
 
     fun parse(text: String): MlxDocument {
+        if (text.trimStart().startsWith('{')) {
+            if (text.length > MAX_DOCUMENT_CHARS) return emptyDocument()
+            return MlxJsonParser.parse(text) ?: emptyDocument()
+        }
         if (!isWithinBudget(text)) return emptyDocument()
         val cleanedText = text.replace("&#x27;", "'")
         val sections = mutableMapOf<String, MutableList<String>>()
@@ -83,7 +89,7 @@ object MlxParser {
             }
         }
 
-        val agents = parseAgents(sections["agents"] ?: emptyList())
+        val agents = parseAgents(sections["agents"] ?: emptyList(), parseKeyValue(sections["agentcolors"] ?: emptyList()))
         val parsedSongParts = mutableListOf<MlxSongPart>()
         val mainLines = parseLyricsSection(sections["lyrics"] ?: emptyList(), agents, parsedSongParts)
         val externalSongParts = parseSongParts(sections["songparts"] ?: sections["song_parts"] ?: emptyList())
@@ -127,7 +133,7 @@ object MlxParser {
             }
 
         val romanSection = sections["romanlyrics"] ?: sections["roman_lyrics"]
-        val finalLines =
+        val romanizedLines =
             if (!romanSection.isNullOrEmpty()) {
                 val romanLines = parseLyricsSection(romanSection, agents)
                 val romanMap = romanLines.associateBy { it.time }
@@ -145,6 +151,18 @@ object MlxParser {
             } else {
                 linesWithSongParts
             }
+        val translatedSection = sections["translatedlyrics"] ?: sections["translated_lyrics"]
+        val finalLines =
+            if (!translatedSection.isNullOrEmpty()) {
+                val translatedLines = parseLyricsSection(translatedSection, agents)
+                val translatedMap = translatedLines.associateBy { it.time }
+                romanizedLines.mapIndexed { index, mainEntry ->
+                    val matchingTranslation = translatedMap[mainEntry.time] ?: translatedLines.getOrNull(index)
+                    mainEntry.copy(translatedText = matchingTranslation?.text?.takeIf { it.isNotBlank() })
+                }
+            } else {
+                romanizedLines
+            }
 
         return MlxDocument(
             meta = parseMeta(sections["meta"] ?: emptyList()),
@@ -152,6 +170,7 @@ object MlxParser {
             agents = agents,
             lines = finalLines,
             songParts = resolvedSongParts,
+            colors = parseColors(sections["colors"] ?: emptyList()),
         )
     }
 
@@ -161,6 +180,13 @@ object MlxParser {
             version = kv["mlx_version"] ?: "1.0",
             lyricSource = kv["lyric_source"]?.takeIf { it.isNotBlank() },
             lastFetched = kv["last_fetched"]?.takeIf { it.isNotBlank() },
+            provider = kv["provider"]?.takeIf { it.isNotBlank() },
+            subprovider = kv["subprovider"]?.takeIf { it.isNotBlank() },
+            sourceFormat = kv["source_format"]?.takeIf { it.isNotBlank() },
+            syncType = kv["sync_type"]?.takeIf { it.isNotBlank() },
+            sourceId = kv["source_id"]?.takeIf { it.isNotBlank() },
+            curator = kv["curator"]?.takeIf { it.isNotBlank() },
+            copyright = kv["copyright"]?.takeIf { it.isNotBlank() },
         )
     }
 
@@ -185,7 +211,23 @@ object MlxParser {
             artist = kv["artist"]?.takeIf { it.isNotBlank() },
             youtubeId = kv["youtube_id"]?.takeIf { it.isNotBlank() },
             songwriters = songwriters,
+            album = kv["album"]?.takeIf { it.isNotBlank() },
+            durationMs = kv["duration_ms"]?.toLongOrNull(),
+            isrc = kv["isrc"]?.takeIf { it.isNotBlank() },
+            platformId = kv["platform_id"]?.takeIf { it.isNotBlank() },
+            language = kv["language"]?.takeIf { it.isNotBlank() },
+            romanizationLanguage = kv["romanization_language"]?.takeIf { it.isNotBlank() },
+            translationLanguage = kv["translation_language"]?.takeIf { it.isNotBlank() },
         )
+    }
+
+    private fun parseColors(lines: List<String>): MlxColors? {
+        val kv = parseKeyValue(lines)
+        return MlxColors(
+            background = kv["background"]?.takeIf { it.isNotBlank() },
+            text = kv["text"]?.takeIf { it.isNotBlank() },
+            highlight = kv["highlight"]?.takeIf { it.isNotBlank() },
+        ).takeUnless { it == MlxColors() }
     }
 
     private fun parseSongParts(lines: List<String>): List<MlxSongPart> {
@@ -216,7 +258,10 @@ object MlxParser {
         return parts
     }
 
-    private fun parseAgents(lines: List<String>): Map<String, AgentInfo> {
+    private fun parseAgents(
+        lines: List<String>,
+        colors: Map<String, String> = emptyMap(),
+    ): Map<String, AgentInfo> {
         val result = mutableMapOf<String, AgentInfo>()
         for (rawLine in lines) {
             val trimmed = rawLine.trim()
@@ -230,6 +275,7 @@ object MlxParser {
                     id = id,
                     type = AgentType.fromString(parts[0]),
                     name = parts.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() },
+                    color = colors[id]?.takeIf { it.isNotBlank() },
                 )
         }
         return result

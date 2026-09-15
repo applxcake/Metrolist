@@ -194,7 +194,6 @@ import com.metrolist.shared.generated.resources.video
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsEntry
-import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.repository.isLocalLyricsProvider
@@ -213,6 +212,7 @@ import com.metrolist.shared.ui.components.VintagePlayerControlsText
 import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
+import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -276,6 +276,7 @@ fun PlayerScreen(
     val isShuffleOn = uiState.isShuffleOn
     val queueItems = uiState.queueItems
     val currentQueueIndex = uiState.currentQueueIndex
+    val currentPosition by viewModel.currentPosition.collectAsState()
     val isQueueLoading = uiState.isQueueLoading
     val isLiked = uiState.isLiked
     val gradientUiColors = uiState.gradientColors
@@ -349,15 +350,16 @@ fun PlayerScreen(
     var showSongDetails by remember { mutableStateOf(false) }
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var showLyricsMenu by remember { mutableStateOf(false) }
+    var showLyricsOffsetEditor by rememberSaveable(currentSong?.id) { mutableStateOf(false) }
     val hapticManager = rememberHapticManager()
     val isPlayerBackHandlerEnabled = bottomSheetState.progress > 0.2f && !bottomSheetState.isDismissed
 
     if (isPlayerBackHandlerEnabled) {
         BackHandler {
-            if (uiState.isFullscreen) {
-                viewModel.toggleFullscreen()
-            } else {
-                onClose()
+            when {
+                showLyricsOffsetEditor -> showLyricsOffsetEditor = false
+                uiState.isFullscreen -> viewModel.toggleFullscreen()
+                else -> onClose()
             }
         }
     }
@@ -527,36 +529,20 @@ fun PlayerScreen(
     // side button colors are defined below based on `playerBackground`
 
     var lastFetchedSongId by remember { mutableStateOf<String?>(null) }
-    var lastWasSubtitleActive by remember { mutableStateOf(false) }
 
-    LaunchedEffect(
-        currentSong?.id,
-        uiState.isLyricsVisible,
-        Settings.shared.showLyricsOnPlayer,
-        uiState.isSubtitleActive,
-        Settings.shared.lyricsProviderOrder,
-        Settings.shared.lyricsEnabledProviders,
-    ) {
-        if ((uiState.isLyricsVisible || Settings.shared.showLyricsOnPlayer || uiState.isSubtitleActive) && currentSong != null) {
-            val providerOrder = Settings.shared.lyricsProviderOrder
-            val enabledProviders = Settings.shared.lyricsEnabledProviders
-            val currentProvider = uiState.lyricsProvider?.let { LyricsProvider.parseTokenFromSettings(it) }
-            val enabledSet = LyricsProvider.parseEnabledFromStoredCsv(enabledProviders)
-            val isCurrentProviderDisabled = currentProvider != null && currentProvider !in enabledSet
-            if (lastFetchedSongId != currentSong.id ||
-                lastWasSubtitleActive != uiState.isSubtitleActive ||
-                isCurrentProviderDisabled
-            ) {
-                lastFetchedSongId = currentSong.id
-                lastWasSubtitleActive = uiState.isSubtitleActive
-                viewModel.loadLyrics(
-                    song = currentSong,
-                    providerOrder = providerOrder,
-                    enabledProviders = enabledProviders,
-                    prioritizeSubtitles = uiState.isSubtitleActive,
-                    skipCache = isCurrentProviderDisabled,
-                )
-            }
+    LaunchedEffect(currentSong?.id, uiState.isLyricsVisible) {
+        if (uiState.isLyricsVisible && currentSong != null && lastFetchedSongId != currentSong.id) {
+            lastFetchedSongId = currentSong.id
+            viewModel.loadLyrics(currentSong)
+        }
+    }
+
+    val nextSong = queueItems.getOrNull(currentQueueIndex + 1)
+    val shouldPrefetchLyrics = uiState.isLyricsVisible && currentPosition >= 30_000L
+    LaunchedEffect(currentSong?.id, nextSong?.id, shouldPrefetchLyrics) {
+        if (shouldPrefetchLyrics && nextSong != null) {
+            delay(1_000L)
+            viewModel.prefetchLyrics(nextSong)
         }
     }
 
@@ -854,6 +840,9 @@ fun PlayerScreen(
                     if (useTabletLayout) {
                         TabletPlayerContent(
                             viewModel = viewModel,
+                            showLyricsOffsetEditor = showLyricsOffsetEditor,
+                            onLyricsOffsetChange = { offset -> currentSong?.let { viewModel.setLyricsOffset(it.id, offset) } },
+                            onDoneLyricsOffset = { showLyricsOffsetEditor = false },
                             currentSong = currentSong,
                             crossfadeNextArtworkUrl = crossfadeNextArtworkUrl,
                             artworkCrossfadeProgress = artworkCrossfadeProgress,
@@ -890,6 +879,9 @@ fun PlayerScreen(
                     } else {
                         LandscapePlayerContent(
                             viewModel = viewModel,
+                            showLyricsOffsetEditor = showLyricsOffsetEditor,
+                            onLyricsOffsetChange = { offset -> currentSong?.let { viewModel.setLyricsOffset(it.id, offset) } },
+                            onDoneLyricsOffset = { showLyricsOffsetEditor = false },
                             currentSong = currentSong,
                             crossfadeNextArtworkUrl = crossfadeNextArtworkUrl,
                             artworkCrossfadeProgress = artworkCrossfadeProgress,
@@ -1353,7 +1345,20 @@ fun PlayerScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(24.dp))
+                        AnimatedVisibility(
+                            visible = uiState.isLyricsVisible && showLyricsOffsetEditor,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut(),
+                        ) {
+                            LyricsOffsetEditor(
+                                offsetMs = uiState.lyricsOffsetMs,
+                                onOffsetChange = { offset -> currentSong?.let { viewModel.setLyricsOffset(it.id, offset) } },
+                                onDone = { showLyricsOffsetEditor = false },
+                                contentColor = textBackgroundColor,
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(if (showLyricsOffsetEditor) 8.dp else 24.dp))
 
                         Row(
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1802,8 +1807,9 @@ fun PlayerScreen(
                             viewModel.selectLyricsProviderResult(song.id, result)
                         }
                     },
-                    onLyricsOffsetChange = { offsetMs ->
-                        currentSong?.let { song -> viewModel.setLyricsOffset(song.id, offsetMs) }
+                    onShowLyricsOffset = {
+                        showLyricsMenu = false
+                        showLyricsOffsetEditor = true
                     },
                     onEditLyrics = { editedText ->
                         currentSong?.let { song ->
@@ -1831,6 +1837,9 @@ fun PlayerScreen(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun TabletPlayerContent(
     viewModel: PlayerViewModel,
+    showLyricsOffsetEditor: Boolean,
+    onLyricsOffsetChange: (Int) -> Unit,
+    onDoneLyricsOffset: () -> Unit,
     currentSong: PlayerViewModel.SongUiModel?,
     crossfadeNextArtworkUrl: String?,
     artworkCrossfadeProgress: Float,
@@ -2131,7 +2140,7 @@ private fun TabletPlayerContent(
                             alpha = lyricsFraction
                         },
             ) {
-                Box(
+                Column(
                     modifier =
                         Modifier
                             .fillMaxSize()
@@ -2147,7 +2156,16 @@ private fun TabletPlayerContent(
                         onSeek = viewModel::seekToPosition,
                         isLoading = uiState.isLyricsLoading,
                         textColor = textBackgroundColor,
+                        modifier = Modifier.weight(1f),
                     )
+                    AnimatedVisibility(visible = showLyricsOffsetEditor) {
+                        LyricsOffsetEditor(
+                            offsetMs = uiState.lyricsOffsetMs,
+                            onOffsetChange = onLyricsOffsetChange,
+                            onDone = onDoneLyricsOffset,
+                            contentColor = textBackgroundColor,
+                        )
+                    }
                 }
             }
         }
@@ -2158,6 +2176,9 @@ private fun TabletPlayerContent(
 @Composable
 private fun LandscapePlayerContent(
     viewModel: PlayerViewModel,
+    showLyricsOffsetEditor: Boolean,
+    onLyricsOffsetChange: (Int) -> Unit,
+    onDoneLyricsOffset: () -> Unit,
     currentSong: PlayerViewModel.SongUiModel?,
     crossfadeNextArtworkUrl: String?,
     artworkCrossfadeProgress: Float,
@@ -2235,62 +2256,72 @@ private fun LandscapePlayerContent(
                 contentAlignment = Alignment.Center,
             ) {
                 val artworkSize = minOf(maxWidth, maxHeight)
-                AnimatedContent(
-                    targetState = uiState.isLyricsVisible,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    label = "landscapeLyricsToggle",
-                    modifier = Modifier.fillMaxSize(),
-                ) { showLyrics ->
-                    if (showLyrics) {
-                        LyricsViewWithPosition(
-                            viewModel = viewModel,
-                            lyrics = uiState.lyrics,
-                            songwriters = uiState.lyricsSongwriters,
-                            agents = uiState.lyricsAgents,
-                            provider = uiState.lyricsProvider,
-                            timingOffsetMs = uiState.lyricsOffsetMs,
-                            onSeek = viewModel::seekToPosition,
-                            isLoading = uiState.isLyricsLoading,
-                            textColor = textBackgroundColor,
-                        )
-                    } else if (showVideoSurface || currentSong?.displayThumbnail != null) {
-                        val videoPlayer = playerConnection?.videoPlayer
+                Column(modifier = Modifier.fillMaxSize()) {
+                    AnimatedContent(
+                        targetState = uiState.isLyricsVisible,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "landscapeLyricsToggle",
+                        modifier = Modifier.weight(1f),
+                    ) { showLyrics ->
+                        if (showLyrics) {
+                            LyricsViewWithPosition(
+                                viewModel = viewModel,
+                                lyrics = uiState.lyrics,
+                                songwriters = uiState.lyricsSongwriters,
+                                agents = uiState.lyricsAgents,
+                                provider = uiState.lyricsProvider,
+                                timingOffsetMs = uiState.lyricsOffsetMs,
+                                onSeek = viewModel::seekToPosition,
+                                isLoading = uiState.isLyricsLoading,
+                                textColor = textBackgroundColor,
+                            )
+                        } else if (showVideoSurface || currentSong?.displayThumbnail != null) {
+                            val videoPlayer = playerConnection?.videoPlayer
 
-                        if (showVideoSurface) {
-                            MusicVideoSurface(
-                                player = videoPlayer,
-                                modifier = Modifier.sizeIn(maxWidth = artworkSize, maxHeight = artworkSize),
-                                cornerRadius = ThumbnailCornerRadius,
-                                onFullscreenClick = viewModel::toggleFullscreen,
-                                onPiPClick = {
-                                    if (activity != null) {
-                                        PictureInPictureHelper.enterPictureInPicture(
-                                            activity = activity,
-                                            isPlaying = isPlaying,
-                                            videoSize = videoPlayer?.videoSize,
-                                        )
-                                    }
-                                },
-                            )
-                        } else {
-                            CrossfadeArtwork(
-                                currentUrl = requireNotNull(currentSong?.displayThumbnail),
-                                nextUrl = crossfadeNextArtworkUrl,
-                                progress = artworkCrossfadeProgress,
-                                contentDescription = stringResource(R.string.album_art),
-                                modifier =
-                                    Modifier
-                                        .size(artworkSize)
-                                        .clip(RoundedCornerShape(ThumbnailCornerRadius))
-                                        .artworkSwipe(
-                                            enabled = artworkSwipeEnabled,
-                                            sensitivity = artworkSwipeSensitivity,
-                                            onPrevious = viewModel::previous,
-                                            onNext = viewModel::next,
-                                        ),
-                                contentScale = ContentScale.Crop,
-                            )
+                            if (showVideoSurface) {
+                                MusicVideoSurface(
+                                    player = videoPlayer,
+                                    modifier = Modifier.sizeIn(maxWidth = artworkSize, maxHeight = artworkSize),
+                                    cornerRadius = ThumbnailCornerRadius,
+                                    onFullscreenClick = viewModel::toggleFullscreen,
+                                    onPiPClick = {
+                                        if (activity != null) {
+                                            PictureInPictureHelper.enterPictureInPicture(
+                                                activity = activity,
+                                                isPlaying = isPlaying,
+                                                videoSize = videoPlayer?.videoSize,
+                                            )
+                                        }
+                                    },
+                                )
+                            } else {
+                                CrossfadeArtwork(
+                                    currentUrl = requireNotNull(currentSong?.displayThumbnail),
+                                    nextUrl = crossfadeNextArtworkUrl,
+                                    progress = artworkCrossfadeProgress,
+                                    contentDescription = stringResource(R.string.album_art),
+                                    modifier =
+                                        Modifier
+                                            .size(artworkSize)
+                                            .clip(RoundedCornerShape(ThumbnailCornerRadius))
+                                            .artworkSwipe(
+                                                enabled = artworkSwipeEnabled,
+                                                sensitivity = artworkSwipeSensitivity,
+                                                onPrevious = viewModel::previous,
+                                                onNext = viewModel::next,
+                                            ),
+                                    contentScale = ContentScale.Crop,
+                                )
+                            }
                         }
+                    }
+                    AnimatedVisibility(visible = uiState.isLyricsVisible && showLyricsOffsetEditor) {
+                        LyricsOffsetEditor(
+                            offsetMs = uiState.lyricsOffsetMs,
+                            onOffsetChange = onLyricsOffsetChange,
+                            onDone = onDoneLyricsOffset,
+                            contentColor = textBackgroundColor,
+                        )
                     }
                 }
             }
@@ -2916,6 +2947,7 @@ internal fun LyricsViewWithPosition(
     onSeek: (Long) -> Unit,
     isLoading: Boolean,
     textColor: Color,
+    modifier: Modifier = Modifier,
 ) {
     val resources = LocalResources.current
     val currentPosition by viewModel.currentPosition.collectAsState()
@@ -2938,6 +2970,7 @@ internal fun LyricsViewWithPosition(
         isLoading = isLoading,
         textColor = textColor,
         songId = uiState.currentSong?.id,
+        modifier = modifier,
     )
 }
 

@@ -34,6 +34,7 @@ data class LyricsEntry(
     val romanizedText: String? = null,
     val romanizedWords: List<WordTimestamp>? = null,
     val songPart: String? = null,
+    val backgroundText: String? = null,
 ) : Comparable<LyricsEntry> {
     override fun compareTo(other: LyricsEntry): Int = (time - other.time).toInt()
 
@@ -67,6 +68,7 @@ data class AgentInfo(
     val id: String,
     val type: AgentType,
     val name: String? = null,
+    val color: String? = null,
 )
 
 /** Metadata from the `[meta]` section. */
@@ -75,6 +77,13 @@ data class MlxMeta(
     val version: String = "1.0",
     val lyricSource: String? = null,
     val lastFetched: String? = null,
+    val provider: String? = null,
+    val subprovider: String? = null,
+    val sourceFormat: String? = null,
+    val syncType: String? = null,
+    val sourceId: String? = null,
+    val curator: String? = null,
+    val copyright: String? = null,
 )
 
 /** Song info from the `[song]` section. */
@@ -84,6 +93,20 @@ data class MlxSong(
     val artist: String? = null,
     val youtubeId: String? = null,
     val songwriters: List<String> = emptyList(),
+    val album: String? = null,
+    val durationMs: Long? = null,
+    val isrc: String? = null,
+    val platformId: String? = null,
+    val language: String? = null,
+    val romanizationLanguage: String? = null,
+    val translationLanguage: String? = null,
+)
+
+@Serializable
+data class MlxColors(
+    val background: String? = null,
+    val text: String? = null,
+    val highlight: String? = null,
 )
 
 /** A song section/part (e.g. Chorus, Verse, Bridge, Outro). */
@@ -102,7 +125,23 @@ data class MlxDocument(
     /** All lyric lines, sorted by time. Background lines have [LyricsEntry.isBackground] = true. */
     val lines: List<LyricsEntry> = emptyList(),
     val songParts: List<MlxSongPart> = emptyList(),
+    val colors: MlxColors? = null,
 )
+
+fun lyricsProviderLabel(
+    provider: String?,
+    document: MlxDocument?,
+): String? =
+    if (provider.equals("Lyprio", ignoreCase = true)) {
+        document
+            ?.meta
+            ?.subprovider
+            ?.takeIf(String::isNotBlank)
+            ?.let { "$provider/$it" }
+            ?: provider
+    } else {
+        provider
+    }
 
 //  Legacy provider wrappers (kept for compatibility)
 

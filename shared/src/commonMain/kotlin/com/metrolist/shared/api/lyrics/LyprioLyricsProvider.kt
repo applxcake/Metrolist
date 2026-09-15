@@ -1,0 +1,174 @@
+package com.metrolist.shared.api.lyrics
+
+import com.metrolist.shared.deviceconnect.DeviceCrypto
+import com.metrolist.shared.network.bodyAsTextLimited
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.compression.ContentEncoding
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.URLProtocol
+import io.ktor.http.Url
+import io.ktor.http.content.TextContent
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlin.time.Clock
+
+class LyprioLyricsProvider private constructor(
+    httpClient: HttpClient,
+    private val baseUrl: String,
+    private val signingKey: ByteArray,
+    private val nowEpochSeconds: () -> Long,
+) {
+    private val httpClient =
+        HttpClient(httpClient.engine) {
+            expectSuccess = false
+            followRedirects = false
+            install(HttpTimeout) {
+                requestTimeoutMillis = REQUEST_TIMEOUT_MS
+                connectTimeoutMillis = REQUEST_TIMEOUT_MS
+                socketTimeoutMillis = REQUEST_TIMEOUT_MS
+            }
+            install(ContentEncoding) {
+                gzip()
+            }
+        }
+    private val json = Json { ignoreUnknownKeys = true }
+
+    suspend fun getLyrics(
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String? = null,
+        videoId: String? = null,
+    ): String? {
+        val body =
+            json.encodeToString(
+                LyprioLyricsRequest(
+                    title = title,
+                    artist = artist,
+                    album = album?.takeIf { it.isNotBlank() },
+                    duration = duration?.takeIf { it > 0 }?.div(1_000),
+                    videoId = videoId?.takeIf { it.isNotBlank() },
+                ),
+            )
+        val timestamp = nowEpochSeconds().toString()
+        val response =
+            httpClient.post("$baseUrl$SEARCH_PATH") {
+                header("X-Lyprio-Timestamp", timestamp)
+                header("X-Lyprio-Signature", lyprioRequestSignature(signingKey, timestamp, body))
+                setBody(TextContent(body, ContentType.Application.Json))
+            }
+        val responseBody = response.bodyAsTextLimited(MAX_RESPONSE_BYTES) ?: error("Lyprio response is too large")
+        if (response.status == HttpStatusCode.NotFound) return null
+        check(response.status == HttpStatusCode.OK) { "Lyprio request failed with ${response.status.value}" }
+        return json.decodeFromString<LyprioLyricsResponse>(responseBody).results.firstNotNullOfOrNull { result ->
+            result.toMlx(title, artist)
+        }
+    }
+
+    private fun LyprioLyricsResult.toMlx(
+        title: String,
+        artist: String,
+    ): String? {
+        val content = lyrics.takeIf { it.isNotBlank() } ?: return null
+        return when (format.lowercase()) {
+            "mlx" -> {
+                content.takeIf(MlxParser::isMlxFormat)
+            }
+
+            "ttml" -> {
+                parseTtmlToMlx(content, title, artist, "Lyprio").takeIf { it.isNotBlank() }
+            }
+
+            "lrc" -> {
+                if (syncType.equals("word", ignoreCase = true)) {
+                    enhancedLrcToMlx(content, title, artist, "Lyprio") ?: lrcToMlx(content, title, artist)
+                } else {
+                    lrcToMlx(content, title, artist)
+                }
+            }
+
+            "plain" -> {
+                MlxBuilder()
+                    .meta("Lyprio")
+                    .song(title = title, artist = artist)
+                    .apply { content.lineSequence().filter { it.isNotBlank() }.forEach { unsyncedLine(it.trimEnd()) } }
+                    .build()
+            }
+
+            else -> {
+                null
+            }
+        }
+    }
+
+    companion object {
+        private const val SEARCH_PATH = "/v1/lyrics/search"
+        private const val REQUEST_TIMEOUT_MS = 20_000L
+        private const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024
+
+        @OptIn(ExperimentalEncodingApi::class)
+        fun createOrNull(
+            httpClient: HttpClient,
+            baseUrl: String,
+            signingKeyBase64: String,
+            allowInsecureHttp: Boolean = false,
+            nowEpochSeconds: () -> Long = { Clock.System.now().toEpochMilliseconds() / 1_000 },
+        ): LyprioLyricsProvider? {
+            val normalizedUrl = baseUrl.trimEnd('/')
+            val parsed = runCatching { Url(normalizedUrl) }.getOrNull() ?: return null
+            val validProtocol =
+                parsed.protocol == URLProtocol.HTTPS ||
+                    (allowInsecureHttp && parsed.protocol == URLProtocol.HTTP)
+            if (!validProtocol || parsed.host.isBlank() || parsed.user != null || parsed.password != null ||
+                (parsed.protocol == URLProtocol.HTTPS && parsed.port != 443)
+            ) {
+                return null
+            }
+            val key =
+                runCatching { Base64.Default.decode(signingKeyBase64) }
+                    .getOrNull()
+                    ?.takeIf { it.size == 32 }
+                    ?: return null
+            return LyprioLyricsProvider(httpClient, normalizedUrl, key, nowEpochSeconds)
+        }
+    }
+}
+
+internal fun lyprioRequestSignature(
+    signingKey: ByteArray,
+    timestamp: String,
+    body: String,
+): String =
+    DeviceCrypto
+        .hmacSha256(signingKey, "$timestamp\n$body".encodeToByteArray())
+        .joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
+
+@Serializable
+private data class LyprioLyricsRequest(
+    val title: String,
+    val artist: String,
+    val album: String? = null,
+    val duration: Long? = null,
+    val videoId: String? = null,
+)
+
+@Serializable
+private data class LyprioLyricsResponse(
+    val results: List<LyprioLyricsResult> = emptyList(),
+)
+
+@Serializable
+private data class LyprioLyricsResult(
+    val subprovider: String,
+    val format: String,
+    val syncType: String,
+    val lyrics: String,
+)

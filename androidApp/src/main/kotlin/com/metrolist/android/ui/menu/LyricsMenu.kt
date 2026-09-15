@@ -70,7 +70,6 @@ import com.metrolist.android.R
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.Material3MenuGroup
 import com.metrolist.android.ui.component.Material3MenuItemData
-import com.metrolist.android.ui.utils.ShowOffsetDialog
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProviderResult
@@ -100,7 +99,7 @@ fun LyricsMenu(
     onRefetchLyrics: ((title: String?, artist: String?) -> Unit)? = null,
     onLoadProviderResults: ((title: String?, artist: String?) -> Unit)? = null,
     onSelectProviderResult: ((LyricsProviderResult) -> Unit)? = null,
-    onLyricsOffsetChange: ((Int) -> Unit)? = null,
+    onShowLyricsOffset: (() -> Unit)? = null,
     onManualAiTranslationChange: (Boolean) -> Unit = {},
     onEditLyrics: ((String) -> Unit)? = null,
     onVolumeChange: (Float) -> Unit = {},
@@ -113,42 +112,11 @@ fun LyricsMenu(
 
     var showEditDialog by rememberSaveable { mutableStateOf(false) }
     var editText by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(text = rawLyrics.orEmpty())) }
-    var showOffsetDialog by rememberSaveable { mutableStateOf(false) }
-    var pendingOffsetMs by remember(lyricsOffsetMs) { mutableStateOf(lyricsOffsetMs) }
-    var pendingOffsetValid by rememberSaveable { mutableStateOf(true) }
     var showProviderDialog by rememberSaveable { mutableStateOf(false) }
 
     // Toggle states
     var romanizationEnabled by remember { mutableStateOf(Settings.shared.lyricsRomanizationEnabled) }
     var manualAiTranslationChecked by remember(manualAiTranslationEnabled) { mutableStateOf(manualAiTranslationEnabled) }
-
-    if (showOffsetDialog) {
-        AlertDialog(
-            onDismissRequest = { showOffsetDialog = false },
-            title = { Text(stringResource(R.string.lyrics_offset)) },
-            text = {
-                ShowOffsetDialog(
-                    initialOffsetMs = lyricsOffsetMs,
-                    onOffsetChange = { pendingOffsetMs = it },
-                    onValidityChange = { pendingOffsetValid = it },
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onLyricsOffsetChange?.invoke(pendingOffsetMs)
-                        showOffsetDialog = false
-                    },
-                    enabled = pendingOffsetValid,
-                ) {
-                    Text(stringResource(R.string.save))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showOffsetDialog = false }) { Text(stringResource(R.string.cancel)) }
-            },
-        )
-    }
 
     // --- Edit Lyrics Dialog ---
     if (showEditDialog) {
@@ -388,6 +356,29 @@ fun LyricsMenu(
                             } else {
                                 null
                             },
+                            if (lyrics.any { !it.translatedText.isNullOrBlank() }) {
+                                Material3MenuItemData(
+                                    title = { Text(stringResource(R.string.lyrics_show_translations)) },
+                                    cardColors = menuCardColors,
+                                    icon = {
+                                        Icon(
+                                            imageVector = MetrolistIcons.Outlined.Translate,
+                                            contentDescription = null,
+                                        )
+                                    },
+                                    onClick = {
+                                        Settings.shared.lyricsShowTranslations = !Settings.shared.lyricsShowTranslations
+                                    },
+                                    trailingContent = {
+                                        ExpressiveSwitch(
+                                            checked = Settings.shared.lyricsShowTranslations,
+                                            onCheckedChange = { Settings.shared.lyricsShowTranslations = it },
+                                        )
+                                    },
+                                )
+                            } else {
+                                null
+                            },
                             Material3MenuItemData(
                                 title = { Text(stringResource(R.string.lyrics_romanize_title)) },
                                 cardColors = menuCardColors,
@@ -411,7 +402,7 @@ fun LyricsMenu(
                                     )
                                 },
                             ),
-                            onLyricsOffsetChange?.takeIf { lyrics.any { it.time > 0L } }?.let {
+                            onShowLyricsOffset?.takeIf { lyrics.any { it.time > 0L } }?.let { showOffset ->
                                 Material3MenuItemData(
                                     title = { Text(stringResource(R.string.lyrics_offset)) },
                                     description = { Text("${lyricsOffsetMs}ms") },
@@ -423,9 +414,8 @@ fun LyricsMenu(
                                         )
                                     },
                                     onClick = {
-                                        pendingOffsetMs = lyricsOffsetMs
-                                        pendingOffsetValid = true
-                                        showOffsetDialog = true
+                                        onDismiss()
+                                        showOffset()
                                     },
                                 )
                             },

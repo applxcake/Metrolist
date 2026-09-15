@@ -90,6 +90,7 @@ kotlin {
                 implementation(libs.compose.reorderable)
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.content.negotiation)
+                implementation(libs.ktor.client.encoding)
                 implementation(libs.ktor.client.websockets)
                 implementation(libs.ktor.serialization.json)
 
@@ -135,7 +136,6 @@ kotlin {
                 dependsOn(getByName("commonMain"))
                 dependencies {
                     implementation(project(":listenTogetherProto"))
-                    implementation(libs.ktor.client.encoding)
                     implementation(libs.ktor.client.logging)
                     implementation(libs.okhttp)
                     compileOnly("org.bytedeco:ffmpeg:8.0.1-1.5.13")
@@ -151,7 +151,6 @@ kotlin {
                 implementation(libs.coil.network.okhttp)
                 implementation(libs.ktor.client.okhttp)
                 implementation(libs.ktor.client.cio)
-                implementation(libs.ktor.client.encoding)
                 implementation(libs.ktor.client.websockets)
                 implementation(libs.ktor.server.cio)
                 implementation(libs.ktor.server.websockets)
@@ -172,7 +171,6 @@ kotlin {
                 implementation(libs.room.runtime)
                 implementation(libs.sqlite.jdbc)
                 implementation(libs.ktor.client.okhttp)
-                implementation(libs.ktor.client.encoding)
                 implementation(libs.jna)
                 implementation(libs.jna.platform)
                 implementation(libs.jmdns)
@@ -266,6 +264,23 @@ val generateBuildConfig =
                 .orElse(providers.provider { "" })
                 .get()
                 .trim()
+        val isReleaseTask =
+            gradle.startParameter.taskNames.any { name ->
+                name.contains("Release", ignoreCase = true) ||
+                    (name.contains("package", ignoreCase = true) && !name.contains("Debug", ignoreCase = true)) ||
+                    name.contains("Distributable", ignoreCase = true)
+            }
+        val metrolistDebugProp =
+            providers
+                .gradleProperty("metrolist.debug")
+                .orNull
+                ?.toBooleanStrictOrNull()
+        val xcodeDebug =
+            providers
+                .environmentVariable("CONFIGURATION")
+                .orNull
+                ?.let { !it.equals("Release", ignoreCase = true) }
+        val debugValue: Boolean = metrolistDebugProp ?: xcodeDebug ?: !isReleaseTask
         val lyprioBaseUrl =
             providers
                 .gradleProperty("LYPRIO_BASE_URL")
@@ -290,13 +305,15 @@ val generateBuildConfig =
         if (lyprioBaseUrl.isNotBlank()) {
             val uri = URI(lyprioBaseUrl)
             require(
-                uri.scheme == "https" &&
-                    !uri.host.isNullOrBlank() &&
+                !uri.host.isNullOrBlank() &&
                     uri.rawUserInfo == null &&
                     uri.rawQuery == null &&
                     uri.rawFragment == null &&
-                    (uri.port == -1 || uri.port == 443),
-            ) { "LYPRIO_BASE_URL must be an HTTPS URL on port 443 without credentials, query, or fragment" }
+                    (
+                        (uri.scheme == "https" && (uri.port == -1 || uri.port == 443)) ||
+                            (debugValue && uri.scheme == "http")
+                    ),
+            ) { "LYPRIO_BASE_URL must use HTTPS on port 443; HTTP is allowed only in debug builds" }
             require(Base64.getDecoder().decode(lyprioHmacKey).size == 32) {
                 "LYPRIO_HMAC_KEY must be a base64-encoded 32-byte key"
             }
@@ -316,23 +333,6 @@ val generateBuildConfig =
         inputs.property("sourceRevision", sourceRevision)
         inputs.property("bundledLanguageTags", bundledLanguageTags.joinToString(","))
 
-        val isReleaseTask =
-            gradle.startParameter.taskNames.any { name ->
-                name.contains("Release", ignoreCase = true) ||
-                    (name.contains("package", ignoreCase = true) && !name.contains("Debug", ignoreCase = true)) ||
-                    name.contains("Distributable", ignoreCase = true)
-            }
-        val metrolistDebugProp =
-            providers
-                .gradleProperty("metrolist.debug")
-                .orNull
-                ?.toBooleanStrictOrNull()
-        val xcodeDebug =
-            providers
-                .environmentVariable("CONFIGURATION")
-                .orNull
-                ?.let { !it.equals("Release", ignoreCase = true) }
-        val debugValue: Boolean = metrolistDebugProp ?: xcodeDebug ?: !isReleaseTask
         inputs.property("debug", debugValue)
 
         outputs.dir(outputDir)

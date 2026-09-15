@@ -14,7 +14,7 @@ fun MobileLyricsMenu(
     onRefetch: (customTitle: String?, customArtist: String?) -> Unit,
     onLoadProviders: (customTitle: String?, customArtist: String?) -> Unit,
     onSelectProvider: (LyricsProviderResult) -> Unit,
-    onOffsetChange: (Int) -> Unit,
+    onShowLyricsOffset: () -> Unit,
     onSaveCustomLyrics: (String) -> Unit,
     onManualAiTranslationChange: ((Boolean) -> Unit)? = null,
 ) {
@@ -25,7 +25,7 @@ fun MobileLyricsMenu(
         onRefetch = onRefetch,
         onLoadProviders = onLoadProviders,
         onSelectProvider = onSelectProvider,
-        onOffsetChange = onOffsetChange,
+        onShowLyricsOffset = onShowLyricsOffset,
         onSaveCustomLyrics = onSaveCustomLyrics,
         onManualAiTranslationChange = onManualAiTranslationChange,
     )

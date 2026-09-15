@@ -89,7 +89,8 @@ fun ActiveLyricsLineContent(
     val isWordAnimationEnabled = animationStyle != LyricsAnimationStyle.NONE && mainWords != null
     val color = if (isActive) textColor else textColor.copy(alpha = 0.35f)
     val secondaryText = if (romanizeAsMain) entry.text else romanized
-    val translation = entry.translatedText?.takeIf { it.isNotBlank() && it != entry.text && it != romanized }
+    val showTranslations = Settings.shared.lyricsShowTranslations
+    val translation = entry.translatedText?.takeIf { showTranslations && it.isNotBlank() && it != entry.text && it != romanized }
     val displayText = mainText.orEmpty()
     val mainStyle = lyricStyle.forDisplayedText(displayText)
     val secondaryStyle = lyricStyle.copy(fontSize = lyricStyle.fontSize * 0.72f)
@@ -426,9 +427,10 @@ internal fun InlineLyricsLine(
                         null
                     }
                 }
+            val showTranslations = Settings.shared.lyricsShowTranslations
             val translated =
-                remember(entry.translatedText, entry.text, roman) {
-                    entry.translatedText?.takeIf { it.isNotBlank() && it != entry.text && it != roman }
+                remember(entry.translatedText, entry.text, roman, showTranslations) {
+                    entry.translatedText?.takeIf { showTranslations && it.isNotBlank() && it != entry.text && it != roman }
                 }
 
             val romanMainWords =

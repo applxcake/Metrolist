@@ -18,6 +18,7 @@ interface LyricsFetcher {
 class LyricsClient(
     httpClient: HttpClient,
     youtubeLyricsApi: YouTubeLyricsApi,
+    private val lyprioLyricsProvider: LyprioLyricsProvider?,
 ) : LyricsFetcher {
     private val betterLyricsProvider = BetterLyricsProvider(httpClient)
     private val unisonLyricsProvider = UnisonProvider(httpClient)
@@ -41,6 +42,11 @@ class LyricsClient(
         val durationMs = duration ?: 0L
         val durationSec = durationMs / 1000
         return when (provider) {
+            LyricsProvider.LYPRIO -> {
+                val lyprio = checkNotNull(lyprioLyricsProvider) { "Lyprio is not configured" }
+                result("Lyprio") { lyprio.getLyrics(title, artist, duration, album, videoId) }
+            }
+
             LyricsProvider.BETTERLYRICS -> {
                 result("BetterLyrics") { betterLyricsProvider.getLyrics(title, artist, duration, album) }
             }
@@ -104,6 +110,7 @@ class LyricsClient(
     private companion object {
         val defaultProviderOrder =
             listOf(
+                LyricsProvider.LYPRIO,
                 LyricsProvider.BETTERLYRICS,
                 LyricsProvider.UNISON,
                 LyricsProvider.LRCLIB,

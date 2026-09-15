@@ -486,7 +486,7 @@ internal fun paxsenixLyricsJsonToMlx(
         parseTtmlToMlx(ttml, title, artist, "Paxsenix").takeIf { it.isNotBlank() }?.let { return it }
     }
     response.elrcMultiPerson?.takeIf { it.isNotBlank() }?.let { elrc ->
-        paxsenixElrcToMlx(elrc, title, artist)?.let { return it }
+        enhancedLrcToMlx(elrc, title, artist, "Paxsenix")?.let { return it }
     }
     response.elrc?.takeIf { it.isNotBlank() }?.let { elrc ->
         lrcToMlx(elrc, title, artist)?.let { return it }
@@ -585,16 +585,17 @@ private fun List<PaxsenixLyricText>.toMlxWords(): List<MlxWord> =
 
 private fun List<MlxWord>.toPlainText(): String = joinToString("") { word -> word.text + if (word.hasTrailingSpace) " " else "" }.trim()
 
-private fun paxsenixElrcToMlx(
+internal fun enhancedLrcToMlx(
     elrc: String,
     title: String,
     artist: String,
+    source: String,
 ): String? {
     val lines = elrc.lines().filter { it.isNotBlank() }
     if (lines.isEmpty()) return null
     val builder =
         MlxBuilder()
-            .meta("Paxsenix")
+            .meta(source)
             .song(title = title, artist = artist)
             .agent("v1", AgentType.PERSON)
             .agent("v2", AgentType.PERSON)
