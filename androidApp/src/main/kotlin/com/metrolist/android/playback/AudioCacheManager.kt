@@ -20,8 +20,8 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
-import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.toEntity
 import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -431,17 +431,7 @@ class AudioCacheManager(
                 }
             val now = System.currentTimeMillis()
             if (database.dao().getSongById(song.id) == null) {
-                database.dao().upsert(
-                    SongEntity(
-                        id = song.id,
-                        title = song.title,
-                        duration = song.duration?.toInt() ?: -1,
-                        thumbnailUrl = song.thumbnail,
-                        albumId = song.album?.id,
-                        albumName = song.album?.name,
-                        isCached = true,
-                    ),
-                )
+                database.dao().upsert(song.toEntity().copy(isCached = true))
             }
             database.dao().upsert(
                 CachedAudioEntity(

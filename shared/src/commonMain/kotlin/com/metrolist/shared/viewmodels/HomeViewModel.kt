@@ -24,6 +24,7 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.canonicalHomeItemId
 import com.metrolist.shared.model.filterPodcastChips
 import com.metrolist.shared.model.isLibrarySection
@@ -133,6 +134,7 @@ fun Song.toSongItem(): SongItem =
                 else -> null
             },
         podcastId = song.albumId.takeIf { song.isEpisode },
+        explicitness = song.explicitness ?: song.explicit.takeIf { it },
     )
 
 internal fun List<ArtistTiny>.withFallbackMetadata(fallback: List<ArtistTiny>): List<ArtistTiny> {
@@ -177,6 +179,7 @@ internal fun SongItem.withFallbackMetadata(fallback: SongItem?): SongItem {
         year = year ?: fallback.year,
         customTitle = customTitle ?: fallback.customTitle,
         customArtist = customArtist ?: fallback.customArtist,
+        explicitness = if (isExplicit || fallback.isExplicit) true else artworkExplicitness ?: fallback.artworkExplicitness,
     )
 }
 
@@ -1450,6 +1453,7 @@ private fun SongItem.withUpdatedMetadata(updated: SongItem): SongItem =
             trackNumber = updated.trackNumber ?: trackNumber,
             totalTrackCount = updated.totalTrackCount ?: totalTrackCount,
             genre = updated.genre ?: genre,
+            explicitness = updated.artworkExplicitness,
         )
     }
 

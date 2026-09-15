@@ -37,6 +37,7 @@ import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.isOfficialVideoType
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.QueueRemoval
@@ -153,6 +154,7 @@ class PlayerViewModel(
                                     albumId = it.album?.id ?: previousAlbumId.takeUnless { isNewSong },
                                     album = it.album?.name ?: previousAlbum.takeUnless { isNewSong },
                                     isExplicit = it.isExplicit,
+                                    explicitness = it.artworkExplicitness,
                                     isUploaded = it.isUploaded,
                                     isVideoSong = it.isVideoSong,
                                     musicVideoType = it.musicVideoType,
@@ -357,6 +359,10 @@ class PlayerViewModel(
                                     album = album.name,
                                 ),
                         )
+                    val enrichedSong = song.copy(album = album)
+                    clearFetchedArtwork(song.id)
+                    fetchAppleMusicArtwork(enrichedSong)
+                    fetchAnimatedCover(enrichedSong)
                 }
             }
     }
@@ -380,6 +386,10 @@ class PlayerViewModel(
                                         albumId = track.album?.id ?: _uiState.value.currentSong?.albumId,
                                     ),
                             )
+                        val artworkSong = track.copy(id = song.id)
+                        clearFetchedArtwork(song.id)
+                        fetchAppleMusicArtwork(artworkSong)
+                        fetchAnimatedCover(artworkSong)
                         if (!_uiState.value.isVideoModeActive) {
                             syncLyricsOffsetForVideoMode(song.id, false)
                         }
@@ -412,6 +422,19 @@ class PlayerViewModel(
             }
     }
 
+    private fun clearFetchedArtwork(songId: String) {
+        val currentSong = _uiState.value.currentSong?.takeIf { it.id == songId } ?: return
+        _uiState.value =
+            _uiState.value.copy(
+                currentSong =
+                    currentSong.copy(
+                        appleMusicArtworkUrl = null,
+                        animatedCoverUrl = null,
+                    ),
+            )
+        playerConnection.clearEffectiveArtworkUrl(songId)
+    }
+
     private fun fetchAnimatedCover(song: SongItem) {
         if (!Settings.shared.enableAnimatedCovers) return
         val artist = song.artists.joinToString(", ") { it.name }
@@ -429,6 +452,7 @@ class PlayerViewModel(
                         title = title,
                         artist = artist,
                         album = album,
+                        explicit = song.artworkExplicitness,
                     )
                 if (result != null && _uiState.value.currentSong?.id == songId) {
                     YtLogger.d("PlayerVM", "Animated cover ready")
@@ -461,6 +485,7 @@ class PlayerViewModel(
                         title = title,
                         artist = artist,
                         album = album,
+                        explicit = song.artworkExplicitness,
                     )
                 if (artworkUrl != null && _uiState.value.currentSong?.id == songId) {
                     preloadArtworkIntoCache(artworkUrl)
@@ -1397,6 +1422,7 @@ class PlayerViewModel(
         val albumId: String? = null,
         val album: String? = null,
         val isExplicit: Boolean = false,
+        val explicitness: Boolean? = null,
         val isUploaded: Boolean = false,
         val isVideoSong: Boolean = false,
         val musicVideoType: String? = null,
@@ -1422,6 +1448,7 @@ class PlayerViewModel(
             isExplicit = isExplicit,
             isUploaded = isUploaded,
             musicVideoType = musicVideoType,
+            explicitness = explicitness,
         )
 
     data class LyricLineUiModel(

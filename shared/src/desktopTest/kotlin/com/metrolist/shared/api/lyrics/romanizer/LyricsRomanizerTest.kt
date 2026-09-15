@@ -57,6 +57,66 @@ class LyricsRomanizerTest {
         }
 
     @Test
+    fun japaneseLyricsContextDisambiguatesKanjiOnlyLineWhenChineseIsEnabled() =
+        runBlocking {
+            val words = listOf(WordTimestamp("君", 0.0, 1.0))
+            val result =
+                LyricsRomanizer.romanizeWords(
+                    fullText = "君\n君のことが好き",
+                    line = "君",
+                    words = words,
+                    enabledLanguages = setOf("Japanese", "Chinese"),
+                    cyrillicByLine = false,
+                )
+
+            assertEquals("kimi", result?.first)
+            assertEquals("kimi", result?.second?.single()?.text)
+        }
+
+    @Test
+    fun chineseDominantLyricsKeepHanOnlyLinesMandarinWhenJapaneseAppears() =
+        runBlocking {
+            val fullText = "君\n你好世界\n我们一起唱歌\n君のことが好き"
+            val words = listOf(WordTimestamp("君", 0.0, 1.0))
+            val hanOnly =
+                LyricsRomanizer.romanizeWords(
+                    fullText = fullText,
+                    line = "君",
+                    words = words,
+                    enabledLanguages = setOf("Japanese", "Chinese"),
+                    cyrillicByLine = false,
+                )
+            val kanaLine =
+                LyricsRomanizer.romanize(
+                    fullText = fullText,
+                    line = "君のことが好き",
+                    enabledLanguages = setOf("Japanese", "Chinese"),
+                    cyrillicByLine = false,
+                )
+
+            assertEquals("jūn", hanOnly?.first)
+            assertEquals("jūn", hanOnly?.second?.single()?.text)
+            assertEquals("kimi no koto ga suki", kanaLine)
+        }
+
+    @Test
+    fun japaneseDominantLyricsKeepHanOnlyLinesJapanese() =
+        runBlocking {
+            val words = listOf(WordTimestamp("君", 0.0, 1.0))
+            val result =
+                LyricsRomanizer.romanizeWords(
+                    fullText = "君\n君のことが好き\n明日の空を見る",
+                    line = "君",
+                    words = words,
+                    enabledLanguages = setOf("Japanese", "Chinese"),
+                    cyrillicByLine = false,
+                )
+
+            assertEquals("kimi", result?.first)
+            assertEquals("kimi", result?.second?.single()?.text)
+        }
+
+    @Test
     fun romanizesJapaneseKanaOnlyWithKuromoji() =
         runBlocking {
             val result =

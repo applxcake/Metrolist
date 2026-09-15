@@ -35,7 +35,7 @@ import com.metrolist.shared.db.entities.SortedSongAlbumMap
 import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
 
-const val DATABASE_VERSION = 48
+const val DATABASE_VERSION = 49
 
 internal val MIGRATION_39_40_SQL =
     listOf(
@@ -116,6 +116,12 @@ internal val MIGRATION_47_48_SQL =
     listOf(
         "ALTER TABLE song ADD COLUMN customTitle TEXT DEFAULT NULL",
         "ALTER TABLE song ADD COLUMN customArtist TEXT DEFAULT NULL",
+    )
+
+internal val MIGRATION_48_49_SQL =
+    listOf(
+        "ALTER TABLE song ADD COLUMN explicitness INTEGER DEFAULT NULL",
+        "ALTER TABLE speed_dial ADD COLUMN explicitness INTEGER",
     )
 
 @Database(

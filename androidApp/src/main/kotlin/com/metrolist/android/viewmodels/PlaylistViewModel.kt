@@ -19,6 +19,7 @@ import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.playlist.deleteStoredPlaylist
 import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
@@ -593,6 +594,7 @@ class PlaylistViewModel(
                 albumId = song.album?.id,
                 albumName = song.album?.name,
                 explicit = song.isExplicit,
+                explicitness = song.artworkExplicitness,
                 libraryAddToken = song.libraryAddToken,
                 libraryRemoveToken = song.libraryRemoveToken,
                 isUploaded = song.isUploaded,

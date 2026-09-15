@@ -2,6 +2,8 @@ package com.metrolist.shared.db
 
 import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.artworkExplicitness
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -46,6 +48,24 @@ class SpeedDialDaoTest {
         assertEquals("LOCAL_PLAYLIST", stored.type)
         assertEquals(true, (stored.toYTItem() as PlaylistItem).isLocal)
     }
+
+    @Test
+    fun songRoundTripPreservesKnownAndUnknownExplicitness() =
+        withDatabase { database ->
+            val songs =
+                listOf(
+                    SongItem("explicit", "Explicit", null, emptyList(), null, isExplicit = true, explicitness = true),
+                    SongItem("clean", "Clean", null, emptyList(), null, explicitness = false),
+                    SongItem("unknown", "Unknown", null, emptyList(), null),
+                )
+            songs.forEach { database.speedDialDao().pin(SpeedDialItem.fromYTItem(it)) }
+            val restored = database.speedDialDao().getAllOnce().associate { it.id to (it.toYTItem() as SongItem).artworkExplicitness }
+
+            assertEquals(setOf("explicit", "clean", "unknown"), restored.keys)
+            assertEquals(true, restored["explicit"])
+            assertEquals(false, restored["clean"])
+            assertEquals(null, restored["unknown"])
+        }
 
     @Test
     fun flowEmitsAfterPin() =

@@ -13,6 +13,7 @@ import com.metrolist.shared.generated.resources.error_with_message
 import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.XdgUtils
@@ -58,6 +59,7 @@ data class CachedSongEntry(
     val thumbnailPath: String? = null,
     val fileSize: Long,
     val cachedAt: Long,
+    val explicitness: Boolean? = null,
 ) {
     fun toSongItem(): SongItem =
         SongItem(
@@ -70,6 +72,8 @@ data class CachedSongEntry(
             thumbnail = thumbnailPath?.let { File(it).toURI().toString() },
             duration = null,
             album = null,
+            isExplicit = explicitness == true,
+            explicitness = explicitness,
         )
 }
 
@@ -374,6 +378,7 @@ object SongCacheManager {
                                         thumbnail?.absolutePath,
                                         audio.length(),
                                         System.currentTimeMillis(),
+                                        targetSong.artworkExplicitness,
                                     ),
                                 )
                             }

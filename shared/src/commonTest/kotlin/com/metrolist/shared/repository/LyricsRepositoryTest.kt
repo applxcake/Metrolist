@@ -31,11 +31,26 @@ class LyricsRepositoryTest {
                 words =
                     listOf(
                         WordTimestamp("Main", 0.0, 1.0),
-                        WordTimestamp("background", 0.0, 1.0, isBackground = true),
+                        WordTimestamp("Привет", 0.0, 1.0, isBackground = true),
                     ),
             )
 
         assertEquals("Main", translationSourceLine(entry))
+        assertEquals(listOf("Main"), translationSourceWords(entry))
+        val merged = assertNotNull(mergeAiRomanizedWords(entry, "Mein", listOf("Mein")))
+        assertEquals(listOf("Mein", "Привет"), merged.map(WordTimestamp::text))
+        assertEquals(listOf(false, true), merged.map(WordTimestamp::isBackground))
+
+        val backgroundLine =
+            LyricsEntry(
+                time = 0,
+                text = "Привет",
+                isBackground = true,
+                words = listOf(WordTimestamp("Привет", 0.0, 1.0, isBackground = true)),
+            )
+        assertEquals("", translationSourceLine(backgroundLine))
+        assertEquals(emptyList(), translationSourceWords(backgroundLine))
+        assertEquals(listOf("Привет"), mergeAiRomanizedWords(backgroundLine, "", emptyList())?.map(WordTimestamp::text))
     }
 
     @Test
@@ -291,6 +306,35 @@ class LyricsRepositoryTest {
             assertNotNull(cached)
             assertNull(cached.result)
             assertNull(repository.readCachedTranslation(entity, "de", "Literal", "source", "config"))
+        }
+    }
+
+    @Test
+    fun cachedTranslationWithStaleAlignmentIsRejected() {
+        val client = HttpClient(MockEngine { error("Translation client must not be called") })
+        client.use {
+            val repository = LyricsRepository(FakeLyricsFetcher(emptyMap()), LyricsTranslationClient(client))
+            val entity =
+                LyricsEntity(
+                    id = "video",
+                    lyrics = "lyrics",
+                    translatedLyrics = "METROLIST_TRANSLATION_V2:{\"lines\":[\"one\"]}",
+                    translationLanguage = "fr",
+                    translationMode = "Literal",
+                    translationSourceHash = "source",
+                    translationConfigKey = "config",
+                )
+
+            assertNull(
+                repository.readCachedTranslation(
+                    entity,
+                    "fr",
+                    "Literal",
+                    "source",
+                    "config",
+                    sourceLines = listOf("first", "second"),
+                ),
+            )
         }
     }
 

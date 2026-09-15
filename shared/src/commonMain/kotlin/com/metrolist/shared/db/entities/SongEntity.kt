@@ -62,4 +62,6 @@ data class SongEntity(
     val uploadEntityId: String? = null,
     @ColumnInfo(name = "isCached", defaultValue = false.toString())
     val isCached: Boolean = false,
+    @ColumnInfo(defaultValue = "NULL")
+    val explicitness: Boolean? = null,
 )

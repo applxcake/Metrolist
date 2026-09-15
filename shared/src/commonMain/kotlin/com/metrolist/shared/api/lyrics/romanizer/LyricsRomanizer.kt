@@ -405,8 +405,10 @@ object LyricsRomanizer {
         withContext(Dispatchers.Default) {
             val detectionText = if (cyrillicByLine) line else fullText
             val hasKana = line.any { it in '\u3040'..'\u30ff' }
+            val prefersJapaneseHan = prefersJapaneseHanReading(fullText, enabledLanguages)
             val hasCjk = line.any { it in '\u3400'..'\u9fff' }
-            val isJapanese = "Japanese" in enabledLanguages && (hasKana || (hasCjk && "Chinese" !in enabledLanguages))
+            val isJapanese =
+                "Japanese" in enabledLanguages && (hasKana || (hasCjk && prefersJapaneseHan))
             val isChinese = !isJapanese && "Chinese" in enabledLanguages && hasCjk
 
             when {
@@ -465,8 +467,10 @@ object LyricsRomanizer {
             val lineRoman = romanize(fullText, lineToProcess, enabledLanguages, cyrillicByLine) ?: return@withContext null
 
             val hasKana = lineToProcess.any { it in '\u3040'..'\u30ff' }
+            val prefersJapaneseHan = prefersJapaneseHanReading(fullText, enabledLanguages)
             val hasCjk = lineToProcess.any { it in '\u3400'..'\u9fff' }
-            val isJapanese = "Japanese" in enabledLanguages && (hasKana || (hasCjk && "Chinese" !in enabledLanguages))
+            val isJapanese =
+                "Japanese" in enabledLanguages && (hasKana || (hasCjk && prefersJapaneseHan))
             val isChinese = !isJapanese && "Chinese" in enabledLanguages && hasCjk
             val isKorean = "Korean" in enabledLanguages && lineToProcess.any { it in '\uac00'..'\ud7a3' }
             val isArabic = "Arabic" in enabledLanguages && lineToProcess.any { it in '\u0600'..'\u06ff' }
@@ -500,6 +504,24 @@ object LyricsRomanizer {
 
             Pair(finalRomanText, romanWords)
         }
+
+    private fun prefersJapaneseHanReading(
+        fullText: String,
+        enabledLanguages: Set<String>,
+    ): Boolean {
+        if ("Chinese" !in enabledLanguages) return true
+        if ("Japanese" !in enabledLanguages) return false
+        var japaneseLines = 0
+        var hanOnlyLines = 0
+        // ponytail: infer document context from script-bearing lines until lyric providers expose language metadata.
+        fullText.lineSequence().forEach { line ->
+            when {
+                line.any { it in '\u3040'..'\u30ff' } -> japaneseLines++
+                line.any { it in '\u3400'..'\u9fff' } -> hanOnlyLines++
+            }
+        }
+        return japaneseLines > 0 && japaneseLines >= hanOnlyLines
+    }
 
     fun alignRomanizationAnchors(
         fullText: String,

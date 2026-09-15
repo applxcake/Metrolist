@@ -10,6 +10,7 @@ import com.metrolist.shared.db.entities.Song
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.isVideoType
 import kotlinx.datetime.LocalDateTime
 
@@ -24,6 +25,7 @@ data class MediaMetadata(
     val setVideoId: String? = null,
     val musicVideoType: String? = null,
     val explicit: Boolean = false,
+    val explicitness: Boolean? = null,
     val liked: Boolean = false,
     val likedDate: LocalDateTime? = null,
     val inLibrary: LocalDateTime? = null,
@@ -56,6 +58,7 @@ data class MediaMetadata(
             albumId = album?.id,
             albumName = album?.title,
             explicit = explicit,
+            explicitness = explicitness,
             liked = liked,
             likedDate = likedDate,
             inLibrary = inLibrary,
@@ -94,6 +97,7 @@ fun Song.toMediaMetadata() =
                 )
             },
         explicit = song.explicit,
+        explicitness = song.explicitness ?: song.explicit.takeIf { it },
         // Use a non-ATV type if isVideo is true to indicate it's a video song
         musicVideoType = if (song.isVideo) "MUSIC_VIDEO_TYPE_OMV" else null,
         suggestedBy = null,
@@ -123,6 +127,7 @@ fun SongItem.toMediaMetadata() =
                 )
             },
         explicit = isExplicit,
+        explicitness = artworkExplicitness,
         setVideoId = null,
         musicVideoType = musicVideoType,
         libraryAddToken = libraryAddToken,

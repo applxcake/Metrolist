@@ -414,6 +414,8 @@ private fun CachedSongEntry.toSafeSongItem(): SongItem {
         artists = listOf(ArtistTiny(id = null, name = artist)),
         thumbnail = safeThumbnail,
         album = null,
+        isExplicit = explicitness == true,
+        explicitness = explicitness,
     )
 }
 

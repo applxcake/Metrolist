@@ -7,12 +7,17 @@ import io.ktor.client.request.forms.FormDataContent
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class LyricsTranslationClientTest {
     @Test
@@ -78,6 +83,64 @@ class LyricsTranslationClientTest {
         }
 
     @Test
+    fun openAiCompatibleResponsesAcceptStructuredContentParts() =
+        runBlocking {
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            """{"choices":[{"message":{"content":[{"type":"text","text":"{\"lines\":[\"Hola\"]}"}]}}]}""",
+                            HttpStatusCode.OK,
+                            JSON_HEADERS,
+                        )
+                    },
+                )
+
+            val result =
+                LyricsTranslationClient(client)
+                    .translateLyricsLines(
+                        lines = listOf("Hello"),
+                        provider = "OpenAI",
+                        targetLanguage = "es",
+                        mode = "Literal",
+                        apiKey = "test-key",
+                        baseUrl = "https://example.test/v1/chat/completions",
+                        model = "test-model",
+                    ).getOrThrow()
+
+            assertEquals(listOf("Hola"), result.translatedLines)
+        }
+
+    @Test
+    fun openAiCompatibleResponsesAcceptToolCallsWhenContentIsEmpty() =
+        runBlocking {
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            """{"choices":[{"message":{"content":"","tool_calls":[{"function":{"arguments":"{\"lines\":[\"Hola\"]}"}}]}}]}""",
+                            HttpStatusCode.OK,
+                            JSON_HEADERS,
+                        )
+                    },
+                )
+
+            val result =
+                LyricsTranslationClient(client)
+                    .translateLyricsLines(
+                        lines = listOf("Hello"),
+                        provider = "OpenRouter",
+                        targetLanguage = "es",
+                        mode = "Literal",
+                        apiKey = "test-key",
+                        baseUrl = "https://example.test/v1/chat/completions",
+                        model = "test-model",
+                    ).getOrThrow()
+
+            assertEquals(listOf("Hola"), result.translatedLines)
+        }
+
+    @Test
     fun geminiRequestStripsAdditionalProperties() =
         runBlocking {
             var capturedBody = ""
@@ -86,7 +149,7 @@ class LyricsTranslationClientTest {
                     MockEngine { request ->
                         capturedBody = (request.body as io.ktor.http.content.TextContent).text
                         respond(
-                            """{"candidates":[{"content":{"parts":[{"text":"{\"lines\":[\"Hola\",\"Mundo\"]}"}]}}]}""",
+                            """{"candidates":[{"content":{"parts":[{"text":"{\"lines\":[\"Hola\","},{"text":"\"Mundo\"]}"}]}}]}""",
                             HttpStatusCode.OK,
                             JSON_HEADERS,
                         )
@@ -120,7 +183,7 @@ class LyricsTranslationClientTest {
                         assertEquals("2023-06-01", request.headers["anthropic-version"])
                         capturedBody = (request.body as io.ktor.http.content.TextContent).text
                         respond(
-                            """{"content":[{"type":"tool_use","input":{"lines":["Hola"]}}]}""",
+                            """{"content":[{"type":"text","text":"Preparing output"},{"type":"tool_use","input":{"lines":["Hola"]}}]}""",
                             HttpStatusCode.OK,
                             JSON_HEADERS,
                         )
@@ -150,6 +213,95 @@ class LyricsTranslationClientTest {
                     ?.content,
             )
             assertEquals(listOf("Hola"), result.translatedLines)
+        }
+
+    @Test
+    fun rejectsMisalignedAiLineAndWordResponses() =
+        runBlocking {
+            var response = """{"choices":[{"message":{"content":"{\"lines\":[\"Hola\"]}"}}]}"""
+            val client = HttpClient(MockEngine { respond(response, HttpStatusCode.OK, JSON_HEADERS) })
+            val translationClient = LyricsTranslationClient(client)
+
+            val linesResult =
+                translationClient.translateLyricsLines(
+                    lines = listOf("Hello", "World"),
+                    provider = "Mistral",
+                    targetLanguage = "es",
+                    mode = "Literal",
+                    apiKey = "test-key",
+                    baseUrl = "https://example.test/chat/completions",
+                    model = "test-model",
+                )
+            assertTrue(linesResult.isFailure)
+
+            response =
+                """{"choices":[{"message":{"content":"{\"lines\":[{\"romanizedLine\":\"kimi no\",\"romanizedWords\":[\"kimi\"]}]}"}}]}"""
+            val wordsResult =
+                translationClient.translateLyricsLines(
+                    lines = listOf("君の"),
+                    provider = "xAI",
+                    targetLanguage = "en",
+                    mode = "Romanized",
+                    apiKey = "test-key",
+                    baseUrl = "https://example.test/chat/completions",
+                    model = "test-model",
+                    wordsPerLine = listOf(listOf("君", "の")),
+                )
+            assertTrue(wordsResult.isFailure)
+        }
+
+    @Test
+    fun aiProvidersRejectMissingCredentialsWithoutRequesting() =
+        runBlocking {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        respond("", HttpStatusCode.OK)
+                    },
+                )
+
+            val result =
+                LyricsTranslationClient(client)
+                    .translateLyricsLines(
+                        lines = listOf("Hello"),
+                        provider = "Perplexity",
+                        targetLanguage = "es",
+                        mode = "Literal",
+                        apiKey = "",
+                        baseUrl = "https://example.test/chat/completions",
+                        model = "test-model",
+                    )
+
+            assertTrue(result.isFailure)
+            assertEquals(0, requests)
+        }
+
+    @Test
+    fun aiRequestCancellationIsPropagated(): Unit =
+        runBlocking {
+            val client =
+                HttpClient(
+                    MockEngine {
+                        delay(Long.MAX_VALUE)
+                        respond("", HttpStatusCode.OK)
+                    },
+                )
+
+            assertFailsWith<TimeoutCancellationException> {
+                withTimeout(100) {
+                    LyricsTranslationClient(client).translateLyricsLines(
+                        lines = listOf("Hello"),
+                        provider = "OpenAI",
+                        targetLanguage = "es",
+                        mode = "Literal",
+                        apiKey = "test-key",
+                        baseUrl = "https://example.test/chat/completions",
+                        model = "test-model",
+                    )
+                }
+            }
         }
 
     private companion object {

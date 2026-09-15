@@ -71,6 +71,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.fadingEdge
 import com.metrolist.shared.ui.utils.modifier.springPlacement
 import com.metrolist.shared.utils.MetrolistClock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
@@ -291,7 +292,7 @@ fun LyricsView(
         }
     val activeLineIndices = remember(activeIndicesList) { activeIndicesList.toSet() }
 
-    var lastActiveLineIndex by remember(songId, lyrics) {
+    var lastActiveLineIndex by remember(songId, lyrics, timingOffsetMs) {
         val currentLyricsPos = lyricsPositionForOffset(smoothPosition, timingOffsetMs)
         val initialIdx =
             if (!isLrcSynced || retimedLyrics.isEmpty()) {
@@ -343,7 +344,7 @@ fun LyricsView(
     }
 
     val scrollTargetState =
-        remember(lyricsItemIndex, retimedLyrics, adjustedEndMaxByIndex, isLrcSynced, shouldFollowPlayback) {
+        remember(lyricsItemIndex, retimedLyrics, adjustedEndMaxByIndex, isLrcSynced, shouldFollowPlayback, timingOffsetMs) {
             derivedStateOf {
                 val currentLyricsPos = lyricsPositionForOffset(smoothPosition, timingOffsetMs)
                 if (!isLrcSynced || retimedLyrics.isEmpty()) return@derivedStateOf LyricsScrollTarget(-1, emptyList())
@@ -378,7 +379,7 @@ fun LyricsView(
     var lastHandledSongKey by rememberSaveable { mutableStateOf<String?>(null) }
 
     val initialPlaybackListIndex =
-        remember(songId, lyrics) {
+        remember(songId, lyrics, timingOffsetMs) {
             val currentLyricsPos = lyricsPositionForOffset(smoothPosition, timingOffsetMs)
             if (!isLrcSynced || retimedLyrics.isEmpty()) {
                 0
@@ -425,6 +426,7 @@ fun LyricsView(
         LaunchedEffect(
             songId,
             lyrics,
+            timingOffsetMs,
             anchorPx,
             keepAliveZonePx,
             isAutoScrollEnabled,
@@ -477,6 +479,8 @@ fun LyricsView(
                         if (scrollOffset != null && abs(scrollOffset) > 1) {
                             lazyListState.scrollBy(scrollOffset.toFloat())
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (_: Exception) {
                     } finally {
                         scrollInCode.value = false

@@ -12,10 +12,14 @@ import io.ktor.http.ContentType
 import io.ktor.http.Parameters
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -141,6 +145,8 @@ class LyricsTranslationClient(
                     ?: json["same_language"]?.jsonPrimitive?.booleanOrNull?.not()
                     ?: true,
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -188,7 +194,9 @@ class LyricsTranslationClient(
 
                     mode == "Romanized" && hasWords -> {
                         "Romanize each item in the `lines` JSON array into simple ASCII Latin script. Do not translate meaning. " +
-                            "For items with a `words` array, preserve full line context for pronunciation, return `romanizedLine` for the full line, and return `romanizedWords` with exact 1-to-1 ASCII Latin romanization for each word in `words`. " +
+                            "For items with a `words` array, preserve full line context for pronunciation, " +
+                            "return `romanizedLine` for the full line, and return `romanizedWords` with exact 1-to-1 ASCII Latin " +
+                            "romanization for each word in `words`. " +
                             "Return exactly $lineCount output items in `lines`.\n\n{\"lines\":$inputJson}"
                     }
 
@@ -216,19 +224,26 @@ class LyricsTranslationClient(
                     temperature = 0.1,
                 ).getOrThrow()
             if (hasWords) {
-                val parsedWithWords = parseJsonRomanizedLinesWithWordsPayload(content, lineCount)
+                val parsedWithWords =
+                    parseJsonRomanizedLinesWithWordsPayload(content, lineCount)?.takeIf { parsed ->
+                        linesAreAligned(lines, parsed.first) &&
+                            parsed.second.indices.all { index ->
+                                val sourceWords = wordsPerLine.getOrNull(index)
+                                sourceWords.isNullOrEmpty() || wordsAreAligned(sourceWords, parsed.second[index])
+                            }
+                    }
                 if (parsedWithWords != null) {
                     Result.success(LyricsAiResult(romanizedLines = parsedWithWords.first, romanizedWordsPerLine = parsedWithWords.second))
                 } else {
-                    val fallbackLines = parseJsonLinePayload(content, lineCount)
+                    val fallbackLines = parseJsonLinePayload(content, lineCount)?.takeIf { linesAreAligned(lines, it) }
                     if (fallbackLines != null) {
                         Result.success(LyricsAiResult(romanizedLines = fallbackLines))
                     } else {
-                        Result.failure(IllegalStateException("AI response did not contain structured lyric lines"))
+                        Result.failure(IllegalStateException("AI response did not contain aligned lyric lines"))
                     }
                 }
             } else {
-                val parsed = parseJsonLinePayload(content, lineCount)
+                val parsed = parseJsonLinePayload(content, lineCount)?.takeIf { linesAreAligned(lines, it) }
                 if (parsed != null) {
                     val result =
                         if (mode == "Romanized") {
@@ -238,9 +253,11 @@ class LyricsTranslationClient(
                         }
                     Result.success(result)
                 } else {
-                    Result.failure(IllegalStateException("AI response did not contain structured lyric lines"))
+                    Result.failure(IllegalStateException("AI response did not contain aligned lyric lines"))
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -541,7 +558,7 @@ class LyricsTranslationClient(
         lines: List<String>,
         targetLanguage: String,
     ): Result<List<String>> =
-        runCatching {
+        runCatchingCancellable {
             translateInBatches(lines, maxBatchCharacters = 1_400) { batch ->
                 val response =
                     httpClient.post("https://oneshot-free.www.deepl.com/v1/translate") {
@@ -586,7 +603,7 @@ class LyricsTranslationClient(
         targetLanguage: String,
         mode: String,
     ): Result<LyricsAiResult> =
-        runCatching {
+        runCatchingCancellable {
             val isRomanizedOnly = mode == "Romanized"
             var allTranslated = mutableListOf<String>()
             var allRomanized = mutableListOf<String>()
@@ -617,7 +634,7 @@ class LyricsTranslationClient(
         }
 
     private suspend fun romanizeWithGoogle(lines: List<String>): Result<LyricsAiResult> =
-        runCatching {
+        runCatchingCancellable {
             val resultsMap = mutableMapOf<Int, String>()
             val validIndices = mutableListOf<Int>()
             val textsToFetch = mutableListOf<String>()
@@ -630,12 +647,12 @@ class LyricsTranslationClient(
             }
 
             if (textsToFetch.isEmpty()) {
-                return@runCatching LyricsAiResult(romanizedLines = lines)
+                return@runCatchingCancellable LyricsAiResult(romanizedLines = lines)
             }
 
-            val BATCH_SIZE = 50
-            for (i in 0 until textsToFetch.size step BATCH_SIZE) {
-                val batchEnd = (i + BATCH_SIZE).coerceAtMost(textsToFetch.size)
+            val batchSize = 50
+            for (i in 0 until textsToFetch.size step batchSize) {
+                val batchEnd = (i + batchSize).coerceAtMost(textsToFetch.size)
                 val batch = textsToFetch.subList(i, batchEnd)
                 val batchText = batch.joinToString("|")
                 try {
@@ -676,7 +693,9 @@ class LyricsTranslationClient(
                             }
                         }
                     }
-                } catch (e: Exception) {
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
                     // Fallback to original text
                 }
             }
@@ -784,7 +803,13 @@ class LyricsTranslationClient(
                             ?.contentOrNull
                             .orEmpty()
                     }.orEmpty()
-            Result.success(normalizeLineCount(translated, lines.size))
+            if (translated.size != lines.size) {
+                Result.failure(IllegalStateException("DeepL returned an incomplete response"))
+            } else {
+                Result.success(translated)
+            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -801,17 +826,20 @@ class LyricsTranslationClient(
                     ?.get("message")
                     ?.jsonObject
                     ?: return null
-            message["content"]?.jsonPrimitive?.contentOrNull?.trim()
+            message["content"]
+                ?.let(::extractTextContent)
+                ?.trim()
+                ?.takeIf(String::isNotBlank)
                 ?: message["tool_calls"]
                     ?.jsonArray
-                    ?.firstOrNull()
-                    ?.jsonObject
-                    ?.get("function")
-                    ?.jsonObject
-                    ?.get("arguments")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
-                    ?.trim()
+                    ?.firstNotNullOfOrNull { call ->
+                        call.jsonObject["function"]
+                            ?.jsonObject
+                            ?.get("arguments")
+                            ?.let { if (it is JsonPrimitive) it.contentOrNull else it.toString() }
+                            ?.trim()
+                            ?.takeIf(String::isNotBlank)
+                    }
         }.getOrNull()
 
     private fun extractAnthropicContent(responseText: String): String? =
@@ -819,14 +847,49 @@ class LyricsTranslationClient(
             val content = Json.parseToJsonElement(responseText).jsonObject["content"]?.jsonArray ?: return null
             content
                 .firstNotNullOfOrNull { part ->
-                    val obj = part.jsonObject
-                    when (obj["type"]?.jsonPrimitive?.contentOrNull) {
-                        "tool_use" -> obj["input"]?.toString()
-                        "text" -> obj["text"]?.jsonPrimitive?.contentOrNull
-                        else -> null
-                    }
+                    part.jsonObject
+                        .takeIf { it["type"]?.jsonPrimitive?.contentOrNull == "tool_use" }
+                        ?.get("input")
+                        ?.toString()
                 }?.trim()
+                ?: content
+                    .mapNotNull { part ->
+                        part.jsonObject
+                            .takeIf { it["type"]?.jsonPrimitive?.contentOrNull == "text" }
+                            ?.get(
+                                "text",
+                            )?.let(::extractTextContent)
+                    }.joinToString("")
+                    .trim()
+                    .takeIf(String::isNotBlank)
         }.getOrNull()
+
+    private fun extractTextContent(element: JsonElement): String? =
+        when (element) {
+            JsonNull -> {
+                null
+            }
+
+            is JsonPrimitive -> {
+                element.contentOrNull
+            }
+
+            is JsonArray -> {
+                element
+                    .mapNotNull { item ->
+                        when (item) {
+                            is JsonPrimitive -> item.contentOrNull
+                            is JsonObject -> item["text"]?.let(::extractTextContent)
+                            else -> null
+                        }
+                    }.joinToString("")
+                    .takeIf(String::isNotBlank)
+            }
+
+            is JsonObject -> {
+                element["text"]?.let(::extractTextContent)
+            }
+        }
 
     private fun extractGeminiContent(responseText: String): String? =
         runCatching {
@@ -839,12 +902,7 @@ class LyricsTranslationClient(
                 ?.get("content")
                 ?.jsonObject
                 ?.get("parts")
-                ?.jsonArray
-                ?.firstOrNull()
-                ?.jsonObject
-                ?.get("text")
-                ?.jsonPrimitive
-                ?.contentOrNull
+                ?.let(::extractTextContent)
                 ?.trim()
         }.getOrNull()
 
@@ -870,7 +928,7 @@ class LyricsTranslationClient(
     ): List<String>? {
         val json = parseJsonObjectPayload(content)
         val lines = json?.get("lines")?.jsonArray?.map { it.jsonPrimitive.contentOrNull.orEmpty() }
-        if (lines != null) return normalizeLineCount(lines, expectedLines)
+        if (lines?.size == expectedLines) return lines
         return parseJsonLineArray(content, expectedLines)
     }
 
@@ -891,7 +949,7 @@ class LyricsTranslationClient(
                 runCatching {
                     Json.parseToJsonElement(candidate).jsonArray.map { it.jsonPrimitive.contentOrNull.orEmpty() }
                 }.getOrNull()
-            if (parsed != null) return normalizeLineCount(parsed, expectedLines)
+            if (parsed?.size == expectedLines) return parsed
         }
         return null
     }
@@ -1001,56 +1059,8 @@ class LyricsTranslationClient(
                 parsedWords.add(null)
             }
         }
-        val normLines = normalizeLineCount(parsedLines, expectedLines)
-        val normWords =
-            if (parsedWords.size == expectedLines) {
-                parsedWords
-            } else if (parsedWords.size > expectedLines) {
-                parsedWords.take(expectedLines)
-            } else {
-                parsedWords + List((expectedLines - parsedWords.size).coerceAtLeast(0)) { null }
-            }
-        return Pair(normLines, normWords)
-    }
-
-    private fun lyricsTranslationAndRomanizationSchema(): JsonObject =
-        buildJsonObject {
-            put("type", JsonPrimitive("object"))
-            put(
-                "properties",
-                buildJsonObject {
-                    put(
-                        "lines",
-                        buildJsonObject {
-                            put("type", JsonPrimitive("array"))
-                            put("items", buildJsonObject { put("type", JsonPrimitive("string")) })
-                        },
-                    )
-                    put(
-                        "romanized_lines",
-                        buildJsonObject {
-                            put("type", JsonPrimitive("array"))
-                            put("items", buildJsonObject { put("type", JsonPrimitive("string")) })
-                        },
-                    )
-                },
-            )
-            put("required", JsonArray(listOf(JsonPrimitive("lines"), JsonPrimitive("romanized_lines"))))
-            put("additionalProperties", JsonPrimitive(false))
-        }
-
-    private fun parseJsonBothLinesPayload(
-        content: String,
-        expectedLines: Int,
-    ): Pair<List<String>, List<String>>? {
-        val json = parseJsonObjectPayload(content) ?: return null
-        val lines = json["lines"]?.jsonArray?.map { it.jsonPrimitive.contentOrNull.orEmpty() } ?: return null
-        val romanized =
-            json["romanized_lines"]?.jsonArray?.map { it.jsonPrimitive.contentOrNull.orEmpty() }
-                ?: json["romanizedLines"]?.jsonArray?.map { it.jsonPrimitive.contentOrNull.orEmpty() } ?: return null
-        val normLines = normalizeLineCount(lines, expectedLines)
-        val normRomanized = normalizeLineCount(romanized, expectedLines)
-        return Pair(normLines, normRomanized)
+        if (parsedLines.size != expectedLines || parsedWords.size != expectedLines) return null
+        return Pair(parsedLines, parsedWords)
     }
 
     private fun detectionSchema(): JsonObject =
@@ -1114,18 +1124,19 @@ class LyricsTranslationClient(
         "You are a lyrics localization engine. Return only JSON that matches the provided schema. " +
             "Do not explain, think aloud, use markdown, merge lines, split lines, or add notes. " +
             "Return exactly $lineCount strings in `lines`, preserving input line order. Empty input lines must stay empty. " +
-            "Make translations natural for music listening while staying faithful to meaning, tense, names, punctuation, and repeated hooks. " +
+            "Make translations natural for music listening while staying faithful to meaning, tense, names, punctuation, " +
+            "and repeated hooks. " +
             "If a line is already in the target language or is untranslatable, keep it concise instead of inventing text."
 
-    private fun normalizeLineCount(
-        lines: List<String>,
-        expectedLines: Int,
-    ): List<String> =
-        when {
-            lines.size == expectedLines -> lines
-            lines.size > expectedLines -> lines.take(expectedLines)
-            else -> lines + List(expectedLines - lines.size) { "" }
-        }
+    private fun linesAreAligned(
+        source: List<String>,
+        output: List<String>,
+    ): Boolean = source.size == output.size && source.indices.all { source[it].isBlank() == output[it].isBlank() }
+
+    private fun wordsAreAligned(
+        source: List<String>,
+        output: List<String>?,
+    ): Boolean = output != null && source.size == output.size && source.indices.all { source[it].isBlank() == output[it].isBlank() }
 
     private suspend fun translateInBatches(
         lines: List<String>,
@@ -1136,6 +1147,7 @@ class LyricsTranslationClient(
         val nonBlank = lines.withIndex().filter { it.value.isNotBlank() }
         var cursor = 0
         while (cursor < nonBlank.size) {
+            currentCoroutineContext().ensureActive()
             val batch = mutableListOf<IndexedValue<String>>()
             var characters = 0
             while (cursor < nonBlank.size) {
@@ -1169,6 +1181,15 @@ class LyricsTranslationClient(
         parts += remaining.trim()
         return parts
     }
+
+    private suspend fun <T> runCatchingCancellable(block: suspend () -> T): Result<T> =
+        try {
+            Result.success(block())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
 
     private fun deepLTargetLanguage(code: String): String =
         when (code.lowercase()) {

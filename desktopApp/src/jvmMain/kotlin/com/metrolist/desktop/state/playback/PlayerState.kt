@@ -61,6 +61,7 @@ import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_VIDEO
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.varyRadioRecommendations
@@ -1036,6 +1037,7 @@ object PlayerState {
                             title = song.title,
                             artist = artist,
                             album = song.album?.name,
+                            explicit = song.artworkExplicitness,
                         )
                     }
                 if (artworkUrl != null && Settings.shared.enableAppleMusicArtwork && currentTrack?.id == songId) {
@@ -1082,6 +1084,7 @@ object PlayerState {
                             title = song.title,
                             artist = artist,
                             album = song.album?.name,
+                            explicit = song.artworkExplicitness,
                         )
                     }
                 if (Settings.shared.enableAnimatedCovers && currentTrack?.id == songId) {

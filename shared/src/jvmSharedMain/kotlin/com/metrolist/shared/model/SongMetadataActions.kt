@@ -47,6 +47,7 @@ suspend fun refetchSongMetadata(
                     albumId = refreshed.album?.id ?: current.albumId,
                     albumName = refreshed.album?.name ?: current.albumName,
                     explicit = refreshed.isExplicit,
+                    explicitness = refreshed.artworkExplicitness,
                     libraryAddToken = refreshed.libraryAddToken ?: current.libraryAddToken,
                     libraryRemoveToken = refreshed.libraryRemoveToken ?: current.libraryRemoveToken,
                     isVideo = isVideoType(refreshed.musicVideoType),
@@ -119,7 +120,7 @@ private suspend fun ensureSongArtists(
     }
 }
 
-private fun SongItem.toEntity() =
+fun SongItem.toEntity() =
     SongEntity(
         id = id,
         title = title,
@@ -130,6 +131,7 @@ private fun SongItem.toEntity() =
         albumId = album?.id,
         albumName = album?.name,
         explicit = isExplicit,
+        explicitness = artworkExplicitness,
         libraryAddToken = libraryAddToken,
         libraryRemoveToken = libraryRemoveToken,
         isUploaded = isUploaded,

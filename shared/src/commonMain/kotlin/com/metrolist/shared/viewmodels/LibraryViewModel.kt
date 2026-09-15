@@ -17,6 +17,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.librarySearchKey
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -512,6 +513,7 @@ class LibraryViewModel(
                             albumId = item.album?.id ?: existing.albumId,
                             albumName = item.album?.name ?: existing.albumName,
                             explicit = item.isExplicit,
+                            explicitness = item.artworkExplicitness,
                             inLibrary = existing.inLibrary ?: now,
                             libraryAddToken = item.libraryAddToken,
                             libraryRemoveToken = item.libraryRemoveToken,
@@ -526,6 +528,7 @@ class LibraryViewModel(
                             albumId = item.album?.id,
                             albumName = item.album?.name,
                             explicit = item.isExplicit,
+                            explicitness = item.artworkExplicitness,
                             inLibrary = now,
                             libraryAddToken = item.libraryAddToken,
                             libraryRemoveToken = item.libraryRemoveToken,

@@ -10,8 +10,11 @@ import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.editSongMetadata
 import com.metrolist.shared.model.refetchSongMetadata
+import com.metrolist.shared.model.toEntity
+import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
@@ -23,6 +26,40 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class HistorySongPersistenceTest {
+    @Test
+    fun historyRoundTripPreservesKnownAndUnknownExplicitness() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-history-explicitness", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val songs =
+                    listOf(
+                        SongItem("explicit", "Explicit", null, emptyList(), null, isExplicit = true, explicitness = true),
+                        SongItem("clean", "Clean", null, emptyList(), null, explicitness = false),
+                        SongItem("unknown", "Unknown", null, emptyList(), null),
+                    )
+                songs.forEach {
+                    val cached = it.toEntity().copy(isCached = true)
+                    assertEquals(it.artworkExplicitness, cached.explicitness)
+                    database.dao().upsert(cached)
+                    database.dao().upsertHistorySong(it)
+                }
+
+                assertEquals(
+                    listOf(true, false, null),
+                    songs.map {
+                        assertNotNull(database.dao().getSongById(it.id))
+                            .toSongItem()
+                            .artworkExplicitness
+                    },
+                )
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
     @Test
     fun customSongMetadataPersistsWithTheSong() =
         runBlocking {

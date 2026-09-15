@@ -15,6 +15,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.artworkExplicitness
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 
@@ -33,6 +34,7 @@ data class SpeedDialItem(
     val albumId: String? = null,
     val albumName: String? = null,
     val musicVideoType: String? = null,
+    val explicitness: Boolean? = null,
 ) {
     fun toYTItem(): YTItem =
         when (type) {
@@ -50,6 +52,7 @@ data class SpeedDialItem(
                         },
                     isExplicit = explicit,
                     musicVideoType = musicVideoType,
+                    explicitness = explicitness,
                 )
             }
 
@@ -117,6 +120,7 @@ data class SpeedDialItem(
                         thumbnailUrl = item.thumbnail,
                         type = "SONG",
                         explicit = item.isExplicit,
+                        explicitness = item.artworkExplicitness,
                         albumId = item.album?.id,
                         albumName = item.album?.name,
                         musicVideoType = item.musicVideoType,

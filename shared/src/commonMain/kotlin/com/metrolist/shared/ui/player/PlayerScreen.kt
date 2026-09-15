@@ -162,10 +162,9 @@ import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
 import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
-import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
-import com.metrolist.shared.ui.components.lyrics.words.WordLevelLyrics
 import com.metrolist.shared.ui.components.rememberBottomSheetState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.LyricsMenu
@@ -2435,71 +2434,22 @@ private fun ActiveLyricsLine(
                 label = "activeLyricLineSwitch",
             ) { line ->
                 if (line != null) {
-                    val isRomanizationEnabled = Settings.shared.lyricsRomanizationEnabled
-                    val romanizeAsMain =
-                        isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain && !line.romanizedText.isNullOrBlank()
-
-                    val textToShow =
-                        when {
-                            romanizeAsMain -> line.romanizedText!!
-                            !line.translatedText.isNullOrBlank() -> line.translatedText!!
-                            else -> line.text
-                        }
-
-                    val words = (if (romanizeAsMain) line.romanizedWords else line.words)?.filter { !it.isBackground }
-                    val animStyle = LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle)
-                    val isWordAnimEnabled = animStyle != LyricsAnimationStyle.NONE && !words.isNullOrEmpty()
-
-                    val textMeasurer = rememberTextMeasurer()
-
                     val style =
                         MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
-                            color = textColor,
                             textAlign = TextAlign.Center,
                         )
-
-                    val isActiveLineForHighlight = lyricsPosition in line.time..lineEndTime
-
-                    Box(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (isWordAnimEnabled) {
-                            WordLevelLyrics(
-                                mainText = textToShow,
-                                words = words,
-                                isActiveLine = isActiveLineForHighlight,
-                                currentPosition = lyricsPosition,
-                                adjustedEndTimeMs = null,
-                                lyricStyle = style,
-                                lineColor = textColor,
-                                expressiveAccent = textColor,
-                                isBackground = false,
-                                focusedAlpha = 0.35f,
-                                alignment = TextAlign.Center,
-                                textMeasurer = textMeasurer,
-                                isPlaying = isPlaying,
-                                animationStyle = animStyle,
-                                romanizedWords = if (romanizeAsMain) line.words else line.romanizedWords,
-                                romanizedText = if (romanizeAsMain) line.text else line.romanizedText,
-                            )
-                        } else {
-                            val color by animateColorAsState(
-                                if (isActiveLineForHighlight) textColor else textColor.copy(alpha = 0.35f),
-                                label = "lineSyncColor",
-                            )
-                            Text(
-                                text = textToShow,
-                                style = style,
-                                color = color,
-                                softWrap = true,
-                                overflow = TextOverflow.Visible,
-                                modifier = Modifier.fillMaxWidth(),
-                                maxLines = 2,
-                            )
-                        }
-                    }
+                    ActiveLyricsLineContent(
+                        entry = line,
+                        isActive = lyricsPosition in line.time..lineEndTime,
+                        currentPosition = lyricsPosition,
+                        lineEndTimeMs = lineEndTime,
+                        isPlaying = isPlaying,
+                        textColor = textColor,
+                        lyricStyle = style,
+                        textMeasurer = rememberTextMeasurer(),
+                        maxLines = 2,
+                    )
                 }
             }
         }

@@ -16,6 +16,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -29,10 +30,44 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlin.time.Duration.Companion.milliseconds
 
-internal fun meaningfullyContainsAlbumName(
-    first: String,
-    second: String,
-): Boolean = minOf(first.length, second.length) >= 4 && (first.contains(second) || second.contains(first))
+private val artworkEditionSuffix =
+    Regex(
+        """(?:\s*[-–—]\s*(explicit|clean(?:ed)?)|\s*[\[(]\s*(explicit|clean(?:ed)?)\s*(?:\]|\)))\s*$""",
+        RegexOption.IGNORE_CASE,
+    )
+
+internal fun resolveArtworkExplicitness(
+    album: String?,
+    trackExplicitness: Boolean?,
+): Boolean? {
+    if (album.isNullOrBlank()) return trackExplicitness
+    val edition =
+        artworkEditionSuffix
+            .find(album)
+            ?.groupValues
+            ?.drop(1)
+            ?.firstOrNull(String::isNotBlank)
+    return when {
+        edition.equals("explicit", ignoreCase = true) -> true
+        edition != null -> false
+        else -> null
+    }
+}
+
+internal fun stripArtworkEditionSuffix(album: String): String = album.replace(artworkEditionSuffix, "").trim()
+
+internal fun matchesAppleMusicExplicitness(
+    trackExplicitness: String?,
+    collectionExplicitness: String?,
+    explicit: Boolean,
+    albumKnown: Boolean,
+): Boolean {
+    val value =
+        (if (albumKnown) collectionExplicitness ?: trackExplicitness else trackExplicitness ?: collectionExplicitness)
+            ?.lowercase()
+            ?: return false
+    return if (explicit) value == "explicit" else value == "notexplicit" || value == "cleaned"
+}
 
 /**
  * Fetches high-quality album artwork from Apple's iTunes Search API.
@@ -70,9 +105,15 @@ class AppleMusicArtworkService(
         loadCacheFromDisk()
     }
 
+    internal fun dispose() {
+        scope.cancel()
+    }
+
     companion object {
         private const val TAG = "AppleMusicArtwork"
+        private const val CACHE_KEY_VERSION = "v2"
         private const val ARTWORK_SIZE = 4000
+        private const val MAX_CACHE_ENTRIES = 1_000
         private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
         private val titleCleanupPatterns =
@@ -103,14 +144,17 @@ class AppleMusicArtworkService(
             val raw = Settings.shared.appleMusicArtworkCacheJson
             if (raw.isBlank() || raw == "{}") return
             val obj = json.parseToJsonElement(raw).jsonObject
-            for ((key, value) in obj) {
-                cache[key] =
-                    when (value) {
-                        is JsonNull -> null
-                        is JsonPrimitive -> value.content.ifBlank { null }
-                        else -> null
-                    }
-            }
+            obj.entries
+                .filter { (key, _) -> key.startsWith("$CACHE_KEY_VERSION|") }
+                .takeLast(MAX_CACHE_ENTRIES)
+                .forEach { (key, value) ->
+                    cache[key] =
+                        when (value) {
+                            is JsonNull -> null
+                            is JsonPrimitive -> value.content.ifBlank { null }
+                            else -> null
+                        }
+                }
             YtLogger.d(TAG, "Loaded ${cache.size} entries from disk cache")
         } catch (e: Exception) {
             YtLogger.e(TAG, "Failed to load artwork cache from disk (${e::class.simpleName})")
@@ -135,20 +179,22 @@ class AppleMusicArtworkService(
         title: String,
         artist: String,
         album: String? = null,
+        explicit: Boolean? = null,
     ): String? {
-        // Album-level cache: all songs from the same album share one lookup
+        val artworkExplicitness = resolveArtworkExplicitness(album, explicit)
+        // Album-level cache: all songs from the same album edition share one lookup.
         if (!album.isNullOrBlank()) {
-            val albumKey = "$artist|${album.lowercase().trim()}"
+            val albumKey = buildAlbumCacheKey(artist, album, artworkExplicitness)
             val albumResult = albumCacheMutex.withLock { albumCache[albumKey] }
             if (albumResult != null) {
-                val songKey = "$artist|$title|${album.orEmpty()}"
+                val songKey = buildCacheKey(title, artist, album, artworkExplicitness)
                 cacheMutex.withLock { cache[songKey] = albumResult }
                 YtLogger.d(TAG, "Album artwork cache hit")
                 return albumResult
             }
         }
 
-        val cacheKey = "$artist|$title|${album.orEmpty()}"
+        val cacheKey = buildCacheKey(title, artist, album, artworkExplicitness)
         cacheMutex.withLock {
             if (cacheKey in cache) {
                 YtLogger.d(TAG, "Artwork cache hit")
@@ -158,12 +204,12 @@ class AppleMusicArtworkService(
 
         val result =
             try {
-                val allResults = searchAll(title, artist, album)
+                val allResults = searchAll(title, artist, album, artworkExplicitness)
                 if (allResults.isEmpty()) {
                     YtLogger.d(TAG, "No iTunes artwork results")
                     null
                 } else {
-                    val match = findExactMatch(allResults, title, artist, album)
+                    val match = findExactMatch(allResults, title, artist, album, artworkExplicitness)
                     if (match != null) {
                         val artworkBase = match.artworkUrl100 ?: return null
                         val upscaled =
@@ -188,11 +234,17 @@ class AppleMusicArtworkService(
                 return null
             }
 
-        cacheMutex.withLock { cache[cacheKey] = result }
-        // Populate album-level cache so other songs from the same album skip the API
-        if (!album.isNullOrBlank()) {
-            val albumKey = "$artist|${album.lowercase().trim()}"
-            albumCacheMutex.withLock { albumCache[albumKey] = result }
+        cacheMutex.withLock {
+            cache[cacheKey] = result
+            while (cache.size > MAX_CACHE_ENTRIES) cache.remove(cache.keys.first())
+        }
+        // Populate album-level cache so other songs from the same album edition skip the API.
+        if (!album.isNullOrBlank() && result != null) {
+            val albumKey = buildAlbumCacheKey(artist, album, artworkExplicitness)
+            albumCacheMutex.withLock {
+                albumCache[albumKey] = result
+                while (albumCache.size > MAX_CACHE_ENTRIES) albumCache.remove(albumCache.keys.first())
+            }
         }
         saveJob?.cancel()
         saveJob =
@@ -207,6 +259,7 @@ class AppleMusicArtworkService(
         title: String,
         artist: String,
         album: String?,
+        explicit: Boolean?,
     ): List<ITunesSearchResult> {
         val cleanTitle = cleanTitle(title).ifBlank { title.trim() }
         val cleanArtist = cleanArtist(artist).ifBlank { artist.trim() }
@@ -256,13 +309,14 @@ class AppleMusicArtworkService(
         val exactMatches =
             allResults.filter {
                 normalizeTitleForMatch(it.trackName) == normalizeTitleForMatch(title) &&
-                    normalizeArtist(it.artistName) == normalizeArtist(artist)
+                    normalizeArtist(it.artistName) == normalizeArtist(artist) &&
+                    (explicit == null || matchesExplicit(it, explicit, album != null))
             }
         val hasArtistMatch = allResults.any { matchesArtist(it, cleanArtist) }
         val needsLookup =
             allResults.isEmpty() ||
                 !hasArtistMatch ||
-                exactMatches.size > 1 ||
+                exactMatches.size != 1 ||
                 (
                     exactMatches.size == 1 && album != null &&
                         scoreAlbumMatch(exactMatches.first().collectionName, album) < 100
@@ -351,6 +405,7 @@ class AppleMusicArtworkService(
         targetTitle: String,
         targetArtist: String,
         targetAlbum: String?,
+        explicit: Boolean?,
     ): ITunesSearchResult? {
         val normalizedTargetTitle = normalizeTitleForMatch(targetTitle)
         val normalizedTargetArtist = normalizeArtist(targetArtist)
@@ -359,7 +414,9 @@ class AppleMusicArtworkService(
             results.filter { result ->
                 val resultTitle = normalizeTitleForMatch(result.trackName)
                 val resultArtist = normalizeArtist(result.artistName)
-                resultTitle == normalizedTargetTitle && resultArtist == normalizedTargetArtist
+                resultTitle == normalizedTargetTitle &&
+                    resultArtist == normalizedTargetArtist &&
+                    (explicit == null || matchesExplicit(result, explicit, targetAlbum != null))
             }
 
         if (matches.isEmpty()) {
@@ -433,6 +490,37 @@ class AppleMusicArtworkService(
         cleanArtist: String,
     ): Boolean = cleanArtist(result.artistName).equals(cleanArtist, ignoreCase = true)
 
+    private fun matchesExplicit(
+        result: ITunesSearchResult,
+        explicit: Boolean,
+        albumKnown: Boolean,
+    ): Boolean =
+        matchesAppleMusicExplicitness(
+            trackExplicitness = result.trackExplicitness,
+            collectionExplicitness = result.collectionExplicitness,
+            explicit = explicit,
+            albumKnown = albumKnown,
+        )
+
+    private fun buildCacheKey(
+        title: String,
+        artist: String,
+        album: String?,
+        explicit: Boolean?,
+    ): String =
+        "$CACHE_KEY_VERSION|" +
+            listOf(artist.lowercase().trim(), title.lowercase().trim(), album.orEmpty().lowercase().trim(), explicit.toString())
+                .joinToString("|") { "${it.length}:$it" }
+
+    private fun buildAlbumCacheKey(
+        artist: String,
+        album: String,
+        explicit: Boolean?,
+    ): String =
+        "$CACHE_KEY_VERSION|" +
+            listOf(artist.lowercase().trim(), album.lowercase().trim(), explicit.toString())
+                .joinToString("|") { "${it.length}:$it" }
+
     private fun normalizeArtist(artist: String): String =
         artist
             .trim()
@@ -495,11 +583,6 @@ class AppleMusicArtworkService(
                 Regex("""\s*[-–—]\s*ep\s*$""", RegexOption.IGNORE_CASE),
                 Regex("""\s*\(\s*ep\s*\)\s*$""", RegexOption.IGNORE_CASE),
                 Regex("""\s*\[\s*ep\s*]\s*$""", RegexOption.IGNORE_CASE),
-                Regex("""\s*[-–—]\s*deluxe\s*$""", RegexOption.IGNORE_CASE),
-                Regex("""\s*\(\s*deluxe edition\s*\)\s*$""", RegexOption.IGNORE_CASE),
-                Regex("""\s*\[\s*deluxe edition\s*]\s*$""", RegexOption.IGNORE_CASE),
-                Regex("""\s*\(\s*deluxe\s*\)\s*$""", RegexOption.IGNORE_CASE),
-                Regex("""\s*\[\s*deluxe\s*]\s*$""", RegexOption.IGNORE_CASE),
                 Regex("""\s*[-–—]\s*explicit\s*$""", RegexOption.IGNORE_CASE),
                 Regex("""\s*\(\s*explicit\s*\)\s*$""", RegexOption.IGNORE_CASE),
                 Regex("""\s*\[\s*explicit\s*]\s*$""", RegexOption.IGNORE_CASE),
@@ -540,17 +623,8 @@ class AppleMusicArtworkService(
         val targetIndicators = extractReleaseTypeIndicators(targetAlbum)
 
         var score = 0
-        // Base name match
-        if (collectionBase == targetBase) {
-            score += 1000
-        } else if (meaningfullyContainsAlbumName(collectionBase, targetBase)) {
-            score += if (collectionBase.contains(targetBase)) 500 else 400
-        } else {
-            val collectionWords = collectionBase.split(Regex("""\s+""")).filter { it.length > 2 }.toSet()
-            val targetWords = targetBase.split(Regex("""\s+""")).filter { it.length > 2 }.toSet()
-            val overlap = collectionWords.intersect(targetWords)
-            score += overlap.size * 50
-        }
+        if (collectionBase != targetBase) return 0
+        score += 1000
         // Release type alignment
         val commonIndicators = collectionIndicators.intersect(targetIndicators)
         score += commonIndicators.size * 200
@@ -598,4 +672,6 @@ private data class ITunesSearchResult(
     val trackId: Long = 0,
     val trackCount: Int? = null,
     val collectionId: Long? = null,
+    val trackExplicitness: String? = null,
+    val collectionExplicitness: String? = null,
 )

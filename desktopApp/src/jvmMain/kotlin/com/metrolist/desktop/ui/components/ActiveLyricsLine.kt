@@ -5,28 +5,35 @@
 
 package com.metrolist.desktop.ui.components
 
-import androidx.compose.animation.*
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.*
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.LyricsState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
-import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
-import com.metrolist.shared.ui.components.lyrics.words.WordLevelLyrics
 
 @Composable
 fun ActiveLyricsLine(
@@ -97,79 +104,29 @@ fun ActiveLyricsLine(
                 label = "activeLyricLineSwitch",
             ) { line ->
                 if (line != null) {
-                    val isRomanizationEnabled = Settings.shared.lyricsRomanizationEnabled
-                    val romanizeAsMain =
-                        isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain && !line.romanizedText.isNullOrBlank()
-
-                    val textToShow =
-                        when {
-                            romanizeAsMain -> line.romanizedText!!
-                            !line.translatedText.isNullOrBlank() -> line.translatedText!!
-                            else -> line.text
-                        }
-
-                    val words = (if (romanizeAsMain) line.romanizedWords else line.words)?.filter { !it.isBackground }
-                    val animStyle = LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle)
-                    val isWordAnimEnabled = animStyle != LyricsAnimationStyle.NONE && !words.isNullOrEmpty()
-
-                    val textMeasurer = rememberTextMeasurer()
-
                     val style =
                         if (compact) {
                             MaterialTheme.typography.bodyLarge.copy(
                                 fontWeight = FontWeight.Bold,
-                                color = textColor,
                                 textAlign = TextAlign.Center,
                             )
                         } else {
                             MaterialTheme.typography.titleLarge.copy(
                                 fontWeight = FontWeight.Bold,
-                                color = textColor,
                                 textAlign = TextAlign.Center,
                             )
                         }
-
-                    val isActiveLineForHighlight = lyricsPosition in line.time..lineEndTime
-
-                    Box(
-                        modifier =
-                            Modifier
-                                .widthIn(max = if (compact) 600.dp else 800.dp)
-                                .fillMaxWidth()
-                                .padding(horizontal = if (compact) 0.dp else 32.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (isWordAnimEnabled) {
-                            WordLevelLyrics(
-                                mainText = textToShow,
-                                words = words,
-                                isActiveLine = isActiveLineForHighlight,
-                                currentPosition = lyricsPosition,
-                                adjustedEndTimeMs = null,
-                                lyricStyle = style,
-                                lineColor = textColor,
-                                expressiveAccent = textColor,
-                                isBackground = false,
-                                focusedAlpha = 0.35f,
-                                alignment = TextAlign.Center,
-                                textMeasurer = textMeasurer,
-                                isPlaying = isPlaying,
-                                animationStyle = animStyle,
-                                romanizedWords = if (romanizeAsMain) line.words else line.romanizedWords,
-                                romanizedText = if (romanizeAsMain) line.text else line.romanizedText,
-                            )
-                        } else {
-                            Text(
-                                text = textToShow,
-                                style = style,
-                                color = if (isActiveLineForHighlight) textColor else textColor.copy(alpha = 0.35f),
-                                softWrap = true,
-                                overflow = TextOverflow.Visible,
-                                modifier = Modifier.fillMaxWidth(),
-                                maxLines = 2,
-                            )
-                        }
-                    }
+                    ActiveLyricsLineContent(
+                        entry = line,
+                        isActive = lyricsPosition in line.time..lineEndTime,
+                        currentPosition = lyricsPosition,
+                        lineEndTimeMs = lineEndTime,
+                        isPlaying = isPlaying,
+                        textColor = textColor,
+                        lyricStyle = style,
+                        textMeasurer = rememberTextMeasurer(),
+                        maxLines = 2,
+                    )
                 }
             }
         }

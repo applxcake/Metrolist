@@ -185,7 +185,10 @@ class PlayerConnection(
         _shuffleModeEnabled.value = player.isShuffleEnabled
         _repeatMode.value = service.repeatMode.value
         scope.launch {
-            player.currentSong.collect { _currentSong.value = it }
+            player.currentSong.collect { song ->
+                if (_currentSong.value?.id != song?.id) _effectiveArtworkUrl.value = null
+                _currentSong.value = song
+            }
         }
         scope.launch {
             player.isPlaying.collect {
@@ -577,11 +580,13 @@ class PlayerConnection(
         songId: String,
         url: String,
     ) {
+        if (_currentSong.value?.id == songId) _effectiveArtworkUrl.value = url
     }
 
     fun getCurrentPlaybackResource(): PlaybackResource? = _currentPlaybackResource.value
 
-    fun clearEffectiveArtworkUrl() {
+    fun clearEffectiveArtworkUrl(songId: String? = null) {
+        if (songId == null || _currentSong.value?.id == songId) _effectiveArtworkUrl.value = null
     }
 
     fun changeMusicVideoResolution(quality: MusicVideoQuality) {

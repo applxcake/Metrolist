@@ -16,6 +16,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.state.SongLikeState
 import kotlinx.coroutines.CancellationException
@@ -380,6 +381,7 @@ class PlaylistImportManager(
                 albumId = song.album?.id ?: existing.albumId,
                 albumName = song.album?.name ?: existing.albumName,
                 explicit = song.isExplicit,
+                explicitness = song.artworkExplicitness,
                 inLibrary = now,
                 liked = true,
                 likedDate = now,
@@ -576,6 +578,7 @@ private fun SongItem.toEntity() =
         albumId = album?.id,
         albumName = album?.name,
         explicit = isExplicit,
+        explicitness = artworkExplicitness,
         libraryAddToken = libraryAddToken,
         libraryRemoveToken = libraryRemoveToken,
         isUploaded = isUploaded,

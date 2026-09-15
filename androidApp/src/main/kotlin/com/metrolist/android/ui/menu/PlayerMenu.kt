@@ -876,4 +876,5 @@ private fun PlayerViewModel.SongUiModel.toSongItem(): SongItem =
         isExplicit = isExplicit,
         isUploaded = isUploaded,
         musicVideoType = musicVideoType,
+        explicitness = explicitness,
     )

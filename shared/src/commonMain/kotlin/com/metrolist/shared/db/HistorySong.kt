@@ -7,6 +7,7 @@ import com.metrolist.shared.db.entities.Song
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.BlockedContent
@@ -81,6 +82,7 @@ internal fun mergeHistorySong(
         albumId = base.albumId ?: played.album?.id,
         albumName = base.albumName?.takeIf { it.isNotBlank() } ?: played.album?.name,
         explicit = base.explicit || played.isExplicit,
+        explicitness = if (base.explicit || played.isExplicit) true else base.explicitness ?: played.artworkExplicitness,
         year = base.year ?: played.year,
         libraryAddToken = base.libraryAddToken ?: played.libraryAddToken,
         libraryRemoveToken = base.libraryRemoveToken ?: played.libraryRemoveToken,

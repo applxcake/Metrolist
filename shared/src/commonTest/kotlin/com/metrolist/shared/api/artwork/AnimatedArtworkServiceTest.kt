@@ -19,12 +19,6 @@ import kotlin.time.Clock
 
 class AnimatedArtworkServiceTest {
     @Test
-    fun albumContainmentRequiresMeaningfulNames() {
-        assertEquals(false, meaningfullyContainsAlbumName("x", "xperiment"))
-        assertEquals(true, meaningfullyContainsAlbumName("mercury", "mercury acts 1 and 2"))
-    }
-
-    @Test
     fun propagatesRequestCancellation(): Unit =
         runBlocking {
             withFreshSettings {
@@ -114,6 +108,138 @@ class AnimatedArtworkServiceTest {
                     val result = service.fetchAnimatedCover("Sharks", "Imagine Dragons", "Mercury - Acts 1 & 2")
                     assertEquals(ALBUM_MP4, result?.url)
                     assertTrue(ampRequests.any { it.endsWith("/albums/$ALBUM_ID") })
+                } finally {
+                    service.dispose()
+                    client.close()
+                }
+            }
+        }
+
+    @Test
+    fun equivalentAlbumCandidatesAreTriedWhenFirstReleaseHasNoMotion(): Unit =
+        runBlocking {
+            withFreshSettings {
+                val first =
+                    """{"trackName":"Sharks","artistName":"Imagine Dragons","collectionId":1200,"collectionName":"Mercury - Acts 1 & 2","kind":"song","trackId":1200}"""
+                val second =
+                    """{"trackName":"Sharks","artistName":"Imagine Dragons","collectionId":1201,"collectionName":"Mercury - Acts 1 & 2","kind":"song","trackId":1201}"""
+                val ampRequests = mutableListOf<String>()
+                val client = buildClient(songSearch(first, second), mapOf(1201L to SINGLE_MP4), ampRequests)
+                val service = AnimatedArtworkService(client)
+
+                try {
+                    val result = service.fetchAnimatedCover("Sharks", "Imagine Dragons", "Mercury - Acts 1 & 2")
+                    assertEquals(SINGLE_MP4, result?.url)
+                    assertEquals(
+                        listOf(
+                            "https://amp-api.music.apple.com/v1/catalog/us/albums/1200",
+                            "https://amp-api.music.apple.com/v1/catalog/us/albums/1201",
+                        ),
+                        ampRequests,
+                    )
+                } finally {
+                    service.dispose()
+                    client.close()
+                }
+            }
+        }
+
+    @Test
+    fun albumlessExplicitArtworkDoesNotReuseCleanTrack(): Unit =
+        runBlocking {
+            withFreshSettings {
+                val clean =
+                    """{"trackName":"Sharks","artistName":"Imagine Dragons","collectionId":1210,"collectionName":"Sharks - Single","collectionExplicitness":"notExplicit","trackExplicitness":"notExplicit","kind":"song","trackId":1210}"""
+                val explicit =
+                    """{"trackName":"Sharks","artistName":"Imagine Dragons","collectionId":1211,"collectionName":"Sharks - Single","collectionExplicitness":"explicit","trackExplicitness":"explicit","kind":"song","trackId":1211}"""
+                val ampRequests = mutableListOf<String>()
+                val client = buildClient(songSearch(clean, explicit), mapOf(1211L to SINGLE_MP4), ampRequests)
+                val service = AnimatedArtworkService(client)
+
+                try {
+                    assertNull(service.fetchAnimatedCover("Sharks", "Imagine Dragons", explicit = false))
+                    val result = service.fetchAnimatedCover("Sharks", "Imagine Dragons", explicit = true)
+                    assertEquals(SINGLE_MP4, result?.url)
+                    assertEquals(
+                        listOf(
+                            "https://amp-api.music.apple.com/v1/catalog/us/albums/1210",
+                            "https://amp-api.music.apple.com/v1/catalog/us/albums/1211",
+                        ),
+                        ampRequests,
+                    )
+                } finally {
+                    service.dispose()
+                    client.close()
+                }
+            }
+        }
+
+    @Test
+    fun unknownExplicitnessDoesNotConstrainAnimatedArtworkEdition(): Unit =
+        runBlocking {
+            withFreshSettings {
+                val explicit =
+                    """{"trackName":"Sharks","artistName":"Imagine Dragons","collectionId":1211,"collectionName":"Mercury","collectionExplicitness":"explicit","trackExplicitness":"explicit","kind":"song","trackId":1211}"""
+                val ampRequests = mutableListOf<String>()
+                val client = buildClient(songSearch(explicit), mapOf(1211L to SINGLE_MP4), ampRequests)
+                val service = AnimatedArtworkService(client)
+
+                try {
+                    assertEquals(
+                        SINGLE_MP4,
+                        service.fetchAnimatedCover("Sharks", "Imagine Dragons", "Mercury", explicit = null)?.url,
+                    )
+                } finally {
+                    service.dispose()
+                    client.close()
+                }
+            }
+        }
+
+    @Test
+    fun albumExplicitnessUsesCollectionEditionAndAcceptsCleaned(): Unit =
+        runBlocking {
+            withFreshSettings {
+                val clean =
+                    """{"trackName":"Sharks","artistName":"Imagine Dragons","collectionId":1220,"collectionName":"Mercury (Clean)","collectionExplicitness":"cleaned","trackExplicitness":"explicit","kind":"song","trackId":1220}"""
+                val explicit =
+                    """{"trackName":"Sharks","artistName":"Imagine Dragons","collectionId":1221,"collectionName":"Mercury (Explicit)","collectionExplicitness":"explicit","trackExplicitness":"notExplicit","kind":"song","trackId":1221}"""
+                val ampRequests = mutableListOf<String>()
+                val client = buildClient(songSearch(clean, explicit), mapOf(1220L to ALBUM_MP4, 1221L to SINGLE_MP4), ampRequests)
+                val service = AnimatedArtworkService(client)
+
+                try {
+                    assertEquals(
+                        ALBUM_MP4,
+                        service.fetchAnimatedCover("Sharks", "Imagine Dragons", "Mercury (Clean)", explicit = false)?.url,
+                    )
+                    assertEquals(
+                        SINGLE_MP4,
+                        service.fetchAnimatedCover("Sharks", "Imagine Dragons", "Mercury (Explicit)", explicit = true)?.url,
+                    )
+                    assertEquals(2, ampRequests.size)
+                } finally {
+                    service.dispose()
+                    client.close()
+                }
+            }
+        }
+
+    @Test
+    fun equivalentAlbumCandidateRequestsAreBounded(): Unit =
+        runBlocking {
+            withFreshSettings {
+                val candidates =
+                    (1L..20L).map { id ->
+                        """{"trackName":"Sharks","artistName":"Imagine Dragons","collectionId":$id,"collectionName":"Mercury","kind":"song","trackId":$id}"""
+                    }
+                val ampRequests = mutableListOf<String>()
+                val client = buildClient(songSearch(*candidates.toTypedArray()), emptyMap(), ampRequests)
+                val service = AnimatedArtworkService(client)
+
+                try {
+                    assertNull(service.fetchAnimatedCover("Sharks", "Imagine Dragons", "Mercury"))
+                    assertEquals(8, ampRequests.size)
                 } finally {
                     service.dispose()
                     client.close()
@@ -246,7 +372,7 @@ class AnimatedArtworkServiceTest {
             withFreshSettings {
                 val now = Clock.System.now().toEpochMilliseconds() / 1000
                 Settings.shared.animatedCoverCacheJson =
-                    """{"v6|imagine dragons|T|sharks":{"url":"http://evil.example.com/x.m3u8","cachedAt":$now}}"""
+                    """{"v7|imagine dragons|T|sharks":{"url":"http://evil.example.com/x.m3u8","cachedAt":$now}}"""
                 val ampRequests = mutableListOf<String>()
                 val client =
                     buildClient(
@@ -273,7 +399,7 @@ class AnimatedArtworkServiceTest {
             withFreshSettings {
                 val now = Clock.System.now().toEpochMilliseconds() / 1000
                 Settings.shared.animatedCoverCacheJson =
-                    """{"v6|imagine dragons|T|sharks":{"url":"$SINGLE_MP4","cachedAt":$now}}"""
+                    """{"v7|imagine dragons|T|sharks":{"url":"$SINGLE_MP4","cachedAt":$now}}"""
                 val ampRequests = mutableListOf<String>()
                 val client =
                     buildClient(
@@ -301,7 +427,7 @@ class AnimatedArtworkServiceTest {
                 val now = Clock.System.now().toEpochMilliseconds() / 1000
                 val stale = now - (32L * 24 * 60 * 60)
                 Settings.shared.animatedCoverCacheJson =
-                    """{"v6|imagine dragons|T|sharks":{"url":"$SINGLE_MP4","cachedAt":$stale}}"""
+                    """{"v7|imagine dragons|T|sharks":{"url":"$SINGLE_MP4","cachedAt":$stale}}"""
                 val ampRequests = mutableListOf<String>()
                 val client =
                     buildClient(
@@ -328,7 +454,7 @@ class AnimatedArtworkServiceTest {
             withFreshSettings {
                 val now = Clock.System.now().toEpochMilliseconds() / 1000
                 Settings.shared.animatedCoverCacheJson =
-                    """{"v6|imagine dragons|T|sharks":{"url":"https://itunes.apple.com:99999@evil.example.com/x.m3u8","cachedAt":$now}}"""
+                    """{"v7|imagine dragons|T|sharks":{"url":"https://itunes.apple.com:99999@evil.example.com/x.m3u8","cachedAt":$now}}"""
                 val ampRequests = mutableListOf<String>()
                 val client =
                     buildClient(
@@ -385,7 +511,7 @@ class AnimatedArtworkServiceTest {
             withFreshSettings {
                 val now = Clock.System.now().toEpochMilliseconds() / 1000
                 Settings.shared.animatedCoverCacheJson =
-                    """{"v6|imagine dragons|T|sharks":{"url":"https://video-ssl.itunes.apple.com:99999/x.m3u8","cachedAt":$now},"v6|imagine dragons|T|believer":{"url":"https://evil-apple.com/x.m3u8","cachedAt":$now},"v6|imagine dragons|T|radioactive":{"url":"https://video-ssl.itunes.apple.com:443/x.mp4","cachedAt":$now}}"""
+                    """{"v7|imagine dragons|T|sharks":{"url":"https://video-ssl.itunes.apple.com:99999/x.m3u8","cachedAt":$now},"v7|imagine dragons|T|believer":{"url":"https://evil-apple.com/x.m3u8","cachedAt":$now},"v7|imagine dragons|T|radioactive":{"url":"https://video-ssl.itunes.apple.com:443/x.mp4","cachedAt":$now}}"""
                 val ampRequests = mutableListOf<String>()
                 val client =
                     buildClient(
@@ -833,6 +959,85 @@ $ARTIST_VIDEO_1080
             }
         }
 
+    @Test
+    fun trackBadgeDoesNotChooseAnAnimatedAlbumEdition(): Unit =
+        runBlocking {
+            withFreshSettings {
+                val clean =
+                    """{"trackName":"Sharks","artistName":"Imagine Dragons","collectionId":1300,"collectionName":"Mercury","collectionExplicitness":"cleaned","kind":"song","trackId":1300}"""
+                val ampRequests = mutableListOf<String>()
+                val client = buildClient(songSearch(clean), mapOf(1300L to ALBUM_MP4), ampRequests)
+                val service = AnimatedArtworkService(client)
+                try {
+                    assertEquals(
+                        ALBUM_MP4,
+                        service.fetchAnimatedCover("Sharks", "Imagine Dragons", "Mercury", explicit = true)?.url,
+                    )
+                } finally {
+                    service.dispose()
+                    client.close()
+                }
+            }
+        }
+
+    @Test
+    fun distinctAlbumReleasesDoNotBorrowAnimatedArtwork(): Unit =
+        runBlocking {
+            withFreshSettings {
+                val results =
+                    songSearch(
+                        """{"trackName":"Cartunez Song","artistName":"Artist","collectionId":1420,"collectionName":"xperiment","kind":"song","trackId":1420}""",
+                        """{"trackName":"Space Song","artistName":"Artist","collectionId":1421,"collectionName":"UY SCUTI (Supernova Edition)","kind":"song","trackId":1421}""",
+                        """{"trackName":"Sick Song","artistName":"Artist","collectionId":1422,"collectionName":"Love Sick (Deluxe)","kind":"song","trackId":1422}""",
+                    )
+                val ampRequests = mutableListOf<String>()
+                val client = buildClient(results, emptyMap(), ampRequests)
+                val service = AnimatedArtworkService(client)
+
+                try {
+                    assertNull(service.fetchAnimatedCover("Cartunez Song", "Artist", "xperiment - cartunez"))
+                    assertNull(service.fetchAnimatedCover("Space Song", "Artist", "UY SCUTI"))
+                    assertNull(service.fetchAnimatedCover("Sick Song", "Artist", "Love Sick"))
+                    assertTrue(ampRequests.isEmpty())
+                } finally {
+                    service.dispose()
+                    client.close()
+                }
+            }
+        }
+
+    @Test
+    fun brokenCandidateDoesNotBlockTheNextAnimatedEdition(): Unit =
+        runBlocking {
+            withFreshSettings {
+                val first =
+                    """{"trackName":"Sharks","artistName":"Imagine Dragons","collectionId":1400,"collectionName":"Mercury","kind":"song","trackId":1400}"""
+                val second =
+                    """{"trackName":"Sharks","artistName":"Imagine Dragons","collectionId":1401,"collectionName":"Mercury","kind":"song","trackId":1401}"""
+                val ampRequests = mutableListOf<String>()
+                val client =
+                    buildClient(
+                        songSearch(first, second),
+                        mapOf(
+                            1400L to "https://video-ssl.itunes.apple.com/itunes-assets/broken.m3u8",
+                            1401L to ALBUM_MP4,
+                        ),
+                        ampRequests,
+                    )
+                val service = AnimatedArtworkService(client)
+                try {
+                    assertEquals(
+                        ALBUM_MP4,
+                        service.fetchAnimatedCover("Sharks", "Imagine Dragons", "Mercury")?.url,
+                    )
+                    assertEquals(2, ampRequests.size)
+                } finally {
+                    service.dispose()
+                    client.close()
+                }
+            }
+        }
+
     private suspend fun <T> withFreshSettings(block: suspend () -> T): T {
         Settings.replaceSharedForTest(Settings(MapSettings()).apply { enableAnimatedCovers = true })
         return try {
@@ -847,6 +1052,8 @@ $ARTIST_VIDEO_1080
         ampUrlByCollectionId: Map<Long, String>,
         requestedAmpUrls: MutableList<String> = mutableListOf(),
         requestedHosts: MutableList<String>? = null,
+        artistSearchJson: String = EMPTY_ITUNES_RESULTS,
+        artistLookupJson: String = EMPTY_ITUNES_RESULTS,
     ): HttpClient =
         HttpClient(
             MockEngine { request ->
@@ -859,11 +1066,11 @@ $ARTIST_VIDEO_1080
                     }
 
                     host == "itunes.apple.com" && path == "/search" && request.url.parameters["entity"] == "musicArtist" -> {
-                        respond(EMPTY_ITUNES_RESULTS, HttpStatusCode.OK)
+                        respond(artistSearchJson, HttpStatusCode.OK)
                     }
 
                     host == "itunes.apple.com" && path == "/lookup" -> {
-                        respond(EMPTY_ITUNES_RESULTS, HttpStatusCode.OK)
+                        respond(artistLookupJson, HttpStatusCode.OK)
                     }
 
                     host == "music.apple.com" && path == "/us/browse" -> {

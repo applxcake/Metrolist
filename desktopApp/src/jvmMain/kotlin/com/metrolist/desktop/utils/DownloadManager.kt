@@ -11,6 +11,7 @@ import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -72,6 +73,7 @@ data class DownloadedFile(
     val year: Int? = null,
     val sourceUrl: String? = null,
     val mimeType: String? = null,
+    val explicitness: Boolean? = null,
 ) {
     fun toSongItem(): SongItem {
         val localThumb =
@@ -89,6 +91,8 @@ data class DownloadedFile(
             duration = duration,
             album = album?.let { AlbumTiny(id = null, name = it) },
             year = year,
+            isExplicit = explicitness == true,
+            explicitness = explicitness,
         )
     }
 }
@@ -628,6 +632,7 @@ object DownloadManager {
                                 year = song.year,
                                 sourceUrl = "https://music.youtube.com/watch?v=${song.id}",
                                 mimeType = "audio/mp4",
+                                explicitness = song.artworkExplicitness,
                             )
                         synchronized(metadataLock) {
                             if (activeJobs[song.id] !== coroutineContext[Job]) throw CancellationException("Download removed")

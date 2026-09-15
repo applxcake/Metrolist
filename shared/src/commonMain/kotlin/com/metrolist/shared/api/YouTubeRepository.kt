@@ -812,6 +812,7 @@ class YouTubeRepository(
             duration = parseDurationSeconds(renderer.fixedColumnText(0)),
             isExplicit = renderer.hasExplicitBadge(),
             isUploaded = true,
+            explicitness = renderer.hasExplicitBadge(),
             uploadEntityId = renderer.uploadEntityId(),
             musicVideoType = renderer.musicVideoType(),
         )
@@ -4977,6 +4978,7 @@ class YouTubeRepository(
             duration = durationSec,
             isExplicit = renderer.hasExplicitBadge(),
             musicVideoType = renderer.musicVideoType() ?: item.musicVideoType() ?: title.inferredMusicVideoType(),
+            explicitness = renderer.hasExplicitBadge(),
         )
     }
 

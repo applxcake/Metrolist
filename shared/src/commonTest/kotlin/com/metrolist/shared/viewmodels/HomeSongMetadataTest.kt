@@ -38,6 +38,7 @@ class HomeSongMetadataTest {
                 uploadEntityId = "upload",
                 podcastId = "podcast",
                 year = 2025,
+                explicitness = true,
             )
         val api = SongItem("song", "API title", null, listOf(ArtistTiny(null, "Artist")), AlbumTiny(null, ""))
 

@@ -91,9 +91,7 @@ val appModule =
         }
 
         single<RomanizerDownloadManager> {
-            RomanizerDownloadManager(androidContext()).also {
-                it.initIfInstalled()
-            }
+            RomanizerDownloadManager(androidContext())
         }
 
         single<ImageLoader> {

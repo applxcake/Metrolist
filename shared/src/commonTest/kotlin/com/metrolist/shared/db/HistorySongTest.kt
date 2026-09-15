@@ -136,7 +136,7 @@ class HistorySongTest {
                 album = null,
             )
 
-        assertEquals(stored, mergeHistorySong(stored, homeSong))
+        assertEquals(stored.copy(explicitness = true), mergeHistorySong(stored, homeSong))
     }
 
     @Test
@@ -175,6 +175,7 @@ class HistorySongTest {
                 isUploaded = true,
                 isVideo = true,
                 uploadEntityId = "upload",
+                explicitness = true,
             ),
             mergeHistorySong(existing = null, played = played),
         )

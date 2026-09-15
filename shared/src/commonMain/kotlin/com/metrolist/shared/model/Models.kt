@@ -36,7 +36,11 @@ data class SongItem(
     val isNew: Boolean = false,
     val customTitle: String? = null,
     val customArtist: String? = null,
+    val explicitness: Boolean? = null,
 ) : YTItem()
+
+val SongItem.artworkExplicitness: Boolean?
+    get() = if (isExplicit) true else explicitness
 
 @Serializable
 data class AlbumItem(

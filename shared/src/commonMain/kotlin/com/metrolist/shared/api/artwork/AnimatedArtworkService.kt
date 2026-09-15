@@ -80,8 +80,10 @@ class AnimatedArtworkService(
         private const val TAG = "AnimatedArtwork"
         private const val UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"
 
-        private const val CACHE_KEY_VERSION = "v6"
+        private const val CACHE_KEY_VERSION = "v7"
         private const val CACHE_MAX_AGE_SECONDS = 30L * 24 * 60 * 60
+        private const val MAX_COVER_CACHE_ENTRIES = 1_000
+        private const val MAX_COLLECTION_CANDIDATES = 8
         private const val ARTIST_NEGATIVE_CACHE_MAX_AGE_SECONDS = 7L * 24 * 60 * 60
         private const val MAX_ARTIST_CACHE_ENTRIES = 500
         private const val MAX_JSON_RESPONSE_BYTES = 4 * 1024 * 1024
@@ -141,6 +143,9 @@ class AnimatedArtworkService(
                     continue
                 }
                 cache[key] = entry
+            }
+            while (cache.size > MAX_COVER_CACHE_ENTRIES) {
+                cache.minByOrNull { it.value.cachedAt }?.key?.let(cache::remove)
             }
             if (droppedOldVersion > 0) {
                 YtLogger.d(TAG, "Discarded $droppedOldVersion cache entries from an older cache-key format")
@@ -305,10 +310,12 @@ class AnimatedArtworkService(
         title: String,
         artist: String,
         album: String? = null,
+        explicit: Boolean? = null,
     ): AnimatedCoverResult? {
         if (!Settings.shared.enableAnimatedCovers) return null
 
-        val cacheKey = buildCacheKey(title, artist, album)
+        val artworkExplicitness = resolveArtworkExplicitness(album, explicit)
+        val cacheKey = buildCacheKey(title, artist, album, artworkExplicitness)
         val now = currentTimeSeconds()
         cacheMutex.withLock {
             val entry = cache[cacheKey]
@@ -332,8 +339,8 @@ class AnimatedArtworkService(
         try {
             YtLogger.d(TAG, "Fetching animated artwork")
 
-            val collectionId = resolveCollectionId(title, artist, album)
-            if (collectionId == null) {
+            val collectionIds = resolveCollectionIds(title, artist, album, artworkExplicitness)
+            if (collectionIds.isEmpty()) {
                 YtLogger.d(TAG, "[FAIL] No animated artwork collection ID")
                 cacheAndSave(cacheKey, null)
                 return null
@@ -346,18 +353,23 @@ class AnimatedArtworkService(
                 return null
             }
 
-            val motionVideo = fetchMotionVideo(collectionId, token)
-            if (motionVideo == null) {
-                YtLogger.d(TAG, "[FAIL] No motion video for artwork collection")
-                cacheAndSave(cacheKey, null)
-                return null
-            }
-
-            val mp4Url = resolveBestVariant(motionVideo, Settings.shared.animatedCoverResolution)
-            if (mp4Url != null && isTrustedArtworkUrl(mp4Url)) {
-                YtLogger.d(TAG, "[OK] Resolved animated artwork")
-                cacheAndSave(cacheKey, mp4Url)
-                return AnimatedCoverResult(url = mp4Url)
+            for (collectionId in collectionIds) {
+                val motionVideo = fetchMotionVideo(collectionId, token) ?: continue
+                val mp4Url =
+                    try {
+                        resolveBestVariant(motionVideo, Settings.shared.animatedCoverResolution)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        currentCoroutineContext().ensureActive()
+                        YtLogger.w(TAG, "Animated artwork candidate failed (${e::class.simpleName})")
+                        continue
+                    }
+                if (mp4Url != null && isTrustedArtworkUrl(mp4Url)) {
+                    YtLogger.d(TAG, "[OK] Resolved animated artwork")
+                    cacheAndSave(cacheKey, mp4Url)
+                    return AnimatedCoverResult(url = mp4Url)
+                }
             }
 
             YtLogger.d(TAG, "[FAIL] No suitable variant found in m3u8")
@@ -381,7 +393,12 @@ class AnimatedArtworkService(
             YtLogger.w(TAG, "Refusing to cache untrusted animated artwork URL")
             return
         }
-        cacheMutex.withLock { cache[key] = CacheEntry(value, currentTimeSeconds()) }
+        cacheMutex.withLock {
+            cache[key] = CacheEntry(value, currentTimeSeconds())
+            while (cache.size > MAX_COVER_CACHE_ENTRIES) {
+                cache.minByOrNull { it.value.cachedAt }?.key?.let(cache::remove)
+            }
+        }
         saveJob?.cancel()
         saveJob =
             scope.launch {
@@ -428,6 +445,7 @@ class AnimatedArtworkService(
         title: String,
         artist: String,
         album: String?,
+        explicit: Boolean? = null,
     ): String {
         val cleanArtist = escapeCacheComponent(artist.lowercase().trim())
         val cleanAlbum = album?.lowercase()?.trim()
@@ -450,19 +468,21 @@ class AnimatedArtworkService(
                     "$cleanArtist|T|${escapeCacheComponent(cleanTitleText(title))}"
                 }
             }
-        return "$CACHE_KEY_VERSION|$key"
+        val explicitKey = explicit?.let { if (it) "|E" else "|C" }.orEmpty()
+        return "$CACHE_KEY_VERSION|$key$explicitKey"
     }
 
     private fun escapeCacheComponent(component: String): String = component.replace("%", "%25").replace("|", "%7c")
 
-    private suspend fun resolveCollectionId(
+    private suspend fun resolveCollectionIds(
         title: String,
         artist: String,
         album: String?,
-    ): Long? {
+        explicit: Boolean?,
+    ): List<Long> {
         val cleanTitle = cleanTitleText(title)
         val cleanArtist = normalizeArtist(artist)
-        val cleanAlbum = album?.let { normalizeAlbum(it) }
+        val cleanAlbum = album?.let { stripArtworkEditionSuffix(normalizeAlbum(it)) }
         val isVariantTitle = isVariantTitle(title, cleanTitle)
         val albumIsVariant = album != null && cleanTitleText(album) != cleanAlbum
         val useRawTitleMatching = isVariantTitle
@@ -489,7 +509,8 @@ class AnimatedArtworkService(
         // Strategy 3: if we have few results or no match, fall back to artist lookup
         val hasGoodMatch =
             allResults.any { (r, _) ->
-                matchesArtist(r, cleanArtist) && matchesTitle(r, cleanTitle, title)
+                matchesArtist(r, cleanArtist) && matchesTitle(r, cleanTitle, title) &&
+                    (explicit == null || matchesExplicit(r, explicit, cleanAlbum != null))
             }
         if (!hasGoodMatch || allResults.size < 5) {
             val artistId = resolveArtistId(cleanArtist)
@@ -505,16 +526,19 @@ class AnimatedArtworkService(
 
         if (allResults.isEmpty()) {
             YtLogger.d(TAG, "No iTunes animated artwork results")
-            return null
+            return emptyList()
         }
 
         // Filter to matching artist only
-        val artistMatches = allResults.filter { (r, _) -> matchesArtist(r, cleanArtist) }
+        val artistMatches =
+            allResults.filter { (r, _) ->
+                matchesArtist(r, cleanArtist) && (explicit == null || matchesExplicit(r, explicit, cleanAlbum != null))
+            }
         YtLogger.d(TAG, "Total results: ${allResults.size}, artist matches: ${artistMatches.size}")
 
         if (cleanAlbum != null && !isVariantTitle) {
-            val albumMatch =
-                artistMatches.firstOrNull { (r, _) ->
+            val albumMatches =
+                artistMatches.filter { (r, _) ->
                     val collectionName = r.collectionName
                     collectionName != null &&
                         (
@@ -523,12 +547,16 @@ class AnimatedArtworkService(
                         ) &&
                         albumNamesMatch(collectionName, cleanAlbum, strict = albumIsVariant)
                 }
-            if (albumMatch != null) {
-                YtLogger.d(
-                    TAG,
-                    "Resolved animated artwork via album match",
-                )
-                return albumMatch.first.collectionId
+            if (albumMatches.isNotEmpty()) {
+                val exactAlbumMatches =
+                    albumMatches.filter {
+                        it.first.collectionName
+                            ?.let(::normalizeAlbum)
+                            ?.let(::stripArtworkEditionSuffix) == cleanAlbum
+                    }
+                val candidates = exactAlbumMatches.ifEmpty { albumMatches }
+                YtLogger.d(TAG, "Resolved animated artwork via album match (${candidates.size} candidates)")
+                return candidates.mapNotNull { it.first.collectionId }.distinct().take(MAX_COLLECTION_CANDIDATES)
             }
         }
 
@@ -549,23 +577,14 @@ class AnimatedArtworkService(
             } else {
                 cleanTitle
             }
-        val singleMatch = titleMatches.firstOrNull { (r, _) -> isSelfTitledRelease(r, selfTitledTitle) }
-        val bestMatch =
-            if (singleMatch != null && (cleanAlbum == null || useRawTitleMatching)) {
-                singleMatch
-            } else {
-                null
-            }
-        if (bestMatch != null) {
-            YtLogger.d(
-                TAG,
-                "Resolved animated artwork via title match",
-            )
-            return bestMatch.first.collectionId
+        val selfTitledMatches = titleMatches.filter { (r, _) -> isSelfTitledRelease(r, selfTitledTitle) }
+        if (selfTitledMatches.isNotEmpty() && (cleanAlbum == null || useRawTitleMatching)) {
+            YtLogger.d(TAG, "Resolved animated artwork via title match (${selfTitledMatches.size} candidates)")
+            return selfTitledMatches.mapNotNull { it.first.collectionId }.distinct().take(MAX_COLLECTION_CANDIDATES)
         }
 
         YtLogger.d(TAG, "No animated artwork match (${artistMatches.size} candidate matches)")
-        return null
+        return emptyList()
     }
 
     private suspend fun fetchSearchResults(
@@ -685,6 +704,18 @@ class AnimatedArtworkService(
         cleanArtist: String,
     ): Boolean = normalizeArtist(result.artistName) == cleanArtist
 
+    private fun matchesExplicit(
+        result: AniTunesSearchResult,
+        explicit: Boolean,
+        albumKnown: Boolean,
+    ): Boolean =
+        matchesAppleMusicExplicitness(
+            trackExplicitness = result.trackExplicitness,
+            collectionExplicitness = result.collectionExplicitness,
+            explicit = explicit,
+            albumKnown = albumKnown,
+        )
+
     private fun matchesTitle(
         result: AniTunesSearchResult,
         cleanTitle: String,
@@ -711,18 +742,11 @@ class AnimatedArtworkService(
         targetAlbum: String,
         strict: Boolean = false,
     ): Boolean {
-        val a = normalizeAlbum(itunesAlbum)
-        val b = normalizeAlbum(targetAlbum)
+        val a = stripArtworkEditionSuffix(normalizeAlbum(itunesAlbum))
+        val b = stripArtworkEditionSuffix(normalizeAlbum(targetAlbum))
         if (a == b) return true
-        if (strict) {
-            return stripReleaseSuffixes(a) == stripReleaseSuffixes(b)
-        }
-        // Normalize and strip release-type suffixes.
-        val aBase = stripReleaseSuffixes(a)
-        val bBase = stripReleaseSuffixes(b)
-        if (aBase == bBase) return true
-        // Permit album-part variants without treating tiny names such as "X" as every title containing that letter.
-        return meaningfullyContainsAlbumName(aBase, bBase)
+        if (strict) return false
+        return stripReleaseSuffixes(a) == stripReleaseSuffixes(b)
     }
 
     private fun isSelfTitledRelease(
@@ -730,7 +754,7 @@ class AnimatedArtworkService(
         cleanTitle: String,
     ): Boolean {
         val collectionName = result.collectionName ?: return false
-        val base = stripReleaseSuffixes(normalizeAlbum(collectionName))
+        val base = stripReleaseSuffixes(stripArtworkEditionSuffix(normalizeAlbum(collectionName)))
         return base == cleanTitle
     }
 
@@ -783,16 +807,6 @@ class AnimatedArtworkService(
             Regex("""\s*[-–—]\s*ep\s*$"""),
             Regex("""\s*\(\s*ep\s*\)\s*$"""),
             Regex("""\s*\[\s*ep\s*]\s*$"""),
-            Regex("""\s*[-–—]\s*deluxe\s*$"""),
-            Regex("""\s*\(\s*deluxe edition\s*\)\s*$"""),
-            Regex("""\s*\[\s*deluxe edition\s*]\s*$"""),
-            Regex("""\s*\(\s*deluxe\s*\)\s*$"""),
-            Regex("""\s*\[\s*deluxe\s*]\s*$"""),
-            Regex("""\s*\(\s*(part\s*[0-9.]+)\s*\)\s*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\[\s*(part\s*[0-9.]+)\s*]\s*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*[-–—]\s*(part\s*[0-9.]+)\s*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\(\s*(chapter\s*[0-9.]+)\s*\)\s*$""", RegexOption.IGNORE_CASE),
-            Regex("""\s*\[\s*(chapter\s*[0-9.]+)\s*]\s*$""", RegexOption.IGNORE_CASE),
         ).forEach { regex ->
             stripped = regex.replace(stripped, "")
         }
@@ -1241,6 +1255,8 @@ private data class AniTunesSearchResult(
     val artistName: String = "",
     val collectionId: Long? = null,
     val collectionName: String? = null,
+    val collectionExplicitness: String? = null,
+    val trackExplicitness: String? = null,
     val kind: String = "",
     val trackId: Long = 0,
 )

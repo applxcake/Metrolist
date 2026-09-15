@@ -8,6 +8,7 @@ import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.sync.Mutex
@@ -80,6 +81,7 @@ internal suspend fun addSongToPlaylist(
                             albumId = song.album?.id,
                             albumName = song.album?.name,
                             explicit = song.isExplicit,
+                            explicitness = song.artworkExplicitness,
                             libraryAddToken = song.libraryAddToken,
                             libraryRemoveToken = song.libraryRemoveToken,
                             isUploaded = song.isUploaded,
