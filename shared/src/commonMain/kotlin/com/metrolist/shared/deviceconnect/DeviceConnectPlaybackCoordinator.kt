@@ -1559,7 +1559,7 @@ class DeviceConnectPlaybackCoordinator(
 
     private suspend fun correctPosition(snapshot: DcPlaybackSnapshot) {
         val playback = port ?: return
-        if (!isFollowing && snapshot.roomRole != DcRoomRole.NONE) return
+        if (!isFollowing) return
         val local = playback.snapshot()
         if (!local.ready || (snapshot.playback.playing && !local.playing)) return
         val target = targetPosition(snapshot)
@@ -1567,9 +1567,11 @@ class DeviceConnectPlaybackCoordinator(
         val correction = driftCorrection(local.positionMs, target, snapshot.playback.playing, !isFollowing || clock.serverTimeNow() != null)
         when (correction) {
             DriftCorrection.None -> {
-                driftJob?.cancel()
-                driftJob = null
-                playback.setSpeed(baseSpeed)
+                if (driftJob?.isActive == true) {
+                    driftJob?.cancel()
+                    driftJob = null
+                    playback.setSpeed(baseSpeed)
+                }
             }
 
             is DriftCorrection.Seek -> {
@@ -1609,7 +1611,6 @@ class DeviceConnectPlaybackCoordinator(
                             updateRoomRole()
                             if (applyJob?.isActive != true) observeLocal(false)
                             val current = canonical
-                            if (current != null && !applying) correctPosition(current)
                             if (current != null && current.roomRole == DcRoomRole.NONE && current.playback.playing &&
                                 current.playback.durationMs > 0 &&
                                 targetPosition(current) >= current.playback.durationMs &&

@@ -18,6 +18,53 @@ import kotlin.test.assertTrue
 
 class DeviceConnectPlaybackCoordinatorTest {
     @Test
+    fun followerStartupDoesNotSeekAgainAfterApplyingAlignedTrack() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val host = graph.node("a", playback().copy(playing = true, positionMs = 10_000L))
+                val follower = graph.node("b", playback(emptyList()))
+                graph.link(host.id, follower.id, initiator = host.id)
+
+                eventually { follower.core.isFollowing && follower.port.value.ready && follower.port.value.playing }
+
+                assertEquals(1, follower.port.committed.size)
+                assertTrue(follower.port.seeks.isEmpty())
+            }
+        }
+
+    @Test
+    fun followerDoesNotResetBaseSpeedOnAlignedPeriodicUpdates() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val host = graph.node("a", playback().copy(playing = true))
+                val follower = graph.node("b", playback(emptyList()))
+                graph.link(host.id, follower.id, initiator = host.id)
+                eventually { follower.core.isFollowing && follower.port.value.playing }
+
+                follower.port.speeds.clear()
+                delay(1_100L)
+
+                assertTrue(follower.port.speeds.isEmpty())
+            }
+        }
+
+    @Test
+    fun coordinatorDoesNotSeekItsOwnFrozenPlaybackClock() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val host = graph.node("a", playback().copy(playing = true, positionMs = 0L))
+                val follower = graph.node("b", playback(emptyList()))
+                graph.link(host.id, follower.id, initiator = host.id)
+                eventually { follower.core.isFollowing && follower.port.value.playing }
+
+                // A buffering host's decoder position is frozen while its desired state remains playing.
+                graph.nowMs += 10_000L
+                delay(1_100L)
+                assertTrue(host.port.seeks.isEmpty())
+            }
+        }
+
+    @Test
     fun cancelledSocketDoesNotKillProcessorAndLocalControlsReturnAfterCoordinatorLoss() =
         runBlocking {
             PlaybackGraph(this).use { graph ->
@@ -2326,6 +2373,7 @@ private class TestPlaybackPort(
 ) : DeviceConnectPlaybackPort {
     val committed = mutableListOf<DcPlaybackSnapshot>()
     val seeks = mutableListOf<Long>()
+    val speeds = mutableListOf<Float>()
     val gates = mutableListOf<PlaybackLoadGate>()
     var onApplied: (Boolean) -> Unit = {}
     var discardedLoads = 0
@@ -2381,6 +2429,7 @@ private class TestPlaybackPort(
     }
 
     override suspend fun setSpeed(speed: Float) {
+        speeds += speed
         value = value.copy(speed = speed)
     }
 

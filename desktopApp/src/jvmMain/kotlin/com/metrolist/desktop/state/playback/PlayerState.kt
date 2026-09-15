@@ -403,7 +403,7 @@ object PlayerState {
                         title = queueTitle,
                         repeatMode = DcRepeatMode.valueOf(repeatMode.name),
                         playing = if (deviceConnect.isActive) deviceConnectDesiredPlaying else player.wantsPlayback,
-                        positionMs = player.currentPosition.value,
+                        positionMs = player.currentPlaybackPositionMs(),
                         durationMs = player.duration.value,
                         speed = if (deviceConnect.isActive) deviceConnectBaseSpeed else player.playbackSpeed(),
                         ready =
