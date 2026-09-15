@@ -22,6 +22,10 @@ runs:
             asset="sentry-cli-Linux-x86_64"
             sha256="cec71d46a7cc394c94b6e75f1601985c710d457376c546ef3975567b3671563b"
             ;;
+          Linux:ARM64)
+            asset="sentry-cli-Linux-aarch64"
+            sha256="69cc0e951f663a332fd3bb3069e443cb3748abbfce497ae2caac6d5a9ec7ae65"
+            ;;
           macOS:X64)
             asset="sentry-cli-Darwin-x86_64"
             sha256="fcd74786b4d95c6b7531662607897aadd5ab5d64c5d0468a6f4bd97ad04bedb8"

@@ -353,6 +353,7 @@ jobs:
             "release-assets/metrolist-android-${APP_VERSION}.apk"
             "release-assets/Metrolist-Desktop-Windows.zip"
             "release-assets/metrolist-desktop-linux-x64-${APP_VERSION}.AppImage"
+            "release-assets/metrolist-desktop-linux-arm64-${APP_VERSION}.AppImage"
             "release-assets/metrolist-desktop-macos-arm64-${APP_VERSION}.dmg"
             "release-assets/Metrolist.ipa"
           )
@@ -500,6 +501,14 @@ jobs:
         with:
           file-path: release-assets/metrolist-desktop-linux-x64-${{ needs.prepare.outputs.version }}.AppImage
 
+      - name: Upload Linux arm64 AppImage to Pixeldrain
+        id: pixeldrain-linux-arm64
+        uses: ./.github/actions/upload-pixeldrain
+        env:
+          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
+        with:
+          file-path: release-assets/metrolist-desktop-linux-arm64-${{ needs.prepare.outputs.version }}.AppImage
+
       - name: Upload macOS arm64 DMG to Pixeldrain
         id: pixeldrain-macos-arm64
         uses: ./.github/actions/upload-pixeldrain
@@ -552,6 +561,7 @@ jobs:
           ANDROID_URL: ${{ steps.pixeldrain-android.outputs.pixeldrain_url }}
           WINDOWS_URL: ${{ steps.pixeldrain-windows.outputs.pixeldrain_url }}
           LINUX_URL: ${{ steps.pixeldrain-linux.outputs.pixeldrain_url }}
+          LINUX_ARM64_URL: ${{ steps.pixeldrain-linux-arm64.outputs.pixeldrain_url }}
           MACOS_ARM64_URL: ${{ steps.pixeldrain-macos-arm64.outputs.pixeldrain_url }}
           IOS_URL: ${{ steps.pixeldrain-ios.outputs.pixeldrain_url }}
           CHANGELOG_URL: ${{ steps.pixeldrain-changelog.outputs.pixeldrain_url }}
@@ -566,7 +576,7 @@ jobs:
           jq -Rs -r '.[0:3400]' ai-changelog.md > discord-changelog.txt
           downloads="$(printf '%s\n%s\n%s\n%s\n%s' \
             "[Android]($ANDROID_URL)" \
-            "[Windows x64]($WINDOWS_URL) | [Linux x64]($LINUX_URL)" \
+            "[Windows x64]($WINDOWS_URL) | [Linux x64]($LINUX_URL) | [Linux ARM64]($LINUX_ARM64_URL)" \
             "[macOS Apple Silicon]($MACOS_ARM64_URL)" \
             "[iOS unsigned IPA]($IOS_URL)" \
             "[Full changelog]($CHANGELOG_URL) | [Build info]($BUILD_INFO_URL) | [SHA-256 checksums]($CHECKSUMS_URL)")"

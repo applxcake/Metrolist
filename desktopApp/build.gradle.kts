@@ -86,6 +86,27 @@ val platformSqliteJdbc =
         }
     }
 
+val linuxArm64WebViewJar =
+    if (currentOperatingSystem.isLinux && isArm64) {
+        val buildNativeWebView =
+            tasks.register<Exec>("buildLinuxArm64WebView") {
+                val script = rootProject.file("scripts/build_linux_webview.sh")
+                val output = layout.buildDirectory.dir("generated/linux-arm64-webview")
+                inputs.file(script)
+                outputs.dir(output)
+                commandLine("bash", script.absolutePath, output.get().asFile.absolutePath)
+            }
+        tasks.register<Jar>("linuxArm64WebViewJar") {
+            archiveFileName.set("composewebview-linux-aarch64.jar")
+            destinationDirectory.set(layout.buildDirectory.dir("platform-libs"))
+            isPreserveFileTimestamps = false
+            isReproducibleFileOrder = true
+            from(buildNativeWebView)
+        }
+    } else {
+        null
+    }
+
 kotlin {
     jvm {
     }
@@ -131,6 +152,7 @@ kotlin {
                 implementation("io.github.kdroidfilter:composewebview:1.0.0-beta-02") {
                     exclude(group = "org.jetbrains.skiko")
                 }
+                linuxArm64WebViewJar?.let { implementation(files(it)) }
                 implementation(libs.slf4j.simple)
                 implementation(libs.sentry)
 
@@ -802,6 +824,7 @@ val verifyReleaseDistributableJars =
         val desktopClassesProvider = desktopClasses
         val sharedClassesProvider = sharedClasses
         val expectedSqlitePrefix = "org/sqlite/native/$sqliteNativePath/"
+        val requireLinuxArm64WebView = currentOperatingSystem.isLinux && isArm64
 
         doLast {
             val root = appDirProvider.get().asFile
@@ -817,6 +840,9 @@ val verifyReleaseDistributableJars =
                         archive.getInputStream(entry).use { it.copyTo(OutputStream.nullOutputStream()) }
                     }
                 }
+            }
+            if (requireLinuxArm64WebView && "linux-aarch64/libcomposewebview_wry.so" !in packagedEntries) {
+                throw GradleException("Release distributable is missing the Linux ARM64 WebView native library")
             }
             val sqliteNatives = packagedEntries.filter { it.startsWith("org/sqlite/native/") && !it.endsWith('/') }
             if (sqliteNatives.isEmpty() || sqliteNatives.any { !it.startsWith(expectedSqlitePrefix) }) {

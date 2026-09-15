@@ -1,10 +1,19 @@
 package com.metrolist.desktop.auth
 
+import com.sun.jna.Platform
+import org.junit.Assume.assumeTrue
 import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class DesktopWebViewAbiTest {
+    @Test
+    fun linuxArm64WebViewLoadsAndValidatesNativeBindings() {
+        assumeTrue(Platform.isLinux() && Platform.ARCH == "aarch64")
+        // Initialization loads the native library and verifies every UniFFI signature checksum.
+        assertNotNull(Class.forName("io.github.kdroidfilter.webview.wry.UniffiLib"))
+    }
+
     @Test
     fun composeWebViewSwingPanelSymbolExistsOnRuntimeClasspath() {
         assertNotNull(Class.forName("io.github.kdroidfilter.webview.web.WebViewDesktopKt"))

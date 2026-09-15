@@ -11,6 +11,10 @@ on:
     secrets:
       GRADLE_ENCRYPTION_KEY:
         required: false
+      LASTFM_API_KEY:
+        required: false
+      LASTFM_SECRET:
+        required: false
       LYPRIO_BASE_URL:
         required: false
       LYPRIO_HMAC_KEY:
@@ -21,9 +25,17 @@ permissions:
 
 jobs:
   build:
-    name: Linux
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 15
+    name: Linux ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: blacksmith-4vcpu-ubuntu-2404
+          - arch: arm64
+            runner: blacksmith-4vcpu-ubuntu-2404-arm
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -34,19 +46,73 @@ jobs:
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle
         with:
-          cache-scope: desktop-verify
+          cache-scope: desktop-verify-${{ matrix.arch }}
+          persist-configuration-cache: 'false'
           cache-read-only: ${{ inputs.cache-read-only }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Install desktop runtime libraries
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libasound2t64 \
+            libdrm2 \
+            libegl1 \
+            libfontconfig1 \
+            libfreetype6 \
+            libgl1 \
+            libpulse0 \
+            libva-drm2 \
+            libva2 \
+            libx11-6 \
+            libxcb-shm0
+
+      - name: Prepare ARM64 WebView build
+        if: matrix.arch == 'arm64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev
+          if ! command -v rustup >/dev/null; then sudo apt-get install -y rustup; fi
+          rustup toolchain install 1.97.1 --profile minimal --no-self-update
+
+      - name: Check AppImage download policy
+        shell: bash
+        run: python3 scripts/test_build_appimage.py
 
       - name: Build and verify desktop app
         shell: bash
         env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
           LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
           LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
-        run: >-
-          ./gradlew
-          :desktopApp:build
-          :shared:desktopTest
-          :shared:ktlintCheck
-          :listenTogetherProto:ktlintCheck
-          --no-daemon
+        run: |
+          set -euo pipefail
+          ./gradlew :desktopApp:build :shared:desktopTest --no-daemon
+          # Kotlin/Native has no Linux ARM64 host target; keep architecture-independent style
+          # checks on x64 while exercising the complete desktop graph on the ARM runner.
+          if [[ "${{ matrix.arch }}" == "x64" ]]; then
+            ./gradlew :shared:ktlintCheck :listenTogetherProto:ktlintCheck --no-daemon
+          fi
+
+      - name: Generate ARM64 package icons
+        if: matrix.arch == 'arm64'
+        uses: ./.github/actions/generate-icons
+
+      - name: Verify native ARM64 AppImage packaging
+        if: matrix.arch == 'arm64'
+        shell: bash
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+          LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
+          LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
+        run: |
+          set -euo pipefail
+          ./scripts/build_appimage.sh
+          root="desktopApp/build/compose/binaries/main-release/app/Metrolist"
+          for binary in dist/Metrolist.AppImage "$root/bin/Metrolist.bin" "$root/lib/runtime/lib/server/libjvm.so"; do
+            file -b "$binary" | grep -Eiq 'aarch64|ARM64' || { echo "Expected native ARM64 binary: $binary" >&2; exit 1; }
+          done

@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Exercise AppImage tool selection and fail-closed downloads without network/builds."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+
+class AppImageBuildTest(unittest.TestCase):
+    def run_builder(self, architecture, cached=False):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "scripts").mkdir()
+            shutil.copyfile(Path(__file__).with_name("build_appimage.sh"), root / "scripts/build_appimage.sh")
+            tools = root / "tools"
+            tools.mkdir()
+            if cached:
+                (tools / "appimagetool.AppImage").write_text("corrupted cache")
+            commands = root / "commands"
+            commands.mkdir()
+            scripts = {
+                "uname": '#!/bin/sh\nprintf "%s\\n" "$TEST_ARCH"\n',
+                "curl": '''#!/usr/bin/env python3
+import json
+from pathlib import Path
+import sys
+Path("download.json").write_text(json.dumps(sys.argv[1:]))
+Path(sys.argv[sys.argv.index("--output") + 1]).write_bytes(b"corrupted download")
+''',
+            }
+            for name, content in scripts.items():
+                command = commands / name
+                command.write_text(content)
+                command.chmod(0o755)
+            gradle = root / "gradlew"
+            gradle.write_text("#!/bin/sh\ntouch gradle-ran\n")
+            gradle.chmod(0o755)
+            result = subprocess.run(
+                ["bash", str(root / "scripts/build_appimage.sh")],
+                cwd=root,
+                env={**os.environ, "PATH": f"{commands}:{os.environ['PATH']}", "TEST_ARCH": architecture},
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            self.assertNotEqual(result.returncode, 0, "Untrusted downloads must fail closed")
+            self.assertFalse((root / "gradle-ran").exists())
+            download = root / "download.json"
+            return result, json.loads(download.read_text()) if download.exists() else None, (tools / "appimagetool.AppImage").exists()
+
+    def test_selects_native_asset_and_rejects_untrusted_download(self):
+        for architecture, asset in [("x86_64", "x86_64"), ("amd64", "x86_64"), ("aarch64", "aarch64"), ("arm64", "aarch64")]:
+            with self.subTest(architecture=architecture):
+                _, download, installed = self.run_builder(architecture)
+                self.assertIn(f"https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-{asset}.AppImage", download)
+                self.assertFalse(installed)
+
+    def test_discards_corrupted_cache_before_downloading(self):
+        _, download, installed = self.run_builder("aarch64", cached=True)
+        self.assertIsNotNone(download)
+        self.assertFalse(installed)
+
+    def test_rejects_unsupported_host_before_touching_cache(self):
+        result, download, installed = self.run_builder("riscv64", cached=True)
+        self.assertIn("Unsupported Linux architecture: riscv64", result.stderr)
+        self.assertIsNone(download)
+        self.assertTrue(installed)
+
+
+if __name__ == "__main__":
+    unittest.main()

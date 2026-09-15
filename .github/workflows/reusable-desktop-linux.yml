@@ -44,9 +44,17 @@ on:
 
 jobs:
   package:
-    name: AppImage
-    runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 15
+    name: ${{ matrix.arch }} AppImage
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: blacksmith-4vcpu-ubuntu-2404
+          - arch: arm64
+            runner: blacksmith-4vcpu-ubuntu-2404-arm
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -57,7 +65,8 @@ jobs:
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle
         with:
-          cache-scope: desktop-linux
+          cache-scope: desktop-linux-${{ matrix.arch }}
+          persist-configuration-cache: 'false'
           cache-read-only: ${{ inputs.cache-read-only }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
@@ -78,6 +87,15 @@ jobs:
             libsoup2.4-1 \
             gstreamer1.0-libav \
             gstreamer1.0-tools
+
+      - name: Prepare ARM64 WebView build
+        if: matrix.arch == 'arm64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev
+          if ! command -v rustup >/dev/null; then sudo apt-get install -y rustup; fi
+          rustup toolchain install 1.97.1 --profile minimal --no-self-update
 
       - name: Generate installer icons
         uses: ./.github/actions/generate-icons
@@ -117,7 +135,13 @@ jobs:
           done < gradle.properties
           source="dist/Metrolist.AppImage"
           test -x "$source" || { echo "Linux AppImage was not produced or is not executable" >&2; exit 1; }
-          output="dist/metrolist-desktop-linux-x64-${version}.AppImage"
+          description="$(file -b "$source")"
+          case "${{ matrix.arch }}" in
+            x64) grep -Eiq 'x86-64|x86_64' <<< "$description" || { echo "Expected x86_64 AppImage, got: $description" >&2; exit 1; } ;;
+            arm64) grep -Eiq 'aarch64|ARM64' <<< "$description" || { echo "Expected aarch64 AppImage, got: $description" >&2; exit 1; } ;;
+            *) echo "Unsupported Linux artifact architecture: ${{ matrix.arch }}" >&2; exit 1 ;;
+          esac
+          output="dist/metrolist-desktop-linux-${{ matrix.arch }}-${version}.AppImage"
           mv "$source" "$output"
           echo "path=$output" >> "$GITHUB_OUTPUT"
 
@@ -125,7 +149,7 @@ jobs:
         if: inputs.upload-artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: ${{ inputs.artifact-prefix }}desktop-linux
+          name: ${{ inputs.artifact-prefix }}desktop-linux-${{ matrix.arch }}
           path: ${{ steps.package.outputs.path }}
           if-no-files-found: error
           retention-days: 4
