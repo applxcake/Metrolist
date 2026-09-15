@@ -22,6 +22,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -51,7 +52,10 @@ import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkPlayer
 import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
 import com.metrolist.shared.youtube.playback.withClientPlaybackNonce
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
@@ -1410,6 +1414,20 @@ class ExoPlaybackPlayer(
                             preparedResource.videoId,
                             preparation.error::class.simpleName,
                         )
+                        val failure =
+                            createPlaybackFailure(
+                                stage = "prepare",
+                                error = preparation.error,
+                                resource = preparedResource,
+                                player = candidate,
+                                playbackInstanceId = recoveryPlaybackInstanceId,
+                            )
+                        recordPlaybackFailure(
+                            message = "Android Media3 preparation failed.",
+                            failure = failure,
+                            resource = preparedResource,
+                            player = candidate,
+                        )
                         onPrepareFailure(preparation.error)
                         return@withContext false
                     }
@@ -1645,8 +1663,44 @@ class ExoPlaybackPlayer(
     }
 
     private fun reportPlaybackFailure(error: Throwable) {
+        val failure =
+            createPlaybackFailure(
+                stage = "audio_stream",
+                error = error,
+                resource = currentResource,
+                player = exo,
+                playbackInstanceId = currentInstance,
+            )
+        _loadError.value = "Media3 playback failed"
+        Timber.tag(MUSIC_VIDEO_TAG).e(
+            "failure classified instance=%d videoId=%s category=%s mediaSourceFailure=%s hasVideo=%s type=%s",
+            currentInstance,
+            currentResource?.videoId,
+            failure.category,
+            failure.isMediaSourceFailure,
+            currentResource?.hasVideo,
+            error::class.simpleName,
+        )
+        recordPlaybackFailure(
+            message = "Android Media3 playback failed.",
+            failure = failure,
+            resource = currentResource,
+            player = exo,
+        )
+        streamFailureState.tryEmit(failure)
+    }
+
+    private fun createPlaybackFailure(
+        stage: String,
+        error: Throwable,
+        resource: PlaybackResource?,
+        player: Player,
+        playbackInstanceId: Long?,
+    ): PlaybackFailure {
+        val httpStatusCode = error.findMedia3HttpStatusCode()
         val category =
             error.findSabrProtocolException()?.kind?.let(::playbackFailureCategoryFromSabr)
+                ?: httpStatusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
                 ?: when ((error as? PlaybackException)?.errorCode) {
                     PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
                     PlaybackException.ERROR_CODE_DECODING_FAILED,
@@ -1663,29 +1717,48 @@ class ExoPlaybackPlayer(
         val mediaSourceFailure =
             (error as? PlaybackException)?.errorCode?.let { it in 2000..2999 }
                 ?: (category != PlaybackFailureCategory.DECODER && category != PlaybackFailureCategory.RENDERER)
-        _loadError.value = "Media3 playback failed"
-        Timber.tag(MUSIC_VIDEO_TAG).e(
-            "failure classified instance=%d videoId=%s category=%s mediaSourceFailure=%s hasVideo=%s type=%s",
-            currentInstance,
-            currentResource?.videoId,
-            category,
-            mediaSourceFailure,
-            currentResource?.hasVideo,
-            error::class.simpleName,
+        return PlaybackFailure(
+            stage = stage,
+            message = "Media3 playback failed",
+            cause = error,
+            sourceName = "Media3",
+            code = (error as? PlaybackException)?.errorCodeName,
+            httpStatusCode = httpStatusCode,
+            videoId = resource?.videoId,
+            playbackInstanceId = playbackInstanceId,
+            playbackPositionMs = player.currentPosition.coerceAtLeast(0L),
+            resumePlayback = player.playWhenReady,
+            isMediaSourceFailure = mediaSourceFailure,
+            shouldExcludePlaybackProfile = mediaSourceFailure,
+            category = category,
         )
-        streamFailureState.tryEmit(
-            PlaybackFailure(
-                stage = "audio_stream",
-                message = "Media3 playback failed",
-                cause = error,
-                videoId = currentResource?.videoId,
-                playbackInstanceId = currentInstance,
-                playbackPositionMs = _currentPosition.value,
-                resumePlayback = exo.playWhenReady,
-                isMediaSourceFailure = mediaSourceFailure,
-                shouldExcludePlaybackProfile = mediaSourceFailure,
-                category = category,
-            ),
+    }
+
+    private fun recordPlaybackFailure(
+        message: String,
+        failure: PlaybackFailure,
+        resource: PlaybackResource?,
+        player: Player,
+    ) {
+        PlaybackEventLog.error(
+            kind = PlaybackEventKind.PLAYER,
+            message = message,
+            videoId = failure.videoId,
+            clientName = resource?.clientName,
+            profileId = resource?.profileId,
+            details =
+                buildMap {
+                    resource?.let { putAll(it.toPlaybackLogDetails()) }
+                    putAll(failure.toPlaybackLogDetails())
+                    put("playerState", playbackStateName(player.playbackState))
+                    put("playerLoading", player.isLoading.toString())
+                    put("bufferedPositionMs", player.bufferedPosition.coerceAtLeast(0L).toString())
+                    (failure.cause as? PlaybackException)?.let {
+                        put("media3ErrorCode", it.errorCode.toString())
+                        put("media3ErrorCodeName", it.errorCodeName)
+                    }
+                },
+            error = failure.cause,
         )
     }
 
@@ -1986,6 +2059,12 @@ private fun playbackStateName(state: Int): String =
         Player.STATE_ENDED -> "ended"
         else -> "unknown($state)"
     }
+
+internal fun Throwable.findMedia3HttpStatusCode(): Int? =
+    generateSequence(this) { current -> current.cause?.takeUnless { it === current } }
+        .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
+        .firstOrNull()
+        ?.responseCode
 
 private fun hasSwitchBuffer(
     bufferedPositionMs: Long,

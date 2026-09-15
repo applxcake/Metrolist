@@ -10,6 +10,7 @@ import com.metrolist.innertubex.sabr.SabrProtocolException
 import com.metrolist.innertubex.sabr.SabrResponseDiagnostics
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.youtube.strategy.ClientHealthTracker
@@ -122,6 +123,21 @@ fun SongItem.toPlaybackLogDetails(): Map<String, String> =
             },
         )
         musicVideoType?.takeIf { it.isNotBlank() }?.let { put("musicVideoType", it) }
+    }
+
+fun PlaybackFailure.toPlaybackLogDetails(): Map<String, String> =
+    buildMap {
+        put("failureStage", stage)
+        put("failureCategory", category.name)
+        sourceName?.takeIf { it.isNotBlank() }?.let { put("failureSource", it) }
+        code?.takeIf { it.isNotBlank() }?.let { put("failureCode", it) }
+        httpStatusCode?.let { put("httpStatus", it.toString()) }
+        playbackInstanceId?.let { put("playbackInstanceId", it.toString()) }
+        put("playbackPositionMs", playbackPositionMs.toString())
+        put("resumePlayback", resumePlayback.toString())
+        put("mediaSourceFailure", isMediaSourceFailure.toString())
+        put("excludePlaybackProfile", shouldExcludePlaybackProfile.toString())
+        sabrFailureKind?.let { put("sabrFailureKind", it.name) }
     }
 
 fun StreamDiagnostics.toPlaybackLogDetails(): Map<String, String> =

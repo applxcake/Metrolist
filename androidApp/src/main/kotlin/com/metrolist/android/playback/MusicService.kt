@@ -89,9 +89,12 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.shared.utils.ScrobbleSessions
 import com.metrolist.shared.youtube.extraction.models.toContentHints
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolver
+import com.metrolist.shared.youtube.playback.toPlaybackLogDetails
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -1111,10 +1114,21 @@ class MusicService :
         val hints = song.toAndroidContentHints(wantVideo = Settings.shared.videoViewerVisible)
         var failedResource = player.currentPlaybackResource.value
         var lastFailure = failure.cause ?: IllegalStateException(failure.message)
+        var lastHttpStatusCode = failure.httpStatusCode ?: lastFailure.findMedia3HttpStatusCode()
         var failureCategory =
             failure.category.takeUnless { it == PlaybackFailureCategory.UNKNOWN }
+                ?: lastHttpStatusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
                 ?: PlaybackFailureClassifier.fromThrowable(lastFailure)
         var budget = streamRecoveryBudget ?: PlaybackRecoveryBudget.starting(android.os.SystemClock.elapsedRealtime())
+        PlaybackEventLog.warn(
+            kind = PlaybackEventKind.RECOVERY,
+            message = "Android playback recovery started.",
+            videoId = videoId,
+            clientName = failedResource?.clientName,
+            profileId = failedResource?.profileId,
+            details = failure.toPlaybackLogDetails(),
+            error = failure.cause,
+        )
         while (
             budget.canStart(android.os.SystemClock.elapsedRealtime()) &&
             player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
@@ -1129,6 +1143,21 @@ class MusicService :
                 )
             budget = decision.budget
             if (decision.action == PlaybackRecoveryAction.NONE) break
+            PlaybackEventLog.info(
+                kind = PlaybackEventKind.RECOVERY,
+                message = "Trying Android playback recovery action ${decision.action}.",
+                videoId = videoId,
+                clientName = failedResource?.clientName,
+                profileId = failedResource?.profileId,
+                details =
+                    mapOf(
+                        "recoveryAction" to decision.action.name,
+                        "failureCategory" to failureCategory.name,
+                        "httpStatus" to (lastHttpStatusCode?.toString() ?: "unknown"),
+                        "attemptsRemaining" to budget.attemptsRemaining.toString(),
+                        "requestsRemaining" to budget.requestsRemaining.toString(),
+                    ),
+            )
 
             failedResource
                 ?.takeIf {
@@ -1140,7 +1169,7 @@ class MusicService :
                     streamResolver.reportPlaybackFailure(
                         videoId = videoId,
                         clientName = resource.clientName,
-                        responseCode = lastFailure.findPlaybackHttpStatusCode(),
+                        responseCode = lastHttpStatusCode ?: lastFailure.findPlaybackHttpStatusCode(),
                         profileId = resource.profileId,
                         hints = hints,
                         category = failureCategory,
@@ -1180,13 +1209,29 @@ class MusicService :
                     recoveryPlaybackInstanceId = failedPlaybackInstanceId,
                 )
             if (recovered) {
+                PlaybackEventLog.info(
+                    kind = PlaybackEventKind.RECOVERY,
+                    message = "Android playback recovered.",
+                    videoId = videoId,
+                    clientName = freshResource.clientName,
+                    profileId = freshResource.profileId,
+                    details =
+                        mapOf(
+                            "recoveryAction" to decision.action.name,
+                            "playbackPositionMs" to failure.playbackPositionMs.toString(),
+                            "transport" to if (freshResource.isSabr) "SABR" else "Direct",
+                        ),
+                )
                 streamRecoveryBudget = null
                 return
             }
 
             failedResource = freshResource
             lastFailure = prepareFailure ?: IllegalStateException("Refreshed stream could not be prepared")
-            failureCategory = PlaybackFailureClassifier.fromThrowable(lastFailure)
+            lastHttpStatusCode = lastFailure.findMedia3HttpStatusCode() ?: lastFailure.findPlaybackHttpStatusCode()
+            failureCategory =
+                lastHttpStatusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
+                    ?: PlaybackFailureClassifier.fromThrowable(lastFailure)
         }
 
         if (
@@ -1195,6 +1240,21 @@ class MusicService :
             player.currentSong.value?.id == videoId
         ) {
             Timber.tag(TAG).e("Stream recovery exhausted type=%s", lastFailure::class.simpleName)
+            PlaybackEventLog.error(
+                kind = PlaybackEventKind.RECOVERY,
+                message = "Android playback recovery exhausted.",
+                videoId = videoId,
+                clientName = failedResource?.clientName,
+                profileId = failedResource?.profileId,
+                details =
+                    mapOf(
+                        "failureCategory" to failureCategory.name,
+                        "httpStatus" to (lastHttpStatusCode?.toString() ?: "unknown"),
+                        "attemptsRemaining" to budget.attemptsRemaining.toString(),
+                        "requestsRemaining" to budget.requestsRemaining.toString(),
+                    ),
+                error = lastFailure,
+            )
             player.finishInterruptedPlayback(failedPlaybackInstanceId, failure.playbackPositionMs)
             streamRecoveryBudget = null
             advanceQueueAfterCurrent()
@@ -1307,10 +1367,12 @@ class MusicService :
         pendingRestorePositionMs = null
         restoredSongId = null
         var errorReason: String? = null
+        var playbackFailure: Throwable? = null
         val started =
             withQueueLoading(isPlaybackLoading = true) {
                 val result = fetchPlaybackResource(request.song, wantVideo = wantVideo)
                 errorReason = result.errorReason
+                playbackFailure = result.failure
                 var resource = result.resource ?: return@withQueueLoading false
                 var budget = PlaybackRecoveryBudget.starting(android.os.SystemClock.elapsedRealtime())
                 while (budget.canStart(android.os.SystemClock.elapsedRealtime())) {
@@ -1334,7 +1396,12 @@ class MusicService :
                     if (!isCurrentQueueRequest(sessionId, request)) return@withQueueLoading false
 
                     val currentFailure = prepareFailure ?: IllegalStateException("Prepared stream could not start")
-                    val category = PlaybackFailureClassifier.fromThrowable(currentFailure)
+                    playbackFailure = currentFailure
+                    val httpStatusCode =
+                        currentFailure.findMedia3HttpStatusCode() ?: currentFailure.findPlaybackHttpStatusCode()
+                    val category =
+                        httpStatusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
+                            ?: PlaybackFailureClassifier.fromThrowable(currentFailure)
                     val decision =
                         PlaybackRecoveryPolicy.decide(
                             category = category,
@@ -1356,7 +1423,7 @@ class MusicService :
                         streamResolver.reportPlaybackFailure(
                             videoId = request.song.id,
                             clientName = resource.clientName,
-                            responseCode = currentFailure.findPlaybackHttpStatusCode(),
+                            responseCode = httpStatusCode,
                             profileId = resource.profileId,
                             hints = hints,
                             category = category,
@@ -1373,6 +1440,7 @@ class MusicService :
                         )
                     budget = recovery.budget
                     resource = recovery.resource ?: run {
+                        playbackFailure = recovery.failure ?: currentFailure
                         errorReason = recovery.failure?.message
                         return@withQueueLoading false
                     }
@@ -1382,6 +1450,17 @@ class MusicService :
 
         if (!isCurrentQueueRequest(sessionId, request)) return
         if (!started) {
+            PlaybackEventLog.error(
+                kind = PlaybackEventKind.PLAYER,
+                message = "Android queue playback could not start.",
+                videoId = request.song.id,
+                details =
+                    mapOf(
+                        "requestedVideo" to wantVideo.toString(),
+                        "playbackPositionMs" to targetPosition.toString(),
+                    ),
+                error = playbackFailure,
+            )
             showPlaybackErrorToast(
                 errorReason ?: getString(R.string.playback_unable_to_play_queued_track),
             )

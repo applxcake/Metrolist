@@ -8,6 +8,8 @@ import com.metrolist.innertubex.sabr.SabrProtocolException
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.PlaybackFailure
+import com.metrolist.shared.playback.PlaybackFailureCategory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -250,6 +252,38 @@ class PlaybackEventLogTest {
         assertFalse(details.containsKey("artists"))
         assertFalse(details.containsKey("album"))
         assertFalse(details.values.any { it.contains("Private") })
+    }
+
+    @Test
+    fun playbackFailureDetailsIncludeActionableFieldsWithoutMessages() {
+        val secret = "private-media-error"
+        val details =
+            PlaybackFailure(
+                stage = "audio_stream",
+                message = secret,
+                cause = IllegalStateException(secret),
+                sourceName = "Media3",
+                code = "ERROR_CODE_IO_BAD_HTTP_STATUS",
+                httpStatusCode = 403,
+                playbackInstanceId = 12L,
+                playbackPositionMs = 3_456L,
+                resumePlayback = true,
+                isMediaSourceFailure = true,
+                shouldExcludePlaybackProfile = true,
+                category = PlaybackFailureCategory.CDN_FORBIDDEN,
+            ).toPlaybackLogDetails()
+
+        assertEquals("audio_stream", details["failureStage"])
+        assertEquals("CDN_FORBIDDEN", details["failureCategory"])
+        assertEquals("Media3", details["failureSource"])
+        assertEquals("ERROR_CODE_IO_BAD_HTTP_STATUS", details["failureCode"])
+        assertEquals("403", details["httpStatus"])
+        assertEquals("12", details["playbackInstanceId"])
+        assertEquals("3456", details["playbackPositionMs"])
+        assertEquals("true", details["resumePlayback"])
+        assertEquals("true", details["mediaSourceFailure"])
+        assertEquals("true", details["excludePlaybackProfile"])
+        assertFalse(details.values.any { it.contains(secret) })
     }
 
     @Test
