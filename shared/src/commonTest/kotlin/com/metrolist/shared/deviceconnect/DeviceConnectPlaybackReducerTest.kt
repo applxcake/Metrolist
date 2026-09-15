@@ -103,6 +103,20 @@ class DeviceConnectPlaybackReducerTest {
     }
 
     @Test
+    fun queueMutationsRejectUnrepresentableSongDurations() {
+        val song = SongItem("song", "Song", null, emptyList(), null)
+        val state = DcLocalPlaybackState(queue = MusicQueueSnapshot(listOf(song), listOf(song), 0))
+        val invalid = song.copy(duration = Long.MAX_VALUE)
+        val mixed = listOf(song, invalid)
+
+        assertFalse(validDcPlayback(state.copy(queue = MusicQueueSnapshot(mixed, mixed, 0))))
+        assertNull(reduceDcPlayback(state, DcPlaybackCommand(DcPlaybackAction.REPLACE_QUEUE, mixed, index = 0)))
+        assertNull(reduceDcPlayback(state, DcPlaybackCommand(DcPlaybackAction.ADD, mixed)))
+        assertNull(reduceDcPlayback(state, DcPlaybackCommand(DcPlaybackAction.PLAY_NEXT, mixed)))
+        assertNull(reduceDcPlayback(state, DcPlaybackCommand(DcPlaybackAction.MOVE, listOf(invalid), index = 0, toIndex = 0)))
+    }
+
+    @Test
     fun replacementRejectsMalformedInputAndClampsKnownDuration() {
         val song = SongItem("song", "Song", null, emptyList(), null, duration = 2)
         val state = DcLocalPlaybackState(queue = MusicQueueSnapshot(listOf(song), listOf(song), 0))

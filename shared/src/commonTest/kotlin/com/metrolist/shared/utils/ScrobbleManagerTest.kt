@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
@@ -250,7 +251,7 @@ class ScrobbleManagerTest {
         scope.cancel()
     }
 
-    private fun CoroutineScope.testManager(
+    private fun TestScope.testManager(
         account: ScrobbleAccount,
         sends: MutableList<String>,
         submissionGate: CompletableDeferred<Unit>? = null,

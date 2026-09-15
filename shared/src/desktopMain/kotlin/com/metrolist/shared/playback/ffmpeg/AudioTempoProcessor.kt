@@ -14,6 +14,7 @@ import org.bytedeco.ffmpeg.global.avutil.AVERROR_EAGAIN
 import org.bytedeco.ffmpeg.global.avutil.AVERROR_EOF
 import org.bytedeco.ffmpeg.global.avutil.AV_SAMPLE_FMT_S16
 import org.bytedeco.ffmpeg.global.avutil.av_channel_layout_default
+import org.bytedeco.ffmpeg.global.avutil.av_d2q
 import org.bytedeco.ffmpeg.global.avutil.av_frame_alloc
 import org.bytedeco.ffmpeg.global.avutil.av_frame_free
 import org.bytedeco.ffmpeg.global.avutil.av_frame_get_buffer
@@ -48,7 +49,7 @@ internal class AudioTempoProcessor(
                     graph,
                 ) >= 0,
             )
-            check(avfilter_graph_create_filter(tempo, avfilter_get_by_name("atempo"), "tempo", speed.toString(), null, graph) >= 0)
+            check(avfilter_graph_create_filter(tempo, avfilter_get_by_name("atempo"), "tempo", tempoExpression(speed), null, graph) >= 0)
             check(avfilter_graph_create_filter(format, avfilter_get_by_name("aformat"), "format", "sample_fmts=s16", null, graph) >= 0)
             check(avfilter_graph_create_filter(sink, avfilter_get_by_name("abuffersink"), "output", null as String?, null, graph) >= 0)
             check(avfilter_link(source, 0, tempo, 0) >= 0)
@@ -62,7 +63,13 @@ internal class AudioTempoProcessor(
     }
 
     fun setSpeed(speed: Float) {
-        check(avfilter_process_command(tempo, "tempo", speed.toString(), null as BytePointer?, 0, 0) >= 0)
+        check(avfilter_process_command(tempo, "tempo", tempoExpression(speed), null as BytePointer?, 0, 0) >= 0)
+    }
+
+    // FFmpeg accepts rational expressions without depending on the native decimal separator.
+    private fun tempoExpression(speed: Float): String {
+        require(speed.isFinite() && speed > 0)
+        return av_d2q(speed.toDouble(), Int.MAX_VALUE).use { "${it.num()}/${it.den()}" }
     }
 
     fun process(

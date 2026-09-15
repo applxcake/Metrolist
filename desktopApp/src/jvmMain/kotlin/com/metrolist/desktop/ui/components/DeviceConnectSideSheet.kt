@@ -137,7 +137,11 @@ fun DeviceConnectModalSideSheet(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
                                     onClickLabel = closeLabel,
-                                    onClick = { UiState.showDeviceConnectPanel = false },
+                                    onClick = {
+                                        if (deviceConnectState.pairingRequests.none { it.requiresApproval }) {
+                                            UiState.showDeviceConnectPanel = false
+                                        }
+                                    },
                                 ),
                     )
                 }

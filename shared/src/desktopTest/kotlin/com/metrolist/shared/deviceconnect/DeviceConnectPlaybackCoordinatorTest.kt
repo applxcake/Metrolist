@@ -1231,6 +1231,12 @@ class DeviceConnectPlaybackCoordinatorTest {
                 assertEquals(before, host.port.value)
                 follower.core.suggestTrack(song("suggested"))
                 eventually { room.suggestions == listOf(song("suggested")) }
+                val errorsBeforeInvalidSuggestion = graph.packets.count { it.message.type == DcSyncMessageType.ERROR }
+                follower.core.intercept(
+                    DcPlaybackCommand(DcPlaybackAction.SUGGEST, songs = listOf(song("invalid").copy(duration = Long.MAX_VALUE))),
+                )
+                eventually { graph.packets.count { it.message.type == DcSyncMessageType.ERROR } > errorsBeforeInvalidSuggestion }
+                assertEquals(listOf(song("suggested")), room.suggestions)
                 assertEquals(1, room.published.size)
 
                 room.role = DcRoomRole.HOST
@@ -2134,6 +2140,33 @@ class DeviceConnectPlaybackCoordinatorTest {
                     secondFollower.id !in firstFollower.core.state.value.reconnectingMembers &&
                         firstFollower.id !in secondFollower.core.state.value.reconnectingMembers
                 }
+            }
+        }
+
+    @Test
+    fun handoffSnapshotRejectsServerUrlOutsideSharedPolicy() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val coordinator = graph.node("a", playback())
+                val follower = graph.node("b", playback(emptyList()))
+                graph.link(coordinator.id, follower.id, initiator = coordinator.id)
+                eventually { follower.core.isFollowing }
+                val packet = graph.latestSnapshot(coordinator.id, follower.id)
+                val current = packet.message.snapshot!!
+                val bundle = roomBundle(sessionAgeMs = 0L, roleHint = DcRoomRole.HOST).copy(serverUrl = "ws://127.0.0.1/ws")
+                val invalid =
+                    current.copy(
+                        revision = current.revision + 1L,
+                        anchorTimeMs = current.anchorTimeMs + 1L,
+                        roomCode = bundle.roomCode,
+                        roomResumeBundle = bundle,
+                        roomConnectionState = DcRoomConnectionState.RECONNECTING,
+                    )
+
+                graph.deliver(packet.copy(message = stateMessage(invalid, coordinator.id)))
+
+                eventually { follower.core.state.value.error == DcSyncError.INVALID_MESSAGE }
+                assertEquals(null, follower.core.state.value.roomCode)
             }
         }
 

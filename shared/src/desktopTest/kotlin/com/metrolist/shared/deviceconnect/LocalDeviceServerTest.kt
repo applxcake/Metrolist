@@ -1,8 +1,20 @@
 package com.metrolist.shared.deviceconnect
 
+import io.ktor.client.plugins.websocket.webSocket
+import io.ktor.websocket.CloseReason
+import io.ktor.websocket.Frame
+import io.ktor.websocket.FrameTooBigException
+import io.ktor.websocket.readText
+import io.ktor.websocket.send
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import java.net.ServerSocket
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LocalDeviceServerTest {
@@ -28,4 +40,62 @@ class LocalDeviceServerTest {
 
         ServerSocket(port).use { assertTrue(it.isBound) }
     }
+
+    @Test
+    fun acceptsMaximumFrameAndRejectsOversizedFrame() {
+        assertEquals(DEVICE_CONNECT_MAX_FRAME_BYTES.toInt(), sendFrame(DEVICE_CONNECT_MAX_FRAME_BYTES.toInt())?.length)
+        assertNull(sendFrame(DEVICE_CONNECT_MAX_FRAME_BYTES.toInt() + 1))
+    }
+
+    @Test
+    fun clientAcceptsMaximumFrameAndRejectsOversizedFrame() =
+        runBlocking {
+            val server = LocalDeviceServer()
+            val client = createDeviceConnectHttpClient()
+            val maximum = "x".repeat(DEVICE_CONNECT_MAX_FRAME_BYTES.toInt())
+            val port = server.start(0) { channel ->
+                channel.send(maximum)
+                channel.send(maximum + "x")
+                channel.incoming.firstOrNull()
+            }
+            try {
+                withTimeout(2_000) {
+                    client.webSocket(host = "127.0.0.1", port = port, path = "/connect") {
+                        assertEquals(maximum, assertIs<Frame.Text>(incoming.receive()).readText())
+                        assertIs<FrameTooBigException>(incoming.receiveCatching().exceptionOrNull())
+                    }
+                }
+            } finally {
+                client.close()
+                server.stop()
+            }
+        }
+
+    private fun sendFrame(size: Int): String? =
+        runBlocking {
+            val received = CompletableDeferred<String?>()
+            val server = LocalDeviceServer()
+            val client = createDeviceConnectHttpClient()
+            val port =
+                server.start(0) { channel ->
+                    received.complete(channel.incoming.firstOrNull())
+                }
+            try {
+                withTimeout(2_000) {
+                    client.webSocket(host = "127.0.0.1", port = port, path = "/connect") {
+                        send("x".repeat(size))
+                        if (size > DEVICE_CONNECT_MAX_FRAME_BYTES) {
+                            assertEquals(CloseReason.Codes.TOO_BIG.code, closeReason.await()?.code)
+                            received.complete(null)
+                        } else {
+                            received.await()
+                        }
+                    }
+                    received.await()
+                }
+            } finally {
+                client.close()
+                server.stop()
+            }
+        }
 }

@@ -14,7 +14,7 @@ internal fun validDcPlayback(state: DcLocalPlaybackState): Boolean {
     return state.positionMs >= 0 && state.durationMs >= 0 && state.speed.isFinite() && state.speed in 0.5f..2f &&
         queue.currentIndex in -1..queue.displayedItems.lastIndex &&
         (!state.playing || queue.currentIndex >= 0) &&
-        queue.displayedItems.all { it.id.isNotBlank() && (it.duration == null || it.duration in 0L..Long.MAX_VALUE / 1_000L) } &&
+        queue.displayedItems.all(::validDcSong) &&
         (
             queue.originalIndices.isEmpty() || (
                 queue.originalIndices.size == queue.displayedItems.size &&
@@ -28,6 +28,9 @@ internal fun validDcPlayback(state: DcLocalPlaybackState): Boolean {
 }
 
 internal fun DcLocalPlaybackState.forWire(): DcLocalPlaybackState = copy(queue = queue.forDeviceConnect())
+
+internal fun validDcSong(song: SongItem): Boolean =
+    song.id.isNotBlank() && (song.duration == null || song.duration in 0L..Long.MAX_VALUE / 1_000L)
 
 internal fun DcLocalPlaybackState.isShareableDeviceConnectState(): Boolean =
     queue.displayedItems.none { it.isLocal || it.id.startsWith("local_") } &&
@@ -113,7 +116,7 @@ internal fun reduceDcPlayback(
         }
 
         DcPlaybackAction.REPLACE_QUEUE -> {
-            if (command.songs.isEmpty() || command.index !in command.songs.indices || command.songs.any { it.id.isBlank() } ||
+            if (command.songs.isEmpty() || command.index !in command.songs.indices || command.songs.any { !validDcSong(it) } ||
                 command.positionMs < 0
             ) {
                 return null
@@ -125,8 +128,7 @@ internal fun reduceDcPlayback(
 
         DcPlaybackAction.REPLACE_CURRENT -> {
             val replacement = command.songs.singleOrNull() ?: return null
-            if (replacement.id.isBlank() || command.positionMs < 0 || queue.currentItem() == null ||
-                (replacement.duration != null && replacement.duration !in 0L..Long.MAX_VALUE / 1_000L)
+            if (!validDcSong(replacement) || command.positionMs < 0 || queue.currentItem() == null
             ) {
                 return null
             }
@@ -142,7 +144,7 @@ internal fun reduceDcPlayback(
         }
 
         DcPlaybackAction.ADD, DcPlaybackAction.PLAY_NEXT -> {
-            if (command.songs.isEmpty() || command.songs.any { it.id.isBlank() }) return null
+            if (command.songs.isEmpty() || command.songs.any { !validDcSong(it) }) return null
             if (command.action == DcPlaybackAction.ADD) queue.addToQueue(command.songs) else queue.playNext(command.songs)
         }
 
@@ -167,7 +169,12 @@ internal fun reduceDcPlayback(
         DcPlaybackAction.MOVE -> {
             if (command.index !in queue.items.value.indices || command.toIndex !in queue.items.value.indices) return null
             val updatedItem = command.songs.singleOrNull()
-            if (command.songs.size > 1 || updatedItem?.id?.let { it != queue.items.value[command.index].id } == true) return null
+            if (
+                command.songs.size > 1 ||
+                updatedItem?.let { !validDcSong(it) || it.id != queue.items.value[command.index].id } == true
+            ) {
+                return null
+            }
             queue.move(command.index, command.toIndex, updatedItem)
         }
 

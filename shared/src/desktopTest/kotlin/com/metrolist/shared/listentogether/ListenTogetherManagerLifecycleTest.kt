@@ -66,6 +66,35 @@ class ListenTogetherManagerLifecycleTest {
     }
 
     @Test
+    fun `handoff rejects a server URL outside the shared policy`() =
+        runBlocking {
+            val callerScope = CoroutineScope(Job() + Dispatchers.Unconfined)
+            val client = HttpClient(MockEngine { error("An invalid handoff must not connect") })
+            val manager = handoffManager(callerScope, client, sessionPersistenceEnabled = false)
+            val originalUrl = manager.serverUrl.value
+            try {
+                assertFalse(
+                    manager.resumeFromHandoff(
+                        DcRoomResumeBundle(
+                            sessionToken = "session",
+                            roomCode = "ROOM1234",
+                            username = "Listener",
+                            serverUrl = "ws://127.0.0.1/ws",
+                            sessionAgeMs = 0L,
+                            roleHint = DcRoomRole.HOST,
+                        ),
+                    ),
+                )
+                assertEquals(originalUrl, manager.serverUrl.value)
+                assertFalse(manager.hasActiveOrPendingRoom)
+            } finally {
+                manager.close()
+                client.close()
+                callerScope.cancel()
+            }
+        }
+
+    @Test
     fun `device follower cannot create join or restore an independent room`() {
         val callerScope = CoroutineScope(Job() + Dispatchers.Unconfined)
         val client = HttpClient(MockEngine { error("A follower must not connect independently") })

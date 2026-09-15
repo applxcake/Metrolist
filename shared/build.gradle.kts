@@ -171,6 +171,7 @@ kotlin {
                 implementation(libs.room.runtime)
                 implementation(libs.sqlite.jdbc)
                 implementation(libs.ktor.client.okhttp)
+                implementation(libs.ktor.client.cio)
                 implementation(libs.ktor.server.cio)
                 implementation(libs.ktor.server.websockets)
                 implementation(libs.jna)

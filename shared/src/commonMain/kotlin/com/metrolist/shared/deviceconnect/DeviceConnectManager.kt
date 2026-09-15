@@ -1264,7 +1264,10 @@ class DeviceConnectManager
                 val localId = localInfo?.deviceId ?: return false
                 val losers =
                     stateMutex.withLock {
-                        val candidates = connections.values.filter { it.device.id == peerId }
+                        if (closing) return false
+                        val candidates = connections.values.filter {
+                            it.device.id == peerId && it.transcriptHash != null && !it.closing
+                        }
                         if (candidates.size < 2) {
                             emptyList()
                         } else {
@@ -1274,11 +1277,12 @@ class DeviceConnectManager
                                 connected ?: candidates
                                     .filter { it.isIncoming == preferredIncoming }
                                     .ifEmpty { candidates }
-                                    .minBy { it.connectionId }
-                            candidates - winner
+                                    .minBy { checkNotNull(it.transcriptHash).toBase64() }
+                            (candidates - winner).also { duplicates ->
+                                duplicates.forEach { it.close() }
+                            }
                         }
                     }
-                losers.forEach { it.close() }
                 return this !in losers
             }
 
@@ -1746,9 +1750,10 @@ class DeviceConnectManager
             }
 
             private suspend fun ensureSessionIdentityCurrent(): Boolean {
-                if (isCurrentDeviceConnectIdentity(identity, refreshAccountIdentity())) return true
+                if (isCurrentDeviceConnectIdentity(identity, identityProvider())) return true
                 logWarn("$logTag account identity changed during pairing; session was suspended.")
                 close()
+                scope.launch { refreshAccountIdentity() }
                 return false
             }
 
@@ -2018,11 +2023,11 @@ class DeviceConnectManager
                 connectionSlots.release()
                 stateMutex.withLock {
                     connections.remove(connectionId)
-                    val stillConnected =
-                        connections.values.any {
+                    val connectedSession =
+                        connections.values.firstOrNull {
                             it.device.id == id && it.device.state == PeerState.CONNECTED && !it.closing
                         }
-                    if (!stillConnected) {
+                    if (connectedSession == null) {
                         val wasPlaybackPeer = playbackPeers.remove(id)
                         if (wasPlaybackPeer || connections.values.none { it.device.id == id && !it.closing }) {
                             playbackSync.onPeerDisconnected(id, intentionalClosure)
@@ -2043,6 +2048,8 @@ class DeviceConnectManager
                         } else {
                             peerById.remove(id)
                         }
+                    } else {
+                        peerById[id] = (peerById[id] ?: connectedSession.device).copy(state = PeerState.CONNECTED)
                     }
                     rebuildPeers()
                 }
@@ -2088,6 +2095,7 @@ class DeviceConnectManager
                 val safeModel = sanitizeDeviceName(model)
                 val losers =
                     stateMutex.withLock {
+                        if (closing) return false
                         val prev = peerById[id]
                         val host = prev?.host?.takeIf { it.isNotBlank() } ?: device.host
                         val port = prev?.port?.takeIf { it != 0 } ?: device.port
@@ -2138,10 +2146,11 @@ class DeviceConnectManager
                         if (state != PeerState.CONNECTED) {
                             emptyList()
                         } else {
-                            duplicateConnectionLosers(id)
+                            duplicateConnectionLosers(id).also { duplicates ->
+                                duplicates.forEach { it.close() }
+                            }
                         }
                     }
-                losers.forEach { it.close() }
                 return this !in losers
             }
 
@@ -2149,12 +2158,12 @@ class DeviceConnectManager
                 if (peerId == localInfo?.deviceId) return emptyList()
                 val candidates =
                     connections.values.filter {
-                        it.device.id == peerId && it.device.state == PeerState.CONNECTED
+                        it.device.id == peerId && it.device.state == PeerState.CONNECTED && !it.closing
                     }
                 if (candidates.size < 2) return emptyList()
                 val preferIncoming = (localInfo?.deviceId ?: return emptyList()) > peerId
                 val preferred = candidates.filter { it.isIncoming == preferIncoming }
-                val winner = (preferred.ifEmpty { candidates }).minBy { it.connectionId }
+                val winner = (preferred.ifEmpty { candidates }).minBy { checkNotNull(it.transcriptHash).toBase64() }
                 return candidates - winner
             }
         }

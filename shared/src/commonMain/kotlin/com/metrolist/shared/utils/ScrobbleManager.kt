@@ -15,7 +15,6 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -54,7 +53,7 @@ class ScrobbleManager internal constructor(
 
     init {
         if (startRetryLoop) {
-            scope.launch(Dispatchers.Default) {
+            scope.launch {
                 delay(5_000.milliseconds)
                 while (isActive) {
                     try {
@@ -242,7 +241,7 @@ class ScrobbleManager internal constructor(
         val submissionId = "$timestamp:$generation:${clock()}"
 
         try {
-            scope.launch(Dispatchers.Default) {
+            scope.launch {
                 var shouldMarkScrobbled = false
                 try {
                     accounts.forEach { account ->
@@ -294,7 +293,7 @@ class ScrobbleManager internal constructor(
         val artist = song.artists.joinToString { it.name }
         val reportingGeneration = reportingGeneration
         currentAccounts(nowPlaying = true).forEach { account ->
-            scope.launch(Dispatchers.Default) {
+            scope.launch {
                 if (!canReport(reportingGeneration)) return@launch
                 Logger.i(REPORTING_TAG, "now-playing attempt provider=${account.provider} generation=$reportingGeneration")
                 val result =

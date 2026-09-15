@@ -733,6 +733,37 @@ class DeviceConnectManagerIntegrationTest {
     }
 
     @Test
+    fun simultaneousDuplicateConnectionsKeepOneLiveLink() {
+        runBlocking {
+            val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)
+            val right = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO)
+            try {
+                val original = connect(left, right)
+                left.approvePairing(left.awaitPairingRequest(RIGHT_ID, requiresApproval = true).requestId)
+                right.approvePairing(right.awaitPairingRequest(LEFT_ID, requiresApproval = true).requestId)
+                left.awaitConnectedAndPaired(RIGHT_ID)
+                right.awaitConnectedAndPaired(LEFT_ID)
+                val links = listOf(
+                    original,
+                    connect(right, left, expectedPeerId = LEFT_ID),
+                    connect(left, right),
+                    connect(right, left, expectedPeerId = LEFT_ID),
+                )
+                withTimeout(TEST_TIMEOUT_MS) {
+                    while (links.count { !it.isClosed } != 1) delay(10)
+                }
+                left.awaitConnectedAndPaired(RIGHT_ID)
+                right.awaitConnectedAndPaired(LEFT_ID)
+                left.forget(RIGHT_ID)
+                links.forEach { it.awaitClosed() }
+                right.awaitState { !it.isConnectedTo(LEFT_ID) }
+            } finally {
+                release(left, right)
+            }
+        }
+    }
+
+    @Test
     fun anonymousPairingRequiresBothApprovalsReconnectsAndForgetRequiresPairingAgain() =
         runBlocking {
             val leftSettings = Settings(MapSettings())
@@ -1190,6 +1221,11 @@ class DeviceConnectManagerIntegrationTest {
             val rightSettings = Settings(MapSettings())
             val left = manager(leftSettings, { leftIdentity }, LEFT_INFO)
             val right = manager(rightSettings, { rightIdentity }, RIGHT_INFO, supportsCodePairing = false)
+            val song = SongItem("song", "Song", null, emptyList(), null)
+            left.playbackSync.attach(
+                MemoryPlaybackPort(DcLocalPlaybackState(queue = MusicQueueSnapshot(listOf(song), listOf(song), 0))),
+            )
+            right.playbackSync.attach(MemoryPlaybackPort(DcLocalPlaybackState()))
             try {
                 connect(left, right)
                 val initiatorRequest = left.awaitPairingRequest(RIGHT_ID, requiresApproval = false)
@@ -1200,9 +1236,12 @@ class DeviceConnectManagerIntegrationTest {
                 right.approvePairing(receiverRequest.requestId)
                 left.awaitConnectedAndPaired(RIGHT_ID)
                 right.awaitConnectedAndPaired(LEFT_ID)
+                left.connectToDiscovered(RIGHT_ID)
+                withTimeout(TEST_TIMEOUT_MS) { right.playbackSync.state.first { it.sessionId != null } }
 
                 leftIdentity = otherAccount
-                left.refreshPairingState()
+                assertTrue(left.playbackSync.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE)))
+                withTimeout(TEST_TIMEOUT_MS) { left.playbackSync.state.first { it.sessionId == null } }
                 left.awaitState { state ->
                     state.pairedDevices.none { it.deviceId == RIGHT_ID } && !state.isConnectedTo(RIGHT_ID)
                 }

@@ -336,7 +336,7 @@ fun PlayerCoreContent(
                         },
                     isCasting = castState.isConnected,
                     onDeviceConnectClick = UiState::toggleDeviceConnectPanel,
-                    isDeviceConnectActive = deviceConnectState.members.size > 1,
+                    isDeviceConnectActive = UiState.showDeviceConnectPanel || deviceConnectState.members.size > 1,
                     onFullscreenClick = { toggleWindowFullscreen() },
                     isFullscreen = PlayerState.isFullscreen,
                 )

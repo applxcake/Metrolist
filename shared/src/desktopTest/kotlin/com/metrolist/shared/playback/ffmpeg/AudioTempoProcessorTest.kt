@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
 class AudioTempoProcessorTest {
     @Test
     fun tempoChangesDurationWithoutChangingPitchAndFlushesTail() {
-        for (speed in listOf(0.5f, 1f, 2f)) {
+        for (speed in listOf(0.5f, 1f, 1.25f, 2f)) {
             val output = ByteArrayOutputStream()
             AudioTempoProcessor(SAMPLE_RATE, 1, speed).use { processor ->
                 tone().asList().chunked(2048).forEach { processor.process(it.toByteArray(), output::write) }
@@ -47,12 +47,12 @@ class AudioTempoProcessorTest {
         val data = tone()
         AudioTempoProcessor(SAMPLE_RATE, 1, 1f).use { processor ->
             processor.process(data, output::write)
-            processor.setSpeed(2f)
+            processor.setSpeed(1.25f)
             processor.process(data, output::write)
             processor.process(null, output::write)
         }
         val seconds = output.size().toDouble() / (SAMPLE_RATE * Short.SIZE_BYTES)
-        assertTrue(seconds in 2.8..3.2, "Expected about three seconds after speed change, got $seconds")
+        assertTrue(seconds in 3.4..3.8, "Expected about 3.6 seconds after speed change, got $seconds")
     }
 
     @Test

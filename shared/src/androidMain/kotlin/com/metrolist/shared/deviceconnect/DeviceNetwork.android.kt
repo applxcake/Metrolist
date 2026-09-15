@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.deviceconnect
 
+import java.net.Inet4Address
 import java.net.NetworkInterface
 
 actual fun getLocalIpV4Address(): String? =
@@ -16,9 +17,8 @@ actual fun getLocalIpV4Address(): String? =
             // don't advertise an address peers can't actually reach.
             ?.filter { !it.isLoopback && it.isUp && !it.name.startsWith("tun") && !it.name.startsWith("ppp") && !it.name.startsWith("vpn") }
             ?.flatMap { it.inetAddresses.toList() }
-            ?.filterIsInstance<java.net.Inet4Address>()
-            ?.filter { !it.isLoopbackAddress && !it.isLinkLocalAddress }
-            ?.firstOrNull { (it.address[0].toInt() and 0xff).let { first -> first == 10 || first == 172 || first == 192 } }
+            ?.filterIsInstance<Inet4Address>()
+            ?.firstOrNull(::isDeviceConnectLanIpv4)
             ?.hostAddress
     } catch (_: Exception) {
         null

@@ -1285,8 +1285,9 @@ class DeviceConnectPlaybackCoordinator(
             return
         }
         if (command.action == DcPlaybackAction.SUGGEST) {
-            if (current.roomRole == DcRoomRole.GUEST && command.songs.size == 1) {
-                room?.suggest(command.songs.single())
+            val suggestion = command.songs.singleOrNull()
+            if (current.roomRole == DcRoomRole.GUEST && suggestion != null && validDcSong(suggestion)) {
+                room?.suggest(suggestion)
             } else {
                 commandError(sender, DcSyncError.NOT_ALLOWED)
             }
@@ -1846,7 +1847,8 @@ class DeviceConnectPlaybackCoordinator(
             (
                 bundle == null || (
                     roomCode == bundle.roomCode && bundle.sessionToken.isNotBlank() && bundle.roomCode.isNotBlank() &&
-                        bundle.username.isNotBlank() && bundle.serverUrl.isNotBlank() && bundle.sessionAgeMs >= 0L
+                        bundle.username.isNotBlank() && validRoomServerUrl(bundle.serverUrl.trim()) &&
+                        bundle.sessionAgeMs >= 0L
                 )
             )
 

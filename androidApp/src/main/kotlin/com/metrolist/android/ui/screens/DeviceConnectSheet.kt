@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
@@ -134,6 +135,8 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
     val scope = rememberCoroutineScope()
     val requiredPermission = AndroidDeviceConnect.requiredLocalNetworkPermission()
     val configuredEnabled = Settings.shared.deviceConnectEnabled
+    val enableToggleDescription =
+        stringResource(if (state.enabled) R.string.disable else R.string.device_connect_enable)
 
     var logFilter by remember { mutableStateOf(LogFilter.ALL) }
     var forgetTarget by remember { mutableStateOf<DeviceConnectManager.PairedDevice?>(null) }
@@ -220,6 +223,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                             manager.disable()
                         }
                     },
+                    modifier = Modifier.semantics { contentDescription = enableToggleDescription },
                 )
             }
 

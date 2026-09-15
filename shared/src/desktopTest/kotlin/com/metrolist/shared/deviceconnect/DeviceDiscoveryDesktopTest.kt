@@ -5,9 +5,13 @@
 
 package com.metrolist.shared.deviceconnect
 
+import java.net.Inet4Address
+import java.net.InetAddress
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class DeviceDiscoveryDesktopTest {
     @Test
@@ -19,4 +23,16 @@ class DeviceDiscoveryDesktopTest {
         assertEquals(replacement, desktopDiscoveryReplacement(removed, listOf(unrelated, replacement)))
         assertNull(desktopDiscoveryReplacement(removed, listOf(unrelated)))
     }
+
+    @Test
+    fun localAddressFilterAcceptsOnlyPrivateIpv4Ranges() {
+        assertTrue(isDeviceConnectLanIpv4(ipv4("10.0.0.1")))
+        assertTrue(isDeviceConnectLanIpv4(ipv4("172.16.0.1")))
+        assertTrue(isDeviceConnectLanIpv4(ipv4("192.168.0.1")))
+        assertFalse(isDeviceConnectLanIpv4(ipv4("172.15.0.1")))
+        assertFalse(isDeviceConnectLanIpv4(ipv4("172.32.0.1")))
+        assertFalse(isDeviceConnectLanIpv4(ipv4("192.0.2.1")))
+    }
+
+    private fun ipv4(value: String): Inet4Address = InetAddress.getByName(value) as Inet4Address
 }
