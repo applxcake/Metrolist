@@ -160,6 +160,7 @@ private class DesktopFileSettings(
     @Synchronized override fun clear() {
         publicProperties.clear()
         secretStore.clear()
+        secretStore.flush()
         flushPublic()
     }
 
@@ -448,6 +449,7 @@ private class LinuxSecretServiceStore(
         if (legacyFile.exists() && legacyFile.length() > 0L) {
             mergeFallbackSecrets(properties, loadProperties(legacyFile))
             flush()
+            legacyFile.delete()
         }
     }
 
@@ -501,11 +503,11 @@ private class LinuxSecretServiceStore(
                     ).start()
                 val output = process.inputStream.bufferedReader().readText()
                 val error = process.errorStream.bufferedReader().readText()
-                val exited = process.waitFor()
-                if (exited != 0) {
-                    throw IllegalStateException("Secret Service lookup failed ($exited): ${(error.ifBlank { output }).trim()}")
+                when (val exit = process.waitFor()) {
+                    0 -> output
+                    1 -> if (error.isBlank()) "" else throw IllegalStateException("Secret Service lookup failed: ${error.trim()}")
+                    else -> throw IllegalStateException("Secret Service lookup failed ($exit): ${(error.ifBlank { output }).trim()}")
                 }
-                output
             } catch (e: IllegalStateException) {
                 throw e
             } catch (e: Exception) {
