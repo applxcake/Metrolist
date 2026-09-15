@@ -6,6 +6,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class DiscordPresenceTest {
     @Test
@@ -51,5 +53,24 @@ class DiscordPresenceTest {
                 .single()
                 .jsonPrimitive.content,
         )
+    }
+
+    @Test
+    fun presenceDedupKeepsPlaybackArtworkSeekAndReconnectTransitions() {
+        val playing =
+            DiscordPresence.buildActivity(
+                name = "Metrolist",
+                type = ActivityType.Listening,
+                details = "Song",
+                startMs = 10_000L,
+                endMs = 190_000L,
+            )
+
+        assertFalse(shouldSendDiscordPresence(playing, null, playing.copy(startMs = 10_100L, endMs = 190_100L), false))
+        assertFalse(shouldSendDiscordPresence(null, playing, playing.copy(startMs = 10_100L, endMs = 190_100L), false))
+        assertTrue(shouldSendDiscordPresence(playing, null, playing.copy(state = "Paused"), false))
+        assertTrue(shouldSendDiscordPresence(playing, null, playing.copy(largeImage = "artwork"), false))
+        assertTrue(shouldSendDiscordPresence(playing, null, playing.copy(startMs = 11_000L, endMs = 191_000L), false))
+        assertTrue(shouldSendDiscordPresence(playing, null, playing, true))
     }
 }

@@ -9,6 +9,7 @@ import com.metrolist.shared.api.ScrobbleApiException
 import com.metrolist.shared.api.ScrobbleFailureDisposition
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.api.listenbrainz.ListenBrainz
+import com.metrolist.shared.deviceconnect.DcScrobbleSession
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
@@ -19,6 +20,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.concurrent.Volatile
 import kotlin.math.min
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -26,6 +28,8 @@ class ScrobbleManager internal constructor(
     private val scope: CoroutineScope,
     private val clock: () -> Long,
     startRetryLoop: Boolean,
+    private val accountsOverride: ((Boolean) -> List<ScrobbleAccount>)? = null,
+    private val submitOverride: (suspend (ScrobbleAccount, String, String, Long, String?, String?, Long?) -> Result<Unit>)? = null,
 ) {
     constructor(scope: CoroutineScope) : this(scope, ::getCurrentTimeMillis, true)
 
@@ -37,9 +41,16 @@ class ScrobbleManager internal constructor(
     private var lastUpdateMs = 0L
     private var currentSong: SongItem? = null
     private var isScrobbled = false
-    private var isScrobblePending = false
+
+    // Ownership handoffs are best-effort: a partition after submission can never prove exactly-once delivery.
+    private var hasInheritedScrobblePending = false
+    private var isScrobbleInFlight = false
     private var songGeneration = 0L
     private var songStartedAtTimestamp = 0L
+
+    @Volatile private var reportingEnabled = true
+
+    @Volatile private var reportingGeneration = 0L
 
     init {
         if (startRetryLoop) {
@@ -58,6 +69,76 @@ class ScrobbleManager internal constructor(
         }
     }
 
+    fun session(): DcScrobbleSession? =
+        currentSong?.let {
+            DcScrobbleSession(
+                songId = it.id,
+                startedAtTimestamp = songStartedAtTimestamp,
+                accumulatedPlayedMs = totalPlayedMs,
+                completed = isScrobbled,
+                pending = hasInheritedScrobblePending || isScrobbleInFlight,
+            )
+        }
+
+    fun setReportingEnabled(
+        enabled: Boolean,
+        song: SongItem?,
+        playing: Boolean,
+        session: DcScrobbleSession? = null,
+    ) {
+        // A follower must accept every coordinator snapshot, including the final handoff before promotion.
+        // An enabled coordinator keeps its live state rather than importing its own publication.
+        if (!enabled ||
+            !reportingEnabled
+        ) {
+            session?.takeIf { it.songId == song?.id }?.let { imported -> song?.let { importSession(it, imported) } }
+        }
+        if (reportingEnabled == enabled) return
+
+        reportingEnabled = enabled
+        reportingGeneration++
+        Logger.i(REPORTING_TAG, "reporting enabled=$enabled generation=$reportingGeneration imported=${session != null}")
+        if (!enabled) {
+            updatePlayedTime()
+            lastUpdateMs = 0L
+            scrobbleJob?.cancel()
+            scrobbleJob = null
+            return
+        }
+
+        // Promotion releases inherited pending work. If the former coordinator had already sent
+        // it, a handoff cannot distinguish that from an unsent request, so duplicate delivery is possible.
+        if (session != null) hasInheritedScrobblePending = false
+        if (song != null && playing) {
+            if (currentSong?.id != song.id) {
+                onSongStart(song)
+            } else {
+                lastUpdateMs = clock()
+                if (!isScrobbled) updateNowPlaying(song)
+                startTicker()
+            }
+        }
+    }
+
+    private fun importSession(
+        song: SongItem,
+        session: DcScrobbleSession,
+    ) {
+        val samePlayback = currentSong?.id == session.songId && songStartedAtTimestamp == session.startedAtTimestamp
+        if (!samePlayback) {
+            scrobbleJob?.cancel()
+            currentSong = song
+            scrobbleJob = null
+            songGeneration++
+            isScrobbleInFlight = false
+        }
+        totalPlayedMs = session.accumulatedPlayedMs
+        songStartedAtTimestamp = session.startedAtTimestamp
+        isScrobbled = session.completed
+        hasInheritedScrobblePending = session.pending && !isScrobbleInFlight
+        lastUpdateMs = 0L
+    }
+
     fun onSongStart(song: SongItem?) {
         if (song == null || currentSong?.id == song.id) return
         startPlaybackInstance(song)
@@ -74,10 +155,13 @@ class ScrobbleManager internal constructor(
         totalPlayedMs = 0L
         lastUpdateMs = clock()
         isScrobbled = false
-        isScrobblePending = false
+        hasInheritedScrobblePending = false
+        isScrobbleInFlight = false
         songStartedAtTimestamp = clock() / 1000
-        updateNowPlaying(song)
-        startTicker()
+        if (reportingEnabled) {
+            updateNowPlaying(song)
+            startTicker()
+        }
     }
 
     fun onSongResume(song: SongItem) {
@@ -86,20 +170,20 @@ class ScrobbleManager internal constructor(
             return
         }
         lastUpdateMs = clock()
-        startTicker()
+        if (reportingEnabled) startTicker()
     }
 
     fun onSongPause() {
         updatePlayedTime()
         lastUpdateMs = 0L
-        checkScrobble()
+        if (reportingEnabled) checkScrobble()
         scrobbleJob?.cancel()
         scrobbleJob = null
     }
 
     fun onSongStop() {
         updatePlayedTime()
-        checkScrobble()
+        if (reportingEnabled) checkScrobble()
         songGeneration++
         scrobbleJob?.cancel()
         scrobbleJob = null
@@ -130,7 +214,7 @@ class ScrobbleManager internal constructor(
 
     private fun checkScrobble() {
         val song = currentSong ?: return
-        if (isScrobbled) return
+        if (!reportingEnabled || isScrobbled) return
         val thresholdMs = scrobbleThresholdMs(song) ?: return
         if (totalPlayedMs >= thresholdMs) scrobbleSong(song)
     }
@@ -145,9 +229,10 @@ class ScrobbleManager internal constructor(
 
     private fun scrobbleSong(song: SongItem) {
         val accounts = currentAccounts()
-        if (accounts.isEmpty() || isScrobbled || isScrobblePending) return
-        isScrobblePending = true
+        if (!reportingEnabled || accounts.isEmpty() || isScrobbled || hasInheritedScrobblePending || isScrobbleInFlight) return
+        isScrobbleInFlight = true
         val generation = songGeneration
+        val reportingGeneration = reportingGeneration
         val artist = song.artists.joinToString { it.name }
         val track = song.title
         val album = song.album?.name
@@ -161,7 +246,13 @@ class ScrobbleManager internal constructor(
                 var shouldMarkScrobbled = false
                 try {
                     accounts.forEach { account ->
+                        if (!canReport(reportingGeneration)) return@launch
+                        Logger.i(REPORTING_TAG, "scrobble attempt provider=${account.provider} generation=$reportingGeneration")
                         val result = submit(account, artist, track, timestamp, album, albumArtist, duration)
+                        Logger.i(
+                            REPORTING_TAG,
+                            "scrobble outcome=${if (result.isSuccess) "success" else "failure"} provider=${account.provider} generation=$reportingGeneration",
+                        )
                         handleFailure(
                             account,
                             result.exceptionOrNull(),
@@ -173,6 +264,10 @@ class ScrobbleManager internal constructor(
                             duration,
                             timestamp,
                         )
+                        if (!canReport(reportingGeneration)) {
+                            shouldMarkScrobbled = true
+                            return@launch
+                        }
                     }
                     shouldMarkScrobbled = true
                 } catch (error: CancellationException) {
@@ -183,20 +278,25 @@ class ScrobbleManager internal constructor(
                     scope.launch {
                         if (generation == songGeneration) {
                             if (shouldMarkScrobbled) isScrobbled = true
-                            isScrobblePending = false
+                            isScrobbleInFlight = false
                         }
                     }
                 }
             }
         } catch (_: Throwable) {
-            isScrobblePending = false
+            isScrobbleInFlight = false
         }
     }
 
+    private fun canReport(generation: Long): Boolean = reportingEnabled && generation == reportingGeneration
+
     private fun updateNowPlaying(song: SongItem) {
         val artist = song.artists.joinToString { it.name }
+        val reportingGeneration = reportingGeneration
         currentAccounts(nowPlaying = true).forEach { account ->
             scope.launch(Dispatchers.Default) {
+                if (!canReport(reportingGeneration)) return@launch
+                Logger.i(REPORTING_TAG, "now-playing attempt provider=${account.provider} generation=$reportingGeneration")
                 val result =
                     when (account.provider) {
                         ScrobbleProvider.LAST_FM -> {
@@ -222,6 +322,10 @@ class ScrobbleManager internal constructor(
                             )
                         }
                     }
+                Logger.i(
+                    REPORTING_TAG,
+                    "now-playing outcome=${if (result.isSuccess) "success" else "failure"} provider=${account.provider} generation=$reportingGeneration",
+                )
                 val failure = result.exceptionOrNull() as? ScrobbleApiException
                 if (failure?.disposition == ScrobbleFailureDisposition.AUTHENTICATION) {
                     ScrobbleSessions.disconnect(account.provider, account.credential)
@@ -239,7 +343,7 @@ class ScrobbleManager internal constructor(
         albumArtist: String?,
         duration: Long?,
     ): Result<Unit> =
-        when (account.provider) {
+        submitOverride?.invoke(account, artist, track, timestamp, album, albumArtist, duration) ?: when (account.provider) {
             ScrobbleProvider.LAST_FM -> {
                 LastFM.scrobble(
                     GlobalInnerTube.client,
@@ -307,12 +411,16 @@ class ScrobbleManager internal constructor(
     }
 
     private suspend fun retryPendingScrobbles() {
+        if (!reportingEnabled) return
+        val reportingGeneration = reportingGeneration
         val now = clock()
         val blockedProviders = mutableSetOf<ScrobbleProvider>()
         for (pending in PendingScrobbleStore.all()) {
             if (pending.provider in blockedProviders || pending.nextAttemptAtMs > now) continue
             val account = ScrobbleSessions.current(pending.provider) ?: continue
             if (account.account != pending.account) continue
+            if (!canReport(reportingGeneration)) return
+            Logger.i(REPORTING_TAG, "retry attempt=${pending.attemptCount} provider=${pending.provider} generation=$reportingGeneration")
             val result =
                 submit(
                     account,
@@ -323,6 +431,11 @@ class ScrobbleManager internal constructor(
                     pending.albumArtist,
                     pending.duration,
                 )
+            if (!canReport(reportingGeneration)) return
+            Logger.i(
+                REPORTING_TAG,
+                "retry outcome=${if (result.isSuccess) "success" else "failure"} attempt=${pending.attemptCount} provider=${pending.provider} generation=$reportingGeneration",
+            )
             val failure = result.exceptionOrNull()
             val apiFailure = failure as? ScrobbleApiException
             when {
@@ -354,7 +467,7 @@ class ScrobbleManager internal constructor(
     }
 
     private fun currentAccounts(nowPlaying: Boolean = false): List<ScrobbleAccount> =
-        buildList {
+        accountsOverride?.invoke(nowPlaying) ?: buildList {
             if (Settings.shared.lastFmEnabled &&
                 Settings.shared.lastFmActivityEnabled &&
                 (!nowPlaying || Settings.shared.lastFmUseNowPlaying)
@@ -393,6 +506,7 @@ class ScrobbleManager internal constructor(
     }
 
     private companion object {
+        const val REPORTING_TAG = "ScrobbleReporting"
         const val RETRY_SWEEP_MS = 30_000L
         const val BASE_RETRY_MS = 30_000L
         const val MAX_RETRY_MS = 6 * 60 * 60 * 1000L
@@ -401,4 +515,6 @@ class ScrobbleManager internal constructor(
     internal val playedMsForTest get() = totalPlayedMs
     internal val startedAtForTest get() = songStartedAtTimestamp
     internal val hasActiveTickerForTest get() = scrobbleJob?.isActive == true
+
+    internal suspend fun retryPendingScrobblesForTest() = retryPendingScrobbles()
 }

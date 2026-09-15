@@ -39,9 +39,9 @@ object DiscordRpcManager {
 
     @Volatile private var accessToken: String? = null
 
-    @Volatile private var lastActivitySentAtMs: Long = 0L
-
     @Volatile private var lastActivity: ActivityPayload? = null
+
+    @Volatile private var pendingPresence: PresenceAttempt? = null
 
     @Volatile private var currentSongId: String? = null
 
@@ -54,6 +54,8 @@ object DiscordRpcManager {
     @Volatile private var needsPresenceResend: Boolean = false
 
     @Volatile private var pendingActivity: PendingActivity? = null
+
+    @Volatile private var presenceGeneration = 0L
     private val reconnectMutex = Mutex()
 
     @Volatile private var lastFailedToken: String? = null
@@ -88,6 +90,11 @@ object DiscordRpcManager {
         val songId: String?,
         val isPlaying: Boolean,
         val status: PresenceStatus,
+    )
+
+    private data class PresenceAttempt(
+        val generation: Long,
+        val activity: ActivityPayload?,
     )
 
     fun notifySettingsChanged() {
@@ -216,21 +223,11 @@ object DiscordRpcManager {
             clear()
             return
         }
+        val samePending =
+            pendingActivity?.let { it.songId == songId && it.status == status && sameDiscordActivity(it.activity, activity) } == true
         pendingActivity = PendingActivity(activity, songId, isPlaying, status)
         if (!ready) return
 
-        val stateChanged =
-            songId != currentSongId || isPlaying != currentIsPlaying ||
-                activity.largeImage != lastActivity?.largeImage ||
-                activity.smallImage != lastActivity?.smallImage
-
-        val now = MetrolistClock.nowMs()
-        if (!stateChanged && !needsPresenceResend && (now - lastActivitySentAtMs) < 2000L) return
-
-        lastActivitySentAtMs = now
-        needsPresenceResend = false
-        currentSongId = songId
-        currentIsPlaying = isPlaying
         currentActivityHadImages = !activity.largeImage.isNullOrEmpty() || !activity.smallImage.isNullOrEmpty()
 
         val buttons =
@@ -243,7 +240,7 @@ object DiscordRpcManager {
                 }
             }
 
-        imageResolutionJob?.cancel()
+        if (!samePending) imageResolutionJob?.cancel()
         val activityUrl = songId?.let { "${DiscordDefaults.YOUTUBE_WATCH_URL}$it" }
 
         val largeImageUrl = activity.largeImage
@@ -261,7 +258,7 @@ object DiscordRpcManager {
         sendPresence(activity, status, activityUrl, null, null, buttons)
 
         // Resolve images in background
-        if (!currentActivityHadImages || accessToken == null) return
+        if (!currentActivityHadImages || accessToken == null || (samePending && imageResolutionJob?.isActive == true)) return
 
         imageResolutionJob =
             scope.launch {
@@ -279,12 +276,20 @@ object DiscordRpcManager {
                 val newSmall = smallImageUrl?.let { resolved[it] } ?: smallCached
 
                 if (newLarge != null || newSmall != null) {
+                    if (!samePendingActivity(activity, songId, status)) return@launch
                     // Wait a bit to avoid rate limits if we just sent text-only
                     delay(2000)
+                    if (!samePendingActivity(activity, songId, status)) return@launch
                     sendPresence(activity, status, activityUrl, newLarge, newSmall, buttons)
                 }
             }
     }
+
+    private fun samePendingActivity(
+        activity: DiscordActivity,
+        songId: String?,
+        status: PresenceStatus,
+    ): Boolean = pendingActivity?.let { it.songId == songId && it.status == status && sameDiscordActivity(it.activity, activity) } == true
 
     private fun sendPresence(
         activity: DiscordActivity,
@@ -294,6 +299,7 @@ object DiscordRpcManager {
         smallImage: String?,
         buttons: List<Pair<String, String>>,
     ) {
+        if (pendingActivity == null) return
         val payload =
             DiscordPresence.buildActivity(
                 name = activity.name ?: "",
@@ -310,9 +316,31 @@ object DiscordRpcManager {
                 endMs = activity.endTimestamp?.takeIf { it > 0 },
                 buttons = buttons,
             )
+        val pendingClear = pendingPresence?.activity == null && pendingPresence != null
+        if (!pendingClear && !shouldSendDiscordPresence(lastActivity, pendingPresence?.activity, payload, needsPresenceResend)) return
+        val generation = ++presenceGeneration
+        val attempt = PresenceAttempt(generation, payload)
+        pendingPresence = attempt
         val json = DiscordPresence.buildPresenceUpdate(status, activities = listOf(payload))
-        gateway?.presenceUpdate(json)
-        lastActivity = payload
+        Logger.i(TAG, "presence attempt generation=$generation images=${largeImage != null || smallImage != null}")
+        gateway?.send(
+            json,
+            onSuccess = success@{
+                if (pendingPresence != attempt || generation != presenceGeneration || pendingActivity == null) return@success
+                lastActivity = payload
+                currentSongId = pendingActivity?.songId
+                currentIsPlaying = pendingActivity?.isPlaying == true
+                needsPresenceResend = false
+                pendingPresence = null
+                Logger.i(TAG, "presence submitted generation=$generation")
+            },
+            onFailure = failure@{
+                if (pendingPresence != attempt || generation != presenceGeneration) return@failure
+                pendingPresence = null
+                needsPresenceResend = true
+                Logger.w(TAG, "presence failed generation=$generation")
+            },
+        )
     }
 
     private fun activityTypeFromInt(type: Int): ActivityType =
@@ -326,17 +354,44 @@ object DiscordRpcManager {
         }
 
     fun clear() {
+        if (pendingPresence?.activity == null && pendingPresence != null) return
+        presenceGeneration++
         pendingActivity = null
         imageResolutionJob?.cancel()
         imageResolutionJob = null
-        currentSongId = null
-        currentIsPlaying = false
-        lastActivity = null
-        needsPresenceResend = false
-        if (ready) {
-            val json = DiscordPresence.buildPresenceUpdate(PresenceStatus.Online, activities = emptyList())
-            gateway?.presenceUpdate(json)
+        val priorAttempt = pendingPresence
+        if (lastActivity == null && priorAttempt?.activity == null) return
+        val generation = presenceGeneration
+        val attempt = PresenceAttempt(generation, null)
+        pendingPresence = attempt
+        if (!ready) {
+            pendingPresence = null
+            currentSongId = null
+            currentIsPlaying = false
+            lastActivity = null
+            needsPresenceResend = false
+            return
         }
+        val json = DiscordPresence.buildPresenceUpdate(PresenceStatus.Online, activities = emptyList())
+        Logger.i(TAG, "presence clear attempt")
+        gateway?.send(
+            json,
+            onSuccess = success@{
+                if (pendingPresence != attempt || generation != presenceGeneration || pendingActivity != null) return@success
+                currentSongId = null
+                currentIsPlaying = false
+                lastActivity = null
+                needsPresenceResend = false
+                pendingPresence = null
+                Logger.i(TAG, "presence clear submitted")
+            },
+            onFailure = failure@{
+                if (pendingPresence != attempt || generation != presenceGeneration) return@failure
+                pendingPresence = null
+                needsPresenceResend = true
+                Logger.w(TAG, "presence clear failed")
+            },
+        )
     }
 
     fun reconnectWithToken(token: String) {
@@ -456,6 +511,38 @@ object DiscordRpcManager {
         ready = false
         authorized = false
         pendingActivity = null
+        pendingPresence = null
         lastActivity = null
     }
 }
+
+internal fun shouldSendDiscordPresence(
+    lastActivity: ActivityPayload?,
+    pendingActivity: ActivityPayload?,
+    nextActivity: ActivityPayload,
+    needsResend: Boolean,
+): Boolean =
+    needsResend ||
+        (!sameDiscordPresence(lastActivity, nextActivity) && !sameDiscordPresence(pendingActivity, nextActivity))
+
+private fun sameDiscordActivity(
+    first: DiscordActivity?,
+    second: DiscordActivity,
+): Boolean =
+    first != null &&
+        first.copy(startTimestamp = 0L, endTimestamp = null) == second.copy(startTimestamp = 0L, endTimestamp = null)
+
+private fun sameDiscordPresence(
+    first: ActivityPayload?,
+    second: ActivityPayload,
+): Boolean =
+    first != null &&
+        first.copy(startMs = null, endMs = null) == second.copy(startMs = null, endMs = null) &&
+        timestampsClose(first.startMs, second.startMs) && timestampsClose(first.endMs, second.endMs)
+
+private fun timestampsClose(
+    first: Long?,
+    second: Long?,
+): Boolean = first == null || second == null || kotlin.math.abs(first - second) < PRESENCE_TIMESTAMP_TOLERANCE_MS
+
+private const val PRESENCE_TIMESTAMP_TOLERANCE_MS = 250L

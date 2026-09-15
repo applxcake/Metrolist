@@ -70,6 +70,8 @@ interface AndroidPlaybackPlayer {
 
     fun setAudioOutputEnabled(enabled: Boolean)
 
+    fun setExternalReportingEnabled(enabled: Boolean)
+
     fun playbackSpeed(): Float
 
     fun setPlaybackSpeed(speed: Float)

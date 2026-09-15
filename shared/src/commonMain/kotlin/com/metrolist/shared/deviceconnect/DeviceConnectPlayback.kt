@@ -65,6 +65,15 @@ data class DcPlaybackCommand(
 )
 
 @Serializable
+data class DcScrobbleSession(
+    val songId: String,
+    val startedAtTimestamp: Long,
+    val accumulatedPlayedMs: Long,
+    val completed: Boolean,
+    val pending: Boolean,
+)
+
+@Serializable
 data class DcLocalPlaybackState(
     val queue: MusicQueueSnapshot = MusicQueueSnapshot(),
     val title: String? = null,
@@ -75,6 +84,7 @@ data class DcLocalPlaybackState(
     val speed: Float = 1f,
     val ready: Boolean = false,
     val finite: Boolean = true,
+    val scrobbleSession: DcScrobbleSession? = null,
 )
 
 @Serializable
@@ -166,6 +176,12 @@ interface DeviceConnectPlaybackPort {
     suspend fun extendQueue(shouldCommit: () -> Boolean): DcLocalPlaybackState? = null
 
     suspend fun acknowledge(snapshot: DcPlaybackSnapshot) = Unit
+
+    /** Enables external reporting only for the elected device coordinator. */
+    fun setExternalReportingEnabled(
+        enabled: Boolean,
+        session: DcScrobbleSession?,
+    ) = Unit
 }
 
 /** One participant represents the entire device group in an external Listen Together room. */

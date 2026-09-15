@@ -2,6 +2,7 @@ package com.metrolist.shared.playback
 
 import com.metrolist.innertubex.extraction.PlaybackTrackingData
 import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -37,6 +38,7 @@ class YouTubePlaybackReporter internal constructor(
 
     private inner class Session(
         var playbackInstanceId: Long,
+        val reportingGeneration: Long,
         val videoId: String,
         val initialTracking: PlaybackTrackingData,
         var format: Int?,
@@ -58,7 +60,19 @@ class YouTubePlaybackReporter internal constructor(
 
     private val lock = SynchronizedObject()
     private var session: Session? = null
+    private var reportingEnabled = true
+    private var reportingGeneration = 0L
     private val consumerJobs = mutableSetOf<Job>()
+
+    fun setReportingEnabled(enabled: Boolean) {
+        synchronized(lock) {
+            if (reportingEnabled == enabled) return
+            reportingEnabled = enabled
+            reportingGeneration++
+            Logger.i(REPORTING_TAG, "reporting enabled=$enabled generation=$reportingGeneration")
+            if (!enabled) session?.let { finishLocked(it, endPositionMs = null) }
+        }
+    }
 
     fun onPlaybackSample(
         playbackInstanceId: Long,
@@ -69,6 +83,7 @@ class YouTubePlaybackReporter internal constructor(
         playbackSpeed: Float,
     ) {
         synchronized(lock) {
+            if (!reportingEnabled) return
             val current = session
             if (current != null && current.playbackInstanceId != playbackInstanceId) {
                 finishLocked(current, endPositionMs = null)
@@ -81,6 +96,7 @@ class YouTubePlaybackReporter internal constructor(
                 val newSession =
                     Session(
                         playbackInstanceId = playbackInstanceId,
+                        reportingGeneration = reportingGeneration,
                         videoId = resource.videoId,
                         initialTracking = tracking,
                         format = resource.itag,
@@ -297,6 +313,10 @@ class YouTubePlaybackReporter internal constructor(
     }
 
     private suspend fun consume(active: Session) {
+        if (!isReportingEnabled(active)) {
+            Logger.i(REPORTING_TAG, "suppressed phase=tracking generation=${active.reportingGeneration}")
+            return
+        }
         val initial = active.initialTracking.takeIf(::isFresh)
         val tracking =
             initial
@@ -311,7 +331,12 @@ class YouTubePlaybackReporter internal constructor(
                 } catch (_: Exception) {
                     null
                 }
+        if (!isReportingEnabled(active)) {
+            Logger.i(REPORTING_TAG, "suppressed phase=tracking generation=${active.reportingGeneration}")
+            return
+        }
         if (tracking == null || tracking.playbackUrl == null) {
+            Logger.i(REPORTING_TAG, "start outcome=unavailable generation=${active.reportingGeneration}")
             onPingResult(PlaybackReporterPingResult.Start(active.initialTracking.clientPlaybackNonce, success = false))
             return
         }
@@ -322,7 +347,8 @@ class YouTubePlaybackReporter internal constructor(
         var opened = false
         var suppressed = false
         for (ping in active.pings) {
-            if (suppressed || !repository.isPlaybackReportingEnabled()) {
+            if (suppressed || !isReportingEnabled(active)) {
+                if (!suppressed) Logger.i(REPORTING_TAG, "suppressed phase=submit generation=${active.reportingGeneration}")
                 suppressed = true
                 onPingResult(ping.result(tracking.clientPlaybackNonce, success = false))
                 continue
@@ -331,6 +357,7 @@ class YouTubePlaybackReporter internal constructor(
                 val playbackUrl = tracking.playbackUrl
                 when (ping) {
                     is Ping.Start -> {
+                        Logger.i(REPORTING_TAG, "start attempt generation=${active.reportingGeneration}")
                         opened =
                             repository.registerPlayback(
                                 playbackTrackingUrl = playbackUrl ?: continue,
@@ -339,10 +366,15 @@ class YouTubePlaybackReporter internal constructor(
                                 format = synchronized(lock) { active.format },
                                 playbackSession = active.playbackSession,
                             )
+                        Logger.i(
+                            REPORTING_TAG,
+                            "start outcome=${if (opened) "success" else "failure"} generation=${active.reportingGeneration}",
+                        )
                         onPingResult(PlaybackReporterPingResult.Start(tracking.clientPlaybackNonce, opened))
                     }
 
                     is Ping.Watchtime -> {
+                        Logger.i(REPORTING_TAG, "watchtime attempt final=${ping.final} generation=${active.reportingGeneration}")
                         val watchtimeUrl = tracking.watchtimeUrl
                         val success =
                             opened &&
@@ -358,6 +390,10 @@ class YouTubePlaybackReporter internal constructor(
                                     format = synchronized(lock) { active.format },
                                     playbackSession = active.playbackSession,
                                 )
+                        Logger.i(
+                            REPORTING_TAG,
+                            "watchtime outcome=${if (success) "success" else "failure"} final=${ping.final} generation=${active.reportingGeneration}",
+                        )
                         onPingResult(
                             PlaybackReporterPingResult.Watchtime(
                                 clientPlaybackNonce = tracking.clientPlaybackNonce,
@@ -371,11 +407,16 @@ class YouTubePlaybackReporter internal constructor(
             } catch (_: CancellationException) {
                 return
             } catch (_: Exception) {
+                Logger.i(REPORTING_TAG, "${ping.logType()} outcome=exception generation=${active.reportingGeneration}")
                 onPingResult(ping.result(tracking.clientPlaybackNonce, success = false))
                 if (!opened) return
             }
         }
     }
+
+    private fun isReportingEnabled(active: Session): Boolean =
+        synchronized(lock) { reportingEnabled && active.reportingGeneration == reportingGeneration } &&
+            repository.isPlaybackReportingEnabled()
 
     private fun isFresh(tracking: PlaybackTrackingData): Boolean {
         val ageMs = epochTimeMs() - tracking.resolvedAtEpochMs
@@ -395,6 +436,7 @@ class YouTubePlaybackReporter internal constructor(
         ) = YouTubePlaybackReporter(scope, repository)
 
         private val monotonicTimeOrigin = TimeSource.Monotonic.markNow()
+        private const val REPORTING_TAG = "YouTubeReporter"
         private const val REAL_SEEK_MIN_MS = 1_000L
         private const val TRACKING_MAX_AGE_MS = 60L * 60L * 1000L
     }
@@ -416,6 +458,12 @@ internal sealed interface PlaybackReporterPingResult {
         val final: Boolean,
     ) : PlaybackReporterPingResult
 }
+
+private fun YouTubePlaybackReporter.Ping.logType(): String =
+    when (this) {
+        is YouTubePlaybackReporter.Ping.Start -> "start"
+        is YouTubePlaybackReporter.Ping.Watchtime -> "watchtime"
+    }
 
 private fun YouTubePlaybackReporter.Ping.result(
     clientPlaybackNonce: String,

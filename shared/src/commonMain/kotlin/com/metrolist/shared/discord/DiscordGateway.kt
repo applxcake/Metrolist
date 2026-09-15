@@ -189,16 +189,23 @@ class DiscordGateway(
         }
     }
 
-    fun send(frameJson: String) {
+    fun send(
+        frameJson: String,
+        onSuccess: (() -> Unit)? = null,
+        onFailure: (() -> Unit)? = null,
+    ) {
         val s = session
         if (s == null || !isOpen) {
+            onFailure?.invoke()
             return
         }
         externalScope.launch {
             try {
                 s.send(frameJson)
+                onSuccess?.invoke()
             } catch (e: Throwable) {
                 Logger.e(TAG, "Failed to send frame", e)
+                onFailure?.invoke()
             }
         }
     }
@@ -219,10 +226,6 @@ class DiscordGateway(
                 put("compress", false)
             }
         send(wrapOp(OP_IDENTIFY, d))
-    }
-
-    fun presenceUpdate(presenceJson: String) {
-        send(presenceJson)
     }
 
     fun resume(

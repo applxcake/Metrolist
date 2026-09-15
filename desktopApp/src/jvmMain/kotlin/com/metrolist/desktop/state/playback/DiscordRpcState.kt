@@ -129,7 +129,7 @@ object DiscordRpcState {
     }
 
     internal fun updateDiscordRpc() {
-        if (!discordRpcEnabled) {
+        if (!PlayerState.externalReportingEnabled || !discordRpcEnabled) {
             DiscordRpcManager.clear()
             return
         }

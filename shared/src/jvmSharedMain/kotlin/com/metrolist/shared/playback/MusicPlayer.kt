@@ -112,6 +112,10 @@ actual class MusicPlayer actual constructor() {
     val wantsPlayback: Boolean
         get() = synchronized(playerLock) { audioPlayer.wantsPlayback }
 
+    fun setExternalReportingEnabled(enabled: Boolean) {
+        playbackReporter.setReportingEnabled(enabled)
+    }
+
     val playbackReady: Boolean
         get() = synchronized(playerLock) { currentPlaybackInstanceId != 0L && audioPlayer.isPrepared && !audioPlayer.hasFailed }
 

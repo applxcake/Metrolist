@@ -47,8 +47,10 @@ import com.metrolist.shared.deviceconnect.DcPlaybackAction
 import com.metrolist.shared.deviceconnect.DcPlaybackCommand
 import com.metrolist.shared.deviceconnect.DcPlaybackSnapshot
 import com.metrolist.shared.deviceconnect.DcRepeatMode
+import com.metrolist.shared.deviceconnect.DcScrobbleSession
 import com.metrolist.shared.deviceconnect.DcSyncError
 import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackPort
+import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.liked_song_title
 import com.metrolist.shared.generated.resources.playback_error_age_restricted
@@ -340,6 +342,7 @@ object PlayerState {
     private val playbackNetworkMonitor = JvmPlaybackNetworkMonitor(scope) { player.invalidateActiveStreamForNetworkChange() }
     private var lastBlockedAutoSkipSongId: String? = null
     private val streamRecoveryBudgets = mutableMapOf<String, PlaybackRecoveryBudget>()
+    private const val REPORTING_TAG = "DeviceConnectReporting"
     private const val VIDEO_FIRST_FRAME_WAIT_MS = 6_000L
     private const val GAPLESS_PRELOAD_WINDOW_MS = 5_000L
     private const val MAX_VIDEO_RECOVERY_ATTEMPTS = 3
@@ -368,6 +371,9 @@ object PlayerState {
     private var restoringPersistedPlayback = false
     private val playbackStatePersistence = PlaybackStatePersistence()
     private val deviceConnect get() = DesktopDeviceConnect.manager.playbackSync
+
+    @Volatile
+    internal var externalReportingEnabled = true
     private var deviceConnectSessionId: String? = null
     private var deviceConnectTrackRevision = -1L
     private var deviceConnectDesiredPlaying = false
@@ -404,6 +410,7 @@ object PlayerState {
                             player.playbackReady && player.loadFailure.value == null &&
                                 (!deviceConnect.isActive || deviceConnectReady),
                         finite = queueFinite,
+                        scrobbleSession = scrobbleManager.session(),
                     )
                 }
 
@@ -450,6 +457,24 @@ object PlayerState {
                     deviceConnectTrackRevision = snapshot.trackRevision
                     deviceConnectBaseSpeed = snapshot.playback.speed
                 }
+
+            override fun setExternalReportingEnabled(
+                enabled: Boolean,
+                session: DcScrobbleSession?,
+            ) {
+                val reportingChanged = externalReportingEnabled != enabled
+                externalReportingEnabled = enabled
+                if (reportingChanged) Logger.i(REPORTING_TAG, "platform reporting enabled=$enabled")
+                player.setExternalReportingEnabled(enabled)
+                val song = player.currentSong.value
+                scrobbleManager.setReportingEnabled(enabled, song, player.isPlaying.value, session)
+                if (!enabled) {
+                    DiscordRpcManager.clear()
+                } else {
+                    if (reportingChanged) resetPlaybackTimeTracking(song)
+                    DiscordRpcState.updateDiscordRpc()
+                }
+            }
         }
 
     suspend fun release() {
@@ -1934,7 +1959,7 @@ object PlayerState {
             combine(player.isPlaying, player.currentSong) { playing, song ->
                 playing to song
             }.collectLatest { (playing, song) ->
-                scrobbleManager.onPlayerStateChanged(playing, song)
+                if (externalReportingEnabled) scrobbleManager.onPlayerStateChanged(playing, song)
                 if (playing && song != null) {
                     player.currentPlaybackResource.value
                         ?.takeIf { it.videoId == song.id }
@@ -2289,6 +2314,12 @@ object PlayerState {
         if (!shouldCommit()) return@withContext
         applyPlaybackSpeed(state.speed)
         setPlayingFromSync(state.playing)
+        scrobbleManager.setReportingEnabled(
+            externalReportingEnabled,
+            track,
+            player.isPlaying.value,
+            state.scrobbleSession,
+        )
         if (!deviceConnect.isFollowing) maybePrefetchRecommendationsForCurrentQueue(track)
     }
 
@@ -4113,9 +4144,18 @@ object PlayerState {
     ) {
         val playedSong = song ?: return
         val minDurationMs = (Settings.shared.historyDuration * 1000).toLong()
-        if (playTimeMs < minDurationMs || Settings.shared.pauseListenHistory) return
-        withContext(Dispatchers.IO) {
-            HistoryRepository.recordPlay(playedSong)
+        if (!externalReportingEnabled || playTimeMs < minDurationMs || Settings.shared.pauseListenHistory) return
+        Logger.i(REPORTING_TAG, "local-history attempt")
+        try {
+            withContext(Dispatchers.IO) {
+                HistoryRepository.recordPlay(playedSong)
+            }
+            Logger.i(REPORTING_TAG, "local-history outcome=success")
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Logger.w(REPORTING_TAG, "local-history outcome=failure type=${error::class.simpleName}")
+            throw error
         }
     }
 

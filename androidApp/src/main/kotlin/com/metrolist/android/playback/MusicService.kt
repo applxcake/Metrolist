@@ -67,6 +67,7 @@ import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
 import com.metrolist.shared.deviceconnect.DcPlaybackAction
 import com.metrolist.shared.deviceconnect.DcPlaybackCommand
 import com.metrolist.shared.deviceconnect.DcPlaybackSnapshot
+import com.metrolist.shared.deviceconnect.DcScrobbleSession
 import com.metrolist.shared.deviceconnect.DcSyncError
 import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackPort
 import com.metrolist.shared.discord.DiscordActivityBuilder
@@ -98,6 +99,7 @@ import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.shared.utils.ScrobbleSessions
 import com.metrolist.shared.youtube.extraction.models.toContentHints
@@ -151,6 +153,7 @@ internal data class AndroidCrossfadeState(
 internal const val QUEUE_AUTO_LOAD_LIMIT = 2
 internal const val QUEUE_PRE_CACHE_LIMIT = 2
 private const val PLAYBACK_PERSISTENCE_INTERVAL_MS = 30_000L
+private const val REPORTING_TAG = "DeviceConnectReporting"
 private const val ANDROID_AUTO_VIDEO_MAX_HEIGHT = 720
 
 internal fun upcomingPreCacheTracks(
@@ -496,6 +499,9 @@ class MusicService :
     private lateinit var automotiveLibrary: AutomotiveMediaLibrary
     private val automotiveRootBrowsableOnly = ConcurrentHashMap<MediaSession.ControllerInfo, Boolean>()
     private lateinit var scrobbleManager: ScrobbleManager
+
+    @Volatile
+    private var externalReportingEnabled = true
     lateinit var sleepTimerController: SleepTimerController
         private set
 
@@ -596,6 +602,7 @@ class MusicService :
                                     .getOrNull(player.currentMediaItemIndex.value)
                                     ?.id,
                         finite = isFiniteQueue,
+                        scrobbleSession = scrobbleManager.session(),
                     )
                 }
 
@@ -687,6 +694,12 @@ class MusicService :
                 appliedSyncSessionId = snapshot.sessionId
                 appliedSyncTrackRevision = snapshot.trackRevision
                 syncTargetLoaded = true
+                scrobbleManager.setReportingEnabled(
+                    externalReportingEnabled,
+                    song,
+                    player.isPlaying.value,
+                    desired.scrobbleSession,
+                )
                 if (!isFiniteQueue && recommendationBootstrapJob == null && song != null) {
                     bootstrapRecommendations(recommendationSeedSongId ?: song.id)
                 }
@@ -733,6 +746,34 @@ class MusicService :
                 withContext(Dispatchers.Main.immediate) {
                     if (!playbackReleased) player.setPlaybackSpeed(speed)
                 }
+
+            override fun setExternalReportingEnabled(
+                enabled: Boolean,
+                session: DcScrobbleSession?,
+            ) {
+                val reportingChanged = externalReportingEnabled != enabled
+                externalReportingEnabled = enabled
+                if (reportingChanged) Logger.i(REPORTING_TAG, "platform reporting enabled=$enabled")
+                player.setExternalReportingEnabled(enabled)
+                val song = player.currentSong.value
+                scrobbleManager.setReportingEnabled(enabled, song, player.isPlaying.value, session)
+                if (!enabled) {
+                    listeningSongId = null
+                    lastListeningSong = null
+                    listeningAccumulatedMs = 0L
+                    listeningIsPlaying = false
+                    DiscordRpcManager.clear()
+                } else {
+                    if (reportingChanged) {
+                        listeningSongId = song?.id
+                        lastListeningSong = song
+                        listeningPlayStartMs = System.currentTimeMillis()
+                        listeningAccumulatedMs = 0L
+                        listeningIsPlaying = player.isPlaying.value
+                    }
+                    syncDiscordState()
+                }
+            }
         }
 
     inner class MusicBinder : Binder() {
@@ -1236,6 +1277,7 @@ class MusicService :
     private fun observeListeningHistory() {
         serviceScope.launch {
             player.isPlaying.collectLatest { isPlaying ->
+                if (!externalReportingEnabled) return@collectLatest
                 if (isPlaying && !listeningIsPlaying) {
                     listeningPlayStartMs = System.currentTimeMillis()
                     listeningIsPlaying = true
@@ -1247,6 +1289,7 @@ class MusicService :
         }
         serviceScope.launch {
             player.currentSong.collectLatest { song ->
+                if (!externalReportingEnabled) return@collectLatest
                 val previous = lastListeningSong
                 val previousSongId = listeningSongId
                 val previousPlayTime =
@@ -1277,9 +1320,18 @@ class MusicService :
         playTimeMs: Long,
     ) {
         val minDurationMs = (Settings.shared.historyDuration * 1000).toLong()
-        if (playTimeMs < minDurationMs || Settings.shared.pauseListenHistory) return
-        withContext(Dispatchers.IO) {
-            historyRepository.recordLocalPlay(song, playTimeMs)
+        if (!externalReportingEnabled || playTimeMs < minDurationMs || Settings.shared.pauseListenHistory) return
+        Logger.i(REPORTING_TAG, "local-history attempt")
+        try {
+            withContext(Dispatchers.IO) {
+                historyRepository.recordLocalPlay(song, playTimeMs)
+            }
+            Logger.i(REPORTING_TAG, "local-history outcome=success")
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Logger.w(REPORTING_TAG, "local-history outcome=failure type=${error::class.simpleName}")
+            throw error
         }
     }
 
@@ -3436,7 +3488,7 @@ class MusicService :
     }
 
     private fun syncDiscordState() {
-        if (!Settings.shared.enableDiscordIntegration) {
+        if (!externalReportingEnabled || !Settings.shared.enableDiscordIntegration) {
             DiscordRpcManager.clear()
             return
         }

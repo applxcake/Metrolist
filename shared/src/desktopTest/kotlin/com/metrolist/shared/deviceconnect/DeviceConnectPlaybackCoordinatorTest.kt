@@ -60,6 +60,42 @@ class DeviceConnectPlaybackCoordinatorTest {
         }
 
     @Test
+    fun onlyCoordinatorOwnsExternalReportingAndSuccessorRestoresIt() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val host = graph.node("a", playback().copy(playing = true))
+                val follower = graph.node("b", playback(emptyList()))
+                graph.link(host.id, follower.id, initiator = host.id)
+                eventually { follower.core.isFollowing && follower.port.reportingEnabledCalls.lastOrNull() == false }
+
+                graph.autoConnect = false
+                graph.drop(host.id, follower.id, intentional = false)
+                eventually {
+                    follower.core.state.value.coordinatorId == follower.id &&
+                        follower.port.reportingEnabledCalls.lastOrNull() == true
+                }
+                assertEquals(true, host.port.reportingEnabledCalls.lastOrNull())
+            }
+        }
+
+    @Test
+    fun departingCoordinatorDemotesReportingBeforePausing() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val host = graph.node("a", playback().copy(playing = true))
+                val follower = graph.node("b", playback(emptyList()))
+                graph.link(host.id, follower.id, initiator = host.id)
+                eventually { follower.core.isFollowing }
+
+                assertTrue(host.core.removeMember(host.id))
+                eventually { host.port.events.contains("reporting:false") && host.port.events.contains("playing:false") }
+                assertTrue(
+                    host.port.events.indexOfLast { it == "reporting:false" } < host.port.events.indexOfLast { it == "playing:false" },
+                )
+            }
+        }
+
+    @Test
     fun coordinatorLossKeepsTheSurvivorPlayingAndControllable() =
         runBlocking {
             PlaybackGraph(this).use { graph ->
@@ -2261,6 +2297,8 @@ private class TestPlaybackPort(
     var onApplied: (Boolean) -> Unit = {}
     var discardedLoads = 0
     var audioOutputEnabled = true
+    val reportingEnabledCalls = mutableListOf<Boolean>()
+    val events = mutableListOf<String>()
     private var pendingGate: PlaybackLoadGate? = null
 
     fun blockNextApply(): PlaybackLoadGate =
@@ -2300,6 +2338,7 @@ private class TestPlaybackPort(
     }
 
     override suspend fun setPlaying(playing: Boolean) {
+        events += "playing:$playing"
         value = value.copy(playing = playing)
     }
 
@@ -2314,6 +2353,14 @@ private class TestPlaybackPort(
 
     override suspend fun setAudioOutputEnabled(enabled: Boolean) {
         audioOutputEnabled = enabled
+    }
+
+    override fun setExternalReportingEnabled(
+        enabled: Boolean,
+        session: DcScrobbleSession?,
+    ) {
+        events += "reporting:$enabled"
+        reportingEnabledCalls += enabled
     }
 }
 

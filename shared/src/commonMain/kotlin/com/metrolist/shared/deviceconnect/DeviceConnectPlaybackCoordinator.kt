@@ -6,6 +6,7 @@ import com.metrolist.shared.listentogether.network.ServerClock
 import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueueSnapshot
+import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -110,6 +111,10 @@ class DeviceConnectPlaybackCoordinator(
     private var pendingAdmission: PendingAdmission? = null
     private var pendingMerge: PendingMerge? = null
     private var queueStateCounter = 0L
+    private var reportingSessionGeneration = 0L
+    private var loggedReportingSessionId: String? = null
+    private var loggedReportingEnabled: Boolean? = null
+    private var loggedReportingEpoch = -1L
 
     @Volatile private var applyGeneration = 0L
 
@@ -146,6 +151,10 @@ class DeviceConnectPlaybackCoordinator(
             if (port === playback) return@enqueue
             cancelApply()
             port = playback
+            playback.setExternalReportingEnabled(
+                enabled = !isActive || state.value.coordinatorId == localDeviceId(),
+                session = canonical?.playback?.scrobbleSession,
+            )
             _state.value = _state.value.copy(playbackAvailable = true)
             canonical?.let { applyCanonical(it) }
             if (!isActive) peers.forEach { sendHello(it) }
@@ -1641,8 +1650,10 @@ class DeviceConnectPlaybackCoordinator(
         val role = room?.role ?: DcRoomRole.NONE
         // The room supplies its own timing; standalone buffering must not reset the group timeline.
         val externalRoom = role != DcRoomRole.NONE
+        val reportingChanged = local.scrobbleSession != current.playback.scrobbleSession
         val changed =
-            queueChanged || trackChanged || local.repeatMode != current.playback.repeatMode || local.title != current.playback.title ||
+            queueChanged || trackChanged || reportingChanged || local.repeatMode != current.playback.repeatMode ||
+                local.title != current.playback.title ||
                 (externalRoom && local.playing != current.playback.playing)
         if (!changed && !externalRoom) {
             if (local.durationMs > 0 &&
@@ -1683,7 +1694,7 @@ class DeviceConnectPlaybackCoordinator(
         canonical = updated
         publishCanonicalState(updated, localDeviceId())
         port?.acknowledge(updated)
-        if (queueChanged || trackChanged) {
+        if (queueChanged || trackChanged || reportingChanged) {
             broadcastSnapshot()
         } else if (changed) {
             broadcastUpdate()
@@ -1906,6 +1917,12 @@ class DeviceConnectPlaybackCoordinator(
         coordinatorId: String,
         clearConflict: Boolean = false,
     ) {
+        val reportingEnabled = coordinatorId == localDeviceId()
+        logReportingOwnership(snapshot, reportingEnabled)
+        port?.setExternalReportingEnabled(
+            enabled = reportingEnabled,
+            session = snapshot.playback.scrobbleSession,
+        )
         val previous = _state.value
         if (previous.coordinatorId != coordinatorId || previous.epoch != snapshot.epoch) clock.reset()
         _state.value =
@@ -1923,6 +1940,23 @@ class DeviceConnectPlaybackCoordinator(
                 roomSettings = snapshot.roomSettings,
                 error = previous.error.takeIf { !clearConflict && it == DcSyncError.SPLIT_CONFLICT },
             )
+    }
+
+    private fun logReportingOwnership(
+        snapshot: DcPlaybackSnapshot,
+        reportingEnabled: Boolean,
+    ) {
+        if (loggedReportingSessionId != snapshot.sessionId) {
+            reportingSessionGeneration++
+            loggedReportingSessionId = snapshot.sessionId
+        }
+        if (loggedReportingEnabled == reportingEnabled && loggedReportingEpoch == snapshot.epoch) return
+        loggedReportingEnabled = reportingEnabled
+        loggedReportingEpoch = snapshot.epoch
+        Logger.i(
+            REPORTING_TAG,
+            "ownership session=$reportingSessionGeneration epoch=${snapshot.epoch} role=${if (reportingEnabled) "coordinator" else "follower"} members=${snapshot.members.size}",
+        )
     }
 
     private fun newQueueStateId(): String =
@@ -2582,6 +2616,8 @@ class DeviceConnectPlaybackCoordinator(
             return
         }
         val successor = survivors.minOrNull() ?: return
+        port?.setExternalReportingEnabled(enabled = false, session = current.playback.scrobbleSession)
+        val handoffScrobbleSession = port?.snapshot()?.scrobbleSession ?: current.playback.scrobbleSession
         val localBundle = room?.exportResumeBundle()
         val bundle = localBundle ?: current.roomResumeBundle
         if (bundle != null) room?.detachForHandoff()
@@ -2589,7 +2625,11 @@ class DeviceConnectPlaybackCoordinator(
         val updated =
             current.copy(
                 revision = current.revision + 1L,
-                playback = current.playback.copy(positionMs = targetPosition(current)),
+                playback =
+                    current.playback.copy(
+                        positionMs = targetPosition(current),
+                        scrobbleSession = handoffScrobbleSession,
+                    ),
                 anchorTimeMs = monotonicClockMs(),
                 epoch = current.epoch + 1L,
                 members = survivors,
@@ -2645,6 +2685,12 @@ class DeviceConnectPlaybackCoordinator(
     }
 
     private suspend fun endSession(pause: Boolean) {
+        canonical?.let { snapshot ->
+            Logger.i(REPORTING_TAG, "session-ended session=$reportingSessionGeneration epoch=${snapshot.epoch}")
+        }
+        loggedReportingSessionId = null
+        loggedReportingEnabled = null
+        loggedReportingEpoch = -1L
         cancelApply()
         tickJob?.cancel()
         tickJob = null
@@ -2661,6 +2707,7 @@ class DeviceConnectPlaybackCoordinator(
         reconnectDeadlines.clear()
         try {
             if (pause) port?.setPlaying(false)
+            port?.setExternalReportingEnabled(enabled = true, session = null)
             port?.setAudioOutputEnabled(true)
             canonical?.let { port?.setSpeed(it.playback.speed) }
         } finally {
@@ -2700,6 +2747,7 @@ class DeviceConnectPlaybackCoordinator(
     }
 }
 
+private const val REPORTING_TAG = "DeviceConnectReporting"
 private const val DEVICE_CONNECT_RECONNECT_WINDOW_MS = 60_000L
 private const val DEVICE_CONNECT_RECONNECT_INTERVAL_MS = 5_000L
 private const val DEVICE_CONNECT_MAX_ROOM_USERNAME_LENGTH = 256
