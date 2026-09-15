@@ -38,6 +38,7 @@ jobs:
     env:
       LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
       LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+      ORG_GRADLE_PROJECT_org.gradle.workers.max: "2"
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -51,11 +52,6 @@ jobs:
           cache-scope: ios-build
           cache-read-only: ${{ inputs.cache-read-only }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-
-      - name: Raise iOS build daemon heap
-        run: |
-          sed 's/^org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx6g -Dkotlin.daemon.jvm.options\="-Xmx6g" -XX:+UseParallelGC/' gradle.properties > gradle.properties.tmp && mv gradle.properties.tmp gradle.properties
-          rg '^org\.gradle\.jvmargs=' gradle.properties
 
       - name: Verify Xcode device SDK
         run: |
@@ -95,7 +91,19 @@ jobs:
           devices = json.load(sys.stdin)["devices"]
           print(next(device["udid"] for runtime, items in devices.items() if ".iOS-" in runtime for device in items if device["name"].startswith("iPhone")))')
           xcrun simctl bootstatus "$device" -b
-          ./gradlew :shared:iosSimulatorArm64Test --device "$device" --no-daemon
+          ./gradlew :shared:iosSimulatorArm64Test --device "$device"
+
+      - name: Shut down iOS simulator
+        if: always()
+        shell: bash
+        run: |
+          device=$(xcrun simctl list devices booted --json | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next((device["udid"] for runtime, items in devices.items() if ".iOS-" in runtime for device in items if device["state"] == "Booted"), ""))')
+          if [ -n "$device" ]; then
+            xcrun simctl shutdown "$device"
+          fi
 
       - name: Build iOS Simulator
         env:

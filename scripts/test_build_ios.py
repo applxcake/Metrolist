@@ -25,8 +25,17 @@ def main():
     assert callers, "No iOS workflow callers checked"
 
     reusable = (repository / ".github/workflows/reusable-ios-build.yml").read_text()
-    assert 'if: inputs.staging-release-tag != \'\'' in reusable
-    assert 'gh release upload "$STAGING_RELEASE_TAG" dist/Metrolist.ipa' in reusable
+    reusable_purged = "\n".join(line for line in reusable.splitlines() if not line.lstrip().startswith("#"))
+    assert 'if: inputs.staging-release-tag != \'\'' in reusable_purged
+    assert 'gh release upload "$STAGING_RELEASE_TAG" dist/Metrolist.ipa' in reusable_purged
+    gradle_props = (repository / "gradle.properties").read_text()
+    assert "MaxRAMPercentage=60.0" in gradle_props, "Gradle daemon heap must scale with runner RAM"
+    assert '-Dkotlin.daemon.jvm.options\\="-XX:MaxRAMPercentage=60.0"' in gradle_props, (
+        "iOS release link OOMs when the Kotlin daemon heap is capped; size it from runner RAM via MaxRAMPercentage"
+    )
+    assert "Raise iOS build daemon heap" not in reusable_purged, "iOS heap-cap sed hack must not return"
+    assert 'ORG_GRADLE_PROJECT_org.gradle.workers.max: "2"' in reusable_purged, "iOS worker bound required"
+    assert "--no-daemon" not in reusable_purged, "iOS build must reuse the Gradle daemon"
 
     tester = (repository / ".github/workflows/tester-release.yml").read_text()
     assert tester.count("      - ios\n") == 3
