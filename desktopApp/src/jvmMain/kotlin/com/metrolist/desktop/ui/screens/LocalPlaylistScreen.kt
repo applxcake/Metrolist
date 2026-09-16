@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.PlayerState
@@ -139,6 +140,7 @@ private fun LikedPlaylistScreen() {
             songs = songs,
             emptyMessage = stringResource(Res.string.liked_songs_empty),
             emptyHint = stringResource(Res.string.liked_songs_empty_hint),
+            onArtistClick = ArtistState::fetchArtistData,
             onReorderSongs = { reordered ->
                 songs = reordered
                 PlayerState.likedSongs = reordered
@@ -310,6 +312,7 @@ private fun LocalPlaylistLayout(
     songs: List<SongItem>,
     emptyMessage: String,
     emptyHint: String,
+    onArtistClick: ((String) -> Unit)? = null,
     extraInfo: (@Composable (Int, SongItem) -> Unit)? = null,
     headerActionLabel: String? = null,
     headerActionIcon: ImageVector? = null,
@@ -349,6 +352,7 @@ private fun LocalPlaylistLayout(
                 menuSong = it
                 songMenu.open()
             },
+            onArtistClick = onArtistClick,
             extraInfo = extraInfo,
             headerAction =
                 if (headerActionLabel != null && headerActionIcon != null && onHeaderAction != null) {

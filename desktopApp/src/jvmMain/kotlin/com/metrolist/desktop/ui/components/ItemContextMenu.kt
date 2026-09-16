@@ -85,7 +85,8 @@ import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.DownloadState
-import com.metrolist.shared.api.playlistSongs
+import com.metrolist.desktop.utils.playlistDownloadProgress
+import com.metrolist.desktop.utils.playlistDownloadState
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
@@ -143,7 +144,6 @@ import com.metrolist.shared.model.editSongMetadata
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
-import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -156,6 +156,7 @@ import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.albumMediaMenuModel
 import com.metrolist.shared.ui.menu.artistMediaMenuModel
 import com.metrolist.shared.ui.menu.cursorContextMenu
+import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.menu.playlistMediaMenuModel
 import com.metrolist.shared.ui.menu.podcastMediaMenuModel
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
@@ -163,10 +164,12 @@ import com.metrolist.shared.ui.menu.songMediaMenuModel
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.theme.ComponentShapes
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
+import com.metrolist.shared.viewmodels.toSongItem as localSongItem
 
 @Composable
 fun SongContextMenu(
@@ -376,14 +379,32 @@ fun PlaylistContextMenu(
     val playback = LocalPlaybackController.current
     val isPinned = playlist.id in HomeState.uiState.speedDialPinnedIds
     val isLocal = playlist.isLocal || playlist.id.startsWith("auto:")
+    var resolvedSongs by remember(playlist.id) { mutableStateOf(songs.takeIf { it.isNotEmpty() }) }
+    LaunchedEffect(playlist.id, songs, expanded) {
+        resolvedSongs =
+            when {
+                songs.isNotEmpty() -> songs
+                expanded -> loadMediaSongs(playlist, songs)
+                else -> null
+            }
+    }
+    val loadedSongs = resolvedSongs
+    val actionSongs = loadedSongs ?: songs
+    val downloadState =
+        loadedSongs?.let { mediaDownloadState(playlistDownloadState(it, LibraryState.downloadStates)) }
+            ?: MediaDownloadState.NOT_DOWNLOADED
+    val downloadProgress =
+        loadedSongs?.let { playlistDownloadProgress(it, LibraryState.downloadStates, LibraryState.downloadProgress) } ?: 0
     val model =
         playlistMediaMenuModel(
             playlist = playlist,
             onDismiss = onDismiss,
             isPinned = isPinned,
-            onPlay = { withMediaSongs(playlist, songs) { loaded -> playback.play(loaded.first(), loaded) } },
+            downloadState = downloadState,
+            downloadProgress = downloadProgress,
+            onPlay = { withMediaSongs(playlist, actionSongs) { loaded -> playback.play(loaded.first(), loaded) } },
             onShuffle = {
-                withMediaSongs(playlist, songs) { loaded ->
+                withMediaSongs(playlist, actionSongs) { loaded ->
                     val shuffled = loaded.shuffled()
                     playback.play(shuffled.first(), shuffled)
                 }
@@ -394,12 +415,21 @@ fun PlaylistContextMenu(
                 } else {
                     { AppState.copyToClipboard("https://music.youtube.com/playlist?list=${playlist.id.removePrefix("VL")}") }
                 },
-            onPlayNext = { withMediaSongs(playlist, songs, playback::playNext) },
-            onAddToQueue = { withMediaSongs(playlist, songs, playback::addToQueue) },
+            onPlayNext = { withMediaSongs(playlist, actionSongs, playback::playNext) },
+            onAddToQueue = { withMediaSongs(playlist, actionSongs, playback::addToQueue) },
             onTogglePin = {
                 if (isPinned) HomeState.unpinSpeedDialItem(playlist.id) else HomeState.pinSpeedDialItem(playlist)
             },
-            onDownload = { withMediaSongs(playlist, songs) { loaded -> loaded.forEach(DownloadManager::download) } },
+            onDownload =
+                loadedSongs?.takeIf { it.isNotEmpty() }?.let { playlistSongs ->
+                    {
+                        if (playlistDownloadState(playlistSongs, DownloadManager.downloadStates.value) == DownloadState.DOWNLOADED) {
+                            DownloadManager.deleteDownloads(playlistSongs.map(SongItem::id))
+                        } else {
+                            DownloadManager.downloadAll(playlistSongs)
+                        }
+                    }
+                },
             onHideFromLibrary = onHideFromLibrary,
             hideFromLibraryLabel = hideFromLibraryLabel,
             onSelect = onSelect,
@@ -452,10 +482,16 @@ fun PodcastContextMenu(
     MediaContextMenu(model, expanded, offset, onDismiss)
 }
 
-private fun mediaDownloadState(id: String): MediaDownloadState =
-    when (LibraryState.downloadStates[id]) {
-        DownloadState.DOWNLOADING -> MediaDownloadState.DOWNLOADING
+private fun mediaDownloadState(id: String): MediaDownloadState = mediaDownloadState(LibraryState.downloadStates[id])
+
+private fun mediaDownloadState(state: DownloadState?): MediaDownloadState =
+    when (state) {
+        DownloadState.QUEUED,
+        DownloadState.DOWNLOADING,
+        -> MediaDownloadState.DOWNLOADING
+
         DownloadState.DOWNLOADED -> MediaDownloadState.DOWNLOADED
+
         else -> MediaDownloadState.NOT_DOWNLOADED
     }
 
@@ -774,45 +810,31 @@ private fun withMediaSongs(
         return
     }
     AppState.scope.launch {
-        val songs =
-            withContext(Dispatchers.IO) {
-                when (item) {
-                    is SongItem -> {
-                        listOf(item)
-                    }
+        loadMediaSongs(item, existingSongs).takeIf { it.isNotEmpty() }?.let(action)
+    }
+}
 
-                    is EpisodeItem -> {
-                        listOf(item.toSongItem())
-                    }
-
-                    is AlbumItem -> {
-                        GlobalYouTubeRepository.instance
-                            .getAlbum(item.id)
-                            ?.songs
-                            .orEmpty()
-                    }
-
-                    is ArtistItem -> {
-                        GlobalYouTubeRepository.instance.getArtistSongs(item.id)
-                    }
-
-                    is PlaylistItem -> {
-                        GlobalYouTubeRepository.instance.getPlaylist(item.id).playlistSongs()
-                    }
-
-                    is PodcastItem -> {
-                        GlobalYouTubeRepository.instance
-                            .getPodcast(item.id)
-                            ?.let { page ->
-                                page.episodes.map { it.toSongItem(page.podcast.title) }
-                            }.orEmpty()
-                    }
-
-                    else -> {
-                        emptyList()
-                    }
-                }
+private suspend fun loadMediaSongs(
+    item: YTItem,
+    existingSongs: List<SongItem>,
+): List<SongItem> {
+    if (existingSongs.isNotEmpty()) return existingSongs
+    return withContext(Dispatchers.IO) {
+        if (item is PlaylistItem) {
+            val dao = GlobalContext.get().get<MusicDatabase>().dao()
+            val storedPlaylist = dao.findPlaylistEntity(item.id)
+            if (item.isLocal || storedPlaylist?.isLocal == true || (storedPlaylist != null && storedPlaylist.browseId == null)) {
+                storedPlaylist
+                    ?.let { playlist ->
+                        dao.playlistSongs(playlist.id).first().map { entry ->
+                            entry.song.localSongItem().copy(playlistSetVideoId = entry.map.setVideoId)
+                        }
+                    }.orEmpty()
+            } else {
+                loadMediaItemSongs(item)
             }
-        if (songs.isNotEmpty()) action(songs)
+        } else {
+            loadMediaItemSongs(item)
+        }
     }
 }

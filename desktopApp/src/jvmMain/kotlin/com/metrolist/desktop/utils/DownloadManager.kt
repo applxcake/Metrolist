@@ -47,6 +47,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import org.koin.core.context.GlobalContext
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -58,6 +59,42 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
 enum class DownloadState { NOT_DOWNLOADED, QUEUED, DOWNLOADING, DOWNLOADED, FAILED }
+
+private fun playlistSongIds(songs: List<SongItem>): List<String> = songs.map(SongItem::id).distinct()
+
+internal fun cancelDownloadJobs(
+    songIds: Set<String>,
+    jobs: MutableMap<String, Job>,
+) {
+    songIds.forEach { songId -> jobs.remove(songId)?.cancel() }
+}
+
+internal fun playlistDownloadState(
+    songs: List<SongItem>,
+    states: Map<String, DownloadState>,
+): DownloadState {
+    val songIds = playlistSongIds(songs)
+    return when {
+        songIds.isEmpty() -> DownloadState.NOT_DOWNLOADED
+        songIds.all { states[it] == DownloadState.DOWNLOADED } -> DownloadState.DOWNLOADED
+        songIds.any { states[it] == DownloadState.QUEUED || states[it] == DownloadState.DOWNLOADING } -> DownloadState.DOWNLOADING
+        else -> DownloadState.NOT_DOWNLOADED
+    }
+}
+
+internal fun playlistDownloadProgress(
+    songs: List<SongItem>,
+    states: Map<String, DownloadState>,
+    progress: Map<String, Float>,
+): Int {
+    val songIds = playlistSongIds(songs)
+    if (songIds.isEmpty()) return 0
+    return (
+        songIds.sumOf { songId ->
+            if (states[songId] == DownloadState.DOWNLOADED) 1.0 else progress[songId]?.coerceIn(0f, 1f)?.toDouble() ?: 0.0
+        } / songIds.size * 100
+    ).toInt()
+}
 
 @Serializable
 data class DownloadedFile(
@@ -131,6 +168,7 @@ object DownloadManager {
     private val downloadSemaphore = Semaphore(6)
     private val transcodeSemaphore = Semaphore(2)
     private val activeJobs = ConcurrentHashMap<String, Job>()
+    private val enrichmentJobs = ConcurrentHashMap<String, Job>()
     private val metadataLock = Any()
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -651,41 +689,77 @@ object DownloadManager {
                         val targetSongDuration = song.duration
                         val targetSongAlbum = song.album?.name
 
-                        scope.launch(Dispatchers.IO) {
-                            // 1. Download thumbnail image file asynchronously
-                            val downloadedThumbPath =
-                                targetSongThumbnail?.takeIf { it.isNotBlank() }?.let { url ->
-                                    runCatching { downloadUrl(url, "$targetSongId-thumb", true) }.getOrNull()
-                                }
-                            if (downloadedThumbPath != null) {
-                                mutateMetadata { files ->
-                                    val index = files.indexOfFirst { it.songId == targetSongId }
-                                    if (index >= 0) {
-                                        files[index] = files[index].copy(thumbnailFilePath = downloadedThumbPath)
+                        val enrichmentJob =
+                            scope.launch(start = CoroutineStart.LAZY) {
+                                var downloadedThumbPath: String? = null
+                                try {
+                                    // 1. Download thumbnail image file asynchronously
+                                    downloadedThumbPath =
+                                        targetSongThumbnail?.takeIf { it.isNotBlank() }?.let { url ->
+                                            try {
+                                                downloadUrl(url, "$targetSongId-thumb", true)
+                                            } catch (e: CancellationException) {
+                                                throw e
+                                            } catch (_: Exception) {
+                                                null
+                                            }
+                                        }
+                                    coroutineContext.ensureActive()
+                                    if (downloadedThumbPath != null) {
+                                        var saved = false
+                                        synchronized(metadataLock) {
+                                            if (enrichmentJobs[targetSongId] === coroutineContext[Job]) {
+                                                mutateMetadata { files ->
+                                                    val index = files.indexOfFirst { it.songId == targetSongId }
+                                                    if (index >= 0) {
+                                                        files[index] = files[index].copy(thumbnailFilePath = downloadedThumbPath)
+                                                        saved = true
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if (saved) {
+                                            downloadedThumbPath = null
+                                            LibraryState.downloadedFiles = _downloadedFiles.value
+                                        }
                                     }
-                                }
-                                LibraryState.downloadedFiles = _downloadedFiles.value
-                            }
+                                    if (enrichmentJobs[targetSongId] !== coroutineContext[Job]) return@launch
 
-                            // 2. Fetch & cache lyrics into SQLite asynchronously
-                            runCatching {
-                                val lyricsRepo =
-                                    org.koin.core.context.GlobalContext
-                                        .get()
-                                        .getOrNull<LyricsRepository>()
-                                val preferred =
-                                    LyricsProvider.preferredProvidersForFetch(
-                                        LyricsProvider.parseUserOrderFromStoredCsv(Settings.shared.lyricsProviderOrder),
-                                        LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders),
-                                    )
-                                lyricsRepo?.getLyrics(
-                                    videoId = targetSongId,
-                                    title = targetSongTitle,
-                                    artist = targetSongArtists.joinToString(", ") { it.name },
-                                    duration = targetSongDuration,
-                                    album = targetSongAlbum,
-                                    preferredProviders = preferred,
-                                )
+                                    // 2. Fetch & cache lyrics into SQLite asynchronously
+                                    try {
+                                        val lyricsRepo =
+                                            GlobalContext
+                                                .get()
+                                                .getOrNull<LyricsRepository>()
+                                        val preferred =
+                                            LyricsProvider.preferredProvidersForFetch(
+                                                LyricsProvider.parseUserOrderFromStoredCsv(Settings.shared.lyricsProviderOrder),
+                                                LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders),
+                                            )
+                                        lyricsRepo?.getLyrics(
+                                            videoId = targetSongId,
+                                            title = targetSongTitle,
+                                            artist = targetSongArtists.joinToString(", ") { it.name },
+                                            duration = targetSongDuration,
+                                            album = targetSongAlbum,
+                                            preferredProviders = preferred,
+                                        )
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Exception) {
+                                        return@launch
+                                    }
+                                } finally {
+                                    downloadedThumbPath?.let { safePersistedFile(it)?.delete() }
+                                    enrichmentJobs.remove(targetSongId, coroutineContext[Job])
+                                }
+                            }
+                        synchronized(metadataLock) {
+                            if (activeJobs[song.id] === coroutineContext[Job]) {
+                                enrichmentJobs.put(targetSongId, enrichmentJob)?.cancel()
+                                enrichmentJob.start()
+                            } else {
+                                enrichmentJob.cancel()
                             }
                         }
 
@@ -716,7 +790,8 @@ object DownloadManager {
 
     fun deleteDownload(songId: String) {
         synchronized(metadataLock) {
-            activeJobs.remove(songId)?.cancel()
+            cancelDownloadJobs(setOf(songId), activeJobs)
+            cancelDownloadJobs(setOf(songId), enrichmentJobs)
             getDownloadMetadata(songId)?.let { metadata ->
                 safePersistedFile(metadata.audioFilePath)?.delete()
                 metadata.thumbnailFilePath?.let { safePersistedFile(it)?.delete() }
@@ -726,6 +801,29 @@ object DownloadManager {
         updateProgress(songId, null)
         LibraryState.downloadedFiles = _downloadedFiles.value
         LibraryState.downloadStates = _downloadStates.value
+    }
+
+    fun deleteDownloads(songIds: Collection<String>) {
+        val ids = songIds.filter(::isValidSongId).toSet()
+        if (ids.isEmpty()) return
+        scope.launch {
+            synchronized(metadataLock) {
+                _downloadedFiles.value.filter { it.songId in ids }.forEach { metadata ->
+                    safePersistedFile(metadata.audioFilePath)?.delete()
+                    metadata.thumbnailFilePath?.let { safePersistedFile(it)?.delete() }
+                }
+                cancelDownloadJobs(ids, activeJobs)
+                cancelDownloadJobs(ids, enrichmentJobs)
+                mutateMetadata { files -> files.removeAll { it.songId in ids } }
+                _downloadStates.update { it - ids }
+                _downloadProgress.update { it - ids }
+                _downloadTitles.update { it - ids }
+            }
+            withContext(Dispatchers.Main) {
+                LibraryState.downloadedFiles = _downloadedFiles.value
+                LibraryState.downloadStates = _downloadStates.value
+            }
+        }
     }
 
     fun stopActiveDownloads() {
@@ -749,6 +847,8 @@ object DownloadManager {
         synchronized(metadataLock) {
             activeJobs.values.forEach { it.cancel() }
             activeJobs.clear()
+            enrichmentJobs.values.forEach { it.cancel() }
+            enrichmentJobs.clear()
             _downloadedFiles.value.forEach { entry ->
                 safePersistedFile(entry.audioFilePath)?.delete()
                 entry.thumbnailFilePath?.let { safePersistedFile(it)?.delete() }
@@ -766,6 +866,8 @@ object DownloadManager {
     fun release() {
         activeJobs.values.forEach { it.cancel() }
         activeJobs.clear()
+        enrichmentJobs.values.forEach { it.cancel() }
+        enrichmentJobs.clear()
         scope.cancel()
         client.close()
     }

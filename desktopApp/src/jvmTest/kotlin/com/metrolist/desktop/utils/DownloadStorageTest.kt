@@ -1,6 +1,8 @@
 package com.metrolist.desktop.utils
 
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.Job
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -27,6 +29,51 @@ class DownloadStorageTest {
         assertFalse(DownloadManager.isValidSongId("folder/song"))
         assertFalse(DownloadManager.isValidSongId("folder\\song"))
         assertFalse(DownloadManager.isValidSongId(""))
+    }
+
+    @Test
+    fun playlistDownloadStateRequiresEveryLoadedSongToFinish() {
+        val songs =
+            listOf(
+                SongItem("first", "First", null, emptyList(), null),
+                SongItem("second", "Second", null, emptyList(), null),
+            )
+
+        assertEquals(DownloadState.NOT_DOWNLOADED, playlistDownloadState(emptyList(), emptyMap()))
+        assertEquals(DownloadState.NOT_DOWNLOADED, playlistDownloadState(songs, mapOf("first" to DownloadState.DOWNLOADED)))
+        assertEquals(
+            DownloadState.DOWNLOADING,
+            playlistDownloadState(songs, mapOf("first" to DownloadState.DOWNLOADED, "second" to DownloadState.QUEUED)),
+        )
+        assertEquals(
+            DownloadState.DOWNLOADED,
+            playlistDownloadState(songs, mapOf("first" to DownloadState.DOWNLOADED, "second" to DownloadState.DOWNLOADED)),
+        )
+        assertEquals(
+            75,
+            playlistDownloadProgress(
+                songs,
+                mapOf("first" to DownloadState.DOWNLOADED, "second" to DownloadState.DOWNLOADING),
+                mapOf("second" to 0.5f),
+            ),
+        )
+    }
+
+    @Test
+    fun deletingDownloadsCancelsTheirTrackedEnrichmentJobs() {
+        val active = Job()
+        val enrichment = Job()
+        val retained = Job()
+        val activeJobs = mutableMapOf<String, Job>("delete" to active)
+        val enrichmentJobs = mutableMapOf<String, Job>("delete" to enrichment, "keep" to retained)
+
+        cancelDownloadJobs(setOf("delete"), activeJobs)
+        cancelDownloadJobs(setOf("delete"), enrichmentJobs)
+
+        assertTrue(active.isCancelled)
+        assertTrue(enrichment.isCancelled)
+        assertFalse(retained.isCancelled)
+        assertEquals(setOf("keep"), enrichmentJobs.keys)
     }
 
     @Test

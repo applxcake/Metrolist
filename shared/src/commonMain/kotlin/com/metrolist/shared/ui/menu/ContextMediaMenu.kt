@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,6 +64,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpOffset
@@ -356,31 +358,41 @@ private fun MediaContextMenuHeader(
 
 @Composable
 private fun ExpressiveMenuPrimaryActions(actions: List<PlayerMenuAction>) {
-    if (actions.isEmpty()) return
-    Row(
+    val visibleActions = actions.take(3)
+    if (visibleActions.isEmpty()) return
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        actions.take(3).forEachIndexed { index, action ->
+        visibleActions.forEachIndexed { index, action ->
             val shape =
                 when {
-                    actions.size == 1 -> ComponentShapes.MenuGroupShape
+                    visibleActions.size == 1 -> {
+                        ComponentShapes.MenuGroupShape
+                    }
 
-                    index == 0 -> RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 5.dp, bottomEnd = 5.dp)
+                    index == 0 -> {
+                        RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 5.dp, bottomEnd = 5.dp)
+                    }
 
-                    index ==
-                        actions
-                            .take(
-                                3,
-                            ).lastIndex
-                    -> RoundedCornerShape(topStart = 5.dp, bottomStart = 5.dp, topEnd = 20.dp, bottomEnd = 20.dp)
+                    index == visibleActions.lastIndex -> {
+                        RoundedCornerShape(
+                            topStart = 5.dp,
+                            bottomStart = 5.dp,
+                            topEnd = 20.dp,
+                            bottomEnd = 20.dp,
+                        )
+                    }
 
-                    else -> RoundedCornerShape(5.dp)
+                    else -> {
+                        RoundedCornerShape(5.dp)
+                    }
                 }
             Surface(
                 onClick = action.onClick,
                 enabled = action.enabled,
-                modifier = Modifier.weight(1f).height(76.dp),
+                modifier = Modifier.width(112.dp).heightIn(min = 76.dp),
                 shape = shape,
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -395,7 +407,8 @@ private fun ExpressiveMenuPrimaryActions(actions: List<PlayerMenuAction>) {
                     Text(
                         action.title,
                         style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
