@@ -1052,7 +1052,8 @@ class ExoPlaybackPlayer(
 
     private fun applyPlaybackGains() {
         exo.volume = playbackOutputGain(effectivePlaybackVolume(_volume.value, audioOutputEnabled), sleepTimerGain, transitionGain)
-        nextPlayer?.volume = playbackOutputGain(effectivePlaybackVolume(_volume.value, audioOutputEnabled), sleepTimerGain, nextTransitionGain)
+        nextPlayer?.volume =
+            playbackOutputGain(effectivePlaybackVolume(_volume.value, audioOutputEnabled), sleepTimerGain, nextTransitionGain)
     }
 
     override fun startNextPlayback(): Boolean {
@@ -1547,7 +1548,8 @@ class ExoPlaybackPlayer(
                     )
                     applyVideoSurface(candidate, surface)
                     previousPlayer.volume = 0f
-                    candidate.volume = playbackOutputGain(effectivePlaybackVolume(_volume.value, audioOutputEnabled), sleepTimerGain, transitionGain)
+                    candidate.volume =
+                        playbackOutputGain(effectivePlaybackVolume(_volume.value, audioOutputEnabled), sleepTimerGain, transitionGain)
                     transferPlaybackAudioFocus(
                         retirePrimary = {
                             previousPlayer.playWhenReady = false

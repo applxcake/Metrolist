@@ -46,11 +46,12 @@ class DesktopVideoPlaybackPolicyTest {
     fun synchronizedSongDoesNotResolveACounterpartFromLocalViewerPreferences() {
         for (viewerOpen in listOf(false, true)) {
             for (fullscreen in listOf(false, true)) {
-                assertFalse(shouldRequestDesktopVideo(true, viewerOpen, fullscreen, false, synchronizedPlayback = true))
-                assertTrue(shouldRequestDesktopVideo(true, viewerOpen, fullscreen, true, synchronizedPlayback = true))
+                assertFalse(shouldRequestDesktopVideo(true, true, viewerOpen, fullscreen, false, synchronizedPlayback = true))
+                assertTrue(shouldRequestDesktopVideo(true, true, viewerOpen, fullscreen, true, synchronizedPlayback = true))
+                assertFalse(shouldRequestDesktopVideo(true, false, viewerOpen, fullscreen, true, synchronizedPlayback = true))
             }
         }
-        assertFalse(shouldRequestDesktopVideo(false, true, true, true, synchronizedPlayback = true))
+        assertFalse(shouldRequestDesktopVideo(false, true, true, true, true, synchronizedPlayback = true))
     }
 
     @Test

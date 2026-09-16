@@ -666,7 +666,12 @@ object PlayerState {
                 currentResourceHasVideo = player.currentPlaybackResource.value?.hasVideo == true,
             )
         ) {
-            toggleVideoViewer()
+            if (UiState.showVideoViewer) {
+                closeVideoViewer()
+            } else {
+                UiState.showVideoViewer = true
+                startVideo(force = true)
+            }
             return
         }
         selectVideoMode(song, playbackTransitionGeneration)

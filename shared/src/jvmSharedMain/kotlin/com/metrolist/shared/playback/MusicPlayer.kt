@@ -455,7 +455,9 @@ actual class MusicPlayer actual constructor() {
                 scope.launch {
                     if (
                         committedPlaybackInstanceId == 0L ||
-                        !isCurrentPlayback(candidate, committedPlaybackInstanceId)
+                        synchronized(playerLock) {
+                            audioPlayer !== candidate || currentPlaybackInstanceId != committedPlaybackInstanceId
+                        }
                     ) {
                         return@launch
                     }

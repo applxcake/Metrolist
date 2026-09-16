@@ -348,7 +348,7 @@ fun ListenTogetherScreen(
 @Composable
 private fun DeviceConnectListenTogetherScreen(
     state: DcSyncState,
-    onNavigateBack: () -> Unit,
+    onNavigateBack: (() -> Unit)?,
     onNavigateToSettings: () -> Unit,
     onCopyText: (label: String, text: String) -> Unit,
     onLeaveRoom: () -> Unit,

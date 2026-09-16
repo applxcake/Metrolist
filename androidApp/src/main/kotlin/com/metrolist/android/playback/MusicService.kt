@@ -657,7 +657,12 @@ class MusicService :
                 } else if (trackChanged) {
                     clearVideoMode()
                     player.pause()
-                    val wantVideo = shouldRequestQueueVideo(Settings.shared.enableMusicVideos, song.isVideoSong)
+                    val wantVideo =
+                        shouldRequestQueueVideo(
+                            musicVideosEnabled = Settings.shared.enableMusicVideos,
+                            autoPlayMusicVideos = Settings.shared.autoPlayMusicVideos,
+                            isVideoSong = song.isVideoSong,
+                        )
                     val started =
                         withQueueLoading(isPlaybackLoading = true) {
                             val resource =

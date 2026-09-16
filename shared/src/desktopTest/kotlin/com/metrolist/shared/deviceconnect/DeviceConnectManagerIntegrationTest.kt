@@ -30,6 +30,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import com.russhwolf.settings.Settings as KmpSettings
 
@@ -1026,6 +1027,41 @@ class DeviceConnectManagerIntegrationTest {
                 )
             } finally {
                 link.releaseLeftPairApproval()
+                release(left, right)
+            }
+        }
+
+    @Test
+    fun approvalTargetsOnlyTheCurrentPendingConnection() =
+        runBlocking {
+            val left = manager(Settings(MapSettings()), { anonymousIdentity() }, LEFT_INFO)
+            val right = manager(Settings(MapSettings()), { anonymousIdentity() }, RIGHT_INFO)
+            try {
+                val firstLink = connect(left, right)
+                val staleRequest = left.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
+                firstLink.left.close()
+                firstLink.awaitClosed()
+                left.awaitState { it.pairingRequests.isEmpty() }
+                right.awaitState { it.pairingRequests.isEmpty() }
+
+                connect(left, right)
+                val currentRequest = left.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
+                val peerRequest = right.awaitPairingRequest(LEFT_ID, requiresApproval = true)
+                assertNotEquals(staleRequest.requestId, currentRequest.requestId)
+                left.approvePairing(staleRequest.requestId)
+                right.approvePairing(peerRequest.requestId)
+                right.awaitPairingRequest(LEFT_ID, requiresApproval = false)
+                delay(100)
+                assertTrue(
+                    left.state.value.pairingRequests
+                        .single()
+                        .requiresApproval,
+                )
+                assertFalse(left.isConnectedTo(RIGHT_ID))
+                left.approvePairing(currentRequest.requestId)
+                left.awaitConnectedAndPaired(RIGHT_ID)
+                right.awaitConnectedAndPaired(LEFT_ID)
+            } finally {
                 release(left, right)
             }
         }
