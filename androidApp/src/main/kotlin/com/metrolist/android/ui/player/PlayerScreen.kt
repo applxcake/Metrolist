@@ -62,8 +62,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBars
@@ -1531,7 +1531,12 @@ fun PlayerScreen(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(24.dp))
+                        Spacer(
+                            modifier =
+                                Modifier.height(
+                                    if (playerType == PlayerType.VINTAGE) 12.dp else 24.dp,
+                                ),
+                        )
 
                         PlayerProgressSlider(
                             viewModel = viewModel,
@@ -1549,7 +1554,12 @@ fun PlayerScreen(
                         ) {
                             Column {
                                 if (!isListenTogetherGuest) {
-                                    Spacer(modifier = Modifier.height(24.dp))
+                                    Spacer(
+                                        modifier =
+                                            Modifier.height(
+                                                if (playerType == PlayerType.VINTAGE) 8.dp else 24.dp,
+                                            ),
+                                    )
 
                                     if (playerType == PlayerType.VINTAGE) {
                                         VintagePlayerControls(

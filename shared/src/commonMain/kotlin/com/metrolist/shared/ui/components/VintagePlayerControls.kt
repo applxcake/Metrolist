@@ -101,7 +101,7 @@ fun VintagePlayerControls(
             modifier =
                 Modifier
                     .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            horizontalArrangement = Arrangement.spacedBy(28.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Previous button
@@ -109,12 +109,12 @@ fun VintagePlayerControls(
                 onClick = { onSkipPrevious?.invoke() },
                 enabled = enabled && onSkipPrevious != null,
                 colors = IconButtonDefaults.iconButtonColors(contentColor = sideButtonColor),
-                modifier = Modifier.size(72.dp),
+                modifier = Modifier.size(80.dp),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Rounded.SkipPrevious,
                     contentDescription = text.previous,
-                    modifier = Modifier.size(54.dp),
+                    modifier = Modifier.size(64.dp),
                 )
             }
 
@@ -126,7 +126,7 @@ fun VintagePlayerControls(
                 },
                 modifier =
                     Modifier
-                        .size(72.dp)
+                        .size(80.dp)
                         .scale(scale.value),
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -134,7 +134,7 @@ fun VintagePlayerControls(
                 Icon(
                     imageVector = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
                     contentDescription = if (isPlaying) text.pause else text.play,
-                    modifier = Modifier.size(54.dp),
+                    modifier = Modifier.size(64.dp),
                     tint = sideButtonColor,
                 )
             }
@@ -144,12 +144,12 @@ fun VintagePlayerControls(
                 onClick = { onSkipNext?.invoke() },
                 enabled = enabled && onSkipNext != null,
                 colors = IconButtonDefaults.iconButtonColors(contentColor = sideButtonColor),
-                modifier = Modifier.size(72.dp),
+                modifier = Modifier.size(80.dp),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Rounded.SkipNext,
                     contentDescription = text.next,
-                    modifier = Modifier.size(54.dp),
+                    modifier = Modifier.size(64.dp),
                 )
             }
         }

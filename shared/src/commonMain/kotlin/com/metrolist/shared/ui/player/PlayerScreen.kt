@@ -1111,7 +1111,12 @@ fun PlayerScreen(
 
                             val controlsVisible = !isLyricsExpanded || !Settings.shared.lyricsHideStatusBarInFullscreen
 
-                            Spacer(modifier = Modifier.height(24.dp))
+                            Spacer(
+                                modifier =
+                                    Modifier.height(
+                                        if (Settings.shared.playerType == PlayerType.VINTAGE) 12.dp else 24.dp,
+                                    ),
+                            )
 
                             PlayerProgressSlider(
                                 positionMs = displayedPosition,
@@ -1146,7 +1151,12 @@ fun PlayerScreen(
                                 exit = shrinkVertically() + fadeOut(),
                             ) {
                                 Column {
-                                    Spacer(modifier = Modifier.height(24.dp))
+                                    Spacer(
+                                        modifier =
+                                            Modifier.height(
+                                                if (Settings.shared.playerType == PlayerType.VINTAGE) 8.dp else 24.dp,
+                                            ),
+                                    )
 
                                     if (Settings.shared.playerType == PlayerType.VINTAGE) {
                                         VintagePlayerControls(
