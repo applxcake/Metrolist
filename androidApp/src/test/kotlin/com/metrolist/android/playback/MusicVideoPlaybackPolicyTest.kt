@@ -38,50 +38,20 @@ class MusicVideoPlaybackPolicyTest {
     }
 
     @Test
-    fun audioModeActiveSuppressesVideoEvenForVideoSongs() {
+    fun localAndPodcastItemsNeverRequestVideo() {
         assertFalse(
             shouldRequestQueueVideo(
                 musicVideosEnabled = true,
                 autoPlayMusicVideos = true,
                 isVideoSong = true,
-                isVideoModeActive = false,
-            ),
-        )
-    }
-
-    @Test
-    fun videoModeActiveRequestsVideoForStandardSongs() {
-        assertTrue(
-            shouldRequestQueueVideo(
-                musicVideosEnabled = true,
-                autoPlayMusicVideos = false,
-                isVideoSong = false,
-                isVideoModeActive = true,
-            ),
-        )
-        assertTrue(
-            shouldRequestQueueVideo(
-                musicVideosEnabled = false,
-                autoPlayMusicVideos = false,
-                isVideoSong = false,
-                isVideoModeActive = true,
-            ),
-        )
-        assertFalse(
-            shouldRequestQueueVideo(
-                musicVideosEnabled = true,
-                autoPlayMusicVideos = false,
-                isVideoSong = false,
-                isVideoModeActive = true,
                 isLocal = true,
             ),
         )
         assertFalse(
             shouldRequestQueueVideo(
                 musicVideosEnabled = true,
-                autoPlayMusicVideos = false,
-                isVideoSong = false,
-                isVideoModeActive = true,
+                autoPlayMusicVideos = true,
+                isVideoSong = true,
                 isPodcast = true,
             ),
         )

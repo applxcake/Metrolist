@@ -293,17 +293,9 @@ internal fun shouldRequestQueueVideo(
     musicVideosEnabled: Boolean,
     autoPlayMusicVideos: Boolean,
     isVideoSong: Boolean,
-    isVideoModeActive: Boolean? = null,
     isLocal: Boolean = false,
     isPodcast: Boolean = false,
-): Boolean {
-    if (isLocal || isPodcast) return false
-    return when (isVideoModeActive) {
-        true -> true
-        false -> false
-        null -> musicVideosEnabled && autoPlayMusicVideos && isVideoSong
-    }
-}
+): Boolean = !isLocal && !isPodcast && musicVideosEnabled && autoPlayMusicVideos && isVideoSong
 
 internal fun manualVideoModeTarget(isVideoModeActive: Boolean): Boolean = !isVideoModeActive
 
@@ -1610,7 +1602,6 @@ class MusicService :
                 musicVideosEnabled = Settings.shared.enableMusicVideos,
                 autoPlayMusicVideos = Settings.shared.autoPlayMusicVideos,
                 isVideoSong = request.song.isVideoSong,
-                isVideoModeActive = Settings.shared.videoViewerVisible,
                 isLocal = request.song.isLocal || request.song.id.startsWith("local_"),
                 isPodcast = request.song.isPodcast,
             )
@@ -1730,12 +1721,8 @@ class MusicService :
         _isVideoModeActive.value = hasVideo
         syncTargetLoaded = true
         AndroidDeviceConnect.manager.playbackSync.localStateChanged(trackChanged = true)
-        if (hasVideo) {
-            videoModeSongId = request.song.id
-            setVideoViewerVisible(true)
-        } else {
-            videoModeSongId = null
-        }
+        videoModeSongId = request.song.id.takeIf { hasVideo }
+        setVideoViewerVisible(hasVideo)
         if ((!isFiniteQueue || Settings.shared.autoLoadMore) && recommendationBootstrapJob == null) {
             bootstrapRecommendations(recommendationSeedSongId ?: request.song.id)
         }
@@ -2055,10 +2042,6 @@ class MusicService :
         val adjustedStartIndex = startIndex.coerceIn(0, playableSongs.lastIndex.coerceAtLeast(0))
         val seed = playableSongs.getOrNull(adjustedStartIndex) ?: return
 
-        if (seed.isVideoSong) {
-            setVideoViewerVisible(true)
-        }
-
         Settings.shared.androidMiniPlayerVisible = true
         synchronized(queueSessionLock) {
             resetQueueSession(seed.id, queueTitle, finite ?: true)
@@ -2276,7 +2259,6 @@ class MusicService :
                 musicVideosEnabled = Settings.shared.enableMusicVideos,
                 autoPlayMusicVideos = Settings.shared.autoPlayMusicVideos,
                 isVideoSong = nextSong.isVideoSong,
-                isVideoModeActive = Settings.shared.videoViewerVisible,
                 isLocal = nextSong.isLocal || nextSong.id.startsWith("local_"),
                 isPodcast = nextSong.isPodcast,
             )
