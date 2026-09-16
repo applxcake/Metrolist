@@ -63,6 +63,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBars
@@ -1266,16 +1267,19 @@ fun PlayerScreen(
                                         Box(
                                             contentAlignment = Alignment.Center,
                                             modifier =
-                                                Modifier.artworkSwipe(
-                                                    enabled = artworkSwipeEnabled,
-                                                    sensitivity = Settings.shared.swipeSensitivity,
-                                                    onPrevious = viewModel::previous,
-                                                    onNext = viewModel::next,
-                                                ),
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .artworkSwipe(
+                                                        enabled = artworkSwipeEnabled,
+                                                        sensitivity = Settings.shared.swipeSensitivity,
+                                                        onPrevious = viewModel::previous,
+                                                        onNext = viewModel::next,
+                                                    ),
                                         ) {
                                             if (showVideoSurface) {
                                                 MusicVideoSurface(
                                                     player = videoPlayer,
+                                                    cornerRadius = 0.dp,
                                                     onFullscreenClick = viewModel::toggleFullscreen,
                                                     onPiPClick = {
                                                         if (activity != null) {
@@ -1288,8 +1292,7 @@ fun PlayerScreen(
                                                     },
                                                     modifier =
                                                         Modifier
-                                                            .fillMaxWidth()
-                                                            .widthIn(max = 364.dp)
+                                                            .requiredWidth(LocalConfiguration.current.screenWidthDp.dp)
                                                             .graphicsLayer {
                                                                 val scale = lerp(0.8f, 1f, bottomSheetState.progress)
                                                                 scaleX = scale
