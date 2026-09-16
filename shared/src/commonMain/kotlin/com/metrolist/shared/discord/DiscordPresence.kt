@@ -71,6 +71,13 @@ data class ActivityPayload(
 )
 
 object DiscordPresence {
+    private const val MAX_ACTIVITY_TEXT_CODE_UNITS = 128
+    private const val MAX_ACTIVITY_URL_CODE_UNITS = 512
+    private const val MAX_ASSET_IMAGE_CODE_UNITS = 313
+    private const val MAX_ASSET_URL_CODE_UNITS = 256
+    private const val MAX_BUTTON_LABEL_CODE_UNITS = 32
+    private const val MAX_ACTIVITY_BUTTONS = 2
+
     private val json = Json { ignoreUnknownKeys = true }
 
     fun buildActivity(
@@ -132,15 +139,30 @@ object DiscordPresence {
         }.toString()
     }
 
-    private fun activityToJson(activity: ActivityPayload): JsonObject =
-        buildJsonObject {
-            put("name", activity.name)
+    private fun activityToJson(activity: ActivityPayload): JsonObject {
+        val buttons =
+            activity.buttons
+                .take(MAX_ACTIVITY_BUTTONS)
+                .mapNotNull { (label, url) ->
+                    url.takeIfWithinDiscordFieldLimit(MAX_ACTIVITY_URL_CODE_UNITS)?.let {
+                        label.truncateDiscordField(MAX_BUTTON_LABEL_CODE_UNITS) to it
+                    }
+                }
+        val activityUrl = activity.url.takeIfWithinDiscordFieldLimit(MAX_ACTIVITY_URL_CODE_UNITS)
+        val largeImage = activity.largeImage.takeIfWithinDiscordFieldLimit(MAX_ASSET_IMAGE_CODE_UNITS)
+        val largeUrl = activity.largeUrl.takeIfWithinDiscordFieldLimit(MAX_ASSET_URL_CODE_UNITS)
+        val smallImage = activity.smallImage.takeIfWithinDiscordFieldLimit(MAX_ASSET_IMAGE_CODE_UNITS)
+        val smallUrl = activity.smallUrl.takeIfWithinDiscordFieldLimit(MAX_ASSET_URL_CODE_UNITS)
+        val inviteCoverImage = activity.inviteCoverImage.takeIfWithinDiscordFieldLimit(MAX_ASSET_IMAGE_CODE_UNITS)
+
+        return buildJsonObject {
+            put("name", activity.name.truncateDiscordField(MAX_ACTIVITY_TEXT_CODE_UNITS))
             put("type", activity.type)
             activity.applicationId?.let { put("application_id", it) }
             put("created_at", MetrolistClock.nowMs())
-            activity.details?.let { put("details", it) }
-            activity.state?.let { put("state", it) }
-            activity.url?.let { put("url", it) }
+            activity.details?.let { put("details", it.truncateDiscordField(MAX_ACTIVITY_TEXT_CODE_UNITS)) }
+            activity.state?.let { put("state", it.truncateDiscordField(MAX_ACTIVITY_TEXT_CODE_UNITS)) }
+            activityUrl?.let { put("url", it) }
 
             if (activity.startMs != null || activity.endMs != null) {
                 put(
@@ -152,33 +174,43 @@ object DiscordPresence {
                 )
             }
 
-            if (activity.largeImage != null || activity.smallImage != null) {
+            if (largeImage != null || smallImage != null) {
                 put(
                     "assets",
                     buildJsonObject {
-                        activity.largeImage?.let { put("large_image", it) }
-                        activity.largeText?.let { put("large_text", it) }
-                        activity.largeUrl?.let { put("large_url", it) }
-                        activity.smallImage?.let { put("small_image", it) }
-                        activity.smallText?.let { put("small_text", it) }
-                        activity.smallUrl?.let { put("small_url", it) }
-                        activity.inviteCoverImage?.let { put("invite_cover_image", it) }
+                        largeImage?.let { put("large_image", it) }
+                        activity.largeText?.let { put("large_text", it.truncateDiscordField(MAX_ACTIVITY_TEXT_CODE_UNITS)) }
+                        largeUrl?.let { put("large_url", it) }
+                        smallImage?.let { put("small_image", it) }
+                        activity.smallText?.let { put("small_text", it.truncateDiscordField(MAX_ACTIVITY_TEXT_CODE_UNITS)) }
+                        smallUrl?.let { put("small_url", it) }
+                        inviteCoverImage?.let { put("invite_cover_image", it) }
                     },
                 )
             }
 
-            if (activity.buttons.isNotEmpty()) {
+            if (buttons.isNotEmpty()) {
                 putJsonArray("buttons") {
-                    activity.buttons.forEach { add(it.first) }
+                    buttons.forEach { add(it.first) }
                 }
                 put(
                     "metadata",
                     buildJsonObject {
                         putJsonArray("button_urls") {
-                            activity.buttons.forEach { add(it.second) }
+                            buttons.forEach { add(it.second) }
                         }
                     },
                 )
             }
         }
+    }
+
+    private fun String?.takeIfWithinDiscordFieldLimit(maxCodeUnits: Int): String? = this?.takeIf { it.length <= maxCodeUnits }
+
+    private fun String.truncateDiscordField(maxCodeUnits: Int): String {
+        if (length <= maxCodeUnits) return this
+        // Discord applies its limits to UTF-16 code units; do not leave a lone surrogate.
+        val end = if (this[maxCodeUnits - 1] in '\uD800'..'\uDBFF') maxCodeUnits - 1 else maxCodeUnits
+        return substring(0, end)
+    }
 }
