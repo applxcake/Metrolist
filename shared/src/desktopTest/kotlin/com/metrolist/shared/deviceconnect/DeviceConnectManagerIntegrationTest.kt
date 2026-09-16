@@ -406,9 +406,15 @@ class DeviceConnectManagerIntegrationTest {
         }
 
     @Test
-    fun playbackIsGatedUntilPairingAndUsesBoundedEncryptedBatches() =
+    fun playbackIsGatedUntilPairingAndUsesBoundedEncryptedBatchesWithoutFrameLogs() =
         runBlocking {
-            val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)
+            var leftInfo = LEFT_INFO
+            val left =
+                DeviceConnectManager(
+                    settings = Settings(MapSettings()),
+                    identityProvider = ::anonymousIdentity,
+                    localInfoProvider = { leftInfo },
+                )
             val right = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO)
             val link = MemoryLink()
             try {
@@ -432,8 +438,18 @@ class DeviceConnectManagerIntegrationTest {
                 val secondSend = async { left.sendPlayback(RIGHT_ID, largeMessage) }
                 assertTrue(firstSend.await())
                 assertTrue(secondSend.await())
+                // Device info follows the batches on the same ordered transport.
+                leftInfo = LEFT_INFO.copy(deviceName = "After playback batches")
+                left.updateDeviceName(leftInfo.deviceName)
                 right.awaitState { state ->
-                    state.log.count { it.message.contains("← playback (enc") } >= 11
+                    state.peers.any { it.id == LEFT_ID && it.name == leftInfo.deviceName }
+                }
+                assertTrue(link.sentFrames.count { it.type == DcMessageTypes.PLAYBACK } >= 11)
+                for (manager in listOf(left, right)) {
+                    assertFalse(
+                        manager.state.value.log
+                            .any { it.message.contains("playback (enc") },
+                    )
                 }
                 assertTrue(right.isConnectedTo(LEFT_ID))
                 assertTrue(link.sentFrames.filter { it.type == DcMessageTypes.PLAYBACK }.all { it.encrypted && it.seq > 0L })
@@ -743,12 +759,13 @@ class DeviceConnectManagerIntegrationTest {
                 right.approvePairing(right.awaitPairingRequest(LEFT_ID, requiresApproval = true).requestId)
                 left.awaitConnectedAndPaired(RIGHT_ID)
                 right.awaitConnectedAndPaired(LEFT_ID)
-                val links = listOf(
-                    original,
-                    connect(right, left, expectedPeerId = LEFT_ID),
-                    connect(left, right),
-                    connect(right, left, expectedPeerId = LEFT_ID),
-                )
+                val links =
+                    listOf(
+                        original,
+                        connect(right, left, expectedPeerId = LEFT_ID),
+                        connect(left, right),
+                        connect(right, left, expectedPeerId = LEFT_ID),
+                    )
                 withTimeout(TEST_TIMEOUT_MS) {
                     while (links.count { !it.isClosed } != 1) delay(10)
                 }

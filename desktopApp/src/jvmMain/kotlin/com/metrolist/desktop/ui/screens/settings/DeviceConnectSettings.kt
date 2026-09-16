@@ -15,7 +15,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
@@ -49,14 +49,12 @@ import com.metrolist.shared.deviceconnect.DeviceConnectDeviceTypeIcon
 import com.metrolist.shared.deviceconnect.DeviceConnectManager
 import com.metrolist.shared.deviceconnect.DeviceConnectPairingDialog
 import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackStatus
-import com.metrolist.shared.deviceconnect.LogLevel
 import com.metrolist.shared.deviceconnect.deviceConnectDeviceMetadata
 import com.metrolist.shared.deviceconnect.deviceConnectPeerStatus
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.connect
-import com.metrolist.shared.generated.resources.copy_logs
 import com.metrolist.shared.generated.resources.device_connect_beta
 import com.metrolist.shared.generated.resources.device_connect_devices
 import com.metrolist.shared.generated.resources.device_connect_disconnect
@@ -64,45 +62,31 @@ import com.metrolist.shared.generated.resources.device_connect_enable
 import com.metrolist.shared.generated.resources.device_connect_forget
 import com.metrolist.shared.generated.resources.device_connect_forget_message
 import com.metrolist.shared.generated.resources.device_connect_forget_title
-import com.metrolist.shared.generated.resources.device_connect_log
-import com.metrolist.shared.generated.resources.device_connect_log_all
-import com.metrolist.shared.generated.resources.device_connect_log_events
-import com.metrolist.shared.generated.resources.device_connect_log_frames
 import com.metrolist.shared.generated.resources.device_connect_name_hint
 import com.metrolist.shared.generated.resources.device_connect_name_label
 import com.metrolist.shared.generated.resources.device_connect_name_placeholder
 import com.metrolist.shared.generated.resources.device_connect_no_devices
+import com.metrolist.shared.generated.resources.device_connect_offline
 import com.metrolist.shared.generated.resources.device_connect_pair
 import com.metrolist.shared.generated.resources.device_connect_rescan
-import com.metrolist.shared.generated.resources.device_connect_running
 import com.metrolist.shared.generated.resources.device_connect_signed_out_pairing
 import com.metrolist.shared.generated.resources.device_connect_summary
 import com.metrolist.shared.generated.resources.device_connect_this_device_label
 import com.metrolist.shared.generated.resources.device_connect_title
-import com.metrolist.shared.generated.resources.disable
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-private enum class DeviceConnectLogFilter {
-    EVENTS,
-    FRAMES,
-    ALL,
-}
-
 @Composable
-internal fun DeviceConnectSettingsScreen(
-    onNavigateBack: () -> Unit,
-    onCopyLogs: (String) -> Unit,
-) {
+internal fun DeviceConnectSettingsScreen(onNavigateBack: () -> Unit) {
     val manager = DesktopDeviceConnect.manager
     val state by manager.state.collectAsState()
     val playbackState by manager.playbackSync.state.collectAsState()
     val scope = rememberCoroutineScope()
+    val enableToggleDescription = stringResource(Res.string.device_connect_enable)
     val focusManager = LocalFocusManager.current
     var deviceName by remember { mutableStateOf(Settings.shared.deviceConnectDeviceName) }
-    var logFilter by remember { mutableStateOf(DeviceConnectLogFilter.ALL) }
     var forgetTarget by remember { mutableStateOf<DeviceConnectManager.PairedDevice?>(null) }
     val approvalRequest = state.pairingRequests.firstOrNull { it.requiresApproval }
     val pairedIds = state.pairedDevices.mapTo(mutableSetOf()) { it.deviceId }
@@ -118,12 +102,6 @@ internal fun DeviceConnectSettingsScreen(
         val trimmed = deviceName.trim()
         if (trimmed != Settings.shared.deviceConnectDeviceName) manager.updateDeviceName(trimmed)
     }
-    val visibleLog =
-        when (logFilter) {
-            DeviceConnectLogFilter.EVENTS -> state.log.filter { it.level != LogLevel.DEBUG }
-            DeviceConnectLogFilter.FRAMES -> state.log.filter { it.level == LogLevel.DEBUG }
-            DeviceConnectLogFilter.ALL -> state.log
-        }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         TopAppBar(
@@ -150,27 +128,45 @@ internal fun DeviceConnectSettingsScreen(
                     .padding(horizontal = 24.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(Res.string.device_connect_beta), style = MaterialTheme.typography.labelMedium)
-            DeviceConnectPlaybackStatus(playbackState)
-            DeviceConnectAudioOutputs(playbackState, state, manager.playbackSync::setAudioOutput, manager::disconnect)
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Text(
+                    stringResource(Res.string.device_connect_beta),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+            }
             Text(
                 stringResource(Res.string.device_connect_summary),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(if (state.serverRunning) Res.string.disable else Res.string.device_connect_enable),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Spacer(Modifier.weight(1f))
-                Switch(
-                    checked = Settings.shared.deviceConnectEnabled,
-                    onCheckedChange = { enabled ->
-                        if (enabled) scope.launch { manager.enable(Unit) } else manager.disable()
-                    },
-                )
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Text(
+                        enableToggleDescription,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = Settings.shared.deviceConnectEnabled,
+                        onCheckedChange = { enabled ->
+                            if (enabled) scope.launch { manager.enable(Unit) } else manager.disable()
+                        },
+                        modifier = Modifier.semantics { contentDescription = enableToggleDescription },
+                    )
+                }
             }
 
             OutlinedTextField(
@@ -189,11 +185,6 @@ internal fun DeviceConnectSettingsScreen(
             )
 
             if (state.serverRunning) {
-                Text(
-                    stringResource(Res.string.device_connect_running, state.serverPort, state.localAddress),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -226,13 +217,35 @@ internal fun DeviceConnectSettingsScreen(
             }
 
             HorizontalDivider()
-            Text(stringResource(Res.string.device_connect_devices), style = MaterialTheme.typography.titleMedium)
-            if (state.peers.isEmpty() && offlinePairedDevices.isEmpty()) {
+            DeviceConnectPlaybackStatus(playbackState)
+            DeviceConnectAudioOutputs(playbackState, state, manager.playbackSync::setAudioOutput, manager::disconnect)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Text(
-                    stringResource(Res.string.device_connect_no_devices),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    stringResource(Res.string.device_connect_devices),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
                 )
+                TextButton(onClick = manager::rescan, enabled = state.serverRunning) {
+                    Text(stringResource(Res.string.device_connect_rescan))
+                }
+            }
+            if (state.peers.isEmpty() && offlinePairedDevices.isEmpty()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Text(
+                        stringResource(Res.string.device_connect_no_devices),
+                        modifier = Modifier.padding(24.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             } else {
                 state.peers.forEach { peer ->
                     val pairingRequest = state.pairingRequests.firstOrNull { it.deviceId == peer.id }
@@ -256,49 +269,6 @@ internal fun DeviceConnectSettingsScreen(
                 }
             }
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedButton(onClick = manager::rescan, enabled = state.serverRunning) {
-                    Text(stringResource(Res.string.device_connect_rescan))
-                }
-                OutlinedButton(
-                    onClick = { onCopyLogs(visibleLog.joinToString("\n") { it.formatted }) },
-                    enabled = visibleLog.isNotEmpty(),
-                ) {
-                    Text(stringResource(Res.string.copy_logs))
-                }
-            }
-
-            HorizontalDivider()
-            Text(
-                stringResource(Res.string.device_connect_log),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterChip(
-                    selected = logFilter == DeviceConnectLogFilter.EVENTS,
-                    onClick = { logFilter = DeviceConnectLogFilter.EVENTS },
-                    label = { Text(stringResource(Res.string.device_connect_log_events)) },
-                )
-                FilterChip(
-                    selected = logFilter == DeviceConnectLogFilter.FRAMES,
-                    onClick = { logFilter = DeviceConnectLogFilter.FRAMES },
-                    label = { Text(stringResource(Res.string.device_connect_log_frames)) },
-                )
-                FilterChip(
-                    selected = logFilter == DeviceConnectLogFilter.ALL,
-                    onClick = { logFilter = DeviceConnectLogFilter.ALL },
-                    label = { Text(stringResource(Res.string.device_connect_log_all)) },
-                )
-            }
-            visibleLog.forEach { entry ->
-                Text(entry.formatted, style = MaterialTheme.typography.bodySmall)
-            }
             Spacer(Modifier.height(4.dp))
         }
     }
@@ -380,14 +350,13 @@ private fun DeviceConnectPeerRow(
         when {
             connected -> MaterialTheme.colorScheme.onPrimaryContainer
             error -> MaterialTheme.colorScheme.onErrorContainer
-            transient || offline -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+            transient || offline -> MaterialTheme.colorScheme.onSurfaceVariant
             else -> MaterialTheme.colorScheme.onSurface
         }
     val supportingColor =
         when {
             connected -> MaterialTheme.colorScheme.onPrimaryContainer
             error -> MaterialTheme.colorScheme.onErrorContainer
-            transient || offline -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         }
     val iconContainerColor =
@@ -401,7 +370,6 @@ private fun DeviceConnectPeerRow(
         when {
             connected -> MaterialTheme.colorScheme.onPrimary
             error -> MaterialTheme.colorScheme.onError
-            transient || offline -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         }
     Column(
@@ -440,6 +408,9 @@ private fun DeviceConnectPeerRow(
                         style = MaterialTheme.typography.labelSmall,
                         color = supportingColor,
                     )
+                    if (stateText.isNotBlank()) {
+                        Text(stateText, style = MaterialTheme.typography.bodySmall, color = supportingColor)
+                    }
                 }
                 when {
                     error -> Icon(MetrolistIcons.Filled.Warning, contentDescription = null, tint = supportingColor)
@@ -491,7 +462,7 @@ private fun DeviceConnectOfflinePairedRow(
     pairedDevice: DeviceConnectManager.PairedDevice,
     onForget: () -> Unit,
 ) {
-    val offlineColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+    val offlineColor = MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         modifier =
             Modifier
@@ -517,6 +488,11 @@ private fun DeviceConnectOfflinePairedRow(
                 Text(
                     deviceConnectDeviceMetadata(pairedDevice.deviceType, pairedDevice.model),
                     style = MaterialTheme.typography.labelSmall,
+                    color = offlineColor,
+                )
+                Text(
+                    stringResource(Res.string.device_connect_offline),
+                    style = MaterialTheme.typography.bodySmall,
                     color = offlineColor,
                 )
             }

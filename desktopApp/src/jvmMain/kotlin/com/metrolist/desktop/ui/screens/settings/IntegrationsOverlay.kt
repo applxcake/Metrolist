@@ -63,7 +63,6 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
             if (showDeviceConnect) {
                 DeviceConnectSettingsScreen(
                     onNavigateBack = { showDeviceConnect = false },
-                    onCopyLogs = AppState::copyToClipboard,
                 )
             } else {
                 SharedIntegrationsScreen(

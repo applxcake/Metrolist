@@ -1049,7 +1049,9 @@ class DeviceConnectManager
                     }
                 lastInSeq = wire.seq
                 lastReceivedAt = nowMs()
-                logDebug("$logTag ← $safeType (enc, seq=${wire.seq})")
+                if (wire.type != DcMessageTypes.PLAYBACK && wire.type != DcMessageTypes.PING && wire.type != DcMessageTypes.PONG) {
+                    logDebug("$logTag ← $safeType (enc, seq=${wire.seq})")
+                }
                 val payload =
                     try {
                         decodePayload(wire.type, payloadJson)
@@ -1120,7 +1122,7 @@ class DeviceConnectManager
                     }
 
                     is PongPayload -> {
-                        logDebug("$logTag heartbeat acknowledged (${(nowMs() - payload.t).coerceAtLeast(0)}ms).")
+                        Unit
                     }
 
                     is ByePayload -> {
@@ -1265,9 +1267,10 @@ class DeviceConnectManager
                 val losers =
                     stateMutex.withLock {
                         if (closing) return false
-                        val candidates = connections.values.filter {
-                            it.device.id == peerId && it.transcriptHash != null && !it.closing
-                        }
+                        val candidates =
+                            connections.values.filter {
+                                it.device.id == peerId && it.transcriptHash != null && !it.closing
+                            }
                         if (candidates.size < 2) {
                             emptyList()
                         } else {
@@ -1965,7 +1968,9 @@ class DeviceConnectManager
                 val text = DcJson.encodeToString(wire)
                 check(text.encodeToByteArray().size <= DEVICE_CONNECT_MAX_FRAME_BYTES) { "oversized outbound frame" }
                 channel.send(text)
-                logDebug("$logTag → $type (enc, seq=$sentSeq)")
+                if (type != DcMessageTypes.PLAYBACK && type != DcMessageTypes.PING && type != DcMessageTypes.PONG) {
+                    logDebug("$logTag → $type (enc, seq=$sentSeq)")
+                }
             }
 
             private fun protocolViolation(reason: String) {
@@ -2267,12 +2272,7 @@ class DeviceConnectManager
             throwable: Throwable? = null,
         ) = log(LogLevel.ERROR, msg, throwable)
 
-        /**
-         * Writes every level to the in-app connection log (debug sheet) and the platform
-         * logger (Timber/logcat on Android, stdout on desktop), so the sheet is a complete
-         * debugging view on its own. Entries are timestamped; DEBUG (frame/ping traces) is
-         * included too.
-         */
+        /** Retains bounded connection diagnostics; routine playback and heartbeat frames are not logged. */
         private fun log(
             level: LogLevel,
             msg: String,
