@@ -188,12 +188,7 @@ fun DeviceConnectPicker(
                 val animatedHasRemoteMembers =
                     animatedSyncState.members.any { it != animatedState.localDeviceId }
                 val pairedIds = animatedState.pairedDevices.mapTo(mutableSetOf()) { it.deviceId }
-                val visiblePeerIds = animatedState.peers.mapTo(mutableSetOf()) { it.id }
-                val peers = animatedState.peers.filterNot { it.id in animatedSyncState.members }
-                val offlinePeers =
-                    animatedState.pairedDevices.filterNot {
-                        it.deviceId in visiblePeerIds || it.deviceId in animatedSyncState.members
-                    }
+                val (peers, offlinePeers) = animatedState.availableDevices(animatedSyncState.members)
 
                 Column(
                     modifier =

@@ -123,6 +123,7 @@ private data class StoredDevicePair(
     val anonymous: Boolean,
     val secret: String,
     val peerDeviceType: String = DeviceConnectDeviceType.UNKNOWN.wireName,
+    val usageCount: Long = 0,
 )
 
 /** Local, account-scoped grants. The backing setting is routed to secure storage by platforms. */
@@ -168,6 +169,7 @@ internal class DevicePairStore(
                 accountFingerprint = identity.fingerprint,
                 anonymous = identity.anonymous,
                 secret = secret.toBase64(),
+                usageCount = existing?.usageCount ?: 0,
                 peerDeviceType =
                     if (peerDeviceType == DeviceConnectDeviceType.UNKNOWN) {
                         existing?.peerDeviceType ?: DeviceConnectDeviceType.UNKNOWN.wireName
@@ -257,11 +259,33 @@ internal class DevicePairStore(
         return changed
     }
 
+    fun recordUsage(
+        peerDeviceIds: Set<String>,
+        identity: AccountIdentitySnapshot,
+    ) {
+        if (!identity.resolved || peerDeviceIds.isEmpty()) return
+        var changed = false
+        val pairs =
+            readForWrite().map { stored ->
+                if (stored.peerDeviceId in peerDeviceIds &&
+                    stored.accountFingerprint == identity.fingerprint &&
+                    stored.anonymous == identity.anonymous && stored.usageCount < Long.MAX_VALUE
+                ) {
+                    changed = true
+                    stored.copy(usageCount = stored.usageCount + 1)
+                } else {
+                    stored
+                }
+            }
+        if (changed) write(pairs)
+    }
+
     fun pairsFor(identity: AccountIdentitySnapshot): List<DevicePair> {
         if (!identity.resolved) return emptyList()
         return readForAuthorization()
             .asSequence()
             .filter { it.accountFingerprint == identity.fingerprint && it.anonymous == identity.anonymous }
+            .sortedByDescending { it.usageCount }
             .mapNotNull { it.toDevicePair() }
             .toList()
     }

@@ -20,6 +20,7 @@ import io.ktor.client.request.url
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -136,7 +137,26 @@ class DeviceConnectManager
             val pairingRequests: List<PairingRequest> = emptyList(),
             val pairedDevices: List<PairedDevice> = emptyList(),
             val log: List<LogEntry> = emptyList(),
-        )
+        ) {
+            fun availableDevices(members: Set<String>): Pair<List<PeerDevice>, List<PairedDevice>> {
+                val usageOrder = pairedDevices.mapIndexed { index, device -> device.deviceId to index }.toMap()
+                val online =
+                    peers
+                        .filter { it.state != PeerState.DISCONNECTED && it.id !in members }
+                        .sortedBy { usageOrder[it.id] ?: Int.MAX_VALUE }
+                val onlineIds = online.mapTo(mutableSetOf()) { it.id }
+                val offline =
+                    (
+                        pairedDevices +
+                            peers.filter { it.state == PeerState.DISCONNECTED }.map {
+                                PairedDevice(it.id, it.name, it.model, it.deviceType)
+                            }
+                    ).distinctBy { it.deviceId }
+                        .filterNot { it.deviceId in onlineIds || it.deviceId in members }
+                        .sortedBy { usageOrder[it.deviceId] ?: Int.MAX_VALUE }
+                return online to offline
+            }
+        }
 
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         private val _state = MutableStateFlow(State())
@@ -191,6 +211,27 @@ class DeviceConnectManager
                 connect = ::reconnectPlaybackPeer,
                 disconnect = ::closePlaybackPeer,
             )
+
+        init {
+            scope.launch {
+                var previousMembers = emptySet<String>()
+                playbackSync.state.collect { playback ->
+                    val members = playback.members.filterTo(mutableSetOf()) { it != _state.value.localDeviceId }
+                    val added = members - previousMembers
+                    previousMembers = members
+                    if (added.isNotEmpty()) {
+                        try {
+                            val identity = accountIdentity ?: identityProvider()
+                            pairStoreMutex.withLock { pairStore.recordUsage(added, identity) }
+                            refreshPairedDevices()
+                        } catch (error: Exception) {
+                            if (error is CancellationException) throw error
+                            logError("Could not save device usage: ${error.message}", error)
+                        }
+                    }
+                }
+            }
+        }
 
         // Guarded by stateMutex; duplicate sockets represent one playback participant.
         private val playbackPeers = mutableSetOf<String>()
