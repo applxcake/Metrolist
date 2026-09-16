@@ -498,10 +498,25 @@ internal object YouTubeItemParser {
             ?.jsonObject
             ?.get("thumbnails")
             ?.jsonArray
-            ?.lastOrNull()
-            ?.jsonObject
-            ?.string("url")
+            .largestThumbnailUrl()
             ?.replace(Regex("=w\\d+-h\\d+.*$"), "=s0")
+    }
+
+    private fun JsonArray?.largestThumbnailUrl(): String? {
+        var largestUrl: String? = null
+        var largestSize = -1L
+        this?.forEach { thumbnail ->
+            val value = thumbnail.jsonObject
+            val url = value.string("url") ?: return@forEach
+            val width = value.string("width")?.toLongOrNull() ?: 0L
+            val height = value.string("height")?.toLongOrNull() ?: 0L
+            val size = if (width > 0L && height > 0L) width * height else maxOf(width, height)
+            if (size >= largestSize) {
+                largestUrl = url
+                largestSize = size
+            }
+        }
+        return largestUrl
     }
 
     private fun JsonObject?.watchEndpoint(): JsonObject? {

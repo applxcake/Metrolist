@@ -105,6 +105,18 @@ class BlockedContentTest {
     }
 
     @Test
+    fun nameOnlyArtistsAreBlockedWithoutHidingKnownDifferentArtists() {
+        BlockedContent.blockArtist("blocked-artist", "Blocked artist")
+        val topResultAlbum = AlbumItem("album", "Blocked release", null, listOf(ArtistTiny(null, "BLOCKED ARTIST")))
+        val sameNameKnownArtist = AlbumItem("other-album", "Another release", null, listOf(ArtistTiny("other-artist", "Blocked artist")))
+        val topResultSong = song("song", artistId = null, artistName = "blocked artist")
+        val knownArtistSong = song("other-song", artistId = "other-artist", artistName = "Blocked artist")
+
+        assertEquals(listOf(sameNameKnownArtist), BlockedContent.filterItems(listOf(topResultAlbum, sameNameKnownArtist)))
+        assertEquals(listOf(knownArtistSong), BlockedContent.filterSongs(listOf(topResultSong, knownArtistSong)))
+    }
+
+    @Test
     fun blockedArtistPageKeepsHeaderForUnblockAction() {
         val header = ArtistItem("artist", "Artist", null)
         val sections = mapOf("header" to listOf(header), "tracks" to listOf(song("song")))

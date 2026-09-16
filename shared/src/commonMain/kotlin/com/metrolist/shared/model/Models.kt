@@ -75,6 +75,8 @@ data class ArtistItem(
     val isBlocked: Boolean = false,
 ) : YTItem()
 
+fun ArtistItem.forArtistScreenMenu(): ArtistItem = copy(thumbnail = banner ?: thumbnail)
+
 @Serializable
 data class PlaylistItem(
     override val id: String,

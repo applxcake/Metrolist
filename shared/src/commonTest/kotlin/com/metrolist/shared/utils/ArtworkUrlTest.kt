@@ -55,6 +55,7 @@ class ArtworkUrlTest {
     @Test
     fun canonicalArtworkUsesAtLeastTheStandardResolution() {
         val expected = "https://yt3.googleusercontent.com/image=s1200-l90-rj"
+        assertEquals(expected, canonicalArtworkUrl("https://yt3.googleusercontent.com/image=s0-l90-rj"))
         assertEquals(expected, canonicalArtworkUrl("https://yt3.googleusercontent.com/image=s100-l90-rj"))
         assertEquals(expected, canonicalArtworkUrl("https://yt3.googleusercontent.com/image=s544-l90-rj"))
         assertEquals(expected, canonicalArtworkUrl("https://yt3.googleusercontent.com/image=w1200-h1200-l90-rj"))

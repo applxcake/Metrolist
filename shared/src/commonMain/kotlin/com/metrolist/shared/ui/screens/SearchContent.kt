@@ -1258,8 +1258,9 @@ private fun TopResultCard(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
+                                        .padding(horizontal = 8.dp)
                                         .clickable { onItemClick(mainItem) }
-                                        .padding(horizontal = 16.dp),
+                                        .padding(horizontal = 8.dp),
                             ) {
                                 Box(
                                     modifier =
@@ -1336,8 +1337,9 @@ private fun TopResultCard(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
+                                        .padding(horizontal = 8.dp)
                                         .clickable { onItemClick(mainItem) }
-                                        .padding(16.dp),
+                                        .padding(horizontal = 8.dp, vertical = 16.dp),
                             ) {
                                 Box(
                                     modifier =

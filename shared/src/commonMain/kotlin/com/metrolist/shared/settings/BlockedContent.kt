@@ -73,9 +73,18 @@ object BlockedContent {
 
     fun artistIds(): Set<String> = csvSet(Settings.shared.blockedArtistIds) + storedArtists().map { it.id }
 
+    private fun artistNames(): Set<String> =
+        artists()
+            .map(BlockedArtist::name)
+            .map(String::normalizedArtistName)
+            .filter(String::isNotBlank)
+            .toSet()
+
     fun isSongBlocked(songId: String?): Boolean = !songId.isNullOrBlank() && songId in songIds()
 
     fun isArtistBlocked(artistId: String?): Boolean = !artistId.isNullOrBlank() && artistId in artistIds()
+
+    private fun isArtistBlocked(artist: ArtistTiny): Boolean = artist.isBlockedBy(artistIds(), artistNames())
 
     fun isBlocked(song: SongItem): Boolean = snapshot().isBlocked(song)
 
@@ -86,11 +95,11 @@ object BlockedContent {
             }
 
             is ArtistItem -> {
-                isArtistBlocked(item.id) || AiSlopBlocklist.matches(item)
+                ArtistTiny(item.id, item.title).isBlockedBy(artistIds(), artistNames()) || AiSlopBlocklist.matches(item)
             }
 
             is AlbumItem -> {
-                item.artists.any { artist -> isArtistBlocked(artist.id) } ||
+                item.artists.any(::isArtistBlocked) ||
                     (!Settings.shared.explicitOnly && Settings.shared.hideExplicit && item.isExplicit) ||
                     (Settings.shared.explicitOnly && !item.isExplicit) ||
                     AiSlopBlocklist.matches(item)
@@ -205,6 +214,7 @@ object BlockedContent {
         SongBlockSnapshot(
             songIds = songIds(),
             artistIds = artistIds(),
+            artistNames = artistNames(),
             explicitOnly = Settings.shared.explicitOnly,
             hideExplicit = Settings.shared.hideExplicit,
             hideVideoSongs = Settings.shared.hideVideoSongs,
@@ -219,6 +229,7 @@ object BlockedContent {
 class SongBlockSnapshot internal constructor(
     private val songIds: Set<String>,
     private val artistIds: Set<String>,
+    private val artistNames: Set<String>,
     private val explicitOnly: Boolean,
     private val hideExplicit: Boolean,
     private val hideVideoSongs: Boolean,
@@ -230,7 +241,7 @@ class SongBlockSnapshot internal constructor(
 ) {
     fun isBlocked(song: SongItem): Boolean =
         song.id in songIds ||
-            song.artists.any { artist -> artist.id?.let(artistIds::contains) == true } ||
+            song.artists.any { it.isBlockedBy(artistIds, artistNames) } ||
             (!explicitOnly && hideExplicit && song.isExplicit) ||
             (explicitOnly && !song.isExplicit) ||
             (hideVideoSongs && song.isVideoSong) ||
@@ -258,3 +269,13 @@ data class BlockedArtist(
     val name: String,
     val thumbnail: String? = null,
 )
+
+private fun ArtistTiny.isBlockedBy(
+    artistIds: Set<String>,
+    artistNames: Set<String>,
+): Boolean {
+    val id = id?.takeIf(String::isNotBlank)
+    return if (id != null) id in artistIds else name.normalizedArtistName() in artistNames
+}
+
+private fun String.normalizedArtistName(): String = trim().lowercase()

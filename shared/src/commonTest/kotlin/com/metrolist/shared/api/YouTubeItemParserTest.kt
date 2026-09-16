@@ -144,6 +144,30 @@ class YouTubeItemParserTest {
     }
 
     @Test
+    fun selectsTheLargestArtworkWhenSearchThumbnailsAreOutOfOrder() {
+        val renderer =
+            renderer(
+                """
+                {
+                  "thumbnail": {"musicThumbnailRenderer": {"thumbnail": {"thumbnails": [
+                    {"url": "https://yt3.googleusercontent.com/small=w544-h544-l90-rj", "width": 544, "height": 544},
+                    {"url": "https://yt3.googleusercontent.com/large=w1200-h1200-l90-rj", "width": 1200, "height": 1200},
+                    {"url": "https://yt3.googleusercontent.com/medium=w720-h720-l90-rj", "width": 720, "height": 720}
+                  ]}}},
+                  "flexColumns": [{"musicResponsiveListItemFlexColumnRenderer": {
+                    "text": {"runs": [{"text": "Track"}]}
+                  }}],
+                  "playlistItemData": {"videoId": "video"}
+                }
+                """,
+            )
+
+        val song = assertIs<SongItem>(YouTubeItemParser.parseItem(renderer))
+
+        assertEquals("https://yt3.googleusercontent.com/large=s0", song.thumbnail)
+    }
+
+    @Test
     fun infersOfficialVideoTypeFromTitleWhenEndpointOmitsIt() {
         val renderer =
             renderer(

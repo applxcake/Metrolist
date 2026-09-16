@@ -31,6 +31,7 @@ import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.ArtistViewModel
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.forArtistScreenMenu
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -65,7 +66,7 @@ fun ArtistScreenHost(
     val sectionBrowseIds = uiState.sectionBrowseIds
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
     var selectedMenuAlbum by remember { mutableStateOf<AlbumItem?>(null) }
-    var showArtistMenu by remember { mutableStateOf(false) }
+    var showArtistMenu by remember(artistId) { mutableStateOf(false) }
     var isSubscribed by remember(info) { mutableStateOf(info?.isSubscribed == true) }
     val artistSongs =
         remember(sections) {
@@ -187,7 +188,7 @@ fun ArtistScreenHost(
         overlay = {
             if (showArtistMenu && displayArtist != null) {
                 ArtistMenu(
-                    artist = displayArtist,
+                    artist = displayArtist.forArtistScreenMenu(),
                     onDismiss = { showArtistMenu = false },
                     onShuffle = {
                         if (artistSongs.isNotEmpty()) {

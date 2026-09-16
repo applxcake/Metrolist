@@ -25,6 +25,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.forArtistScreenMenu
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -85,6 +86,9 @@ fun ArtistScreenHost() {
             monthlyListeners = artist.monthlyListeners?.takeIf(String::isNotBlank) ?: ArtistState.artistLastFmListeners,
         )
     val listState = artist?.let { HomeState.rememberListState("artist_${it.id}") }
+    LaunchedEffect(artist?.id) {
+        artistMenu.dismiss()
+    }
     LaunchedEffect(
         artist?.title,
         Settings.shared.enableAppleMusicArtistImages,
@@ -146,9 +150,9 @@ fun ArtistScreenHost() {
                 { modifier -> ArtistHeaderAnimatedVideo(url, modifier) }
             },
         overlay = {
-            if (artist != null) {
+            if (displayArtist != null) {
                 ArtistContextMenu(
-                    artist = artist,
+                    artist = displayArtist.forArtistScreenMenu(),
                     expanded = artistMenu.expanded,
                     offset = artistMenu.offset,
                     isSubscribed = ArtistState.artistIsSubscribed,
