@@ -446,7 +446,7 @@
     <string name="lyrics_settings_title">Текст песни</string>
     <string name="lyrics_upstream_providers">Источники текста песни</string>
     <string name="sources">Источники</string>
-    <string name="lyrics_upstream_providers_desc">Поставьте приоритет источника при помощи стрелок. Включайте или выключайте каждый источник. Приложение использует включенные источники в подобном порядке.</string>
+    <string name="lyrics_upstream_providers_desc">Установите приоритет источника при помощи стрелок. Включайте или выключайте каждый источник. Приложение пытается использовать включенные источники в этом порядке.</string>
     <string name="lyrics_provider_better_lyrics_description">TTML с синхронизацией по словам, ролями певцов, фоновым вокалом и транслитерацией при наличии.</string>
     <string name="lyrics_provider_unison_description">Краудсорсинговое сопоставление источников по ID YouTube или метаданным, позволяющее получить синхронизированные по словам, по строкам или обычные тексты песни.</string>
     <string name="lyrics_provider_lrclib_description">База данных сообщества с синхронизированными по строкам или обычными текстами песен.</string>
