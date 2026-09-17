@@ -509,7 +509,7 @@
         <item quantity="one">%1$d Playlist ausgewählt</item>
         <item quantity="other">%1$d Playlists ausgewählt</item>
     </plurals>
-    <string name="spotify_preview_summary">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="one">%1$d Playlist</item>
         <item quantity="other">%1$d Playlists</item>
@@ -657,7 +657,7 @@
     <string name="playback_speed">Wiedergabegeschwindigkeit</string>
     <string name="playback_speed_action">Tempo &amp; Tonhöhe</string>
     <string name="playback_speed_description">Tempo und Tonhöhe des Songs anpassen</string>
-    <string name="playback_speed_value">%1$s×</string>
+    <string name="playback_speed_value" translatable="false">%1$s×</string>
     <string name="share_lyrics">Lyrics teilen</string>
     <string name="equalizer">Equalizer</string>
     <string name="adjust_audio_equalizer">Audio-Equalizer anpassen</string>
