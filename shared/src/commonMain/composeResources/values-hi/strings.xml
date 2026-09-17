@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">मुख्य</string>
     <string name="offline_mode">ऑफलाइन मोड</string>
     <string name="songs">गाने</string>
@@ -185,7 +182,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">म्यूजिक वीडियो के लिए प्रयुक्त डिफ़ॉल्ट रिज़ॉल्यूशन</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">स्मार्ट</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">ऑटो (अनुशंसित)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">वीडियो रिज़ॉल्यूशन</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">इस म्यूजिक वीडियो के लिए रिज़ॉल्यूशन बदलें</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">वर्तमान में चल रहा है</string>
@@ -349,9 +346,9 @@
     <string name="appearance_theme">थीम</string>
     <string name="appearance_style">स्टाइल</string>
     <string name="appearance_app_icon">ऐप आइकन</string>
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Kayé द्वारा वैकल्पिक आइकन (@thy_k on Discord)</string>
-    <string name="material_you">Material You</string>
+    <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">एक जनरेटेड मटीरियल कलर स्कीम का उपयोग करें</string>
     <string name="song_artwork_colors">गाने की कलाकृति से रंग</string>
     <string name="song_artwork_colors_description">जब उपलब्ध हो, तो वर्तमान गाने की कलाकृति के रंग ऐप के रंगों को प्रतिस्थापित करें</string>
@@ -656,7 +653,7 @@
     <string name="playback_speed">प्लेबैक गति</string>
     <string name="playback_speed_action">टेम्पो और पिच</string>
     <string name="playback_speed_description">गाने का टेम्पो और पिच बदलें</string>
-    <string name="playback_speed_value">%1$s×</string>
+    <string name="playback_speed_value" translatable="false">%1$s×</string>
     <string name="share_lyrics">गाने के बोल साझा करें</string>
     <string name="equalizer">इक्वलाइज़र</string>
     <string name="adjust_audio_equalizer">ऑडियो इक्वलाइजर समायोजित करें</string>
@@ -1028,7 +1025,7 @@
     <string name="change_playlist_name">प्लेलिस्ट का नाम बदलें</string>
     <string name="sign_in_before_spotify_import">Spotify प्लेलिस्ट इमपोर्ट करने से पहले YouTube Music में साइन इन करें।</string>
     <string name="unknown_error">अनजान</string>
-    <string name="backup_filename">metrolist-backup</string>
+    <string name="backup_filename" translatable="false">metrolist-backup</string>
     <string name="listen_together_how_it_works_body">Listen Together से आप दोस्तों के साथ संगीत तालमेल में सुन सकते हैं। मेजबान प्लेबैक को होस्ट करता है और मेहमान अपने आप साथ चलते हैं।</string>
     <string name="listen_together_how_it_works_bullets">• होस्ट बनने के लिए रूम बनाएँ\n• अपना रूम कोड दोस्तों के साथ साझा करें\n• मेहमान रूम कोड का उपयोग करके जुड़ सकते हैं\n• केवल होस्ट ही प्लेबैक कंट्रोल कर सकता है</string>
     <string name="selected">चयनित</string>
@@ -1076,10 +1073,10 @@
     <string name="import_provider_file_desc">प्लेलिस्ट फाइलें आयात करें (CSV, TSV, M3U, M3U8, JSON)</string>
     <string name="import_spotify_account_playlists">Spotify लाइब्रेरी से चुनें</string>
     <string name="import_paste_spotify_link">Spotify प्लेलिस्ट लिंक पेस्ट करें</string>
-    <string name="import_paste_spotify_hint">https://open.spotify.com/playlist/..।</string>
+    <string name="import_paste_spotify_hint" translatable="false">https://open.spotify.com/playlist/..।</string>
     <string name="import_apple_music_account_playlists">Apple Music लाइब्रेरी से चुनें</string>
-    <string name="import_paste_apple_music_hint">https://music.apple.com/.../playlist/..।</string>
-    <string name="import_paste_youtube_hint">https://music.youtube.com/playlist?list=..।</string>
+    <string name="import_paste_apple_music_hint" translatable="false">https://music.apple.com/.../playlist/..।</string>
+    <string name="import_paste_youtube_hint" translatable="false">https://music.youtube.com/playlist?list=..।</string>
     <string name="import_deezer_account_playlists">Deezer लाइब्रेरी से चुनें</string>
     <string name="import_deezer_picker_description">वे प्लेलिस्ट चुनें जिन्हें आप इम्पॉर्ट करना चाहते हैं</string>
     <string name="import_tidal_account_playlists">Tidal लाइब्रेरी से चुनें</string>
@@ -1093,7 +1090,7 @@
     <string name="import_error_empty_playlist">प्लेलिस्ट में कोई आयात योग्य गाने नहीं हैं।</string>
     <string name="import_error_load_failed">प्लेलिस्ट लोड करने में विफलता: %1$s</string>
     <string name="import_duplicate_playlist_title">प्लेलिस्ट पहले से मौजूद है</string>
-    <string name="import_duplicate_playlist_message">एक प्लेलिस्ट जिसका नाम \u0022%1$s\u0022 पहले से मौजूद है और इसमें %2$d गाने हैं। फिर भी आयात करें?</string>
+    <string name="import_duplicate_playlist_message">एक प्लेलिस्ट जिसका नाम \"%1$s\" पहले से मौजूद है और इसमें %2$d गाने हैं। फिर भी आयात करें?</string>
     <string name="import_duplicate_playlist_import_anyway">फिर भी आयात करें</string>
     <string name="import_duplicate_playlist_skip">अगला</string>
     <string name="import_large_playlist_notice">बड़ी प्लेलिस्ट पहचान ली गई (%1$d गाने हैं) आयात प्रक्रिया असिंक्रोनस चल रही है और समाप्त होने पर आपको सूचित करेगा।</string>
@@ -1111,4 +1108,9 @@
     <string name="import_error_unsupported_playlist_entries">इस प्लेलिस्ट में स्थानीय फ़ाइलें या सीधे लिंक हैं जिन्हें Android खोल नहीं सकता। YouTube लिंक वाली प्लेलिस्ट आयात करें या डेस्कटॉप पर स्थानीय फ़ाइलें चुनें।</string>
     <string name="import_error_local_files_require_local_playlist">स्थानीय ऑडियो फ़ाइलें केवल स्थानीय प्लेलिस्ट में आयात की जा सकती हैं।</string>
     <string name="import_error_file_read_failed">प्लेलिस्ट फ़ाइल पढ़ी नहीं जा सकी। इसे फिर से चुनें और फ़ाइल की अनुमति दें।</string>
+    <string name="lyrics_source_preference">लिरिक्स स्रोत प्राथमिकता</string>
+    <string name="device_connect_summary">अपने नेटवर्क पर उपकरणों को कनेक्ट करें जो एक ही खाते में लॉग इन हैं। एन्क्रिप्टेड (ECDH + AES-GCM)।</string>
+    <string name="updates_download_progress">अपडेट डाउनलोड हो रहा है: %1$d%%</string>
+    <string name="device_connect_permission_needed">LAN खोज के लिए आसपास के उपकरणों की अनुमति आवश्यक है।</string>
+    <string name="lastfm_scrobble_percentage">प्रतिशत: %1$d%%</string>
 </resources>
