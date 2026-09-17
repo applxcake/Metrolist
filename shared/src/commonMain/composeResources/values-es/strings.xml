@@ -190,7 +190,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolución predeterminada para los videos musicales</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Inteligente</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automático(Recomendado)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolución del video</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Cambia la resolución para este video musical</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Resolución actual</string>
@@ -355,9 +355,9 @@
     <string name="appearance_theme">Tema</string>
     <string name="appearance_style">Estilo</string>
     <string name="appearance_app_icon">Icono de la aplicación</string>
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Iconos alternativos por Kayé (@thy_k on Discord)</string>
-    <string name="material_you">Material You</string>
+    <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Usar una paleta de colores generada con Material You</string>
     <string name="song_artwork_colors">Colores de las portadas de las canciones</string>
     <string name="song_artwork_colors_description">Usar los colores de la portada de la canción actual si están disponibles</string>
@@ -500,7 +500,7 @@
     <string name="prompt_continue_playback">Preguntar antes de reanudar</string>
     <string name="prompt_continue_playback_desc">Restablece la cola anterior pausada y pregunta antes de continuar la reproducción al abrir la aplicación.</string>
     <string name="continue_playback_title">¿Continuar reproducción?</string>
-    <string name="continue_playback_message">¿Continuar la reproducción de \u0022 %1$s\u0022?</string>
+    <string name="continue_playback_message">¿Continuar la reproducción de \" %1$s\"?</string>
     <string name="yes">Sí</string>
     <string name="no">No</string>
     <string name="voice_search">Búsqueda por voz</string>
@@ -521,7 +521,7 @@
         <item quantity="many">%1$d listas seleccionadas</item>
         <item quantity="other">%1$d listas seleccionadas</item>
     </plurals>
-    <string name="spotify_preview_summary">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="one">%1$d lista de reproducción</item>
         <item quantity="many">%1$d listas de reproducción</item>
@@ -673,7 +673,7 @@
     <string name="playback_speed">Velocidad de reproducción</string>
     <string name="playback_speed_action">Tempo y tono</string>
     <string name="playback_speed_description">Cambia la velocidad y el tono de la canción</string>
-    <string name="playback_speed_value">%1$s×</string>
+    <string name="playback_speed_value" translatable="false">%1$s×</string>
     <string name="share_lyrics">Compartir letras</string>
     <string name="equalizer">Ecualizador</string>
     <string name="adjust_audio_equalizer">Ajustar el ecualizador de audio</string>
@@ -699,7 +699,7 @@
     <string name="updates_changelogs">Registros de cambios</string>
     <string name="updates_last_check">Última comprobación de actualizaciones</string>
     <string name="updates_pending_title">Actualización pendiente</string>
-    <string name="updates_download_progress">Descargando la actualización: %1$d%2$s</string>
+    <string name="updates_download_progress">Descargando la actualización: %1$d%%</string>
     <string name="updates_version">Versión de Metrolist</string>
     <string name="updates_size">Tamaño de la actualización</string>
     <string name="updates_date">Fecha</string>
@@ -849,7 +849,7 @@
     <string name="device_connect_discovered">Descubierto</string>
     <string name="device_connect_handshaking">Apretón de manos…</string>
     <string name="device_connect_logs_clip_label">Registros de conexión de dispositivos</string>
-    <string name="device_connect_peer_status">%1$s:%2$d · %3$s</string>
+    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d · %3$s</string>
     <string name="device_has_no_microphone">Este dispositivo no tiene micrófono.</string>
     <string name="discord_unknown_album">Álbum desconocido</string>
     <string name="disliked_song">Canción que no me gusta</string>
@@ -872,16 +872,16 @@
     <string name="explicit">Explícito</string>
     <string name="export_album">Exportar álbum</string>
     <string name="export_collection">Exportar %1$s</string>
-    <string name="export_format_csv">CSV</string>
+    <string name="export_format_csv" translatable="false">CSV</string>
     <string name="export_format_csv_description">Lista de canciones para hojas de cálculo</string>
-    <string name="export_format_m3u">M3U</string>
+    <string name="export_format_m3u" translatable="false">M3U</string>
     <string name="export_format_m3u_description">Archivo de lista de reproducción con enlaces de YouTube Music</string>
     <string name="export_saved">Exportación guardada</string>
     <string name="full_screen">Pantalla completa</string>
     <string name="enter_pip" tools:ignore="MissingTranslation">Entrar en Picture-in-Picture</string>
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Entrar en pantalla completa</string>
     <string name="genre">Género</string>
-    <string name="hidden_item_fallback">%1$s - %2$s</string>
+    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
     <string name="hidden_item_type_auto">Lista de reproducción automática</string>
     <string name="hidden_item_type_other">Otro</string>
     <string name="history_also_delete_from_youtube">Eliminar también de YouTube</string>
@@ -902,7 +902,7 @@
     <string name="home_load_item_failed">No se pudo cargar %1$s</string>
     <string name="home_similar_to_artist">Similar a %1$s</string>
     <string name="home_trending_title">Tendencias ahora</string>
-    <string name="hours_and_minutes">%1$s %2$s</string>
+    <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="increase">Aumentar</string>
     <string name="itag">Itag</string>
     <string name="keep_microphone_close">Mantenga el micrófono cerca de la música.</string>
@@ -977,9 +977,9 @@
     <string name="lock_queue">Cola de bloqueo</string>
     <string name="login_failed_with_error">Error al iniciar sesión: %1$s</string>
     <string name="lyrics_offset_short">Compensar</string>
-    <string name="lyrics_preview_line_one">-_-</string>
-    <string name="lyrics_preview_line_two">No voy a traducir un rickroll</string>
-    <string name="lyrics_preview_line_three">En serio?</string>
+    <string name="lyrics_preview_line_one" translatable="false">-_-</string>
+    <string name="lyrics_preview_line_two" translatable="false">No voy a traducir un rickroll</string>
+    <string name="lyrics_preview_line_three" translatable="false">En serio?</string>
     <string name="lyrics_romanization_as_main_description">Muestra la línea original debajo. El resaltado palabra por palabra se mantiene solo en el texto original.</string>
     <string name="lyrics_romanization_as_main_short_description">Muestra la línea original debajo.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Detectar cirílico por línea</string>
@@ -1529,7 +1529,7 @@
     <string name="onboarding_begin_setup">Comenzar la configuración</string>
     <string name="onboarding_migrate_library">Migrar mi biblioteca</string>
     <string name="onboarding_finish_setup">Finalizar la configuración</string>
-    <string name="onboarding_notification_denied">No se concedió el permiso de notificaciones. Elija \u0027Sí\u0027 para reintentar o \u0027No\u0027 para finalizar sin notificaciones.</string>
+    <string name="onboarding_notification_denied">No se concedió el permiso de notificaciones. Elija \'Sí\' para reintentar o \'No\' para finalizar sin notificaciones.</string>
     <string name="onboarding_sentry_opt_in">El informe de Sentry es opcional y solo se activa cuando elija Sí.</string>
     <string name="onboarding_sentry_diagnostics">Los informes nos ayudan a diagnosticar fallas, errores de aplicaciones y fallas de reproducción.</string>
     <string name="onboarding_sentry_private">Las credenciales, los tokens, las cookies y las URL firmadas se excluyen de los informes.</string>
@@ -1885,7 +1885,7 @@
     <string name="action_cannot_undone">Esta acción no se puede deshacer.</string>
     <string name="also_delete_from_youtube">Eliminar también de YouTube</string>
     <string name="delete_history_item_confirm">¿Eliminar elemento del historial?</string>
-    <string name="remove_from_history_confirm">Elimina \\\u0022%1$s\\\u0022 de tu historial de escucha.</string>
+    <string name="remove_from_history_confirm">Elimina \\\"%1$s\\\" de tu historial de escucha.</string>
     <string name="remote_deletion_unavailable">La eliminación remota no estára disponible hasta que este elemento se haya sincronizado con YouTube mientras estas logeado.</string>
     <string name="hidden_items_count">Elementos ocultos (%1$d)</string>
     <string name="hidden_library_items">Elementos ocultos de la biblioteca</string>
@@ -1961,7 +1961,7 @@
     <string name="keyboard_shortcuts">Atajos de teclado</string>
     <string name="press_x_or_esc_to_dismiss">Presione %1$s ` o Esc para descartar</string>
     <string name="search_shortcuts">Buscar atajos…</string>
-    <string name="no_shortcuts_matching">No hay atajos que coincidan con \\\u0022%1$s\\\u0022</string>
+    <string name="no_shortcuts_matching">No hay atajos que coincidan con \\\"%1$s\\\"</string>
     <string name="or">o</string>
     <string name="no_lyrics_for_this_track">No hay letra para esta canción</string>
     <string name="shortcuts_playback">Reproducción</string>
@@ -1970,12 +1970,12 @@
     <string name="shortcuts_navigation_interface">Navegación e interfaz</string>
     <string name="shortcut_play_pause">Reproducir/Pausar</string>
     <string name="shortcut_seek_backward_forward">Buscar 5s hacia atrás/adelante</string>
-    <string name="shortcut_jump_percent" formatted="false">Saltar al 0\u0025 – 90\u0025</string>
+    <string name="shortcut_jump_percent" formatted="false">Saltar al 0% – 90%</string>
     <string name="shortcut_next_track">Siguiente canción</string>
     <string name="shortcut_previous_track">Canción anterior</string>
     <string name="shortcut_toggle_shuffle">Alternar reproducción aleatoria</string>
     <string name="shortcut_cycle_repeat">Cambiar modo de repetición</string>
-    <string name="shortcut_volume_up_down">Subir/bajar volumen 10\u0025</string>
+    <string name="shortcut_volume_up_down">Subir/bajar volumen 10%</string>
     <string name="shortcut_volume_step">Subir/bajar volumen</string>
     <string name="shortcut_mute_unmute">Silenciar/Activar silencio</string>
     <string name="shortcut_toggle_video">Alternar modo de vídeo/visor</string>
@@ -2343,7 +2343,7 @@
     <string name="import_error_details_title">Detalles y errores de importación</string>
     <string name="import_error_details_summary">%1$d canciones no se pudieron cargar o emparejar:</string>
     <string name="import_duplicate_playlist_title">La lista ya existe</string>
-    <string name="import_duplicate_playlist_message">Una lista de reproducción llamada \u0022%1$s\u0022 ya existe con %2$d canciones. ¿Importar de todos modos?</string>
+    <string name="import_duplicate_playlist_message">Una lista de reproducción llamada \"%1$s\" ya existe con %2$d canciones. ¿Importar de todos modos?</string>
     <string name="import_duplicate_playlist_import_anyway">Importar de todos modos</string>
     <string name="import_duplicate_playlist_skip">Saltar</string>
     <string name="import_large_playlist_notice">Se ha detectado una lista de reproducción grande (%1$d canciones). La importación se está realizando de forma asíncrona y se le notificará cuando finalice.</string>
@@ -2557,4 +2557,7 @@
     <string name="discord_available_variables_body" translatable="false"></string>
     <string name="import_provider_spotify" translatable="false"></string>
     <string name="import_paste_apple_music_hint" translatable="false"></string>
+    <string name="romanizer_downloading">Descargando (%1$d%%)…</string>
+    <string name="lyrics_offset">Offset de letras</string>
+    <string name="downloading_percent">Descargando… %1$d%%</string>
 </resources>
