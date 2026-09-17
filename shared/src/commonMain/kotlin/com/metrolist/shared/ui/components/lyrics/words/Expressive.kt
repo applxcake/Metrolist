@@ -851,14 +851,15 @@ internal fun ExpressiveWordAnimation(
                         }
                     }.graphicsLayer {
                         clip = false
-                        compositingStrategy = if (isActiveLine) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                        compositingStrategy =
+                            if (isActiveLine && anyGlowPossible) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                     },
         ) {
             val litAlpha = 1f
             val litColor = expressiveAccent.copy(alpha = litAlpha)
             val unlitColor = expressiveAccent.copy(alpha = focusedAlpha)
             val pastColor = if (curColorState <= 0f) litColor else lerp(litColor, unlitColor, curColorState)
-            val clearShadow = Shadow(color = Color.Transparent, offset = Offset.Zero, blurRadius = 0f)
+            val inactiveBrush = if (!isActiveLine) SolidColor(lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))) else null
 
             val n = clusters.size
             var anyGlow = false
@@ -1067,40 +1068,8 @@ internal fun ExpressiveWordAnimation(
                 val lw = lineWidths[vc.lineIdx]
                 val topLeft = Offset(cdDrawX + extraPaddingPx, cdDrawY + extraPaddingPx)
 
-                fun DrawScope.drawClusterContent(targetTopLeft: Offset = Offset.Zero) {
-                    if (!isActiveLine) {
-                        val c = lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))
-                        drawText(textLayoutResult = vc.subLayout, topLeft = targetTopLeft, brush = SolidColor(c), shadow = clearShadow)
-                    } else {
-                        drawWipeText(
-                            vc = vc,
-                            topLeft = targetTopLeft,
-                            cdDrawX = cdDrawX,
-                            isRtlLine = isRtlLine,
-                            lineLeft = ll,
-                            lineRight = lr,
-                            lineStart = lgs,
-                            lineWidth = lw,
-                            activeSylIdx = activeSylIdx,
-                            activeLineIdx = activeLineIdx,
-                            curGX = curGX,
-                            charXMap = charXMap,
-                            isActiveSylLastOfLine = isActiveSylLastOfLine,
-                            activeSylProgress = activeSylProgress,
-                            gradientWidth = gradientWidth,
-                            pastBrush = pastBrush,
-                            unlitBrush = unlitBrush,
-                            litColor = litColor,
-                            unlitColor = unlitColor,
-                            shadow = clearShadow,
-                            gapShift = clusterGapShifts[idx],
-                        )
-                    }
-                }
-
                 val isScaling = cdScaleX != 1.0f || cdScaleY != 1.0f
-                val isTranslating = cdDrawX != vc.x || cdDrawY != (vc.y + vc.lineIdx * lineExtraHeight)
-                val isAnimating = isActiveLine && (isScaling || isTranslating)
+                val isAnimating = isActiveLine && isScaling
                 if (!isLyricsBitmapRenderingRequired || !isAnimating || scratchCanvas == null || scratchBmp == null) {
                     if (isScaling) {
                         withTransform({
@@ -1116,10 +1085,72 @@ internal fun ExpressiveWordAnimation(
                                     ),
                             )
                         }) {
-                            drawClusterContent(Offset.Zero)
+                            if (!isActiveLine) {
+                                drawText(
+                                    textLayoutResult = vc.subLayout,
+                                    topLeft = Offset.Zero,
+                                    brush = inactiveBrush!!,
+                                    shadow = LyricsClearShadow,
+                                )
+                            } else {
+                                drawWipeText(
+                                    vc = vc,
+                                    topLeft = Offset.Zero,
+                                    cdDrawX = cdDrawX,
+                                    isRtlLine = isRtlLine,
+                                    lineLeft = ll,
+                                    lineRight = lr,
+                                    lineStart = lgs,
+                                    lineWidth = lw,
+                                    activeSylIdx = activeSylIdx,
+                                    activeLineIdx = activeLineIdx,
+                                    curGX = curGX,
+                                    charXMap = charXMap,
+                                    isActiveSylLastOfLine = isActiveSylLastOfLine,
+                                    activeSylProgress = activeSylProgress,
+                                    gradientWidth = gradientWidth,
+                                    pastBrush = pastBrush,
+                                    unlitBrush = unlitBrush,
+                                    litColor = litColor,
+                                    unlitColor = unlitColor,
+                                    shadow = LyricsClearShadow,
+                                    gapShift = clusterGapShifts[idx],
+                                )
+                            }
                         }
                     } else {
-                        drawClusterContent(topLeft)
+                        if (!isActiveLine) {
+                            drawText(
+                                textLayoutResult = vc.subLayout,
+                                topLeft = topLeft,
+                                brush = inactiveBrush!!,
+                                shadow = LyricsClearShadow,
+                            )
+                        } else {
+                            drawWipeText(
+                                vc = vc,
+                                topLeft = topLeft,
+                                cdDrawX = cdDrawX,
+                                isRtlLine = isRtlLine,
+                                lineLeft = ll,
+                                lineRight = lr,
+                                lineStart = lgs,
+                                lineWidth = lw,
+                                activeSylIdx = activeSylIdx,
+                                activeLineIdx = activeLineIdx,
+                                curGX = curGX,
+                                charXMap = charXMap,
+                                isActiveSylLastOfLine = isActiveSylLastOfLine,
+                                activeSylProgress = activeSylProgress,
+                                gradientWidth = gradientWidth,
+                                pastBrush = pastBrush,
+                                unlitBrush = unlitBrush,
+                                litColor = litColor,
+                                unlitColor = unlitColor,
+                                shadow = LyricsClearShadow,
+                                gapShift = clusterGapShifts[idx],
+                            )
+                        }
                     }
                 } else {
                     val w = minOf(scratchBmp.width, maxOf(1, vc.subLayout.size.width))
@@ -1131,7 +1162,38 @@ internal fun ExpressiveWordAnimation(
                         size = Size(w.toFloat(), h.toFloat()),
                     ) {
                         drawRect(Color.Transparent, blendMode = BlendMode.Clear)
-                        drawClusterContent(Offset.Zero)
+                        if (!isActiveLine) {
+                            drawText(
+                                textLayoutResult = vc.subLayout,
+                                topLeft = Offset.Zero,
+                                brush = inactiveBrush!!,
+                                shadow = LyricsClearShadow,
+                            )
+                        } else {
+                            drawWipeText(
+                                vc = vc,
+                                topLeft = Offset.Zero,
+                                cdDrawX = cdDrawX,
+                                isRtlLine = isRtlLine,
+                                lineLeft = ll,
+                                lineRight = lr,
+                                lineStart = lgs,
+                                lineWidth = lw,
+                                activeSylIdx = activeSylIdx,
+                                activeLineIdx = activeLineIdx,
+                                curGX = curGX,
+                                charXMap = charXMap,
+                                isActiveSylLastOfLine = isActiveSylLastOfLine,
+                                activeSylProgress = activeSylProgress,
+                                gradientWidth = gradientWidth,
+                                pastBrush = pastBrush,
+                                unlitBrush = unlitBrush,
+                                litColor = litColor,
+                                unlitColor = unlitColor,
+                                shadow = LyricsClearShadow,
+                                gapShift = clusterGapShifts[idx],
+                            )
+                        }
                     }
                     withTransform({
                         translate(topLeft.x, topLeft.y)

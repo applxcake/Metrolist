@@ -781,6 +781,8 @@ internal fun AppleWordAnimation(
         val clusterDrawX = remember(clusters) { FloatArray(clusters.size) }
         val clusterDrawY = remember(clusters) { FloatArray(clusters.size) }
         val clusterGapShifts = remember(clusters) { FloatArray(clusters.size) }
+        val clusterLastDrawY = remember(clusters) { FloatArray(clusters.size) { Float.NaN } }
+        val clusterIsYMoving = remember(clusters) { BooleanArray(clusters.size) }
         var anyGlowPossible by remember(clusters) { mutableStateOf(true) }
         val isArabicOrRtl = remember(mainText) { isRtlText(mainText) || containsJoiningScript(mainText) }
 
@@ -839,14 +841,15 @@ internal fun AppleWordAnimation(
                         }
                     }.graphicsLayer {
                         clip = false
-                        compositingStrategy = if (isActiveLine) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                        compositingStrategy =
+                            if (isActiveLine && anyGlowPossible) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                     },
         ) {
             val litAlpha = 1f
             val litColor = expressiveAccent.copy(alpha = litAlpha)
             val unlitColor = expressiveAccent.copy(alpha = focusedAlpha)
             val pastColor = if (curColorState <= 0f) litColor else lerp(litColor, unlitColor, curColorState)
-            val clearShadow = Shadow(color = Color.Transparent, offset = Offset.Zero, blurRadius = 0f)
+            val inactiveBrush = if (!isActiveLine) SolidColor(lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))) else null
 
             val n = clusters.size
             var anyGlow = false
@@ -910,6 +913,10 @@ internal fun AppleWordAnimation(
                 clusterDrawX[idx] = drawX
                 clusterDrawY[idx] = drawY
                 clusterGapShifts[idx] = gapShift + shift
+                val lastY = clusterLastDrawY[idx]
+                val isYMoving = (!lastY.isNaN() && kotlin.math.abs(drawY - lastY) > 0.001f) || clusterElevAnims[idx].isRunning
+                clusterIsYMoving[idx] = isYMoving
+                clusterLastDrawY[idx] = drawY
                 if (isGlowing) anyGlow = true
             }
             anyGlowPossible = anyGlow
@@ -967,40 +974,9 @@ internal fun AppleWordAnimation(
                 val lw = lineWidths[vc.lineIdx]
                 val topLeft = Offset(cdDrawX + extraPaddingPx, cdDrawY + extraPaddingPx)
 
-                fun DrawScope.drawClusterContent(targetTopLeft: Offset = Offset.Zero) {
-                    if (!isActiveLine) {
-                        val c = lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))
-                        drawText(textLayoutResult = vc.subLayout, topLeft = targetTopLeft, brush = SolidColor(c), shadow = clearShadow)
-                    } else {
-                        drawWipeText(
-                            vc = vc,
-                            topLeft = targetTopLeft,
-                            cdDrawX = cdDrawX,
-                            isRtlLine = isRtlLine,
-                            lineLeft = ll,
-                            lineRight = lr,
-                            lineStart = lgs,
-                            lineWidth = lw,
-                            activeSylIdx = activeSylIdx,
-                            activeLineIdx = activeLineIdx,
-                            curGX = curGX,
-                            charXMap = charXMap,
-                            isActiveSylLastOfLine = isActiveSylLastOfLine,
-                            activeSylProgress = activeSylProgress,
-                            gradientWidth = gradientWidth,
-                            pastBrush = pastBrush,
-                            unlitBrush = unlitBrush,
-                            litColor = litColor,
-                            unlitColor = unlitColor,
-                            shadow = clearShadow,
-                            gapShift = clusterGapShifts[idx],
-                        )
-                    }
-                }
-
                 val isScaling = cdScale != 1.0f
-                val isTranslating = cdDrawX != vc.x || cdDrawY != (vc.y + vc.lineIdx * lineExtraHeight)
-                val isAnimating = isActiveLine && (isScaling || isTranslating)
+                val isElevating = clusterIsYMoving[idx]
+                val isAnimating = isActiveLine && (isScaling || isElevating)
                 if (!isLyricsBitmapRenderingRequired || !isAnimating || scratchCanvas == null || scratchBmp == null) {
                     if (isScaling) {
                         withTransform({
@@ -1011,10 +987,72 @@ internal fun AppleWordAnimation(
                                 pivot = Offset(vc.width / 2f, 0f),
                             )
                         }) {
-                            drawClusterContent(Offset.Zero)
+                            if (!isActiveLine) {
+                                drawText(
+                                    textLayoutResult = vc.subLayout,
+                                    topLeft = Offset.Zero,
+                                    brush = inactiveBrush!!,
+                                    shadow = LyricsClearShadow,
+                                )
+                            } else {
+                                drawWipeText(
+                                    vc = vc,
+                                    topLeft = Offset.Zero,
+                                    cdDrawX = cdDrawX,
+                                    isRtlLine = isRtlLine,
+                                    lineLeft = ll,
+                                    lineRight = lr,
+                                    lineStart = lgs,
+                                    lineWidth = lw,
+                                    activeSylIdx = activeSylIdx,
+                                    activeLineIdx = activeLineIdx,
+                                    curGX = curGX,
+                                    charXMap = charXMap,
+                                    isActiveSylLastOfLine = isActiveSylLastOfLine,
+                                    activeSylProgress = activeSylProgress,
+                                    gradientWidth = gradientWidth,
+                                    pastBrush = pastBrush,
+                                    unlitBrush = unlitBrush,
+                                    litColor = litColor,
+                                    unlitColor = unlitColor,
+                                    shadow = LyricsClearShadow,
+                                    gapShift = clusterGapShifts[idx],
+                                )
+                            }
                         }
                     } else {
-                        drawClusterContent(topLeft)
+                        if (!isActiveLine) {
+                            drawText(
+                                textLayoutResult = vc.subLayout,
+                                topLeft = topLeft,
+                                brush = inactiveBrush!!,
+                                shadow = LyricsClearShadow,
+                            )
+                        } else {
+                            drawWipeText(
+                                vc = vc,
+                                topLeft = topLeft,
+                                cdDrawX = cdDrawX,
+                                isRtlLine = isRtlLine,
+                                lineLeft = ll,
+                                lineRight = lr,
+                                lineStart = lgs,
+                                lineWidth = lw,
+                                activeSylIdx = activeSylIdx,
+                                activeLineIdx = activeLineIdx,
+                                curGX = curGX,
+                                charXMap = charXMap,
+                                isActiveSylLastOfLine = isActiveSylLastOfLine,
+                                activeSylProgress = activeSylProgress,
+                                gradientWidth = gradientWidth,
+                                pastBrush = pastBrush,
+                                unlitBrush = unlitBrush,
+                                litColor = litColor,
+                                unlitColor = unlitColor,
+                                shadow = LyricsClearShadow,
+                                gapShift = clusterGapShifts[idx],
+                            )
+                        }
                     }
                 } else {
                     val w = minOf(scratchBmp.width, maxOf(1, vc.subLayout.size.width))
@@ -1026,7 +1064,38 @@ internal fun AppleWordAnimation(
                         size = Size(w.toFloat(), h.toFloat()),
                     ) {
                         drawRect(Color.Transparent, blendMode = BlendMode.Clear)
-                        drawClusterContent(Offset.Zero)
+                        if (!isActiveLine) {
+                            drawText(
+                                textLayoutResult = vc.subLayout,
+                                topLeft = Offset.Zero,
+                                brush = inactiveBrush!!,
+                                shadow = LyricsClearShadow,
+                            )
+                        } else {
+                            drawWipeText(
+                                vc = vc,
+                                topLeft = Offset.Zero,
+                                cdDrawX = cdDrawX,
+                                isRtlLine = isRtlLine,
+                                lineLeft = ll,
+                                lineRight = lr,
+                                lineStart = lgs,
+                                lineWidth = lw,
+                                activeSylIdx = activeSylIdx,
+                                activeLineIdx = activeLineIdx,
+                                curGX = curGX,
+                                charXMap = charXMap,
+                                isActiveSylLastOfLine = isActiveSylLastOfLine,
+                                activeSylProgress = activeSylProgress,
+                                gradientWidth = gradientWidth,
+                                pastBrush = pastBrush,
+                                unlitBrush = unlitBrush,
+                                litColor = litColor,
+                                unlitColor = unlitColor,
+                                shadow = LyricsClearShadow,
+                                gapShift = clusterGapShifts[idx],
+                            )
+                        }
                     }
                     withTransform({
                         translate(topLeft.x, topLeft.y)

@@ -798,6 +798,8 @@ internal object FixedMotionDurationScale : MotionDurationScale {
     override val scaleFactor: Float get() = 1f
 }
 
+internal val LyricsClearShadow = Shadow(color = Color.Transparent, offset = Offset.Zero, blurRadius = 0f)
+
 internal fun DrawScope.drawWipeText(
     vc: VisualCluster,
     topLeft: Offset,
@@ -818,7 +820,7 @@ internal fun DrawScope.drawWipeText(
     unlitBrush: Brush,
     litColor: Color,
     unlitColor: Color,
-    shadow: Shadow = Shadow(color = Color.Transparent, offset = Offset.Zero, blurRadius = 0f),
+    shadow: Shadow = LyricsClearShadow,
     gapShift: Float = 0f,
 ) {
     val halfGradientWidth = gradientWidth / 2f

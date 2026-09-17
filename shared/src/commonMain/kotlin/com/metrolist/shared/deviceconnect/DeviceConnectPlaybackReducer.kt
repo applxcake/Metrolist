@@ -128,8 +128,7 @@ internal fun reduceDcPlayback(
 
         DcPlaybackAction.REPLACE_CURRENT -> {
             val replacement = command.songs.singleOrNull() ?: return null
-            if (!validDcSong(replacement) || command.positionMs < 0 || queue.currentItem() == null
-            ) {
+            if (!validDcSong(replacement) || command.positionMs < 0 || queue.currentItem() == null) {
                 return null
             }
             queue.replaceCurrent(replacement)
