@@ -350,9 +350,9 @@
     <string name="appearance_theme">Temă</string>
     <string name="appearance_style">Stil</string>
     <string name="appearance_app_icon">Pictograma aplicației</string>
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Pictograme alternative de Kayé (@thy_k pe Discord)</string>
-    <string name="material_you">Material You</string>
+    <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Folosește o schemă de culori generată Material</string>
     <string name="song_artwork_colors">Culori din coperta de album a melodiei</string>
     <string name="song_artwork_colors_description">Înlocuiește culorile aplicației cu cele din coperta de album atunci când sunt disponibile</string>
@@ -516,7 +516,7 @@
         <item quantity="few">%1$d playlisturi selectate</item>
         <item quantity="other">%1$d de playlisturi selectate</item>
     </plurals>
-    <string name="spotify_preview_summary">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="one">Un playlist</item>
         <item quantity="few">%1$d playlisturi</item>
@@ -668,7 +668,7 @@
     <string name="playback_speed">Viteza de redare</string>
     <string name="playback_speed_action">Ritm și tonalitate</string>
     <string name="playback_speed_description">Schimbă ritmul și tonalitatea melodiei</string>
-    <string name="playback_speed_value">%1$s×</string>
+    <string name="playback_speed_value" translatable="false">%1$s×</string>
     <string name="share_lyrics">Partajează versurile</string>
     <string name="equalizer">Egalizator</string>
     <string name="adjust_audio_equalizer">Ajustează egalizatorul audio</string>
@@ -694,7 +694,7 @@
     <string name="updates_changelogs">Jurnal de modificări</string>
     <string name="updates_last_check">Ultima verificare pentru actualizări reușită</string>
     <string name="updates_pending_title">Actualizare în așteptare</string>
-    <string name="updates_download_progress">Se descarcă actualizarea: %1$d%2$s</string>
+    <string name="updates_download_progress">Se descarcă actualizarea: %1$d%%</string>
     <string name="updates_version">Versiune Metrolist</string>
     <string name="updates_size">Dimensiunea actualizării</string>
     <string name="updates_date">Data</string>
@@ -1225,14 +1225,14 @@
         <item quantity="other">De %1$s de ori</item>
     </plurals>
     <plurals name="listen_together_add_tracks_to_queue">
-        <item quantity="one">Adaugă %1$d melodie în coada camerei sau înlocuiește coada curentă.</item>
-        <item quantity="few">Adaugă %1$d melodii în coada camerei sau înlocuiește coada curentă.</item>
-        <item quantity="other">Adaugă %1$d de melodii în coada camerei sau înlocuiește coada curentă.</item>
+        <item quantity="one">Adaugă o piesă în coada camerei sau înlocuiește coada curentă.</item>
+        <item quantity="few">Adaugă %1$d piese în coada camerei sau înlocuiește coada curentă.</item>
+        <item quantity="other">Adaugă %1$d de piese în coada camerei sau înlocuiește coada curentă.</item>
     </plurals>
     <plurals name="listen_together_suggest_tracks_to_host">
-        <item quantity="one">Sugerează %1$d melodie gazdei. Doar gazda poate înlocui coada camerei.</item>
-        <item quantity="few">Sugerează %1$d melodii gazdei. Doar gazda poate înlocui coada camerei.</item>
-        <item quantity="other">Sugerează %1$d de melodii gazdei. Doar gazda poate înlocui coada camerei.</item>
+        <item quantity="one">Sugerează o piesă gazdei. Doar gazda poate înlocui coada camerei.</item>
+        <item quantity="few">Sugerează %1$d piese gazdei. Doar gazda poate înlocui coada camerei.</item>
+        <item quantity="other">Sugerează %1$d de piese gazdei. Doar gazda poate înlocui coada camerei.</item>
     </plurals>
     <plurals name="minutes">
         <item quantity="one">Un minut</item>
@@ -1572,7 +1572,7 @@
     <string name="filter_episodes">Episoade</string>
     <string name="filter_channels">Canale</string>
     <string name="settings_content_artist_display">Afișare pagină artist</string>
-    <string name="settings_content_show_subscriber_count_description">Afișează numărul de abonați împreună cu textul \u0022abonați\u0022 pe paginile artiștilor</string>
+    <string name="settings_content_show_subscriber_count_description">Afișează numărul de abonați împreună cu textul \"abonați\" pe paginile artiștilor</string>
     <string name="settings_content_show_monthly_listeners_description">Afișează numărul ascultătorilor lunar pe paginile artiștilor</string>
     <string name="app_language">Limba aplicației</string>
     <string name="app_language_group">Limbă</string>
@@ -1644,7 +1644,7 @@
     <string name="spotify_import_canceled">Importul Spotify a fost anulat după %1$d din %2$d (de) playlisturi.</string>
     <string name="spotify_import_all_already_in_destination">Toate melodiile potrivite au fost adăugate deja în playlistul-destinație.</string>
     <string name="spotify_import_imported_songs">S-au importat %1$d (de) melodii.</string>
-    <string name="spotify_imported_song">S-a importat %1$d melodie.</string>
+    <string name="spotify_imported_song">S-a importat o melodie.</string>
     <string name="spotify_import_alert_title">Import Spotify</string>
     <string name="settings_localization">Localizare</string>
     <string name="settings_content_language">Limba prestabilită a conținutului</string>
@@ -1962,7 +1962,7 @@
     <string name="shortcuts_navigation_interface">Navigare și interfață</string>
     <string name="shortcut_play_pause">Redare / Pauză</string>
     <string name="shortcut_seek_backward_forward">Derulează înapoi / înainte cu 5 s</string>
-    <string name="shortcut_jump_percent" formatted="false">Sari la 0\u0025 – 90\u0025</string>
+    <string name="shortcut_jump_percent" formatted="false">Sari la 0% – 90%</string>
     <string name="shortcut_next_track">Piesa următoare</string>
     <string name="shortcut_previous_track">Piesa anterioară</string>
     <string name="shortcut_toggle_shuffle">Comută amestecarea</string>
@@ -2048,7 +2048,7 @@
     <string name="restore_replaces_data">Aceasta va înlocui setările, datele de autentificare, conturile și datele din bibliotecă actuale. Metrolist va reporni automat.</string>
     <string name="sign_in_before_spotify_import">Autentifică-te în YouTube Music înainte de a importa playlisturile Spotify.</string>
     <string name="unknown_error">Necunoscută</string>
-    <string name="backup_filename">backup-metrolist</string>
+    <string name="backup_filename" translatable="false">backup-metrolist</string>
     <string name="create_backup_countdown">Creează backup (%1$d)</string>
     <string name="paired_devices">Dispozitive asociate</string>
     <string name="listen_together_title">Ascultă împreună</string>
@@ -2081,7 +2081,7 @@
     <string name="lastfm_not_logged_in">Nu ești autentificat</string>
     <string name="lastfm_scrobble_music">Înregistrează-ți muzica pe Last.fm</string>
     <string name="lastfm_scrobble_sensitivity_title">Sensibilitate scrobble</string>
-    <string name="lastfm_scrobble_percentage">Procent: %1$d%2$s</string>
+    <string name="lastfm_scrobble_percentage">Procent: %1$d%%</string>
     <string name="lastfm_changes_save_automatically">Modificări salvate automat.</string>
     <string name="lastfm_invalid_credentials">Numele de utilizator sau parola nu sunt valide. Verifică datele de autentificare Last.fm.</string>
     <string name="lastfm_login_session_invalid">Răspuns sesiune nevalid</string>
@@ -2183,7 +2183,7 @@
     <string name="close_cd">Închide</string>
     <string name="clear_search_cd">Șterge căutarea</string>
     <string name="back_to_categories_cd">Înapoi la categorii</string>
-    <string name="searching_for">Se caută: \u0022%1$s\u0022</string>
+    <string name="searching_for">Se caută: \"%1$s\"</string>
     <string name="tray_playing">Se redă</string>
     <string name="tray_paused">În pauză</string>
     <string name="tray_unknown">Necunoscut</string>
@@ -2289,19 +2289,19 @@
     <string name="import_connect_spotify_account">Autentifică-te folosind contul Spotify</string>
     <string name="import_spotify_account_playlists">Alege din biblioteca Spotify</string>
     <string name="import_paste_spotify_link">Lipește linkul playlistului Spotify</string>
-    <string name="import_paste_spotify_hint">https://open.spotify.com/playlist/...</string>
+    <string name="import_paste_spotify_hint" translatable="false">https://open.spotify.com/playlist/...</string>
     <string name="import_connect_apple_music_account">Autentifica-te folosind contul Apple Music</string>
     <string name="import_apple_music_account_playlists">Alege din biblioteca Apple Music</string>
     <string name="import_paste_apple_music_link">Lipește linkul Apple Music</string>
-    <string name="import_paste_apple_music_hint">https://music.apple.com/.../playlist/...</string>
+    <string name="import_paste_apple_music_hint" translatable="false">https://music.apple.com/.../playlist/...</string>
     <string name="import_paste_youtube_link">Lipește linkul YouTube Music</string>
-    <string name="import_paste_youtube_hint">https://music.youtube.com/playlist?list=...</string>
+    <string name="import_paste_youtube_hint" translatable="false">https://music.youtube.com/playlist?list=...</string>
     <string name="import_paste_deezer_link">Lipește linkul Deezer</string>
-    <string name="import_paste_deezer_hint">https://www.deezer.com/playlist/...</string>
+    <string name="import_paste_deezer_hint" translatable="false">https://www.deezer.com/playlist/...</string>
     <string name="import_paste_tidal_prompt">Lipește linkul Tidal</string>
-    <string name="import_paste_tidal_hint">https://tidal.com/playlist/...</string>
+    <string name="import_paste_tidal_hint" translatable="false">https://tidal.com/playlist/...</string>
     <string name="import_paste_amazon_prompt">Lipește linkul Amazon Music</string>
-    <string name="import_paste_amazon_hint">https://music.amazon.com/playlists/...</string>
+    <string name="import_paste_amazon_hint" translatable="false">https://music.amazon.com/playlists/...</string>
     <string name="apple_music_sign_in">Autentificare Apple Music</string>
     <string name="apple_music_login_failed">Autentificarea la Apple Music a eșuat.</string>
     <string name="apple_music_login_ready">Gata pentru deschiderea autentificării Apple Music.</string>
@@ -2352,7 +2352,7 @@
     <string name="import_error_details_title">Detalii și erori ale importului</string>
     <string name="import_error_details_summary">%1$d piese nu au putut fi încărcate sau potrivite:</string>
     <string name="import_duplicate_playlist_title">Playlistul există deja</string>
-    <string name="import_duplicate_playlist_message">Există deja un playlist cu numele \u0022%1$s\u0022 ce conține %2$d melodii. Vrei să-l importezi oricum?</string>
+    <string name="import_duplicate_playlist_message">Există deja un playlist cu numele \"%1$s\" ce conține %2$d melodii. Vrei să-l importezi oricum?</string>
     <string name="import_duplicate_playlist_import_anyway">Importă oricum</string>
     <string name="import_duplicate_playlist_skip">Omite</string>
     <string name="import_large_playlist_notice">Playlist mare detectat (%1$d melodii). Importul se desfășoară în fundal și vei fi notificat când se finalizează.</string>
@@ -2415,5 +2415,10 @@
         <item quantity="one">O contribuție</item>
         <item quantity="few">%1$d contribuții</item>
         <item quantity="other">%1$d de contribuții</item>
+    </plurals>
+    <plurals name="spotify_import_skipped_playlists">
+        <item quantity="one">S-a omis un playlist Spotify care nu a avut melodii importabile.</item>
+        <item quantity="few">S-au omis %1$d playlisturi Spotify care nu au avut melodii importabile.</item>
+        <item quantity="other">S-au omis %1$d de playlisturi Spotify care nu au avut melodii importabile.</item>
     </plurals>
 </resources>
