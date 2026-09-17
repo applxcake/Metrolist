@@ -84,6 +84,21 @@ class HomePageParsingTest {
         }
 
     @Test
+    fun homeUsesSelectedTabWhenAuthenticatedResponseStartsWithEmptyTab() =
+        runBlocking {
+            val page = repository(SELECTED_TAB_RESPONSE).getHomePageData()
+
+            assertEquals(listOf("Quick picks"), page.sections.map { it.title })
+            assertEquals(
+                listOf("selected-song"),
+                page.sections
+                    .single()
+                    .items
+                    .map { it.id },
+            )
+        }
+
+    @Test
     fun homeContinuationKeepsShelvesAndNextToken() =
         runBlocking {
             val repository = repository(CONTINUATION_RESPONSE)
@@ -195,6 +210,26 @@ class HomePageParsingTest {
                   }}
                 ]}
               }}}]}}
+            }
+            """
+
+        const val SELECTED_TAB_RESPONSE =
+            """
+            {
+              "contents": {"singleColumnBrowseResultsRenderer": {"tabs": [
+                {"tabRenderer": {"content": {"sectionListRenderer": {"contents": []}}}},
+                {"tabRenderer": {"selected": true, "content": {
+                  "sectionListRenderer": {"contents": [{"musicCarouselShelfRenderer": {
+                    "header": {"musicCarouselShelfBasicHeaderRenderer": {"title": {"runs": [{"text": "Quick picks"}]}}},
+                    "contents": [{"musicResponsiveListItemRenderer": {
+                      "flexColumns": [{"musicResponsiveListItemFlexColumnRenderer": {
+                        "text": {"runs": [{"text": "Selected song"}]}
+                      }}],
+                      "playlistItemData": {"videoId": "selected-song"}
+                    }}]
+                  }}]}
+                }}}
+              ]}}
             }
             """
 

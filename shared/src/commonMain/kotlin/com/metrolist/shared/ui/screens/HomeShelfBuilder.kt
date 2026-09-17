@@ -31,7 +31,6 @@ object HomeShelfBuilder {
                         isPinned || !(item is PlaylistItem && (item.isEditable || canonicalHomeItemId(item) in userPlaylistIds))
                     }
             if (uniqueSpeedDial.isNotEmpty()) {
-                uniqueSpeedDial.forEach { seenItemKeys.add(canonicalHomeItemId(it)) }
                 text.speedDial
                     .trim()
                     .lowercase()

@@ -1,6 +1,6 @@
 package com.metrolist.desktop.state
 
-import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.viewmodels.HomeViewModel
@@ -10,29 +10,32 @@ import kotlin.test.assertTrue
 
 class HomeStateFilterTest {
     @Test
-    fun desktopKeepsDiscoveryAndRemovesPersonalFields() {
-        val song = SongItem("song", "Song", null, emptyList(), null)
-        val discovery = HomeSection("Discovery", listOf(song), browseId = "FEmusic_charts")
-        val discoveryRelease = AlbumItem("discovery-release", "Discovery release", null, emptyList())
-        val releaseSection = HomeSection("New releases", listOf(discoveryRelease), browseId = "FEmusic_new_releases")
-        val personal = HomeSection("Localized personal title", listOf(song), isPersonal = true)
-        val personalRelease = AlbumItem("personal-release", "Personal release", null, emptyList())
+    fun desktopKeepsApiPersonalizedAndSpeedDialButRemovesLibrarySections() {
+        val chartSong = SongItem("chart", "Chart", null, emptyList(), null)
+        val quickPick = SongItem("quick", "Quick", null, emptyList(), null)
+        val speedDialSong = SongItem("dial", "Dial", null, emptyList(), null)
+        val discovery = HomeSection("Discovery", listOf(chartSong), browseId = "FEmusic_charts")
+        val quickPicks = HomeSection("Quick picks", listOf(quickPick), browseId = "FEmusic_quickpicks", isPersonal = true)
+        val library = HomeSection("From your library", listOf(chartSong), browseId = "FEmusic_library")
         val filtered =
             HomeViewModel
                 .HomeUiState(
-                    data = listOf(personal),
-                    discoverySections = listOf(discovery, releaseSection),
-                    quickPicks = listOf(song),
-                    newReleases = listOf(personalRelease),
-                    keepListening = listOf(song),
-                    sections = listOf(personal),
+                    data = listOf(quickPicks, library),
+                    discoverySections = listOf(discovery),
+                    chips = listOf(Chip("All", "params")),
+                    selectedChip = Chip("All", "params"),
+                    quickPicks = listOf(quickPick),
+                    speedDialItems = listOf(speedDialSong),
+                    speedDialPinnedIds = listOf("dial"),
                 ).forDesktopDiscovery()
 
-        assertEquals(listOf(discovery, releaseSection), filtered.data)
+        assertEquals(listOf(quickPicks, discovery), filtered.data)
         assertTrue(filtered.sections.isEmpty())
-        assertEquals(listOf(song), filtered.trending)
-        assertEquals(listOf(discoveryRelease), filtered.newReleases)
-        assertTrue(filtered.quickPicks.isEmpty())
-        assertTrue(filtered.keepListening.isEmpty())
+        assertEquals(listOf(chartSong), filtered.trending)
+        assertEquals(listOf(quickPick), filtered.quickPicks)
+        assertEquals(listOf(speedDialSong), filtered.speedDialItems)
+        assertEquals(listOf("dial"), filtered.speedDialPinnedIds)
+        assertEquals(listOf("All"), filtered.chips.map { it.title })
+        assertEquals("All", filtered.selectedChip?.title)
     }
 }

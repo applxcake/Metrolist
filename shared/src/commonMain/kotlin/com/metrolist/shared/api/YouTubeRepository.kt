@@ -606,25 +606,30 @@ class YouTubeRepository(
                 }
 
     private fun BrowseResponse.sectionListRenderer(tabIndex: Int = 0): JsonObject? {
-        val contents = contents
-        return contents
-            ?.singleColumnBrowseResultsRenderer
-            ?.let { it["tabs"]?.jsonArray?.getOrNull(tabIndex)?.jsonObject }
-            ?.get("tabRenderer")
-            ?.jsonObject
-            ?.get("content")
-            ?.jsonObject
-            ?.get("sectionListRenderer")
-            ?.jsonObject
-            ?: contents
-                ?.twoColumnBrowseResultsRenderer
-                ?.let { it["tabs"]?.jsonArray?.getOrNull(tabIndex)?.jsonObject }
+        fun JsonObject.tabSectionList(): JsonObject? {
+            val tabs = this["tabs"]?.jsonArray
+            return (
+                tabs
+                    ?.firstOrNull {
+                        it.jsonObject["tabRenderer"]
+                            ?.jsonObject
+                            ?.get("selected")
+                            ?.jsonPrimitive
+                            ?.booleanOrNull == true
+                    }
+                    ?: tabs?.getOrNull(tabIndex)
+            )?.jsonObject
                 ?.get("tabRenderer")
                 ?.jsonObject
                 ?.get("content")
                 ?.jsonObject
                 ?.get("sectionListRenderer")
                 ?.jsonObject
+        }
+
+        val contents = contents
+        return contents?.singleColumnBrowseResultsRenderer?.tabSectionList()
+            ?: contents?.twoColumnBrowseResultsRenderer?.tabSectionList()
             ?: contents?.sectionListRenderer
             ?: contents
                 ?.twoColumnBrowseResultsRenderer
@@ -911,96 +916,79 @@ class YouTubeRepository(
         params: String? = null,
         browseId: String = "FEmusic_home",
         setLogin: Boolean = innerTube.useLoginForBrowse,
-    ): HomePageData =
-        try {
-            val response =
-                innerTube
-                    .browse(
-                        YouTubeClient.WEB_REMIX,
-                        browseId = browseId,
-                        params = params,
-                        setLogin = setLogin,
-                    ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
+    ): HomePageData {
+        val httpResponse =
+            innerTube.browse(
+                YouTubeClient.WEB_REMIX,
+                browseId = browseId,
+                params = params,
+                setLogin = setLogin,
+            )
+        check(httpResponse.status.isSuccess()) { "Home browse failed with HTTP ${httpResponse.status.value}" }
+        val response = httpResponse.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
+        val sectionList = response.sectionListRenderer()
 
-            val chips = mutableListOf<Chip>()
-            response.contents
-                ?.singleColumnBrowseResultsRenderer
-                ?.get("tabs")
-                ?.jsonArray
-                ?.getOrNull(0)
-                ?.jsonObject
-                ?.get("tabRenderer")
-                ?.jsonObject
-                ?.get("content")
-                ?.jsonObject
-                ?.get("sectionListRenderer")
-                ?.jsonObject
-                ?.get("header")
-                ?.jsonObject
-                ?.get("chipCloudRenderer")
-                ?.jsonObject
-                ?.get("chips")
-                ?.jsonArray
-                ?.forEach { chipElement ->
-                    val chipRenderer = chipElement.jsonObject["chipCloudChipRenderer"]?.jsonObject
-                    val text =
-                        chipRenderer
-                            ?.get(
-                                "text",
-                            )?.jsonObject
-                            ?.get("runs")
-                            ?.jsonArray
-                            ?.getOrNull(0)
-                            ?.jsonObject
-                            ?.get("text")
-                            ?.jsonPrimitive
-                            ?.contentOrNull
-                    val endpoint =
-                        chipRenderer
-                            ?.get("navigationEndpoint")
-                            ?.jsonObject
-                            ?.get("browseEndpoint")
-                            ?.jsonObject
-                    val p =
-                        endpoint
-                            ?.get("params")
-                            ?.jsonPrimitive
-                            ?.contentOrNull
-                    val chipBrowseId = endpoint?.get("browseId")?.jsonPrimitive?.contentOrNull
-                    if (text != null) {
-                        chips.add(Chip(text, p, chipBrowseId))
-                    }
+        val chips = mutableListOf<Chip>()
+        sectionList
+            ?.get("header")
+            ?.jsonObject
+            ?.get("chipCloudRenderer")
+            ?.jsonObject
+            ?.get("chips")
+            ?.jsonArray
+            ?.forEach { chipElement ->
+                val chipRenderer = chipElement.jsonObject["chipCloudChipRenderer"]?.jsonObject
+                val text =
+                    chipRenderer
+                        ?.get(
+                            "text",
+                        )?.jsonObject
+                        ?.get("runs")
+                        ?.jsonArray
+                        ?.getOrNull(0)
+                        ?.jsonObject
+                        ?.get("text")
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                val endpoint =
+                    chipRenderer
+                        ?.get("navigationEndpoint")
+                        ?.jsonObject
+                        ?.get("browseEndpoint")
+                        ?.jsonObject
+                val p =
+                    endpoint
+                        ?.get("params")
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                val chipBrowseId = endpoint?.get("browseId")?.jsonPrimitive?.contentOrNull
+                if (text != null) {
+                    chips.add(Chip(text, p, chipBrowseId))
                 }
-
-            val sections = mutableListOf<HomeSection>()
-            val sectionList = response.sectionListRenderer()
-
-            sectionList?.get("contents")?.jsonArray?.forEach { sectionElement ->
-                val shelfObj = sectionElement.jsonObject
-                processShelfToSections(shelfObj, sections, isPersonal = browseId == "FEmusic_home")
             }
 
-            val continuationToken = sectionList?.continuationToken()
-
-            val categoryChips =
-                sections
-                    .filter { it.isCategoryComponent }
-                    .flatMap { it.items }
-                    .filterIsInstance<BrowseItem>()
-                    .mapNotNull { item ->
-                        if (item.params == null && item.id.isBlank()) null else Chip(item.title, item.params, item.id)
-                    }
-            HomePageData(
-                chips = (chips + categoryChips).distinctBy { it.title to it.params },
-                sections = BlockedContent.filterSections(sections.filterNot { it.isCategoryComponent }),
-                continuation = continuationToken,
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            e.printStackTrace()
-            HomePageData()
+        val sections = mutableListOf<HomeSection>()
+        sectionList?.get("contents")?.jsonArray?.forEach { sectionElement ->
+            val shelfObj = sectionElement.jsonObject
+            processShelfToSections(shelfObj, sections, isPersonal = browseId == "FEmusic_home")
         }
+
+        val continuationToken = sectionList?.continuationToken()
+
+        val categoryChips =
+            sections
+                .filter { it.isCategoryComponent }
+                .flatMap { it.items }
+                .filterIsInstance<BrowseItem>()
+                .mapNotNull { item ->
+                    if (item.params == null && item.id.isBlank()) null else Chip(item.title, item.params, item.id)
+                }
+        return HomePageData(
+            chips = (chips + categoryChips).distinctBy { it.title to it.params },
+            sections = BlockedContent.filterSections(sections.filterNot { it.isCategoryComponent }),
+            continuation = continuationToken,
+        )
+    }
 
     suspend fun getBrowsePageData(
         browseId: String,

@@ -21,6 +21,28 @@ import kotlin.test.assertTrue
 
 class YouTubeRepositoryFailureTest {
     @Test
+    fun homeBrowseRejectsHttpFailure() =
+        runBlocking {
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            "{}",
+                            HttpStatusCode.ServiceUnavailable,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+
+            assertFailsWith<IllegalStateException> {
+                YouTubeRepository(InnerTube(client, retryDelay = {})).getHomePageData()
+            }
+            client.close()
+        }
+
+    @Test
     fun songMetadataRequiresASuccessfulMatchingNonblankTitle() =
         runBlocking<Unit> {
             var body = SONG_METADATA

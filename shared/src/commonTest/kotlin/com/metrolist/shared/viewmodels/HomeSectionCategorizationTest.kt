@@ -135,7 +135,7 @@ class HomeSectionCategorizationTest {
     }
 
     @Test
-    fun homeShelfBuilderDeduplicatesItemsAcrossShelves() {
+    fun homeShelfBuilderDeduplicatesItemsAcrossRegularShelvesButNotSpeedDial() {
         val sharedSong = song("song_shared")
         val speedDialSong = song("song_dial")
         val quickSong = song("song_quick")
@@ -148,6 +148,7 @@ class HomeSectionCategorizationTest {
                 quickPicks = listOf(sharedSong, quickSong),
                 sections =
                     listOf(
+                        HomeSection("Shared section", listOf(sharedSong, song("song_section"))),
                         HomeSection("Library", listOf(libPlaylist, dupLibPlaylist)),
                         HomeSection("Library", listOf(dupLibPlaylist)),
                     ),
@@ -159,7 +160,10 @@ class HomeSectionCategorizationTest {
         assertEquals(listOf("song_dial", "song_shared"), speedDialShelf.items.map { it.id })
 
         val quickPicksShelf = shelves.first { it.key == "quick_picks" }
-        assertEquals(listOf("song_quick"), quickPicksShelf.items.map { it.id })
+        assertEquals(listOf("song_shared", "song_quick"), quickPicksShelf.items.map { it.id })
+
+        val sharedSection = shelves.first { it.title == "Shared section" }
+        assertEquals(listOf("song_section"), sharedSection.items.map { it.id })
 
         val libShelves = shelves.filter { it.title == "Library" }
         assertEquals(1, libShelves.size)

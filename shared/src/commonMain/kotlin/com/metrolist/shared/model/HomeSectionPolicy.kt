@@ -1,7 +1,7 @@
 package com.metrolist.shared.model
 
 fun HomeSection.isDesktopHomeDiscoverySection(userPlaylistIds: Set<String> = emptySet()): Boolean {
-    if (!hasTitle || isPersonal || browseId?.startsWith("FEmusic_library") == true) return false
+    if (!hasTitle || browseId?.startsWith("FEmusic_library") == true) return false
     if (isLibrarySection(userPlaylistIds)) return false
     return true
 }

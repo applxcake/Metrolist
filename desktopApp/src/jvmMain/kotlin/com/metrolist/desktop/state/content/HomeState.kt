@@ -28,6 +28,7 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isDesktopHomeDiscoverySection
+import com.metrolist.shared.model.mergeAndDeduplicateHomeSections
 import com.metrolist.shared.viewmodels.HomeViewModel
 import com.metrolist.shared.viewmodels.uncategorizedHomeSections
 import kotlinx.coroutines.launch
@@ -182,19 +183,16 @@ object HomeState {
 }
 
 internal fun HomeViewModel.HomeUiState.forDesktopDiscovery(): HomeViewModel.HomeUiState {
-    val discovery = discoverySections.filter { it.isDesktopHomeDiscoverySection() }
+    val discovery =
+        mergeAndDeduplicateHomeSections(data.orEmpty() + discoverySections)
+            .filter { it.isDesktopHomeDiscoverySection() }
 
     fun items(prefix: String): List<YTItem> = discovery.filter { it.browseId?.startsWith(prefix) == true }.flatMap(HomeSection::items)
 
     return copy(
         data = discovery,
-        chips = emptyList(),
-        selectedChip = null,
         trending = items("FEmusic_charts").filterIsInstance<SongItem>().distinctBy(SongItem::id),
         albumCharts = items("FEmusic_charts").filterIsInstance<AlbumItem>().distinctBy(AlbumItem::id),
-        quickPicks = emptyList(),
-        speedDialItems = emptyList(),
-        speedDialPinnedIds = emptyList(),
         newReleases =
             discovery
                 .filter {
@@ -203,8 +201,6 @@ internal fun HomeViewModel.HomeUiState.forDesktopDiscovery(): HomeViewModel.Home
                 }.flatMap(HomeSection::items)
                 .filterIsInstance<AlbumItem>()
                 .distinctBy(AlbumItem::id),
-        keepListening = emptyList(),
-        forgottenFavorites = emptyList(),
         communityPlaylist =
             items("FEmusic_community").filterIsInstance<PlaylistItem>().distinctBy(PlaylistItem::id),
         moodsAndGenres =
