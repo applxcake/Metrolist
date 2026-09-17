@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Startseite</string>
     <string name="offline_mode">Offline-Modus</string>
     <string name="songs">Songs</string>
@@ -185,7 +182,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Standardauflösung für Musikvideos</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Smart</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatisch (Empfohlen)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Videoauflösung</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Ändere die Auflösung für dieses Musikvideo</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Gerade abgespielt</string>
@@ -349,9 +346,9 @@
     <string name="appearance_theme">Design</string>
     <string name="appearance_style">Style</string>
     <string name="appearance_app_icon">App-Icon</string>
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Alternative Icons von Kayé (@thy_k auf Discord)</string>
-    <string name="material_you">Material You</string>
+    <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Nutze ein generiertes Material You Farbschema</string>
     <string name="song_artwork_colors">Farben vom Song Cover</string>
     <string name="song_artwork_colors_description">Überschreibe die App-Farben mit den Farben des derzeitigen Song-Covers, wenn verfügbar</string>
@@ -422,11 +419,11 @@
     <string name="appearance_enable_haptic_feedback">Haptisches Feedback</string>
     <string name="appearance_enable_haptic_feedback_description">Bei Knopfdruck und Interaktionen vibrieren</string>
     <string name="appearance_auto_playlists">Automatische Playlists</string>
-    <string name="appearance_show_liked_playlist">\u0022Gelikte Songs\u0022-Playlist anzeigen</string>
-    <string name="appearance_show_downloaded_playlist">\u0022Downloads\u0022-Playlist anzeigen</string>
+    <string name="appearance_show_liked_playlist">\"Gelikte Songs\"-Playlist anzeigen</string>
+    <string name="appearance_show_downloaded_playlist">\"Downloads\"-Playlist anzeigen</string>
     <string name="appearance_show_top_playlist">Top-Playlist anzeigen</string>
-    <string name="appearance_show_uploaded_playlist">\u0022Hochgeladen\u0022-Playlist anzeigen</string>
-    <string name="appearance_show_cached_playlist">\u0022Im Cache\u0022-Playlist anzeigen</string>
+    <string name="appearance_show_uploaded_playlist">\"Hochgeladen\"-Playlist anzeigen</string>
+    <string name="appearance_show_cached_playlist">\"Im Cache\"-Playlist anzeigen</string>
     <string name="player_settings_title">Player und Audio</string>
     <string name="lyrics_settings_title">Lyrics</string>
     <string name="lyrics_upstream_providers">Lyrics Quellen</string>
@@ -492,7 +489,7 @@
     <string name="prompt_continue_playback">Vor dem Fortsetzen der Wiedergabe fragen</string>
     <string name="prompt_continue_playback_desc">Stellt die vorherige Warteschlange pausiert wieder her und fragt beim Öffnen der App vor dem Fortsetzen der Wiedergabe nach.</string>
     <string name="continue_playback_title">Wiedergabe fortsetzen?</string>
-    <string name="continue_playback_message">Wiedergabe von \u0022%1$s\u0022 fortsetzen?</string>
+    <string name="continue_playback_message">Wiedergabe von \"%1$s\" fortsetzen?</string>
     <string name="yes">Ja</string>
     <string name="no">Nein</string>
     <string name="voice_search">Sprachsuche</string>
@@ -563,7 +560,7 @@
     <string name="scrobble_connected_as">Verbunden als %1$s</string>
     <string name="scrobble_tap_to_disconnect">Tippen zum Trennen</string>
     <string name="scrobble_enable">Scrobbeln aktivieren</string>
-    <string name="scrobble_now_playing">\u0022Aktuelle Wiedergabe\u0022-Updates</string>
+    <string name="scrobble_now_playing">\"Aktuelle Wiedergabe\"-Updates</string>
     <string name="scrobble_connecting">Verbindung wird hergestellt…</string>
     <string name="scrobble_login_required_error">Bitte gib Benutzername und Passwort ein</string>
     <string name="scrobble_login_failed">Anmeldung fehlgeschlagen</string>
@@ -686,7 +683,7 @@
     <string name="updates_changelogs">Änderungsprotokolle</string>
     <string name="updates_last_check">Letzte erfolgreiche Updateprüfung</string>
     <string name="updates_pending_title">Ausstehendes Update</string>
-    <string name="updates_download_progress">Update wird heruntergeladen: %1$d%2$s</string>
+    <string name="updates_download_progress">Update wird heruntergeladen: %1$d%%</string>
     <string name="updates_version">Metrolist-Version</string>
     <string name="updates_size">Größe des Updates</string>
     <string name="updates_date">Datum</string>
@@ -725,7 +722,7 @@
     <string name="device_connect_loopback">Führe Loopback-Selbsttest aus</string>
     <string name="device_connect_rescan">Erneut scannen</string>
     <string name="device_connect_account_mismatch">Anderer Account</string>
-    <string name="device_connect_permission_needed">\u0022Geräte in der Nähe\u0022-Berechtigung ist erforderlich, um Geräte im Netzwerk zu finden.</string>
+    <string name="device_connect_permission_needed">\"Geräte in der Nähe\"-Berechtigung ist erforderlich, um Geräte im Netzwerk zu finden.</string>
     <string name="device_connect_grant_permission">Berechtigung gewähren</string>
     <string name="device_connect_log">Verbindungsprotokoll</string>
     <string name="device_connect_log_events">Ereignisse</string>
@@ -836,7 +833,7 @@
     <string name="device_connect_discovered">Entdeckt</string>
     <string name="device_connect_handshaking">Handshake wird durchgeführt…</string>
     <string name="device_connect_logs_clip_label">Geräteverbindung-Logs</string>
-    <string name="device_connect_peer_status">%1$s:%2$d · %3$s</string>
+    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d · %3$s</string>
     <string name="device_has_no_microphone">Dieses Gerät stellt kein Mikrofon bereit.</string>
     <string name="discord_unknown_album">Unbekanntes Album</string>
     <string name="disliked_song">Gedislikter Song</string>
@@ -859,16 +856,16 @@
     <string name="explicit">Explizit</string>
     <string name="export_album">Album exportieren</string>
     <string name="export_collection">%1$s exportieren</string>
-    <string name="export_format_csv">CSV</string>
+    <string name="export_format_csv" translatable="false">CSV</string>
     <string name="export_format_csv_description">Songliste für Tabellenprogramme</string>
-    <string name="export_format_m3u">M3U</string>
+    <string name="export_format_m3u" translatable="false">M3U</string>
     <string name="export_format_m3u_description">Playlist-Datei mit YouTube Music-Links</string>
     <string name="export_saved">Export gespeichert</string>
     <string name="full_screen">Vollbild</string>
     <string name="enter_pip" tools:ignore="MissingTranslation">PiP-Modus starten</string>
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Vollbild starten</string>
     <string name="genre">Genre</string>
-    <string name="hidden_item_fallback">%1$s - %2$s</string>
+    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
     <string name="hidden_item_type_auto">Automatische Playlist</string>
     <string name="hidden_item_type_other">Andere</string>
     <string name="history_also_delete_from_youtube">Auch von YouTube löschen</string>
@@ -889,7 +886,7 @@
     <string name="home_load_item_failed">Konnte %1$s nicht laden</string>
     <string name="home_similar_to_artist">Ähnlich zu %1$s</string>
     <string name="home_trending_title">Aktuell im Trend</string>
-    <string name="hours_and_minutes">%1$s %2$s</string>
+    <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="increase">Erhöhen</string>
     <string name="itag">Itag</string>
     <string name="keep_microphone_close">Halte das Mikrofon nah an die Musik.</string>
@@ -964,9 +961,9 @@
     <string name="lock_queue">Warteschlange sperren</string>
     <string name="login_failed_with_error">Login fehlgeschlagen: %1$s</string>
     <string name="lyrics_offset_short">Offset</string>
-    <string name="lyrics_preview_line_one">Never gonna give you up</string>
-    <string name="lyrics_preview_line_two">Never gonna let you down</string>
-    <string name="lyrics_preview_line_three">Never gonna run around and desert you</string>
+    <string name="lyrics_preview_line_one" translatable="false">Never gonna give you up</string>
+    <string name="lyrics_preview_line_two" translatable="false">Never gonna let you down</string>
+    <string name="lyrics_preview_line_three" translatable="false">Never gonna run around and desert you</string>
     <string name="lyrics_romanization_as_main_description">Zeigt die Originalzeile darunter. Wort-für-Wort-Hervorhebung bleibt weiterhin nur auf dem Originaltext.</string>
     <string name="lyrics_romanization_as_main_short_description">Zeigt die Originalzeile darunter.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Erkenne Kyrillisch pro Zeile</string>
@@ -1340,7 +1337,7 @@
     </plurals>
     <string name="sleep_timer_custom">Benutzerdefiniert</string>
     <string name="player_settings_category">Kategorie</string>
-    <string name="disable_load_more_when_repeat_all">Automatisches Laden im Wiederholungsmodus \u0022Alle\u0022 deaktivieren</string>
+    <string name="disable_load_more_when_repeat_all">Automatisches Laden im Wiederholungsmodus \"Alle\" deaktivieren</string>
     <string name="disable_load_more_when_repeat_all_desc">Nicht automatisch weitere Songs oder ähnliche Inhalte laden, wenn der Wiederholungsmodus „Alle“ aktiviert ist</string>
     <string name="pause_music_when_media_is_muted">Musik pausieren, wenn Medien stummgeschaltet sind</string>
     <string name="keep_screen_on_when_player_is_expanded">Bildschirm eingeschaltet lassen, wenn erweiterte Player geöffnet ist</string>
@@ -1354,7 +1351,7 @@
     <string name="offline_content">Offline-Inhalte</string>
     <string name="romanizer_feature_name">Romanisierungs-Bibliotheken</string>
     <string name="romanizer_download_description">Lokale japanische (15MB) und chinesische Romanisierungs-Bibliotheken herunterladen, um die Offline-Leistung zu verbessern.</string>
-    <string name="romanizer_downloading">Herunterladen (%1$d%2$s)…</string>
+    <string name="romanizer_downloading">Herunterladen (%1$d%%)…</string>
     <string name="romanizer_installed">Installiert</string>
     <string name="romanizer_download_failed">Download fehlgeschlagen</string>
     <string name="lyrics_offset">Lyrics-Offset</string>
@@ -1932,12 +1929,12 @@
     <string name="shortcuts_navigation_interface">Navigation &amp; Oberfläche</string>
     <string name="shortcut_play_pause">Wiedergabe / Pause</string>
     <string name="shortcut_seek_backward_forward">5s vor / zurück springen</string>
-    <string name="shortcut_jump_percent" formatted="false">Zu 0\u0025 – 90\u0025 springen</string>
+    <string name="shortcut_jump_percent" formatted="false">Zu 0% – 90% springen</string>
     <string name="shortcut_next_track">Nächster Titel</string>
     <string name="shortcut_previous_track">Vorheriger Titel</string>
     <string name="shortcut_toggle_shuffle">Shuffle umschalten</string>
     <string name="shortcut_cycle_repeat">Wiederholmodus durchschalten</string>
-    <string name="shortcut_volume_up_down">Lautstärke um 10\u0025 erhöhen/verringern</string>
+    <string name="shortcut_volume_up_down">Lautstärke um 10% erhöhen/verringern</string>
     <string name="shortcut_volume_step">Lautstärke schrittweise erhöhen / verringern</string>
     <string name="shortcut_mute_unmute">Stummschalten / Stummschaltung aufheben</string>
     <string name="shortcut_toggle_video">Video-Modus / Ansicht umschalten</string>
@@ -2363,4 +2360,6 @@
     <string name="import_error_unsupported_playlist_entries">Diese Playlist enthält lokale Dateien oder direkte Links, auf die Android nicht zugreifen kann. Importiere eine Playlist mit YouTube-Links oder wähle die lokalen Dateien auf dem Desktop aus.</string>
     <string name="import_error_local_files_require_local_playlist">Lokale Audiodateien können nur in eine lokale Playlist importiert werden.</string>
     <string name="import_error_file_read_failed">Die Playlist-Datei konnte nicht gelesen werden. Wähle sie erneut aus und erlaube den Dateizugriff.</string>
+    <string name="downloading_percent">Herunterladen… %1$d%%</string>
+    <string name="lastfm_scrobble_percentage">Prozent: %1$d%%</string>
 </resources>
