@@ -184,15 +184,13 @@ internal fun localPlaybackResource(
 }
 
 internal fun shouldRequestDesktopVideo(
-    musicVideosEnabled: Boolean,
-    autoPlayMusicVideos: Boolean,
     showVideoViewer: Boolean,
     showVideoFullscreen: Boolean,
     isVideoSong: Boolean,
     synchronizedPlayback: Boolean = false,
 ): Boolean =
-    musicVideosEnabled &&
-        ((autoPlayMusicVideos && isVideoSong) || (!synchronizedPlayback && (showVideoViewer || showVideoFullscreen)))
+    isVideoSong ||
+        (!synchronizedPlayback && (showVideoViewer || showVideoFullscreen))
 
 internal fun shouldRefreshVideoForManualRequest(
     isVideoAvailable: Boolean,
@@ -731,7 +729,6 @@ object PlayerState {
 
     fun requestVideoMode() {
         val song = currentTrack ?: return
-        if (!Settings.shared.enableMusicVideos && !isVideoActive) return
         if (song.id.startsWith("local_") || song.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") return
         if (
             !shouldRefreshVideoForManualRequest(
@@ -3059,8 +3056,6 @@ object PlayerState {
     ): PlaybackResource? {
         val wantVideo =
             shouldRequestDesktopVideo(
-                musicVideosEnabled = Settings.shared.enableMusicVideos,
-                autoPlayMusicVideos = Settings.shared.autoPlayMusicVideos,
                 showVideoViewer = UiState.showVideoViewer,
                 showVideoFullscreen = UiState.showVideoFullscreen,
                 isVideoSong = song.isVideoSong,
@@ -3447,7 +3442,7 @@ object PlayerState {
         song: SongItem,
         generation: Long,
     ) {
-        if (!Settings.shared.enableMusicVideos || song.id.startsWith("local_") || (keepsCanonicalMedia() && !song.isVideoSong)) return
+        if (song.id.startsWith("local_") || (keepsCanonicalMedia() && !song.isVideoSong)) return
         scope.launch(Dispatchers.IO) {
             val hints = song.toContentHints().copy(wantVideo = true)
             var resource: PlaybackResource? = null

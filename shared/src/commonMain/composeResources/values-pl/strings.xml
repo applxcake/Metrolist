@@ -639,8 +639,6 @@
     <string name="hide_video_songs_desc">Ukryj teledyski utworów w wyszukiwarce i na playlistach</string>
     <string name="hide_non_musical_videos">Ukryj niemuzyczne filmy</string>
     <string name="hide_non_musical_videos_desc">Zachowaj oficjalne teledyski, ale ukryj inne treści wideo, takie jak vlogs i zwiastuny</string>
-    <string name="enable_music_videos" tools:ignore="MissingTranslation">Teledyski</string>
-    <string name="enable_music_videos_desc" tools:ignore="MissingTranslation">Pokaż przycisk teledysku i odtwarzaj oficjalne wideo, gdy jest dostępne</string>
     <string name="hide_podcasts">Ukryj podcasty</string>
     <string name="hide_podcasts_desc">Ukryj podcasty i odcinki z przeglądania, wyszukiwania i odtwarzania</string>
     <string name="hide_short_songs">Ukryj krótkie utwory</string>
@@ -867,8 +865,6 @@
     <string name="imported_playlist">Zaimportowana playlista</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="auto_play_music_videos">Odtwarzaj teledyski automatycznie</string>
-    <string name="auto_play_music_videos_desc">Automatycznie rozpoczynaj odtwarzanie wideo dla utworów wideo</string>
     <string name="device_connect_confirm_pairing">Potwierdź parowanie</string>
     <string name="device_connect_pairing_code">Kod: %1$s</string>
     <string name="device_connect_confirm">Kody są zgodne</string>

@@ -609,8 +609,6 @@
     <string name="hide_video_songs_desc">Dölj videoversioner av låtar i sökresultat och spellistor</string>
     <string name="hide_non_musical_videos">Dölj videor som inte är musikvideor</string>
     <string name="hide_non_musical_videos_desc">Behåll officiella musikvideor men dölj annat videoinnehåll, såsom vloggar och trailers</string>
-    <string name="enable_music_videos" tools:ignore="MissingTranslation">Musikvideor</string>
-    <string name="enable_music_videos_desc" tools:ignore="MissingTranslation">Visa knappen för musikvideo och spela upp den officiella videon när den finns tillgänglig</string>
     <string name="hide_podcasts">Dölj poddar</string>
     <string name="hide_podcasts_desc">Dölj poddar och avsnitt från bläddring, sökning och uppspelning</string>
     <string name="hide_short_songs">Dölj korta låtar</string>
@@ -1069,8 +1067,6 @@
     <string name="join_room">Gå med i rummet</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="auto_play_music_videos">Spela upp musikvideor automatiskt</string>
-    <string name="auto_play_music_videos_desc">Starta videouppspelning automatiskt för videospår</string>
     <string name="device_connect_confirm_pairing">Bekräfta parkoppling</string>
     <string name="device_connect_pairing_code">Kod: %1$s</string>
     <string name="device_connect_confirm">Koderna matchar</string>

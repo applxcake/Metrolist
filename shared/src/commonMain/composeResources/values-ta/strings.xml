@@ -166,7 +166,6 @@
     <string name="import_playlist">பிளேலிச்ட்டை இறக்குமதி செய்யுங்கள்</string>
     <string name="playlist_name">பிளேலிச்ட் பெயர்</string>
     <string name="scrobble_login_failed">உள்நுழைவு தோல்வியடைந்தது</string>
-    <string name="enable_music_videos_desc">அதிகாரப்பூர்வ இசை வீடியோக்களை இயக்க அனுமதித்து, வீடியோ பொத்தானைக் காட்டு</string>
     <string name="equalizer">சமநிலைப்படுத்தி</string>
     <string name="lyrics_timing_unsynced">ஒத்திசைக்கப்படாத பாடல்வரிகள்</string>
     <string name="lyrics_timing_line_synced">வரிவாரியாக ஒத்திசைக்கப்பட்ட பாடல்வரிகள்</string>
@@ -183,8 +182,6 @@
     <string name="imported_playlist">இறக்குமதி செய்யப்பட்ட பிளேலிச்ட்</string>
     <string name="bitrate_value">%1$d கிலோபிட்/விநாடி</string>
     <string name="sample_rate_value">%1$d ஹெர்ட்ஸ்</string>
-    <string name="auto_play_music_videos">இசை வீடியோக்களைத் தானாக இயக்கு</string>
-    <string name="auto_play_music_videos_desc">வீடியோ தடங்களுக்கு வீடியோவைத் தானாகத் தொடங்கு</string>
     <string name="device_connect_confirm_pairing">இணைத்தலை உறுதிப்படுத்தவும்</string>
     <string name="device_connect_pairing_code">குறியீடு: %1$s</string>
     <string name="device_connect_confirm">குறியீடுகள் பொருந்துகின்றன</string>

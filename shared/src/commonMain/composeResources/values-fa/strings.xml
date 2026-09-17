@@ -148,7 +148,6 @@
     <string name="backup_restore_title">پشتیبان‌گیری و بازگردانی</string>
     <string name="import_playlist">واردکردن فهرست‌ پخش</string>
     <string name="playlist_name">نام فهرست‌پخش</string>
-    <string name="enable_music_videos_desc">پخش نماهنگ‌های رسمی را مجاز کن و دکمهٔ ویدیو را نمایش بده</string>
     <string name="equalizer">میزان‌گر</string>
     <string name="lyrics_timing_unsynced">متن ترانه بدون همگام‌سازی</string>
     <string name="lyrics_timing_line_synced">متن ترانه همگام‌شده خط‌به‌خط</string>
@@ -164,8 +163,6 @@
     <string name="imported_playlist">فهرست‌پخش واردشد</string>
     <string name="bitrate_value">%1$d کیلوبیت/ثانیه</string>
     <string name="sample_rate_value">%1$d هرتز</string>
-    <string name="auto_play_music_videos">نماهنگ‌ها به‌طور خودکار پخش شوند</string>
-    <string name="auto_play_music_videos_desc">پخش ویدیو برای قطعه‌های ویدیویی به‌طور خودکار آغاز شود</string>
     <string name="device_connect_confirm_pairing">تأیید جفت‌سازی</string>
     <string name="device_connect_pairing_code">کد: %1$s</string>
     <string name="device_connect_confirm">کدها مطابقت دارند</string>

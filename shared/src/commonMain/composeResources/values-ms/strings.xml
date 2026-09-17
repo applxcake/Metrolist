@@ -568,8 +568,6 @@
     <string name="hide_video_songs_desc">Sembunyikan versi video lagu dalam carian dan senarai main</string>
     <string name="hide_non_musical_videos">Sembunyikan video bukan muzikal</string>
     <string name="hide_non_musical_videos_desc">Kekalkan video muzik rasmi tetapi sembunyikan kandungan video lain seperti vlog dan treler</string>
-    <string name="enable_music_videos" tools:ignore="MissingTranslation">Video muzik</string>
-    <string name="enable_music_videos_desc" tools:ignore="MissingTranslation">Tunjukkan butang video muzik dan mainkan video rasmi apabila tersedia</string>
     <string name="hide_podcasts">Sembunyikan podkas</string>
     <string name="hide_podcasts_desc">Sembunyikan podkas dan episod daripada paparan semakan imbas, carian, dan main semula</string>
     <string name="hide_short_songs">Sembunyikan lagu pendek</string>
@@ -1004,8 +1002,6 @@
     <string name="remove_from_playlist">Buang dari senarai lagu</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="auto_play_music_videos">Mainkan video muzik secara automatik</string>
-    <string name="auto_play_music_videos_desc">Mulakan main balik video secara automatik untuk runut video</string>
     <string name="device_connect_confirm_pairing">Sahkan pemasangan</string>
     <string name="device_connect_pairing_code">Kod: %1$s</string>
     <string name="device_connect_confirm">Kod sepadan</string>

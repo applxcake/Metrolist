@@ -166,7 +166,6 @@
     <string name="import_playlist">ప్లేజాబితా దిగుమతి చేయండి</string>
     <string name="playlist_name">ప్లేలిస్ట్ను పేరు</string>
     <string name="scrobble_login_failed">లాగిన్ విఫలమైంది</string>
-    <string name="enable_music_videos_desc">అధికారిక మ్యూజిక్ వీడియోలను ప్లే చేయడానికి అనుమతించి, వీడియో బటన్‌ను చూపండి</string>
     <string name="equalizer">సమానంగా</string>
     <string name="lyrics_timing_unsynced">సమకాలీకరించని పాట సాహిత్యం</string>
     <string name="lyrics_timing_line_synced">పంక్తుల వారీగా సమకాలీకరించిన పాట సాహిత్యం</string>
@@ -183,8 +182,6 @@
     <string name="imported_playlist">ప్లేజాబితా దిగుమతి చేయబడింది</string>
     <string name="bitrate_value">%1$d కిలోబిట్/సెకను</string>
     <string name="sample_rate_value">%1$d హెర్ట్జ్</string>
-    <string name="auto_play_music_videos">మ్యూజిక్ వీడియోలను స్వయంచాలకంగా ప్లే చేయండి</string>
-    <string name="auto_play_music_videos_desc">వీడియో ట్రాక్‌ల కోసం వీడియోను స్వయంచాలకంగా ప్రారంభించండి</string>
     <string name="device_connect_confirm_pairing">జత చేయడాన్ని నిర్ధారించండి</string>
     <string name="device_connect_pairing_code">కోడ్: %1$s</string>
     <string name="device_connect_confirm">కోడ్‌లు సరిపోలాయి</string>

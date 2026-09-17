@@ -5,15 +5,12 @@
 <resources>
     <string name="song_cache_location_custom">Custom folder</string>
     <string name="song_cache_location_custom_desc">Custom folder selected via Storage Access Framework</string>
-    <string name="enable_music_videos_desc">Allow official music-video playback and show the video button</string>
     <string name="lyrics_timing_unsynced">Unsynced lyrics</string>
     <string name="lyrics_timing_line_synced">Line-synced lyrics</string>
     <string name="lyrics_timing_word_synced">Word-synced lyrics</string>
     <string name="app_language">App language</string>
     <string name="bitrate_value">%1$d kbps</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="auto_play_music_videos">Play music videos automatically</string>
-    <string name="auto_play_music_videos_desc">Start video playback automatically for video tracks</string>
     <string name="device_connect_confirm_pairing">Confirm pairing</string>
     <string name="device_connect_pairing_code">Code: %1$s</string>
     <string name="device_connect_confirm">Codes match</string>

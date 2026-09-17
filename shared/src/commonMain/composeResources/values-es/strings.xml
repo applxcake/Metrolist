@@ -624,8 +624,6 @@
     <string name="hide_video_songs_desc">Ocultar versiones de video de canciones en búsqueda y listas de reproducción</string>
     <string name="hide_non_musical_videos">Ocultar videos no musicales</string>
     <string name="hide_non_musical_videos_desc">Conserva los videos musicales oficiales, pero oculta otro contenido de video, como vlogs y tráileres</string>
-    <string name="enable_music_videos" tools:ignore="MissingTranslation">Videos musicales</string>
-    <string name="enable_music_videos_desc" tools:ignore="MissingTranslation">Mostrar el botón de video musical y reproducir el video oficial cuando esté disponible</string>
     <string name="hide_podcasts">Ocultar podcasts</string>
     <string name="hide_podcasts_desc">Ocultar podcasts y episodios de la navegación, búsqueda y reproducción</string>
     <string name="hide_short_songs">Ocultar canciones cortas</string>
@@ -1181,8 +1179,6 @@
     <string name="import_error_no_library_matches">No se pudo encontrar ninguna coincidencia en la biblioteca de música</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="auto_play_music_videos">Reproducir videos musicales automáticamente</string>
-    <string name="auto_play_music_videos_desc">Iniciar automáticamente la reproducción de video en las pistas de video</string>
     <string name="device_connect_confirm_pairing">Confirmar vinculación</string>
     <string name="device_connect_pairing_code">Código: %1$s</string>
     <string name="device_connect_confirm">Los códigos coinciden</string>

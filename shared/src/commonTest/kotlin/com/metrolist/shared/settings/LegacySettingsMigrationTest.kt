@@ -22,7 +22,7 @@ class LegacySettingsMigrationTest {
         assertEquals(LibraryContentSort.MANUAL, settings.libraryContentSort)
         assertEquals(PlayerThumbnailStyle.COMPACT, settings.playerThumbnailStyle)
         assertEquals(PlayerBackgroundStyle.SOLID, settings.playerBackgroundStyle)
-        assertEquals(2, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(3, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -158,6 +158,67 @@ class LegacySettingsMigrationTest {
         backing.putBoolean("autoLoadMore", true)
         Settings(backing)
         assertTrue(backing.getBoolean("autoLoadMore", false))
+    }
+
+    @Test
+    fun retiredSettingsAreRemovedFromLegacyStoreAndBackupConversion() {
+        val backing =
+            MapSettings(
+                "enableMusicVideos" to true,
+                "autoPlayMusicVideos" to false,
+                "resumeOnBluetoothConnect" to true,
+            )
+
+        Settings(backing)
+
+        assertTrue(
+            listOf("enableMusicVideos", "autoPlayMusicVideos", "resumeOnBluetoothConnect")
+                .none(backing::hasKey),
+        )
+
+        val portable =
+            Settings(MapSettings()).portableSettingsFromLegacy(
+                mapOf(
+                    "contentCountry" to "DE",
+                    "enableMusicVideos" to true,
+                    "autoPlayMusicVideos" to false,
+                    "resumeOnBluetoothConnect" to true,
+                ),
+            )
+        assertEquals("DE", portable.entries.single { it.key == "contentCountry" }.value)
+        assertTrue(
+            listOf("enableMusicVideos", "autoPlayMusicVideos", "resumeOnBluetoothConnect")
+                .none { key -> portable.entries.any { it.key == key } },
+        )
+    }
+
+    @Test
+    fun versionTwoMigrationRemovesOnlyNewRetiredPlayerSettings() {
+        val backing =
+            MapSettings(
+                "settingsMigrationVersion" to 2,
+                "enableMusicVideos" to true,
+                "autoPlayMusicVideos" to false,
+                "resumeOnBluetoothConnect" to true,
+                "swipeSensitivity" to 0.5f,
+                "autoLoadMore" to true,
+                "lastFmSession" to "session-key",
+                "listenTogetherPairedRoomCode" to "pairing-code",
+                "unrelated" to "preserved",
+            )
+
+        migrateLegacySettings(backing)
+
+        assertEquals(3, backing.getInt("settingsMigrationVersion", 0))
+        assertTrue(
+            listOf("enableMusicVideos", "autoPlayMusicVideos", "resumeOnBluetoothConnect")
+                .none(backing::hasKey),
+        )
+        assertEquals(0.5f, backing.getFloat("swipeSensitivity", 0f))
+        assertTrue(backing.getBoolean("autoLoadMore", false))
+        assertEquals("session-key", backing.getString("lastFmSession", ""))
+        assertEquals("pairing-code", backing.getString("listenTogetherPairedRoomCode", ""))
+        assertEquals("preserved", backing.getString("unrelated", ""))
     }
 
     @Test

@@ -292,12 +292,18 @@ internal suspend fun <T> cachedAudioResource(
 ): T? = if (wantVideo && !videoResolutionFailed) null else load()
 
 internal fun shouldRequestQueueVideo(
-    musicVideosEnabled: Boolean,
-    autoPlayMusicVideos: Boolean,
     isVideoSong: Boolean,
+    isVideoModeActive: Boolean? = null,
     isLocal: Boolean = false,
     isPodcast: Boolean = false,
-): Boolean = !isLocal && !isPodcast && musicVideosEnabled && autoPlayMusicVideos && isVideoSong
+): Boolean {
+    if (isLocal || isPodcast) return false
+    return when (isVideoModeActive) {
+        true -> true
+        false -> false
+        null -> isVideoSong
+    }
+}
 
 internal fun manualVideoModeTarget(isVideoModeActive: Boolean): Boolean = !isVideoModeActive
 
@@ -816,8 +822,6 @@ class MusicService :
                     player.pause()
                     val wantVideo =
                         shouldRequestQueueVideo(
-                            musicVideosEnabled = Settings.shared.enableMusicVideos,
-                            autoPlayMusicVideos = Settings.shared.autoPlayMusicVideos,
                             isVideoSong = song.isVideoSong,
                         )
                     val started =
@@ -1768,9 +1772,8 @@ class MusicService :
         }
         val wantVideo =
             shouldRequestQueueVideo(
-                musicVideosEnabled = Settings.shared.enableMusicVideos,
-                autoPlayMusicVideos = Settings.shared.autoPlayMusicVideos,
                 isVideoSong = request.song.isVideoSong,
+                isVideoModeActive = Settings.shared.videoViewerVisible,
                 isLocal = request.song.isLocal || request.song.id.startsWith("local_"),
                 isPodcast = request.song.isPodcast,
             )
@@ -2451,9 +2454,8 @@ class MusicService :
                 ?.takeIf { it.id == trigger.nextVideoId } ?: return
         val wantNextVideo =
             shouldRequestQueueVideo(
-                musicVideosEnabled = Settings.shared.enableMusicVideos,
-                autoPlayMusicVideos = Settings.shared.autoPlayMusicVideos,
                 isVideoSong = nextSong.isVideoSong,
+                isVideoModeActive = Settings.shared.videoViewerVisible,
                 isLocal = nextSong.isLocal || nextSong.id.startsWith("local_"),
                 isPodcast = nextSong.isPodcast,
             )
@@ -2959,9 +2961,6 @@ class MusicService :
     }
 
     fun setVideoMode(wantVideo: Boolean) {
-        if (wantVideo) {
-            Settings.shared.enableMusicVideos = true
-        }
         setVideoViewerVisible(wantVideo)
         if (wantVideo && !_isVideoModeActive.value) {
             requestVideoMode(wantVideo = true)
@@ -2978,7 +2977,6 @@ class MusicService :
 
     private fun requestVideoMode(wantVideo: Boolean) {
         val sourceSong = player.currentSong.value ?: return
-        if (wantVideo && !Settings.shared.enableMusicVideos) return
         val sync = AndroidDeviceConnect.manager.playbackSync
         val syncSessionId = sync.state.value.sessionId
         val syncQueueRevision = sync.queueRevision

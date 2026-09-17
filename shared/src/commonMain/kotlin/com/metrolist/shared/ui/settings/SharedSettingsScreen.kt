@@ -1680,13 +1680,6 @@ fun rememberMetrolistSettingsRegistry(
                 switch("stopOnTaskClear", stringResource(Res.string.stop_music_on_task_clear), checked = settings.stopMusicOnTaskClear) {
                     settings.stopMusicOnTaskClear = it
                 }
-                switch(
-                    "resumeBluetooth",
-                    stringResource(Res.string.resume_on_bluetooth_connect),
-                    checked = settings.resumeOnBluetoothConnect,
-                ) {
-                    settings.resumeOnBluetoothConnect = it
-                }
                 switch("keepScreenOn", stringResource(Res.string.keep_screen_on_when_player_is_expanded), checked = settings.keepScreenOn) {
                     settings.keepScreenOn = it
                 }
@@ -1781,22 +1774,6 @@ fun rememberMetrolistSettingsRegistry(
                 settings.hideVideoSongs = it
                 BlockedContent.contentFiltersChanged()
                 host.onSettingChanged(SettingsChangeEffect.CONTENT, null)
-            }
-            if (host.platform != SettingsPlatform.IOS) {
-                switch(
-                    id = "musicVideos",
-                    title = stringResource(Res.string.enable_music_videos),
-                    description = stringResource(Res.string.enable_music_videos_desc),
-                    checked = settings.enableMusicVideos,
-                ) { settings.enableMusicVideos = it }
-                if (settings.enableMusicVideos) {
-                    switch(
-                        id = "autoPlayMusicVideos",
-                        title = stringResource(Res.string.auto_play_music_videos),
-                        description = stringResource(Res.string.auto_play_music_videos_desc),
-                        checked = settings.autoPlayMusicVideos,
-                    ) { settings.autoPlayMusicVideos = it }
-                }
             }
             switch(
                 id = "hideNonMusicalVideos",

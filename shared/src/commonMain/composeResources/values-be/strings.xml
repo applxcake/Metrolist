@@ -151,7 +151,6 @@
     <string name="backup_restore_title">Рэзервовае капіраванне ды аднеўленне</string>
     <string name="import_playlist">Імпартаваць плей-ліст</string>
     <string name="playlist_name">Назва плей-ліста</string>
-    <string name="enable_music_videos_desc">Дазволіць прайграванне афіцыйных музычных відэа і паказваць кнопку відэа</string>
     <string name="equalizer">Эквалайзер</string>
     <string name="lyrics_timing_unsynced">Несінхранізаваны тэкст</string>
     <string name="lyrics_timing_line_synced">Тэкст, сінхранізаваны па радках</string>
@@ -165,8 +164,6 @@
     <string name="imported_playlist">Імпартаваны плей-ліст</string>
     <string name="bitrate_value">%1$d кбіт/с</string>
     <string name="sample_rate_value">%1$d Гц</string>
-    <string name="auto_play_music_videos">Аўтаматычна прайграваць музычныя відэа</string>
-    <string name="auto_play_music_videos_desc">Аўтаматычна запускаць відэа для відэатрэкаў</string>
     <string name="device_connect_confirm_pairing">Пацвердзіць спалучэнне</string>
     <string name="device_connect_pairing_code">Код: %1$s</string>
     <string name="device_connect_confirm">Коды супадаюць</string>

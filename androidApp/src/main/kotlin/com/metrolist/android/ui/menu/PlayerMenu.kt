@@ -439,8 +439,7 @@ fun PlayerMenu(
                 val canToggle = currentSongItem?.canToggleMusicVideo == true
                 val videoModeAvailable =
                     !isInListenTogetherRoom &&
-                        canToggle &&
-                        (isCurrentlyVideo || Settings.shared.enableMusicVideos)
+                        canToggle
                 if (videoModeAvailable) {
                     item {
                         PlayerMenuActionGroup(

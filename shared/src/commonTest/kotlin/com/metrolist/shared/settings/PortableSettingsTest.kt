@@ -265,6 +265,62 @@ class PortableSettingsTest {
     }
 
     @Test
+    fun retiredSettingsRemainValidButAreIgnoredByPortableAndFullRestore() {
+        val preChangeBackup =
+            PortableSettings(
+                entries =
+                    listOf(
+                        PortableSetting("autoPlayMusicVideos", SettingType.BOOLEAN, "true"),
+                        PortableSetting("contentCountry", SettingType.STRING, "DE"),
+                        PortableSetting("enableMusicVideos", SettingType.BOOLEAN, "false"),
+                        PortableSetting("innerTubeCookie", SettingType.STRING, "old-cookie"),
+                        PortableSetting("resumeOnBluetoothConnect", SettingType.BOOLEAN, "true"),
+                    ),
+            )
+
+        val portableBacking = FakeSettings()
+        Settings(portableBacking).importPortableSettings(preChangeBackup)
+        val portable = Settings(portableBacking)
+        assertEquals("DE", portable.contentCountry)
+        assertEquals("", portable.innerTubeCookie)
+        assertTrue(
+            listOf("enableMusicVideos", "autoPlayMusicVideos", "resumeOnBluetoothConnect")
+                .none(portableBacking::hasKey),
+        )
+
+        val fullBacking = FakeSettings()
+        Settings(fullBacking).importBackupSettings(preChangeBackup)
+        val full = Settings(fullBacking)
+        assertEquals("DE", full.contentCountry)
+        assertEquals("old-cookie", full.innerTubeCookie)
+        assertTrue(
+            listOf("enableMusicVideos", "autoPlayMusicVideos", "resumeOnBluetoothConnect")
+                .none(fullBacking::hasKey),
+        )
+    }
+
+    @Test
+    fun retiredSettingTypesAndValuesRemainStrict() {
+        val settings = Settings(FakeSettings())
+
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            settings.validatePortableSettings(
+                PortableSettings(entries = listOf(PortableSetting("enableMusicVideos", SettingType.STRING, "true"))),
+            )
+        }
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            settings.validatePortableSettings(
+                PortableSettings(entries = listOf(PortableSetting("autoPlayMusicVideos", SettingType.BOOLEAN, "yes"))),
+            )
+        }
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            settings.validatePortableSettings(
+                PortableSettings(entries = listOf(PortableSetting("unknownSetting", SettingType.BOOLEAN, "true"))),
+            )
+        }
+    }
+
+    @Test
     fun legacySettingsMapAliasesAndKeepSecrets() {
         val settings = Settings(FakeSettings())
         val portable =

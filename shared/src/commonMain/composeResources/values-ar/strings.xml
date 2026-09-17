@@ -261,7 +261,6 @@
     <string name="import_playlist">استورد قائمة الأغاني</string>
     <string name="playlist_name">اسم قائمة الأغاني</string>
     <string name="scrobble_login_failed">فشل تسجيل الدخول</string>
-    <string name="enable_music_videos_desc">السماح بتشغيل مقاطع الفيديو الموسيقية الرسمية وإظهار زر الفيديو</string>
     <string name="equalizer">موازن الصوت</string>
     <string name="lyrics_timing_unsynced">كلمات غير متزامنة</string>
     <string name="lyrics_timing_line_synced">كلمات متزامنة حسب السطر</string>
@@ -278,8 +277,6 @@
     <string name="imported_playlist">قائمة أغاني مستوردة</string>
     <string name="bitrate_value">%1$d كيلوبت/ث</string>
     <string name="sample_rate_value">%1$d هرتز</string>
-    <string name="auto_play_music_videos">تشغيل مقاطع الفيديو الموسيقية تلقائيًا</string>
-    <string name="auto_play_music_videos_desc">بدء تشغيل الفيديو تلقائيًا للمقاطع المرئية</string>
     <string name="device_connect_confirm_pairing">تأكيد الاقتران</string>
     <string name="device_connect_pairing_code">الرمز: %1$s</string>
     <string name="device_connect_confirm">الرمزان متطابقان</string>

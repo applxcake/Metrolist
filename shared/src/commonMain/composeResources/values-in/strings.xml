@@ -523,8 +523,6 @@
     <string name="content_filters_title">Filter Konten</string>
     <string name="hide_video_songs">Sembunyikan video lagu</string>
     <string name="hide_non_musical_videos">Sembunyikan video non-musik</string>
-    <string name="enable_music_videos" tools:ignore="MissingTranslation">Video Musik</string>
-    <string name="enable_music_videos_desc" tools:ignore="MissingTranslation">Tampilkan tombol musik video dan putar video resmi bila tersedia</string>
     <string name="hide_podcasts">Sembunyikan podcast</string>
     <string name="hide_podcasts_desc">Sembunyikan podcast dan episode dari penjelajahan, pencarian, dan pemutaran</string>
     <string name="hide_short_songs">Sembunyikan lagu pendek</string>
@@ -1159,8 +1157,6 @@
     <string name="ms_unit">ms</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="auto_play_music_videos">Putar video musik secara otomatis</string>
-    <string name="auto_play_music_videos_desc">Mulai pemutaran video secara otomatis untuk trek video</string>
     <string name="device_connect_confirm_pairing">Konfirmasi penyandingan</string>
     <string name="device_connect_pairing_code">Kode: %1$s</string>
     <string name="device_connect_confirm">Kode cocok</string>

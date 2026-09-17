@@ -353,8 +353,6 @@ fun PlayerScreen(
         shouldShowVideoButton(
             isListenTogetherGuest = isListenTogetherGuest,
             hideVideoSongs = Settings.shared.hideVideoSongs,
-            musicVideosEnabled = Settings.shared.enableMusicVideos,
-            isVideoModeActive = isVideoModeActive,
             songId = currentSong?.id,
             musicVideoType = currentSong?.musicVideoType,
         )

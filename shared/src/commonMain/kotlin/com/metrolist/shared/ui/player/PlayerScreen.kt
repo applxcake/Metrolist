@@ -214,13 +214,10 @@ private fun Modifier.artworkSwipe(
 internal fun shouldShowVideoButton(
     isListenTogetherGuest: Boolean = false,
     hideVideoSongs: Boolean = Settings.shared.hideVideoSongs,
-    musicVideosEnabled: Boolean = Settings.shared.enableMusicVideos,
-    isVideoModeActive: Boolean = false,
     songId: String? = null,
     musicVideoType: String? = null,
 ): Boolean {
     if (isListenTogetherGuest) return false
-    if (!musicVideosEnabled && !isVideoModeActive) return false
     if (hideVideoSongs) return false
     if (songId == null) return false
     if (parseMusicVideoType(musicVideoType) == MusicVideoType.PODCAST_EPISODE) return false
@@ -753,7 +750,6 @@ fun PlayerScreen(
                                                     shouldShowVideoButton(
                                                         songId = song.id,
                                                         musicVideoType = song.musicVideoType,
-                                                        isVideoModeActive = isVideoActive,
                                                     )
 
                                                 ButtonGroup(
@@ -2242,7 +2238,6 @@ private fun LandscapePlayerContent(
                                     shouldShowVideoButton(
                                         songId = song.id,
                                         musicVideoType = song.musicVideoType,
-                                        isVideoModeActive = isVideoActive,
                                     )
                                 ButtonGroup(
                                     overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },

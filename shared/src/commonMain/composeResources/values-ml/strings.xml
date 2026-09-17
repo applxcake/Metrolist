@@ -166,7 +166,6 @@
     <string name="import_playlist">പ്ലേലിസ്റ്റ് ഇറക്കുമതി ചെയ്യുക</string>
     <string name="playlist_name">പ്ലേലിസ്റ്റ് പേര്</string>
     <string name="scrobble_login_failed">Login പരാജയപ്പെട്ടു</string>
-    <string name="enable_music_videos_desc">ഔദ്യോഗിക മ്യൂസിക് വീഡിയോകൾ പ്ലേ ചെയ്യാൻ അനുവദിക്കുകയും വീഡിയോ ബട്ടൺ കാണിക്കുകയും ചെയ്യുക</string>
     <string name="equalizer">ഇക്വലൈസർ</string>
     <string name="lyrics_timing_unsynced">സമന്വയിപ്പിക്കാത്ത വരികൾ</string>
     <string name="lyrics_timing_line_synced">വരി അടിസ്ഥാനത്തിൽ സമന്വയിപ്പിച്ച വരികൾ</string>
@@ -183,8 +182,6 @@
     <string name="imported_playlist">കൊണ്ടുവന്ന പ്ലേലിസ്റ്റ്</string>
     <string name="bitrate_value">%1$d കിലോബിറ്റ്/സെക്കൻഡ്</string>
     <string name="sample_rate_value">%1$d ഹെർട്സ്</string>
-    <string name="auto_play_music_videos">മ്യൂസിക് വീഡിയോകൾ സ്വയമേവ പ്ലേ ചെയ്യുക</string>
-    <string name="auto_play_music_videos_desc">വീഡിയോ ട്രാക്കുകൾക്കായി വീഡിയോ പ്ലേബാക്ക് സ്വയമേവ ആരംഭിക്കുക</string>
     <string name="device_connect_confirm_pairing">ജോടിയാക്കൽ സ്ഥിരീകരിക്കുക</string>
     <string name="device_connect_pairing_code">കോഡ്: %1$s</string>
     <string name="device_connect_confirm">കോഡുകൾ പൊരുത്തപ്പെടുന്നു</string>

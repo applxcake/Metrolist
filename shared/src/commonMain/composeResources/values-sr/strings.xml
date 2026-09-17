@@ -180,7 +180,6 @@
     <string name="import_playlist">Uvezi plejlistu</string>
     <string name="playlist_name">Ime plejliste</string>
     <string name="scrobble_login_failed">Neuspešna prijava</string>
-    <string name="enable_music_videos_desc">Дозволи репродукцију званичних музичких спотова и прикажи дугме за видео</string>
     <string name="equalizer">Ekvalizator</string>
     <string name="lyrics_timing_unsynced">Несинхронизовани стихови</string>
     <string name="lyrics_timing_line_synced">Стихови синхронизовани по редовима</string>
@@ -197,8 +196,6 @@
     <string name="imported_playlist">Plejlista je uvezena</string>
     <string name="bitrate_value">%1$d кбит/с</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="auto_play_music_videos">Аутоматски репродукуј музичке спотове</string>
-    <string name="auto_play_music_videos_desc">Аутоматски покрени видео за видео записе</string>
     <string name="device_connect_confirm_pairing">Потврдите упаривање</string>
     <string name="device_connect_pairing_code">Код: %1$s</string>
     <string name="device_connect_confirm">Кодови се подударају</string>

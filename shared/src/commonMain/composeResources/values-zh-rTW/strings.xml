@@ -165,7 +165,6 @@
     <string name="import_playlist">匯入播放清單</string>
     <string name="playlist_name">名稱</string>
     <string name="scrobble_login_failed">登入失敗</string>
-    <string name="enable_music_videos_desc">允許播放官方音樂影片並顯示影片按鈕</string>
     <string name="equalizer">等化器</string>
     <string name="lyrics_timing_unsynced">未同步歌詞</string>
     <string name="lyrics_timing_line_synced">逐行同步歌詞</string>
@@ -182,8 +181,6 @@
     <string name="imported_playlist">已匯入的播放清單</string>
     <string name="bitrate_value">%1$d 千位元/秒</string>
     <string name="sample_rate_value">%1$d 赫茲</string>
-    <string name="auto_play_music_videos">自動播放音樂影片</string>
-    <string name="auto_play_music_videos_desc">自動為影片曲目開始播放影片</string>
     <string name="device_connect_confirm_pairing">確認配對</string>
     <string name="device_connect_pairing_code">驗證碼：%1$s</string>
     <string name="device_connect_confirm">驗證碼相符</string>

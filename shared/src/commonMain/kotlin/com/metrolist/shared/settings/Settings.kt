@@ -17,14 +17,12 @@ import com.metrolist.shared.constants.AppIconKey
 import com.metrolist.shared.constants.AppleMusicArtistImagesKey
 import com.metrolist.shared.constants.AppleMusicArtistVideoResolutionKey
 import com.metrolist.shared.constants.AppleMusicArtistVideosKey
-import com.metrolist.shared.constants.AutoPlayMusicVideosKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
 import com.metrolist.shared.constants.DeletedPlaylistIdsJsonKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
 import com.metrolist.shared.constants.DevtoolsUnlockedKey
 import com.metrolist.shared.constants.DownloadQueueJsonKey
-import com.metrolist.shared.constants.EnableMusicVideosKey
 import com.metrolist.shared.constants.ExplicitOnlyKey
 import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
 import com.metrolist.shared.constants.GitHubNTransformEnabledKey
@@ -111,8 +109,6 @@ class Settings(
     var explicitOnly by preference(ExplicitOnlyKey.name, false)
     var hideVideoSongs by preference(false)
     var hideNonMusicalVideos by preference(HideNonMusicalVideosKey.name, false)
-    var enableMusicVideos by preference(EnableMusicVideosKey.name, true)
-    var autoPlayMusicVideos by preference(AutoPlayMusicVideosKey.name, true)
     var hidePodcasts by preference(false)
     var hideShortSongs by preference(HideShortSongsKey.name, false)
     var minimumSongDurationSeconds by preference(MinimumSongDurationSecondsKey.name, 30)
@@ -190,7 +186,6 @@ class Settings(
     var autoSkipNextOnError by preference(false)
     var seekExtraSeconds by preference(false)
     var seekDurationSeconds by preference(SeekDurationSecondsKey.name, 10)
-    var resumeOnBluetoothConnect by preference(false)
     var stopMusicOnTaskClear by preference(false)
     var githubNTransformEnabled by preference(GitHubNTransformEnabledKey.name, false)
     var githubNTransformConfigUrl by preference(
@@ -497,7 +492,7 @@ class Settings(
         backup: PortableSettings,
         excludedKeys: Set<String>,
     ) {
-        backup.entries.filterNot { it.key in excludedKeys }.forEach { entry ->
+        backup.entries.filterNot { it.key in excludedKeys || it.key in retiredPortableSettingTypes }.forEach { entry ->
             when (entry.type) {
                 SettingType.STRING -> settings.putString(entry.key, entry.value)
                 SettingType.BOOLEAN -> settings.putBoolean(entry.key, entry.value.toBooleanStrict())
@@ -513,7 +508,9 @@ class Settings(
         val entries = backup.entries
         require(entries.map(PortableSetting::key).distinct().size == entries.size) { "Backup contains duplicate settings" }
         entries.forEach { entry ->
-            require(settingTypes[entry.key] == entry.type) { "Invalid backup setting type for ${entry.key}" }
+            require((settingTypes[entry.key] ?: retiredPortableSettingTypes[entry.key]) == entry.type) {
+                "Invalid backup setting type for ${entry.key}"
+            }
             require(entry.isValidValue()) { "Invalid backup setting value for ${entry.key}" }
         }
     }
@@ -698,6 +695,14 @@ data class PortableSetting(
 
 @Serializable
 enum class SettingType { STRING, BOOLEAN, INT, LONG, FLOAT }
+
+/** Types retained only so backups from before a setting was removed remain importable. */
+internal val retiredPortableSettingTypes =
+    mapOf(
+        "enableMusicVideos" to SettingType.BOOLEAN,
+        "autoPlayMusicVideos" to SettingType.BOOLEAN,
+        "resumeOnBluetoothConnect" to SettingType.BOOLEAN,
+    )
 
 private fun PortableSetting.isValidValue(): Boolean =
     when (type) {

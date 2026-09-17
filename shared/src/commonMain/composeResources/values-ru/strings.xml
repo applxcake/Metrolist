@@ -639,8 +639,6 @@
     <string name="hide_video_songs_desc">Скрыть видео версии песен в поиске и плейлистах</string>
     <string name="hide_non_musical_videos">Скрыть не-музыкальные видео</string>
     <string name="hide_non_musical_videos_desc">Оставить официальные музыкальные видео но скрыть другой видео контент по типу как влоги и трейлеры</string>
-    <string name="enable_music_videos" tools:ignore="MissingTranslation">Музыкальные видео</string>
-    <string name="enable_music_videos_desc" tools:ignore="MissingTranslation">Показать кнопку музыкальные видео и воспроизвести официальное видео если доступно</string>
     <string name="hide_podcasts">Скрыть подкасты</string>
     <string name="hide_podcasts_desc">Скрыть подкасты и эпизоды из обзора, поиска и воспроизведения</string>
     <string name="hide_short_songs">Скрыть короткие песни</string>
@@ -1424,8 +1422,6 @@
     <string name="imported_playlist">Импортированный плейлист</string>
     <string name="bitrate_value">%1$d кбит/с</string>
     <string name="sample_rate_value">%1$d Гц</string>
-    <string name="auto_play_music_videos">Автоматически воспроизводить музыкальные видео</string>
-    <string name="auto_play_music_videos_desc">Автоматически запускать видео для видеотреков</string>
     <string name="device_connect_confirm_pairing">Подтвердить сопряжение</string>
     <string name="device_connect_pairing_code">Код: %1$s</string>
     <string name="device_connect_confirm">Коды совпадают</string>

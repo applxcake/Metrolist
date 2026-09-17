@@ -79,6 +79,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -844,7 +845,17 @@ fun MetrolistApp(
                                     FocusRequester.Default
                                 },
                             onScrollToTop = ::requestScrollToTop,
-                            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (isInPipMode) 0f else 1f },
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer { alpha = if (isInPipMode) 0f else 1f }
+                                    .then(
+                                        if (isPlayerExpandedOrExpanding) {
+                                            Modifier.semantics { hideFromAccessibility() }
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
                         ) {
                             Box(Modifier.fillMaxSize()) {
                                 Scaffold(

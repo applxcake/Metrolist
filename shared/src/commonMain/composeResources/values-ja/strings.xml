@@ -160,7 +160,6 @@
     <string name="import_playlist">プレイリストをインポート</string>
     <string name="playlist_name">プレイリストの名前</string>
     <string name="scrobble_login_failed">ログインに失敗しました</string>
-    <string name="enable_music_videos_desc">公式ミュージックビデオの再生を許可し、動画ボタンを表示します</string>
     <string name="equalizer">イコライザー</string>
     <string name="lyrics_timing_unsynced">同期なしの歌詞</string>
     <string name="lyrics_timing_line_synced">行単位で同期した歌詞</string>
@@ -177,8 +176,6 @@
     <string name="imported_playlist">インポートしたプレイリスト</string>
     <string name="bitrate_value">%1$d kbps</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="auto_play_music_videos">ミュージックビデオを自動再生</string>
-    <string name="auto_play_music_videos_desc">動画トラックの動画再生を自動的に開始します</string>
     <string name="device_connect_confirm_pairing">ペア設定を確認</string>
     <string name="device_connect_pairing_code">コード: %1$s</string>
     <string name="device_connect_confirm">コードが一致しています</string>

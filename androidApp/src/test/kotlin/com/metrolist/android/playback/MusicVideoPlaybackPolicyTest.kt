@@ -15,20 +15,17 @@ class MusicVideoPlaybackPolicyTest {
     }
 
     @Test
-    fun availabilityAndAutomaticActivationAreIndependent() {
-        assertFalse(shouldRequestQueueVideo(musicVideosEnabled = false, autoPlayMusicVideos = true, isVideoSong = true))
-        assertTrue(shouldRequestQueueVideo(musicVideosEnabled = true, autoPlayMusicVideos = true, isVideoSong = true))
-        assertFalse(shouldRequestQueueVideo(musicVideosEnabled = true, autoPlayMusicVideos = false, isVideoSong = true))
-        assertFalse(shouldRequestQueueVideo(musicVideosEnabled = true, autoPlayMusicVideos = true, isVideoSong = false))
+    fun automaticVideoRequestForVideoSongs() {
+        assertTrue(shouldRequestQueueVideo(isVideoSong = true))
+        assertFalse(shouldRequestQueueVideo(isVideoSong = false))
     }
 
     @Test
     fun manualSelectionEnablesAnInitiallyAudioOnlyVideoSong() {
         val automaticVideo =
             shouldRequestQueueVideo(
-                musicVideosEnabled = true,
-                autoPlayMusicVideos = false,
                 isVideoSong = true,
+                isVideoModeActive = false,
             )
         val manualVideo = manualVideoModeTarget(isVideoModeActive = automaticVideo)
 
@@ -38,20 +35,34 @@ class MusicVideoPlaybackPolicyTest {
     }
 
     @Test
-    fun localAndPodcastItemsNeverRequestVideo() {
+    fun audioModeActiveSuppressesVideoEvenForVideoSongs() {
         assertFalse(
             shouldRequestQueueVideo(
-                musicVideosEnabled = true,
-                autoPlayMusicVideos = true,
                 isVideoSong = true,
+                isVideoModeActive = false,
+            ),
+        )
+    }
+
+    @Test
+    fun videoModeActiveRequestsVideoForStandardSongs() {
+        assertTrue(
+            shouldRequestQueueVideo(
+                isVideoSong = false,
+                isVideoModeActive = true,
+            ),
+        )
+        assertFalse(
+            shouldRequestQueueVideo(
+                isVideoSong = false,
+                isVideoModeActive = true,
                 isLocal = true,
             ),
         )
         assertFalse(
             shouldRequestQueueVideo(
-                musicVideosEnabled = true,
-                autoPlayMusicVideos = true,
-                isVideoSong = true,
+                isVideoSong = false,
+                isVideoModeActive = true,
                 isPodcast = true,
             ),
         )

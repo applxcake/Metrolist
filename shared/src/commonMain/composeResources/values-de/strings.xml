@@ -609,8 +609,6 @@
     <string name="hide_video_songs_desc">Videoversionen von Songs in Suche und Playlists ausblenden</string>
     <string name="hide_non_musical_videos">Nicht-musikalische Videos ausblenden</string>
     <string name="hide_non_musical_videos_desc">Offizielle Musikvideos behalten, aber andere Videoinhalte wie Vlogs und Trailer ausblenden</string>
-    <string name="enable_music_videos" tools:ignore="MissingTranslation">Musikvideos</string>
-    <string name="enable_music_videos_desc" tools:ignore="MissingTranslation">Schaltfläche für Musikvideos anzeigen und das offizielle Video abspielen, wenn verfügbar</string>
     <string name="hide_podcasts">Podcasts ausblenden</string>
     <string name="hide_podcasts_desc">Podcasts und Episoden beim Durchsuchen, Suchen und bei der Wiedergabe ausblenden</string>
     <string name="hide_short_songs">Kurze Songs ausblenden</string>
@@ -1336,7 +1334,6 @@
     <string name="disable_load_more_when_repeat_all">Automatisches Laden im Wiederholungsmodus \u0022Alle\u0022 deaktivieren</string>
     <string name="disable_load_more_when_repeat_all_desc">Nicht automatisch weitere Songs oder ähnliche Inhalte laden, wenn der Wiederholungsmodus \u0022Alle\u0022 aktiviert ist</string>
     <string name="pause_music_when_media_is_muted">Musik pausieren, wenn Medien stummgeschaltet sind</string>
-    <string name="resume_on_bluetooth_connect">Bei Bluetooth-Verbindung fortsetzen</string>
     <string name="beta_tag">[BETA]</string>
     <string name="crossfade">Crossfade</string>
     <string name="crossfade_desc">Crossfade zwischen Songs</string>
@@ -1414,8 +1411,6 @@
     <string name="startup_error_title">Metrolist-Startfehler</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="auto_play_music_videos">Musikvideos automatisch wiedergeben</string>
-    <string name="auto_play_music_videos_desc">Videowiedergabe für Videotitel automatisch starten</string>
     <string name="device_connect_confirm_pairing">Kopplung bestätigen</string>
     <string name="device_connect_pairing_code">Code: %1$s</string>
     <string name="device_connect_confirm">Codes stimmen überein</string>

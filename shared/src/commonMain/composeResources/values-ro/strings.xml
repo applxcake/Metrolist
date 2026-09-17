@@ -624,8 +624,6 @@
     <string name="hide_video_songs_desc">Ascunde versiunile video ale melodiilor în căutare și playlisturi</string>
     <string name="hide_non_musical_videos">Ascunde videoclipurile non-muzicale</string>
     <string name="hide_non_musical_videos_desc">Păstrează videoclipurile muzicale oficiale, dar ascunde alte tipuri de videoclipuri precum vloguri și trailere</string>
-    <string name="enable_music_videos" tools:ignore="MissingTranslation">Videoclipuri muzicale</string>
-    <string name="enable_music_videos_desc" tools:ignore="MissingTranslation">Afișează butonul videoclip muzical și redă videoclipul oficial atunci când este disponibil</string>
     <string name="hide_podcasts">Ascunde podcasturile</string>
     <string name="hide_podcasts_desc">Ascunde podcasturile și episoadele din navigare, căutare și redare</string>
     <string name="hide_short_songs">Ascunde melodiile scurte</string>
@@ -1377,7 +1375,6 @@
     <string name="disable_load_more_when_repeat_all">Dezactivează încărcarea automată în modul Repetă Tot</string>
     <string name="disable_load_more_when_repeat_all_desc">Nu încărca automat mai multe melodii sau conținut similar când este activat modul repetă tot</string>
     <string name="pause_music_when_media_is_muted">Întrerupe muzica atunci când volumul media este oprit</string>
-    <string name="resume_on_bluetooth_connect">Reia redarea la conectarea prin Bluetooth</string>
     <string name="keep_screen_on_when_player_is_expanded">Menține ecranul aprins când playerul este extins</string>
     <string name="beta_tag">[BETA]</string>
     <string name="crossfade">Tranziție</string>
@@ -2409,8 +2406,6 @@
     <string name="ms_unit">ms</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="auto_play_music_videos">Redă automat videoclipurile muzicale</string>
-    <string name="auto_play_music_videos_desc">Pornește automat redarea video pentru piesele video</string>
     <string name="device_connect_confirm_pairing">Confirmați asocierea</string>
     <string name="device_connect_pairing_code">Cod: %1$s</string>
     <string name="device_connect_confirm">Codurile coincid</string>

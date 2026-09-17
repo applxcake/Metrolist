@@ -504,7 +504,6 @@
     <string name="scrobble_connection_failed">Připojení se nepodařilo</string>
     <string name="scrobble_sensitivity">Citlivost</string>
     <string name="lastfm_connect_account">Připoj svůj Last.fm účet</string>
-    <string name="enable_music_videos_desc">Povolit přehrávání oficiálních hudebních videí a zobrazit tlačítko videa</string>
     <string name="listen_together_username_required">Uživatelské jméno je povinné</string>
     <string name="listen_together_lobby_code">Kód lobby</string>
     <string name="listen_together_settings_description">Nastavit server, uživatelské jméno a další</string>
@@ -886,8 +885,6 @@
     <string name="ms_unit">ms</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="auto_play_music_videos">Přehrávat hudební videa automaticky</string>
-    <string name="auto_play_music_videos_desc">Automaticky spustit přehrávání videa u video skladeb</string>
     <string name="device_connect_confirm_pairing">Potvrdit párování</string>
     <string name="device_connect_pairing_code">Kód: %1$s</string>
     <string name="device_connect_confirm">Kódy se shodují</string>

@@ -624,8 +624,6 @@
     <string name="hide_video_songs_desc">Ocultar versões em vídeo das músicas na pesquisa e listas de reprodução</string>
     <string name="hide_non_musical_videos">Esconder vídeos não-musicais</string>
     <string name="hide_non_musical_videos_desc">Mantém videoclipes oficiais porém esconde outros vídeos como vlogs e trailers</string>
-    <string name="enable_music_videos" tools:ignore="MissingTranslation">Videoclipes</string>
-    <string name="enable_music_videos_desc" tools:ignore="MissingTranslation">Mostra o botão videoclipe e toca o vídeo oficial quando disponível</string>
     <string name="hide_podcasts">Ocultar podcasts</string>
     <string name="hide_podcasts_desc">Ocultar podcasts e episódios da navegação, pesquisa, e reprodução</string>
     <string name="hide_short_songs">Ocultar músicas curtas</string>
@@ -697,8 +695,6 @@
     <string name="music_video_type">Videoclipe</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="auto_play_music_videos">Reproduzir videoclipes automaticamente</string>
-    <string name="auto_play_music_videos_desc">Iniciar automaticamente a reprodução de vídeo em faixas de vídeo</string>
     <string name="device_connect_confirm_pairing">Confirmar pareamento</string>
     <string name="device_connect_pairing_code">Código: %1$s</string>
     <string name="device_connect_confirm">Os códigos coincidem</string>

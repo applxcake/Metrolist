@@ -16,11 +16,11 @@ import kotlin.time.Instant
 
 class DesktopVideoPlaybackPolicyTest {
     @Test
-    fun availabilityAndAutomaticActivationAreIndependent() {
-        assertFalse(shouldRequestDesktopVideo(false, true, true, true, true))
-        assertTrue(shouldRequestDesktopVideo(true, false, true, false, false))
-        assertTrue(shouldRequestDesktopVideo(true, true, false, false, true))
-        assertFalse(shouldRequestDesktopVideo(true, false, false, false, true))
+    fun videoRequestedWhenViewerFullscreenOrVideoSong() {
+        assertTrue(shouldRequestDesktopVideo(true, false, false))
+        assertTrue(shouldRequestDesktopVideo(false, true, false))
+        assertTrue(shouldRequestDesktopVideo(false, false, true))
+        assertFalse(shouldRequestDesktopVideo(false, false, false))
     }
 
     @Test
@@ -89,12 +89,10 @@ class DesktopVideoPlaybackPolicyTest {
     fun synchronizedSongDoesNotResolveACounterpartFromLocalViewerPreferences() {
         for (viewerOpen in listOf(false, true)) {
             for (fullscreen in listOf(false, true)) {
-                assertFalse(shouldRequestDesktopVideo(true, true, viewerOpen, fullscreen, false, synchronizedPlayback = true))
-                assertTrue(shouldRequestDesktopVideo(true, true, viewerOpen, fullscreen, true, synchronizedPlayback = true))
-                assertFalse(shouldRequestDesktopVideo(true, false, viewerOpen, fullscreen, true, synchronizedPlayback = true))
+                assertFalse(shouldRequestDesktopVideo(viewerOpen, fullscreen, false, synchronizedPlayback = true))
+                assertTrue(shouldRequestDesktopVideo(viewerOpen, fullscreen, true, synchronizedPlayback = true))
             }
         }
-        assertFalse(shouldRequestDesktopVideo(false, true, true, true, true, synchronizedPlayback = true))
     }
 
     @Test

@@ -264,13 +264,10 @@ internal fun PlayerBottomControls(
 internal fun shouldShowVideoButton(
     isListenTogetherGuest: Boolean,
     hideVideoSongs: Boolean,
-    musicVideosEnabled: Boolean,
-    isVideoModeActive: Boolean = false,
     songId: String?,
     musicVideoType: String?,
 ): Boolean {
     if (isListenTogetherGuest) return false
-    if (!musicVideosEnabled && !isVideoModeActive) return false
     if (hideVideoSongs) return false
     if (songId == null) return false
     if (parseMusicVideoType(musicVideoType) == MusicVideoType.PODCAST_EPISODE) return false

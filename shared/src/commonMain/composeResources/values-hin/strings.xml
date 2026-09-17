@@ -409,14 +409,11 @@
     <string name="appearance_show_library_tab">Library ki tab dikhaye</string>
     <string name="mysterious_fourth_tab">Gupt chautha tab</string>
     <string name="mysterious_fourth_tab_description">Baki tabs chup chuke hain. Settings kholne aur unhe vapas bulane ke liye khata menu khole.</string>
-    <string name="enable_music_videos_desc">Official music video chalane dein aur video button dikhayein</string>
     <string name="lyrics_timing_unsynced">Bina sync ke lyrics</string>
     <string name="lyrics_timing_line_synced">Line se sync kiye lyrics</string>
     <string name="lyrics_timing_word_synced">Har shabd se sync kiye lyrics</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="auto_play_music_videos">Music video apne aap chalayein</string>
-    <string name="auto_play_music_videos_desc">Video track ke liye video apne aap shuru karein</string>
     <string name="device_connect_confirm_pairing">Pairing confirm karo</string>
     <string name="device_connect_pairing_code">Code: %1$s</string>
     <string name="device_connect_confirm">Codes match karte hain</string>

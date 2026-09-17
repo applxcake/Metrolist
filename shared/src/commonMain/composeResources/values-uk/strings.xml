@@ -178,7 +178,6 @@
     <string name="import_playlist">Імпортувати плейлист</string>
     <string name="playlist_name">Назва плейлиста</string>
     <string name="scrobble_login_failed">Помилка входу</string>
-    <string name="enable_music_videos_desc">Дозволити відтворення офіційних музичних відео та показувати кнопку відео</string>
     <string name="equalizer">Еквалайзер</string>
     <string name="lyrics_timing_unsynced">Несинхронізований текст</string>
     <string name="lyrics_timing_line_synced">Текст із синхронізацією за рядками</string>
@@ -195,8 +194,6 @@
     <string name="imported_playlist">Імпортований плейлист</string>
     <string name="bitrate_value">%1$d кбіт/с</string>
     <string name="sample_rate_value">%1$d Гц</string>
-    <string name="auto_play_music_videos">Автоматично відтворювати музичні відео</string>
-    <string name="auto_play_music_videos_desc">Автоматично запускати відео для відеотреків</string>
     <string name="device_connect_confirm_pairing">Підтвердити сполучення</string>
     <string name="device_connect_pairing_code">Код: %1$s</string>
     <string name="device_connect_confirm">Коди збігаються</string>

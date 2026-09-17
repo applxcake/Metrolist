@@ -172,7 +172,6 @@
     <string name="import_playlist">ייבוא פלייליסט</string>
     <string name="playlist_name">שם פלייליסט</string>
     <string name="scrobble_login_failed">ההתחברות נכשלה</string>
-    <string name="enable_music_videos_desc">אפשר הפעלה של סרטוני מוזיקה רשמיים והצג את לחצן הווידאו</string>
     <string name="equalizer">אקלוייזר</string>
     <string name="lyrics_timing_unsynced">מילים לא מסונכרנות</string>
     <string name="lyrics_timing_line_synced">מילים מסונכרנות לפי שורה</string>
@@ -189,8 +188,6 @@
     <string name="imported_playlist">רשימת השמעה מיובאת</string>
     <string name="bitrate_value">%1$d קילוביט/שנייה</string>
     <string name="sample_rate_value">%1$d הרץ</string>
-    <string name="auto_play_music_videos">הפעל סרטוני מוזיקה באופן אוטומטי</string>
-    <string name="auto_play_music_videos_desc">התחל הפעלת וידאו באופן אוטומטי עבור רצועות וידאו</string>
     <string name="device_connect_confirm_pairing">אישור צימוד</string>
     <string name="device_connect_pairing_code">קוד: %1$s</string>
     <string name="device_connect_confirm">הקודים תואמים</string>

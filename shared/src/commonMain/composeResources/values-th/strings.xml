@@ -160,7 +160,6 @@
     <string name="import_playlist">นำเข้าเพลย์ลิสต์</string>
     <string name="playlist_name">ชื่อเพลย์ลิสต์</string>
     <string name="scrobble_login_failed">เข้าสู่ระบบไม่สำเร็จ</string>
-    <string name="enable_music_videos_desc">อนุญาตให้เล่นมิวสิกวิดีโออย่างเป็นทางการและแสดงปุ่มวิดีโอ</string>
     <string name="equalizer">อีควอไลเซอร์</string>
     <string name="lyrics_timing_unsynced">เนื้อเพลงไม่มีการจับเวลา</string>
     <string name="lyrics_timing_line_synced">เนื้อเพลงที่จับเวลารายบรรทัด</string>
@@ -177,8 +176,6 @@
     <string name="imported_playlist">เพลย์ลิสต์ที่นำเข้า</string>
     <string name="bitrate_value">%1$d กิโลบิต/วินาที</string>
     <string name="sample_rate_value">%1$d เฮิรตซ์</string>
-    <string name="auto_play_music_videos">เล่นมิวสิกวิดีโอโดยอัตโนมัติ</string>
-    <string name="auto_play_music_videos_desc">เริ่มเล่นวิดีโอโดยอัตโนมัติสำหรับแทร็กวิดีโอ</string>
     <string name="device_connect_confirm_pairing">ยืนยันการจับคู่</string>
     <string name="device_connect_pairing_code">รหัส: %1$s</string>
     <string name="device_connect_confirm">รหัสตรงกัน</string>

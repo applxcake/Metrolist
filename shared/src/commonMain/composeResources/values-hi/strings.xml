@@ -376,7 +376,6 @@
     <string name="scrobble_login_failed">लॉगिन नहीं हो पाई</string>
     <string name="restore_database_incompatible">यह बैकअप डेटाबेस संस्करण %1$d का उपयोग करता है, लेकिन यह ऐप अधिकतम %2$d संस्करण तक है। Metrolist को अपडेट करें और पुनः प्रयास करें।</string>
     <string name="hide_video_songs_desc">सर्च और प्लेलिस्ट में गानों के वीडियो संस्करण छिपाएं</string>
-    <string name="enable_music_videos_desc">आधिकारिक संगीत वीडियो चलाने की अनुमति दें और वीडियो बटन दिखाएँ</string>
     <string name="hide_podcasts">पॉडकास्टस छुपाएँ</string>
     <string name="hide_podcasts_desc">ब्राउज़िंग, सर्च और प्लेबैक से पॉडकैस्टस और एपिसोडस छिपाएँ</string>
     <string name="listen_together_leave">छोड़ें</string>
@@ -517,8 +516,6 @@
     <string name="artist_type">कलाकार</string>
     <string name="bitrate_value">%1$d किलोबिट/सेकंड</string>
     <string name="sample_rate_value">%1$d हर्ट्ज़</string>
-    <string name="auto_play_music_videos">संगीत वीडियो अपने आप चलाएँ</string>
-    <string name="auto_play_music_videos_desc">वीडियो ट्रैक के लिए वीडियो अपने आप शुरू करें</string>
     <string name="device_connect_confirm_pairing">पेयरिंग की पुष्टि करें</string>
     <string name="device_connect_pairing_code">कोड: %1$s</string>
     <string name="device_connect_confirm">कोड मेल खाते हैं</string>

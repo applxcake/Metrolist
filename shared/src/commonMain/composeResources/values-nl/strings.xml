@@ -274,7 +274,6 @@
     <string name="import_playlist">Importeer afspeellijst</string>
     <string name="playlist_name">Naam van afspeellijst</string>
     <string name="scrobble_login_failed">Aanmelden mislukt</string>
-    <string name="enable_music_videos_desc">Sta het afspelen van officiële muziekvideo\\\u0027s toe en toon de videoknop</string>
     <string name="playback_speed_value">%1$sx</string>
     <string name="equalizer">Egalisator</string>
     <string name="lyrics_timing_unsynced">Niet-gesynchroniseerde songtekst</string>
@@ -332,8 +331,6 @@
     <string name="user">Gebruiker</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="auto_play_music_videos">Speel muziekvideo\\\u0027s automatisch af</string>
-    <string name="auto_play_music_videos_desc">Start het afspelen van video automatisch voor videotracks</string>
     <string name="device_connect_confirm_pairing">Koppeling bevestigen</string>
     <string name="device_connect_pairing_code">Code: %1$s</string>
     <string name="device_connect_confirm">Codes komen overeen</string>

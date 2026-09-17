@@ -5,14 +5,11 @@
 <resources>
     <string name="song_cache_location_custom">අභිරුචි ෆෝල්ඩරය</string>
     <string name="song_cache_location_custom_desc">Storage Access Framework හරහා තෝරාගත් අභිරුචි ෆෝල්ඩරය</string>
-    <string name="enable_music_videos_desc">නිල සංගීත වීඩියෝ වාදනයට ඉඩ දී වීඩියෝ බොත්තම පෙන්වන්න</string>
     <string name="lyrics_timing_unsynced">සමමුහුර්ත නොකළ ගී පද</string>
     <string name="lyrics_timing_line_synced">පේළිය අනුව සමමුහුර්ත කළ ගී පද</string>
     <string name="lyrics_timing_word_synced">වචනය අනුව සමමුහුර්ත කළ ගී පද</string>
     <string name="bitrate_value">%1$d කිලෝබිට්/තත්පර</string>
     <string name="sample_rate_value">%1$d හර්ට්ස්</string>
-    <string name="auto_play_music_videos">සංගීත වීඩියෝ ස්වයංක්‍රීයව වාදනය කරන්න</string>
-    <string name="auto_play_music_videos_desc">වීඩියෝ ධාවන පථ සඳහා වීඩියෝව ස්වයංක්‍රීයව ආරම්භ කරන්න</string>
     <string name="device_connect_confirm_pairing">යුගල කිරීම තහවුරු කරන්න</string>
     <string name="device_connect_pairing_code">කේතය: %1$s</string>
     <string name="device_connect_confirm">කේත ගැළපේ</string>

@@ -256,7 +256,6 @@
     <string name="import_playlist">Impordi esitusloend</string>
     <string name="playlist_name">Esitusloendi nimi</string>
     <string name="scrobble_login_failed">Sisselogimine ei õnnestunud</string>
-    <string name="enable_music_videos_desc">Luba esitada ametlikke muusikavideoid ja kuva videonupp</string>
     <string name="equalizer">Ekvalaiser</string>
     <string name="lyrics_timing_unsynced">Sünkroonimata laulusõnad</string>
     <string name="lyrics_timing_line_synced">Reapõhiselt sünkroonitud laulusõnad</string>
@@ -273,8 +272,6 @@
     <string name="imported_playlist">Imporditud esitusloend</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="auto_play_music_videos">Esita muusikavideoid automaatselt</string>
-    <string name="auto_play_music_videos_desc">Alusta videolugude puhul video esitamist automaatselt</string>
     <string name="device_connect_confirm_pairing">Kinnita sidumine</string>
     <string name="device_connect_pairing_code">Kood: %1$s</string>
     <string name="device_connect_confirm">Koodid kattuvad</string>

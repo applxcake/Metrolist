@@ -258,7 +258,6 @@
     <string name="import_playlist">Importar lista de reprodução</string>
     <string name="playlist_name">Nome da lista de reprodução</string>
     <string name="scrobble_login_failed">Autenticação falhou</string>
-    <string name="enable_music_videos_desc">Permitir a reprodução de vídeos musicais oficiais e mostrar o botão de vídeo</string>
     <string name="equalizer">Equalizador</string>
     <string name="lyrics_timing_unsynced">Letra não sincronizada</string>
     <string name="lyrics_timing_line_synced">Letra sincronizada por linha</string>
@@ -275,8 +274,6 @@
     <string name="imported_playlist">Lista de reprodução importada</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="auto_play_music_videos">Reproduzir vídeos musicais automaticamente</string>
-    <string name="auto_play_music_videos_desc">Iniciar automaticamente a reprodução de vídeo em faixas de vídeo</string>
     <string name="device_connect_confirm_pairing">Confirmar emparelhamento</string>
     <string name="device_connect_pairing_code">Código: %1$s</string>
     <string name="device_connect_confirm">Os códigos coincidem</string>
