@@ -60,6 +60,34 @@ class ListenTogetherPoliciesTest {
     }
 
     @Test
+    fun `queue and volume actions preserve the playback time anchor`() {
+        val state = room(queue = listOf(first)).copy(lastUpdate = 10)
+        val queued =
+            ListenTogetherProtocolReducer.reduce(
+                state,
+                PlaybackActionPayload(
+                    action = PlaybackActions.SYNC_QUEUE,
+                    queue = listOf(second),
+                    serverTime = 100,
+                    revision = 4,
+                ),
+            )
+        val volume =
+            ListenTogetherProtocolReducer.reduce(
+                queued,
+                PlaybackActionPayload(
+                    action = PlaybackActions.SET_VOLUME,
+                    volume = 0.5f,
+                    serverTime = 200,
+                    revision = 5,
+                ),
+            )
+
+        assertEquals(10, volume.lastUpdate)
+        assertEquals(0.5f, volume.volume)
+    }
+
+    @Test
     fun `moderation is trimmed and case insensitive`() {
         val original = setOf("Blocked User")
 

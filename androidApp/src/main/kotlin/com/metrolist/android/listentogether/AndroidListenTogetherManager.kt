@@ -203,21 +203,42 @@ private class AndroidListenTogetherPlayback(
         collectionJobs.clear()
         connected.value = player.isConnected.value
         currentSong.value = player.currentSong.value
-        playing.value = player.wantsPlaybackState.value
+        playing.value = player.isPlaying.value
         positionMs.value = player.currentPosition.value
         durationMs.value = player.duration.value
         volume.value = player.volume.value
         queue.value = player.queueSongs.value
-        readiness.value = player.playbackState.value.toReadiness()
+        updateReadiness(player)
         collectionJobs += scope.launch { player.isConnected.collect { connected.value = it } }
-        collectionJobs += scope.launch { player.currentSong.collect { currentSong.value = it } }
-        collectionJobs += scope.launch { player.wantsPlaybackState.collect { playing.value = it } }
+        collectionJobs +=
+            scope.launch {
+                player.currentSong.collect {
+                    currentSong.value = it
+                    updateReadiness(player)
+                }
+            }
+        collectionJobs += scope.launch { player.isPlaying.collect { playing.value = it } }
         collectionJobs += scope.launch { player.currentPosition.collect { positionMs.value = it } }
         collectionJobs += scope.launch { player.duration.collect { durationMs.value = it } }
         collectionJobs += scope.launch { player.volume.collect { volume.value = it } }
+        collectionJobs +=
+            scope.launch {
+                player.playbackState.collect { updateReadiness(player) }
+            }
+        collectionJobs +=
+            scope.launch {
+                player.loadError.collect { updateReadiness(player) }
+            }
         collectionJobs += scope.launch { player.queueSongs.collect { queue.value = it } }
-        collectionJobs += scope.launch { player.playbackState.collect { readiness.value = it.toReadiness() } }
         return replaced
+    }
+
+    private fun updateReadiness(player: PlayerConnection) {
+        readiness.value =
+            when {
+                player.loadError.value != null -> PlaybackReadiness.FAILED
+                else -> player.playbackState.value.toReadiness()
+            }
     }
 
     override fun currentPositionMs(): Long = currentPlayer?.currentPositionMs() ?: positionMs.value
@@ -233,7 +254,9 @@ private class AndroidListenTogetherPlayback(
         startIndex: Int,
         title: String?,
     ) {
-        currentPlayer?.playQueueFromRemote(songs, startIndex, title)
+        val player = currentPlayer ?: return
+        readiness.value = PlaybackReadiness.BUFFERING
+        player.playQueueFromRemote(songs, startIndex, title)
         AndroidDeviceConnect.manager.playbackSync.localStateChanged(trackChanged = true)
     }
 

@@ -170,6 +170,9 @@ class PlayerConnection(
     private val _currentPlaybackResource = MutableStateFlow<PlaybackResource?>(null)
     val currentPlaybackResource: StateFlow<PlaybackResource?> = _currentPlaybackResource.asStateFlow()
 
+    private val _loadError = MutableStateFlow<String?>(null)
+    val loadError: StateFlow<String?> = _loadError.asStateFlow()
+
     private val crossfadeStateValue = MutableStateFlow<AndroidCrossfadeState?>(null)
     internal val crossfadeState: StateFlow<AndroidCrossfadeState?> = crossfadeStateValue.asStateFlow()
 
@@ -320,6 +323,17 @@ class PlayerConnection(
             service.shuffleModeEnabled.collect { _shuffleModeEnabled.value = it }
         }
         scope.launch {
+            player.playbackStateFlow.collect {
+                _playbackState.value =
+                    when (it) {
+                        Player.STATE_BUFFERING -> PlaybackState.BUFFERING
+                        Player.STATE_READY -> PlaybackState.READY
+                        Player.STATE_ENDED -> PlaybackState.ENDED
+                        else -> PlaybackState.IDLE
+                    }
+            }
+        }
+        scope.launch {
             service.isQueueLoading.collect { _isQueueLoading.value = it }
         }
         scope.launch {
@@ -333,6 +347,9 @@ class PlayerConnection(
         }
         scope.launch {
             player.currentPlaybackResource.collect { _currentPlaybackResource.value = it }
+        }
+        scope.launch {
+            player.loadError.collect { _loadError.value = it }
         }
         scope.launch {
             service.crossfadeState.collect { crossfadeStateValue.value = it }
@@ -835,7 +852,13 @@ class PlayerConnection(
     }
 
     fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) {
-        musicService?.player?.replaceUpcomingQueue(songs)
+        musicService?.player?.let { player ->
+            if (_currentSong.value == null) {
+                player.setQueue(songs, startIndex = -1)
+            } else {
+                player.replaceUpcomingQueue(songs)
+            }
+        }
     }
 
     fun addToQueueFromRemote(song: SongItem) {

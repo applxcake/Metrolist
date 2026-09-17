@@ -1,0 +1,755 @@
+package com.metrolist.shared.listentogether
+
+import com.metrolist.listentogether.codec.MessageCodec
+import com.metrolist.shared.listentogether.network.BufferCompletePayload
+import com.metrolist.shared.listentogether.network.ErrorPayload
+import com.metrolist.shared.listentogether.network.HostChangedPayload
+import com.metrolist.shared.listentogether.network.MessageTypes
+import com.metrolist.shared.listentogether.network.PlaybackActionPayload
+import com.metrolist.shared.listentogether.network.PlaybackActions
+import com.metrolist.shared.listentogether.network.ReconnectedPayload
+import com.metrolist.shared.listentogether.network.RoomState
+import com.metrolist.shared.listentogether.network.SuggestionApprovedPayload
+import com.metrolist.shared.listentogether.network.SuggestionReceivedPayload
+import com.metrolist.shared.listentogether.network.TrackInfo
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ListenTogetherManagerSyncTest {
+    @Test
+    fun `same-track change does not restart an already loaded guest`() =
+        runBlocking {
+            val playback = FakePlayback()
+            val current = song("current")
+            val next = song("next", "Playlist")
+            playback.currentSong.value = current
+            playback.queue.value = listOf(current, next)
+            var resolverCalls = 0
+            val testManager = newManager(playback) { resolverCalls++ }
+            val state = roomState(current, listOf(track(next)))
+
+            testManager.manager.handleReconnected(
+                ReconnectedPayload(
+                    roomCode = "ROOM1234",
+                    userId = "guest",
+                    state = state,
+                    isHost = false,
+                ),
+            )
+            testManager.manager.handleBinary(
+                MessageCodec().encode(
+                    MessageTypes.SYNC_PLAYBACK,
+                    PlaybackActionPayload(
+                        action = PlaybackActions.CHANGE_TRACK,
+                        trackInfo = track(current),
+                        queue = listOf(track(next)),
+                        position = 25_000L,
+                        revision = 1L,
+                    ),
+                ),
+            )
+
+            assertEquals(0, resolverCalls)
+            assertEquals(0, playback.playQueueCalls)
+            assertEquals(25_000L, playback.lastRemotePosition)
+            assertEquals(false, playback.playing.value)
+            assertEquals(listOf("current", "next"), playback.queue.value.map { it.id })
+            testManager.close()
+        }
+
+    @Test
+    fun `host transfer to another participant preserves guest loading`() =
+        runBlocking {
+            val playback = FakePlayback()
+            val old = song("old")
+            playback.currentSong.value = old
+            playback.queue.value = listOf(old)
+            playback.readiness.value = PlaybackReadiness.BUFFERING
+            val resolverStarted = CompletableDeferred<Unit>()
+            val resolverRelease = CompletableDeferred<SongItem>()
+            val testManager =
+                newManager(
+                    playback,
+                    resolver =
+                        ListenTogetherTrackResolver {
+                            resolverStarted.complete(Unit)
+                            resolverRelease.await()
+                        },
+                )
+            val target = song("target")
+            testManager.manager.handleReconnected(
+                ReconnectedPayload(
+                    roomCode = "ROOM1234",
+                    userId = "guest",
+                    state = roomState(target, emptyList()),
+                    isHost = false,
+                ),
+            )
+            resolverStarted.await()
+
+            testManager.manager.handleBinary(
+                MessageCodec().encode(
+                    MessageTypes.HOST_CHANGED,
+                    HostChangedPayload("new-host", "New Host"),
+                ),
+            )
+
+            assertEquals(ListenTogetherRoomRole.GUEST, testManager.manager.role.value)
+            assertEquals(0, playback.playQueueCalls)
+            resolverRelease.complete(target)
+            playback.readiness.value = PlaybackReadiness.READY
+            withTimeout(1_000L) {
+                while (playback.currentSong.value?.id != target.id || playback.lastRemotePosition == null) delay(10L)
+            }
+
+            assertEquals(target.id, playback.currentSong.value?.id)
+            assertEquals(10_000L, playback.lastRemotePosition)
+            assertTrue(playback.playing.value)
+            testManager.close()
+        }
+
+    @Test
+    fun `host transfer to this guest cancels in-flight loading`() =
+        runBlocking {
+            val playback = FakePlayback()
+            val old = song("old")
+            playback.currentSong.value = old
+            playback.queue.value = listOf(old)
+            val resolverStarted = CompletableDeferred<Unit>()
+            val resolverRelease = CompletableDeferred<SongItem>()
+            var resolverCalls = 0
+            val testManager =
+                newManager(
+                    playback,
+                    resolver =
+                        ListenTogetherTrackResolver {
+                            resolverCalls++
+                            if (resolverCalls == 1) {
+                                resolverStarted.complete(Unit)
+                                resolverRelease.await()
+                            } else {
+                                null
+                            }
+                        },
+                )
+            val target = song("target")
+            testManager.manager.handleReconnected(
+                ReconnectedPayload(
+                    roomCode = "ROOM1234",
+                    userId = "guest",
+                    state = roomState(target, emptyList()),
+                    isHost = false,
+                ),
+            )
+            resolverStarted.await()
+
+            testManager.manager.handleBinary(
+                MessageCodec().encode(
+                    MessageTypes.HOST_CHANGED,
+                    HostChangedPayload("guest", "Guest"),
+                ),
+            )
+            resolverRelease.complete(target)
+            delay(100L)
+
+            assertEquals(ListenTogetherRoomRole.HOST, testManager.manager.role.value)
+            assertEquals(0, playback.playQueueCalls)
+            assertEquals(old.id, playback.currentSong.value?.id)
+            testManager.close()
+        }
+
+    @Test
+    fun `same-track change waits for readiness before acknowledging`() =
+        runBlocking {
+            val playback = FakePlayback()
+            val current = song("current")
+            playback.currentSong.value = current
+            playback.readiness.value = PlaybackReadiness.BUFFERING
+            val testManager = newManager(playback)
+            testManager.manager.setGuestRoomStateForTesting()
+
+            testManager.manager.handleBinary(
+                MessageCodec().encode(
+                    MessageTypes.SYNC_PLAYBACK,
+                    PlaybackActionPayload(
+                        action = PlaybackActions.CHANGE_TRACK,
+                        trackInfo = track(current),
+                        position = 25_000L,
+                    ),
+                ),
+            )
+
+            assertEquals(null, playback.lastRemotePosition)
+            playback.readiness.value = PlaybackReadiness.READY
+            withTimeout(1_000L) {
+                while (playback.lastRemotePosition == null) delay(10L)
+            }
+
+            assertEquals(25_000L, playback.lastRemotePosition)
+            assertEquals(false, playback.playing.value)
+            testManager.close()
+        }
+
+    @Test
+    fun `same-track barrier keeps the latest play intent before readiness`() =
+        runBlocking {
+            val playback = FakePlayback()
+            val current = song("current")
+            val next = song("next")
+            playback.currentSong.value = current
+            playback.queue.value = listOf(current)
+            playback.readiness.value = PlaybackReadiness.BUFFERING
+            val testManager = newManager(playback)
+            testManager.manager.handleReconnected(
+                ReconnectedPayload(
+                    roomCode = "ROOM1234",
+                    userId = "guest",
+                    state = roomState(current, emptyList()).copy(isPlaying = false, position = 0L),
+                    isHost = false,
+                ),
+            )
+            playback.lastRemotePosition = null
+            playback.playingChanges.clear()
+            val codec = MessageCodec()
+
+            testManager.manager.handleBinary(
+                codec.encode(
+                    MessageTypes.SYNC_PLAYBACK,
+                    PlaybackActionPayload(
+                        action = PlaybackActions.CHANGE_TRACK,
+                        trackId = current.id,
+                        trackInfo = track(current),
+                        position = 10_000L,
+                    ),
+                ),
+            )
+            testManager.manager.handleBinary(
+                codec.encode(
+                    MessageTypes.SYNC_PLAYBACK,
+                    PlaybackActionPayload(
+                        action = PlaybackActions.CHANGE_TRACK,
+                        trackId = current.id,
+                        trackInfo = track(current),
+                        position = 15_000L,
+                    ),
+                ),
+            )
+            testManager.manager.handleBinary(
+                codec.encode(
+                    MessageTypes.SYNC_PLAYBACK,
+                    PlaybackActionPayload(
+                        action = PlaybackActions.SEEK,
+                        trackId = current.id,
+                        position = 18_000L,
+                    ),
+                ),
+            )
+            testManager.manager.handleBinary(
+                codec.encode(
+                    MessageTypes.SYNC_PLAYBACK,
+                    PlaybackActionPayload(
+                        action = PlaybackActions.PLAY,
+                        trackId = current.id,
+                        position = 20_000L,
+                    ),
+                ),
+            )
+            testManager.manager.handleBinary(
+                canonicalQueueSnapshot(
+                    action = PlaybackActions.SYNC_QUEUE,
+                    queue = listOf(track(next)),
+                    revision = 1L,
+                ),
+            )
+
+            assertFalse(playback.playing.value)
+            assertNull(playback.lastRemotePosition)
+            assertEquals(listOf("current", "next"), playback.queue.value.map { it.id })
+            playback.readiness.value = PlaybackReadiness.READY
+            withTimeout(1_000L) {
+                while (playback.lastRemotePosition != 20_000L) delay(10L)
+            }
+            assertFalse(playback.playing.value)
+
+            testManager.manager.handleBinary(codec.encode(MessageTypes.BUFFER_COMPLETE, BufferCompletePayload(current.id)))
+
+            assertTrue(playback.playing.value)
+            assertEquals(listOf(false, true), playback.playingChanges)
+            testManager.close()
+        }
+
+    @Test
+    fun `same-track barrier keeps a pause intent before readiness`() =
+        runBlocking {
+            val playback = FakePlayback()
+            val current = song("current")
+            playback.currentSong.value = current
+            playback.readiness.value = PlaybackReadiness.BUFFERING
+            val testManager = newManager(playback)
+            testManager.manager.setGuestRoomStateForTesting()
+            val codec = MessageCodec()
+
+            testManager.manager.handleBinary(
+                codec.encode(
+                    MessageTypes.SYNC_PLAYBACK,
+                    PlaybackActionPayload(
+                        action = PlaybackActions.CHANGE_TRACK,
+                        trackId = current.id,
+                        trackInfo = track(current),
+                        position = 10_000L,
+                    ),
+                ),
+            )
+            testManager.manager.handleBinary(
+                codec.encode(
+                    MessageTypes.SYNC_PLAYBACK,
+                    PlaybackActionPayload(
+                        action = PlaybackActions.PAUSE,
+                        trackId = current.id,
+                        position = 30_000L,
+                    ),
+                ),
+            )
+
+            assertFalse(playback.playing.value)
+            assertNull(playback.lastRemotePosition)
+            playback.readiness.value = PlaybackReadiness.READY
+            withTimeout(1_000L) {
+                while (playback.lastRemotePosition != 30_000L) delay(10L)
+            }
+            testManager.manager.handleBinary(codec.encode(MessageTypes.BUFFER_COMPLETE, BufferCompletePayload(current.id)))
+
+            assertFalse(playback.playing.value)
+            assertEquals(listOf(false, false), playback.playingChanges)
+            testManager.close()
+        }
+
+    @Test
+    fun `replacement cancels a pending same-track barrier`() =
+        runBlocking {
+            val playback = FakePlayback()
+            val current = song("current")
+            playback.currentSong.value = current
+            playback.readiness.value = PlaybackReadiness.BUFFERING
+            val testManager = newManager(playback)
+            testManager.manager.setGuestRoomStateForTesting()
+            val codec = MessageCodec()
+
+            testManager.manager.handleBinary(
+                codec.encode(
+                    MessageTypes.SYNC_PLAYBACK,
+                    PlaybackActionPayload(
+                        action = PlaybackActions.CHANGE_TRACK,
+                        trackId = current.id,
+                        trackInfo = track(current),
+                        position = 10_000L,
+                    ),
+                ),
+            )
+            testManager.manager.handleBinary(
+                codec.encode(
+                    MessageTypes.SYNC_PLAYBACK,
+                    PlaybackActionPayload(
+                        action = PlaybackActions.CHANGE_TRACK,
+                        trackId = "replacement",
+                        trackInfo = track(song("replacement")),
+                    ),
+                ),
+            )
+            playback.readiness.value = PlaybackReadiness.READY
+            delay(100L)
+
+            assertNull(playback.lastRemotePosition)
+            testManager.close()
+        }
+
+    @Test
+    fun `room exit cancels a pending same-track barrier`() =
+        runBlocking {
+            val playback = FakePlayback()
+            val current = song("current")
+            playback.currentSong.value = current
+            playback.readiness.value = PlaybackReadiness.BUFFERING
+            val testManager = newManager(playback)
+            testManager.manager.setGuestRoomStateForTesting()
+            val codec = MessageCodec()
+
+            testManager.manager.handleBinary(
+                codec.encode(
+                    MessageTypes.SYNC_PLAYBACK,
+                    PlaybackActionPayload(
+                        action = PlaybackActions.CHANGE_TRACK,
+                        trackId = current.id,
+                        trackInfo = track(current),
+                        position = 10_000L,
+                    ),
+                ),
+            )
+            testManager.manager.handleBinary(
+                codec.encode(
+                    MessageTypes.ERROR,
+                    ErrorPayload("session_not_found", "Session expired"),
+                ),
+            )
+            playback.readiness.value = PlaybackReadiness.READY
+            delay(100L)
+
+            assertFalse(testManager.manager.isInRoom.value)
+            assertNull(playback.lastRemotePosition)
+            testManager.close()
+        }
+
+    @Test
+    fun `host applies a canonical queue without an active song`() =
+        runBlocking {
+            val playback = FakePlayback()
+            val old = song("old")
+            val playlistNext = song("playlist-next", "Playlist")
+            playback.queue.value = listOf(old, playlistNext)
+            playback.staleQueueIndex = 0
+            val testManager = newManager(playback)
+            testManager.manager.handleReconnected(
+                ReconnectedPayload(
+                    roomCode = "ROOM1234",
+                    userId = "host",
+                    state =
+                        RoomState(
+                            roomCode = "ROOM1234",
+                            hostId = "host",
+                            users = emptyList(),
+                            currentTrack = null,
+                            isPlaying = false,
+                            position = 0L,
+                            lastUpdate = 1_000L,
+                            queue = listOf(track(playlistNext)),
+                        ),
+                    isHost = true,
+                ),
+            )
+            val suggestion = track(song("suggested"))
+
+            testManager.manager.handleBinary(canonicalQueueAdd(suggestion, playlistNext))
+
+            assertEquals(listOf("suggested", "playlist-next"), playback.queue.value.map { it.id })
+            testManager.close()
+        }
+
+    @Test
+    fun `queue mutations during loading are applied after playback is ready`() =
+        runBlocking {
+            val playback = FakePlayback()
+            val old = song("old")
+            val playlistNext = song("playlist-next", "Playlist")
+            playback.currentSong.value = old
+            playback.queue.value = listOf(old, playlistNext)
+            val resolverReady = CompletableDeferred<Unit>()
+            val testManager =
+                newManager(
+                    playback,
+                    resolver =
+                        ListenTogetherTrackResolver {
+                            resolverReady.await()
+                            song("new")
+                        },
+                )
+            val state = roomState(song("new"), listOf(track(playlistNext)))
+            testManager.manager.handleReconnected(
+                ReconnectedPayload(
+                    roomCode = "ROOM1234",
+                    userId = "guest",
+                    state = state,
+                    isHost = false,
+                ),
+            )
+            val suggestion = track(song("suggested"))
+
+            testManager.manager.handleBinary(canonicalQueueAdd(suggestion, playlistNext))
+            testManager.manager.handleBinary(
+                canonicalQueueSnapshot(
+                    action = PlaybackActions.QUEUE_REMOVE,
+                    queue = listOf(track(playlistNext)),
+                    revision = 2L,
+                    trackInfo = suggestion,
+                ),
+            )
+            resolverReady.complete(Unit)
+            yield()
+
+            assertEquals(listOf("new", "playlist-next"), playback.queue.value.map { it.id })
+            testManager.close()
+        }
+
+    @Test
+    fun `manual approval applies a playlist suggestion once`() =
+        runBlocking {
+            val previous = Settings.shared.listenTogetherAutoApproveSongSuggestions
+            Settings.shared.listenTogetherAutoApproveSongSuggestions = false
+            try {
+                val playback = FakePlayback()
+                val current = song("current")
+                val playlistNext = song("playlist-next", "Playlist")
+                playback.currentSong.value = current
+                playback.queue.value = listOf(current, playlistNext)
+                var resolverCalls = 0
+                val testManager = newManager(playback) { resolverCalls++ }
+                testManager.manager.handleReconnected(hostReconnected(current, listOf(track(playlistNext))))
+
+                val suggestion = track(song("suggested"))
+                testManager.manager.handleBinary(
+                    MessageCodec().encode(
+                        MessageTypes.SUGGESTION_RECEIVED,
+                        SuggestionReceivedPayload("suggestion", "guest", "Guest", suggestion),
+                    ),
+                )
+                testManager.manager.approveSuggestion("suggestion")
+                testManager.manager.handleBinary(canonicalQueueAdd(suggestion, playlistNext))
+                testManager.manager.handleBinary(
+                    MessageCodec().encode(
+                        MessageTypes.SUGGESTION_APPROVED,
+                        SuggestionApprovedPayload("suggestion", suggestion),
+                    ),
+                )
+
+                assertEquals(0, resolverCalls)
+                assertEquals(0, playback.addToQueueCalls)
+                assertEquals(listOf("current", "suggested", "playlist-next"), playback.queue.value.map { it.id })
+                assertEquals(
+                    "Playlist",
+                    playback.queue.value
+                        .last()
+                        .queueSourceTitle,
+                )
+                testManager.close()
+            } finally {
+                Settings.shared.listenTogetherAutoApproveSongSuggestions = previous
+            }
+        }
+
+    @Test
+    fun `automatic approval waits for the canonical queue action`() =
+        runBlocking {
+            val previous = Settings.shared.listenTogetherAutoApproveSongSuggestions
+            Settings.shared.listenTogetherAutoApproveSongSuggestions = true
+            try {
+                val playback = FakePlayback()
+                val current = song("current")
+                val playlistNext = song("playlist-next", "Playlist")
+                playback.currentSong.value = current
+                playback.queue.value = listOf(current, playlistNext)
+                var resolverCalls = 0
+                val testManager = newManager(playback) { resolverCalls++ }
+                testManager.manager.handleReconnected(hostReconnected(current, listOf(track(playlistNext))))
+
+                val suggestion = track(song("suggested"))
+                testManager.manager.handleBinary(
+                    MessageCodec().encode(
+                        MessageTypes.SUGGESTION_RECEIVED,
+                        SuggestionReceivedPayload("suggestion", "guest", "Guest", suggestion),
+                    ),
+                )
+                testManager.manager.handleBinary(canonicalQueueAdd(suggestion, playlistNext))
+
+                assertEquals(0, resolverCalls)
+                assertEquals(0, playback.addToQueueCalls)
+                assertEquals(listOf("current", "suggested", "playlist-next"), playback.queue.value.map { it.id })
+                testManager.close()
+            } finally {
+                Settings.shared.listenTogetherAutoApproveSongSuggestions = previous
+            }
+        }
+
+    private fun canonicalQueueAdd(
+        suggestion: TrackInfo,
+        playlistNext: SongItem,
+    ): ByteArray =
+        canonicalQueueSnapshot(
+            action = PlaybackActions.QUEUE_ADD,
+            queue = listOf(suggestion, track(playlistNext)),
+            revision = 1L,
+            trackInfo = suggestion,
+        )
+
+    private fun canonicalQueueSnapshot(
+        action: String,
+        queue: List<TrackInfo>,
+        revision: Long,
+        trackInfo: TrackInfo? = null,
+    ): ByteArray =
+        MessageCodec().encode(
+            MessageTypes.SYNC_PLAYBACK,
+            PlaybackActionPayload(
+                action = action,
+                trackInfo = trackInfo,
+                queue = queue,
+                revision = revision,
+            ),
+        )
+
+    private fun newManager(
+        playback: FakePlayback,
+        resolver: ListenTogetherTrackResolver? = null,
+        onResolve: () -> Unit = {},
+    ): TestManager {
+        val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
+        val client = HttpClient(MockEngine { error("No request expected") })
+        val manager =
+            ListenTogetherManager(
+                callerScope = scope,
+                httpClient = client,
+                playback = playback,
+                resolver =
+                    resolver ?: ListenTogetherTrackResolver {
+                        onResolve()
+                        null
+                    },
+                monotonicClockMs = { 0L },
+                wallClockMs = { 1_000L },
+                timestampFormatter = { "time" },
+                sessionPersistenceEnabled = false,
+            )
+        return TestManager(manager, client, scope)
+    }
+
+    private class TestManager(
+        val manager: ListenTogetherManager,
+        private val client: HttpClient,
+        private val scope: CoroutineScope,
+    ) {
+        fun close() {
+            manager.close()
+            client.close()
+            scope.cancel()
+        }
+    }
+
+    private fun hostReconnected(
+        current: SongItem,
+        queue: List<TrackInfo>,
+    ) = ReconnectedPayload(
+        roomCode = "ROOM1234",
+        userId = "host",
+        state = roomState(current, queue),
+        isHost = true,
+    )
+
+    private fun roomState(
+        current: SongItem,
+        queue: List<TrackInfo>,
+    ) = RoomState(
+        roomCode = "ROOM1234",
+        hostId = "host",
+        users = emptyList(),
+        currentTrack = track(current),
+        isPlaying = true,
+        position = 10_000L,
+        lastUpdate = 1_000L,
+        volume = 1f,
+        queue = queue,
+    )
+
+    private fun track(song: SongItem) =
+        TrackInfo(
+            id = song.id,
+            title = song.title,
+            artist = "Artist",
+            album = null,
+            duration = 180_000L,
+            thumbnail = null,
+        )
+
+    private fun song(
+        id: String,
+        queueSourceTitle: String? = null,
+    ) = SongItem(
+        id = id,
+        title = id,
+        thumbnail = null,
+        artists = emptyList(),
+        album = null,
+        queueSourceTitle = queueSourceTitle,
+    )
+
+    private class FakePlayback : ListenTogetherPlayback {
+        override val connected = MutableStateFlow(false)
+        override val currentSong = MutableStateFlow<SongItem?>(null)
+        override val playing = MutableStateFlow(false)
+        override val positionMs = MutableStateFlow(0L)
+        override val durationMs = MutableStateFlow(180_000L)
+        override val volume = MutableStateFlow(1f)
+        override val queue = MutableStateFlow<List<SongItem>>(emptyList())
+        override val readiness = MutableStateFlow(PlaybackReadiness.READY)
+        var playQueueCalls = 0
+        var addToQueueCalls = 0
+        var staleQueueIndex: Int? = null
+        var lastRemotePosition: Long? = null
+        val playingChanges = mutableListOf<Boolean>()
+
+        override fun currentPositionMs() = positionMs.value
+
+        override fun currentQueueIndex(): Int? =
+            if (currentSong.value == null) {
+                staleQueueIndex
+            } else {
+                queue.value.indexOfFirst { it.id == currentSong.value?.id }.takeIf { it >= 0 }
+            }
+
+        override fun playbackSpeed() = 1f
+
+        override suspend fun playQueueFromRemote(
+            songs: List<SongItem>,
+            startIndex: Int,
+            title: String?,
+        ) {
+            playQueueCalls++
+            queue.value = songs
+            currentSong.value = songs.getOrNull(startIndex)
+        }
+
+        override suspend fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) {
+            val index = currentQueueIndex()
+            queue.value = if (currentSong.value == null) songs else queue.value.take((index ?: -1) + 1) + songs
+        }
+
+        override suspend fun addToQueueFromRemote(song: SongItem) {
+            addToQueueCalls++
+            queue.value += song
+        }
+
+        override suspend fun skipToNextFromRemote() = Unit
+
+        override suspend fun skipToPreviousFromRemote() = Unit
+
+        override suspend fun setPlayingFromRemote(playing: Boolean) {
+            playingChanges += playing
+            this.playing.value = playing
+        }
+
+        override suspend fun seekToFromRemote(positionMs: Long) {
+            lastRemotePosition = positionMs
+            this.positionMs.value = positionMs
+        }
+
+        override suspend fun setPlaybackSpeedFromRemote(speed: Float) = Unit
+
+        override suspend fun setVolumeFromRemote(volume: Float) {
+            this.volume.value = volume
+        }
+    }
+}

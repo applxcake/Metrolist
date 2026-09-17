@@ -25,6 +25,7 @@ interface AndroidPlaybackPlayer {
     val bufferedPosition: StateFlow<Long>
     val duration: StateFlow<Long>
     val currentPlaybackResource: StateFlow<PlaybackResource?>
+    val playbackStateFlow: StateFlow<Int>
     val songQueue: StateFlow<List<SongItem>>
     val queueSnapshots: StateFlow<MusicQueueSnapshot>
     val queueState: StateFlow<MusicQueueState>

@@ -72,7 +72,6 @@ object ListenTogetherProtocolReducer {
             PlaybackActions.SYNC_QUEUE -> {
                 state.copy(
                     queue = action.queue.orEmpty(),
-                    lastUpdate = updateTime,
                     revision = revision,
                 )
             }
@@ -98,7 +97,6 @@ object ListenTogetherProtocolReducer {
             PlaybackActions.SET_VOLUME -> {
                 state.copy(
                     volume = action.volume?.coerceIn(0f, 1f) ?: state.volume,
-                    lastUpdate = updateTime,
                     revision = revision,
                 )
             }

@@ -58,6 +58,7 @@ import io.ktor.websocket.send
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -136,6 +137,7 @@ class ListenTogetherManager(
         val effectiveAtServerTime: Long?,
         val playing: Boolean,
         val generation: Long,
+        val ready: Boolean = true,
     )
 
     private val managerJob = SupervisorJob(callerScope.coroutineContext[Job])
@@ -196,6 +198,7 @@ class ListenTogetherManager(
     private var pingJob: Job? = null
     private var reconnectJob: Job? = null
     private var remotePlaybackJob: Job? = null
+    private var sameTrackChangeJob: Job? = null
     private var readinessRecoveryJob: Job? = null
     private var driftJob: Job? = null
     private var roomRequestTimeoutJob: Job? = null
@@ -234,6 +237,8 @@ class ListenTogetherManager(
     private var playbackGeneration = 0L
     private var loadingTrackId: String? = null
     private var loadingQueueIds: List<String>? = null
+    private var sameTrackChangeGeneration = 0L
+    private var pendingCanonicalQueue: List<TrackInfo>? = null
     private var pendingBarrier: PendingBarrier? = null
     private var lastQueueSignature: String? = null
     private var lastVolume: Float? = null
@@ -325,7 +330,8 @@ class ListenTogetherManager(
                     startPing(session)
                     sendPendingAction()
                     for (frame in session.incoming) {
-                        if (frame is Frame.Binary) handleBinary(frame.data)
+                        if (generation != connectionGeneration || socket !== session) break
+                        if (frame is Frame.Binary) handleBinary(frame.data, generation)
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -342,6 +348,7 @@ class ListenTogetherManager(
 
     fun forceReconnect() {
         if (!playbackParticipationAllowed || closed) return
+        cancelRemotePlayback()
         val old = socket
         socket = null
         ++connectionGeneration
@@ -448,14 +455,8 @@ class ListenTogetherManager(
     fun transferHost(newHostId: String) = launchSend(MessageTypes.TRANSFER_HOST, TransferHostPayload(newHostId))
 
     fun approveSuggestion(suggestionId: String) {
-        val suggestion = _pendingSuggestions.value.firstOrNull { it.id == suggestionId }
         launchSend(MessageTypes.APPROVE_SUGGESTION, ApproveSuggestionPayload(suggestionId))
         _pendingSuggestions.value = _pendingSuggestions.value.filterNot { it.id == suggestionId }
-        if (_role.value == ListenTogetherRoomRole.HOST && _isInRoom.value && suggestion != null) {
-            scope.launch {
-                resolver.resolve(suggestion.trackInfo)?.let { playback.addToQueueFromRemote(it) }
-            }
-        }
     }
 
     fun rejectSuggestion(
@@ -865,7 +866,10 @@ class ListenTogetherManager(
 
     private fun currentUpcomingTrackInfo(): List<TrackInfo> {
         val queue = playback.queue.value
-        val index = playback.currentQueueIndex()?.takeIf { it in queue.indices } ?: -1
+        val currentId = playback.currentSong.value?.id
+        val index =
+            playback.currentQueueIndex()?.takeIf { it in queue.indices && (currentId == null || queue[it].id == currentId) }
+                ?: queue.indexOfFirst { it.id == currentId }
         return queue.drop(if (index >= 0) index + 1 else 0).map { it.toTrackInfo() }
     }
 
@@ -1020,7 +1024,11 @@ class ListenTogetherManager(
         }
     }
 
-    internal suspend fun handleBinary(data: ByteArray) {
+    internal suspend fun handleBinary(
+        data: ByteArray,
+        expectedConnectionGeneration: Long? = null,
+    ) {
+        if (expectedConnectionGeneration != null && expectedConnectionGeneration != connectionGeneration) return
         val decoded =
             runCatching { codec.decode(data) }.getOrElse {
                 log(ListenTogetherLogLevel.WARNING, "Invalid protocol envelope")
@@ -1104,11 +1112,6 @@ class ListenTogetherManager(
             MessageTypes.SUGGESTION_APPROVED -> {
                 if (payload is SuggestionApprovedPayload) {
                     _pendingSuggestions.value = _pendingSuggestions.value.filterNot { it.id == payload.suggestionId }
-                    if (_role.value == ListenTogetherRoomRole.GUEST && _isInRoom.value) {
-                        scope.launch {
-                            resolver.resolve(payload.trackInfo)?.let { playback.addToQueueFromRemote(it) }
-                        }
-                    }
                 }
             }
 
@@ -1215,6 +1218,7 @@ class ListenTogetherManager(
 
     private suspend fun handleJoinApproved(payload: JoinApprovedPayload) {
         if (!claimRoomRequest()) return
+        cancelRemotePlayback()
         sessionToken = payload.sessionToken
         restoredRoomCode = payload.roomCode
         sessionStartedAt = wallClockMs()
@@ -1246,6 +1250,8 @@ class ListenTogetherManager(
     }
 
     private suspend fun handleHostChanged(payload: HostChangedPayload) {
+        val becameHost = _userId.value == payload.newHostId
+        if (becameHost) cancelRemotePlayback()
         _roomState.value =
             _roomState.value?.let { state ->
                 state.copy(
@@ -1253,12 +1259,9 @@ class ListenTogetherManager(
                     users = state.users.map { it.copy(isHost = it.userId == payload.newHostId) },
                 )
             }
-        val becameHost = _userId.value == payload.newHostId
         _role.value = if (becameHost) ListenTogetherRoomRole.HOST else ListenTogetherRoomRole.GUEST
         if (becameHost) {
             resetHostObservation()
-            cancelRemotePlayback()
-            cancelDrift()
             _roomState.value?.let { applyRoomState(it, barrier = false) }
         }
         persistSession(isHost = becameHost)
@@ -1266,21 +1269,35 @@ class ListenTogetherManager(
     }
 
     private suspend fun handlePlaybackAction(payload: PlaybackActionPayload) {
+        if (hasOlderRevisionTimestamp(payload.revision, payload.serverTime)) return
         if (!revisionFilter.accept(payload.revision)) {
             log(ListenTogetherLogLevel.DEBUG, "Stale playback revision ignored")
             return
         }
         _roomState.value = _roomState.value?.let { ListenTogetherProtocolReducer.reduce(it, payload) }
+        if (
+            payload.action == PlaybackActions.QUEUE_ADD ||
+            payload.action == PlaybackActions.QUEUE_REMOVE ||
+            payload.action == PlaybackActions.QUEUE_CLEAR ||
+            payload.action == PlaybackActions.SYNC_QUEUE
+        ) {
+            if (_isInRoom.value && _role.value != ListenTogetherRoomRole.NONE) {
+                applyCanonicalQueue(_roomState.value?.queue.orEmpty())
+            }
+            return
+        }
         if (_role.value != ListenTogetherRoomRole.GUEST) return
         when (payload.action) {
             PlaybackActions.PLAY -> {
+                if (updatePendingBarrier(payload, playing = true)) return
                 if (loadingTrackId == null) {
-                    playback.setPlayingFromRemote(true)
                     payload.position?.let { syncPosition(it, payload.serverTime, true) }
+                    playback.setPlayingFromRemote(true)
                 }
             }
 
             PlaybackActions.PAUSE -> {
+                if (updatePendingBarrier(payload, playing = false)) return
                 if (loadingTrackId == null) {
                     cancelDrift()
                     payload.position?.let { playback.seekToFromRemote(it) }
@@ -1289,15 +1306,21 @@ class ListenTogetherManager(
             }
 
             PlaybackActions.SEEK -> {
+                if (updatePendingBarrier(payload)) return
                 if (loadingTrackId == null) {
                     payload.position?.let { syncPosition(it, payload.serverTime, _roomState.value?.isPlaying == true) }
                 }
             }
 
             PlaybackActions.CHANGE_TRACK -> {
-                payload.trackInfo?.let {
+                payload.trackInfo?.let { track ->
+                    if (track.id == playback.currentSong.value?.id || track.id == loadingTrackId) {
+                        if (payload.revision > 0L) applyCanonicalQueue(_roomState.value?.queue.orEmpty())
+                        if (loadingTrackId == null) acknowledgeSameTrackChange(track, payload)
+                        return@let
+                    }
                     startRemotePlayback(
-                        track = it,
+                        track = track,
                         queue = payload.queue.takeIf { payload.revision > 0L },
                         position = payload.position ?: 0L,
                         playing = false,
@@ -1308,19 +1331,13 @@ class ListenTogetherManager(
             }
 
             PlaybackActions.SKIP_NEXT -> {
+                cancelRemotePlayback()
                 playback.skipToNextFromRemote()
             }
 
             PlaybackActions.SKIP_PREV -> {
+                cancelRemotePlayback()
                 playback.skipToPreviousFromRemote()
-            }
-
-            PlaybackActions.QUEUE_ADD,
-            PlaybackActions.QUEUE_REMOVE,
-            PlaybackActions.QUEUE_CLEAR,
-            PlaybackActions.SYNC_QUEUE,
-            -> {
-                applyCanonicalQueue(_roomState.value?.queue.orEmpty())
             }
 
             PlaybackActions.SET_VOLUME -> {
@@ -1330,6 +1347,7 @@ class ListenTogetherManager(
     }
 
     private suspend fun handleSyncState(payload: SyncStatePayload) {
+        if (hasOlderRevisionTimestamp(payload.revision, payload.lastUpdate)) return
         if (!revisionFilter.accept(payload.revision)) return
         _roomState.value =
             _roomState.value?.copy(
@@ -1343,11 +1361,12 @@ class ListenTogetherManager(
             )
         if (_role.value != ListenTogetherRoomRole.GUEST) return
         val track = payload.currentTrack ?: return
-        val queueIds = payload.queue?.map { it.id }
-        val localUpcoming = localUpcomingIds(track.id)
-        if (playback.currentSong.value?.id == track.id && (queueIds == null || localUpcoming == queueIds)) {
-            syncPosition(payload.position, payload.lastUpdate, payload.isPlaying)
-            playback.setPlayingFromRemote(payload.isPlaying)
+        if (playback.currentSong.value?.id == track.id || loadingTrackId == track.id) {
+            payload.queue?.let { applyCanonicalQueue(it) }
+            if (!updatePendingBarrier(track.id, payload.position, payload.lastUpdate, payload.isPlaying) && loadingTrackId == null) {
+                syncPosition(payload.position, payload.lastUpdate, payload.isPlaying)
+                playback.setPlayingFromRemote(payload.isPlaying)
+            }
         } else {
             startRemotePlayback(track, payload.queue, payload.position, payload.isPlaying, payload.lastUpdate, barrier = false)
         }
@@ -1368,6 +1387,7 @@ class ListenTogetherManager(
     }
 
     internal suspend fun handleReconnected(payload: ReconnectedPayload) {
+        cancelRemotePlayback()
         val resumed =
             synchronized(participationLock) {
                 if (closed) return
@@ -1475,8 +1495,15 @@ class ListenTogetherManager(
         barrier: Boolean,
     ) {
         if (_role.value == ListenTogetherRoomRole.NONE) return
-        state.currentTrack?.let {
-            startRemotePlayback(it, state.queue, state.position, state.isPlaying, state.lastUpdate, barrier)
+        val track = state.currentTrack
+        if (track != null && (playback.currentSong.value?.id == track.id || loadingTrackId == track.id)) {
+            applyCanonicalQueue(state.queue)
+            if (!updatePendingBarrier(track.id, state.position, state.lastUpdate, state.isPlaying) && loadingTrackId == null) {
+                syncPosition(state.position, state.lastUpdate, state.isPlaying)
+                playback.setPlayingFromRemote(state.isPlaying)
+            }
+        } else {
+            track?.let { startRemotePlayback(it, state.queue, state.position, state.isPlaying, state.lastUpdate, barrier) }
         }
         applyHostVolume(state.volume)
     }
@@ -1490,22 +1517,27 @@ class ListenTogetherManager(
         barrier: Boolean,
     ) {
         remotePlaybackJob?.cancel()
+        cancelSameTrackChange()
         readinessRecoveryJob?.cancel()
         cancelDrift()
         val generation = ++playbackGeneration
         pendingBarrier = null
+        pendingCanonicalQueue = null
         loadingTrackId = track.id
-        loadingQueueIds = queue?.map { it.id }
+        val currentStateQueue = _roomState.value?.takeIf { it.currentTrack?.id == track.id }?.queue
+        val effectiveQueue = if (queue == null) null else currentStateQueue ?: queue
+        loadingQueueIds = effectiveQueue?.map { it.id }
         remotePlaybackJob =
             scope.launch {
                 applyingRemoteState = true
                 try {
                     val currentSong = resolver.resolve(track) ?: return@launch recoverFromLoadFailure(track.id)
+                    if (generation != playbackGeneration) return@launch
                     val songs =
-                        if (queue == null) {
+                        if (effectiveQueue == null) {
                             listOf(currentSong)
                         } else {
-                            listOf(currentSong) + queue.map { it.toSongItem() }
+                            listOf(currentSong) + effectiveQueue.map { it.toSongItem() }
                         }
                     playback.playQueueFromRemote(songs, startIndex = 0, title = null)
                     if (!awaitReady(track.id) || generation != playbackGeneration) {
@@ -1522,8 +1554,12 @@ class ListenTogetherManager(
                         send(MessageTypes.BUFFER_READY, BufferReadyPayload(track.id))
                         loadingTrackId = null
                         loadingQueueIds = null
+                        applyPendingCanonicalQueue()
                         startBarrierTimeout(track.id)
                     } else {
+                        loadingTrackId = null
+                        loadingQueueIds = null
+                        applyPendingCanonicalQueue()
                         syncPosition(latestPosition, latestTime, latestPlaying)
                         playback.setPlayingFromRemote(latestPlaying)
                     }
@@ -1536,6 +1572,78 @@ class ListenTogetherManager(
                     }
                 }
             }
+    }
+
+    private fun acknowledgeSameTrackChange(
+        track: TrackInfo,
+        payload: PlaybackActionPayload,
+    ) {
+        val generation = playbackGeneration
+        val pending = pendingBarrier?.takeIf { it.trackId == track.id && it.generation == generation }
+        val roomState = _roomState.value?.takeIf { it.currentTrack?.id == track.id }
+        val position = roomState?.position ?: payload.position ?: 0L
+        val effectiveAtServerTime = roomState?.lastUpdate ?: payload.serverTime
+        val playing = roomState?.isPlaying ?: false
+        if (pending != null) {
+            pendingBarrier = pending.copy(position = position, effectiveAtServerTime = effectiveAtServerTime, playing = playing)
+            return
+        }
+
+        cancelSameTrackChange()
+        readinessRecoveryJob?.cancel()
+        readinessRecoveryJob = null
+        pendingBarrier = PendingBarrier(track.id, position, effectiveAtServerTime, playing, generation, ready = false)
+        val requestGeneration = sameTrackChangeGeneration
+        val job =
+            scope.launch(start = CoroutineStart.LAZY) {
+                try {
+                    if (!awaitReady(track.id)) {
+                        if (generation == playbackGeneration && requestGeneration == sameTrackChangeGeneration) {
+                            recoverFromLoadFailure(track.id)
+                        }
+                        return@launch
+                    }
+                    if (
+                        generation != playbackGeneration ||
+                        requestGeneration != sameTrackChangeGeneration ||
+                        _role.value != ListenTogetherRoomRole.GUEST ||
+                        !_isInRoom.value ||
+                        playback.currentSong.value?.id != track.id
+                    ) {
+                        if (generation == playbackGeneration && pendingBarrier?.trackId == track.id && pendingBarrier?.ready == false) {
+                            pendingBarrier = null
+                        }
+                        return@launch
+                    }
+                    val latest =
+                        pendingBarrier?.takeIf { it.trackId == track.id && it.generation == generation && !it.ready } ?: return@launch
+                    cancelDrift()
+                    playback.seekToFromRemote(adjustedPosition(latest.position, latest.effectiveAtServerTime, latest.playing))
+                    if (
+                        generation != playbackGeneration ||
+                        requestGeneration != sameTrackChangeGeneration ||
+                        _role.value != ListenTogetherRoomRole.GUEST ||
+                        !_isInRoom.value ||
+                        playback.currentSong.value?.id != track.id
+                    ) {
+                        if (generation == playbackGeneration && pendingBarrier?.trackId == track.id && pendingBarrier?.ready == false) {
+                            pendingBarrier = null
+                        }
+                        return@launch
+                    }
+                    val readyPending =
+                        pendingBarrier?.takeIf { it.trackId == track.id && it.generation == generation && !it.ready }
+                            ?: return@launch
+                    pendingBarrier = readyPending.copy(ready = true)
+                    playback.setPlayingFromRemote(false)
+                    send(MessageTypes.BUFFER_READY, BufferReadyPayload(track.id))
+                    startBarrierTimeout(track.id)
+                } finally {
+                    if (sameTrackChangeJob === coroutineContext[Job]) sameTrackChangeJob = null
+                }
+            }
+        sameTrackChangeJob = job
+        job.start()
     }
 
     private suspend fun awaitReady(trackId: String): Boolean =
@@ -1555,6 +1663,7 @@ class ListenTogetherManager(
         pendingBarrier = null
         loadingTrackId = null
         loadingQueueIds = null
+        pendingCanonicalQueue = null
         readinessRecoveryJob?.cancel()
         readinessRecoveryJob =
             scope.launch {
@@ -1576,7 +1685,7 @@ class ListenTogetherManager(
     }
 
     private suspend fun completeBarrier(trackId: String) {
-        val pending = pendingBarrier?.takeIf { it.trackId == trackId && it.generation == playbackGeneration }
+        val pending = pendingBarrier?.takeIf { it.trackId == trackId && it.generation == playbackGeneration && it.ready }
         if (pending == null) return
         readinessRecoveryJob?.cancel()
         readinessRecoveryJob = null
@@ -1591,21 +1700,55 @@ class ListenTogetherManager(
     }
 
     private suspend fun applyCanonicalQueue(queue: List<TrackInfo>) {
-        val currentId = playback.currentSong.value?.id ?: return
-        if (loadingTrackId == currentId) {
-            val canonicalIds = canonicalUpcomingQueue(queue).map { it.id }
-            if (canonicalIds != loadingQueueIds) requestSync()
+        val canonical = canonicalUpcomingQueue(queue)
+        if (loadingTrackId != null) {
+            pendingCanonicalQueue = canonical.takeIf { it.map(TrackInfo::id) != loadingQueueIds }
             return
         }
-        val canonical = canonicalUpcomingQueue(queue)
+        val currentId = playback.currentSong.value?.id
+        val currentQueue = playback.queue.value
+        if (currentId == null) {
+            if (currentQueue.map { it.id } == canonical.map { it.id }) return
+            val localById = currentQueue.associateBy { it.id }
+            playback.replaceUpcomingQueueFromRemote(canonical.map { track -> localById[track.id] ?: track.toSongItem() })
+            if (_role.value == ListenTogetherRoomRole.HOST) {
+                lastQueueSignature = canonical.joinToString("|") { it.id }
+            }
+            return
+        }
         if (localUpcomingIds(currentId) == canonical.map { it.id }) return
-        playback.replaceUpcomingQueueFromRemote(canonical.map { it.toSongItem() })
+        val currentIndex =
+            playback.currentQueueIndex()?.takeIf { it in currentQueue.indices && currentQueue[it].id == currentId }
+                ?: currentQueue.indexOfFirst { it.id == currentId }
+        val localUpcoming = if (currentIndex < 0) emptyList() else currentQueue.drop(currentIndex + 1)
+        val localById = localUpcoming.associateBy { it.id }
+        val merged = canonical.map { track -> localById[track.id] ?: track.toSongItem() }
+        playback.replaceUpcomingQueueFromRemote(merged)
+        if (_role.value == ListenTogetherRoomRole.HOST) {
+            lastQueueSignature = canonical.joinToString("|") { it.id }
+        }
+    }
+
+    private suspend fun applyPendingCanonicalQueue() {
+        val pending = pendingCanonicalQueue ?: return
+        pendingCanonicalQueue = null
+        applyCanonicalQueue(pending)
     }
 
     private fun localUpcomingIds(currentId: String): List<String> {
         val queue = playback.queue.value
-        val index = playback.currentQueueIndex()?.takeIf { it in queue.indices } ?: queue.indexOfFirst { it.id == currentId }
+        val index =
+            playback.currentQueueIndex()?.takeIf { it in queue.indices && queue[it].id == currentId }
+                ?: queue.indexOfFirst { it.id == currentId }
         return if (index < 0) emptyList() else queue.drop(index + 1).map { it.id }
+    }
+
+    private fun hasOlderRevisionTimestamp(
+        revision: Long,
+        timestamp: Long?,
+    ): Boolean {
+        val state = _roomState.value ?: return false
+        return revision > 0L && revision == state.revision && timestamp != null && timestamp < state.lastUpdate
     }
 
     private suspend fun syncPosition(
@@ -1691,14 +1834,53 @@ class ListenTogetherManager(
         playback.setVolumeFromRemote(volume?.coerceIn(0f, 1f) ?: return)
     }
 
+    private fun updatePendingBarrier(
+        payload: PlaybackActionPayload,
+        playing: Boolean? = null,
+    ): Boolean =
+        updatePendingBarrier(
+            trackId = payload.trackId ?: playback.currentSong.value?.id,
+            position = payload.position,
+            effectiveAtServerTime = payload.serverTime,
+            playing = playing,
+        )
+
+    private fun updatePendingBarrier(
+        trackId: String?,
+        position: Long?,
+        effectiveAtServerTime: Long?,
+        playing: Boolean?,
+    ): Boolean {
+        val pending = pendingBarrier ?: return false
+        val activeTrackId = playback.currentSong.value?.id ?: loadingTrackId
+        if (pending.trackId != trackId || (activeTrackId != null && activeTrackId != pending.trackId)) return false
+        pendingBarrier =
+            pending.copy(
+                position = position ?: pending.position,
+                effectiveAtServerTime = effectiveAtServerTime ?: pending.effectiveAtServerTime,
+                playing = playing ?: pending.playing,
+            )
+        return true
+    }
+
+    private fun cancelSameTrackChange() {
+        sameTrackChangeGeneration++
+        sameTrackChangeJob?.cancel()
+        sameTrackChangeJob = null
+        if (pendingBarrier?.ready == false) pendingBarrier = null
+    }
+
     private fun cancelRemotePlayback() {
         remotePlaybackJob?.cancel()
+        cancelSameTrackChange()
+        cancelDrift()
         remotePlaybackJob = null
         readinessRecoveryJob?.cancel()
         readinessRecoveryJob = null
         ++playbackGeneration
         loadingTrackId = null
         loadingQueueIds = null
+        pendingCanonicalQueue = null
         pendingBarrier = null
         applyingRemoteState = false
     }

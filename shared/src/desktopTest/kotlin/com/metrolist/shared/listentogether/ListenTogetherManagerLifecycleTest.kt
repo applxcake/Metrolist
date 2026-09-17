@@ -253,6 +253,66 @@ class ListenTogetherManagerLifecycleTest {
     }
 
     @Test
+    fun `queue actions after terminal cleanup do not change local queue`() {
+        runBlocking {
+            val callerJob = Job()
+            val callerScope = CoroutineScope(callerJob + Dispatchers.Unconfined)
+            val client = HttpClient(MockEngine { error("No request expected") })
+            val playback = FakePlayback()
+            val localSong =
+                SongItem(
+                    id = "local-song",
+                    title = "Local Song",
+                    thumbnail = null,
+                    artists = emptyList(),
+                    album = null,
+                )
+            playback.queue.value = listOf(localSong)
+            val manager =
+                ListenTogetherManager(
+                    callerScope = callerScope,
+                    httpClient = client,
+                    playback = playback,
+                    resolver = ListenTogetherTrackResolver { null },
+                    monotonicClockMs = { 0L },
+                    wallClockMs = { 0L },
+                    timestampFormatter = { "time" },
+                )
+            manager.handleReconnected(
+                ReconnectedPayload(
+                    roomCode = "TEST1234",
+                    userId = "guest",
+                    state =
+                        RoomState(
+                            roomCode = "TEST1234",
+                            hostId = "host",
+                            users = emptyList(),
+                            currentTrack = null,
+                            isPlaying = false,
+                            position = 0L,
+                            lastUpdate = 0L,
+                        ),
+                    isHost = false,
+                ),
+            )
+            val codec = MessageCodec()
+            manager.handleBinary(codec.encode(MessageTypes.ERROR, ErrorPayload("session_not_found", "Session expired")))
+            manager.handleBinary(
+                codec.encode(
+                    MessageTypes.SYNC_PLAYBACK,
+                    PlaybackActionPayload(action = PlaybackActions.QUEUE_CLEAR, revision = 1L),
+                ),
+            )
+
+            assertEquals(listOf(localSong), playback.queue.value)
+
+            manager.close()
+            client.close()
+            callerScope.cancel()
+        }
+    }
+
+    @Test
     fun `not_in_room error cleans up room state`() {
         runBlocking {
             val callerJob = Job()
@@ -1064,7 +1124,9 @@ class ListenTogetherManagerLifecycleTest {
             title: String?,
         ) = Unit
 
-        override suspend fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) = Unit
+        override suspend fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) {
+            queue.value = songs
+        }
 
         override suspend fun addToQueueFromRemote(song: SongItem) = Unit
 

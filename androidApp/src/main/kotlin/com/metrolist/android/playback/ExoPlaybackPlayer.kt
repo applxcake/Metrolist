@@ -210,6 +210,7 @@ class ExoPlaybackPlayer(
             .setUsage(C.USAGE_MEDIA)
             .build()
     private var exo = createPlayer()
+    private val _playbackState = MutableStateFlow(exo.playbackState)
     private val eventLogger = EventLogger(MUSIC_VIDEO_TAG)
     private val forwardedPlayerListeners = linkedSetOf<Player.Listener>()
     private var preferredAudioDevice: AudioDeviceInfo? = null
@@ -283,6 +284,7 @@ class ExoPlaybackPlayer(
     override val bufferedPosition: StateFlow<Long> = _bufferedPosition.asStateFlow()
     override val duration: StateFlow<Long> = _duration.asStateFlow()
     override val currentPlaybackResource: StateFlow<PlaybackResource?> = _currentPlaybackResource.asStateFlow()
+    override val playbackStateFlow: StateFlow<Int> = _playbackState.asStateFlow()
     override val songQueue: StateFlow<List<SongItem>> = queue.songs
     override val queueSnapshots: StateFlow<MusicQueueSnapshot> = queue.snapshots
     override val queueState = queue.state
@@ -333,6 +335,7 @@ class ExoPlaybackPlayer(
             }
 
             override fun onPlaybackStateChanged(state: Int) {
+                _playbackState.value = state
                 Timber.tag(MUSIC_VIDEO_TAG).d(
                     "state changed player=%s instance=%d videoId=%s state=%s playWhenReady=%s loading=%s positionMs=%d bufferedMs=%d",
                     playerId(),
@@ -813,6 +816,7 @@ class ExoPlaybackPlayer(
     }
 
     private fun attachPlayerListeners(player: ExoPlayer) {
+        _playbackState.value = player.playbackState
         player.addListener(playbackListener)
         forwardedPlayerListeners.forEach(player::addListener)
         if (BuildConfig.DEBUG) player.addAnalyticsListener(eventLogger)

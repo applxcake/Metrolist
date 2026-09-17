@@ -2594,7 +2594,11 @@ object PlayerState {
     }
 
     internal fun replaceUpcomingQueueFromListenTogether(songs: List<SongItem>) {
-        queue.replaceUpcomingQueue(songs)
+        if (player.currentSong.value == null) {
+            queue.setQueue(songs, startIndex = -1)
+        } else {
+            queue.replaceUpcomingQueue(songs)
+        }
         queueChanged()
     }
 
