@@ -30,7 +30,7 @@
     <string name="yesterday">Gisteren</string>
     <string name="this_week">Deze week</string>
     <string name="last_week">Vorige week</string>
-    <string name="most_viewed_videos">Meest bekeken muziekvideo\u0027s</string>
+    <string name="most_viewed_videos">Meest bekeken muziekvideo\'s</string>
     <string name="search">Zoeken</string>
     <string name="search_library">Doorzoek jouw bibliotheek</string>
     <string name="filter_library">Bibliotheek</string>
@@ -182,7 +182,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Standaard resolutie gebruikt voor muziekvideo\u0027s</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Slim</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatisch (Aangeraden)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Video resolutie</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Verander de resolutie van deze muziekvideo</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Nu aan het afspelen</string>
@@ -233,7 +233,7 @@
     <string name="settings_show_secret">Laat geheim zien</string>
     <string name="settings_hide_secret">Verberg geheimen</string>
     <string name="block_screenshots">Blokkeer schermafdrukken</string>
-    <string name="block_screenshots_desc">Blokkeert schermafdrukken en schermopnames. App inhoud is ook verborgen in het recente app\u0027s scherm en andere niet beveiligde schermen.</string>
+    <string name="block_screenshots_desc">Blokkeert schermafdrukken en schermopnames. App inhoud is ook verborgen in het recente app\'s scherm en andere niet beveiligde schermen.</string>
     <string name="hidden_playlists">Verberg bibliotheek items</string>
     <string name="hidden_playlists_desc">Zet items terug die verbogen zijn van de bibliotheek</string>
     <string name="hidden_playlists_count">Verborgen: %1$d</string>
@@ -393,7 +393,7 @@
     <string name="navigation">Navigatie</string>
     <string name="song_gestures">Liedjes gebaren</string>
     <string name="appearance_enable_swipe_to_change_track">Veeg kunstwerk om nummers te veranderen</string>
-    <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">Speel video\u0027s in mini speler</string>
+    <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">Speel video\'s in mini speler</string>
     <string name="appearance_play_videos_in_mini_player_desc" tools:ignore="MissingTranslation">Laat muziekvideo\u0027s zien terwijl de mini speler ingeklapt is</string>
     <string name="appearance_mini_player_swipe_sensitivity">Veeg gevoeligheid</string>
     <string name="appearance_misc">Overige</string>
@@ -493,7 +493,7 @@
     <string name="scrobble_connected_as">Verbonden als %1$s</string>
     <string name="scrobble_tap_to_disconnect">Tik om de verbinding te verbreken</string>
     <string name="scrobble_login_failed">Aanmelden mislukt</string>
-    <string name="playback_speed_value">%1$sx</string>
+    <string name="playback_speed_value" translatable="false">%1$sx</string>
     <string name="equalizer">Egalisator</string>
     <string name="lyrics_timing_unsynced">Niet-gesynchroniseerde songtekst</string>
     <string name="lyrics_timing_line_synced">Regelgesynchroniseerde songtekst</string>
@@ -2493,4 +2493,6 @@
     <string name="detail_video_id"></string>
     <string name="lastfm_changes_save_automatically"></string>
     <string name="lastfm_login_session_invalid"></string>
+    <string name="lyrics_upstream_providers_desc">Zet de bron prioriteit met de knoppen. Schakel elke bron aan of uit. De app probeert de ingeschakelde bronnen in deze volgorde.</string>
+    <string name="lyrics_source_preference">Tekst bron voor keur</string>
 </resources>
