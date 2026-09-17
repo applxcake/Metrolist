@@ -100,6 +100,55 @@ class LyprioLyricsProviderTest {
         }
 
     @Test
+    fun prefersWordSyncedResultOverEarlierUnsyncedResult() =
+        runBlocking {
+            val unsynced =
+                """
+                {"version":2,"song":{},"lines":[{"startMs":1000,"text":"Plain lyrics"}]}
+                """.trimIndent()
+            val wordSynced =
+                """
+                {"version":2,"song":{},"lines":[{"startMs":1000,"endMs":2000,"text":"Word lyrics","words":[{"text":"Word ","startMs":1000,"endMs":1500},{"text":"lyrics","startMs":1500,"endMs":2000}]}]}
+                """.trimIndent()
+            val response =
+                """{"results":[{"subprovider":"PLAIN","format":"mlx","syncType":"unsynced","lyrics":${Json.encodeToString(
+                    unsynced,
+                )}},{"subprovider":"RICH","format":"mlx","syncType":"word","lyrics":${Json.encodeToString(wordSynced)}}]}"""
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            response,
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                )
+
+            client.use {
+                val provider =
+                    assertNotNull(
+                        LyprioLyricsProvider.createOrNull(
+                            httpClient = client,
+                            baseUrl = "https://lyrics.example",
+                            signingKeyBase64 = TEST_KEY_BASE64,
+                            nowEpochSeconds = { TEST_TIMESTAMP },
+                        ),
+                    )
+                val lyrics = assertNotNull(provider.getLyrics("Song", "Artist", null))
+                assertTrue(
+                    MlxParser
+                        .parse(lyrics)
+                        .lines
+                        .first()
+                        .words
+                        .orEmpty()
+                        .isNotEmpty(),
+                )
+            }
+        }
+
+    @Test
     fun distinguishesCleanMissFromServerFailure() =
         runBlocking {
             suspend fun request(status: HttpStatusCode): String? {

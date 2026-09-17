@@ -15,12 +15,20 @@ import com.metrolist.shared.model.LyricsWithProvider
 import com.metrolist.shared.model.WordTimestamp
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class LyricsRepositoryTest {
     @Test
     fun translationExcludesInlineBackgroundVocals() {
@@ -54,10 +62,18 @@ class LyricsRepositoryTest {
     }
 
     @Test
-    fun automaticSelectionStopsAfterFirstSuccessfulProvider() =
+    fun automaticSelectionRanksAllSuccessfulProvidersByTiming() =
         runBlocking {
             val calls = mutableListOf<LyricsProvider>()
-            val lyrics = MlxBuilder().meta("Provider").line(1_000, "Line").build()
+            val lineSynced = MlxBuilder().meta("Line").line(1_000, "Line").build()
+            val wordSynced =
+                MlxBuilder()
+                    .meta("Word")
+                    .line(
+                        startMs = 1_000,
+                        endMs = 2_000,
+                        words = listOf(MlxWord("Word", 1_000, 2_000)),
+                    ).build()
             val fetcher =
                 object : LyricsFetcher {
                     override suspend fun getLyrics(
@@ -69,7 +85,10 @@ class LyricsRepositoryTest {
                         provider: LyricsProvider,
                     ): LyricsWithProvider? {
                         calls += provider
-                        return LyricsWithProvider(lyrics, provider.name)
+                        return LyricsWithProvider(
+                            if (provider == LyricsProvider.YOUTUBE) lineSynced else wordSynced,
+                            provider.name,
+                        )
                     }
                 }
             val client = HttpClient(MockEngine { error("Translation client must not be called") })
@@ -84,8 +103,290 @@ class LyricsRepositoryTest {
                         preferredProviders = listOf(LyricsProvider.YOUTUBE, LyricsProvider.LYRICSPLUS),
                     )
 
-                assertEquals("YOUTUBE", result?.provider)
-                assertEquals(listOf(LyricsProvider.YOUTUBE), calls)
+                assertEquals("LYRICSPLUS", result?.provider)
+                assertEquals(setOf(LyricsProvider.YOUTUBE, LyricsProvider.LYRICSPLUS), calls.toSet())
+            }
+        }
+
+    @Test
+    fun explicitProviderSearchStartsFallbackWhileEarlierProviderHangs() =
+        runTest {
+            val lyrics = MlxBuilder().meta("Fallback").line(1_000, "Fallback").build()
+            val calls = mutableListOf<LyricsProvider>()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider? {
+                        calls += provider
+                        if (provider == LyricsProvider.YOUTUBE) {
+                            delay(20_000)
+                            return null
+                        }
+                        return LyricsWithProvider(lyrics, "Fallback")
+                    }
+                }
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+
+            client.use {
+                val result =
+                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getLyrics(
+                        videoId = "video",
+                        title = "Title",
+                        artist = "Artist",
+                        duration = 180_000,
+                        preferredProviders = listOf(LyricsProvider.YOUTUBE, LyricsProvider.LYRICSPLUS),
+                    )
+
+                assertEquals("Fallback", result?.provider)
+                assertEquals(setOf(LyricsProvider.YOUTUBE, LyricsProvider.LYRICSPLUS), calls.toSet())
+                assertTrue(testScheduler.currentTime <= 10_000L)
+            }
+        }
+
+    @Test
+    fun explicitProviderSearchDoesNotStarveLaterProvidersBehindSeveralHangs() =
+        runTest {
+            val lyrics = MlxBuilder().meta("Later").line(1_000, "Later").build()
+            val leadingProviders =
+                listOf(
+                    LyricsProvider.BETTERLYRICS,
+                    LyricsProvider.UNISON,
+                    LyricsProvider.SIMPMUSIC,
+                    LyricsProvider.LRCLIB,
+                    LyricsProvider.KUGOU,
+                )
+            val providers = leadingProviders + LyricsProvider.LYRICSPLUS
+            val calls = mutableListOf<LyricsProvider>()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider? {
+                        calls += provider
+                        if (provider in leadingProviders) {
+                            delay(20_000)
+                            return null
+                        }
+                        return LyricsWithProvider(lyrics, "Later")
+                    }
+                }
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+
+            client.use {
+                val result =
+                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getLyrics(
+                        videoId = "video",
+                        title = "Title",
+                        artist = "Artist",
+                        duration = 180_000,
+                        preferredProviders = providers,
+                    )
+
+                assertEquals("Later", result?.provider)
+                assertEquals(providers.toSet(), calls.toSet())
+                assertTrue(testScheduler.currentTime <= 10_000L)
+            }
+        }
+
+    @Test
+    fun qualityUpgradeSearchIsBoundedAndKeepsBestTiming() =
+        runTest {
+            val calls = mutableListOf<LyricsProvider>()
+            val initial = MlxBuilder().meta("Initial").unsyncedLine("Initial").build()
+            val wordSynced =
+                MlxBuilder()
+                    .meta("Word")
+                    .line(
+                        startMs = 1_000,
+                        endMs = 2_000,
+                        words = listOf(MlxWord("Word", 1_000, 2_000)),
+                    ).build()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider? {
+                        calls += provider
+                        return when (provider) {
+                            LyricsProvider.YOUTUBE -> {
+                                LyricsWithProvider(initial, "Initial")
+                            }
+
+                            LyricsProvider.LYRICSPLUS -> {
+                                delay(100)
+                                LyricsWithProvider(wordSynced, "Word")
+                            }
+
+                            LyricsProvider.UNISON -> {
+                                error("Provider failed")
+                            }
+
+                            LyricsProvider.BETTERLYRICS, LyricsProvider.KUGOU -> {
+                                delay(10_000)
+                                null
+                            }
+
+                            else -> {
+                                null
+                            }
+                        }
+                    }
+                }
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+
+            client.use {
+                val result =
+                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getLyrics(
+                        videoId = "video",
+                        title = "Title",
+                        artist = "Artist",
+                        duration = 180_000,
+                        preferredProviders =
+                            listOf(
+                                LyricsProvider.YOUTUBE,
+                                LyricsProvider.BETTERLYRICS,
+                                LyricsProvider.UNISON,
+                                LyricsProvider.LYRICSPLUS,
+                                LyricsProvider.KUGOU,
+                            ),
+                    )
+
+                assertEquals("Word", result?.provider)
+                assertEquals(
+                    setOf(
+                        LyricsProvider.YOUTUBE,
+                        LyricsProvider.BETTERLYRICS,
+                        LyricsProvider.UNISON,
+                        LyricsProvider.LYRICSPLUS,
+                        LyricsProvider.KUGOU,
+                    ),
+                    calls.toSet(),
+                )
+                assertTrue(testScheduler.currentTime <= 10_000L)
+            }
+        }
+
+    @Test
+    fun qualityUpgradeSearchUsesProviderOrderForEqualTiming() =
+        runTest {
+            val firstLine = MlxBuilder().meta("First").line(1_000, "First").build()
+            val fasterLine = MlxBuilder().meta("Faster").line(1_000, "Faster").build()
+            val initial = MlxBuilder().meta("Initial").unsyncedLine("Initial").build()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider? =
+                        when (provider) {
+                            LyricsProvider.YOUTUBE -> {
+                                LyricsWithProvider(initial, "Initial")
+                            }
+
+                            LyricsProvider.BETTERLYRICS -> {
+                                delay(200)
+                                LyricsWithProvider(firstLine, "First")
+                            }
+
+                            LyricsProvider.UNISON -> {
+                                delay(10)
+                                LyricsWithProvider(fasterLine, "Faster")
+                            }
+
+                            LyricsProvider.KUGOU -> {
+                                delay(10_000)
+                                null
+                            }
+
+                            else -> {
+                                null
+                            }
+                        }
+                }
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+
+            client.use {
+                val result =
+                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getLyrics(
+                        videoId = "video",
+                        title = "Title",
+                        artist = "Artist",
+                        duration = 180_000,
+                        preferredProviders =
+                            listOf(
+                                LyricsProvider.YOUTUBE,
+                                LyricsProvider.BETTERLYRICS,
+                                LyricsProvider.UNISON,
+                                LyricsProvider.KUGOU,
+                            ),
+                    )
+
+                assertEquals("First", result?.provider)
+            }
+        }
+
+    @Test
+    fun qualityUpgradeSearchPropagatesCallerCancellation() =
+        runTest {
+            val started = CompletableDeferred<Unit>()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider? {
+                        if (provider == LyricsProvider.YOUTUBE) {
+                            return LyricsWithProvider(
+                                MlxBuilder().meta("Initial").line(1_000, "Initial").build(),
+                                "Initial",
+                            )
+                        }
+                        started.complete(Unit)
+                        awaitCancellation()
+                    }
+                }
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+
+            client.use {
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client))
+                val job =
+                    launch {
+                        repository.getLyrics(
+                            videoId = "video",
+                            title = "Title",
+                            artist = "Artist",
+                            duration = 180_000,
+                            preferredProviders = listOf(LyricsProvider.YOUTUBE, LyricsProvider.LYRICSPLUS),
+                        )
+                    }
+                started.await()
+                job.cancel()
+                job.join()
+                assertTrue(job.isCancelled)
             }
         }
 
@@ -121,7 +422,7 @@ class LyricsRepositoryTest {
                     )
 
                 assertEquals("LyricsPlus", result?.provider)
-                assertEquals(listOf(LyricsProvider.YOUTUBE, LyricsProvider.LYRICSPLUS), calls)
+                assertEquals(setOf(LyricsProvider.YOUTUBE, LyricsProvider.LYRICSPLUS), calls.toSet())
             }
         }
 
@@ -218,7 +519,7 @@ class LyricsRepositoryTest {
         }
 
     @Test
-    fun automaticSelectionHonorsProviderPriorityBeforeSyncQuality() =
+    fun automaticSelectionPrefersBetterTimingOverProviderPriority() =
         runBlocking {
             val plain = MlxBuilder().meta("Plain").unsyncedLine("Plain text").build()
             val lineSynced = MlxBuilder().meta("Line").line(1_000, "Line synced").build()
@@ -242,7 +543,7 @@ class LyricsRepositoryTest {
                     )
 
                 assertNotNull(result)
-                assertEquals("YouTube", result.provider)
+                assertEquals("LyricsPlus", result.provider)
             }
         }
 
@@ -389,15 +690,54 @@ class LyricsRepositoryTest {
                     translationLanguage = "fr",
                     translationMode = "Literal",
                     translationSourceHash = "source",
-                    translationConfigKey = "config",
+                    translationConfigKey = "v3|config",
                     translationNotNeeded = true,
                 )
 
-            val cached = repository.readCachedTranslation(entity, "fr", "Literal", "source", "config")
+            val cached = repository.readCachedTranslation(entity, "fr", "Literal", "source", "v3|config")
 
             assertNotNull(cached)
             assertNull(cached.result)
-            assertNull(repository.readCachedTranslation(entity, "de", "Literal", "source", "config"))
+            assertNull(repository.readCachedTranslation(entity, "de", "Literal", "source", "v3|config"))
+            assertNull(
+                repository.readCachedTranslation(
+                    entity.copy(translationConfigKey = "v2|config"),
+                    "fr",
+                    "Literal",
+                    "source",
+                    "v3|config",
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun completedTranslationFromPreviousCacheVersionRemainsValid() {
+        val client = HttpClient(MockEngine { error("Translation client must not be called") })
+        client.use {
+            val repository = LyricsRepository(FakeLyricsFetcher(emptyMap()), LyricsTranslationClient(client))
+            val entity =
+                LyricsEntity(
+                    id = "video",
+                    lyrics = "lyrics",
+                    translatedLyrics = "METROLIST_TRANSLATION_V2:{\"lines\":[\"one\"]}",
+                    translationLanguage = "fr",
+                    translationMode = "Literal",
+                    translationSourceHash = "source",
+                    translationConfigKey = "v2|config",
+                )
+
+            val cached =
+                repository.readCachedTranslation(
+                    entity,
+                    "fr",
+                    "Literal",
+                    "source",
+                    "v3|config",
+                    sourceLines = listOf("lyrics"),
+                )
+
+            assertEquals(listOf("one"), assertNotNull(cached).result?.translatedLines)
         }
     }
 
@@ -581,7 +921,7 @@ class LyricsRepositoryTest {
 
                 assertNotNull(result)
                 assertEquals("LrcLib", result.provider)
-                assertEquals(listOf(LyricsProvider.BETTERLYRICS, LyricsProvider.LRCLIB), calls)
+                assertEquals(setOf(LyricsProvider.BETTERLYRICS, LyricsProvider.LRCLIB), calls.toSet())
             }
         }
 

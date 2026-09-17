@@ -68,10 +68,21 @@ class LyprioLyricsProvider private constructor(
         val responseBody = response.bodyAsTextLimited(MAX_RESPONSE_BYTES) ?: error("Lyprio response is too large")
         if (response.status == HttpStatusCode.NotFound) return null
         check(response.status == HttpStatusCode.OK) { "Lyprio request failed with ${response.status.value}" }
-        return json.decodeFromString<LyprioLyricsResponse>(responseBody).results.firstNotNullOfOrNull { result ->
-            result.toMlx(title, artist)
-        }
+        return json
+            .decodeFromString<LyprioLyricsResponse>(responseBody)
+            .results
+            .asSequence()
+            .sortedByDescending { it.syncQuality() }
+            .mapNotNull { result -> result.toMlx(title, artist) }
+            .firstOrNull()
     }
+
+    private fun LyprioLyricsResult.syncQuality(): Int =
+        when (syncType.lowercase().replace('_', '-')) {
+            "word", "words", "word-synced", "word-synchronized" -> 2
+            "line", "lines", "line-synced", "line-synchronized" -> 1
+            else -> 0
+        }
 
     private fun LyprioLyricsResult.toMlx(
         title: String,
@@ -88,7 +99,7 @@ class LyprioLyricsProvider private constructor(
             }
 
             "lrc" -> {
-                if (syncType.equals("word", ignoreCase = true)) {
+                if (syncQuality() == 2) {
                     enhancedLrcToMlx(content, title, artist, "Lyprio") ?: lrcToMlx(content, title, artist)
                 } else {
                     lrcToMlx(content, title, artist)

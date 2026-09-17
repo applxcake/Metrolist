@@ -22,6 +22,7 @@ import io.ktor.client.engine.mock.MockEngine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -403,6 +404,66 @@ class LyricsPersistenceTest {
                 val expectedLyrics = MlxBuilder().meta("YouTube Music").line(1_000, "Fresh synced lyrics").build()
                 assertEquals(expectedLyrics, result?.lyrics)
                 assertEquals(1, fetcher.calls)
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun outerQualitySearchDeadlineDoesNotCacheMissingLyricsAndRetries() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val path = Files.createTempFile("metrolist-lyrics-quality-timeout", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).setQueryCoroutineContext(dispatcher).build()
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+            val lyrics = MlxBuilder().meta("YouTube Music").line(1_000, "Lyrics").build()
+            var calls = 0
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider? {
+                        calls++
+                        if (calls == 1) delay(20_000)
+                        return if (calls == 1) null else LyricsWithProvider(lyrics, "YouTube Music")
+                    }
+                }
+            try {
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
+                assertEquals(
+                    null,
+                    repository.getLyrics(
+                        videoId = "video",
+                        title = "Song",
+                        artist = "Artist",
+                        duration = null,
+                        preferredProviders = listOf(LyricsProvider.YOUTUBE),
+                    ),
+                )
+                assertEquals(null, database.dao().cachedLyrics("video"))
+
+                assertEquals(
+                    lyrics,
+                    repository
+                        .getLyrics(
+                            videoId = "video",
+                            title = "Song",
+                            artist = "Artist",
+                            duration = null,
+                            preferredProviders = listOf(LyricsProvider.YOUTUBE),
+                        )?.lyrics,
+                )
+                assertEquals("YouTube Music", database.dao().cachedLyrics("video")?.provider)
+                assertEquals(2, calls)
             } finally {
                 client.close()
                 database.close()

@@ -15,6 +15,7 @@ import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -1367,7 +1368,16 @@ fun PlayerScreen(
                                             timingOffsetMs = uiState.lyricsOffsetMs,
                                             isPlaying = isPlaying,
                                             textColor = textBackgroundColor,
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .then(
+                                                        if (usesFullscreenThumbnail) {
+                                                            Modifier.background(Color.Black.copy(alpha = 0.38f))
+                                                        } else {
+                                                            Modifier
+                                                        },
+                                                    ),
                                         )
                                     }
                                 }
@@ -3125,8 +3135,8 @@ private fun ActiveLyricsLine(
 
     AnimatedVisibility(
         visible = isVisible,
-        enter = expandVertically() + fadeIn(),
-        exit = shrinkVertically() + fadeOut(),
+        enter = expandVertically(clip = false) + fadeIn(),
+        exit = shrinkVertically(clip = false) + fadeOut(),
         modifier = modifier,
     ) {
         Box(
@@ -3142,7 +3152,7 @@ private fun ActiveLyricsLine(
                                 initialOffsetY = { it / 2 },
                                 animationSpec = tween(400, delayMillis = 90),
                             )
-                    ).togetherWith(fadeOut(animationSpec = tween(400)))
+                    ).togetherWith(fadeOut(animationSpec = tween(400))) using SizeTransform(clip = false)
                 },
                 label = "activeLyricLineSwitch",
             ) { line ->

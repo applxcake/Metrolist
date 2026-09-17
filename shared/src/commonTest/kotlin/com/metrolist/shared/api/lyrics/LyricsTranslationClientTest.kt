@@ -251,6 +251,39 @@ class LyricsTranslationClientTest {
         }
 
     @Test
+    fun languageDetectionIncludesMixedLanguageLinesBeyondTheOldSample() =
+        runBlocking {
+            var capturedBody = ""
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        capturedBody = (request.body as io.ktor.http.content.TextContent).text
+                        respond(
+                            """{"choices":[{"message":{"content":"{\"needs_translation\":true}"}}]}""",
+                            HttpStatusCode.OK,
+                            JSON_HEADERS,
+                        )
+                    },
+                )
+
+            LyricsTranslationClient(client)
+                .shouldTranslateLyrics(
+                    lines =
+                        List(100) { index -> "English line $index ${"a".repeat(100)}" } +
+                            "日本語の歌詞",
+                    provider = "OpenAI",
+                    targetLanguage = "en",
+                    apiKey = "test-key",
+                    baseUrl = "https://example.test/chat/completions",
+                    model = "test-model",
+                ).getOrThrow()
+
+            assertTrue(capturedBody.contains("日本語の歌詞"))
+            assertTrue(capturedBody.contains("any lyric line"))
+            assertTrue(capturedBody.contains("majority or dominant"))
+        }
+
+    @Test
     fun aiProvidersRejectMissingCredentialsWithoutRequesting() =
         runBlocking {
             var requests = 0

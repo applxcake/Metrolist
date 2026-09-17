@@ -117,11 +117,12 @@ class LyricsTranslationClient(
         val nonBlank = lines.map { it.trim() }.filter { it.isNotBlank() }
         if (nonBlank.isEmpty()) return Result.success(false)
         return try {
-            val sample = nonBlank.take(32).joinToString("\n").take(4000)
+            val sample = detectionSample(nonBlank)
             val target = languageName(targetLanguage)
             val prompt =
-                "Determine whether these lyrics need translation to $target. " +
-                    "Return true only when the dominant lyric language is not $target. " +
+                "Determine whether any lyric line needs translation to $target. " +
+                    "Return true when at least one line contains meaningful text in a language other than $target. " +
+                    "Do not use the majority or dominant language to decide: songs may mix languages. " +
                     "Ignore names, short interjections, and repeated hooks that are already in $target.\n\n$sample"
             val schema = detectionSchema()
             val content =
@@ -1191,6 +1192,24 @@ class LyricsTranslationClient(
             Result.failure(e)
         }
 
+    private fun detectionSample(lines: List<String>): String {
+        val fullSample = lines.joinToString("\n")
+        if (fullSample.length <= MAX_DETECTION_SAMPLE_CHARS) return fullSample
+
+        val sampleLineCount = minOf(MAX_DETECTION_SAMPLE_LINES, lines.size)
+        val sampledLines =
+            if (sampleLineCount == lines.size) {
+                lines
+            } else {
+                List(sampleLineCount) { index ->
+                    lines[index * lines.lastIndex / (sampleLineCount - 1)]
+                }
+            }
+        val lineLimit =
+            ((MAX_DETECTION_SAMPLE_CHARS - sampledLines.size + 1) / sampledLines.size).coerceAtLeast(1)
+        return sampledLines.joinToString("\n") { it.take(lineLimit) }
+    }
+
     private fun deepLTargetLanguage(code: String): String =
         when (code.lowercase()) {
             "zh-cn", "zh-hans" -> "zh-Hans"
@@ -1199,6 +1218,11 @@ class LyricsTranslationClient(
             "pt" -> "pt-BR"
             else -> code
         }
+
+    private companion object {
+        const val MAX_DETECTION_SAMPLE_CHARS = 8_000
+        const val MAX_DETECTION_SAMPLE_LINES = 64
+    }
 
     private fun languageName(code: String): String =
         when (code.lowercase()) {

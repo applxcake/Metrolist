@@ -60,6 +60,7 @@ class LyricsViewModelTest {
                 .line(5000L, "Hello world")
                 .line(10000L, "Second line")
                 .build(),
+        onProvider: ((LyricsProvider) -> Unit)? = null,
     ): LyricsRepository {
         val fetcher =
             object : LyricsFetcher {
@@ -70,11 +71,29 @@ class LyricsViewModelTest {
                     album: String?,
                     videoId: String?,
                     provider: LyricsProvider,
-                ): LyricsWithProvider = LyricsWithProvider(lrcContent, provider.name)
+                ): LyricsWithProvider {
+                    onProvider?.invoke(provider)
+                    return LyricsWithProvider(lrcContent, provider.name)
+                }
             }
         val client = HttpClient(MockEngine { respondOk() }).also { clients += it }
         return LyricsRepository(fetcher, LyricsTranslationClient(client))
     }
+
+    @Test
+    fun loadLyricsUsesLyprioBeforeConfiguredFallbacks() =
+        runTest {
+            val requestedProviders = mutableListOf<LyricsProvider>()
+            Settings.shared.lyricsProviderOrder = "LRCLIB,LYPRIO"
+            Settings.shared.lyricsEnabledProviders = "LRCLIB,LYPRIO"
+            val repository = createRepository(onProvider = requestedProviders::add)
+            val viewModel = LyricsViewModel(repository, backgroundScope, StandardTestDispatcher(testScheduler))
+
+            viewModel.loadLyrics(testSong)
+            runCurrent()
+
+            assertEquals(LyricsProvider.LYPRIO, requestedProviders.first())
+        }
 
     @Test
     fun loadLyricsKeepsLoadingWhenAnotherSongIsEdited() =

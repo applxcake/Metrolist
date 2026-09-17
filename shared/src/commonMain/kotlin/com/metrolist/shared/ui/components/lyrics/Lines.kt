@@ -458,13 +458,13 @@ internal fun InlineLyricsLine(
                 }
 
             val isSyllableRomanizationActive =
-                isWordAnimEnabled && !mainWords.isNullOrEmpty() && isRomanizationEnabled &&
+                isWordAnimEnabled && !mainWords.isNullOrEmpty() && distance <= 2 && isRomanizationEnabled &&
                     Settings.shared.lyricsSyllableRomanizationEnabled &&
                     !isRtlContent
 
             val mainContent: @Composable () -> Unit = {
                 // Main vocal
-                if (isWordAnimEnabled && !mainWords.isNullOrEmpty() && (distance <= 2 || isSyllableRomanizationActive)) {
+                if (isWordAnimEnabled && !mainWords.isNullOrEmpty() && distance <= 2) {
                     WordLevelLyrics(
                         mainText = mainText,
                         words = mainWords,
