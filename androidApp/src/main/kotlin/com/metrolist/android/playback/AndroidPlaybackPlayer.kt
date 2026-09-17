@@ -63,6 +63,8 @@ interface AndroidPlaybackPlayer {
 
     fun setSleepTimerGain(gain: Float)
 
+    fun applyAudioPreferences()
+
     fun setTransitionVolume(level: Float)
 
     fun setNextVolume(level: Float)

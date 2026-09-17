@@ -35,4 +35,14 @@ class CrossfadeTest {
         assertEquals(0.2f, playbackOutputGain(requestedVolume = 0.5f, sleepTimerGain = 0.8f, transitionGain = 0.5f))
         assertEquals(0.4f, playbackOutputGain(requestedVolume = 1f, sleepTimerGain = 0.8f, transitionGain = 0.5f))
     }
+
+    @Test
+    fun normalizationIsOptionalAndAppliedExactlyOnce() {
+        assertEquals(1f, playbackNormalizationGain(loudnessDb = -6.0, enabled = false))
+        assertEquals(1f, playbackNormalizationGain(loudnessDb = null, enabled = true))
+
+        val gain = playbackNormalizationGain(loudnessDb = -6.0, enabled = true)
+        assertEquals(0.79810494f, playbackOutputGain(0.4f, 1f, 1f, gain), absoluteTolerance = 0.000001f)
+        assertEquals(0.5f, playbackOutputGain(1f, 0.5f, 1f, gain))
+    }
 }

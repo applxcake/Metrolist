@@ -415,6 +415,44 @@ class MusicPlayerRestoreTest {
     }
 
     @Test
+    fun recoveryHandoffUsesTheLiveSourcePositionAndIntent() {
+        val file = Files.createTempFile("metrolist-player-handoff", ".wav")
+        val player = MusicPlayer()
+        try {
+            Files.write(file, silentWav())
+            assumeAudioOutputAvailable()
+            val song = SongItem("id", "Title", null, emptyList(), null)
+            val resource = resource(song.id, file.toString())
+            assertTrue(player.playPaused(song, resource))
+            player.resume()
+            assertTrue(player.wantsPlayback)
+            var observedPosition = -1L
+
+            assertTrue(
+                player.playRecovered(
+                    song = song,
+                    resource = resource,
+                    positionMs = 50L,
+                    resumePlayback = true,
+                    handoffPosition = { position ->
+                        observedPosition = position
+                        player.pause()
+                        250L
+                    },
+                    recoveryPlaybackInstanceId = player.currentPlaybackInstanceId,
+                ),
+            )
+
+            assertTrue(observedPosition >= 0L)
+            assertEquals(250L, player.currentPosition.value)
+            assertFalse(player.wantsPlayback)
+        } finally {
+            player.release()
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
     fun seekingAndPausingKeepPreparedGaplessTrackReadyForPromotion() {
         val currentFile = Files.createTempFile("metrolist-player-gapless-current", ".wav")
         val nextFile = Files.createTempFile("metrolist-player-gapless-next", ".wav")

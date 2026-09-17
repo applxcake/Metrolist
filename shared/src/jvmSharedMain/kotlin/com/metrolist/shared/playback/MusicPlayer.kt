@@ -411,6 +411,7 @@ actual class MusicPlayer actual constructor() {
         resource: PlaybackResource,
         positionMs: Long,
         resumePlayback: Boolean,
+        handoffPosition: ((Long) -> Long)? = null,
         shouldCommit: () -> Boolean = { true },
         onPrepareFailure: (Throwable?) -> Unit = {},
         recoveryPlaybackInstanceId: Long? = null,
@@ -490,22 +491,60 @@ actual class MusicPlayer actual constructor() {
             candidate.close()
             return false
         }
-        if (positionMs > 0L && !candidate.seekToAwait(positionMs, RECOVERY_SEEK_TIMEOUT_MS)) {
+        var interruptedSource: AudioPlayer? = null
+
+        fun resumeInterruptedSource() {
+            val source = interruptedSource ?: return
+            synchronized(playerLock) {
+                if (audioPlayer === source && source.wantsPlayback) source.resume()
+            }
+        }
+        val targetPositionMs =
+            if (handoffPosition == null) {
+                positionMs
+            } else {
+                val position =
+                    synchronized(playerLock) {
+                        if (
+                            recoveryPlaybackInstanceId == null ||
+                            currentPlaybackInstanceId != recoveryPlaybackInstanceId ||
+                            primaryVideoId != preparedResource.videoId
+                        ) {
+                            null
+                        } else {
+                            audioPlayer.let { source ->
+                                interruptedSource = source
+                                if (source.wantsPlayback) source.pauseForHandoff()
+                                handoffPosition(source.getCurrentPosition())
+                            }
+                        }
+                    }
+                if (position == null) {
+                    candidate.close()
+                    return false
+                }
+                position
+            }.coerceAtLeast(0L)
+        if (targetPositionMs > 0L && !candidate.seekToAwait(targetPositionMs, RECOVERY_SEEK_TIMEOUT_MS)) {
             onPrepareFailure(candidate.prepareFailure ?: IllegalStateException("Audio seek did not become ready"))
             candidate.close()
+            resumeInterruptedSource()
             return false
         }
         if (!candidate.prebuffer()) {
             onPrepareFailure(candidate.prepareFailure ?: IllegalStateException("Audio prebuffer did not become ready"))
             candidate.close()
+            resumeInterruptedSource()
             return false
         }
         if (!shouldCommit()) {
             candidate.close()
+            resumeInterruptedSource()
             return false
         }
         cancelNext()
         var committed = false
+        var resumeCommittedPlayback = resumePlayback
         var stoppedPlayback: Pair<Long, Long>? = null
         val previous =
             synchronized(playerLock) {
@@ -520,6 +559,7 @@ actual class MusicPlayer actual constructor() {
                     return@synchronized null
                 }
                 val old = audioPlayer
+                if (interruptedSource === old) resumeCommittedPlayback = old.wantsPlayback
                 if (recoveryPlaybackInstanceId == null) {
                     stoppedPlayback = currentPlaybackInstanceId.takeIf { it > 0L }?.let { it to old.getCurrentPosition() }
                 }
@@ -532,16 +572,17 @@ actual class MusicPlayer actual constructor() {
                 primaryVideoId = preparedResource.videoId
                 currentPendingTransitionId = 0L
                 if (replaceCurrentQueueItem) queue.replaceCurrent(song)
+                if (resumeCommittedPlayback && interruptedSource != null) candidate.resume()
                 if (recoveryPlaybackInstanceId != null) {
                     recoveryReportingFloor =
                         RecoveryReportingFloor(
                             playbackInstanceId = nextPlaybackInstanceId,
-                            resumePositionMs = positionMs.coerceAtLeast(0L),
+                            resumePositionMs = targetPositionMs,
                         )
                     playbackReporter.onPlaybackRecovered(
                         previousPlaybackInstanceId = recoveryPlaybackInstanceId,
                         playbackInstanceId = nextPlaybackInstanceId,
-                        positionMs = positionMs,
+                        positionMs = targetPositionMs,
                         format = preparedResource.itag,
                     )
                 } else {
@@ -552,6 +593,7 @@ actual class MusicPlayer actual constructor() {
             }
         if (!committed) {
             candidate.close()
+            resumeInterruptedSource()
             return false
         }
         previous?.close()
@@ -562,10 +604,10 @@ actual class MusicPlayer actual constructor() {
             if (!shouldCommit() || audioPlayer !== candidate) return@synchronized false
             _loadError.value = null
             _loadFailure.value = null
-            _currentPosition.value = positionMs.coerceAtLeast(0L)
+            _currentPosition.value = targetPositionMs
             _duration.value = candidate.getDuration()
             _currentSong.value = song
-            if (resumePlayback) candidate.resume()
+            if (resumeCommittedPlayback && interruptedSource == null) candidate.resume()
             true
         }
     }
@@ -601,8 +643,10 @@ actual class MusicPlayer actual constructor() {
             clientName = currentPlaybackResource.value?.clientName,
             profileId = currentPlaybackResource.value?.profileId,
         )
-        audioPlayer.pause()
-        if (isCrossfading) nextPlayer?.pause()
+        synchronized(playerLock) {
+            audioPlayer.pause()
+            if (isCrossfading) nextPlayer?.pause()
+        }
     }
 
     actual fun resume() {
@@ -613,8 +657,10 @@ actual class MusicPlayer actual constructor() {
             clientName = currentPlaybackResource.value?.clientName,
             profileId = currentPlaybackResource.value?.profileId,
         )
-        audioPlayer.resume()
-        if (isCrossfading) nextPlayer?.resume()
+        synchronized(playerLock) {
+            audioPlayer.resume()
+            if (isCrossfading) nextPlayer?.resume()
+        }
     }
 
     actual fun stop() {

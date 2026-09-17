@@ -3,6 +3,7 @@ package com.metrolist.shared.playback
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.nextDown
+import kotlin.math.pow
 import kotlin.math.sin
 
 fun playbackCrossfadeProgress(
@@ -21,8 +22,22 @@ fun playbackCrossfadeGains(progress: Float): Pair<Float, Float> {
     return cos(angle).coerceAtLeast(0f) to sin(angle).coerceAtMost(1f.nextDown())
 }
 
+fun playbackNormalizationGain(
+    loudnessDb: Double?,
+    enabled: Boolean,
+): Float =
+    if (enabled && loudnessDb?.isFinite() == true) {
+        10.0.pow(-loudnessDb / 20.0).toFloat()
+    } else {
+        1f
+    }
+
 fun playbackOutputGain(
     requestedVolume: Float,
     sleepTimerGain: Float,
     transitionGain: Float,
-): Float = requestedVolume.coerceIn(0f, 1f) * sleepTimerGain.coerceIn(0f, 1f) * transitionGain.coerceIn(0f, 1f)
+    normalizationGain: Float = 1f,
+): Float =
+    (requestedVolume.coerceIn(0f, 1f) * normalizationGain.coerceAtLeast(0f)).coerceAtMost(1f) *
+        sleepTimerGain.coerceIn(0f, 1f) *
+        transitionGain.coerceIn(0f, 1f)

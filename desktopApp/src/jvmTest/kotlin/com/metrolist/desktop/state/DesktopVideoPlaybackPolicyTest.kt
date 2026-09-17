@@ -1,12 +1,18 @@
 package com.metrolist.desktop.state
 
+import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
+import com.metrolist.shared.api.musicvideo.CounterpartSegment
 import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_VIDEO
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 class DesktopVideoPlaybackPolicyTest {
     @Test
@@ -31,6 +37,43 @@ class DesktopVideoPlaybackPolicyTest {
                 currentResourceHasVideo = true,
             ),
         )
+    }
+
+    @Test
+    fun retainedVideoMustRemainValidBeyondTheHandoffWindow() {
+        val now = Instant.fromEpochMilliseconds(1_000_000L)
+
+        fun resource(expiresAt: Instant?) = PlaybackResource("song", "audio", emptyMap(), null, expiresAt, videoUrl = "video")
+
+        assertTrue(hasFreshVideoResource(resource(null), now))
+        assertTrue(hasFreshVideoResource(resource(now + 61.seconds), now))
+        assertFalse(hasFreshVideoResource(resource(now + 60.seconds), now))
+        assertFalse(hasFreshVideoResource(resource(now - 1.seconds), now))
+        assertFalse(hasFreshVideoResource(resource(null).copy(videoUrl = null), now))
+    }
+
+    @Test
+    fun counterpartAudioSwitchMapsVideoIntroInBothDirections() {
+        val map = CounterpartPositionMap(listOf(CounterpartSegment(sourceStartMs = 0L, targetStartMs = 12_000L, durationMs = 180_000L)))
+
+        assertEquals(42_000L, counterpartPlaybackPosition(30_000L, map, switchToVideo = true))
+        assertEquals(30_000L, counterpartPlaybackPosition(42_000L, map, switchToVideo = false))
+        assertEquals(30_000L, counterpartPlaybackPosition(30_000L, null, switchToVideo = true))
+    }
+
+    @Test
+    fun onlyCounterpartResourcesReplaceTheOriginalAudioSource() {
+        fun resource(musicVideoId: String?) = PlaybackResource("song", "audio", emptyMap(), null, null, musicVideoId = musicVideoId)
+
+        val original = resource(null)
+        assertTrue(shouldSwitchToCounterpartAudio("song", resource("video")))
+        assertFalse(shouldSwitchToCounterpartAudio("song", original))
+        assertFalse(shouldSwitchToCounterpartAudio("other", resource("video")))
+        assertSame(original, originalAudioResource("song", original))
+        assertNull(originalAudioResource("other", original))
+        assertTrue(shouldResolveOriginalAudio("song", resource("video"), retainedSongId = null))
+        assertTrue(shouldResolveOriginalAudio("song", resource("video"), retainedSongId = "previous"))
+        assertFalse(shouldResolveOriginalAudio("song", resource("video"), retainedSongId = "song"))
     }
 
     @Test

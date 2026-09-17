@@ -345,6 +345,11 @@ class AudioPlayer(
         renderer?.pause()
     }
 
+    internal fun pauseForHandoff() {
+        isPaused = true
+        renderer?.pause()
+    }
+
     fun resume() {
         playbackWasRequested = true
         if (decodeThread?.isAlive != true && renderThread?.isAlive != true) {

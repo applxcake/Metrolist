@@ -48,7 +48,9 @@ import com.metrolist.shared.playback.YouTubePlaybackReporter
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.playback.playbackFailureCategoryFromSabr
+import com.metrolist.shared.playback.playbackNormalizationGain
 import com.metrolist.shared.playback.playbackOutputGain
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkPlayer
@@ -253,6 +255,8 @@ class ExoPlaybackPlayer(
     private var queueTrackChangePending = false
     private var progressJob: Job? = null
     private var sleepTimerGain = 1f
+    private var normalizationGain = 1f
+    private var nextNormalizationGain = 1f
     private var transitionGain = 1f
     private var nextTransitionGain = 0f
 
@@ -529,6 +533,12 @@ class ExoPlaybackPlayer(
 
     override fun setSleepTimerGain(gain: Float) {
         sleepTimerGain = gain.coerceIn(0f, 1f)
+        applyPlaybackGains()
+    }
+
+    override fun applyAudioPreferences() {
+        normalizationGain = currentResource.normalizationGain()
+        nextNormalizationGain = nextResource.normalizationGain()
         applyPlaybackGains()
     }
 
@@ -1013,6 +1023,7 @@ class ExoPlaybackPlayer(
                 nextAudioSource = candidateAudioSource
                 nextVideoSource = candidateVideoSource
                 nextResource = resource
+                nextNormalizationGain = resource.normalizationGain()
                 nextToken = token
                 nextExpectedCurrentInstanceId = expectedCurrentPlaybackInstanceId
                 nextExpectedCurrentVideoId = expectedCurrentVideoId
@@ -1066,10 +1077,24 @@ class ExoPlaybackPlayer(
     }
 
     private fun applyPlaybackGains() {
-        exo.volume = playbackOutputGain(effectivePlaybackVolume(_volume.value, audioOutputEnabled), sleepTimerGain, transitionGain)
+        exo.volume =
+            playbackOutputGain(
+                effectivePlaybackVolume(_volume.value, audioOutputEnabled),
+                sleepTimerGain,
+                transitionGain,
+                normalizationGain,
+            )
         nextPlayer?.volume =
-            playbackOutputGain(effectivePlaybackVolume(_volume.value, audioOutputEnabled), sleepTimerGain, nextTransitionGain)
+            playbackOutputGain(
+                effectivePlaybackVolume(_volume.value, audioOutputEnabled),
+                sleepTimerGain,
+                nextTransitionGain,
+                nextNormalizationGain,
+            )
     }
+
+    private fun PlaybackResource?.normalizationGain(): Float =
+        playbackNormalizationGain(loudnessDb = this?.loudnessDb, enabled = Settings.shared.audioNormalization)
 
     override fun startNextPlayback(): Boolean {
         val candidate = nextPlayer ?: return false
@@ -1142,6 +1167,7 @@ class ExoPlaybackPlayer(
         nextStarted = false
         nextFailed = false
         nextPlaybackReporter = null
+        nextNormalizationGain = 1f
         cancelSecondaryPlayback(
             detachPlayer = { listener?.let { candidate?.removeListener(it) } },
             closeSources = {
@@ -1184,6 +1210,7 @@ class ExoPlaybackPlayer(
         val previousInstance = currentInstance
         val previousPosition = previous.currentPosition.coerceAtLeast(0L)
         val shouldPlay = previous.playWhenReady
+        val incomingNormalizationGain = nextNormalizationGain
         removeVideoSurface(previous, activeVideoSurface)
         closeAudioEffectSession()
         detachPlayerListeners(previous)
@@ -1207,6 +1234,8 @@ class ExoPlaybackPlayer(
         nextFailed = false
         nextPlaybackReporter = null
         currentResource = resource
+        normalizationGain = incomingNormalizationGain
+        nextNormalizationGain = 1f
         _currentPlaybackResource.value = resource
         currentInstance = token.playerInstanceId
         playbackReporter = incomingReporter
@@ -1564,7 +1593,12 @@ class ExoPlaybackPlayer(
                     applyVideoSurface(candidate, surface)
                     previousPlayer.volume = 0f
                     candidate.volume =
-                        playbackOutputGain(effectivePlaybackVolume(_volume.value, audioOutputEnabled), sleepTimerGain, transitionGain)
+                        playbackOutputGain(
+                            effectivePlaybackVolume(_volume.value, audioOutputEnabled),
+                            sleepTimerGain,
+                            transitionGain,
+                            preparedResource.normalizationGain(),
+                        )
                     transferPlaybackAudioFocus(
                         retirePrimary = {
                             previousPlayer.playWhenReady = false
@@ -1589,6 +1623,8 @@ class ExoPlaybackPlayer(
                 currentSongValue = song
                 _currentSong.value = song
                 currentResource = preparedResource
+                normalizationGain = preparedResource.normalizationGain()
+                applyPlaybackGains()
                 _currentPlaybackResource.value = preparedResource
                 _loadError.value = null
                 currentInstance = instanceCounter.incrementAndGet()
@@ -1666,6 +1702,7 @@ class ExoPlaybackPlayer(
         activeAudioSource?.close()
         activeAudioSource = null
         currentResource = null
+        normalizationGain = 1f
         currentInstance = 0L
         recoveryReportingFloor = null
         currentSongValue = song

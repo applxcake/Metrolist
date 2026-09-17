@@ -833,6 +833,7 @@ class PlayerConnection(
     }
 
     fun applyAudioPreferences() {
+        musicService?.player?.applyAudioPreferences()
     }
 
     fun currentPositionMs(): Long = musicService?.player?.getRealtimePositionMs() ?: _currentPosition.value
