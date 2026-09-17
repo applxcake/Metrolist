@@ -18,7 +18,7 @@
         <item quantity="many">%1$d تم اختيارها</item>
         <item quantity="other">%1$d تم اختيارهم</item>
     </plurals>
-    <string name="history">السجل</string>
+    <string name="history">سجل الاستماع</string>
     <string name="mood_and_genres">الأوضاع والتصنيف</string>
     <string name="home_footer_greeting">فريق ميتروليست يرحب بكم :٤</string>
     <string name="account">حساب</string>
@@ -69,6 +69,14 @@
     <string name="downloads_finished">انتهى التنزيل</string>
     <string name="completed_downloads">التنزيلات المكتملة</string>
     <string name="download_completion_summary">تم تنزيل %1$d، فشل %2$d</string>
+    <plurals name="download_notification_progress">
+        <item quantity="zero">تم تحميل %1$d من %2$d اغنية، %3$d فشلت</item>
+        <item quantity="one">تم تحميل %1$d من %2$d اغنية، %3$d فشلت</item>
+        <item quantity="two">تم تحميل %1$d من %2$d اغاني، %3$d فشلت</item>
+        <item quantity="few">تم تحميل %1$d من %2$d اغاني، %3$d فشلت</item>
+        <item quantity="many">تم تحميل %1$d من %2$d اغنية ، %3$d فشلت</item>
+        <item quantity="other">تم تحميل %1$d من %2$d اغنية %3$d فشلت</item>
+    </plurals>
     <string name="download_pause_all">إيقاف الكل</string>
     <string name="download_resume_all">أكمل الكل</string>
     <string name="download_cancel_all">إلغاء الكل</string>
@@ -167,6 +175,14 @@
     <string name="up_next">القادم</string>
     <string name="queue_loading">جاري تحميل قائمة التشغيل…</string>
     <string name="calculating">جاري الحساب…</string>
+    <plurals name="queue_track_count_duration">
+        <item quantity="zero">%1$d اغنيه · %2$s</item>
+        <item quantity="one">%1$d اغنية · %2$s</item>
+        <item quantity="two">%1$d اغنية · %2$s</item>
+        <item quantity="few">%1$d اغاني · %2$s</item>
+        <item quantity="many">%1$d اغاني · %2$s</item>
+        <item quantity="other">%1$d اغنية · %2$s</item>
+    </plurals>
     <string name="suggested_tracks">ترشيحات</string>
     <string name="playback_notification_channel_name">التشغيل</string>
     <string name="settings">إعدادات</string>
@@ -231,7 +247,19 @@
     <string name="youtube_playlists">قوائم تشغيل يوتيوب</string>
     <string name="podcasts">بودكاست</string>
     <string name="download_location">مسار التنزيل</string>
-    <string name="pause_listen_history">اوقف تأريخ الاستماع مؤقتًا</string>
+    <string name="animated_cover_cache">ذاكرة التخزين المؤقتة الأغلفة المتحركة</string>
+    <string name="max_animated_cover_cache_size">الحد الاقصى للذاكرة المؤقتة للاغلفة المتحركة</string>
+    <string name="clear_animated_cover_cache">حذف الذاكرة المؤقتة الاغلفة المتحركة</string>
+    <string name="animated_cover_resolution">جودة الاغلفة المتحركة</string>
+    <string name="animated_cover_resolution_low">منخفضة (360p)</string>
+    <string name="animated_cover_resolution_medium">متوسطة (720p)</string>
+    <string name="animated_cover_resolution_high">عالية (1080p)</string>
+    <string name="animated_cover_resolution_original">اصلية</string>
+    <string name="enable_animated_covers">تفعيل الأغلفة المتحركة</string>
+    <string name="enable_animated_covers_desc">عرض أغلفة الألبومات المتحركة من Apple Music عند توفرها. يستهلك ذلك سعة تخزين إضافية وبيانات هاتف اكثر .</string>
+    <string name="pause_listen_history">اوقف تاريخ الاستماع</string>
+    <string name="queue_youtube_history_when_offline">إدراج سجل YouTube في قائمة الاغاني التالية أثناء عدم وجود اتصال</string>
+    <string name="queue_youtube_history_when_offline_desc">عند التفعيل، ستتم إعادة محاولة مزامنة الأغاني المؤهلة لسجل الاستماع بمجرد عودة الاتصال بالإنترنت. تظل إعدادات إيقاف سجل الاستماع مؤقتاً والمدة الزمنية للسجل سارية.</string>
     <string name="search_history">سجل البحث</string>
     <string name="pause_search_history">اوقف سحل البحث مؤقتًا</string>
     <string name="clear_search_history">مسح سجل البحث</string>

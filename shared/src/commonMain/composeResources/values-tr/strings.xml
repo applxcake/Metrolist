@@ -14,7 +14,7 @@
         <item quantity="one">%1$d seçildi</item>
         <item quantity="other">%1$d seçildi</item>
     </plurals>
-    <string name="history">Geçmiş</string>
+    <string name="history">Dinleme geçmişi</string>
     <string name="mood_and_genres">Ruh Hali ve Türler</string>
     <string name="home_footer_greeting">metrolist ekibinden selamlar :3</string>
     <string name="account">Hesap</string>
@@ -132,16 +132,16 @@
     <string name="undo">Geri al</string>
     <string name="lyrics_not_found">Şarkı sözleri bulunamadı</string>
     <string name="sleep_timer">Uyku zamanlayıcısı</string>
-    <string name="sleep_timer_minutes">%1$d dk.</string>
-    <string name="sleep_timer_end_current_song">Çalan şarkının sonunda</string>
+    <string name="sleep_timer_minutes">%1$d dak</string>
+    <string name="sleep_timer_end_current_song">Çalan şarkının sonu</string>
     <string name="sleep_timer_fade_out">Sesi yavaşça azalt</string>
-    <string name="sleep_timer_fade_out_enabled">Ses son bir dakika içinde yavaşça azalacak.</string>
+    <string name="sleep_timer_fade_out_enabled">Ses son dakika içinde yavaşça azalacak.</string>
     <string name="sleep_timer_remaining">Kalan: %1$s</string>
     <string name="sleep_timer_start">Başlat</string>
     <string name="sleep_timer_cancel">Zamanlayıcıyı iptal et</string>
     <string name="error_unknown">Bilinmeyen hata</string>
     <string name="action_like">Beğen</string>
-    <string name="repeat_mode_off">Tekrarlama modu kapalı</string>
+    <string name="repeat_mode_off">Tekrar modu kapalı</string>
     <string name="repeat_mode_one">Şu anki şarkıyı tekrarla</string>
     <string name="repeat_mode_all">Sırayı tekrarla</string>
     <string name="up_next">Sıradaki</string>
@@ -159,9 +159,9 @@
     <string name="lyrics_provided_by">Şarkı sözleri %1$s tarafından sağlanmıştır</string>
     <string name="lyrics_written_by">%1$s tarafından yazıldı</string>
     <string name="lyrics_auto_scroll_btn">Otomatik kaydır</string>
-    <string name="squiggly">Dalgalı</string>
+    <string name="squiggly">Kıvrımlı</string>
     <string name="action_logout">Oturumu kapat</string>
-    <string name="action_login">Giriş Yap</string>
+    <string name="action_login">Giriş yap</string>
     <string name="action_not_now">Şimdi değil</string>
     <string name="login">Oturum aç</string>
     <string name="youtube_session_expired_title">Oturumunuz kapatılmış olabilir</string>
@@ -172,14 +172,14 @@
     <string name="audio_quality_low">Düşük</string>
     <string name="queue">Sıra</string>
     <string name="persistent_queue">Kalıcı şarkı sırası</string>
-    <string name="persistent_queue_desc">Uygulama başladığında son şarkı sırasını geri getirir</string>
+    <string name="persistent_queue_desc">Uygulama başlatıldığında son çalma sırasını geri yükle</string>
     <string name="auto_load_more">Daha fazla şarkıyı otomatik ekle</string>
-    <string name="auto_load_more_desc">Radyo ve karma sıraları sonuna yaklaştığında otomatik olarak benzer şarkılar ekle</string>
+    <string name="auto_load_more_desc">Radyo ve karma sıralarının sonuna yaklaşıldığında otomatik olarak benzer şarkılar ekle</string>
     <string name="skip_silence">Sessizliği atla</string>
     <string name="audio_normalization">Ses normalleştirme</string>
     <string name="auto_skip_next_on_error">Hata oluştuğunda sonraki şarkıya otomatik atla</string>
     <string name="auto_skip_next_on_error_desc">Kesintisiz dinleme deneyimi sağlar</string>
-    <string name="stop_music_on_task_clear">Arka plandan temizlendiğinde çalmayı durdur</string>
+    <string name="stop_music_on_task_clear">Arka plandan kaldırılınca müziği durdur</string>
     <string name="storage">Depolama</string>
     <string name="music_video_quality">Müzik videosu kalitesi</string>
     <string name="music_video_quality_desc">Müzik videoları için kullanılan varsayılan çözünürlük</string>
@@ -192,23 +192,23 @@
     <string name="music_video_cache">Müzik videosu önbelleği</string>
     <string name="clear_music_video_cache">Müzik videosu önbelleğini temizle</string>
     <string name="clear_music_video_cache_desc">Önbelleğe alınmış şarkı-video çözünürlük eşleşmelerini kaldır</string>
-    <string name="image_cache">Görüntü Önbelleği</string>
+    <string name="image_cache">Görsel Önbelleği</string>
     <string name="song_cache">Şarkı Önbelleği</string>
     <string name="unlimited">Sınırsız</string>
-    <string name="clear_all_downloads">Tüm indirilenleri temizle</string>
+    <string name="clear_all_downloads">Tüm indirmeleri temizle</string>
     <string name="clear_all_downloads_dialog">İndirilen tüm ses dosyalarını kaldırmak istediğinizden emin misiniz?</string>
-    <string name="max_image_cache_size">Maksimum görüntü önbellek boyutu</string>
-    <string name="clear_image_cache">Görüntü önbelleğini temizle</string>
+    <string name="max_image_cache_size">Maksimum görsel önbellek boyutu</string>
+    <string name="clear_image_cache">Görsel önbelleğini temizle</string>
     <string name="max_song_cache_size">Maksimum şarkı önbellek boyutu</string>
     <string name="clear_song_cache">Şarkı önbelleğini temizle</string>
-    <string name="song_cache_location">Şarkı önbellek konumu</string>
+    <string name="song_cache_location">Şarkı önbelleği konumu</string>
     <string name="song_cache_location_internal">Dahili uygulama depolaması</string>
     <string name="song_cache_location_internal_desc">Uygulama depolamasında gizlenir</string>
     <string name="song_cache_location_shared_media">Paylaşılan medya klasörü</string>
     <string name="song_cache_location_shared_media_desc">Dosya yöneticileri ve medya tarayıcıları için Android/media altında görünür</string>
     <string name="song_cache_location_custom">Özel klasör</string>
     <string name="song_cache_location_custom_desc">Storage Access Framework ile seçilen özel klasör</string>
-    <string name="song_cache_directory">Şarkı önbellek dizini</string>
+    <string name="song_cache_directory">Şarkı önbelleği dizini</string>
     <string name="size_used">%1$s kullanıldı</string>
     <string name="storage_in_total">Toplam %1$s</string>
     <string name="downloads">İndirmeler</string>
@@ -281,12 +281,16 @@
     <string name="community_and_info">Topluluk ve Bilgi</string>
     <string name="buy_mo_a_coffee">Mo’ya bir kahve ısmarla</string>
     <string name="devmode_already_active">Geliştirici modu zaten etkin</string>
+    <plurals name="authors_contributions">
+        <item quantity="one">%1$d katkı</item>
+        <item quantity="other">%1$d katkı</item>
+    </plurals>
     <string name="about_tab_team">Ekip</string>
     <string name="about_tab_info">Bilgi</string>
     <string name="discord_enable_rich_presence">Discord Zengin Durumunu Etkinleştir</string>
     <string name="discord_listen_to_metrolist">Metrolist Dinliyor</string>
     <string name="discord_login_description">Discord hesabınızı bağlayın</string>
-    <string name="discord_rich_presence">Zengin durum (RPC)</string>
+    <string name="discord_rich_presence">Rich presence</string>
     <string name="discord_state">Durum</string>
     <string name="discord_button1_text_default">YouTube Music’te Dinle</string>
     <string name="discord_button2_text_default">Metrolist’i Ziyaret Et</string>
@@ -530,7 +534,7 @@
         <item quantity="one">Parçaları yüklenemediği için %1$d çalma listesi atlandı.</item>
         <item quantity="other">Parçaları yüklenemediği için %1$d çalma listesi atlandı.</item>
     </plurals>
-    <string name="spotify_import_skipped_details">Aşağıdaki çalma listeleri yüklenemedi: %1$s</string>
+    <string name="spotify_import_skipped_details">Aşağıdaki çalma listeleri yüklenemedi:\n%1$s</string>
     <string name="spotify_login_failed">Spotify girişi başarısız oldu: %1$s</string>
     <string name="spotify_login_page_failed">Spotify giriş sayfası yüklenemedi: %1$s</string>
     <string name="spotify_library_load_failed">Spotify kütüphaneniz yüklenemedi: %1$s</string>
@@ -552,7 +556,7 @@
     <string name="backup_restore_busy">İşleniyor…</string>
     <string name="backup_sensitive_title">Hassas yedekleme</string>
     <string name="backup_sensitive_message">Yedekler; API anahtarlarınızı, hesap kimlik bilgilerinizi, kimlik doğrulama çerezlerinizi, oturum belirteçlerinizi ve diğer hassas bilgileri içerir. Bu dosyaya sahip olan herkes hesaplarınıza erişebilir. Dosyayı güvenli bir yerde saklayın ve ASLA PAYLAŞMAYIN.</string>
-    <string name="restore_in_progress">Yedeğiniz geri yükleniyor… Metrolist otomatik olarak yeniden başlatılacak.</string>
+    <string name="restore_in_progress">Yedeğiniz geri yükleniyor…\nMetrolist otomatik olarak yeniden başlatılacak.</string>
     <string name="scrobble_section">Scrobble</string>
     <string name="scrobble_not_connected">Bağlı değil</string>
     <string name="scrobble_signed_in_as">%1$s olarak oturum açıldı</string>
@@ -577,7 +581,7 @@
     <string name="lastfm_connect_description">Scrobble’ı etkinleştirmek için Last.fm kimlik bilgilerinizi girin</string>
     <string name="lastfm_home_title">Last.fm scrobble’larınız</string>
     <string name="lastfm_home_title_short">Ana sayfa bölümü</string>
-    <string name="lastfm_source_badge">last.fm tarafından desteklenmektedir</string>
+    <string name="lastfm_source_badge">Last.fm tarafından desteklenmektedir</string>
     <string name="lastfm_obsession_title">Mevcut takıntı</string>
     <string name="lastfm_play_count">%1$s dinleme</string>
     <string name="lastfm_show_on_home">Ana Sayfada Göster</string>
@@ -590,17 +594,17 @@
     <string name="listenbrainz_connect_title">ListenBrainz’i Bağla</string>
     <string name="listenbrainz_user_token">Kullanıcı belirteci</string>
     <string name="restore_database_incompatible">Bu yedek veritabanı sürümü %1$d kullanıyor, ancak bu uygulama en fazla sürüm %2$d destekliyor. Metrolist’i güncelleyip tekrar deneyin.</string>
-    <string name="restore_failed_detail">Yedek geri yüklenirken hata oluştu: %1$s. Neden: %2$s</string>
+    <string name="restore_failed_detail">%1$s sırasında yedek geri yüklenemedi.\n\nNeden: %2$s</string>
     <string name="restore_error_unknown">Ek ayrıntı mevcut değil.</string>
-    <string name="restore_stage_reading_backup">yedek dosyası okunuyor</string>
-    <string name="restore_stage_reading_settings">eski ayarlar okunuyor</string>
-    <string name="restore_stage_validating_database">yedek veritabanı kontrol ediliyor</string>
-    <string name="restore_stage_converting_database">eski veritabanı dönüştürülüyor</string>
-    <string name="restore_stage_stopping_app">uygulama geri yükleme için hazırlanıyor</string>
-    <string name="restore_stage_installing_database">geri yüklenen veritabanı kuruluyor</string>
-    <string name="restore_stage_verifying_database">geri yüklenen veritabanı açılıyor</string>
-    <string name="restore_stage_applying_settings">geri yüklenen ayarlar uygulanıyor</string>
-    <string name="restore_stage_restarting_app">uygulama yeniden başlatılıyor</string>
+    <string name="restore_stage_reading_backup">Yedek dosyası okunuyor</string>
+    <string name="restore_stage_reading_settings">Eski ayarlar okunuyor</string>
+    <string name="restore_stage_validating_database">Yedek veritabanı kontrol ediliyor</string>
+    <string name="restore_stage_converting_database">Eski veritabanı dönüştürülüyor</string>
+    <string name="restore_stage_stopping_app">Uygulama geri yükleme için hazırlanıyor</string>
+    <string name="restore_stage_installing_database">Geri yüklenen veritabanı kuruluyor</string>
+    <string name="restore_stage_verifying_database">Geri yüklenen veritabanı açılıyor</string>
+    <string name="restore_stage_applying_settings">Geri yüklenen ayarlar uygulanıyor</string>
+    <string name="restore_stage_restarting_app">Uygulama yeniden başlatılıyor</string>
     <string name="widget_playlists_description">Mini oynatıcı kontrolleriyle çalma listesi kısayolları</string>
     <string name="choose_something_below">Aşağıdan bir şey seçin</string>
     <string name="content_filters_title">İçerik Filtreleri</string>
@@ -641,7 +645,7 @@
     <string name="listen_together_guest_choice_message">Bu müziği oda kuyruğuna eklemek mi, yoksa “Birlikte Dinle” özelliğinden çıkıp tek başına dinlemek mi?</string>
     <string name="listen_together_guest_queue">Oda kuyruğuna ekle</string>
     <string name="listen_together_guest_solo">Bırak ve kendin dinle</string>
-    <string name="listen_together_waiting_for_approval">Oda sahibinin talebinizi onaylamasını bekliyorsunuz...</string>
+    <string name="listen_together_waiting_for_approval">Oda sahibinin talebinizi onaylaması bekleniyor…</string>
     <string name="listen_together_host">Oda Sahibi</string>
     <string name="player_type">Oynatıcı türü</string>
     <string name="player_type_modern">Modern</string>
@@ -670,7 +674,7 @@
     <string name="use_rounded_rect_play_button">Yuvarlatılmış dikdörtgen oynat düğmesi kullan</string>
     <string name="artwork">Kapak Resmi</string>
     <string name="apple_music_artwork_title">Apple Music kapak resmi</string>
-    <string name="apple_music_artwork_description">Birincil kaynak olarak Apple Music’in yüksek çözünürlüklü kapak resmini kullan. Eşleşme bulunamadığında varsayılan kapağa döner.</string>
+    <string name="apple_music_artwork_description">Birincil kaynak olarak Apple Music\u0027in yüksek çözünürlüklü kapak resmini kullan. Eşleşme bulunamadığında varsayılan kapak kullanılır.</string>
     <string name="updates_title">Uygulama güncellemesi</string>
     <string name="updates_check">Güncellemeleri kontrol et</string>
     <string name="updates_checking">Güncellemeler kontrol ediliyor…</string>
@@ -690,7 +694,7 @@
     <string name="updates_install">Yükle</string>
     <string name="updates_retry">Tekrar dene</string>
     <string name="updates_available_title">Metrolist %1$s mevcut</string>
-    <string name="updates_available_message">Güncellemeyi indirmek ve Android paket yükleyicisine devam etmek için Güncelle’ye dokunun.</string>
+    <string name="updates_available_message">Güncellemeyi indirmek ve Android\u0027in yükleyicisine devam etmek için Güncelle\u0027ye dokunun.</string>
     <string name="updates_changelog_preview">Yenilikler</string>
     <string name="updates_pending_parenthetical">(güncelleme bekliyor)</string>
     <string name="update_pending">Güncelleme bekliyor</string>
@@ -880,7 +884,7 @@
     <string name="history_no_search_results">Aramanızla eşleşen geçmiş bulunamadı</string>
     <string name="history_refresh">Geçmişi yenile</string>
     <string name="history_remote_delete_unavailable">Oturum açıkken bu öge YouTube ile eşitlenene kadar uzaktan silme kullanılamaz.</string>
-    <string name="history_remove_item_message">\u0022%1$s\u0022 dinleme geçmişinizden kaldırılsın mı?</string>
+    <string name="history_remove_item_message">%1$s şarkısını dinleme geçmişinizden kaldırın.</string>
     <string name="history_sort_listening_time">Dinleme süresi</string>
     <string name="home_load_item_failed">%1$s yüklenemedi</string>
     <string name="home_similar_to_artist">%1$s benzeri</string>
@@ -970,7 +974,7 @@
     <string name="lyrics_romanization_display">Görünüm</string>
     <string name="lyrics_romanization_enable">Şarkı sözlerini latinize et</string>
     <string name="lyrics_romanization_enable_description">Ağ çağrısı yapmadan eşleşen söz satırlarının altına yerel latin alfabesi okunuşunu ekler.</string>
-    <string name="lyrics_romanization_languages_description">Yalnızca Çince kanji içeren satırlar, doğru pinyin için yapay zekâ latinleştirme moduna ihtiyaç duyar.</string>
+    <string name="lyrics_romanization_languages_description">Yalnızca Çince hanzi içeren satırlar, doğru pinyin için yapay zekâ latinleştirme moduna ihtiyaç duyar.</string>
     <string name="manual">Manuel</string>
     <string name="matching">Eşleştiriliyor</string>
     <string name="metadata_refreshed">Meta veriler yenilendi</string>
@@ -1012,7 +1016,7 @@
     <string name="queue_source_added_manually">Manuel eklendi</string>
     <string name="queue_source_added_to_mix">Karmaya eklendi</string>
     <string name="queue_source_started_from">%1$s kaynağından başlatıldı</string>
-    <string name="recent_from_searches">Aramalardan son çalınanlar</string>
+    <string name="recent_from_searches">Son aramalardan</string>
     <string name="recent_searches">Son aramalar</string>
     <string name="recognition_failed">Tanıma başarısız oldu</string>
     <string name="recognition_failed_with_code">Tanıma başarısız oldu (%1$d)</string>
@@ -1038,7 +1042,7 @@
     <string name="remove_from_saved_episodes">Kayıtlı bölümlerden kaldır</string>
     <string name="remove_from_speed_dial">Hızlı Aramadan kaldır</string>
     <string name="remove_recent_search_description">\u0022%1$s\u0022 son aramalardan kaldırılsın mı?</string>
-    <string name="remove_recent_search_item_description">\u0022%1$s\u0022 aramalardan son çalınanlardan kaldırılsın mı?</string>
+    <string name="remove_recent_search_item_description">%1$s son aramalardan kaldırılsın mı?</string>
     <string name="remove_recent_search_question">Son arama kaldırılsın mı?</string>
     <string name="remove_recent_search_action">Son aramayı kaldır</string>
     <string name="remove_recent_search_item_action">Son aramalardan kaldır</string>
@@ -1090,6 +1094,8 @@
     <string name="play_music_video">Müzik videosunu oynat</string>
     <string name="play_original_track">Orijinal parçayı oynat</string>
     <string name="music_video_looking_up">Müzik videosu aranıyor…</string>
+    <string name="music_video_not_found">Bu şarkının müzik videosu mevcut değildir.</string>
+    <string name="music_video_unavailable">Müzik videosu oynatılamadı.</string>
     <string name="song_liked">Bu şarkıyı beğendiniz</string>
     <string name="song_missing_youtube_playlist_identifier">Bu şarkının YouTube çalma listesi tanımlayıcısı eksik</string>
     <string name="song_radio_title">%1$s radyosu</string>
@@ -1216,8 +1222,8 @@
         <item quantity="other">%1$d dakika</item>
     </plurals>
     <plurals name="minutes_short">
-        <item quantity="one">%1$d dk.</item>
-        <item quantity="other">%1$d dk.</item>
+        <item quantity="one">%1$d dak</item>
+        <item quantity="other">%1$d dak</item>
     </plurals>
     <plurals name="n_track">
         <item quantity="one">%1$d parça</item>
@@ -1244,8 +1250,8 @@
         <item quantity="other">%1$d şarkı çalma listesinden kaldırıldı</item>
     </plurals>
     <plurals name="seconds_short">
-        <item quantity="one">%1$d sn.</item>
-        <item quantity="other">%1$d sn.</item>
+        <item quantity="one">%1$d sn</item>
+        <item quantity="other">%1$d sn</item>
     </plurals>
     <plurals name="song_count">
         <item quantity="one">%1$d şarkı</item>
@@ -1600,6 +1606,10 @@
     <string name="spotify_import_error_load_playlists">Seçilen Spotify çalma listeleri yüklenemedi.</string>
     <string name="spotify_import_error_no_matched_songs">Bu çalma listesindeki hiçbir şarkı eşleştirilemedi.</string>
     <string name="spotify_import_error_import_failed">Spotify çalma listesi içe aktarılamadı.</string>
+    <plurals name="spotify_import_skipped_playlists">
+        <item quantity="one">İçe aktarılamayan %1$d Spotify çalma listesindeki şarkı atlandı.</item>
+        <item quantity="other">İçe aktarılamayan %1$d Spotify çalma listesindeki şarkılar atlandı.</item>
+    </plurals>
     <string name="spotify_import_imported_all">%1$d Spotify listesi %2$d şarkı ile içe aktarıldı.</string>
     <string name="spotify_import_imported_partial">%2$d çalma listesinden %1$d tanesi %3$d şarkı ile içe aktarıldı. %4$d başarısız oldu.</string>
     <string name="spotify_import_imported_none">Seçilen Spotify listelerinin hiçbiri içe aktarılamadı.</string>
@@ -1736,7 +1746,7 @@
     <string name="menu_stats">İstatistikler</string>
     <string name="sleep_timer_end_of_song">Çalan şarkının sonunda</string>
     <string name="fade_out_audio">Sesi yavaşça azalt</string>
-    <string name="loading_details">Ayrıntılar yükleniyor...</string>
+    <string name="loading_details">Ayrıntılar yükleniyor…</string>
     <string name="sign_in_to_add_playlists">Çalma listelerine eklemek için oturum açın</string>
     <string name="sign_in">Oturum aç</string>
     <string name="stats_for_nerds">Meraklısı için istatistikler</string>
@@ -1744,7 +1754,7 @@
     <string name="copy_url_at_current_time">Geçerli zamandaki URL’yi kopyala</string>
     <string name="offset_ms">%1$d ms</string>
     <string name="positive_values_delay_lyrics">Pozitif değerler sözleri geciktirir</string>
-    <string name="loading_provider_results">Sağlayıcı sonuçları yükleniyor...</string>
+    <string name="loading_provider_results">Sağlayıcı sonuçları yükleniyor…</string>
     <string name="retry_cleanup">Temizlemeyi tekrar dene</string>
     <string name="windows_login_helper">Windows Giriş Yardımcısı</string>
     <string name="start_login_process">Giriş İşlemini Başlat</string>
@@ -1833,11 +1843,11 @@
     <string name="sensitive_backup">Hassas yedek</string>
     <string name="restore_backup_confirm">Yedek geri yüklensin mi?</string>
     <string name="restore">Geri Yükle</string>
-    <string name="restoring_backup">Yedeğiniz geri yükleniyor… Metrolist otomatik olarak yeniden başlatılacak.</string>
+    <string name="restoring_backup">Yedeğiniz geri yükleniyor…\nMetrolist otomatik olarak yeniden başlatılacak.</string>
     <string name="action_cannot_undone">Bu işlem geri alınamaz.</string>
     <string name="also_delete_from_youtube">YouTube’dan da sil</string>
     <string name="delete_history_item_confirm">Geçmiş ögesi silinsin mi?</string>
-    <string name="remove_from_history_confirm">\u0022%1$s\u0022 dinleme geçmişinizden kaldırılsın mı?</string>
+    <string name="remove_from_history_confirm">%1$s şarkısını dinleme geçmişinizden kaldırın.</string>
     <string name="remote_deletion_unavailable">Oturum açıkken bu öge YouTube ile eşitlenene kadar uzaktan silme kullanılamaz.</string>
     <string name="hidden_items_count">Gizlenen ögeler (%1$d)</string>
     <string name="hidden_library_items">Gizlenen kütüphane ögeleri</string>
@@ -1894,13 +1904,13 @@
     <string name="move_x_down">%1$s ögesini aşağı taşı</string>
     <string name="drag_to_reorder_x">%1$s ögesini yeniden sıralamak için sürükleyin</string>
     <string name="refresh_home">Ana Sayfayı Yenile</string>
-    <string name="search_ellipsis">Ara...</string>
+    <string name="search_ellipsis">Ara…</string>
     <string name="close_fullscreen_player">Tam ekran oynatıcıyı kapat</string>
     <string name="exit_expanded_mode">Genişletilmiş moddan çık</string>
     <string name="close_queue">Sırayı kapat</string>
     <string name="no_recommendations">Öneri yok</string>
     <string name="close_search">Aramayı kapat</string>
-    <string name="search_for_music">Müzik ara...</string>
+    <string name="search_for_music">Müzik ara…</string>
     <string name="close_video_fullscreen">Tam ekran videoyu kapat</string>
     <string name="thumbnail">Küçük resim</string>
     <string name="miniplayer">Mini oynatıcı</string>
@@ -1912,7 +1922,7 @@
     <string name="keyboard_shortcuts_sheet">Klavye Kısayolları Sayfası</string>
     <string name="keyboard_shortcuts">Klavye Kısayolları</string>
     <string name="press_x_or_esc_to_dismiss">Kapatmak için %1$s ` veya Esc tuşuna basın</string>
-    <string name="search_shortcuts">Kısayollarda ara...</string>
+    <string name="search_shortcuts">Kısayollarda ara…</string>
     <string name="no_shortcuts_matching">\u0022%1$s\u0022 ile eşleşen kısayol bulunamadı</string>
     <string name="or">veya</string>
     <string name="no_lyrics_for_this_track">Bu parça için şarkı sözü yok</string>
@@ -2018,15 +2028,15 @@
     <string name="logs_cleared">Günlükler temizlendi</string>
     <string name="copy_all">Tümünü Kopyala</string>
     <string name="clear_logs">Günlükleri Temizle</string>
-    <string name="listen_together_how_it_works">Nasıl çalışır?</string>
+    <string name="listen_together_how_it_works">Nasıl çalışır</string>
     <string name="listen_together_how_it_works_body">Birlikte Dinle, arkadaşlarınızla senkronize müzik dinlemenizi sağlar. Oda sahibi oynatmayı kontrol eder ve konuklar otomatik olarak takip eder.</string>
-    <string name="listen_together_how_it_works_bullets">• Oda sahibi olmak için bir oda oluşturun • Oda kodunuzu arkadaşlarınızla paylaşın • Konuklar oda kodunu kullanarak katılabilir • Yalnızca oda sahibi oynatmayı kontrol edebilir</string>
+    <string name="listen_together_how_it_works_bullets">• Oda sahibi olmak için bir oda oluşturun\n• Oda kodunuzu arkadaşlarınızla paylaşın\n• Konuklar oda kodunu kullanarak katılabilir\n• Yalnızca oda sahibi oynatmayı kontrol edebilir</string>
     <string name="remove_server">Sunucuyu kaldır</string>
     <string name="selected">Seçildi</string>
     <string name="choose_server_or_add_custom">Genel bir sunucu seçin veya özel bir WebSocket uç noktası ekleyin.</string>
     <string name="discord_rich_presence_title">Discord Zengin Durum</string>
     <string name="discord_connected">Bağlandı</string>
-    <string name="discord_authorizing">Yetkilendiriliyor...</string>
+    <string name="discord_authorizing">Yetkilendiriliyor…</string>
     <string name="discord_disconnected">Bağlantı kesildi</string>
     <string name="discord_not_logged_in">Giriş yapılmadı</string>
     <string name="discord_logged_in">Giriş yapıldı</string>
@@ -2112,7 +2122,7 @@
     <string name="liked_songs_title">Beğenilen Şarkılar</string>
     <string name="liked_songs_subtitle">Favori şarkılarınız</string>
     <string name="liked_songs_empty">Beğenilen şarkı yok</string>
-    <string name="liked_songs_empty_hint">Beğendiğiniz şarkılar burada görünür. Beğenilen şarkılarınıza eklemek için herhangi bir şarkıdaki kalp simgesine dokunun.</string>
+    <string name="liked_songs_empty_hint">Beğendiğiniz şarkılar burada görünür.\nBeğenilen şarkılarınıza eklemek için herhangi bir şarkıdaki kalp simgesine dokunun.</string>
     <string name="top_playlist_title">En İyi 50’m</string>
     <string name="top_playlist_subtitle">Dinleme geçmişinize göre</string>
     <string name="top_playlist_empty">Henüz şarkı yok</string>
@@ -2120,13 +2130,13 @@
     <string name="downloaded_songs_title">İndirilen Şarkılar</string>
     <string name="downloaded_songs_subtitle">Çevrimdışı kullanılabilir</string>
     <string name="downloaded_songs_empty">İndirilen şarkı yok</string>
-    <string name="downloaded_songs_empty_hint">İndirme desteği artık kullanılabilir! Çevrimdışı oynatmak üzere kaydetmek için herhangi bir şarkıdaki indirme düğmesine tıklayın.</string>
+    <string name="downloaded_songs_empty_hint">İndirme desteği artık kullanılabilir!\nÇevrimdışı oynatmak üzere kaydetmek için herhangi bir şarkıdaki indirme düğmesine tıklayın.</string>
     <string name="cached_songs_title">Önbelleğe Alınan Şarkılar</string>
     <string name="cached_songs_subtitle">Çalınırken %1$s MB önbelleğe alındı</string>
     <string name="cached_songs_empty">Önbelleğe alınan şarkı yok</string>
     <string name="cached_songs_empty_hint">Oynatmanın bir yan etkisi olarak önbelleğe alınan şarkılar burada görünür.</string>
     <string name="uploaded_songs_title">Yüklenen Şarkılar</string>
-    <string name="uploaded_songs_subtitle">YouTube Music’e yüklediğiniz şarkılar</string>
+    <string name="uploaded_songs_subtitle">YouTube Music\u0027e yüklediğiniz şarkılar</string>
     <string name="uploaded_songs_empty">Yüklenen şarkı yok</string>
     <string name="uploaded_songs_empty_hint">YouTube Music’e yüklediğiniz şarkılar burada görünür.</string>
     <string name="upload_action">Yükle</string>
@@ -2218,8 +2228,8 @@
     <string name="liked_song_title">Beğenilen Şarkı</string>
     <string name="could_not_download_update_manager">Güncelleme yöneticisi indirilemedi</string>
     <string name="update_not_published_stable">Seçilen güncelleme yayınlanmış kararlı bir sürüm değil</string>
-    <string name="cache_fetching_stream">%1$s için akış URL’si alınıyor...</string>
-    <string name="cache_downloading">%1$s indiriliyor...</string>
+    <string name="cache_fetching_stream">%1$s için akış URL’si alınıyor…</string>
+    <string name="cache_downloading">%1$s indiriliyor…</string>
     <string name="cache_cached">Önbelleğe alındı: %1$s (%2$s)</string>
     <string name="error_with_message">Hata: %1$s</string>
     <string name="failed_to_load_logs">Günlükler yüklenemedi: %1$s</string>
@@ -2294,7 +2304,7 @@
     <string name="import_status_fetching_metadata">Çalma listesi meta verileri alınıyor…</string>
     <string name="import_status_fetching_tracks">Parçalar yükleniyor: %1$d / %2$s…</string>
     <string name="import_status_matching_tracks">%1$d\u0027nin %2$d\u0027sine karşılık gelen parça: %3$s…</string>
-    <string name="import_status_matching_tracks_short">%2$d\u0027nın %1$d tanesi eşleşti</string>
+    <string name="import_status_matching_tracks_short">%1$d / %2$d eşleştiriliyor…</string>
     <string name="import_status_saving_tracks">Kütüphaneye kaydediliyor: %1$d /%2$d…</string>
     <string name="import_status_completed">İçe aktarma başarıyla tamamlandı</string>
     <string name="import_status_failed">İçe aktarma başarısız oldu</string>
@@ -2333,7 +2343,7 @@
     <string name="import_error_generic">İçe aktarma başarısız oldu</string>
     <string name="import_source_youtube_music">YouTube Music</string>
     <string name="startup_error_title">Metrolist başlatma hatası</string>
-    <string name="startup_error_message">Metrolist, kendi yerel çalışma zamanını veya geçici depolama alanını başlatamıyor.\n\nKonum: %1$s\n\nHata: %2$s\n\nDisk alanını boşaltın veya geçici dizini ayarlayın, ardından Metrolist’i yeniden başlatın.</string>
+    <string name="startup_error_message">Metrolist, kendi yerel çalışma zamanını veya geçici depolama alanını başlatamıyor.\n\nKonum: %1$s\nHata: %2$s\n\nDisk alanını boşaltın veya geçici dizini ayarlayın, ardından Metrolist’i yeniden başlatın.</string>
     <string name="video_viewer">Video Görüntüleyici</string>
     <string name="subtitles">Altyazılar</string>
     <string name="open_miniplayer">Mini oynatıcıyı aç</string>

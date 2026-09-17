@@ -3,6 +3,8 @@
 <!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
 <!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
 <resources>
+    <string name="home">මුල් පිටුව</string>
+    <string name="songs">සිංදු</string>
     <string name="song_cache_location_custom">අභිරුචි ෆෝල්ඩරය</string>
     <string name="song_cache_location_custom_desc">Storage Access Framework හරහා තෝරාගත් අභිරුචි ෆෝල්ඩරය</string>
     <string name="lyrics_timing_unsynced">සමමුහුර්ත නොකළ ගී පද</string>
