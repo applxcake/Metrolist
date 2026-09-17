@@ -193,7 +193,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Zadana rezolucija glazbenih spotova</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Prilagodljiva</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatska (Preporučena)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Rezolucija videozapisa</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Promjeni rezoluciju videozapisa</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Trenutačna kvaliteta</string>
@@ -214,8 +214,6 @@
     <string name="song_cache_location_internal_desc">Skriveno u pohrani aplikacije</string>
     <string name="song_cache_location_shared_media">Zajednička mapa medijskih datoteka</string>
     <string name="song_cache_location_shared_media_desc">Vidljivo pod Android/media za upravitelje datotekama i skenere medija</string>
-    <string name="song_cache_location_custom">Prilagođena mapa</string>
-    <string name="song_cache_location_custom_desc">Prilagođena mapa odabrana putem Storage Access Frameworka</string>
     <string name="song_cache_directory">Mapa predmemorije pjesama</string>
     <string name="size_used">%1$s korišćeno</string>
     <string name="storage_in_total">%1$s ukupno</string>
@@ -277,9 +275,9 @@
     <string name="appearance_theme">Tema</string>
     <string name="appearance_style">Stil</string>
     <string name="appearance_app_icon">Ikona aplikacije</string>
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Alternativne ikone od Kayé (@thy_k na Discordu)</string>
-    <string name="material_you">Material You</string>
+    <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Koristi generiranu Material šemu boja</string>
     <string name="song_artwork_colors">Boje naslovnice</string>
     <string name="song_artwork_colors_description">Zamijeni boje aplikacije naslovnicom trenutne pjesme kada je dostupno</string>

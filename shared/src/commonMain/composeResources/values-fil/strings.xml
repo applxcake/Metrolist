@@ -185,7 +185,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Default resolution na ginagamit para sa mga music video</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Smart</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Auto (Inirerekomenda)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolution ng Video</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Baguhin ang resolution ng music video na ito</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Kasalukuyang pinalalabas</string>
@@ -1304,4 +1304,9 @@
     <string name="import_error_unsupported_playlist_entries">May mga lokal na file o direktang link ang playlist na ito na hindi maa-access ng Android. Mag-import ng playlist na may mga link sa YouTube, o piliin ang mga lokal na file sa desktop.</string>
     <string name="import_error_local_files_require_local_playlist">Sa lokal na playlist lang maaaring i-import ang mga lokal na audio file.</string>
     <string name="import_error_file_read_failed">Hindi mabasa ang file ng playlist. Piliin itong muli at payagan ang pag-access sa file.</string>
+    <string name="lyrics_source_preference">Preference sa source ng liriko</string>
+    <string name="lyrics_upstream_providers_desc">Itakda ang priority ng source gamit ang mga arrow. I-toggle ang bawat source. Susubukan ng app ang mga naka-enable na source ayon sa order na ito.</string>
+    <string name="updates_download_progress">Dina-download ang update: %1$d%2$s</string>
+    <string name="device_connect_permission_needed">Ang nearby devices permission ay kinakaylangan para sa LAN discovery.</string>
+    <string name="device_connect_summary">I-connect ang mga device sa iyong network na nakasign in sa parehong account. Naka-encrypt (ECDH + AES-GCM).</string>
 </resources>

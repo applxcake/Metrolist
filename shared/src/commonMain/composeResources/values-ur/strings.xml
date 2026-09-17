@@ -3,11 +3,6 @@
 <!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
 <!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
 <resources>
-    <string name="song_cache_location_custom">حسب ضرورت فولڈر</string>
-    <string name="song_cache_location_custom_desc">Storage Access Framework کے ذریعے منتخب کردہ حسب ضرورت فولڈر</string>
-    <string name="lyrics_timing_unsynced">غیر ہم وقت گانے کے بول</string>
-    <string name="lyrics_timing_line_synced">سطر کے لحاظ سے ہم وقت گانے کے بول</string>
-    <string name="lyrics_timing_word_synced">لفظ کے لحاظ سے ہم وقت گانے کے بول</string>
     <string name="bitrate_value">%1$d کلو بٹ/سیکنڈ</string>
     <string name="sample_rate_value">%1$d ہرٹز</string>
     <string name="device_connect_confirm_pairing">جوڑا بنانے کی تصدیق کریں</string>

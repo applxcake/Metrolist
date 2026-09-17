@@ -185,7 +185,7 @@
     <string name="music_video_quality_desc">Müzik videoları için kullanılan varsayılan çözünürlük</string>
     <string name="music_video_quality_smart">Akıllı</string>
     <string name="music_video_quality_auto">Otomatik (Önerilen)</string>
-    <string name="music_video_quality_resolution">%1$sp</string>
+    <string name="music_video_quality_resolution" translatable="false">%1$sp</string>
     <string name="music_video_resolution">Video çözünürlüğü</string>
     <string name="music_video_resolution_desc">Bu müzik videosunun çözünürlüğünü değiştirin</string>
     <string name="music_video_resolution_current">Şu anda oynatılan</string>
@@ -349,9 +349,9 @@
     <string name="appearance_theme">Tema</string>
     <string name="appearance_style">Stil</string>
     <string name="appearance_app_icon">Uygulama simgesi</string>
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Alternatif simgeler: Kayé (Discord: @thy_k)</string>
-    <string name="material_you">Material You</string>
+    <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Oluşturulan dinamik Material renk düzenini kullan</string>
     <string name="song_artwork_colors">Şarkı kapağından renkler</string>
     <string name="song_artwork_colors_description">Mevcut olduğunda uygulama renklerini çalan şarkının kapağına göre uyarla</string>
@@ -512,7 +512,7 @@
         <item quantity="one">%1$d çalma listesi seçildi</item>
         <item quantity="other">%1$d çalma listesi seçildi</item>
     </plurals>
-    <string name="spotify_preview_summary">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="one">%1$d çalma listesi</item>
         <item quantity="other">%1$d çalma listesi</item>
@@ -660,7 +660,7 @@
     <string name="playback_speed">Çalma hızı</string>
     <string name="playback_speed_action">Tempo ve perde</string>
     <string name="playback_speed_description">Şarkının temposunu ve perdesini değiştirin</string>
-    <string name="playback_speed_value">%1$s×</string>
+    <string name="playback_speed_value" translatable="false">%1$s×</string>
     <string name="share_lyrics">Sözleri paylaş</string>
     <string name="equalizer">Ekolayzer</string>
     <string name="adjust_audio_equalizer">Ses ekolayzerini ayarla</string>
@@ -836,7 +836,7 @@
     <string name="device_connect_discovered">Bulundu</string>
     <string name="device_connect_handshaking">El sıkışılıyor…</string>
     <string name="device_connect_logs_clip_label">Cihaz Bağlantısı günlükleri</string>
-    <string name="device_connect_peer_status">%1$s:%2$d · %3$s</string>
+    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d · %3$s</string>
     <string name="device_has_no_microphone">Bu cihazda mikrofon bulunmuyor.</string>
     <string name="discord_unknown_album">Bilinmeyen albüm</string>
     <string name="disliked_song">Beğenilmeyen şarkı</string>
@@ -859,16 +859,16 @@
     <string name="explicit">Uygunsuz içerik (Explicit)</string>
     <string name="export_album">Albümü dışa aktar</string>
     <string name="export_collection">%1$s dışa aktar</string>
-    <string name="export_format_csv">CSV</string>
+    <string name="export_format_csv" translatable="false">CSV</string>
     <string name="export_format_csv_description">Elektronik tablolar için şarkı listesi</string>
-    <string name="export_format_m3u">M3U</string>
+    <string name="export_format_m3u" translatable="false">M3U</string>
     <string name="export_format_m3u_description">YouTube Music bağlantılı çalma listesi dosyası</string>
     <string name="export_saved">Dışa aktarma kaydedildi</string>
     <string name="full_screen">Tam ekran</string>
     <string name="enter_pip">Resim içinde Resim moduna geç</string>
     <string name="enter_fullscreen">Tam ekrana geç</string>
     <string name="genre">Tür</string>
-    <string name="hidden_item_fallback">%1$s - %2$s</string>
+    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
     <string name="hidden_item_type_auto">Otomatik çalma listesi</string>
     <string name="hidden_item_type_other">Diğer</string>
     <string name="history_also_delete_from_youtube">YouTube’dan da sil</string>
@@ -889,7 +889,7 @@
     <string name="home_load_item_failed">%1$s yüklenemedi</string>
     <string name="home_similar_to_artist">%1$s benzeri</string>
     <string name="home_trending_title">Şu sıralar popüler</string>
-    <string name="hours_and_minutes">%1$s %2$s</string>
+    <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="increase">Artır</string>
     <string name="itag">Itag</string>
     <string name="keep_microphone_close">Mikrofonu müziğe yakın tutun.</string>
@@ -964,9 +964,9 @@
     <string name="lock_queue">Sırayı kilitle</string>
     <string name="login_failed_with_error">Giriş başarısız: %1$s</string>
     <string name="lyrics_offset_short">Zaman farkı (Offset)</string>
-    <string name="lyrics_preview_line_one">Never gonna give you up</string>
-    <string name="lyrics_preview_line_two">Never gonna let you down</string>
-    <string name="lyrics_preview_line_three">Never gonna run around and desert you</string>
+    <string name="lyrics_preview_line_one" translatable="false">Never gonna give you up</string>
+    <string name="lyrics_preview_line_two" translatable="false">Never gonna let you down</string>
+    <string name="lyrics_preview_line_three" translatable="false">Never gonna run around and desert you</string>
     <string name="lyrics_romanization_as_main_description">Orijinal satırı altta gösterir. Kelime düzeyinde vurgulama yalnızca orijinal metinde kalır.</string>
     <string name="lyrics_romanization_as_main_short_description">Orijinal satırı altta gösterir.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Satır başına Kiril alfabesini algıla</string>
@@ -2017,7 +2017,7 @@
     <string name="restore_replaces_data">Bu işlem mevcut ayarlarınızı, kimlik bilgilerinizi, hesaplarınızı ve kütüphane verilerinizi değiştirir. Metrolist otomatik olarak yeniden başlatılacaktır.</string>
     <string name="sign_in_before_spotify_import">Spotify çalma listelerini içe aktarmadan önce YouTube Music ile oturum açın.</string>
     <string name="unknown_error">Bilinmiyor</string>
-    <string name="backup_filename">metrolist-yedek</string>
+    <string name="backup_filename" translatable="false">metrolist-yedek</string>
     <string name="create_backup_countdown">Yedek oluştur (%1$d)</string>
     <string name="paired_devices">Eşleşen cihazlar</string>
     <string name="listen_together_title">Birlikte Dinle</string>
@@ -2042,7 +2042,7 @@
     <string name="discord_logged_in">Giriş yapıldı</string>
     <string name="discord_app_id_help">Discord’da gösterilen etkinlik adını belirler. Kendi uygulamanızı discord.com/developers/applications adresinde oluşturabilirsiniz.</string>
     <string name="discord_available_variables">Kullanılabilir değişkenler:</string>
-    <string name="discord_available_variables_body">{song_name} • {artist_name} • {album_name} • {video_id}</string>
+    <string name="discord_available_variables_body" translatable="false">{song_name} • {artist_name} • {album_name} • {video_id}</string>
     <string name="discord_account_section">Hesap</string>
     <string name="basic_settings">Temel Ayarlar</string>
     <string name="lastfm_description">Last.fm’i bağlayın ve scrobble davranışını özelleştirin.</string>
@@ -2096,7 +2096,7 @@
     <string name="artist_actions">Sanatçı işlemleri</string>
     <string name="subscribed_with_count">Abone olundu%1$s</string>
     <string name="subscribe_with_count">Abone ol%1$s</string>
-    <string name="lastfm_photo_source">Last.fm</string>
+    <string name="lastfm_photo_source" translatable="false">Last.fm</string>
     <string name="library_filter_playlists">Çalma Listeleri</string>
     <string name="library_filter_albums">Albümler</string>
     <string name="library_filter_podcasts">Podcast’ler</string>
@@ -2241,36 +2241,36 @@
     <string name="song_type">Şarkı</string>
     <string name="playlist_imports_title">Çalma listesi içe aktarmaları</string>
     <string name="playlist_imports_description">Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube ve dosyalardan çalma listelerini içe aktar</string>
-    <string name="import_provider_spotify">Spotify</string>
+    <string name="import_provider_spotify" translatable="false">Spotify</string>
     <string name="import_provider_spotify_desc">Hesabınızı bağlayın veya bir Spotify bağlantısı yapıştırın</string>
-    <string name="import_provider_apple_music">Apple Music</string>
+    <string name="import_provider_apple_music" translatable="false">Apple Music</string>
     <string name="import_provider_apple_music_desc">Hesabınızı bağlayın veya bir Apple Music bağlantısı yapıştırın</string>
-    <string name="import_provider_youtube">YouTube Music</string>
+    <string name="import_provider_youtube" translatable="false">YouTube Music</string>
     <string name="import_provider_youtube_desc">YouTube veya YouTube Music bağlantılarından genel çalma listelerini içe aktar</string>
-    <string name="import_provider_deezer">Deezer</string>
+    <string name="import_provider_deezer" translatable="false">Deezer</string>
     <string name="import_provider_deezer_desc">Hesabınızı bağlayın veya bir Deezer bağlantısı yapıştırın</string>
-    <string name="import_provider_tidal">Tidal</string>
+    <string name="import_provider_tidal" translatable="false">Tidal</string>
     <string name="import_provider_tidal_desc">Hesabınızı bağlayın veya bir Tidal bağlantısı yapıştırın</string>
-    <string name="import_provider_amazon">Amazon Music</string>
+    <string name="import_provider_amazon" translatable="false">Amazon Music</string>
     <string name="import_provider_amazon_desc">Hesabınızı bağlayın veya bir Amazon Music bağlantısını yapıştırın</string>
     <string name="import_provider_file">Dosya veya Metin</string>
     <string name="import_provider_file_desc">Çalma listesi dosyalarını içe aktar (CSV, TSV, M3U, M3U8, JSON)</string>
     <string name="import_connect_spotify_account">Spotify hesabınızla giriş yapın</string>
     <string name="import_spotify_account_playlists">Spotify kütüphanesinden seçim yapın</string>
     <string name="import_paste_spotify_link">Spotify çalma listesi bağlantısını yapıştır</string>
-    <string name="import_paste_spotify_hint">https://open.spotify.com/playlist/...</string>
+    <string name="import_paste_spotify_hint" translatable="false">https://open.spotify.com/playlist/...</string>
     <string name="import_connect_apple_music_account">Apple Music hesabınızla giriş yapın</string>
     <string name="import_apple_music_account_playlists">Apple Music kütüphanesinden seçim yapın</string>
     <string name="import_paste_apple_music_link">Apple Music bağlantısını yapıştır</string>
-    <string name="import_paste_apple_music_hint">https://music.apple.com/.../playlist/...</string>
+    <string name="import_paste_apple_music_hint" translatable="false">https://music.apple.com/.../playlist/...</string>
     <string name="import_paste_youtube_link">YouTube Music bağlantısını yapıştır</string>
-    <string name="import_paste_youtube_hint">https://music.youtube.com/playlist?list=...</string>
+    <string name="import_paste_youtube_hint" translatable="false">https://music.youtube.com/playlist?list=...</string>
     <string name="import_paste_deezer_link">Deezer bağlantısını yapıştır</string>
-    <string name="import_paste_deezer_hint">https://www.deezer.com/playlist/...</string>
+    <string name="import_paste_deezer_hint" translatable="false">https://www.deezer.com/playlist/...</string>
     <string name="import_paste_tidal_prompt">Bir Tidal bağlantısını yapıştırın</string>
-    <string name="import_paste_tidal_hint">https://tidal.com/playlist/...</string>
+    <string name="import_paste_tidal_hint" translatable="false">https://tidal.com/playlist/...</string>
     <string name="import_paste_amazon_prompt">Bir Amazon Music bağlantısını yapıştırın</string>
-    <string name="import_paste_amazon_hint">https://music.amazon.com/playlists/...</string>
+    <string name="import_paste_amazon_hint" translatable="false">https://music.amazon.com/playlists/...</string>
     <string name="apple_music_sign_in">Apple Music\u0027e Giriş Yap</string>
     <string name="apple_music_login_failed">Apple Music\u0027te oturum açma işlemi başarısız oldu</string>
     <string name="apple_music_login_ready">Apple Music girişini açmaya hazır.</string>

@@ -468,4 +468,6 @@
     <string name="import_error_unsupported_playlist_entries">此播放列表包含 Android 无法访问的本地文件或直接链接。请导入包含 YouTube 链接的播放列表，或在桌面端选择本地文件。</string>
     <string name="import_error_local_files_require_local_playlist">本地音频文件只能导入本地播放列表。</string>
     <string name="import_error_file_read_failed">无法读取播放列表文件。请重新选择并授予文件访问权限。</string>
+    <string name="lyrics_upstream_providers_desc">使用箭头按钮设置源优先级。切换每个源的开关。应用将按此顺序尝试启用的源。</string>
+    <string name="lyrics_source_preference">歌词来源偏好</string>
 </resources>

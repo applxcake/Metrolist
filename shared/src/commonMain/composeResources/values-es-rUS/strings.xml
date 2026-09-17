@@ -193,7 +193,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolución por defecto de los videos musicales</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Automática</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automática (Recomendada)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolución de video</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Cambiar la resolución de este video musical</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Reproduciendo actualmente</string>
@@ -358,9 +358,9 @@
     <string name="appearance_theme">Tema</string>
     <string name="appearance_style">Estilo</string>
     <string name="appearance_app_icon">Ícono de aplicación</string>
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Íconos alternativos por Kayé (@thy_k en Discord)</string>
-    <string name="material_you">Material You</string>
+    <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Utilice la paleta de colores dinámica Material You</string>
     <string name="song_artwork_colors">Colores de la portada</string>
     <string name="song_artwork_colors_description">Reemplaza los colores de la app con los de la portada de la canción actual cuando sea posible</string>
@@ -524,7 +524,7 @@
         <item quantity="many">%1$d listas seleccionada</item>
         <item quantity="other">%1$d listas seleccionada</item>
     </plurals>
-    <string name="spotify_preview_summary">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="one">%1$d lista</item>
         <item quantity="many">%1$d listas</item>
@@ -676,7 +676,7 @@
     <string name="playback_speed">Velocidad de reproducción</string>
     <string name="playback_speed_action">Tempo y tono</string>
     <string name="playback_speed_description">Cambiar el tempo y el tono de la canción</string>
-    <string name="playback_speed_value">%1$s×</string>
+    <string name="playback_speed_value" translatable="false">%1$s×</string>
     <string name="share_lyrics">Compartir letra</string>
     <string name="equalizer">Ecualizador</string>
     <string name="adjust_audio_equalizer">Ajustar el ecualizador de audio</string>
@@ -852,7 +852,7 @@
     <string name="device_connect_discovered">Descubierto</string>
     <string name="device_connect_handshaking">Negociando conexión…</string>
     <string name="device_connect_logs_clip_label">Registros de Conexión de dispositivos</string>
-    <string name="device_connect_peer_status">%1$s:%2$d • %3$s</string>
+    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d • %3$s</string>
     <string name="device_has_no_microphone">Este dispositivo no tiene micrófono.</string>
     <string name="discord_unknown_album">Álbum desconocido</string>
     <string name="disliked_song">Canción no deseada</string>
@@ -875,16 +875,16 @@
     <string name="explicit">Explícito</string>
     <string name="export_album">Exportar álbum</string>
     <string name="export_collection">Exportar %1$s</string>
-    <string name="export_format_csv">CSV</string>
+    <string name="export_format_csv" translatable="false">CSV</string>
     <string name="export_format_csv_description">Lista de canciones para hojas de cálculo</string>
-    <string name="export_format_m3u">M3U</string>
+    <string name="export_format_m3u" translatable="false">M3U</string>
     <string name="export_format_m3u_description">Archivo de lista con enlaces de YouTube Music</string>
     <string name="export_saved">Exportación guardada</string>
     <string name="full_screen">Pantalla completa</string>
     <string name="enter_pip" tools:ignore="MissingTranslation">Entrar en imagen en imagen</string>
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Entrar en pantalla completa</string>
     <string name="genre">Género</string>
-    <string name="hidden_item_fallback">%1$s - %2$s</string>
+    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
     <string name="hidden_item_type_auto">Lista de reproducción automática</string>
     <string name="hidden_item_type_other">Otro</string>
     <string name="history_also_delete_from_youtube">Eliminar también de YouTube</string>
@@ -905,7 +905,7 @@
     <string name="home_load_item_failed">No se pudo cargar %1$s</string>
     <string name="home_similar_to_artist">Similar a %1$s</string>
     <string name="home_trending_title">Éxitos del momento</string>
-    <string name="hours_and_minutes">%1$s %2$s</string>
+    <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="increase">Aumentar</string>
     <string name="itag">Itag</string>
     <string name="keep_microphone_close">Acerca el micrófono a la música.</string>
@@ -980,9 +980,9 @@
     <string name="lock_queue">Bloquear fila</string>
     <string name="login_failed_with_error">Error al iniciar sesión: %1$s</string>
     <string name="lyrics_offset_short">Ajuste</string>
-    <string name="lyrics_preview_line_one">Never gonna give you up</string>
-    <string name="lyrics_preview_line_two">Never gonna let you down</string>
-    <string name="lyrics_preview_line_three">Never gonna run around and desert you</string>
+    <string name="lyrics_preview_line_one" translatable="false">Never gonna give you up</string>
+    <string name="lyrics_preview_line_two" translatable="false">Never gonna let you down</string>
+    <string name="lyrics_preview_line_three" translatable="false">Never gonna run around and desert you</string>
     <string name="lyrics_romanization_as_main_description">Muestra la línea original debajo. El resaltado por palabra se mantiene solo en el texto original.</string>
     <string name="lyrics_romanization_as_main_short_description">Muestra la línea original debajo.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Detectar cirílico por línea</string>
@@ -2061,7 +2061,7 @@
     <string name="restore_replaces_data">Se reemplazará tu configuración actual, credenciales, cuentas y datos de la biblioteca. Metrolist se reiniciará automáticamente.</string>
     <string name="sign_in_before_spotify_import">Inicia sesión en YouTube Music antes de importar listas de reproducción de Spotify.</string>
     <string name="unknown_error">Desconocido</string>
-    <string name="backup_filename">metrolist-backup</string>
+    <string name="backup_filename" translatable="false">metrolist-backup</string>
     <string name="create_backup_countdown">Crear copia de seguridad (%1$d)</string>
     <string name="paired_devices">Dispositivos vinculados</string>
     <string name="listen_together_title">Escuchar juntos</string>
@@ -2086,7 +2086,7 @@
     <string name="discord_logged_in">Sesión iniciada</string>
     <string name="discord_app_id_help">Determina el nombre de la actividad mostrado en Discord. Crea tu propia aplicación en discord.com/developers/applications.</string>
     <string name="discord_available_variables">Variables disponibles:</string>
-    <string name="discord_available_variables_body">{song_name} • {artist_name} • {album_name} • {video_id}</string>
+    <string name="discord_available_variables_body" translatable="false">{song_name} • {artist_name} • {album_name} • {video_id}</string>
     <string name="discord_account_section">Cuenta</string>
     <string name="basic_settings">Configuración básica</string>
     <string name="lastfm_description">Conecta Last.fm y ajusta el comportamiento del scrobble.</string>
@@ -2140,7 +2140,7 @@
     <string name="artist_actions">Acciones del artista</string>
     <string name="subscribed_with_count">Suscrito%1$s</string>
     <string name="subscribe_with_count">Suscribirse%1$s</string>
-    <string name="lastfm_photo_source">Last.fm</string>
+    <string name="lastfm_photo_source" translatable="false">Last.fm</string>
     <string name="library_filter_playlists">Listas de reproducción</string>
     <string name="library_filter_albums">Álbumes</string>
     <string name="library_filter_podcasts">Podcasts</string>
@@ -2285,36 +2285,36 @@
     <string name="song_type">Canción</string>
     <string name="playlist_imports_title">Importar listas de reproducción</string>
     <string name="playlist_imports_description">Importar listas de reproducción desde Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube y archivos</string>
-    <string name="import_provider_spotify">Spotify</string>
+    <string name="import_provider_spotify" translatable="false">Spotify</string>
     <string name="import_provider_spotify_desc">Conecta tu cuenta o pega un enlace de Spotify</string>
-    <string name="import_provider_apple_music">Apple Music</string>
+    <string name="import_provider_apple_music" translatable="false">Apple Music</string>
     <string name="import_provider_apple_music_desc">Conecta tu cuenta o pega un enlace de Apple Music</string>
-    <string name="import_provider_youtube">YouTube Music</string>
+    <string name="import_provider_youtube" translatable="false">YouTube Music</string>
     <string name="import_provider_youtube_desc">Importar listas de reproducción públicas desde enlaces de YouTube o YouTube Music</string>
-    <string name="import_provider_deezer">Deezer</string>
+    <string name="import_provider_deezer" translatable="false">Deezer</string>
     <string name="import_provider_deezer_desc">Conecta tu cuenta o pega un enlace de Deezer</string>
-    <string name="import_provider_tidal">Tidal</string>
+    <string name="import_provider_tidal" translatable="false">Tidal</string>
     <string name="import_provider_tidal_desc">Conecta tu cuenta o pega un enlace de Tidal</string>
-    <string name="import_provider_amazon">Amazon Music</string>
+    <string name="import_provider_amazon" translatable="false">Amazon Music</string>
     <string name="import_provider_amazon_desc">Conecta tu cuenta o pega un enlace de Amazon Music</string>
     <string name="import_provider_file">Archivo o texto</string>
     <string name="import_provider_file_desc">Importar archivos de lista de reproducción (CSV, TSV, M3U, M3U8, JSON)</string>
     <string name="import_connect_spotify_account">Iniciar sesión con cuenta de Spotify</string>
     <string name="import_spotify_account_playlists">Elegir de la biblioteca de Spotify</string>
     <string name="import_paste_spotify_link">Pega un enlace de lista de Spotify</string>
-    <string name="import_paste_spotify_hint">https://open.spotify.com/playlist/...</string>
+    <string name="import_paste_spotify_hint" translatable="false">https://open.spotify.com/playlist/...</string>
     <string name="import_connect_apple_music_account">Iniciar sesión con cuenta de Apple Music</string>
     <string name="import_apple_music_account_playlists">Elegir de la biblioteca de Apple Music</string>
     <string name="import_paste_apple_music_link">Pegar enlace de Apple Music</string>
-    <string name="import_paste_apple_music_hint">https://music.apple.com/.../playlist/...</string>
+    <string name="import_paste_apple_music_hint" translatable="false">https://music.apple.com/.../playlist/...</string>
     <string name="import_paste_youtube_link">Pega un enlace de YouTube Music</string>
-    <string name="import_paste_youtube_hint">https://music.youtube.com/playlist?list=...</string>
+    <string name="import_paste_youtube_hint" translatable="false">https://music.youtube.com/playlist?list=...</string>
     <string name="import_paste_deezer_link">Pega un enlace de Deezer</string>
-    <string name="import_paste_deezer_hint">https://www.deezer.com/playlist/...</string>
+    <string name="import_paste_deezer_hint" translatable="false">https://www.deezer.com/playlist/...</string>
     <string name="import_paste_tidal_prompt">Pega un enlace de Tidal</string>
-    <string name="import_paste_tidal_hint">https://tidal.com/playlist/...</string>
+    <string name="import_paste_tidal_hint" translatable="false">https://tidal.com/playlist/...</string>
     <string name="import_paste_amazon_prompt">Pega un enlace de Amazon Music</string>
-    <string name="import_paste_amazon_hint">https://music.amazon.com/playlists/...</string>
+    <string name="import_paste_amazon_hint" translatable="false">https://music.amazon.com/playlists/...</string>
     <string name="apple_music_sign_in">Iniciar sesión en Apple Music</string>
     <string name="apple_music_login_failed">Error al iniciar sesión en Apple Music</string>
     <string name="apple_music_login_ready">Listo para abrir el inicio de sesión de Apple Music.</string>

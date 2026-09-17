@@ -132,8 +132,6 @@
     <string name="clear_image_cache">Fjern bildehurtiglager</string>
     <string name="max_song_cache_size">Maksimal sanghurtiglagerstørrelse</string>
     <string name="clear_song_cache">Fjern sanghurtiglager</string>
-    <string name="song_cache_location_custom">Egendefinert mappe</string>
-    <string name="song_cache_location_custom_desc">Egendefinert mappe valgt via Storage Access Framework</string>
     <string name="size_used">%1$s brukt</string>
     <string name="pause_listen_history">Ikke lagre lyttehistorikk</string>
     <string name="search_history">Søkehistorikk</string>

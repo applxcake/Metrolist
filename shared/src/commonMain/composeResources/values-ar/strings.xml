@@ -217,7 +217,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">الجودة الافتراضية للفيديوهات الموسيقية</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">ذكي</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">تلقائي (موصى به)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">جودة الفيديو</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">تغير الجودة للفيديو الموسيقي الحالي</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">يعرض الآن</string>
@@ -239,7 +239,6 @@
     <string name="song_cache_location_shared_media">مجلد ملفات مشترك</string>
     <string name="song_cache_location_shared_media_desc">يظهر داخل ملف Android/media لتطبيقات إدارة الملفات وفحص الوسائط</string>
     <string name="song_cache_location_custom">مجلد مخصص</string>
-    <string name="song_cache_location_custom_desc">مجلد مخصص محدد عبر Storage Access Framework</string>
     <string name="song_cache_directory">مسار التخزين المؤقت للأغاني</string>
     <string name="size_used">%1$s تم تخزينه</string>
     <string name="storage_in_total">الإجمالي %1$s</string>

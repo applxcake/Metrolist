@@ -127,8 +127,6 @@
     <string name="clear_image_cache">이미지 캐시 지우기</string>
     <string name="max_song_cache_size">노래 캐시 최대 크기</string>
     <string name="clear_song_cache">노래 캐시 지우기</string>
-    <string name="song_cache_location_custom">맞춤 폴더</string>
-    <string name="song_cache_location_custom_desc">Storage Access Framework를 통해 선택한 맞춤 폴더</string>
     <string name="size_used">%1$s 사용됨</string>
     <string name="pause_listen_history">재생 기록 일시 중지</string>
     <string name="search_history">검색 내역</string>

@@ -127,8 +127,6 @@
     <string name="clear_image_cache">Xóa bộ nhớ đệm hình ảnh</string>
     <string name="max_song_cache_size">Kích thước bộ nhớ đệm bài hát tối đa</string>
     <string name="clear_song_cache">Xóa bộ nhớ đệm bài hát</string>
-    <string name="song_cache_location_custom">Thư mục tùy chỉnh</string>
-    <string name="song_cache_location_custom_desc">Thư mục tùy chỉnh được chọn qua Storage Access Framework</string>
     <string name="size_used">Đã sử dụng %1$s</string>
     <string name="pause_listen_history">Tạm dừng lịch sử nghe</string>
     <string name="search_history">Lịch sử tìm kiếm</string>

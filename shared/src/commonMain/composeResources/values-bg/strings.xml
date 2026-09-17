@@ -133,8 +133,6 @@
     <string name="clear_image_cache">Изчисти кеша на изображение</string>
     <string name="max_song_cache_size">Максимален размер на кеша на песен</string>
     <string name="clear_song_cache">Изчисти кеша на песен</string>
-    <string name="song_cache_location_custom">Персонализирана папка</string>
-    <string name="song_cache_location_custom_desc">Персонализирана папка, избрана чрез Storage Access Framework</string>
     <string name="size_used">%1$s използвани</string>
     <string name="pause_listen_history">Пауза на историята на слушане</string>
     <string name="search_history">История на търсене</string>

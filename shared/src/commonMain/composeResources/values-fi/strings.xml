@@ -185,7 +185,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Musiikkivideoiden oletuslaatu</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Älykäs</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automaattinen (suositeltu)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Videon laatu</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Vaihda tämän musiikkivideon laatua</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Tällä hetkellä soi</string>
@@ -349,9 +349,9 @@
     <string name="appearance_theme">Teema</string>
     <string name="appearance_style">Tyyli</string>
     <string name="appearance_app_icon">Sovelluskuvake</string>
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Vaihtoehtoiset kuvakkeet on luonut Kayé (@thy_k Discordissa)</string>
-    <string name="material_you">Material You</string>
+    <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Generoi Material-väripaletin</string>
     <string name="song_artwork_colors">Käytä kappaleen kansikuvan värejä</string>
     <string name="song_artwork_colors_description">Kun mahdollsita, korvaa sovelluksen värit nykyisen kappaleen kannen väreillä</string>
@@ -512,7 +512,7 @@
         <item quantity="one">%1$d soittolista valittu</item>
         <item quantity="other">%1$d soittolistaa valittu</item>
     </plurals>
-    <string name="spotify_preview_summary">%1$s/%2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s/%2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="one">%1$d soittolista</item>
         <item quantity="other">%1$d soittolistaa</item>
@@ -1359,4 +1359,7 @@
     <string name="import_error_unsupported_playlist_entries">Tämä soittolista sisältää paikallisia tiedostoja tai suoria linkkejä, joita Android ei voi käyttää. Tuo YouTube-linkkejä sisältävä soittolista tai valitse paikalliset tiedostot tietokoneella.</string>
     <string name="import_error_local_files_require_local_playlist">Paikallisia äänitiedostoja voi tuoda vain paikalliseen soittolistaan.</string>
     <string name="import_error_file_read_failed">Soittolistatiedostoa ei voitu lukea. Valitse se uudelleen ja myönnä tiedoston käyttöoikeus.</string>
+    <string name="updates_download_progress">Ladataan päivitystä: %1$d%2$s</string>
+    <string name="device_connect_permission_needed">Lähellä olevien laitteiden lupa tarvitaan muiden laitteiden löytämiseksi lähiverkosta.</string>
+    <string name="device_connect_summary">Yhdistä samassa verkossa olevat samalle tilille kirjautuneet laitteesi. Yhteys on salattu (ECDH + AES-GCM).</string>
 </resources>

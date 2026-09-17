@@ -133,8 +133,6 @@
     <string name="clear_image_cache">ചിത്രത്തിന്റെ കാച്ഛ് കളയുക</string>
     <string name="max_song_cache_size">പരമാവധി പാട്ടിന്റെ കാച്ഛ് വലുപ്പം</string>
     <string name="clear_song_cache">പാട്ടിന്റെ കാച്ഛ് കളയുക</string>
-    <string name="song_cache_location_custom">ഇഷ്ടാനുസൃത ഫോൾഡർ</string>
-    <string name="song_cache_location_custom_desc">Storage Access Framework വഴി തിരഞ്ഞെടുത്ത ഇഷ്ടാനുസൃത ഫോൾഡർ</string>
     <string name="size_used">%1$s ഉപയോഗിച്ചു</string>
     <string name="pause_listen_history">കേട്ടതിന്റെ ചരിത്രം നിർത്തുക</string>
     <string name="search_history">തിരയൽ ചരിത്രം</string>

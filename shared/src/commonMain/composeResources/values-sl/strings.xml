@@ -200,7 +200,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Privzeta ločljivost, uporabljena za glasbene videoposnetke</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Pametno</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Samodejno (priporočljivo)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Ločljivost videa</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Spremeni ločljivost za ta glasbeni videospot</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Trenutno predvajanje</string>

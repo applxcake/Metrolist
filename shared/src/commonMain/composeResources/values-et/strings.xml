@@ -185,7 +185,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Tava-resolutsioon muusikavideotele</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Tark</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automaatne (Soovitatav)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Video resolutsioon</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Vaheta resolutsiooni selle muusikavideo jaoks</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Praegu mängimas</string>

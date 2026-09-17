@@ -176,7 +176,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolusi default untuk musik video</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Pintar</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Otomatis (Direkomendasikan)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolusi video</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Ubah resolusi video musik ini</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Sedang diputar</string>
@@ -196,7 +196,6 @@
     <string name="song_cache_location_internal_desc">Tersembunyi di penyimpanan aplikasi</string>
     <string name="song_cache_location_shared_media">Folder media bersama</string>
     <string name="song_cache_location_custom">Folder kustom</string>
-    <string name="song_cache_location_custom_desc">Folder khusus yang dipilih melalui Storage Access Framework</string>
     <string name="song_cache_directory">Direktori cache lagu</string>
     <string name="size_used">%1$s terpakai</string>
     <string name="storage_in_total">Total %1$s</string>
@@ -323,8 +322,8 @@
     <string name="appearance_theme">Tema</string>
     <string name="appearance_style">Gaya</string>
     <string name="appearance_app_icon">Ikon aplikasi</string>
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
-    <string name="material_you">Material You</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
+    <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Gunakan skema warna Material yang dihasilkan</string>
     <string name="song_artwork_colors">Warna dari sampul lagu</string>
     <string name="song_artwork_colors_description">Timpa warna aplikasi dengan sampul lagu saat ini jika tersedia</string>
@@ -445,7 +444,7 @@
     <plurals name="spotify_selected_playlist_count">
         <item quantity="other">%1$d playlist dipilih</item>
     </plurals>
-    <string name="spotify_preview_summary">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="other">%1$d playlist</item>
     </plurals>
@@ -569,7 +568,7 @@
     <string name="playback_speed">Kecepatan pemutaran</string>
     <string name="playback_speed_action">Tempo &amp; nada</string>
     <string name="playback_speed_description">Ubah tempo &amp; nada lagu</string>
-    <string name="playback_speed_value">%1$s×</string>
+    <string name="playback_speed_value" translatable="false">%1$s×</string>
     <string name="share_lyrics">Bagikan lirik</string>
     <string name="equalizer">Equalizer</string>
     <string name="adjust_audio_equalizer">Sesuaikan equalizer audio</string>
@@ -715,7 +714,7 @@
     <string name="device_connect_devices">Perangkat</string>
     <string name="device_connect_discovered">Ditemukan</string>
     <string name="device_connect_handshaking">Menghubungkan…</string>
-    <string name="device_connect_peer_status">%1$s:%2$d · %3$s</string>
+    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d · %3$s</string>
     <string name="device_has_no_microphone">Perangkat ini tidak dilengkapi dengan mikrofon.</string>
     <string name="discord_unknown_album">Album tidak dikenal</string>
     <string name="disliked_song">Lagu yang tidak disukai</string>
@@ -736,14 +735,14 @@
     <string name="explicit">Eksplisit</string>
     <string name="export_album">Ekspor album</string>
     <string name="export_collection">Ekspor %1$s</string>
-    <string name="export_format_csv">CSV</string>
+    <string name="export_format_csv" translatable="false">CSV</string>
     <string name="export_format_csv_description">Daftar lagu untuk spreadsheets</string>
     <string name="export_saved">Ekspor disimpan</string>
     <string name="full_screen">Layar penuh</string>
     <string name="enter_pip" tools:ignore="MissingTranslation">Masuk ke Picture-in-Picture</string>
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Masuk ke layar penuh</string>
     <string name="genre">Genre</string>
-    <string name="hidden_item_fallback">%1$s - %2$s</string>
+    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
     <string name="hidden_item_type_auto">Playlist otomatis</string>
     <string name="hidden_item_type_other">Lainnya</string>
     <string name="history_delete_from_youtube">Hapus dari YouTube juga</string>
@@ -816,9 +815,9 @@
     <string name="local_file">File lokal</string>
     <string name="lock_queue">Kunci antrean</string>
     <string name="login_failed_with_error">Gagal masuk: %1$s</string>
-    <string name="lyrics_preview_line_one">Never gonna give you up</string>
-    <string name="lyrics_preview_line_two">Never gonna let you down</string>
-    <string name="lyrics_preview_line_three">Never gonna run around and desert you</string>
+    <string name="lyrics_preview_line_one" translatable="false">Never gonna give you up</string>
+    <string name="lyrics_preview_line_two" translatable="false">Never gonna let you down</string>
+    <string name="lyrics_preview_line_three" translatable="false">Never gonna run around and desert you</string>
     <string name="lyrics_romanization_as_main_short_description">Menampilkan baris aslinya di bagian bawah.</string>
     <string name="lyrics_romanization_enable_description">Menambahkan romanisasi lokal di bawah baris lirik yang cocok tanpa koneksi jaringan.</string>
     <string name="lyrics_romanization_languages_description">Baris bahasa Mandarin yang hanya menggunakan hanzi memerlukan mode romanisasi AI untuk menghasilkan pinyin yang akurat.</string>

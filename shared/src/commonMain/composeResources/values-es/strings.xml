@@ -193,7 +193,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolución predeterminada para los videos musicales</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Inteligente</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automático(Recomendado)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolución del video</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Cambia la resolución para este video musical</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Resolución actual</string>
@@ -358,9 +358,9 @@
     <string name="appearance_theme">Tema</string>
     <string name="appearance_style">Estilo</string>
     <string name="appearance_app_icon">Icono de la aplicación</string>
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Iconos alternativos por Kayé (@thy_k on Discord)</string>
-    <string name="material_you">Material You</string>
+    <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Usar una paleta de colores generada con Material You</string>
     <string name="song_artwork_colors">Colores de las portadas de las canciones</string>
     <string name="song_artwork_colors_description">Usar los colores de la portada de la canción actual si están disponibles</string>
@@ -524,7 +524,7 @@
         <item quantity="many">%1$d listas seleccionadas</item>
         <item quantity="other">%1$d listas seleccionadas</item>
     </plurals>
-    <string name="spotify_preview_summary">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="one">%1$d lista de reproducción</item>
         <item quantity="many">%1$d listas de reproducción</item>
@@ -676,7 +676,7 @@
     <string name="playback_speed">Velocidad de reproducción</string>
     <string name="playback_speed_action">Tempo y tono</string>
     <string name="playback_speed_description">Cambia la velocidad y el tono de la canción</string>
-    <string name="playback_speed_value">%1$s×</string>
+    <string name="playback_speed_value" translatable="false">%1$s×</string>
     <string name="share_lyrics">Compartir letras</string>
     <string name="equalizer">Ecualizador</string>
     <string name="adjust_audio_equalizer">Ajustar el ecualizador de audio</string>
@@ -852,7 +852,7 @@
     <string name="device_connect_discovered">Descubierto</string>
     <string name="device_connect_handshaking">Apretón de manos…</string>
     <string name="device_connect_logs_clip_label">Registros de conexión de dispositivos</string>
-    <string name="device_connect_peer_status">%1$s:%2$d · %3$s</string>
+    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d · %3$s</string>
     <string name="device_has_no_microphone">Este dispositivo no tiene micrófono.</string>
     <string name="discord_unknown_album">Álbum desconocido</string>
     <string name="disliked_song">Canción que no me gusta</string>
@@ -875,16 +875,16 @@
     <string name="explicit">Explícito</string>
     <string name="export_album">Exportar álbum</string>
     <string name="export_collection">Exportar %1$s</string>
-    <string name="export_format_csv">CSV</string>
+    <string name="export_format_csv" translatable="false">CSV</string>
     <string name="export_format_csv_description">Lista de canciones para hojas de cálculo</string>
-    <string name="export_format_m3u">M3U</string>
+    <string name="export_format_m3u" translatable="false">M3U</string>
     <string name="export_format_m3u_description">Archivo de lista de reproducción con enlaces de YouTube Music</string>
     <string name="export_saved">Exportación guardada</string>
     <string name="full_screen">Pantalla completa</string>
     <string name="enter_pip" tools:ignore="MissingTranslation">Entrar en Picture-in-Picture</string>
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Entrar en pantalla completa</string>
     <string name="genre">Género</string>
-    <string name="hidden_item_fallback">%1$s - %2$s</string>
+    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
     <string name="hidden_item_type_auto">Lista de reproducción automática</string>
     <string name="hidden_item_type_other">Otro</string>
     <string name="history_also_delete_from_youtube">Eliminar también de YouTube</string>
@@ -905,7 +905,7 @@
     <string name="home_load_item_failed">No se pudo cargar %1$s</string>
     <string name="home_similar_to_artist">Similar a %1$s</string>
     <string name="home_trending_title">Tendencias ahora</string>
-    <string name="hours_and_minutes">%1$s %2$s</string>
+    <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="increase">Aumentar</string>
     <string name="itag">Itag</string>
     <string name="keep_microphone_close">Mantenga el micrófono cerca de la música.</string>
@@ -980,9 +980,9 @@
     <string name="lock_queue">Cola de bloqueo</string>
     <string name="login_failed_with_error">Error al iniciar sesión: %1$s</string>
     <string name="lyrics_offset_short">Compensar</string>
-    <string name="lyrics_preview_line_one">-_-</string>
-    <string name="lyrics_preview_line_two">No voy a traducir un rickroll</string>
-    <string name="lyrics_preview_line_three">En serio?</string>
+    <string name="lyrics_preview_line_one" translatable="false">-_-</string>
+    <string name="lyrics_preview_line_two" translatable="false">No voy a traducir un rickroll</string>
+    <string name="lyrics_preview_line_three" translatable="false">En serio?</string>
     <string name="lyrics_romanization_as_main_description">Muestra la línea original debajo. El resaltado palabra por palabra se mantiene solo en el texto original.</string>
     <string name="lyrics_romanization_as_main_short_description">Muestra la línea original debajo.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Detectar cirílico por línea</string>
@@ -2405,4 +2405,8 @@
     <string name="import_error_unsupported_playlist_entries">Esta lista de reproducción contiene archivos locales o enlaces directos a los que Android no puede acceder. Importa una lista con enlaces de YouTube o elige los archivos locales en el equipo de escritorio.</string>
     <string name="import_error_local_files_require_local_playlist">Los archivos de audio locales solo se pueden importar en una lista de reproducción local.</string>
     <string name="import_error_file_read_failed">No se pudo leer el archivo de la lista de reproducción. Vuelve a elegirlo y concede acceso al archivo.</string>
+    <string name="romanizer_downloading">Descargando (%1$d%2$s)…</string>
+    <string name="lyrics_offset">Offset de letras</string>
+    <string name="downloading_percent">Descargando… %1$d%2$s</string>
+    <string name="lastfm_scrobble_percentage">Porcentaje: %1$d%2$s</string>
 </resources>

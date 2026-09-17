@@ -185,7 +185,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Standardupplösning som används för musikvideor</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Smart</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatisk (Rekommenderad)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Videoupplösning</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Ändra upplösningen för den här musikvideon</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Spelas just nu</string>
@@ -349,9 +349,9 @@
     <string name="appearance_theme">Tema</string>
     <string name="appearance_style">Stil</string>
     <string name="appearance_app_icon">Appikon</string>
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Alternativa ikoner av Kayé (@thy_k på Discord)</string>
-    <string name="material_you">Material du</string>
+    <string name="material_you" translatable="false">Material du</string>
     <string name="material_you_description">Använd ett genererat Material-färgschema</string>
     <string name="song_artwork_colors">Färger från låtens omslagsbild</string>
     <string name="song_artwork_colors_description">Åsidosätt appfärger med omslagsbilden för den aktuella låten när den finns tillgänglig</string>
@@ -512,7 +512,7 @@
         <item quantity="one">%1$d spellista vald</item>
         <item quantity="other">%1$d spellistor valda</item>
     </plurals>
-    <string name="spotify_preview_summary">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="one">%1$d spellista</item>
         <item quantity="other">%1$d spellistor</item>
@@ -660,7 +660,7 @@
     <string name="playback_speed">Uppspelningshastighet</string>
     <string name="playback_speed_action">Tempo och tonhöjd</string>
     <string name="playback_speed_description">Ändra låtens tempo och tonhöjd</string>
-    <string name="playback_speed_value">%1$s×</string>
+    <string name="playback_speed_value" translatable="false">%1$s×</string>
     <string name="share_lyrics">Dela låttext</string>
     <string name="equalizer">Utjämnare</string>
     <string name="adjust_audio_equalizer">Justera ljudequalizern</string>
@@ -836,7 +836,7 @@
     <string name="device_connect_discovered">Upptäckta</string>
     <string name="device_connect_handshaking">Handskakning…</string>
     <string name="device_connect_logs_clip_label">Loggar för Device Connect</string>
-    <string name="device_connect_peer_status">%1$s:%2$d · %3$s</string>
+    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d · %3$s</string>
     <string name="device_has_no_microphone">Denna enhet har ingen mikrofon.</string>
     <string name="discord_unknown_album">Okänt album</string>
     <string name="disliked_song">Låt jag inte gillar</string>
@@ -859,16 +859,16 @@
     <string name="explicit">Explicit</string>
     <string name="export_album">Exportera album</string>
     <string name="export_collection">Exportera %1$s</string>
-    <string name="export_format_csv">CSV</string>
+    <string name="export_format_csv" translatable="false">CSV</string>
     <string name="export_format_csv_description">Låtlista för kalkylblad</string>
-    <string name="export_format_m3u">M3U</string>
+    <string name="export_format_m3u" translatable="false">M3U</string>
     <string name="export_format_m3u_description">Spellistefil med länkar till YouTube Music</string>
     <string name="export_saved">Exporten sparad</string>
     <string name="full_screen">Helskärm</string>
     <string name="enter_pip" tools:ignore="MissingTranslation">Aktivera Bild-i-bild</string>
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Aktivera helskärmsläge</string>
     <string name="genre">Genre</string>
-    <string name="hidden_item_fallback">%1$s - %2$s</string>
+    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
     <string name="hidden_item_type_auto">Automatisk spellista</string>
     <string name="hidden_item_type_other">Annat</string>
     <string name="history_also_delete_from_youtube">Ta även bort från YouTube</string>
@@ -889,7 +889,7 @@
     <string name="home_load_item_failed">Kunde inte ladda %1$s</string>
     <string name="home_similar_to_artist">Liknar %1$s</string>
     <string name="home_trending_title">Trendar just nu</string>
-    <string name="hours_and_minutes">%1$s %2$s</string>
+    <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="increase">Öka</string>
     <string name="itag">Itag</string>
     <string name="keep_microphone_close">Håll mikrofonen nära musiken.</string>
@@ -964,9 +964,9 @@
     <string name="lock_queue">Lås kö</string>
     <string name="login_failed_with_error">Inloggningen misslyckades: %1$s</string>
     <string name="lyrics_offset_short">Offset</string>
-    <string name="lyrics_preview_line_one">Jag kommer aldrig att ge upp dig</string>
-    <string name="lyrics_preview_line_two">Jag kommer aldrig att svika dig</string>
-    <string name="lyrics_preview_line_three">Kommer aldrig att springa iväg och överge dig</string>
+    <string name="lyrics_preview_line_one" translatable="false">Jag kommer aldrig att ge upp dig</string>
+    <string name="lyrics_preview_line_two" translatable="false">Jag kommer aldrig att svika dig</string>
+    <string name="lyrics_preview_line_three" translatable="false">Kommer aldrig att springa iväg och överge dig</string>
     <string name="lyrics_romanization_as_main_description">Visar originalraden undertill. Markering på ordnivå kvarstår endast på originaltexten.</string>
     <string name="lyrics_romanization_as_main_short_description">Visar den ursprungliga raden undertill.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Identifiera kyrilliska per rad</string>
@@ -1834,4 +1834,7 @@
     <string name="import_error_unsupported_playlist_entries">Den här spellistan innehåller lokala filer eller direktlänkar som Android inte kan komma åt. Importera en spellista med YouTube-länkar eller välj de lokala filerna på datorn.</string>
     <string name="import_error_local_files_require_local_playlist">Lokala ljudfiler kan bara importeras till en lokal spellista.</string>
     <string name="import_error_file_read_failed">Det gick inte att läsa spellistefilen. Välj den igen och ge åtkomst till filen.</string>
+    <string name="lyrics_offset">Låttextförskjutning</string>
+    <string name="romanizer_downloading">Laddar ner (%1$d%2$s)…</string>
+    <string name="downloading_percent">Ladda ner... %1$d%2$s</string>
 </resources>

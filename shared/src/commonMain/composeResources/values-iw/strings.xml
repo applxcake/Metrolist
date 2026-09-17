@@ -139,8 +139,6 @@
     <string name="clear_image_cache">נקה את מטמון התמונה</string>
     <string name="max_song_cache_size">גודל מטמון מקסימלי של שירים</string>
     <string name="clear_song_cache">נקה את מטמון השירים</string>
-    <string name="song_cache_location_custom">תיקייה מותאמת אישית</string>
-    <string name="song_cache_location_custom_desc">תיקייה מותאמת אישית שנבחרה דרך Storage Access Framework</string>
     <string name="size_used">%1$s בשימוש</string>
     <string name="pause_listen_history">השהיית היסטוריית ההאזנה</string>
     <string name="search_history">היסטוריית חיפוש</string>

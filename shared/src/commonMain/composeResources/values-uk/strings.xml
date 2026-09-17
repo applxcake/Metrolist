@@ -145,8 +145,6 @@
     <string name="clear_image_cache">Очистити кеш зображень</string>
     <string name="max_song_cache_size">Макс. розмір кешу аудіо</string>
     <string name="clear_song_cache">Очистити кеш аудіо</string>
-    <string name="song_cache_location_custom">Власна папка</string>
-    <string name="song_cache_location_custom_desc">Власна папка, вибрана через Storage Access Framework</string>
     <string name="size_used">%1$s використано</string>
     <string name="pause_listen_history">Призупинити історію прослуховування</string>
     <string name="search_history">Історія пошуку</string>

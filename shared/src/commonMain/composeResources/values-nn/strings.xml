@@ -133,8 +133,6 @@
     <string name="clear_image_cache">Tak bort biletesnarlager</string>
     <string name="max_song_cache_size">Øvre songsnarlagerstorleik</string>
     <string name="clear_song_cache">Tak bort songsnarlager</string>
-    <string name="song_cache_location_custom">Tilpassa mappe</string>
-    <string name="song_cache_location_custom_desc">Tilpassa mappe vald via Storage Access Framework</string>
     <string name="size_used">%1$s nøytt</string>
     <string name="pause_listen_history">Pausa lydesoga</string>
     <string name="search_history">Søkjesoge</string>

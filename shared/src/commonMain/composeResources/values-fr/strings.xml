@@ -193,7 +193,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Résolution à utiliser par défaut pour les clips vidéos</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Intelligent</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatique (recommandé)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Qualité vidéo</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Changer la résolution de la vidéo en cours de lecture</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">En cours de lecture</string>
@@ -243,7 +243,7 @@
     <string name="settings_clear_search_history_confirm_message">Toutes les recherches enregistrées seront supprimées. Cette action est irréversible.</string>
     <string name="settings_show_secret">Afficher le jeton</string>
     <string name="settings_hide_secret">Masquer le jeton</string>
-    <string name="block_screenshots">Bloquer les captures d\\\u0027écran</string>
+    <string name="block_screenshots">Bloquer les captures d\u0027écran</string>
     <string name="block_screenshots_desc">Bloque les captures et les enregistrements d\u0027écran. Le contenu de l\u0027application est également masqué dans l\u0027écran des applications récentes et sur les affichages non sécurisés.</string>
     <string name="hidden_playlists">Éléments masqués de la bibliothèque</string>
     <string name="hidden_playlists_desc">Restaure les éléments que vous avez masqués de votre bibliothèque</string>
@@ -437,4 +437,36 @@
     <string name="import_error_unsupported_playlist_entries">Cette playlist contient des fichiers locaux ou des liens directs auxquels Android ne peut pas accéder. Importez une playlist contenant des liens YouTube ou sélectionnez les fichiers locaux sur ordinateur.</string>
     <string name="import_error_local_files_require_local_playlist">Les fichiers audio locaux ne peuvent être importés que dans une playlist locale.</string>
     <string name="import_error_file_read_failed">Impossible de lire le fichier de playlist. Sélectionnez-le à nouveau et autorisez l’accès au fichier.</string>
+    <string name="appearance_enable_haptic_feedback">Retour haptique</string>
+    <string name="artwork_sources">Source des pochettes</string>
+    <string name="immersive_player">Lecteur immersif</string>
+    <string name="immersive_player_description">Masquer les barres système lorsque le lecteur est étendu</string>
+    <string name="navigation">Navigation</string>
+    <string name="song_gestures">Gestes des titres</string>
+    <string name="appearance_enable_swipe_to_change_track">Faire glisser la pochette pour changer de titre</string>
+    <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">Lire les vidéos dans le mini-lecteur</string>
+    <string name="appearance_play_videos_in_mini_player_desc" tools:ignore="MissingTranslation">Affiche les vidéos dans le mini-lecteur lorsqu\u0027il est réduit</string>
+    <string name="appearance_mini_player_swipe_sensitivity">Sensibilité du balayage</string>
+    <string name="appearance_navigation_tabs">Barre de navigation</string>
+    <string name="appearance_show_home_tab">Afficher l\u0027onglet Accueil</string>
+    <string name="lyrics_upstream_providers_desc">Activez ou désactivez des sources, puis définissez leur ordre de priorité avec les flèches. L\u0027application essaie les sources activées dans l\u0027ordre défini.</string>
+    <string name="appearance_show_uploaded_playlist">Afficher la playlist Téléversés</string>
+    <string name="appearance_show_cached_playlist">Afficher la playlist Mis en cache</string>
+    <string name="appearance_show_search_tab">Afficher l\u0027onglet Recherche</string>
+    <string name="appearance_show_library_tab">Afficher l\u0027onglet Bibliothèque</string>
+    <string name="mysterious_fourth_tab">Le mystérieux 4e onglet</string>
+    <string name="mysterious_fourth_tab_description">Tous les onglets ont disparus… Ouvrez les paramètres pour les invoquer de nouveau.</string>
+    <string name="appearance_slim_bottom_nav">Barre de navigation plus petite</string>
+    <string name="appearance_slim_bottom_nav_description">Retire les libellés de la barre de navigation</string>
+    <string name="appearance_swipe_song_gesture">Gestes de balayage</string>
+    <string name="lyrics_upstream_providers">Sources de paroles</string>
+    <string name="appearance_swipe_song_gesture_description">Balayer un titre vers la gauche pour l\u0027ajouter à la file d\u0027attente, ou vers la droite pour le lire ensuite</string>
+    <string name="appearance_swipe_song_gesture_playlists">Gestes de balayage dans les playlists</string>
+    <string name="appearance_enable_haptic_feedback_description">Émet des vibrations lors d\u0027appuis et interactions avec des éléments de l\u0027interface</string>
+    <string name="appearance_auto_playlists">Playlists automatiques</string>
+    <string name="appearance_show_liked_playlist">Afficher la playlist Favoris</string>
+    <string name="appearance_show_downloaded_playlist">Afficher la playlist Téléchargés</string>
+    <string name="appearance_show_top_playlist">Afficher la playlist Top</string>
+    <string name="lyrics_settings_title">Paroles</string>
+    <string name="sources">Sources</string>
 </resources>

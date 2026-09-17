@@ -139,8 +139,6 @@
     <string name="clear_image_cache">Obrišite keš slika</string>
     <string name="max_song_cache_size">Maksimalna veličina keša pjesama</string>
     <string name="clear_song_cache">Obriši keš pjesama</string>
-    <string name="song_cache_location_custom">Prilagođena fascikla</string>
-    <string name="song_cache_location_custom_desc">Prilagođena fascikla izabrana putem Storage Access Frameworka</string>
     <string name="size_used">%1$s korišteno</string>
     <string name="pause_listen_history">Pauziraj historiju slušanja</string>
     <string name="search_history">Historija pretrage</string>

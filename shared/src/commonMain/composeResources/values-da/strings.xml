@@ -10,11 +10,6 @@
     <string name="albums">Album</string>
     <string name="similar_artists">Lignende kunstnere</string>
     <string name="playlists">Afspilningslister</string>
-    <string name="song_cache_location_custom">Brugerdefineret mappe</string>
-    <string name="song_cache_location_custom_desc">Brugerdefineret mappe valgt via Storage Access Framework</string>
-    <string name="lyrics_timing_unsynced">Usynkroniserede sangtekster</string>
-    <string name="lyrics_timing_line_synced">Linjesynkroniserede sangtekster</string>
-    <string name="lyrics_timing_word_synced">Ordsynkroniserede sangtekster</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
     <string name="device_connect_confirm_pairing">Bekræft parring</string>

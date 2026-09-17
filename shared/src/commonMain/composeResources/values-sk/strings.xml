@@ -449,7 +449,7 @@
     <string name="done">Hotovo</string>
     <string name="duration">Dlžka</string>
     <string name="export_collection">Exportovať %1$s</string>
-    <string name="export_format_csv">CSV</string>
+    <string name="export_format_csv" translatable="false">CSV</string>
     <string name="genre">Žáner</string>
     <string name="hidden_item_type_other">Ostatné</string>
     <string name="history_also_delete_from_youtube">Vymazať aj od YouTube</string>
@@ -504,4 +504,5 @@
     <string name="import_error_unsupported_playlist_entries">Tento playlist obsahuje miestne súbory alebo priame odkazy, ku ktorým Android nemá prístup. Importujte playlist s odkazmi na YouTube alebo vyberte miestne súbory v počítači.</string>
     <string name="import_error_local_files_require_local_playlist">Miestne zvukové súbory možno importovať iba do miestneho playlistu.</string>
     <string name="import_error_file_read_failed">Súbor playlistu sa nepodarilo prečítať. Vyberte ho znova a povoľte prístup k súboru.</string>
+    <string name="lyrics_source_preference">Preferovaný zdroj textov piesní</string>
 </resources>

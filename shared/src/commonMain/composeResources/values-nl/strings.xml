@@ -185,7 +185,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Standaard resolutie gebruikt voor muziekvideo\u0027s</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Slim</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatisch (Aangeraden)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Video resolutie</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Verander de resolutie van deze muziekvideo</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Nu aan het afspelen</string>
@@ -496,7 +496,7 @@
     <string name="scrobble_connected_as">Verbonden als %1$s</string>
     <string name="scrobble_tap_to_disconnect">Tik om de verbinding te verbreken</string>
     <string name="scrobble_login_failed">Aanmelden mislukt</string>
-    <string name="playback_speed_value">%1$sx</string>
+    <string name="playback_speed_value" translatable="false">%1$sx</string>
     <string name="equalizer">Egalisator</string>
     <string name="lyrics_timing_unsynced">Niet-gesynchroniseerde songtekst</string>
     <string name="lyrics_timing_line_synced">Regelgesynchroniseerde songtekst</string>
@@ -1314,4 +1314,8 @@
     <string name="import_error_unsupported_playlist_entries">Deze afspeellijst bevat lokale bestanden of rechtstreekse links die Android niet kan openen. Importeer een afspeellijst met YouTube-links of kies de lokale bestanden op de desktop.</string>
     <string name="import_error_local_files_require_local_playlist">Lokale audiobestanden kunnen alleen in een lokale afspeellijst worden geïmporteerd.</string>
     <string name="import_error_file_read_failed">Het afspeellijstbestand kon niet worden gelezen. Kies het opnieuw en verleen toegang tot het bestand.</string>
+    <string name="lyrics_upstream_providers_desc">Zet de bron prioriteit met de knoppen. Schakel elke bron aan of uit. De app probeert de ingeschakelde bronnen in deze volgorde.</string>
+    <string name="lyrics_source_preference">Tekst bron voor keur</string>
+    <string name="romanizer_downloading">Downloaden (%1$d%2$s)…</string>
+    <string name="lyrics_offset">Songtekst Offzet</string>
 </resources>

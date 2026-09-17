@@ -133,8 +133,6 @@
     <string name="clear_image_cache">Kép gyorsítótár ürítése</string>
     <string name="max_song_cache_size">Max. dal gyorsítótár méret</string>
     <string name="clear_song_cache">Dal gyorsítótár ürítése</string>
-    <string name="song_cache_location_custom">Egyéni mappa</string>
-    <string name="song_cache_location_custom_desc">A Storage Access Frameworkön keresztül kiválasztott egyéni mappa</string>
     <string name="size_used">%1$s felhasználva</string>
     <string name="pause_listen_history">A hallgatási előzmények szüneteltetése</string>
     <string name="search_history">Keresési előzmények</string>

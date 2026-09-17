@@ -5,11 +5,6 @@
 <resources>
     <string name="home">මුල් පිටුව</string>
     <string name="songs">සිංදු</string>
-    <string name="song_cache_location_custom">අභිරුචි ෆෝල්ඩරය</string>
-    <string name="song_cache_location_custom_desc">Storage Access Framework හරහා තෝරාගත් අභිරුචි ෆෝල්ඩරය</string>
-    <string name="lyrics_timing_unsynced">සමමුහුර්ත නොකළ ගී පද</string>
-    <string name="lyrics_timing_line_synced">පේළිය අනුව සමමුහුර්ත කළ ගී පද</string>
-    <string name="lyrics_timing_word_synced">වචනය අනුව සමමුහුර්ත කළ ගී පද</string>
     <string name="bitrate_value">%1$d කිලෝබිට්/තත්පර</string>
     <string name="sample_rate_value">%1$d හර්ට්ස්</string>
     <string name="device_connect_confirm_pairing">යුගල කිරීම තහවුරු කරන්න</string>

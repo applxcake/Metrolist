@@ -193,7 +193,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolução padrão usada em videoclipes</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Inteligente</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automático (Recomendado)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolução do vídeo</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Mudar a resolução para esse videoclipe</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Reproduzindo</string>
@@ -358,9 +358,9 @@
     <string name="appearance_theme">Tema</string>
     <string name="appearance_style">Estilo</string>
     <string name="appearance_app_icon">Ícone do Aplicativo</string>
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Ícones alternativos criados por Kayé (@thy_k no Discord)</string>
-    <string name="material_you">Material You</string>
+    <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Use um esquema de cores Material you gerado automaticamente</string>
     <string name="song_artwork_colors">Cores da capa da música</string>
     <string name="song_artwork_colors_description">Substituir cores do aplicativo com as da capa da música atual quando disponível</string>
@@ -524,7 +524,7 @@
         <item quantity="many">%1$d playlists selecionadas</item>
         <item quantity="other">%1$d playlists selecionadas</item>
     </plurals>
-    <string name="spotify_preview_summary">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="one">%1$d playlist</item>
         <item quantity="many">%1$d playlists</item>
@@ -1723,4 +1723,9 @@
     <string name="import_error_unsupported_playlist_entries">Esta playlist contém arquivos locais ou links diretos que o Android não consegue acessar. Importe uma playlist com links do YouTube ou escolha os arquivos locais no computador.</string>
     <string name="import_error_local_files_require_local_playlist">Arquivos de áudio locais só podem ser importados para uma playlist local.</string>
     <string name="import_error_file_read_failed">Não foi possível ler o arquivo da playlist. Escolha-o novamente e conceda acesso ao arquivo.</string>
+    <string name="updates_download_progress">Baixando a atualização: %1$d%2$s</string>
+    <string name="device_connect_summary">Conectar dispositivos na sua rede que estejam conectados na mesma conta. Criptografado (ECDH + AES-GCM).</string>
+    <string name="device_connect_permission_needed">A permissão de dispositivos próximos é necessária para descoberta em LAN.</string>
+    <string name="romanizer_downloading">Baixando (%1$d%2$s)…</string>
+    <string name="lyrics_offset">Deslocamento das letras</string>
 </resources>

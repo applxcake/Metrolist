@@ -191,7 +191,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolució per defecte utilitzada per als vídeos musicals</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Intel·ligent</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automàtic (Recomanat)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolució de vídeo</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Canvia la resolució d\u0027aquest vídeo musical</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">En reproducció</string>
@@ -355,9 +355,9 @@
     <string name="appearance_theme">Tema</string>
     <string name="appearance_style">Estil</string>
     <string name="appearance_app_icon">Icona de l\u0027aplicació</string>
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Icones alternatives de Kayé (@thy_k a Discord)</string>
-    <string name="material_you">Material You</string>
+    <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Fes servir un esquema de color de material generat</string>
     <string name="song_artwork_colors">Colors de la portada de la cançó</string>
     <string name="song_artwork_colors_description">Reemplaça els colors de l\u0027aplicació amb la portada de la cançó actual quan estigui disponible</string>
@@ -2359,4 +2359,13 @@
     <string name="import_error_unsupported_playlist_entries">Aquesta llista de reproducció conté fitxers locals o enllaços directes als quals Android no pot accedir. Importeu una llista amb enllaços de YouTube o trieu els fitxers locals a l’ordinador.</string>
     <string name="import_error_local_files_require_local_playlist">Els fitxers d’àudio locals només es poden importar a una llista de reproducció local.</string>
     <string name="import_error_file_read_failed">No s’ha pogut llegir el fitxer de la llista de reproducció. Torneu-lo a triar i concediu accés al fitxer.</string>
+    <string name="device_connect_permission_needed">És necessari el permís per a dispositius propers per a la descoberta de LAN.</string>
+    <string name="lyrics_offset">Desplaçament de lletres</string>
+    <string name="romanizer_downloading">Baixant (%1$d%2$s)…</string>
+    <string name="lyrics_upstream_providers_desc">Estableix la prioritat de les fonts amb els botons de fletxa. Activa o desactiva cada font. L\u0027aplicació prova les fonts activades en aquest ordre.</string>
+    <string name="downloading_percent">Descarregant… %1$d%2$s</string>
+    <string name="device_connect_summary">Connecta dispositius de la teva xarxa que tinguin sessió iniciada al mateix compte. Xifrat (ECDH + AES-GCM).</string>
+    <string name="lyrics_source_preference">Preferència de font de lletra</string>
+    <string name="lastfm_scrobble_percentage">Percentatge: %1$d%2$s</string>
+    <string name="updates_download_progress">Baixant l\u0027actualització: %1$d%2$s</string>
 </resources>

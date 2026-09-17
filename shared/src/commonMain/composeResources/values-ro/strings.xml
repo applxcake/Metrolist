@@ -193,7 +193,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Rezoluția implicită utilizată pentru videoclipurile muzicale</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Inteligentă</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automat (Recomandat)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Rezoluție video</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Schimbă rezoluția acestui videoclip muzical</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Acum se redă</string>
@@ -353,9 +353,9 @@
     <string name="appearance_theme">Temă</string>
     <string name="appearance_style">Stil</string>
     <string name="appearance_app_icon">Pictograma aplicației</string>
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Pictograme alternative de Kayé (@thy_k pe Discord)</string>
-    <string name="material_you">Material You</string>
+    <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Folosește o schemă de culori generată Material</string>
     <string name="song_artwork_colors">Culori din coperta de album a melodiei</string>
     <string name="song_artwork_colors_description">Înlocuiește culorile aplicației cu cele din coperta de album atunci când sunt disponibile</string>
@@ -519,7 +519,7 @@
         <item quantity="few">%1$d playlisturi selectate</item>
         <item quantity="other">%1$d de playlisturi selectate</item>
     </plurals>
-    <string name="spotify_preview_summary">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="one">Un playlist</item>
         <item quantity="few">%1$d playlisturi</item>
@@ -671,7 +671,7 @@
     <string name="playback_speed">Viteza de redare</string>
     <string name="playback_speed_action">Ritm și tonalitate</string>
     <string name="playback_speed_description">Schimbă ritmul și tonalitatea melodiei</string>
-    <string name="playback_speed_value">%1$s×</string>
+    <string name="playback_speed_value" translatable="false">%1$s×</string>
     <string name="share_lyrics">Partajează versurile</string>
     <string name="equalizer">Egalizator</string>
     <string name="adjust_audio_equalizer">Ajustează egalizatorul audio</string>
@@ -847,7 +847,7 @@
     <string name="device_connect_discovered">Descoperite</string>
     <string name="device_connect_handshaking">Se negociază…</string>
     <string name="device_connect_logs_clip_label">Jurnale de conectare a dispozitivelor</string>
-    <string name="device_connect_peer_status">%1$s:%2$d · %3$s</string>
+    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d · %3$s</string>
     <string name="device_has_no_microphone">Acest dispozitiv nu are un microfon.</string>
     <string name="discord_unknown_album">Album necunoscut</string>
     <string name="disliked_song">Melodie neapreciată</string>
@@ -870,16 +870,16 @@
     <string name="explicit">Explicit</string>
     <string name="export_album">Exportă album</string>
     <string name="export_collection">Exportă %1$s</string>
-    <string name="export_format_csv">CSV</string>
+    <string name="export_format_csv" translatable="false">CSV</string>
     <string name="export_format_csv_description">Listă de melodii pentru foi de calcul</string>
-    <string name="export_format_m3u">M3U</string>
+    <string name="export_format_m3u" translatable="false">M3U</string>
     <string name="export_format_m3u_description">Fișier playlist cu link-uri YouTube Music</string>
     <string name="export_saved">Export salvat</string>
     <string name="full_screen">Ecran complet</string>
     <string name="enter_pip" tools:ignore="MissingTranslation">Intră în Picture-in-Picture</string>
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Intră în ecran complet</string>
     <string name="genre">Gen</string>
-    <string name="hidden_item_fallback">%1$s - %2$s</string>
+    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
     <string name="hidden_item_type_auto">Playlist automat</string>
     <string name="hidden_item_type_other">Altele</string>
     <string name="history_also_delete_from_youtube">Șterge și de pe YouTube</string>
@@ -900,7 +900,7 @@
     <string name="home_load_item_failed">Nu s-a putut încărca %1$s</string>
     <string name="home_similar_to_artist">Similar cu %1$s</string>
     <string name="home_trending_title">Acum în trending</string>
-    <string name="hours_and_minutes">%1$s %2$s</string>
+    <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="increase">Crește</string>
     <string name="itag">Itag</string>
     <string name="keep_microphone_close">Țineți microfonul aproape de muzică.</string>
@@ -975,9 +975,9 @@
     <string name="lock_queue">Blochează coada</string>
     <string name="login_failed_with_error">Conectare eșuată: %1$s</string>
     <string name="lyrics_offset_short">Decalaj</string>
-    <string name="lyrics_preview_line_one">Never gonna give you up</string>
-    <string name="lyrics_preview_line_two">Never gonna let you down</string>
-    <string name="lyrics_preview_line_three">Never gonna run around and desert you</string>
+    <string name="lyrics_preview_line_one" translatable="false">Never gonna give you up</string>
+    <string name="lyrics_preview_line_two" translatable="false">Never gonna let you down</string>
+    <string name="lyrics_preview_line_three" translatable="false">Never gonna run around and desert you</string>
     <string name="lyrics_romanization_as_main_description">Afișează rândul original dedesubt. Evidențierea pe cuvinte rămâne doar pe textul original.</string>
     <string name="lyrics_romanization_as_main_short_description">Afișează rândul original dedesubt.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Detectează chirilica pentru fiecare vers</string>
@@ -1228,14 +1228,14 @@
         <item quantity="other">De %1$s de ori</item>
     </plurals>
     <plurals name="listen_together_add_tracks_to_queue">
-        <item quantity="one">Adaugă %1$d melodie în coada camerei sau înlocuiește coada curentă.</item>
-        <item quantity="few">Adaugă %1$d melodii în coada camerei sau înlocuiește coada curentă.</item>
-        <item quantity="other">Adaugă %1$d de melodii în coada camerei sau înlocuiește coada curentă.</item>
+        <item quantity="one">Adaugă o piesă în coada camerei sau înlocuiește coada curentă.</item>
+        <item quantity="few">Adaugă %1$d piese în coada camerei sau înlocuiește coada curentă.</item>
+        <item quantity="other">Adaugă %1$d de piese în coada camerei sau înlocuiește coada curentă.</item>
     </plurals>
     <plurals name="listen_together_suggest_tracks_to_host">
-        <item quantity="one">Sugerează %1$d melodie gazdei. Doar gazda poate înlocui coada camerei.</item>
-        <item quantity="few">Sugerează %1$d melodii gazdei. Doar gazda poate înlocui coada camerei.</item>
-        <item quantity="other">Sugerează %1$d de melodii gazdei. Doar gazda poate înlocui coada camerei.</item>
+        <item quantity="one">Sugerează o piesă gazdei. Doar gazda poate înlocui coada camerei.</item>
+        <item quantity="few">Sugerează %1$d piese gazdei. Doar gazda poate înlocui coada camerei.</item>
+        <item quantity="other">Sugerează %1$d de piese gazdei. Doar gazda poate înlocui coada camerei.</item>
     </plurals>
     <plurals name="minutes">
         <item quantity="one">Un minut</item>
@@ -1253,7 +1253,7 @@
         <item quantity="other">%1$d de piese</item>
     </plurals>
     <plurals name="queued_downloads">
-        <item quantity="one">%1$d descărcare în așteptare</item>
+        <item quantity="one">O descărcare în așteptare</item>
         <item quantity="few">%1$d descărcări în așteptare</item>
         <item quantity="other">%1$d de descărcări în așteptare</item>
     </plurals>
@@ -2051,7 +2051,7 @@
     <string name="restore_replaces_data">Aceasta va înlocui setările, datele de autentificare, conturile și datele din bibliotecă actuale. Metrolist va reporni automat.</string>
     <string name="sign_in_before_spotify_import">Autentifică-te în YouTube Music înainte de a importa playlisturile Spotify.</string>
     <string name="unknown_error">Necunoscută</string>
-    <string name="backup_filename">backup-metrolist</string>
+    <string name="backup_filename" translatable="false">backup-metrolist</string>
     <string name="create_backup_countdown">Creează backup (%1$d)</string>
     <string name="paired_devices">Dispozitive asociate</string>
     <string name="listen_together_title">Ascultă împreună</string>
@@ -2076,7 +2076,7 @@
     <string name="discord_logged_in">Autentificat</string>
     <string name="discord_app_id_help">Stabilește numele activității afișat în Discord. Creează-ți propria aplicație la discord.com/developers/applications.</string>
     <string name="discord_available_variables">Variable disponibile:</string>
-    <string name="discord_available_variables_body">{song_name} • {artist_name} • {album_name} • {video_id}</string>
+    <string name="discord_available_variables_body" translatable="false">{song_name} • {artist_name} • {album_name} • {video_id}</string>
     <string name="discord_account_section">Cont</string>
     <string name="basic_settings">Setări de bază</string>
     <string name="lastfm_description">Conectează Last.fm și ajustează comportamentul scrobbling-ului.</string>
@@ -2130,7 +2130,7 @@
     <string name="artist_actions">Acțiuni artist</string>
     <string name="subscribed_with_count">Abonat%1$s</string>
     <string name="subscribe_with_count">Abonat%1$s</string>
-    <string name="lastfm_photo_source">Last.fm</string>
+    <string name="lastfm_photo_source" translatable="false">Last.fm</string>
     <string name="library_filter_playlists">Playlisturi</string>
     <string name="library_filter_albums">Albume</string>
     <string name="library_filter_podcasts">Podcasturi</string>
@@ -2275,36 +2275,36 @@
     <string name="song_type">Melodie</string>
     <string name="playlist_imports_title">Importuri de playlisturi</string>
     <string name="playlist_imports_description">Importă playlisturi din Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube și fișiere</string>
-    <string name="import_provider_spotify">Spotify</string>
+    <string name="import_provider_spotify" translatable="false">Spotify</string>
     <string name="import_provider_spotify_desc">Conectează-ți contul sau lipește un link Spotify</string>
-    <string name="import_provider_apple_music">Apple Music</string>
+    <string name="import_provider_apple_music" translatable="false">Apple Music</string>
     <string name="import_provider_apple_music_desc">Conectează-ți contul sau lipește un link Apple Music</string>
-    <string name="import_provider_youtube">YouTube Music</string>
+    <string name="import_provider_youtube" translatable="false">YouTube Music</string>
     <string name="import_provider_youtube_desc">Importă playlisturi publice din linkuri YouTube sau YouTube Music</string>
-    <string name="import_provider_deezer">Deezer</string>
+    <string name="import_provider_deezer" translatable="false">Deezer</string>
     <string name="import_provider_deezer_desc">Conectează-ți contul sau lipește un link Deezer</string>
-    <string name="import_provider_tidal">Tidal</string>
+    <string name="import_provider_tidal" translatable="false">Tidal</string>
     <string name="import_provider_tidal_desc">Conectează-ți contul sau lipește un link Tidal</string>
-    <string name="import_provider_amazon">Amazon Music</string>
+    <string name="import_provider_amazon" translatable="false">Amazon Music</string>
     <string name="import_provider_amazon_desc">Conectează-ți contul sau lipește un link Amazon Music</string>
     <string name="import_provider_file">Fișier sau Text</string>
     <string name="import_provider_file_desc">Importă fișiere de playlist (CSV, TSV, M3U, M3U8, JSON)</string>
     <string name="import_connect_spotify_account">Autentifică-te folosind contul Spotify</string>
     <string name="import_spotify_account_playlists">Alege din biblioteca Spotify</string>
     <string name="import_paste_spotify_link">Lipește linkul playlistului Spotify</string>
-    <string name="import_paste_spotify_hint">https://open.spotify.com/playlist/...</string>
+    <string name="import_paste_spotify_hint" translatable="false">https://open.spotify.com/playlist/...</string>
     <string name="import_connect_apple_music_account">Autentifica-te folosind contul Apple Music</string>
     <string name="import_apple_music_account_playlists">Alege din biblioteca Apple Music</string>
     <string name="import_paste_apple_music_link">Lipește linkul Apple Music</string>
-    <string name="import_paste_apple_music_hint">https://music.apple.com/.../playlist/...</string>
+    <string name="import_paste_apple_music_hint" translatable="false">https://music.apple.com/.../playlist/...</string>
     <string name="import_paste_youtube_link">Lipește linkul YouTube Music</string>
-    <string name="import_paste_youtube_hint">https://music.youtube.com/playlist?list=...</string>
+    <string name="import_paste_youtube_hint" translatable="false">https://music.youtube.com/playlist?list=...</string>
     <string name="import_paste_deezer_link">Lipește linkul Deezer</string>
-    <string name="import_paste_deezer_hint">https://www.deezer.com/playlist/...</string>
+    <string name="import_paste_deezer_hint" translatable="false">https://www.deezer.com/playlist/...</string>
     <string name="import_paste_tidal_prompt">Lipește linkul Tidal</string>
-    <string name="import_paste_tidal_hint">https://tidal.com/playlist/...</string>
+    <string name="import_paste_tidal_hint" translatable="false">https://tidal.com/playlist/...</string>
     <string name="import_paste_amazon_prompt">Lipește linkul Amazon Music</string>
-    <string name="import_paste_amazon_hint">https://music.amazon.com/playlists/...</string>
+    <string name="import_paste_amazon_hint" translatable="false">https://music.amazon.com/playlists/...</string>
     <string name="apple_music_sign_in">Autentificare Apple Music</string>
     <string name="apple_music_login_failed">Autentificarea la Apple Music a eșuat.</string>
     <string name="apple_music_login_ready">Gata pentru deschiderea autentificării Apple Music.</string>
@@ -2414,4 +2414,14 @@
     <string name="import_error_unsupported_playlist_entries">Această listă de redare conține fișiere locale sau linkuri directe pe care Android nu le poate accesa. Importă o listă cu linkuri YouTube sau alege fișierele locale pe computer.</string>
     <string name="import_error_local_files_require_local_playlist">Fișierele audio locale pot fi importate doar într-o listă de redare locală.</string>
     <string name="import_error_file_read_failed">Fișierul listei de redare nu a putut fi citit. Alege-l din nou și acordă acces la fișier.</string>
+    <plurals name="authors_contributions">
+        <item quantity="one">O contribuție</item>
+        <item quantity="few">%1$d contribuții</item>
+        <item quantity="other">%1$d de contribuții</item>
+    </plurals>
+    <plurals name="spotify_import_skipped_playlists">
+        <item quantity="one">S-a omis un playlist Spotify care nu a avut melodii importabile.</item>
+        <item quantity="few">S-au omis %1$d playlisturi Spotify care nu au avut melodii importabile.</item>
+        <item quantity="other">S-au omis %1$d de playlisturi Spotify care nu au avut melodii importabile.</item>
+    </plurals>
 </resources>

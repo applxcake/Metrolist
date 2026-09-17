@@ -113,8 +113,6 @@
     <string name="clear_image_cache">ইমেজ ক্যাশে সাফ করুন</string>
     <string name="max_song_cache_size">অডিও ক্যাশে সর্বোচ্চ আকার</string>
     <string name="clear_song_cache">অডিও ক্যাশে সাফ করুন</string>
-    <string name="song_cache_location_custom">কাস্টম ফোল্ডার</string>
-    <string name="song_cache_location_custom_desc">Storage Access Framework-এর মাধ্যমে নির্বাচিত কাস্টম ফোল্ডার</string>
     <string name="size_used">%1$s ব্যবহৃত</string>
     <string name="pause_listen_history">আপনার শোনার ইতিহাস থামান</string>
     <string name="pause_search_history">আপনার অনুসন্ধান ইতিহাস স্থগিত</string>

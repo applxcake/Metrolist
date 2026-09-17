@@ -716,10 +716,10 @@
     <string name="updates_installer_failed">L\u0027installer di Android non è disponibile o l\u0027installazione delle app non è consentito.</string>
     <string name="updates_release_unavailable">Questo rilascio non include un APK compatibile.</string>
     <string name="updates_release_notes_title">Cosa c\u0027è di nuovo in Metrolist %1$s</string>
-    <string name="device_connect_title">Connessione dispositivi</string>
+    <string name="device_connect_title">Device Connect</string>
     <string name="device_connect_beta">Beta</string>
     <string name="device_connect_enable">Attiva</string>
-    <string name="device_connect_open_mode">Modalità aperta: non hai fatto l\u0027accesso, e qualsiasi dispositivo nelle vicinanze può collegarsi.</string>
+    <string name="device_connect_open_mode">Modalità aperta: non hai fatto l\u0027accesso, perciò qualsiasi dispositivo nelle vicinanze può collegarsi.</string>
     <string name="copy_logs">Copia log</string>
     <string name="device_connect_logs_copied">Log copiato negli appunti</string>
     <string name="device_connect_running">In esecuzione · porta %1$d · %2$s</string>
@@ -871,4 +871,39 @@
     <string name="import_error_unsupported_playlist_entries">Questa playlist contiene file locali o collegamenti diretti a cui Android non può accedere. Importa una playlist con collegamenti YouTube oppure scegli i file locali sul computer.</string>
     <string name="import_error_local_files_require_local_playlist">I file audio locali possono essere importati solo in una playlist locale.</string>
     <string name="import_error_file_read_failed">Impossibile leggere il file della playlist. Selezionalo di nuovo e concedi l’accesso al file.</string>
+    <string name="history_deleting_title">Eliminando l\u0027elemento della cronologia</string>
+    <string name="enter_fullscreen" tools:ignore="MissingTranslation">Modalità schermo intero</string>
+    <string name="export_format_csv_description">Elenco brani per i fogli di calcolo</string>
+    <string name="export_saved">Esportazione salvata</string>
+    <string name="genre">Genere</string>
+    <string name="history_delete_locally">Elimina localmente</string>
+    <string name="ai_translation_trigger_manual_description">Usa l\u0027opzione dal menù dei testi per ciascuna traccia</string>
+    <string name="duplicate_song">Brano duplicato</string>
+    <string name="expand">Espandi</string>
+    <string name="collapse">Riduci</string>
+    <string name="collapsed">Ridotto</string>
+    <string name="explicit">Esplicito</string>
+    <string name="export_album">Esporta album</string>
+    <string name="export_collection">Esporta %1$s</string>
+    <string name="export_format_m3u_description">File della playlist con i link di YouTube Music</string>
+    <string name="full_screen">Schermo intero</string>
+    <string name="enter_pip" tools:ignore="MissingTranslation">Modalità Picture-in-Picture</string>
+    <string name="history_also_delete_from_youtube">Lo elimina anche da YouTube</string>
+    <string name="history_delete_from_youtube">Elimina anche da YouTube</string>
+    <string name="history_delete_item_title">Eliminarlo dalla cronologia?</string>
+    <string name="history_deleting_message">Attendere mentre l\u0027elemento viene eliminato.</string>
+    <string name="paired_room_save_hint">Salva questa stanza se vuoi riconnettere i dispositivi alla stessa sessione condivisa.</string>
+    <string name="lyrics_source_preference">Sorgente testi preferita</string>
+    <string name="updates_download_progress">Sto scaricando l\u0027aggiornamento: %1$d%2$s</string>
+    <string name="expanded">Espanso</string>
+    <string name="authentication_data_extraction_failed">Errore nell\u0027estrazione dei dati di autenticazione. Riprova di nuovo.</string>
+    <string name="device_connect_handshaking">Connessione…</string>
+    <string name="device_connect_logs_clip_label">log di Device Connect</string>
+    <string name="hidden_item_type_auto">Playlist automatica</string>
+    <string name="hidden_item_type_other">Altro</string>
+    <string name="connected_to_cast_device">Connesso a %1$s</string>
+    <string name="cast_connection_failed">Impossibile connettersi al dispositivo di trasmissione.</string>
+    <string name="device_connect_summary">Connettiti ai dispositivi nella rete con accesso allo stesso account (Crittografia ECDH + AES-GCM).</string>
+    <string name="device_connect_permission_needed">È richiesto il permesso di ricerca dei dispositivi nella vicinanze.</string>
+    <string name="lyrics_upstream_providers_desc">Imposta la priorità delle fonti con i pulsanti-freccia. Abilita o disabilita le fonti individualmente. L\u0027app proverà ad utilizzare le fonti abilitate in quest\u0027ordine.</string>
 </resources>

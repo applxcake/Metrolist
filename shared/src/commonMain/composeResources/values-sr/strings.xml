@@ -1061,4 +1061,7 @@
     <string name="import_error_unsupported_playlist_entries">Ова плејлиста садржи локалне датотеке или директне везе којима Android не може да приступи. Увезите плејлисту са YouTube везама или изаберите локалне датотеке на рачунару.</string>
     <string name="import_error_local_files_require_local_playlist">Локалне аудио-датотеке могу да се увезу само у локалну плејлисту.</string>
     <string name="import_error_file_read_failed">Датотека плејлисте није могла да се прочита. Изаберите је поново и одобрите приступ датотеци.</string>
+    <string name="romanizer_downloading">Preuzima se (%1$d%2$s)…</string>
+    <string name="lyrics_offset">Ofset teksta</string>
+    <string name="lastfm_scrobble_percentage">Procenat: %1$d%2$s</string>
 </resources>

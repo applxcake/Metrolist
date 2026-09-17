@@ -126,8 +126,6 @@
     <string name="clear_image_cache">Ачысціць кэш выяў</string>
     <string name="max_song_cache_size">Максімальны памер кэшу песен</string>
     <string name="clear_song_cache">Ачысціць кэш песен</string>
-    <string name="song_cache_location_custom">Уласная папка</string>
-    <string name="song_cache_location_custom_desc">Уласная папка, выбраная праз Storage Access Framework</string>
     <string name="size_used">%1$s выкарыстоўваецца</string>
     <string name="pause_listen_history">Прыпыніць гісторыю праслухоўвання</string>
     <string name="pause_search_history">Прыпыніць гісторыю пошуку</string>

@@ -182,8 +182,6 @@
     <string name="clear_image_cache">پاک‌کردن حافظه‌‌ی‌پنهان تصویر</string>
     <string name="max_song_cache_size">بیشترین اندازه‌ی حافظه‌ی‌پنهان ترانه</string>
     <string name="clear_song_cache">پاک‌کردن حافظه‌‌ی‌پنهان ترانه</string>
-    <string name="song_cache_location_custom">پوشه سفارشی</string>
-    <string name="song_cache_location_custom_desc">پوشه سفارشی انتخاب‌شده از طریق Storage Access Framework</string>
     <string name="size_used">%1$s استفاده‌شده‌است</string>
     <string name="pause_listen_history">متوقف‌کردن تاریخچه‌ی گوش‌دادن</string>
     <string name="pause_search_history">متوقف‌کردن تاریخچه جستجو</string>

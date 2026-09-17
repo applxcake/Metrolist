@@ -185,7 +185,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Standardauflösung für Musikvideos</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Smart</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatisch (Empfohlen)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Videoauflösung</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Ändere die Auflösung für dieses Musikvideo</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Gerade abgespielt</string>
@@ -349,9 +349,9 @@
     <string name="appearance_theme">Design</string>
     <string name="appearance_style">Style</string>
     <string name="appearance_app_icon">App-Icon</string>
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Alternative Icons von Kayé (@thy_k auf Discord)</string>
-    <string name="material_you">Material You</string>
+    <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Nutze ein generiertes Material You Farbschema</string>
     <string name="song_artwork_colors">Farben vom Song Cover</string>
     <string name="song_artwork_colors_description">Überschreibe die App-Farben mit den Farben des derzeitigen Song-Covers, wenn verfügbar</string>
@@ -512,7 +512,7 @@
         <item quantity="one">%1$d Playlist ausgewählt</item>
         <item quantity="other">%1$d Playlists ausgewählt</item>
     </plurals>
-    <string name="spotify_preview_summary">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="one">%1$d Playlist</item>
         <item quantity="other">%1$d Playlists</item>
@@ -660,7 +660,7 @@
     <string name="playback_speed">Wiedergabegeschwindigkeit</string>
     <string name="playback_speed_action">Tempo &amp; Tonhöhe</string>
     <string name="playback_speed_description">Tempo und Tonhöhe des Songs anpassen</string>
-    <string name="playback_speed_value">%1$s×</string>
+    <string name="playback_speed_value" translatable="false">%1$s×</string>
     <string name="share_lyrics">Lyrics teilen</string>
     <string name="equalizer">Equalizer</string>
     <string name="adjust_audio_equalizer">Audio-Equalizer anpassen</string>
@@ -744,7 +744,7 @@
     <string name="lastfm_friends_loading">Lade Freundesaktivität…</string>
     <string name="lastfm_friends_empty">Derzeit keine Aktivität von Freunden. Folgt euch gegenseitig auf Last.fm, um Freunde zu werden.</string>
     <string name="lastfm_friends_error">Konnte Freundesaktivität nicht laden</string>
-    <string name="side_menu_pin_to_app_bar">\u0022An  App-Leiste anheften\u0022</string>
+    <string name="side_menu_pin_to_app_bar">\u0022An App-Leiste anheften\u0022</string>
     <string name="side_menu_unpin_from_app_bar">Von App-Leiste lösen</string>
     <string name="action_cannot_be_undone">Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="add">Hinzufügen</string>
@@ -836,7 +836,7 @@
     <string name="device_connect_discovered">Entdeckt</string>
     <string name="device_connect_handshaking">Handshake wird durchgeführt…</string>
     <string name="device_connect_logs_clip_label">Geräteverbindung-Logs</string>
-    <string name="device_connect_peer_status">%1$s:%2$d · %3$s</string>
+    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d · %3$s</string>
     <string name="device_has_no_microphone">Dieses Gerät stellt kein Mikrofon bereit.</string>
     <string name="discord_unknown_album">Unbekanntes Album</string>
     <string name="disliked_song">Gedislikter Song</string>
@@ -859,16 +859,16 @@
     <string name="explicit">Explizit</string>
     <string name="export_album">Album exportieren</string>
     <string name="export_collection">%1$s exportieren</string>
-    <string name="export_format_csv">CSV</string>
+    <string name="export_format_csv" translatable="false">CSV</string>
     <string name="export_format_csv_description">Songliste für Tabellenprogramme</string>
-    <string name="export_format_m3u">M3U</string>
+    <string name="export_format_m3u" translatable="false">M3U</string>
     <string name="export_format_m3u_description">Playlist-Datei mit YouTube Music-Links</string>
     <string name="export_saved">Export gespeichert</string>
     <string name="full_screen">Vollbild</string>
     <string name="enter_pip" tools:ignore="MissingTranslation">PiP-Modus starten</string>
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Vollbild starten</string>
     <string name="genre">Genre</string>
-    <string name="hidden_item_fallback">%1$s - %2$s</string>
+    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
     <string name="hidden_item_type_auto">Automatische Playlist</string>
     <string name="hidden_item_type_other">Andere</string>
     <string name="history_also_delete_from_youtube">Auch von YouTube löschen</string>
@@ -889,7 +889,7 @@
     <string name="home_load_item_failed">Konnte %1$s nicht laden</string>
     <string name="home_similar_to_artist">Ähnlich zu %1$s</string>
     <string name="home_trending_title">Aktuell im Trend</string>
-    <string name="hours_and_minutes">%1$s %2$s</string>
+    <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="increase">Erhöhen</string>
     <string name="itag">Itag</string>
     <string name="keep_microphone_close">Halte das Mikrofon nah an die Musik.</string>
@@ -964,9 +964,9 @@
     <string name="lock_queue">Warteschlange sperren</string>
     <string name="login_failed_with_error">Login fehlgeschlagen: %1$s</string>
     <string name="lyrics_offset_short">Offset</string>
-    <string name="lyrics_preview_line_one">Never gonna give you up</string>
-    <string name="lyrics_preview_line_two">Never gonna let you down</string>
-    <string name="lyrics_preview_line_three">Never gonna run around and desert you</string>
+    <string name="lyrics_preview_line_one" translatable="false">Never gonna give you up</string>
+    <string name="lyrics_preview_line_two" translatable="false">Never gonna let you down</string>
+    <string name="lyrics_preview_line_three" translatable="false">Never gonna run around and desert you</string>
     <string name="lyrics_romanization_as_main_description">Zeigt die Originalzeile darunter. Wort-für-Wort-Hervorhebung bleibt weiterhin nur auf dem Originaltext.</string>
     <string name="lyrics_romanization_as_main_short_description">Zeigt die Originalzeile darunter.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Erkenne Kyrillisch pro Zeile</string>
@@ -2363,4 +2363,6 @@
     <string name="import_error_unsupported_playlist_entries">Diese Playlist enthält lokale Dateien oder direkte Links, auf die Android nicht zugreifen kann. Importiere eine Playlist mit YouTube-Links oder wähle die lokalen Dateien auf dem Desktop aus.</string>
     <string name="import_error_local_files_require_local_playlist">Lokale Audiodateien können nur in eine lokale Playlist importiert werden.</string>
     <string name="import_error_file_read_failed">Die Playlist-Datei konnte nicht gelesen werden. Wähle sie erneut aus und erlaube den Dateizugriff.</string>
+    <string name="downloading_percent">Herunterladen… %1$d%2$s</string>
+    <string name="lastfm_scrobble_percentage">Prozent: %1$d%2$s</string>
 </resources>

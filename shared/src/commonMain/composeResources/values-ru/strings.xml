@@ -201,7 +201,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Качество, используемое для клипов по умолчанию</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Умное</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Авто (Рекомендуется)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Качество видео</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Измените качество для этого клипа</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Сейчас играет</string>
@@ -367,9 +367,9 @@
     <string name="appearance_theme">Тема</string>
     <string name="appearance_style">Стиль</string>
     <string name="appearance_app_icon">Иконка приложения</string>
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Alternate иконки от Kayé (@thy_k в Discord)</string>
-    <string name="material_you">Material You</string>
+    <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Использовать сгенерированную цветовую схему Material</string>
     <string name="song_artwork_colors">Цвета из обложки песни</string>
     <string name="song_artwork_colors_description">Переопределить цвета приложения цветами обложки текущей песни, если доступно</string>
@@ -449,7 +449,7 @@
     <string name="lyrics_settings_title">Текст песни</string>
     <string name="lyrics_upstream_providers">Источники текста песни</string>
     <string name="sources">Источники</string>
-    <string name="lyrics_upstream_providers_desc">Поставьте приоритет источника при помощи стрелок. Включайте или выключайте каждый источник. Приложение использует включенные источники в подобном порядке.</string>
+    <string name="lyrics_upstream_providers_desc">Установите приоритет источника при помощи стрелок. Включайте или выключайте каждый источник. Приложение пытается использовать включенные источники в этом порядке.</string>
     <string name="lyrics_provider_better_lyrics_description">TTML с синхронизацией по словам, ролями певцов, фоновым вокалом и транслитерацией при наличии.</string>
     <string name="lyrics_provider_unison_description">Краудсорсинговое сопоставление источников по ID YouTube или метаданным, позволяющее получить синхронизированные по словам, по строкам или обычные тексты песни.</string>
     <string name="lyrics_provider_lrclib_description">База данных сообщества с синхронизированными по строкам или обычными текстами песен.</string>
@@ -465,7 +465,7 @@
     <string name="lyrics_respect_agent_positioning_desc">Выравнивать текст песни в соответствии с ролью агента (например, бэк-вокалы).</string>
     <string name="lyrics_alignment">Выравнивание текста песен</string>
     <string name="lyrics_behavior">Поведение текста песен</string>
-    <string name="lyrics_source_preference">Преференс источника текста</string>
+    <string name="lyrics_source_preference">Предпочтение источника текста</string>
     <string name="lyrics_hide_status_bar_fullscreen">Скрыть управление медиа в полноэкранном режиме</string>
     <string name="lyrics_hide_status_bar_fullscreen_desc">Скрыть контроль медиа, когда активен режим полноэкранного просмотра текста.</string>
     <string name="lyrics_change_on_tap">Менять текст при нажатии</string>
@@ -536,7 +536,7 @@
         <item quantity="many">%1$d плейлистов выбрано</item>
         <item quantity="other">%1$d плейлистов выбрано</item>
     </plurals>
-    <string name="spotify_preview_summary">%1$s из %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s из %2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="one">%1$d плейлист</item>
         <item quantity="few">%1$d плейлиста</item>
@@ -692,7 +692,7 @@
     <string name="playback_speed">Скорость воспроизведения</string>
     <string name="playback_speed_action">Темп и высота тона</string>
     <string name="playback_speed_description">Измените темп и тон песни</string>
-    <string name="playback_speed_value">%1$s×</string>
+    <string name="playback_speed_value" translatable="false">%1$s×</string>
     <string name="share_lyrics">Поделиться текстом песни</string>
     <string name="equalizer">Эквалайзер</string>
     <string name="adjust_audio_equalizer">Настроить аудио эквалайзер</string>
@@ -718,7 +718,7 @@
     <string name="updates_changelogs">Список изменений</string>
     <string name="updates_last_check">Последняя успешная проверка на наличие обновлений</string>
     <string name="updates_pending_title">Ожидающее обновление</string>
-    <string name="updates_download_progress">Скачиваем обновление: %1$d%2$s</string>
+    <string name="updates_download_progress">Скачивание обновления: %1$d%2$s</string>
     <string name="updates_version">Версия Metrolist</string>
     <string name="updates_size">Размер обновления</string>
     <string name="updates_date">Дата</string>
@@ -741,7 +741,7 @@
     <string name="updates_release_unavailable">В этом релизе нет совместимого APK.</string>
     <string name="updates_release_notes_title">Что нового в Metrolist %1$s</string>
     <string name="device_connect_title">Подключение Устройств</string>
-    <string name="device_connect_summary">Подключите устройства по вашей сети войдя в один и тот же аккаунт. Зашифровано (ECDH + AES-GCM).</string>
+    <string name="device_connect_summary">Подключите устройства в вашей сети, вошедшие в ту же учетную запись. Зашифровано (ECDH + AES-GCM).</string>
     <string name="device_connect_beta">Бета</string>
     <string name="device_connect_enable">Включить</string>
     <string name="device_connect_open_mode">Открытый режим: вы не вошли в аккаунт, поэтому любое устройство поблизости может быть сопряжено с этим.</string>
@@ -757,7 +757,7 @@
     <string name="device_connect_loopback">Запустить петлевой тест</string>
     <string name="device_connect_rescan">Сканировать повторно</string>
     <string name="device_connect_account_mismatch">Другой аккаунт</string>
-    <string name="device_connect_permission_needed">Разрешение на устройств поблизости обязательно для обнаружения по LAN.</string>
+    <string name="device_connect_permission_needed">Разрешение на доступ к устройствам поблизости обязательно для обнаружения по локальной сети.</string>
     <string name="device_connect_grant_permission">Предоставить разрешение</string>
     <string name="device_connect_log">Лог подключения</string>
     <string name="device_connect_log_events">События</string>
@@ -868,7 +868,7 @@
     <string name="device_connect_discovered">Найдено</string>
     <string name="device_connect_handshaking">Установка соединения…</string>
     <string name="device_connect_logs_clip_label">Логи подключения устройств</string>
-    <string name="device_connect_peer_status">%1$s:%2$d · %3$s</string>
+    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d · %3$s</string>
     <string name="device_has_no_microphone">Это устройство не имеет микрофона.</string>
     <string name="discord_unknown_album">Неизвестный альбом</string>
     <string name="disliked_song">Не понравившаяся песня</string>
@@ -891,16 +891,16 @@
     <string name="explicit">Нецензурно</string>
     <string name="export_album">Экспортировать альбом</string>
     <string name="export_collection">Экспорт %1$s</string>
-    <string name="export_format_csv">CSV</string>
+    <string name="export_format_csv" translatable="false">CSV</string>
     <string name="export_format_csv_description">Список песен для электронных таблиц</string>
-    <string name="export_format_m3u">M3U</string>
+    <string name="export_format_m3u" translatable="false">M3U</string>
     <string name="export_format_m3u_description">Файл плейлиста со ссылками на YouTube Music</string>
     <string name="export_saved">Экспорт сохранен</string>
     <string name="full_screen">На весь экран</string>
     <string name="enter_pip" tools:ignore="MissingTranslation">Войти в Picture-in-Picture</string>
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Войти в полный экран</string>
     <string name="genre">Жанр</string>
-    <string name="hidden_item_fallback">%1$s - %2$s</string>
+    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
     <string name="hidden_item_type_auto">Автоматический плейлист</string>
     <string name="hidden_item_type_other">Другое</string>
     <string name="history_also_delete_from_youtube">Также удалить из YouTube</string>
@@ -921,7 +921,7 @@
     <string name="home_load_item_failed">Не удалось загрузить %1$s</string>
     <string name="home_similar_to_artist">Похоже на %1$s</string>
     <string name="home_trending_title">Сейчас в тренде</string>
-    <string name="hours_and_minutes">%1$s %2$s</string>
+    <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="increase">Увеличить</string>
     <string name="itag">Itag</string>
     <string name="keep_microphone_close">Держите микрофон рядом с музыкой.</string>
@@ -996,9 +996,9 @@
     <string name="lock_queue">Закрепить очередь</string>
     <string name="login_failed_with_error">Ошибка входа: %1$s</string>
     <string name="lyrics_offset_short">Смещение</string>
-    <string name="lyrics_preview_line_one">Never gonna give you up</string>
-    <string name="lyrics_preview_line_two">Never gonna let you down</string>
-    <string name="lyrics_preview_line_three">Never gonna run around and desert you</string>
+    <string name="lyrics_preview_line_one" translatable="false">Never gonna give you up</string>
+    <string name="lyrics_preview_line_two" translatable="false">Never gonna let you down</string>
+    <string name="lyrics_preview_line_three" translatable="false">Never gonna run around and desert you</string>
     <string name="lyrics_romanization_as_main_description">Показывает оригинальную строку внизу. Подсветка слов остаётся только на оригинальном тексте.</string>
     <string name="lyrics_romanization_as_main_short_description">Показывает оригинальную строку внизу.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Определять кириллицу построчно</string>
@@ -2449,4 +2449,8 @@
     <string name="import_error_unsupported_playlist_entries">Этот плейлист содержит локальные файлы или прямые ссылки, к которым Android не может получить доступ. Импортируйте плейлист со ссылками YouTube или выберите локальные файлы на компьютере.</string>
     <string name="import_error_local_files_require_local_playlist">Локальные аудиофайлы можно импортировать только в локальный плейлист.</string>
     <string name="import_error_file_read_failed">Не удалось прочитать файл плейлиста. Выберите его снова и предоставьте доступ к файлу.</string>
+    <string name="lastfm_scrobble_percentage">Процент: %1$d%2$s</string>
+    <string name="downloading_percent">Скачивание… %1$d%2$s</string>
+    <string name="romanizer_downloading">Скачивание (%1$d%2$s)…</string>
+    <string name="lyrics_offset">Смещение текста песен</string>
 </resources>

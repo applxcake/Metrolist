@@ -3,11 +3,6 @@
 <!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
 <!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
 <resources>
-    <string name="song_cache_location_custom">Pasirinktinis aplankas</string>
-    <string name="song_cache_location_custom_desc">Pasirinktinis aplankas, pasirinktas per Storage Access Framework</string>
-    <string name="lyrics_timing_unsynced">Nesinchronizuoti dainų žodžiai</string>
-    <string name="lyrics_timing_line_synced">Eilutėmis sinchronizuoti dainų žodžiai</string>
-    <string name="lyrics_timing_word_synced">Žodžiais sinchronizuoti dainų žodžiai</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
     <string name="device_connect_confirm_pairing">Patvirtinti susiejimą</string>

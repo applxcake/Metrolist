@@ -201,7 +201,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Domyślna rozdzielczość teledysków</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Automatyczna</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatyczna (Rekomendowana)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Jakość wideo</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Zmień rozdzielczość tego teledysku</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Aktualnie odtwarzane</string>
@@ -367,9 +367,9 @@
     <string name="appearance_theme">Motyw</string>
     <string name="appearance_style">Styl</string>
     <string name="appearance_app_icon">Ikona aplikacji</string>
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Alternatywne ikony aplikacji zostały stworzone przez Kayé (@thy_k na Discordzie)</string>
-    <string name="material_you">Material You</string>
+    <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Użyj wygenerowanego schematu kolorów Material</string>
     <string name="song_artwork_colors">Kolory z okładki utworu</string>
     <string name="song_artwork_colors_description">Zastąp kolory aplikacji barwami aktualnie odtwarzanego utworu, jeśli są dostępne</string>
@@ -536,7 +536,7 @@
         <item quantity="many">Wybrano %1$d playlist</item>
         <item quantity="other">Wybrano %1$d playlist</item>
     </plurals>
-    <string name="spotify_preview_summary">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="one">%1$d playlista</item>
         <item quantity="few">%1$d playlisty</item>
@@ -692,7 +692,7 @@
     <string name="playback_speed">Prędkość odtwarzania</string>
     <string name="playback_speed_action">Tempo i tonacja</string>
     <string name="playback_speed_description">Zmień tempo i tonację utworu</string>
-    <string name="playback_speed_value">%1$s×</string>
+    <string name="playback_speed_value" translatable="false">%1$s×</string>
     <string name="share_lyrics">Udostępnij tekst</string>
     <string name="equalizer">Korektor</string>
     <string name="adjust_audio_equalizer">Dostosuj equalizer</string>
@@ -868,7 +868,7 @@
     <string name="device_connect_discovered">Wykryte</string>
     <string name="device_connect_handshaking">Nawiązywanie połączenia…</string>
     <string name="device_connect_logs_clip_label">Logi połączenia z urządzeniami</string>
-    <string name="device_connect_peer_status">%1$s:%2$d · %3$s</string>
+    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d · %3$s</string>
     <string name="device_has_no_microphone">To urządzenie nie posiada mikrofonu.</string>
     <string name="discord_unknown_album">Nieznany album</string>
     <string name="disliked_song">Nielubiany utwór</string>
@@ -891,16 +891,16 @@
     <string name="explicit">Wulgarne</string>
     <string name="export_album">Eksportuj album</string>
     <string name="export_collection">Eksportuj %1$s</string>
-    <string name="export_format_csv">Format CSV</string>
+    <string name="export_format_csv" translatable="false">Format CSV</string>
     <string name="export_format_csv_description">Lista utworów do eksportu w arkuszu kalkulacyjnym</string>
-    <string name="export_format_m3u">Format M3U</string>
+    <string name="export_format_m3u" translatable="false">Format M3U</string>
     <string name="export_format_m3u_description">Plik playlisty z linkami do YouTube Music</string>
     <string name="export_saved">Eksport został zapisany</string>
     <string name="full_screen">Tryb pełnoekranowy</string>
     <string name="enter_pip" tools:ignore="MissingTranslation">Włącz tryb obraz w obrazie</string>
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Włącz tryb pełnoekranowy</string>
     <string name="genre">Gatunek</string>
-    <string name="hidden_item_fallback">%1$s - %2$s</string>
+    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
     <string name="hidden_item_type_auto">Automatyczna playlista</string>
     <string name="hidden_item_type_other">Inne</string>
     <string name="history_also_delete_from_youtube">Usuń również z YouTube</string>
@@ -921,7 +921,7 @@
     <string name="home_load_item_failed">Nie udało się wczytać %1$s</string>
     <string name="home_similar_to_artist">Podobne do %1$s</string>
     <string name="home_trending_title">Na czasie</string>
-    <string name="hours_and_minutes">%1$s %2$s</string>
+    <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="increase">Zwiększ</string>
     <string name="itag">Itag</string>
     <string name="keep_microphone_close">Trzymaj mikrofon blisko źródła dźwięku.</string>
@@ -2446,4 +2446,8 @@
     <string name="import_error_unsupported_playlist_entries">Ta playlista zawiera pliki lokalne lub bezpośrednie odnośniki, do których Android nie ma dostępu. Zaimportuj playlistę z odnośnikami YouTube albo wybierz pliki lokalne na komputerze.</string>
     <string name="import_error_local_files_require_local_playlist">Lokalne pliki dźwiękowe można importować tylko do lokalnej playlisty.</string>
     <string name="import_error_file_read_failed">Nie udało się odczytać pliku playlisty. Wybierz go ponownie i przyznaj dostęp do pliku.</string>
+    <string name="downloading_percent">Pobieranie… %1$d%2$s</string>
+    <string name="lastfm_scrobble_percentage">Procent: %1$d%2$s</string>
+    <string name="lyrics_offset">Przesunięcie tekstu</string>
+    <string name="romanizer_downloading">Pobieranie (%1$d%2$s)…</string>
 </resources>
