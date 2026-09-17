@@ -222,7 +222,7 @@
     <string name="enable_animated_covers_desc">Apple Music నుంచి యానిమేటెడ్ ఆల్బమ్ చిత్రాలు దొరికితే చూపించండి. ఎక్కువ నిల్వ మరియు మొబైల్ డేటాను వాడుతుంది.</string>
     <string name="pause_listen_history">విన్న చరిత్రను పాజ్ చేయండి</string>
     <string name="queue_youtube_history_when_offline">YouTube చరిత్ర ఆఫ్లైన ఉన్నప్పుడు క్యు‌ చెయండి</string>
-    <string name="queue_youtube_history_when_offline_desc">ఇది ఉపయోగిస్తే, చరిత్ర సమకాలీకరణ చేసే పాటలు మీరు ఆన్‌లైన్ వచ్చాక మళ్ళీ పెటడ్డానికి ప్రయత్నిస్తాము. \u0022విన్న చరిత్ర ఆగిపోతుంది\u0022 గాని చరిత్ర కాలపరిమానం ఇంకా ఉంటుంది</string>
+    <string name="queue_youtube_history_when_offline_desc">ఇది ఉపయోగిస్తే, చరిత్ర సమకాలీకరణ చేసే పాటలు మీరు ఆన్‌లైన్ వచ్చాక మళ్ళీ పెటడ్డానికి ప్రయత్నిస్తాము. \"విన్న చరిత్ర ఆగిపోతుంది\" గాని చరిత్ర కాలపరిమానం ఇంకా ఉంటుంది</string>
     <string name="search_history">శోధన చరిత్ర</string>
     <string name="pause_search_history">శోధన చరిత్రను పాజ్ చేయండి</string>
     <string name="clear_search_history">శోధన చరిత్రను క్లియర్ చేయండి</string>
@@ -2446,4 +2446,5 @@
     <string name="favorites"></string>
     <string name="user"></string>
     <string name="ms_unit"></string>
+    <string name="could_not_create_playlist">ప్లేలిస్త నీ</string>
 </resources>
