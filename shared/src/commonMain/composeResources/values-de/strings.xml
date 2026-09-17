@@ -741,7 +741,7 @@
     <string name="lastfm_friends_loading">Lade Freundesaktivität…</string>
     <string name="lastfm_friends_empty">Derzeit keine Aktivität von Freunden. Folgt euch gegenseitig auf Last.fm, um Freunde zu werden.</string>
     <string name="lastfm_friends_error">Konnte Freundesaktivität nicht laden</string>
-    <string name="side_menu_pin_to_app_bar">\u0022An  App-Leiste anheften\u0022</string>
+    <string name="side_menu_pin_to_app_bar">\"An App-Leiste anheften\"</string>
     <string name="side_menu_unpin_from_app_bar">Von App-Leiste lösen</string>
     <string name="action_cannot_be_undone">Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="add">Hinzufügen</string>
