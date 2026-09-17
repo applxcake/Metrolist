@@ -171,7 +171,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolusi lalai yang digunakan untuk video muzik</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Pintar</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Auto (Disyorkan)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolusi video</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Tukar resolusi untuk video muzik ini</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Sedang dimainkan</string>
@@ -329,9 +329,9 @@
     <string name="appearance_theme">Tema</string>
     <string name="appearance_style">Gaya</string>
     <string name="appearance_app_icon">Ikon aplikasi</string>
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Ikon alternatif oleh Kayé (@thy_k di Discord)</string>
-    <string name="material_you">Material You</string>
+    <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Gunakan skema warna Bahan yang dijana</string>
     <string name="song_artwork_colors">Warna daripada karya seni lagu</string>
     <string name="song_artwork_colors_description">Gantikan warna aplikasi dengan karya seni lagu semasa apabila tersedia</string>
@@ -480,7 +480,7 @@
     <string name="spotify_sign_in">Log masuk ke Spotify</string>
     <string name="spotify_sign_in_again">Log masuk semula</string>
     <string name="spotify_choose_playlists_supporting">Pilih senarai main yang ingin anda masukkan ke dalam Metrolist.</string>
-    <string name="spotify_preview_summary">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <string name="spotify_import_multiple_title">Import senarai main Spotify</string>
     <string name="spotify_import_multiple_description">Setiap senarai main Spotify akan diimport sebagai senarai main berasingan dengan nama semasanya.</string>
     <string name="spotify_loading_title">Memuatkan senarai main</string>
@@ -611,7 +611,7 @@
     <string name="playback_speed">Kelajuan main balik</string>
     <string name="playback_speed_action">Tempo &amp; pic</string>
     <string name="playback_speed_description">Ubah tempo dan pic lagu tersebut</string>
-    <string name="playback_speed_value">%1$s×</string>
+    <string name="playback_speed_value" translatable="false">%1$s×</string>
     <string name="share_lyrics">Kongsi lirik</string>
     <string name="equalizer">Penyama</string>
     <string name="adjust_audio_equalizer">Laraskan penyama audio</string>
@@ -637,7 +637,7 @@
     <string name="updates_changelogs">Log Perubahan</string>
     <string name="updates_last_check">Semakan kemas kini terakhir yang berjaya</string>
     <string name="updates_pending_title">Kemas kini belum selesai</string>
-    <string name="updates_download_progress">Memuat turun kemas kini: %1$d%2$s</string>
+    <string name="updates_download_progress">Memuat turun kemas kini: %1$d%%</string>
     <string name="updates_version">Versi Metrolist</string>
     <string name="updates_size">Saiz kemas kini</string>
     <string name="updates_date">Tarikh</string>
@@ -787,7 +787,7 @@
     <string name="device_connect_discovered">Ditemui</string>
     <string name="device_connect_handshaking">Berjabat tangan…</string>
     <string name="device_connect_logs_clip_label">Log Sambungan Peranti</string>
-    <string name="device_connect_peer_status">%1$s:%2$d · %3$s</string>
+    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d · %3$s</string>
     <string name="device_has_no_microphone">Peranti ini tidak menyediakan mikrofon.</string>
     <string name="discord_unknown_album">Album tidak diketahui</string>
     <string name="disliked_song">Lagu yang tidak disukai</string>
@@ -809,16 +809,16 @@
     <string name="explicit">Eksplisit</string>
     <string name="export_album">Eksport album</string>
     <string name="export_collection">Eksport %1$s</string>
-    <string name="export_format_csv">CSV</string>
+    <string name="export_format_csv" translatable="false">CSV</string>
     <string name="export_format_csv_description">Senarai lagu untuk hamparan</string>
-    <string name="export_format_m3u">M3U</string>
+    <string name="export_format_m3u" translatable="false">M3U</string>
     <string name="export_format_m3u_description">Fail senarai main dengan pautan YouTube Music</string>
     <string name="export_saved">Eksport disimpan</string>
     <string name="full_screen">Skrin penuh</string>
     <string name="enter_pip" tools:ignore="MissingTranslation">Masukkan Gambar-dalam-Gambar</string>
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Masuk ke skrin penuh</string>
     <string name="genre">Genre</string>
-    <string name="hidden_item_fallback">%1$s - %2$s</string>
+    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
     <string name="hidden_item_type_auto">Senarai main automatik</string>
     <string name="hidden_item_type_other">Lain-lain</string>
     <string name="history_also_delete_from_youtube">Padam juga dari YouTube</string>
@@ -839,7 +839,7 @@
     <string name="home_load_item_failed">Tidak dapat memuatkan %1$s</string>
     <string name="home_similar_to_artist">Serupa dengan %1$s</string>
     <string name="home_trending_title">Tiub pop masa kini</string>
-    <string name="hours_and_minutes">%1$s %2$s</string>
+    <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="increase">Meningkatkan</string>
     <string name="itag">Itag</string>
     <string name="keep_microphone_close">Dekatkan mikrofon dengan muzik.</string>
@@ -914,9 +914,9 @@
     <string name="lock_queue">Baris gilir kunci</string>
     <string name="login_failed_with_error">Log masuk gagal: %1$s</string>
     <string name="lyrics_offset_short">Ofset</string>
-    <string name="lyrics_preview_line_one">Never gonna give you up</string>
-    <string name="lyrics_preview_line_two">Never gonna let you down</string>
-    <string name="lyrics_preview_line_three">Never gonna run around and desert you</string>
+    <string name="lyrics_preview_line_one" translatable="false">Never gonna give you up</string>
+    <string name="lyrics_preview_line_two" translatable="false">Never gonna let you down</string>
+    <string name="lyrics_preview_line_three" translatable="false">Never gonna run around and desert you</string>
     <string name="lyrics_romanization_as_main_description">Menunjukkan baris asal di bawah. Penonjolan peringkat perkataan kekal pada teks asal sahaja.</string>
     <string name="lyrics_romanization_as_main_short_description">Menunjukkan baris asal di bawah.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Kesan aksara Sirilik bagi setiap baris</string>
@@ -2432,4 +2432,8 @@
     <plurals name="spotify_selected_playlist_count">
     </plurals>
     <string name="small_album_art"></string>
+    <plurals name="download_notification_progress">
+    </plurals>
+    <plurals name="authors_contributions">
+    </plurals>
 </resources>
