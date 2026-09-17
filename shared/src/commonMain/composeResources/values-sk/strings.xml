@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Domov</string>
     <string name="offline_mode">Režim Offline</string>
     <string name="songs">Piesne</string>
@@ -381,7 +378,7 @@
     <string name="uploaded_playlist_name">Nahrané</string>
     <string name="prompt_continue_playback">Pred pokračovaním v prehrávaní sa opýtať</string>
     <string name="continue_playback_title">Pokračovať v prehrávaní?</string>
-    <string name="continue_playback_message">Pokračovať v prehrávaní \u0022%1$s\u0022?</string>
+    <string name="continue_playback_message">Pokračovať v prehrávaní \"%1$s\"?</string>
     <string name="yes">Áno</string>
     <string name="no">Nie</string>
     <string name="voice_search">Hlasové vyhľadávanie</string>
@@ -449,7 +446,7 @@
     <string name="done">Hotovo</string>
     <string name="duration">Dlžka</string>
     <string name="export_collection">Exportovať %1$s</string>
-    <string name="export_format_csv">CSV</string>
+    <string name="export_format_csv" translatable="false">CSV</string>
     <string name="genre">Žáner</string>
     <string name="hidden_item_type_other">Ostatné</string>
     <string name="history_also_delete_from_youtube">Vymazať aj od YouTube</string>
@@ -504,4 +501,5 @@
     <string name="import_error_unsupported_playlist_entries">Tento playlist obsahuje miestne súbory alebo priame odkazy, ku ktorým Android nemá prístup. Importujte playlist s odkazmi na YouTube alebo vyberte miestne súbory v počítači.</string>
     <string name="import_error_local_files_require_local_playlist">Miestne zvukové súbory možno importovať iba do miestneho playlistu.</string>
     <string name="import_error_file_read_failed">Súbor playlistu sa nepodarilo prečítať. Vyberte ho znova a povoľte prístup k súboru.</string>
+    <string name="lyrics_source_preference">Preferovaný zdroj textov piesní</string>
 </resources>
