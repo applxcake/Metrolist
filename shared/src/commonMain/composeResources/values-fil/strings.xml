@@ -182,7 +182,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Default resolution na ginagamit para sa mga music video</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Smart</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Auto (Inirerekomenda)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolution ng Video</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Baguhin ang resolution ng music video na ito</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Kasalukuyang pinalalabas</string>
@@ -730,7 +730,7 @@
     <string name="side_menu_friend_activity_live">Ngayon</string>
     <string name="lastfm_friends_connect_hint">Ikonekta ang iyong Last.fm account para makita kung ano ang pinapakinggan ng iyong mga kaibigan</string>
     <string name="lastfm_friends_loading">Naglo-load ng mga aktibidad ng mga kaibigan…</string>
-    <string name="lastfm_friends_empty">Walang aktibidad ng mga kaibigan ngayon. Mag-follow sa isa\u0027t isa sa Last.fm para maging mag kaibigan.</string>
+    <string name="lastfm_friends_empty">Walang aktibidad ng mga kaibigan ngayon. Mag-follow sa isa\'t isa sa Last.fm para maging mag kaibigan.</string>
     <string name="lastfm_friends_error">Hindi ma-load ang aktibidad ng mga kaibigan.</string>
     <string name="side_menu_pin_to_app_bar">I-pin sa Top Bar</string>
     <string name="side_menu_unpin_from_app_bar">I-unpin sa Top Bar</string>
@@ -2503,4 +2503,6 @@
     <string name="video_stats_av_sync"></string>
     <string name="app_name" translatable="false"></string>
     <string name="artist_actions"></string>
+    <string name="device_connect_permission_needed">Ang nearby devices permission ay kinakaylangan para sa LAN discovery.</string>
+    <string name="device_connect_summary">I-connect ang mga device sa iyong network na nakasign in sa parehong account. Naka-encrypt (ECDH + AES-GCM).</string>
 </resources>
