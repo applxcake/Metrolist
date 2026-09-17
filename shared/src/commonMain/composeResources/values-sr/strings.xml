@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Početna</string>
     <string name="offline_mode">Režim bez interneta</string>
     <string name="songs">Pesme</string>
@@ -342,7 +339,7 @@
     <string name="lyrics_display">Displej</string>
     <string name="privacy_settings_title">Privatnost</string>
     <string name="privacy_blocklists">Blok-liste</string>
-    <string name="blocked_songs">Pesme označene sa \u0022ne sviđa mi se\u0022</string>
+    <string name="blocked_songs">Pesme označene sa \"ne sviđa mi se\"</string>
     <string name="blocked_artists">Blokirani izvođači</string>
     <string name="android_auto_pinned_playlist_mode">Reprodukcija plejliste</string>
     <string name="android_auto_local_playlist">Sačuvane plejliste</string>
@@ -495,8 +492,8 @@
     <string name="device_connect_discovered">Otkriveno</string>
     <string name="device_connect_handshaking">Rukovanje…</string>
     <string name="discord_unknown_album">Nepoznati album</string>
-    <string name="disliked_song">Pesme označene sa \u0022ne sviđa mi se\u0022</string>
-    <string name="dislike_song">Označi pesmu sa \u0022ne sviđa mi se\u0022</string>
+    <string name="disliked_song">Pesme označene sa \"ne sviđa mi se\"</string>
+    <string name="dislike_song">Označi pesmu sa \"ne sviđa mi se\"</string>
     <string name="done">Završeno</string>
     <string name="duplicate_song">Duplirana pesma</string>
     <string name="duration">Trajanje</string>
@@ -599,7 +596,7 @@
     <string name="podcast">Podkast</string>
     <string name="profile">Profil</string>
     <string name="profiles">Profili</string>
-    <string name="queued_song">Pesma \u0022%1$s\u0022 je ubačena u red</string>
+    <string name="queued_song">Pesma \"%1$s\" je ubačena u red</string>
     <string name="queue_source_added_manually">Ručno dodato</string>
     <string name="recent_searches">Nedavna pretraživanja</string>
     <string name="recognition_failed">Prepoznavanje neuspešno</string>
@@ -609,9 +606,9 @@
     <string name="refreshing">Osvežavanje</string>
     <string name="remove">Ukloni</string>
     <string name="remove_all">Ukloni sve</string>
-    <string name="removed_dislike">Oznaka \u0022ne sviđa mi se\u0022 je ulonjena</string>
+    <string name="removed_dislike">Oznaka \"ne sviđa mi se\" je ulonjena</string>
     <string name="removed_download">Preuzimanje je uklonjeno</string>
-    <string name="remove_dislike">Ukloni oznaku \u0022ne sviđa mi se\u0022</string>
+    <string name="remove_dislike">Ukloni oznaku \"ne sviđa mi se\"</string>
     <string name="remove_selected_count">Ukloni (%1$d)</string>
     <string name="rename">Preimenuj</string>
     <string name="rename_playlist">Preomwni ime plejliste</string>
@@ -660,7 +657,7 @@
     <string name="theme_mode_dark">Tamno</string>
     <string name="theme_mode_light">Svetlo</string>
     <string name="unavailable">Nije dostupno</string>
-    <string name="unlike">Označi sa \u0022ne sviđa mi se\u0022</string>
+    <string name="unlike">Označi sa \"ne sviđa mi se\"</string>
     <string name="unlock_queue">Otključaj red</string>
     <string name="upload">Otpremi</string>
     <string name="song">Pesma</string>
@@ -1028,7 +1025,7 @@
     <string name="import_tidal_selected_count">%1$d izabrano</string>
     <string name="import_status_failed">Uvoz nije uspeo</string>
     <string name="import_notification_channel_name">Uvoz plejliste</string>
-    <string name="import_notification_in_progress">\u0022%1$s\u0022 se uvozi</string>
+    <string name="import_notification_in_progress">\"%1$s\" se uvozi</string>
     <string name="import_duplicate_playlist_skip">Preskoči</string>
     <string name="import_destination_favorites">Omiljeni</string>
     <string name="video_viewer">Pregledač videa</string>
@@ -1061,4 +1058,7 @@
     <string name="import_error_unsupported_playlist_entries">Ова плејлиста садржи локалне датотеке или директне везе којима Android не може да приступи. Увезите плејлисту са YouTube везама или изаберите локалне датотеке на рачунару.</string>
     <string name="import_error_local_files_require_local_playlist">Локалне аудио-датотеке могу да се увезу само у локалну плејлисту.</string>
     <string name="import_error_file_read_failed">Датотека плејлисте није могла да се прочита. Изаберите је поново и одобрите приступ датотеци.</string>
+    <string name="romanizer_downloading">Preuzima se (%1$d%%)…</string>
+    <string name="lyrics_offset">Ofset teksta</string>
+    <string name="lastfm_scrobble_percentage">Procenat: %1$d%%</string>
 </resources>
