@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Główna</string>
     <string name="offline_mode">Tryb offline</string>
     <string name="songs">Utwory</string>
@@ -715,7 +718,7 @@
     <string name="updates_changelogs">Listy zmian</string>
     <string name="updates_last_check">Ostatnie sprawdzenie aktualizacji</string>
     <string name="updates_pending_title">Oczekująca aktualizacja</string>
-    <string name="updates_download_progress">Pobieranie aktualizacji: %1$d%%</string>
+    <string name="updates_download_progress">Pobieranie aktualizacji: %1$d%2$s</string>
     <string name="updates_version">Wersja Metrolist</string>
     <string name="updates_size">Rozmiar aktualizacji</string>
     <string name="updates_date">Data</string>
@@ -2010,12 +2013,12 @@
     <string name="shortcuts_navigation_interface">Nawigacja i Interfejs</string>
     <string name="shortcut_play_pause">Odtwarzaj / Pauza</string>
     <string name="shortcut_seek_backward_forward">Przewijaj wstecz / do przodu o 5s</string>
-    <string name="shortcut_jump_percent" formatted="false">Przeskocz do 0% – 90%</string>
+    <string name="shortcut_jump_percent" formatted="false">Przeskocz do 0\u0025 – 90\u0025</string>
     <string name="shortcut_next_track">Następny utwór</string>
     <string name="shortcut_previous_track">Poprzedni utwór</string>
     <string name="shortcut_toggle_shuffle">Przełącz losowanie</string>
     <string name="shortcut_cycle_repeat">Zmień tryb powtarzania</string>
-    <string name="shortcut_volume_up_down">Zwiększ / zmniejsz głośność o 10%</string>
+    <string name="shortcut_volume_up_down">Zwiększ / zmniejsz głośność o 10\u0025</string>
     <string name="shortcut_volume_step">Zwiększ / zmniejsz głośność o jeden poziom</string>
     <string name="shortcut_mute_unmute">Wycisz / Włącz dźwięk</string>
     <string name="shortcut_toggle_video">Przełącz tryb wideo</string>
@@ -2227,7 +2230,7 @@
     <string name="close_cd">Zamknij</string>
     <string name="clear_search_cd">Wyczyść wyszukiwanie</string>
     <string name="back_to_categories_cd">Powrót do kategorii</string>
-    <string name="searching_for">Wyszukiwanie: \"%1$s\"</string>
+    <string name="searching_for">Wyszukiwanie: \u0022%1$s\u0022</string>
     <string name="tray_playing">Odtwarzanie</string>
     <string name="tray_paused">Wstrzymano</string>
     <string name="tray_unknown">Nieznany</string>
@@ -2384,7 +2387,7 @@
     <string name="import_error_details_title">Szczegóły importu i błędy</string>
     <string name="import_error_details_summary">%1$d utworów nie udało się załadować lub dopasować:</string>
     <string name="import_duplicate_playlist_title">Playlista już istnieje</string>
-    <string name="import_duplicate_playlist_message">Playlista o nazwie \"%1$s\" już istnieje z utworami w ilości %2$d. Czy importować mimo tego?</string>
+    <string name="import_duplicate_playlist_message">Playlista o nazwie \u0022%1$s\u0022 już istnieje z utworami w ilości %2$d. Czy importować mimo tego?</string>
     <string name="import_duplicate_playlist_import_anyway">Importuj mimo to</string>
     <string name="import_duplicate_playlist_skip">Pomiń</string>
     <string name="import_large_playlist_notice">Wykryto dużą playlistę (liczba utworów: %1$d). Import trwa asynchronicznie i powiadomimy Cię po zakończeniu.</string>
@@ -2443,8 +2446,8 @@
     <string name="import_error_unsupported_playlist_entries">Ta playlista zawiera pliki lokalne lub bezpośrednie odnośniki, do których Android nie ma dostępu. Zaimportuj playlistę z odnośnikami YouTube albo wybierz pliki lokalne na komputerze.</string>
     <string name="import_error_local_files_require_local_playlist">Lokalne pliki dźwiękowe można importować tylko do lokalnej playlisty.</string>
     <string name="import_error_file_read_failed">Nie udało się odczytać pliku playlisty. Wybierz go ponownie i przyznaj dostęp do pliku.</string>
-    <string name="downloading_percent">Pobieranie… %1$d%%</string>
-    <string name="lastfm_scrobble_percentage">Procent: %1$d%%</string>
+    <string name="downloading_percent">Pobieranie… %1$d%2$s</string>
+    <string name="lastfm_scrobble_percentage">Procent: %1$d%2$s</string>
     <string name="lyrics_offset">Przesunięcie tekstu</string>
-    <string name="romanizer_downloading">Pobieranie (%1$d%%)…</string>
+    <string name="romanizer_downloading">Pobieranie (%1$d%2$s)…</string>
 </resources>

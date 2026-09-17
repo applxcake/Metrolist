@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Inicio</string>
     <string name="offline_mode">Modo sin conexión</string>
     <string name="songs">Canciones</string>
@@ -500,7 +503,7 @@
     <string name="prompt_continue_playback">Preguntar antes de reanudar</string>
     <string name="prompt_continue_playback_desc">Restablece la cola anterior pausada y pregunta antes de continuar la reproducción al abrir la aplicación.</string>
     <string name="continue_playback_title">¿Continuar reproducción?</string>
-    <string name="continue_playback_message">¿Continuar la reproducción de \" %1$s\"?</string>
+    <string name="continue_playback_message">¿Continuar la reproducción de \u0022 %1$s\u0022?</string>
     <string name="yes">Sí</string>
     <string name="no">No</string>
     <string name="voice_search">Búsqueda por voz</string>
@@ -699,7 +702,7 @@
     <string name="updates_changelogs">Registros de cambios</string>
     <string name="updates_last_check">Última comprobación de actualizaciones</string>
     <string name="updates_pending_title">Actualización pendiente</string>
-    <string name="updates_download_progress">Descargando la actualización: %1$d%%</string>
+    <string name="updates_download_progress">Descargando la actualización: %1$d%2$s</string>
     <string name="updates_version">Versión de Metrolist</string>
     <string name="updates_size">Tamaño de la actualización</string>
     <string name="updates_date">Fecha</string>
@@ -1529,7 +1532,7 @@
     <string name="onboarding_begin_setup">Comenzar la configuración</string>
     <string name="onboarding_migrate_library">Migrar mi biblioteca</string>
     <string name="onboarding_finish_setup">Finalizar la configuración</string>
-    <string name="onboarding_notification_denied">No se concedió el permiso de notificaciones. Elija \'Sí\' para reintentar o \'No\' para finalizar sin notificaciones.</string>
+    <string name="onboarding_notification_denied">No se concedió el permiso de notificaciones. Elija \u0027Sí\u0027 para reintentar o \u0027No\u0027 para finalizar sin notificaciones.</string>
     <string name="onboarding_sentry_opt_in">El informe de Sentry es opcional y solo se activa cuando elija Sí.</string>
     <string name="onboarding_sentry_diagnostics">Los informes nos ayudan a diagnosticar fallas, errores de aplicaciones y fallas de reproducción.</string>
     <string name="onboarding_sentry_private">Las credenciales, los tokens, las cookies y las URL firmadas se excluyen de los informes.</string>
@@ -1885,7 +1888,7 @@
     <string name="action_cannot_undone">Esta acción no se puede deshacer.</string>
     <string name="also_delete_from_youtube">Eliminar también de YouTube</string>
     <string name="delete_history_item_confirm">¿Eliminar elemento del historial?</string>
-    <string name="remove_from_history_confirm">Elimina \\\"%1$s\\\" de tu historial de escucha.</string>
+    <string name="remove_from_history_confirm">Elimina \\\u0022%1$s\\\u0022 de tu historial de escucha.</string>
     <string name="remote_deletion_unavailable">La eliminación remota no estára disponible hasta que este elemento se haya sincronizado con YouTube mientras estas logeado.</string>
     <string name="hidden_items_count">Elementos ocultos (%1$d)</string>
     <string name="hidden_library_items">Elementos ocultos de la biblioteca</string>
@@ -1961,7 +1964,7 @@
     <string name="keyboard_shortcuts">Atajos de teclado</string>
     <string name="press_x_or_esc_to_dismiss">Presione %1$s ` o Esc para descartar</string>
     <string name="search_shortcuts">Buscar atajos…</string>
-    <string name="no_shortcuts_matching">No hay atajos que coincidan con \\\"%1$s\\\"</string>
+    <string name="no_shortcuts_matching">No hay atajos que coincidan con \\\u0022%1$s\\\u0022</string>
     <string name="or">o</string>
     <string name="no_lyrics_for_this_track">No hay letra para esta canción</string>
     <string name="shortcuts_playback">Reproducción</string>
@@ -1970,12 +1973,12 @@
     <string name="shortcuts_navigation_interface">Navegación e interfaz</string>
     <string name="shortcut_play_pause">Reproducir/Pausar</string>
     <string name="shortcut_seek_backward_forward">Buscar 5s hacia atrás/adelante</string>
-    <string name="shortcut_jump_percent" formatted="false">Saltar al 0% – 90%</string>
+    <string name="shortcut_jump_percent" formatted="false">Saltar al 0\u0025 – 90\u0025</string>
     <string name="shortcut_next_track">Siguiente canción</string>
     <string name="shortcut_previous_track">Canción anterior</string>
     <string name="shortcut_toggle_shuffle">Alternar reproducción aleatoria</string>
     <string name="shortcut_cycle_repeat">Cambiar modo de repetición</string>
-    <string name="shortcut_volume_up_down">Subir/bajar volumen 10%</string>
+    <string name="shortcut_volume_up_down">Subir/bajar volumen 10\u0025</string>
     <string name="shortcut_volume_step">Subir/bajar volumen</string>
     <string name="shortcut_mute_unmute">Silenciar/Activar silencio</string>
     <string name="shortcut_toggle_video">Alternar modo de vídeo/visor</string>
@@ -2186,7 +2189,7 @@
     <string name="close_cd">Cerrar</string>
     <string name="clear_search_cd">Borrar búsqueda</string>
     <string name="back_to_categories_cd">Volver a las categorías</string>
-    <string name="searching_for">Buscando: \"%1$s\"</string>
+    <string name="searching_for">Buscando: \u0022%1$s\u0022</string>
     <string name="tray_playing">Escuchando</string>
     <string name="tray_paused">Pausado</string>
     <string name="tray_unknown">Desconocido</string>
@@ -2343,7 +2346,7 @@
     <string name="import_error_details_title">Detalles y errores de importación</string>
     <string name="import_error_details_summary">%1$d canciones no se pudieron cargar o emparejar:</string>
     <string name="import_duplicate_playlist_title">La lista ya existe</string>
-    <string name="import_duplicate_playlist_message">Una lista de reproducción llamada \"%1$s\" ya existe con %2$d canciones. ¿Importar de todos modos?</string>
+    <string name="import_duplicate_playlist_message">Una lista de reproducción llamada \u0022%1$s\u0022 ya existe con %2$d canciones. ¿Importar de todos modos?</string>
     <string name="import_duplicate_playlist_import_anyway">Importar de todos modos</string>
     <string name="import_duplicate_playlist_skip">Saltar</string>
     <string name="import_large_playlist_notice">Se ha detectado una lista de reproducción grande (%1$d canciones). La importación se está realizando de forma asíncrona y se le notificará cuando finalice.</string>
@@ -2402,8 +2405,8 @@
     <string name="import_error_unsupported_playlist_entries">Esta lista de reproducción contiene archivos locales o enlaces directos a los que Android no puede acceder. Importa una lista con enlaces de YouTube o elige los archivos locales en el equipo de escritorio.</string>
     <string name="import_error_local_files_require_local_playlist">Los archivos de audio locales solo se pueden importar en una lista de reproducción local.</string>
     <string name="import_error_file_read_failed">No se pudo leer el archivo de la lista de reproducción. Vuelve a elegirlo y concede acceso al archivo.</string>
-    <string name="romanizer_downloading">Descargando (%1$d%%)…</string>
+    <string name="romanizer_downloading">Descargando (%1$d%2$s)…</string>
     <string name="lyrics_offset">Offset de letras</string>
-    <string name="downloading_percent">Descargando… %1$d%%</string>
-    <string name="lastfm_scrobble_percentage">Porcentaje: %1$d%%</string>
+    <string name="downloading_percent">Descargando… %1$d%2$s</string>
+    <string name="lastfm_scrobble_percentage">Porcentaje: %1$d%2$s</string>
 </resources>

@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Inicio</string>
     <string name="offline_mode">Modo sin conexión</string>
     <string name="songs">Canciones</string>
@@ -471,7 +474,7 @@
     <string name="blocked_artists">Artistas bloqueados</string>
     <string name="blocked_artists_desc">Artistas bloqueados de filas, recomendaciones y estadísticas</string>
     <string name="blocked_songs_empty">No hay canciones que no te gusten</string>
-    <string name="blocked_songs_empty_desc">Marca una canción como \"no me gusta\" para bloquearla de la reproducción y recomendaciones.</string>
+    <string name="blocked_songs_empty_desc">Marca una canción como \u0022no me gusta\u0022 para bloquearla de la reproducción y recomendaciones.</string>
     <string name="blocked_artists_empty">No hay artistas bloqueados</string>
     <string name="blocked_artists_empty_desc">Bloquea a un artista desde el menú del reproductor para mantenerlo fuera de la reproducción y las recomendaciones.</string>
     <plurals name="blocked_songs_count">
@@ -576,7 +579,7 @@
     <string name="scrobble_connected_as">Conectado como %1$s</string>
     <string name="scrobble_tap_to_disconnect">Toca para desconectar</string>
     <string name="scrobble_enable">Activar el scrobbling</string>
-    <string name="scrobble_now_playing">Actualizaciones de \"Reproduciendo ahora\"</string>
+    <string name="scrobble_now_playing">Actualizaciones de \u0022Reproduciendo ahora\u0022</string>
     <string name="scrobble_connecting">Conectando…</string>
     <string name="scrobble_login_required_error">Ingrese tanto el nombre de usuario como la contraseña</string>
     <string name="scrobble_login_failed">Error al iniciar sesión</string>
@@ -699,7 +702,7 @@
     <string name="updates_changelogs">Registro de cambios</string>
     <string name="updates_last_check">Última búsqueda exitosa de actualizaciones</string>
     <string name="updates_pending_title">Actualización pendiente</string>
-    <string name="updates_download_progress">Descargando la actualización: %1$d%%</string>
+    <string name="updates_download_progress">Descargando la actualización: %1$d%2$s</string>
     <string name="updates_version">Versión de Metrolist</string>
     <string name="updates_size">Tamaño de la actualización</string>
     <string name="updates_date">Fecha</string>
@@ -1390,7 +1393,7 @@
     <string name="offline_content">Contenido sin conexión</string>
     <string name="romanizer_feature_name">Librerías de Romanización</string>
     <string name="romanizer_download_description">Descarga las librerías locales de romanización para japonés (15 MB) y chino para mejor rendimiento sin conexión.</string>
-    <string name="romanizer_downloading">Descargando (%1$d%%)…</string>
+    <string name="romanizer_downloading">Descargando (%1$d%2$s)…</string>
     <string name="romanizer_installed">Instalada</string>
     <string name="romanizer_download_failed">Error en la descarga</string>
     <string name="lyrics_offset">Ajuste de sincronía de letras</string>
@@ -1819,7 +1822,7 @@
     <string name="logout">Cerrar sesión</string>
     <string name="enable_scrobbling">Activar scrobbling</string>
     <string name="scrobbling_desc">Hacer scrobble automáticamente de las canciones reproducidas</string>
-    <string name="send_now_playing">Enviar \'Reproduciendo ahora\'</string>
+    <string name="send_now_playing">Enviar \u0027Reproduciendo ahora\u0027</string>
     <string name="send_now_playing_desc">Actualiza tu estado en Last.fm mientras escuchas música</string>
     <string name="min_track_duration">Duración mínima de la canción: %1$ds</string>
     <string name="max_delay">Demora máxima: %1$ds</string>
@@ -1972,12 +1975,12 @@
     <string name="shortcuts_navigation_interface">Navegación e interfaz</string>
     <string name="shortcut_play_pause">Reproducir / Pausar</string>
     <string name="shortcut_seek_backward_forward">Avanzar / retroceder 5 s</string>
-    <string name="shortcut_jump_percent" formatted="false">Saltar a 0% – 90%</string>
+    <string name="shortcut_jump_percent" formatted="false">Saltar a 0\u0025 – 90\u0025</string>
     <string name="shortcut_next_track">Canción siguiente</string>
     <string name="shortcut_previous_track">Canción anterior</string>
     <string name="shortcut_toggle_shuffle">Alternar aleatorio</string>
     <string name="shortcut_cycle_repeat">Cambiar modo de repetición</string>
-    <string name="shortcut_volume_up_down">Subir / bajar volumen 10%</string>
+    <string name="shortcut_volume_up_down">Subir / bajar volumen 10\u0025</string>
     <string name="shortcut_volume_step">Ajuste fino de volumen</string>
     <string name="shortcut_mute_unmute">Silenciar / reactivar sonido</string>
     <string name="shortcut_toggle_video">Alternar modo de video / visor</string>
@@ -2000,7 +2003,7 @@
     <string name="download_all">Descargar todo</string>
     <string name="download_episodes">Descargar episodios</string>
     <string name="download_playlist">Descargar lista de reproducción</string>
-    <string name="downloading_percent">Descargando… %1$d%%</string>
+    <string name="downloading_percent">Descargando… %1$d%2$s</string>
     <string name="follow_agent_positioning_hints">Seguir la posición del intérprete</string>
     <string name="hide_lyrics">Ocultar letras</string>
     <string name="hide_queue">Ocultar fila</string>
@@ -2038,7 +2041,7 @@
     <string name="detail_title">Título</string>
     <string name="detail_thumbnail_url">URL de miniatura</string>
     <string name="detail_video_id">ID del video</string>
-    <string name="dislike_this_song_on_youtube_music">Dar \'No me gusta\' a esta canción en YouTube Music</string>
+    <string name="dislike_this_song_on_youtube_music">Dar \u0027No me gusta\u0027 a esta canción en YouTube Music</string>
     <string name="library_status">Estado de la biblioteca</string>
     <string name="technical_information">Información técnica</string>
     <string name="add_to_bottom_of_queue">Agregar al final de la fila</string>
@@ -2091,7 +2094,7 @@
     <string name="lastfm_not_logged_in">No has iniciado sesión</string>
     <string name="lastfm_scrobble_music">Haz scrobble de tu música en Last.fm</string>
     <string name="lastfm_scrobble_sensitivity_title">Sensibilidad del scrobble</string>
-    <string name="lastfm_scrobble_percentage">Porcentaje: %1$d%%</string>
+    <string name="lastfm_scrobble_percentage">Porcentaje: %1$d%2$s</string>
     <string name="lastfm_changes_save_automatically">Los cambios se guardan automáticamente.</string>
     <string name="lastfm_invalid_credentials">Nombre de usuario o contraseña no válidos. Revisa tus credenciales de Last.fm.</string>
     <string name="lastfm_login_session_invalid">Respuesta de sesión no válida</string>
@@ -2362,7 +2365,7 @@
     <string name="import_error_details_title">Detalles y errores de importación</string>
     <string name="import_error_details_summary">%1$d canciones no se pudieron cargar o encontrar:</string>
     <string name="import_duplicate_playlist_title">La lista de reproducción ya existe</string>
-    <string name="import_duplicate_playlist_message">Ya existe una lista llamada \"%1$s\" con %2$d canciones. ¿Importar de todos modos?</string>
+    <string name="import_duplicate_playlist_message">Ya existe una lista llamada \u0022%1$s\u0022 con %2$d canciones. ¿Importar de todos modos?</string>
     <string name="import_duplicate_playlist_import_anyway">Importar de todos modos</string>
     <string name="import_duplicate_playlist_skip">Omitir</string>
     <string name="import_large_playlist_notice">Se detectó una lista grande (%1$d canciones). La importación se ejecuta en segundo plano y te notificará cuando termine.</string>

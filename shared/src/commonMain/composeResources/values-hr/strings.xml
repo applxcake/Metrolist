@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Početna</string>
     <string name="offline_mode">Izvanmrežni način rada</string>
     <string name="songs">Pjesme</string>
@@ -332,10 +335,10 @@
     <string name="appearance_enable_haptic_feedback">Haptička povratna informacija</string>
     <string name="appearance_enable_haptic_feedback_description">Vibriraj na pritisak gumba i interakcije</string>
     <string name="appearance_auto_playlists">Automatski popisi pjesama</string>
-    <string name="appearance_show_liked_playlist">Prikaži popis za reprodukciju \"Sviđa mi se\"</string>
-    <string name="appearance_show_downloaded_playlist">Prikaži popis za reprodukciju \"Preuzeto\"</string>
-    <string name="appearance_show_top_playlist">Prikaži popis za reprodukciju \"Top\"</string>
-    <string name="appearance_show_uploaded_playlist">Prikaži popis za reprodukciju \"Preneseno*</string>
+    <string name="appearance_show_liked_playlist">Prikaži popis za reprodukciju \u0022Sviđa mi se\u0022</string>
+    <string name="appearance_show_downloaded_playlist">Prikaži popis za reprodukciju \u0022Preuzeto\u0022</string>
+    <string name="appearance_show_top_playlist">Prikaži popis za reprodukciju \u0022Top\u0022</string>
+    <string name="appearance_show_uploaded_playlist">Prikaži popis za reprodukciju \u0022Preneseno*</string>
     <string name="player_settings_title">Plejer i zvuk</string>
     <string name="lyrics_text_position_left">Lijevo</string>
     <string name="lyrics_text_position_center">Centar</string>

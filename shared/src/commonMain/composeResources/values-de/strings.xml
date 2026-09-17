@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Startseite</string>
     <string name="offline_mode">Offline-Modus</string>
     <string name="songs">Songs</string>
@@ -419,11 +422,11 @@
     <string name="appearance_enable_haptic_feedback">Haptisches Feedback</string>
     <string name="appearance_enable_haptic_feedback_description">Bei Knopfdruck und Interaktionen vibrieren</string>
     <string name="appearance_auto_playlists">Automatische Playlists</string>
-    <string name="appearance_show_liked_playlist">\"Gelikte Songs\"-Playlist anzeigen</string>
-    <string name="appearance_show_downloaded_playlist">\"Downloads\"-Playlist anzeigen</string>
+    <string name="appearance_show_liked_playlist">\u0022Gelikte Songs\u0022-Playlist anzeigen</string>
+    <string name="appearance_show_downloaded_playlist">\u0022Downloads\u0022-Playlist anzeigen</string>
     <string name="appearance_show_top_playlist">Top-Playlist anzeigen</string>
-    <string name="appearance_show_uploaded_playlist">\"Hochgeladen\"-Playlist anzeigen</string>
-    <string name="appearance_show_cached_playlist">\"Im Cache\"-Playlist anzeigen</string>
+    <string name="appearance_show_uploaded_playlist">\u0022Hochgeladen\u0022-Playlist anzeigen</string>
+    <string name="appearance_show_cached_playlist">\u0022Im Cache\u0022-Playlist anzeigen</string>
     <string name="player_settings_title">Player und Audio</string>
     <string name="lyrics_settings_title">Lyrics</string>
     <string name="lyrics_upstream_providers">Lyrics Quellen</string>
@@ -489,7 +492,7 @@
     <string name="prompt_continue_playback">Vor dem Fortsetzen der Wiedergabe fragen</string>
     <string name="prompt_continue_playback_desc">Stellt die vorherige Warteschlange pausiert wieder her und fragt beim Öffnen der App vor dem Fortsetzen der Wiedergabe nach.</string>
     <string name="continue_playback_title">Wiedergabe fortsetzen?</string>
-    <string name="continue_playback_message">Wiedergabe von \"%1$s\" fortsetzen?</string>
+    <string name="continue_playback_message">Wiedergabe von \u0022%1$s\u0022 fortsetzen?</string>
     <string name="yes">Ja</string>
     <string name="no">Nein</string>
     <string name="voice_search">Sprachsuche</string>
@@ -560,7 +563,7 @@
     <string name="scrobble_connected_as">Verbunden als %1$s</string>
     <string name="scrobble_tap_to_disconnect">Tippen zum Trennen</string>
     <string name="scrobble_enable">Scrobbeln aktivieren</string>
-    <string name="scrobble_now_playing">\"Aktuelle Wiedergabe\"-Updates</string>
+    <string name="scrobble_now_playing">\u0022Aktuelle Wiedergabe\u0022-Updates</string>
     <string name="scrobble_connecting">Verbindung wird hergestellt…</string>
     <string name="scrobble_login_required_error">Bitte gib Benutzername und Passwort ein</string>
     <string name="scrobble_login_failed">Anmeldung fehlgeschlagen</string>
@@ -683,7 +686,7 @@
     <string name="updates_changelogs">Änderungsprotokolle</string>
     <string name="updates_last_check">Letzte erfolgreiche Updateprüfung</string>
     <string name="updates_pending_title">Ausstehendes Update</string>
-    <string name="updates_download_progress">Update wird heruntergeladen: %1$d%%</string>
+    <string name="updates_download_progress">Update wird heruntergeladen: %1$d%2$s</string>
     <string name="updates_version">Metrolist-Version</string>
     <string name="updates_size">Größe des Updates</string>
     <string name="updates_date">Datum</string>
@@ -722,7 +725,7 @@
     <string name="device_connect_loopback">Führe Loopback-Selbsttest aus</string>
     <string name="device_connect_rescan">Erneut scannen</string>
     <string name="device_connect_account_mismatch">Anderer Account</string>
-    <string name="device_connect_permission_needed">\"Geräte in der Nähe\"-Berechtigung ist erforderlich, um Geräte im Netzwerk zu finden.</string>
+    <string name="device_connect_permission_needed">\u0022Geräte in der Nähe\u0022-Berechtigung ist erforderlich, um Geräte im Netzwerk zu finden.</string>
     <string name="device_connect_grant_permission">Berechtigung gewähren</string>
     <string name="device_connect_log">Verbindungsprotokoll</string>
     <string name="device_connect_log_events">Ereignisse</string>
@@ -741,7 +744,7 @@
     <string name="lastfm_friends_loading">Lade Freundesaktivität…</string>
     <string name="lastfm_friends_empty">Derzeit keine Aktivität von Freunden. Folgt euch gegenseitig auf Last.fm, um Freunde zu werden.</string>
     <string name="lastfm_friends_error">Konnte Freundesaktivität nicht laden</string>
-    <string name="side_menu_pin_to_app_bar">\"An App-Leiste anheften\"</string>
+    <string name="side_menu_pin_to_app_bar">\u0022An App-Leiste anheften\u0022</string>
     <string name="side_menu_unpin_from_app_bar">Von App-Leiste lösen</string>
     <string name="action_cannot_be_undone">Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="add">Hinzufügen</string>
@@ -1337,7 +1340,7 @@
     </plurals>
     <string name="sleep_timer_custom">Benutzerdefiniert</string>
     <string name="player_settings_category">Kategorie</string>
-    <string name="disable_load_more_when_repeat_all">Automatisches Laden im Wiederholungsmodus \"Alle\" deaktivieren</string>
+    <string name="disable_load_more_when_repeat_all">Automatisches Laden im Wiederholungsmodus \u0022Alle\u0022 deaktivieren</string>
     <string name="disable_load_more_when_repeat_all_desc">Nicht automatisch weitere Songs oder ähnliche Inhalte laden, wenn der Wiederholungsmodus „Alle“ aktiviert ist</string>
     <string name="pause_music_when_media_is_muted">Musik pausieren, wenn Medien stummgeschaltet sind</string>
     <string name="keep_screen_on_when_player_is_expanded">Bildschirm eingeschaltet lassen, wenn erweiterte Player geöffnet ist</string>
@@ -1351,7 +1354,7 @@
     <string name="offline_content">Offline-Inhalte</string>
     <string name="romanizer_feature_name">Romanisierungs-Bibliotheken</string>
     <string name="romanizer_download_description">Lokale japanische (15MB) und chinesische Romanisierungs-Bibliotheken herunterladen, um die Offline-Leistung zu verbessern.</string>
-    <string name="romanizer_downloading">Herunterladen (%1$d%%)…</string>
+    <string name="romanizer_downloading">Herunterladen (%1$d%2$s)…</string>
     <string name="romanizer_installed">Installiert</string>
     <string name="romanizer_download_failed">Download fehlgeschlagen</string>
     <string name="lyrics_offset">Lyrics-Offset</string>
@@ -1929,12 +1932,12 @@
     <string name="shortcuts_navigation_interface">Navigation &amp; Oberfläche</string>
     <string name="shortcut_play_pause">Wiedergabe / Pause</string>
     <string name="shortcut_seek_backward_forward">5s vor / zurück springen</string>
-    <string name="shortcut_jump_percent" formatted="false">Zu 0% – 90% springen</string>
+    <string name="shortcut_jump_percent" formatted="false">Zu 0\u0025 – 90\u0025 springen</string>
     <string name="shortcut_next_track">Nächster Titel</string>
     <string name="shortcut_previous_track">Vorheriger Titel</string>
     <string name="shortcut_toggle_shuffle">Shuffle umschalten</string>
     <string name="shortcut_cycle_repeat">Wiederholmodus durchschalten</string>
-    <string name="shortcut_volume_up_down">Lautstärke um 10% erhöhen/verringern</string>
+    <string name="shortcut_volume_up_down">Lautstärke um 10\u0025 erhöhen/verringern</string>
     <string name="shortcut_volume_step">Lautstärke schrittweise erhöhen / verringern</string>
     <string name="shortcut_mute_unmute">Stummschalten / Stummschaltung aufheben</string>
     <string name="shortcut_toggle_video">Video-Modus / Ansicht umschalten</string>
@@ -2360,6 +2363,6 @@
     <string name="import_error_unsupported_playlist_entries">Diese Playlist enthält lokale Dateien oder direkte Links, auf die Android nicht zugreifen kann. Importiere eine Playlist mit YouTube-Links oder wähle die lokalen Dateien auf dem Desktop aus.</string>
     <string name="import_error_local_files_require_local_playlist">Lokale Audiodateien können nur in eine lokale Playlist importiert werden.</string>
     <string name="import_error_file_read_failed">Die Playlist-Datei konnte nicht gelesen werden. Wähle sie erneut aus und erlaube den Dateizugriff.</string>
-    <string name="downloading_percent">Herunterladen… %1$d%%</string>
-    <string name="lastfm_scrobble_percentage">Prozent: %1$d%%</string>
+    <string name="downloading_percent">Herunterladen… %1$d%2$s</string>
+    <string name="lastfm_scrobble_percentage">Prozent: %1$d%2$s</string>
 </resources>

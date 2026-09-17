@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Domov</string>
     <string name="offline_mode">Režim Offline</string>
     <string name="songs">Piesne</string>
@@ -378,7 +381,7 @@
     <string name="uploaded_playlist_name">Nahrané</string>
     <string name="prompt_continue_playback">Pred pokračovaním v prehrávaní sa opýtať</string>
     <string name="continue_playback_title">Pokračovať v prehrávaní?</string>
-    <string name="continue_playback_message">Pokračovať v prehrávaní \"%1$s\"?</string>
+    <string name="continue_playback_message">Pokračovať v prehrávaní \u0022%1$s\u0022?</string>
     <string name="yes">Áno</string>
     <string name="no">Nie</string>
     <string name="voice_search">Hlasové vyhľadávanie</string>

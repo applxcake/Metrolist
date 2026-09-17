@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Beranda</string>
     <string name="offline_mode">Mode offline</string>
     <string name="songs">Lagu</string>
@@ -423,7 +426,7 @@
     <string name="prompt_continue_playback">Tanya sebelum melanjutkan pemutaran</string>
     <string name="prompt_continue_playback_desc">Pulihkan antrean yang dijeda sebelumnya dan tanya sebelum melanjutkan pemutaran saat aplikasi dibuka.</string>
     <string name="continue_playback_title">Lanjutkan pemutaran?</string>
-    <string name="continue_playback_message">Lanjutkan pemutaran \"%1$s\"?</string>
+    <string name="continue_playback_message">Lanjutkan pemutaran \u0022%1$s\u0022?</string>
     <string name="yes">Ya</string>
     <string name="no">Tidak</string>
     <string name="voice_search">Pencarian suara</string>
@@ -588,7 +591,7 @@
     <string name="updates_changelogs">Catatan Perubahan</string>
     <string name="updates_last_check">Pemeriksaan pembaruan terakhir yang berhasil</string>
     <string name="updates_pending_title">Pembaruan tertunda</string>
-    <string name="updates_download_progress">Mengunduh pembaruan: %1$d%%</string>
+    <string name="updates_download_progress">Mengunduh pembaruan: %1$d%2$s</string>
     <string name="updates_version">Versi Metrolist</string>
     <string name="updates_size">Ukuran Pembaruan</string>
     <string name="updates_date">Tanggal</string>
@@ -1140,7 +1143,7 @@
     <string name="import_error_empty_playlist">Playlist tidak memiliki lagu yang dapat diimpor.</string>
     <string name="import_error_load_failed">Gagal memuat playlist: %1$s</string>
     <string name="import_duplicate_playlist_title">Playlist sudah ada</string>
-    <string name="import_duplicate_playlist_message">Playlist bernama \"%1$s\" sudah ada dengan %2$d lagu. Tetap impor?</string>
+    <string name="import_duplicate_playlist_message">Playlist bernama \u0022%1$s\u0022 sudah ada dengan %2$d lagu. Tetap impor?</string>
     <string name="import_duplicate_playlist_import_anyway">Tetap impor</string>
     <string name="import_duplicate_playlist_skip">Lewati</string>
     <string name="import_review_tracks_title">Pratinjau Lagu (%1$d)</string>

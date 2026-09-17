@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Home</string>
     <string name="offline_mode">Modalità offline</string>
     <string name="songs">Brani</string>
@@ -12,7 +15,7 @@
         <item quantity="many">%1$d selezionati</item>
         <item quantity="other">%1$d selezionati</item>
     </plurals>
-    <string name="history">Cronologia d\'ascolto</string>
+    <string name="history">Cronologia d\u0027ascolto</string>
     <string name="mood_and_genres">Umori e generi</string>
     <string name="home_footer_greeting">Saluti dal team di metrolist :3</string>
     <string name="account">Account</string>
@@ -139,7 +142,7 @@
     <string name="sleep_timer_minutes">%1$d minuti</string>
     <string name="sleep_timer_end_current_song">Alla fine della canzone</string>
     <string name="sleep_timer_fade_out">Dissolvenza audio</string>
-    <string name="sleep_timer_fade_out_enabled">L\'audio si dissolverà durante l\'ultimo minuto.</string>
+    <string name="sleep_timer_fade_out_enabled">L\u0027audio si dissolverà durante l\u0027ultimo minuto.</string>
     <string name="sleep_timer_remaining">Rimanenti: %1$s</string>
     <string name="sleep_timer_start">Avvia</string>
     <string name="sleep_timer_cancel">Annulla timer</string>
@@ -171,20 +174,20 @@
     <string name="login">Accedi</string>
     <string name="youtube_session_expired_title">La sessione è scaduta</string>
     <string name="youtube_session_expired_message">Accedi per ripristinare le funzionalità di YouTube. Puoi continuare ad ascoltare la musica scaricata e nella cache offline.</string>
-    <string name="audio_quality">Qualità dell\'audio</string>
+    <string name="audio_quality">Qualità dell\u0027audio</string>
     <string name="audio_quality_auto">Automatica</string>
     <string name="audio_quality_high">Alta</string>
     <string name="audio_quality_low">Bassa</string>
     <string name="queue">Coda</string>
     <string name="persistent_queue">Coda persistente</string>
-    <string name="persistent_queue_desc">Ripristina l\'ultima coda all\'apertura dell\'app</string>
+    <string name="persistent_queue_desc">Ripristina l\u0027ultima coda all\u0027apertura dell\u0027app</string>
     <string name="auto_load_more">Carica automaticamente più brani</string>
     <string name="auto_load_more_desc">Aggiungi automaticamente brani simili quando le code di radio e mix stanno per terminare</string>
     <string name="skip_silence">Salta il silenzio</string>
-    <string name="audio_normalization">Normalizzazione dell\'audio</string>
+    <string name="audio_normalization">Normalizzazione dell\u0027audio</string>
     <string name="auto_skip_next_on_error">Salta al prossimo brano quando si verifica un errore</string>
-    <string name="auto_skip_next_on_error_desc">Garantisce un\'esperienza di riproduzione continua</string>
-    <string name="stop_music_on_task_clear">Interrompi la musica quando l\'attività è interrotta</string>
+    <string name="auto_skip_next_on_error_desc">Garantisce un\u0027esperienza di riproduzione continua</string>
+    <string name="stop_music_on_task_clear">Interrompi la musica quando l\u0027attività è interrotta</string>
     <string name="storage">Archiviazione</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">Qualità video musicali</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Risoluzione predefinita usata per i video</string>
@@ -206,8 +209,8 @@
     <string name="max_song_cache_size">Grandezza massima della cache dei brani</string>
     <string name="clear_song_cache">Pulisci la cache dei brani</string>
     <string name="song_cache_location">Posizione della cache dei brani</string>
-    <string name="song_cache_location_internal">Spazio d\'archiviazione dell\'app</string>
-    <string name="song_cache_location_internal_desc">Nascosto nell\'archiviazione</string>
+    <string name="song_cache_location_internal">Spazio d\u0027archiviazione dell\u0027app</string>
+    <string name="song_cache_location_internal_desc">Nascosto nell\u0027archiviazione</string>
     <string name="song_cache_location_shared_media">Cartella media condivisi</string>
     <string name="song_cache_location_shared_media_desc">Visibile sotto Android/media per i gestori di file e gli scanner di media</string>
     <string name="song_cache_location_custom">Cartella personalizzata</string>
@@ -228,7 +231,7 @@
     <string name="animated_cover_resolution_high">Alta (1080p)</string>
     <string name="animated_cover_resolution_original">Originale</string>
     <string name="enable_animated_covers">Abilita copertine animate</string>
-    <string name="enable_animated_covers_desc">Visualizza la copertina dell\'album animata da Apple Music, quando disponibile. Utilizza più archiviazione e dati mobili.</string>
+    <string name="enable_animated_covers_desc">Visualizza la copertina dell\u0027album animata da Apple Music, quando disponibile. Utilizza più archiviazione e dati mobili.</string>
     <string name="pause_listen_history">Sospendi la cronologia degli ascolti</string>
     <string name="queue_youtube_history_when_offline">Metti in coda la cronologia di YouTube quando offline</string>
     <string name="queue_youtube_history_when_offline_desc">Quando abilitato, si riproverà a sincronizzare nella cronologia di ascolti i brani che soddisfano i requisiti. Sospendendo la cronologia ascolti, la durata della cronologia si applicherà comunque.</string>
@@ -240,7 +243,7 @@
     <string name="settings_show_secret">Mostra segreto</string>
     <string name="settings_hide_secret">Nascondi segreto</string>
     <string name="block_screenshots">Impedisci screenshots</string>
-    <string name="block_screenshots_desc">Impedisci screenshots e registrazione dello schermo. Il contenuto dell\'app è inoltre nascosto dalla schermata Recenti e altre schermate non sicure.</string>
+    <string name="block_screenshots_desc">Impedisci screenshots e registrazione dello schermo. Il contenuto dell\u0027app è inoltre nascosto dalla schermata Recenti e altre schermate non sicure.</string>
     <string name="hidden_playlists">Contenuti della libreria nascosti</string>
     <string name="hidden_playlists_desc">Ripristina contenuti che hai nascosto dalla tua libreria</string>
     <string name="hidden_playlists_count">Nascosti:%1$d</string>
@@ -259,7 +262,7 @@
     <string name="dismiss">Ignorare</string>
     <string name="preview">Anteprima</string>
     <string name="about">Informazioni</string>
-    <string name="app_version">Versione dell\'app</string>
+    <string name="app_version">Versione dell\u0027app</string>
     <string name="credits_lead_developer">Sviluppatore principale</string>
     <string name="credits_android_lead">Sviluppatore Android principale</string>
     <string name="credits_desktop_lead">Sviluppatore desktop principale</string>
@@ -304,7 +307,7 @@
     <string name="discord_status_authorized">Autorizzato</string>
     <string name="discord_error_denied">Autorizzazione negata da Discord.</string>
     <string name="discord_error_connection_failed">Non è stato possibile connettersi a Discord. Metrolist riproverà automaticamente.</string>
-    <string name="discord_error_no_browser">Nessun app disponibile per aprire l\'autorizzazione di Discord.</string>
+    <string name="discord_error_no_browser">Nessun app disponibile per aprire l\u0027autorizzazione di Discord.</string>
     <string name="discord_error_token_exchange_failed">Scambio di token fallito. Per favore, riprova.</string>
     <string name="discord_error_token_refresh_failed">Aggiornamento del token fallito. Per favore, accedi nuovamente.</string>
     <string name="discord_error_invalid_scope">Campo non valido. Per favore, accedi nuovamente.</string>
@@ -315,10 +318,10 @@
     <string name="discord_button2_label">Pulsante 2 - Etichetta</string>
     <string name="discord_button2_url">Pulsante 2 — URL</string>
     <string name="discord_refresh_rpc">Aggiorna RPC</string>
-    <string name="discord_refresh_rpc_description">Rinvia l\'attività attuale a Discord</string>
+    <string name="discord_refresh_rpc_description">Rinvia l\u0027attività attuale a Discord</string>
     <string name="discord_refresh_success">Attività aggiornata</string>
     <string name="discord_refresh_rate_limited">Aspetta un attimo prima di aggiornare ancora</string>
-    <string name="discord_refresh_error">Impossibile aggiornare l\'attività</string>
+    <string name="discord_refresh_error">Impossibile aggiornare l\u0027attività</string>
     <string name="integrations">Integrazioni</string>
     <string name="discord_integration_description">Mostra il brano attuale sul tuo profilo Discord</string>
     <string name="lastfm_integration_description">Collega Last.fm e invia i brani ascoltati</string>
@@ -326,7 +329,7 @@
     <string name="listen_together_integration_description">Ascolta musica con gli amici in contemporanea</string>
     <string name="settings_interface">Interfaccia</string>
     <string name="settings_appearance_description">Cambia lo stile di Metrolist</string>
-    <string name="settings_android_auto_description">Cambia l\'interfaccia su Android Auto</string>
+    <string name="settings_android_auto_description">Cambia l\u0027interfaccia su Android Auto</string>
     <string name="settings_playback">Riproduzione</string>
     <string name="settings_player_audio_description">Audio, transizioni, coda</string>
     <string name="track_transition_fade_desc">Sfuma il passaggio dal brano attuale al prossimo</string>
@@ -336,28 +339,28 @@
     <string name="settings_privacy_security">Privacy &amp; Sicurezza</string>
     <string name="settings_privacy_description">Cronologia, restrizioni screenshot</string>
     <string name="settings_storage_data">Archiviazione &amp; Dati</string>
-    <string name="settings_storage_description">Gestione dell\'archiviazione e della cache</string>
+    <string name="settings_storage_description">Gestione dell\u0027archiviazione e della cache</string>
     <string name="settings_backup_restore_description">Backup &amp; ripristino, importa playlists</string>
     <string name="settings_application_about">Applicazione &amp; Riguardo</string>
     <string name="settings_open_supported_links_title">Apri links supportati</string>
-    <string name="settings_open_supported_links_description">Consenti all\'applicazione di aprire i link supportati</string>
+    <string name="settings_open_supported_links_description">Consenti all\u0027applicazione di aprire i link supportati</string>
     <string name="settings_updates_title">Aggiornamenti</string>
     <string name="settings_updates_available_description">È disponibile un nuovo aggiornamento di Metrolist</string>
     <string name="settings_about_title">Riguardo Metrolist</string>
     <string name="settings_search_placeholder">Impostazioni di ricerca</string>
     <string name="settings_search_results">Risultati di ricerca</string>
-    <string name="settings_search_no_results">Nessun\'impostazione trovata</string>
+    <string name="settings_search_no_results">Nessun\u0027impostazione trovata</string>
     <string name="settings_search_no_results_desc">Nessuna corrispondenza per %1$s</string>
     <string name="search_no_results">Nessun risultato trovato</string>
     <string name="back">Indietro</string>
     <string name="appearance_title">Aspetto</string>
     <string name="appearance_theme">Tema</string>
     <string name="appearance_style">Stile</string>
-    <string name="appearance_app_icon">Icona dell\'app</string>
+    <string name="appearance_app_icon">Icona dell\u0027app</string>
     <string name="appearance_app_icon_credit">Icone alternative di Kayé (@thy_k su Discord)</string>
     <string name="material_you_description">Utilizza uno schema di colori generato in stile Material</string>
     <string name="song_artwork_colors">Colori dalla copertina del brano</string>
-    <string name="song_artwork_colors_description">Imposta i colori dell\'app secondo quelli della copertina del brano in riproduzione, quando possibile</string>
+    <string name="song_artwork_colors_description">Imposta i colori dell\u0027app secondo quelli della copertina del brano in riproduzione, quando possibile</string>
     <string name="theme_palette_style">Stile palette</string>
     <string name="theme_palette_style_system_description">Gestito da Android quando i colori di sistema sono attivi</string>
     <string name="theme_palette_tonal_spot">Sfumatura</string>
@@ -375,7 +378,7 @@
     <string name="app_icon_zenith_black">Zenith Black</string>
     <string name="app_icon_zenith_white">Zenith White</string>
     <string name="app_font_choose">Scegli file per il font</string>
-    <string name="app_font_picker_desc">Seleziona un file TTF od OTF. Metrolist lo copierà nell\'archiviazione privata dell\'app.</string>
+    <string name="app_font_picker_desc">Seleziona un file TTF od OTF. Metrolist lo copierà nell\u0027archiviazione privata dell\u0027app.</string>
     <string name="app_font_system">Predefinito di sistema</string>
     <string name="app_font_applied">Utilizzando %1$s</string>
     <string name="app_font_invalid">Impossibile utilizzare quel font. Seleziona un file TTF od OTF valido, dalla dimensione inferiore a 20MB.</string>
@@ -415,7 +418,7 @@
     <string name="appearance_show_search_tab">Mostra la scheda Cerca</string>
     <string name="appearance_show_library_tab">Mostra la scheda Libreria</string>
     <string name="mysterious_fourth_tab">La misteriosa quarta scheda</string>
-    <string name="mysterious_fourth_tab_description">Le altre schede si stanno nascondendo. Apri il menà dell\'account per andare nelle Impostazioni e invitarle a tornare.</string>
+    <string name="mysterious_fourth_tab_description">Le altre schede si stanno nascondendo. Apri il menà dell\u0027account per andare nelle Impostazioni e invitarle a tornare.</string>
     <string name="appearance_slim_bottom_nav">Barra di navigazione inferiore sottile</string>
     <string name="appearance_slim_bottom_nav_description">Rimuovi etichette dalla barra di navigazione</string>
     <string name="appearance_swipe_song_gesture">Gesture di scorrimento per i brani</string>
@@ -446,7 +449,7 @@
     <string name="lyrics_text_position_center">Centro</string>
     <string name="lyrics_text_position_right">Destra</string>
     <string name="lyrics_respect_agent_positioning">Rispetta il posizionamento degli agenti</string>
-    <string name="lyrics_respect_agent_positioning_desc">Allinea i testi in base al ruolo dell\'agente (es. voce di sottofondo).</string>
+    <string name="lyrics_respect_agent_positioning_desc">Allinea i testi in base al ruolo dell\u0027agente (es. voce di sottofondo).</string>
     <string name="lyrics_alignment">Allineamento testi</string>
     <string name="lyrics_behavior">Comportamento testi</string>
     <string name="lyrics_hide_status_bar_fullscreen">Nacondi i controlli in modalità schermo intero</string>
@@ -456,17 +459,17 @@
     <string name="lyrics_auto_scroll">Scorrimento automatico testo</string>
     <string name="lyrics_auto_scroll_desc">Fai scorrere i testi automaticamente durante la riproduzione.</string>
     <string name="lyrics_show_on_player">Mostra i testi nel lettore</string>
-    <string name="lyrics_show_on_player_desc">Mostra la linea di testo attiva sulla cover dell\'album.</string>
+    <string name="lyrics_show_on_player_desc">Mostra la linea di testo attiva sulla cover dell\u0027album.</string>
     <string name="lyrics_display">Visualizzazione</string>
     <string name="privacy_settings_title">Privacy</string>
-    <string name="history_duration_desc">Tempo di riproduzione minimo prima di salvare nella cronologia d\'ascolto</string>
+    <string name="history_duration_desc">Tempo di riproduzione minimo prima di salvare nella cronologia d\u0027ascolto</string>
     <string name="privacy_blocklists">Liste bloccati</string>
     <string name="blocked_songs">Brani non piaciuti</string>
     <string name="blocked_songs_desc">Brani saltati e nascosti dalle code di riproduzione, raccomandazioni e statistiche</string>
     <string name="blocked_artists">Artisti bloccati</string>
     <string name="blocked_artists_desc">Artisti bloccati dalle code di riproduzione, raccomandazioni e statistiche</string>
     <string name="blocked_songs_empty">Nessun brano non piaciuto</string>
-    <string name="blocked_songs_empty_desc">Metti \"Non mi piace\" ad un brano dal menù del lettore per non riprodurlo o raccomandarlo.</string>
+    <string name="blocked_songs_empty_desc">Metti \u0022Non mi piace\u0022 ad un brano dal menù del lettore per non riprodurlo o raccomandarlo.</string>
     <string name="blocked_artists_empty">Nessun artista bloccato</string>
     <string name="blocked_artists_empty_desc">Blocca un artista dal menù di riproduzione, per prevenire che venga riprodotto e consigliato.</string>
     <plurals name="blocked_songs_count">
@@ -480,7 +483,7 @@
         <item quantity="other">%1$d artisti bloccati</item>
     </plurals>
     <string name="android_auto_pinned_playlists">Playlists fissate durante la guida</string>
-    <string name="android_auto_pinned_playlists_desc">Scegli fino a sei playlists da mostrare per prime sul menù home dell\'auto, per essere riprodotte con un solo tocco. Viene mantenuto l\'ordine con cui sono selezionate.</string>
+    <string name="android_auto_pinned_playlists_desc">Scegli fino a sei playlists da mostrare per prime sul menù home dell\u0027auto, per essere riprodotte con un solo tocco. Viene mantenuto l\u0027ordine con cui sono selezionate.</string>
     <string name="android_auto_pinned_playlists_count">Fissate: %1$d di %2$d</string>
     <string name="android_auto_choose_pinned_playlists">Scegli le playlists per la guida</string>
     <string name="android_auto_pinned_playlist_mode">Riproduzione delle playlists</string>
@@ -493,7 +496,7 @@
     <string name="my_top_100">La mia top 100</string>
     <string name="uploaded_playlist_name">Caricato</string>
     <string name="prompt_continue_playback">Chiedi prima di proseguire con la riproduzione</string>
-    <string name="prompt_continue_playback_desc">All\'apertura dell\'app, ripristina la coda precedente mettendola in pausa; chiedi conferma prima di continuare con la riproduzione.</string>
+    <string name="prompt_continue_playback_desc">All\u0027apertura dell\u0027app, ripristina la coda precedente mettendola in pausa; chiedi conferma prima di continuare con la riproduzione.</string>
     <string name="continue_playback_title">Continuare riproduzione?</string>
     <string name="continue_playback_message">Continuare con la riproduzione di %1$s?</string>
     <string name="yes">Si</string>
@@ -501,7 +504,7 @@
     <string name="voice_search">Ricerca vocale</string>
     <string name="voice_search_prompt">Cosa vuoi ascoltare?</string>
     <string name="voice_search_unavailable">La ricerca vocale non è disponibile su questo dispositivo.</string>
-    <string name="voice_search_setting_desc">Utilizza l\'icona del microfono per la ricerca vocale. Mantieni premuta l\'icona di ricerca per identificare la musica riprodotta nelle vicinanze.</string>
+    <string name="voice_search_setting_desc">Utilizza l\u0027icona del microfono per la ricerca vocale. Mantieni premuta l\u0027icona di ricerca per identificare la musica riprodotta nelle vicinanze.</string>
     <string name="backup_restore_title">Backup &amp; ripristino</string>
     <string name="import_csv_playlist">Importa playlist tramite CSV</string>
     <string name="import_csv_playlist_description">Risolvi i brani CSV e crea una playlist locale o di YouTube Music</string>
@@ -542,7 +545,7 @@
     </plurals>
     <string name="spotify_import_skipped_details">Le seguenti playlist non sono state caricate:\n%1$s</string>
     <string name="spotify_login_failed">Accesso a Spotify fallito: %1$s</string>
-    <string name="spotify_login_page_failed">Non è stato possibile caricare l\'accesso a Spotify: %1$s</string>
+    <string name="spotify_login_page_failed">Non è stato possibile caricare l\u0027accesso a Spotify: %1$s</string>
     <string name="spotify_library_load_failed">Non è stato possibile caricare la tua libreria Spotify: %1$s</string>
     <string name="spotify_playlist_load_failed">Non è stato possibile caricare le playlists di Spotify selezionate: %1$s</string>
     <string name="import_playlist">Importa playlist</string>
@@ -558,11 +561,11 @@
     </plurals>
     <string name="playlist_import_no_new_songs">Nessun nuovo brano aggiunto.</string>
     <string name="playlist_import_no_matches">Non è stato trovato alcun brano corrispondente riproducibile su YouTube Music.</string>
-    <string name="backup_restore_export_desc">Esporta impostazioni, database della libreria, i tuoi \"mi piace\" e cronologia in un file zip.</string>
-    <string name="backup_restore_import_desc">Ripristina un backup di Metrolist. In seguito ad un ripristino andato a buon fine, l\'app si riavvierà.</string>
+    <string name="backup_restore_export_desc">Esporta impostazioni, database della libreria, i tuoi \u0022mi piace\u0022 e cronologia in un file zip.</string>
+    <string name="backup_restore_import_desc">Ripristina un backup di Metrolist. In seguito ad un ripristino andato a buon fine, l\u0027app si riavvierà.</string>
     <string name="backup_restore_busy">Elaborando…</string>
     <string name="backup_sensitive_title">Backup sensibile</string>
-    <string name="backup_sensitive_message">I backups contengono le tue chiavi API, credenziali dell\'account, cookies di autenticazione, tokens di sessione ed altre informazioni sensibili. Chiunque entri in possesso di questo file POTRÀ accedere ai tuoi accounts. Conservalo con cura e NON CONDIVIDERLO MAI.</string>
+    <string name="backup_sensitive_message">I backups contengono le tue chiavi API, credenziali dell\u0027account, cookies di autenticazione, tokens di sessione ed altre informazioni sensibili. Chiunque entri in possesso di questo file POTRÀ accedere ai tuoi accounts. Conservalo con cura e NON CONDIVIDERLO MAI.</string>
     <string name="restore_in_progress">Ripristinando il tuo backup...\nMetrolist si riavvierà automaticamente.</string>
     <string name="scrobble_section">Scrobbling</string>
     <string name="scrobble_not_connected">Non collegato</string>
@@ -600,18 +603,18 @@
     <string name="listenbrainz_now_playing_description">Mostra il brano in riproduzione su ListenBrainz</string>
     <string name="listenbrainz_connect_title">Connettiti a ListenBrainz</string>
     <string name="listenbrainz_user_token">Token utente</string>
-    <string name="restore_database_incompatible">Questo backup utilizza la versione %1$d del database, ma quest\'app supporta solo fino alla versione %2$d. Aggiorna Metrolist e riprova.</string>
+    <string name="restore_database_incompatible">Questo backup utilizza la versione %1$d del database, ma quest\u0027app supporta solo fino alla versione %2$d. Aggiorna Metrolist e riprova.</string>
     <string name="restore_failed_detail">Non è stato possibile ripristinare il backup mentre %1$s\n\nCausa: %2$s</string>
-    <string name="restore_error_unknown">Nessun\'informazione aggiuntiva disponibile.</string>
+    <string name="restore_error_unknown">Nessun\u0027informazione aggiuntiva disponibile.</string>
     <string name="restore_stage_reading_backup">Leggendo il file di backup</string>
     <string name="restore_stage_reading_settings">Leggendo le impostazioni tradizionali</string>
     <string name="restore_stage_validating_database">Controllando il database del backup</string>
     <string name="restore_stage_converting_database">Convertendo il database tradizionale</string>
-    <string name="restore_stage_stopping_app">Preparando l\'app per il ripristino</string>
+    <string name="restore_stage_stopping_app">Preparando l\u0027app per il ripristino</string>
     <string name="restore_stage_installing_database">Installando il database ripristinato</string>
     <string name="restore_stage_verifying_database">Aprendo il database ripristinato</string>
     <string name="restore_stage_applying_settings">Applicando le impostazioni ripristinate</string>
-    <string name="restore_stage_restarting_app">Riavviando l\'app</string>
+    <string name="restore_stage_restarting_app">Riavviando l\u0027app</string>
     <string name="widget_playlists_description">Scorciatoie playlist con controlli del mini-riproduttore</string>
     <string name="choose_something_below">Seleziona qualcosa qui sotto</string>
     <string name="content_filters_title">Filtri dei contenuti</string>
@@ -632,7 +635,7 @@
     <string name="show_subscriber_count">Mostra il contatore degli iscritti</string>
     <string name="show_subscriber_count_desc">Mostra il contatore degli iscritti su YouTube nelle pagine degli artisti</string>
     <string name="show_monthly_listeners">Mostra ascoltatori mensili</string>
-    <string name="show_monthly_listeners_desc">Mostra il numero stimato di ascoltatori mensili sulle pagine dell\'artista</string>
+    <string name="show_monthly_listeners_desc">Mostra il numero stimato di ascoltatori mensili sulle pagine dell\u0027artista</string>
     <string name="listen_together_create_room">Crea stanza</string>
     <string name="listen_together_join_room">Unisciti alla stanza</string>
     <string name="listen_together_entry_subtitle">Ascolta la musica con i tuoi amici in tempo reale.</string>
@@ -652,7 +655,7 @@
     <string name="listen_together_guest_choice_message">Vuoi aggiungere questo brano alla coda della stanza o lasciare la sessione e ascoltarlo da solo?</string>
     <string name="listen_together_guest_queue">Aggiungi alla coda della stanza</string>
     <string name="listen_together_guest_solo">Esci e ascoltala da solo</string>
-    <string name="listen_together_waiting_for_approval">In attesa dell\'approvazione dell\'host…</string>
+    <string name="listen_together_waiting_for_approval">In attesa dell\u0027approvazione dell\u0027host…</string>
     <string name="listen_together_host">Host</string>
     <string name="player_type">Stile lettore</string>
     <string name="player_type_modern">Moderno</string>
@@ -669,7 +672,7 @@
     <string name="playback_speed_description">Cambia la velocità e tonalità del brano</string>
     <string name="share_lyrics">Condividi testo</string>
     <string name="equalizer">Equalizzatore</string>
-    <string name="adjust_audio_equalizer">Regola l\'equalizzatore audio</string>
+    <string name="adjust_audio_equalizer">Regola l\u0027equalizzatore audio</string>
     <string name="equalizer_not_found">App equalizzatore non trovata</string>
     <string name="queue_current_playing">Stai ascoltando</string>
     <string name="queue_current_paused">In pausa</string>
@@ -680,7 +683,7 @@
     <string name="use_rounded_rect_play_button">Usa il pulsante Play rettangolare</string>
     <string name="artwork">Arte album</string>
     <string name="apple_music_artwork_title">Arte album Apple Music</string>
-    <string name="apple_music_artwork_description">Usa l\'arte dell\'album proveniente da Apple Music come sorgente primaria. Usa quella di default se non viene trovato un abbinamento.</string>
+    <string name="apple_music_artwork_description">Usa l\u0027arte dell\u0027album proveniente da Apple Music come sorgente primaria. Usa quella di default se non viene trovato un abbinamento.</string>
     <string name="updates_title">Aggiornamento app</string>
     <string name="updates_check">Cerca aggiornamenti</string>
     <string name="updates_checking">Controllo gli aggiornamenti…</string>
@@ -688,7 +691,7 @@
     <string name="updates_error">Non è stato possibile controllare gli aggiornamenti</string>
     <string name="updates_status_current">Aggiornato a Metrolist %1$s</string>
     <string name="updates_auto_check">Controlla in automatico gli aggiornamenti</string>
-    <string name="updates_notifications">Attiva le notifiche d\'aggiornamento</string>
+    <string name="updates_notifications">Attiva le notifiche d\u0027aggiornamento</string>
     <string name="updates_changelogs">Changelog</string>
     <string name="updates_last_check">Ultimo controllo</string>
     <string name="updates_pending_title">Aggiornamento disponibile</string>
@@ -699,24 +702,24 @@
     <string name="updates_install">Installa</string>
     <string name="updates_retry">Riprova</string>
     <string name="updates_available_title">Metrolist %1$s è disponibile</string>
-    <string name="updates_available_message">Tocca \"Aggiorna\" per scaricare l\'aggiornamento e proseguire con l\'installer Android.</string>
-    <string name="updates_changelog_preview">Cosa c\'è di nuovo</string>
+    <string name="updates_available_message">Tocca \u0022Aggiorna\u0022 per scaricare l\u0027aggiornamento e proseguire con l\u0027installer Android.</string>
+    <string name="updates_changelog_preview">Cosa c\u0027è di nuovo</string>
     <string name="updates_pending_parenthetical">(aggiornamento in attesa)</string>
     <string name="update_pending">Aggiornamento in attesa</string>
     <string name="updates_action">Aggiorna</string>
     <string name="updates_notification_title">Metrolist %1$s è pronto</string>
-    <string name="updates_notification_text">Tocca per scaricare e installare l\'aggiornamento</string>
+    <string name="updates_notification_text">Tocca per scaricare e installare l\u0027aggiornamento</string>
     <string name="updates_channel_name">Aggiornamenti app</string>
     <string name="updates_channel_description">Notifiche sulle nuove versioni di Metrolist</string>
-    <string name="updates_download_failed">Non è stato possibile scaricare l\'aggiornamento.</string>
-    <string name="updates_digest_failed">L\'aggiornamento scaricato non corrisponde al checksum di GitHub.</string>
-    <string name="updates_installer_failed">L\'installer di Android non è disponibile o l\'installazione delle app non è consentito.</string>
+    <string name="updates_download_failed">Non è stato possibile scaricare l\u0027aggiornamento.</string>
+    <string name="updates_digest_failed">L\u0027aggiornamento scaricato non corrisponde al checksum di GitHub.</string>
+    <string name="updates_installer_failed">L\u0027installer di Android non è disponibile o l\u0027installazione delle app non è consentito.</string>
     <string name="updates_release_unavailable">Questo rilascio non include un APK compatibile.</string>
-    <string name="updates_release_notes_title">Cosa c\'è di nuovo in Metrolist %1$s</string>
+    <string name="updates_release_notes_title">Cosa c\u0027è di nuovo in Metrolist %1$s</string>
     <string name="device_connect_title">Device Connect</string>
     <string name="device_connect_beta">Beta</string>
     <string name="device_connect_enable">Attiva</string>
-    <string name="device_connect_open_mode">Modalità aperta: non hai fatto l\'accesso, perciò qualsiasi dispositivo nelle vicinanze può collegarsi.</string>
+    <string name="device_connect_open_mode">Modalità aperta: non hai fatto l\u0027accesso, perciò qualsiasi dispositivo nelle vicinanze può collegarsi.</string>
     <string name="copy_logs">Copia log</string>
     <string name="device_connect_logs_copied">Log copiato negli appunti</string>
     <string name="device_connect_running">In esecuzione · porta %1$d · %2$s</string>
@@ -739,17 +742,17 @@
     <string name="side_menu_view_token">Vedi token</string>
     <string name="side_menu_view_token_confirm">Tocca ancora per vedere il token</string>
     <string name="side_menu_personalized_content">Contenuto personalizzato</string>
-    <string name="side_menu_auto_sync">Sincronizza in automatico con l\'account</string>
+    <string name="side_menu_auto_sync">Sincronizza in automatico con l\u0027account</string>
     <string name="side_menu_section_app">App</string>
     <string name="side_menu_friend_activity">Attività degli amici</string>
     <string name="side_menu_friend_activity_live">Ora</string>
     <string name="lastfm_friends_connect_hint">Connetti il tuo account Last.fm per vedere cosa stanno ascoltando i tuoi amici</string>
-    <string name="lastfm_friends_loading">Caricando l\'attività degli amici…</string>
+    <string name="lastfm_friends_loading">Caricando l\u0027attività degli amici…</string>
     <string name="lastfm_friends_empty">Nessuna attività. Seguitevi a vicenda su Last.fm per diventare amici.</string>
-    <string name="lastfm_friends_error">Impossibile caricare l\'attività degli amici</string>
+    <string name="lastfm_friends_error">Impossibile caricare l\u0027attività degli amici</string>
     <string name="side_menu_pin_to_app_bar">Fissa nella barra superiore</string>
     <string name="side_menu_unpin_from_app_bar">Rimuovi dalla barra superiore</string>
-    <string name="action_cannot_be_undone">Quest\'azione non potrà essere annullata.</string>
+    <string name="action_cannot_be_undone">Quest\u0027azione non potrà essere annullata.</string>
     <string name="add">Aggiungi</string>
     <string name="add_a_song">Aggiungi un brano</string>
     <string name="added_song">%1$s aggiunti</string>
@@ -765,9 +768,9 @@
     <string name="ai_provider_compatible">Compatibile con %1$s</string>
     <string name="ai_provider_keyless">%1$s (senza chiave)</string>
     <string name="ai_provider_built_in_local">Integrato / Locale</string>
-    <string name="ai_runtime">Tempo d\'esecuzione</string>
+    <string name="ai_runtime">Tempo d\u0027esecuzione</string>
     <string name="ai_same_provider_default">Stesso provider predefinito</string>
-    <string name="ai_api_key_label">Chiave API per l\'IA</string>
+    <string name="ai_api_key_label">Chiave API per l\u0027IA</string>
     <string name="ai_system_prompt_label">Prompt del sistema</string>
     <string name="ai_translation_enable">Abilita la traduzione con IA</string>
     <string name="ai_translation_enable_description">Usa le traduzioni salvate nella cache e raggruppa le richieste in background duplicate.</string>
@@ -801,7 +804,7 @@
     <string name="liquid">Liquido</string>
     <string name="browse">Naviga</string>
     <string name="cached_audio">Audio nella cache</string>
-    <string name="checking_shazam_fingerprint">Generando l\'impronta audio e controllando Shazam.</string>
+    <string name="checking_shazam_fingerprint">Generando l\u0027impronta audio e controllando Shazam.</string>
     <string name="choose_lyrics">Scegli testo</string>
     <string name="clear_recent_from_searches_question">Cancellare i brani dalle ricerche recenti?</string>
     <string name="clear_recent_searches_question">Cancellare le ricerche recenti?</string>
@@ -828,9 +831,9 @@
     <string name="delete_downloaded_episodes">Elimina episodi scaricati</string>
     <string name="delete_failed">Eliminazione fallita</string>
     <string name="delete_playlist">Elimina playlist</string>
-    <string name="delete_playlist_description">Quest\'azione rimuoverà la playlist da YouTube Music.</string>
+    <string name="delete_playlist_description">Quest\u0027azione rimuoverà la playlist da YouTube Music.</string>
     <string name="delete_playlist_question">Eliminare la playlist?</string>
-    <string name="delete_playlist_youtube_message">Quest\'azione rimuoverà %1$s da YouTube Music.</string>
+    <string name="delete_playlist_youtube_message">Quest\u0027azione rimuoverà %1$s da YouTube Music.</string>
     <string name="delete_selected_count">Elimina (%1$d)</string>
     <string name="deselect_all">Deseleziona tutto</string>
     <string name="device_connect_devices">Dispositivi</string>
@@ -844,7 +847,7 @@
     <string name="download_notifications_required">Le notifiche sono necessarie per i download</string>
     <string name="drag_to_reorder">Trascina per riordinare</string>
     <string name="duration">Durata</string>
-    <string name="edit_song_description">Modifica il titolo della canzone e l\'artista</string>
+    <string name="edit_song_description">Modifica il titolo della canzone e l\u0027artista</string>
     <string name="endpoint_url">Endpoint URL</string>
     <string name="episode">Episodio</string>
     <string name="episode_actions">Azioni episodio</string>
@@ -868,13 +871,13 @@
     <string name="import_error_unsupported_playlist_entries">Questa playlist contiene file locali o collegamenti diretti a cui Android non può accedere. Importa una playlist con collegamenti YouTube oppure scegli i file locali sul computer.</string>
     <string name="import_error_local_files_require_local_playlist">I file audio locali possono essere importati solo in una playlist locale.</string>
     <string name="import_error_file_read_failed">Impossibile leggere il file della playlist. Selezionalo di nuovo e concedi l’accesso al file.</string>
-    <string name="history_deleting_title">Eliminando l\'elemento della cronologia</string>
+    <string name="history_deleting_title">Eliminando l\u0027elemento della cronologia</string>
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Modalità schermo intero</string>
     <string name="export_format_csv_description">Elenco brani per i fogli di calcolo</string>
     <string name="export_saved">Esportazione salvata</string>
     <string name="genre">Genere</string>
     <string name="history_delete_locally">Elimina localmente</string>
-    <string name="ai_translation_trigger_manual_description">Usa l\'opzione dal menù dei testi per ciascuna traccia</string>
+    <string name="ai_translation_trigger_manual_description">Usa l\u0027opzione dal menù dei testi per ciascuna traccia</string>
     <string name="duplicate_song">Brano duplicato</string>
     <string name="expand">Espandi</string>
     <string name="collapse">Riduci</string>
@@ -888,12 +891,12 @@
     <string name="history_also_delete_from_youtube">Lo elimina anche da YouTube</string>
     <string name="history_delete_from_youtube">Elimina anche da YouTube</string>
     <string name="history_delete_item_title">Eliminarlo dalla cronologia?</string>
-    <string name="history_deleting_message">Attendere mentre l\'elemento viene eliminato.</string>
+    <string name="history_deleting_message">Attendere mentre l\u0027elemento viene eliminato.</string>
     <string name="paired_room_save_hint">Salva questa stanza se vuoi riconnettere i dispositivi alla stessa sessione condivisa.</string>
     <string name="lyrics_source_preference">Sorgente testi preferita</string>
-    <string name="updates_download_progress">Sto scaricando l\'aggiornamento: %1$d%%</string>
+    <string name="updates_download_progress">Sto scaricando l\u0027aggiornamento: %1$d%2$s</string>
     <string name="expanded">Espanso</string>
-    <string name="authentication_data_extraction_failed">Errore nell\'estrazione dei dati di autenticazione. Riprova di nuovo.</string>
+    <string name="authentication_data_extraction_failed">Errore nell\u0027estrazione dei dati di autenticazione. Riprova di nuovo.</string>
     <string name="device_connect_handshaking">Connessione…</string>
     <string name="device_connect_logs_clip_label">log di Device Connect</string>
     <string name="hidden_item_type_auto">Playlist automatica</string>
@@ -902,5 +905,5 @@
     <string name="cast_connection_failed">Impossibile connettersi al dispositivo di trasmissione.</string>
     <string name="device_connect_summary">Connettiti ai dispositivi nella rete con accesso allo stesso account (Crittografia ECDH + AES-GCM).</string>
     <string name="device_connect_permission_needed">È richiesto il permesso di ricerca dei dispositivi nella vicinanze.</string>
-    <string name="lyrics_upstream_providers_desc">Imposta la priorità delle fonti con i pulsanti-freccia. Abilita o disabilita le fonti individualmente. L\'app proverà ad utilizzare le fonti abilitate in quest\'ordine.</string>
+    <string name="lyrics_upstream_providers_desc">Imposta la priorità delle fonti con i pulsanti-freccia. Abilita o disabilita le fonti individualmente. L\u0027app proverà ad utilizzare le fonti abilitate in quest\u0027ordine.</string>
 </resources>

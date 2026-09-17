@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Mukhya</string>
     <string name="offline_mode">Offline mode</string>
     <string name="songs">Gaane</string>
@@ -762,7 +765,7 @@
     <string name="import_error_file_read_failed">Playlist file padhi nahi ja saki. Ise dobara chunein aur file ki anumati dein.</string>
     <string name="lyrics_source_preference">Lyrics ke sutro ki pasand</string>
     <string name="lyrics_upstream_providers_desc">Teer wale button se sutro ki prathmikta tay karein. Har sutro ko chalu ya band kare. App chalu kiye gaye sutro ko isi kram me aajmata hai.</string>
-    <string name="updates_download_progress">Badlaw download kiya jaa raha hai:%1$d%%</string>
+    <string name="updates_download_progress">Badlaw download kiya jaa raha hai:%1$d%2$s</string>
     <string name="device_connect_summary">Apne network ke devices ko jode jo ek khate me sign in hai. Gopniy (ECDH + AES-GCM).</string>
     <string name="device_connect_permission_needed">LAN khoj ke liye aas pas device ki anumati jaruri hai.</string>
 </resources>

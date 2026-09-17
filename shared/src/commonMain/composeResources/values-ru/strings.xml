@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Главная</string>
     <string name="offline_mode">Офлайн-режим</string>
     <string name="songs">Песни</string>
@@ -715,7 +718,7 @@
     <string name="updates_changelogs">Список изменений</string>
     <string name="updates_last_check">Последняя успешная проверка на наличие обновлений</string>
     <string name="updates_pending_title">Ожидающее обновление</string>
-    <string name="updates_download_progress">Скачивание обновления: %1$d%%</string>
+    <string name="updates_download_progress">Скачивание обновления: %1$d%2$s</string>
     <string name="updates_version">Версия Metrolist</string>
     <string name="updates_size">Размер обновления</string>
     <string name="updates_date">Дата</string>
@@ -2013,12 +2016,12 @@
     <string name="shortcuts_navigation_interface">Навигация и Интерфейс</string>
     <string name="shortcut_play_pause">Играть / Пауза</string>
     <string name="shortcut_seek_backward_forward">Перемотать назад / вперед на 5с</string>
-    <string name="shortcut_jump_percent" formatted="false">Перейти к 0% – 90%</string>
+    <string name="shortcut_jump_percent" formatted="false">Перейти к 0\u0025 – 90\u0025</string>
     <string name="shortcut_next_track">Следующий трек</string>
     <string name="shortcut_previous_track">Предыдущий трек</string>
     <string name="shortcut_toggle_shuffle">Переключить перемешивание</string>
     <string name="shortcut_cycle_repeat">Режим цикличного повтора</string>
-    <string name="shortcut_volume_up_down">Увеличение / уменьшение громкости на 10%</string>
+    <string name="shortcut_volume_up_down">Увеличение / уменьшение громкости на 10\u0025</string>
     <string name="shortcut_volume_step">Увеличение / уменьшение шага громкости</string>
     <string name="shortcut_mute_unmute">Выкл. звук / Вкл. звук</string>
     <string name="shortcut_toggle_video">Переключить режим видео / просмотра</string>
@@ -2230,7 +2233,7 @@
     <string name="close_cd">Закрыть</string>
     <string name="clear_search_cd">Очистить поиск</string>
     <string name="back_to_categories_cd">Назад к категориям</string>
-    <string name="searching_for">Поиск: \"%1$s\"</string>
+    <string name="searching_for">Поиск: \u0022%1$s\u0022</string>
     <string name="tray_playing">Играет</string>
     <string name="tray_paused">На паузе</string>
     <string name="tray_unknown">Неизвестно</string>
@@ -2376,18 +2379,18 @@
     <string name="import_status_failed">Импорт не удался</string>
     <string name="import_notification_channel_name">Импорты плейлиста</string>
     <string name="import_notification_channel_desc">Показывает прогресс и результат импортов плейлиста</string>
-    <string name="import_notification_in_progress">Импорт \"%1$s\"</string>
+    <string name="import_notification_in_progress">Импорт \u0022%1$s\u0022</string>
     <string name="import_notification_matching">Сопоставление песен: %1$d / %2$d</string>
-    <string name="import_notification_success">Успешно импортировано %1$d песен в \"%2$s\"</string>
-    <string name="import_notification_partial">Импортировано %1$d песен в \"%2$s\" (%3$d не найдено)</string>
-    <string name="import_notification_failed">Не удалось импортировать \"%1$s\": %2$s</string>
+    <string name="import_notification_success">Успешно импортировано %1$d песен в \u0022%2$s\u0022</string>
+    <string name="import_notification_partial">Импортировано %1$d песен в \u0022%2$s\u0022 (%3$d не найдено)</string>
+    <string name="import_notification_failed">Не удалось импортировать \u0022%1$s\u0022: %2$s</string>
     <string name="import_error_unsupported_link">Данная ссылка не распознана или не поддерживается.</string>
     <string name="import_error_empty_playlist">В плейлисте нет импортируемых песен.</string>
     <string name="import_error_load_failed">Не удалось загрузить плейлист: %1$s</string>
     <string name="import_error_details_title">Данные импорта и ошибки</string>
     <string name="import_error_details_summary">Не удалось загрузить или сопоставить %1$d треков:</string>
     <string name="import_duplicate_playlist_title">Плейлист уже существует</string>
-    <string name="import_duplicate_playlist_message">Плейлист названный \"%1$s\" уже существует с %2$d песнями. Все равно импортировать?</string>
+    <string name="import_duplicate_playlist_message">Плейлист названный \u0022%1$s\u0022 уже существует с %2$d песнями. Все равно импортировать?</string>
     <string name="import_duplicate_playlist_import_anyway">Импорт в любом случае</string>
     <string name="import_duplicate_playlist_skip">Пропустить</string>
     <string name="import_large_playlist_notice">Большой плейлист обнаружен (%1$d). Импорт будет проходить асинхронно и уведомит вас по завершении.</string>
@@ -2446,8 +2449,8 @@
     <string name="import_error_unsupported_playlist_entries">Этот плейлист содержит локальные файлы или прямые ссылки, к которым Android не может получить доступ. Импортируйте плейлист со ссылками YouTube или выберите локальные файлы на компьютере.</string>
     <string name="import_error_local_files_require_local_playlist">Локальные аудиофайлы можно импортировать только в локальный плейлист.</string>
     <string name="import_error_file_read_failed">Не удалось прочитать файл плейлиста. Выберите его снова и предоставьте доступ к файлу.</string>
-    <string name="lastfm_scrobble_percentage">Процент: %1$d%%</string>
-    <string name="downloading_percent">Скачивание… %1$d%%</string>
-    <string name="romanizer_downloading">Скачивание (%1$d%%)…</string>
+    <string name="lastfm_scrobble_percentage">Процент: %1$d%2$s</string>
+    <string name="downloading_percent">Скачивание… %1$d%2$s</string>
+    <string name="romanizer_downloading">Скачивание (%1$d%2$s)…</string>
     <string name="lyrics_offset">Смещение текста песен</string>
 </resources>

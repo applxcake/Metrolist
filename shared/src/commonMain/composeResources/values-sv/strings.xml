@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Hem</string>
     <string name="offline_mode">Offline-läge</string>
     <string name="songs">Låtar</string>
@@ -683,7 +686,7 @@
     <string name="updates_changelogs">Ändringsloggar</string>
     <string name="updates_last_check">Senaste lyckade sökningen efter uppdateringar</string>
     <string name="updates_pending_title">Väntar på uppdatering</string>
-    <string name="updates_download_progress">Laddar ner uppdateringen: %1$d%%</string>
+    <string name="updates_download_progress">Laddar ner uppdateringen: %1$d%2$s</string>
     <string name="updates_version">Metrolist-version</string>
     <string name="updates_size">Uppdateringsstorlek</string>
     <string name="updates_date">Datum</string>
@@ -1781,7 +1784,7 @@
     <string name="shortcut_seek_backward_forward">Sök bakåt / framåt 5a</string>
     <string name="shortcut_next_track">Nästa låt</string>
     <string name="shortcut_previous_track">Föregående låt</string>
-    <string name="shortcut_volume_up_down">Volym upp / ner 10%</string>
+    <string name="shortcut_volume_up_down">Volym upp / ner 10\u0025</string>
     <string name="shortcut_open_search">Öppna sök</string>
     <string name="shortcut_open_settings">Öppna inställningar</string>
     <string name="shortcut_reload_app">Ladda om appen</string>
@@ -1832,6 +1835,6 @@
     <string name="import_error_local_files_require_local_playlist">Lokala ljudfiler kan bara importeras till en lokal spellista.</string>
     <string name="import_error_file_read_failed">Det gick inte att läsa spellistefilen. Välj den igen och ge åtkomst till filen.</string>
     <string name="lyrics_offset">Låttextförskjutning</string>
-    <string name="romanizer_downloading">Laddar ner (%1$d%%)…</string>
-    <string name="downloading_percent">Ladda ner... %1$d%%</string>
+    <string name="romanizer_downloading">Laddar ner (%1$d%2$s)…</string>
+    <string name="downloading_percent">Ladda ner... %1$d%2$s</string>
 </resources>

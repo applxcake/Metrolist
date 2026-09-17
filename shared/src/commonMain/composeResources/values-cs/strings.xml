@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Domů</string>
     <string name="offline_mode">Offline režim</string>
     <string name="songs">Skladby</string>
@@ -509,7 +512,7 @@
     <string name="prompt_continue_playback">Zeptat se před pokračováním přehrávání</string>
     <string name="prompt_continue_playback_desc">Obnovit předchozí frontu, jak byla pozastavena, a při spuštění aplikace se zeptat před pokračováním přehrávání .</string>
     <string name="continue_playback_title">Pokračovat v přehrávání?</string>
-    <string name="continue_playback_message">Pokračovat v přehrávání \"%1$s\"?</string>
+    <string name="continue_playback_message">Pokračovat v přehrávání \u0022%1$s\u0022?</string>
     <string name="yes">Ano</string>
     <string name="no">Ne</string>
     <string name="voice_search">Hlasové vyhledávání</string>
@@ -713,7 +716,7 @@
     <string name="updates_changelogs">Seznam změn</string>
     <string name="updates_last_check">Poslední úspěšná kontrola aktualizací</string>
     <string name="updates_pending_title">Čekající aktualizace</string>
-    <string name="updates_download_progress">Stahování aktualizace: %1$d</string>
+    <string name="updates_download_progress">Stahování aktualizace: %1$d%2$s</string>
     <string name="updates_version">Verze Metrolistu</string>
     <string name="updates_size">Velikost aktualizace</string>
     <string name="updates_date">Datum</string>
@@ -1983,10 +1986,10 @@
     <string name="import_error_unsupported_playlist_entries">Tento playlist obsahuje místní soubory nebo přímé odkazy, ke kterým Android nemá přístup. Importujte playlist s odkazy na YouTube nebo vyberte místní soubory na počítači.</string>
     <string name="import_error_local_files_require_local_playlist">Místní zvukové soubory lze importovat pouze do místního playlistu.</string>
     <string name="import_error_file_read_failed">Soubor playlistu se nepodařilo přečíst. Vyberte jej znovu a povolte přístup k souboru.</string>
-    <string name="romanizer_downloading">Stahování (%1$d%%)…</string>
+    <string name="romanizer_downloading">Stahování (%1$d%2$s)…</string>
     <string name="lyrics_offset">Posun textu skladby</string>
     <string name="import_duplicate_playlist_title">Playlist již existuje</string>
-    <string name="import_duplicate_playlist_message">Playlist s názvem \"%1$s\" již existuje s %2$d skladbami. Přesto importovat?</string>
+    <string name="import_duplicate_playlist_message">Playlist s názvem \u0022%1$s\u0022 již existuje s %2$d skladbami. Přesto importovat?</string>
     <string name="lyrics_upstream_providers_desc">Nastav prioritu zdrojů pomocí šipek. Zapni nebo vypni jednotlivé zdroje. Aplikace zkouší povolené zdroje v tomto pořadí.</string>
     <string name="device_connect_summary">Připoj zařízení na tvé síti přihlášena ke stejnému účtu. Šifrováno (ECDH + AES-GCM).</string>
     <string name="device_connect_permission_needed">Pro objevování LAN je vyžadováno oprávnění k zařízení v okolí.</string>

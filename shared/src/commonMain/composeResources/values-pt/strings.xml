@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Início</string>
     <string name="offline_mode">Modo offline</string>
     <string name="songs">Músicas</string>
@@ -699,6 +702,6 @@
     <string name="import_error_file_read_failed">Não foi possível ler o ficheiro da lista de reprodução. Escolha-o novamente e conceda acesso ao ficheiro.</string>
     <string name="lyrics_source_preference">Preferencias das fontes de letras</string>
     <string name="lyrics_upstream_providers_desc">Defina a prioridade das fontes com os botões de seta. Ative ou desative cada fonte. A aplicação tenta utilizar as fontes ativadas por esta ordem.</string>
-    <string name="updates_download_progress">A transferir a atualização: %1$d%%</string>
+    <string name="updates_download_progress">A transferir a atualização: %1$d%2$s</string>
     <string name="device_connect_summary">Ligue dispositivos na sua rede que tenham sessão iniciada na mesma conta. Encriptado (ECDH + AES-GCM).</string>
 </resources>

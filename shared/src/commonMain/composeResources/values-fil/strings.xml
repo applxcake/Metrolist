@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. -->
+<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
+<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Ibabang nabigasyon</string>
     <string name="offline_mode">Offline mode</string>
     <string name="songs">Kanta</string>
@@ -730,7 +733,7 @@
     <string name="side_menu_friend_activity_live">Ngayon</string>
     <string name="lastfm_friends_connect_hint">Ikonekta ang iyong Last.fm account para makita kung ano ang pinapakinggan ng iyong mga kaibigan</string>
     <string name="lastfm_friends_loading">Naglo-load ng mga aktibidad ng mga kaibigan…</string>
-    <string name="lastfm_friends_empty">Walang aktibidad ng mga kaibigan ngayon. Mag-follow sa isa\'t isa sa Last.fm para maging mag kaibigan.</string>
+    <string name="lastfm_friends_empty">Walang aktibidad ng mga kaibigan ngayon. Mag-follow sa isa\u0027t isa sa Last.fm para maging mag kaibigan.</string>
     <string name="lastfm_friends_error">Hindi ma-load ang aktibidad ng mga kaibigan.</string>
     <string name="side_menu_pin_to_app_bar">I-pin sa Top Bar</string>
     <string name="side_menu_unpin_from_app_bar">I-unpin sa Top Bar</string>
@@ -1303,7 +1306,7 @@
     <string name="import_error_file_read_failed">Hindi mabasa ang file ng playlist. Piliin itong muli at payagan ang pag-access sa file.</string>
     <string name="lyrics_source_preference">Preference sa source ng liriko</string>
     <string name="lyrics_upstream_providers_desc">Itakda ang priority ng source gamit ang mga arrow. I-toggle ang bawat source. Susubukan ng app ang mga naka-enable na source ayon sa order na ito.</string>
-    <string name="updates_download_progress">Dina-download ang update: %1$d%%</string>
+    <string name="updates_download_progress">Dina-download ang update: %1$d%2$s</string>
     <string name="device_connect_permission_needed">Ang nearby devices permission ay kinakaylangan para sa LAN discovery.</string>
     <string name="device_connect_summary">I-connect ang mga device sa iyong network na nakasign in sa parehong account. Naka-encrypt (ECDH + AES-GCM).</string>
 </resources>
