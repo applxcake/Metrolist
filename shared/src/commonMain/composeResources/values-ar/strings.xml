@@ -214,7 +214,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">الجودة الافتراضية للفيديوهات الموسيقية</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">ذكي</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">تلقائي (موصى به)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">جودة الفيديو</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">تغير الجودة للفيديو الموسيقي الحالي</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">يعرض الآن</string>
