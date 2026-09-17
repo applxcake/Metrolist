@@ -179,7 +179,7 @@
     <string name="stop_music_on_task_clear">Stop muziek op \'taak wissen\'</string>
     <string name="storage">Opslag</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">Music video qualiteit</string>
-    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Standaard resolutie gebruikt voor muziekvideo\u0027s</string>
+    <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Standaard resolutie gebruikt voor muziekvideo\'s</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Slim</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatisch (Aangeraden)</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
@@ -187,7 +187,7 @@
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Verander de resolutie van deze muziekvideo</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Nu aan het afspelen</string>
     <string name="music_video_cache" tools:ignore="MissingTranslation">Muziekvideo cache</string>
-    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Cache van muziekvideo\u0027s wissen</string>
+    <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Cache van muziekvideo\'s wissen</string>
     <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">Verwijderde gecachte muziek naar video resolutie bevindingen</string>
     <string name="image_cache">Afbeeldingen Cache</string>
     <string name="song_cache">Nummer Cache</string>
@@ -394,7 +394,7 @@
     <string name="song_gestures">Liedjes gebaren</string>
     <string name="appearance_enable_swipe_to_change_track">Veeg kunstwerk om nummers te veranderen</string>
     <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">Speel video\'s in mini speler</string>
-    <string name="appearance_play_videos_in_mini_player_desc" tools:ignore="MissingTranslation">Laat muziekvideo\u0027s zien terwijl de mini speler ingeklapt is</string>
+    <string name="appearance_play_videos_in_mini_player_desc" tools:ignore="MissingTranslation">Laat muziekvideo\'s zien terwijl de mini speler ingeklapt is</string>
     <string name="appearance_mini_player_swipe_sensitivity">Veeg gevoeligheid</string>
     <string name="appearance_misc">Overige</string>
     <string name="appearance_default_open_tab">Standaard tabblad</string>
@@ -720,10 +720,10 @@
     <string name="refreshing">Aan het herladen</string>
     <string name="remove">Verwijder</string>
     <string name="remove_all">Verwijder alles</string>
-    <string name="removed_dislike">\u0027Vind ik niet leuk\u0027 verwijderd</string>
+    <string name="removed_dislike">\'Vind ik niet leuk\' verwijderd</string>
     <string name="removed_download">Download verwijderd</string>
     <string name="removed_from_library">Van bibliotheek verwijdered</string>
-    <string name="remove_dislike">Verwijder \u0027Vind ik niet leuk\u0027</string>
+    <string name="remove_dislike">Verwijder \'Vind ik niet leuk\'</string>
     <string name="remove_from_device">Verwijder van aparaat</string>
     <string name="remove_from_favorites">Verwijder van favorieten</string>
     <string name="remove_from_recent_question">Verwijder van rencent?</string>
@@ -826,7 +826,7 @@
     <string name="tracks">Nummers</string>
     <string name="theme_mode_dark">Donker</string>
     <string name="theme_mode_light">Licht</string>
-    <string name="tv_sign_in_warning">De aanmeldpagina\u0027s van Google zijn mogelijk lastig te gebruiken met een afstandsbediening. Sluit een toetsenbord of muis aan als je met de D-pad niet bij een veld kunt geraken.</string>
+    <string name="tv_sign_in_warning">De aanmeldpagina\'s van Google zijn mogelijk lastig te gebruiken met een afstandsbediening. Sluit een toetsenbord of muis aan als je met de D-pad niet bij een veld kunt geraken.</string>
     <string name="unable_to_load_podcast">Kon podcast niet laden</string>
     <string name="unable_to_update_podcast">Kon podcast niet updaten</string>
     <string name="unavailable">Onbereikbaar</string>
@@ -1139,9 +1139,9 @@
     <string name="onboarding_tagline">Muziek zonder lawaai</string>
     <string name="onboarding_welcome_description">Stel de privacy en systeem rechten in voordat je voor het eerst naar muziek luistert.</string>
     <string name="onboarding_migration_title">Je v13 bibliotheek is hier</string>
-    <string name="onboarding_migration_description">We hebben een alleenstaande Metrolist database gevonden. Migreer afspeellijsten, geschiedenis, video\u0027s die je leuk vind en bibliotheekgegevens zonder alles te verwijderen. Je oorspronkelijke gegevens blijven herstelbaar als de overzetten mislukt.</string>
+    <string name="onboarding_migration_description">We hebben een alleenstaande Metrolist database gevonden. Migreer afspeellijsten, geschiedenis, video\'s die je leuk vind en bibliotheekgegevens zonder alles te verwijderen. Je oorspronkelijke gegevens blijven herstelbaar als de overzetten mislukt.</string>
     <string name="onboarding_migration_complete_title">Je account is overgezet</string>
-    <string name="onboarding_migration_complete_description">Je account, afspeellijsten, geschiedenis, video\u0027s die je leuk vind en bibliotheekgegevens zijn beschikbaar in deze versie van Metrolist.</string>
+    <string name="onboarding_migration_complete_description">Je account, afspeellijsten, geschiedenis, video\'s die je leuk vind en bibliotheekgegevens zijn beschikbaar in deze versie van Metrolist.</string>
     <string name="onboarding_crash_reports_title">Help Metrolist te verbeteren</string>
     <string name="onboarding_crash_reports_description">Deel optionele gegevens via Sentry, zodat we problemen sneller kunnen vinden en oplossen. Je kunt dit op elk moment aanpassen in de instellingen.</string>
     <string name="onboarding_notifications_title">Meldingen toestaan</string>
@@ -1177,7 +1177,7 @@
     <string name="lastfm_activity_manage_on_lastfm">Beheren</string>
     <string name="lastfm_activity_discord_integration">Discord integratie</string>
     <string name="lastfm_activity_discord_integration_desc">Laat je activiteit zien op Discord</string>
-    <string name="lastfm_friend_activity_title">%1$s\u0027s activiteit</string>
+    <string name="lastfm_friend_activity_title">%1$s\'s activiteit</string>
     <string name="lastfm_friend_go_to_profile">Ga naar profiel</string>
     <string name="lastfm_friend_you_follow">Je volgt %1$s</string>
     <string name="lastfm_friend_listening_now">Nu aan het afspelen</string>
@@ -2495,4 +2495,6 @@
     <string name="lastfm_login_session_invalid"></string>
     <string name="lyrics_upstream_providers_desc">Zet de bron prioriteit met de knoppen. Schakel elke bron aan of uit. De app probeert de ingeschakelde bronnen in deze volgorde.</string>
     <string name="lyrics_source_preference">Tekst bron voor keur</string>
+    <string name="romanizer_downloading">Downloaden (%1$d%%)…</string>
+    <string name="lyrics_offset">Songtekst Offzet</string>
 </resources>
