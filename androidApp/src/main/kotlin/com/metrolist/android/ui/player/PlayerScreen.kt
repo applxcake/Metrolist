@@ -441,6 +441,7 @@ fun PlayerScreen(
 
     val playerThumbnailStyle = Settings.shared.playerThumbnailStyle
     val playerType = Settings.shared.playerType
+    val usesCanvasThumbnail = playerThumbnailStyle == PlayerThumbnailStyle.CANVAS
     val usesFullscreenThumbnail = playerThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN
     val selectedPlayerBackground = Settings.shared.playerBackgroundStyle
     val requestedPlayerBackground =
@@ -518,7 +519,8 @@ fun PlayerScreen(
     }
 
     val showVideoSurface =
-        isVideoViewerVisible &&
+        !usesCanvasThumbnail &&
+            isVideoViewerVisible &&
             !bottomSheetState.isCollapsed &&
             playbackResource?.hasVideo == true &&
             !uiState.isLyricsVisible
@@ -644,7 +646,7 @@ fun PlayerScreen(
     )
 
     val albumArtCornerRadius by animateDpAsState(
-        targetValue = if (uiState.isLyricsVisible) 8.dp else 28.dp,
+        targetValue = if (usesCanvasThumbnail || uiState.isLyricsVisible) 8.dp else 28.dp,
         animationSpec =
             spring(
                 stiffness = Spring.StiffnessMediumLow,
@@ -1266,6 +1268,7 @@ fun PlayerScreen(
                                                 )
                                             } else if (
                                                 !usesFullscreenThumbnail &&
+                                                !usesCanvasThumbnail &&
                                                 currentSong?.displayThumbnail != null &&
                                                 !(
                                                     isVideoModeActive &&
@@ -1372,9 +1375,10 @@ fun PlayerScreen(
                                 modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                // Always show album art next to title if lyrics are visible
                                 AnimatedVisibility(
-                                    visible = !isImmersive && uiState.isLyricsVisible && currentSong?.displayThumbnail != null,
+                                    visible =
+                                        (usesCanvasThumbnail || (!isImmersive && uiState.isLyricsVisible)) &&
+                                            currentSong?.displayThumbnail != null,
                                     enter = expandHorizontally(),
                                     exit = shrinkHorizontally(),
                                 ) {
@@ -1426,15 +1430,29 @@ fun PlayerScreen(
                                     ) { title ->
                                         Text(
                                             text = title,
-                                            style = MaterialTheme.typography.titleLarge,
+                                            style =
+                                                if (usesCanvasThumbnail) {
+                                                    MaterialTheme.typography.titleMedium
+                                                } else {
+                                                    MaterialTheme.typography.titleLarge
+                                                },
                                             fontWeight = FontWeight.Bold,
                                             color = textBackgroundColor,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier =
                                                 Modifier
-                                                    .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
-                                                    .clickable(enabled = currentSong?.albumId != null) {
+                                                    .then(
+                                                        if (usesCanvasThumbnail) {
+                                                            Modifier
+                                                        } else {
+                                                            Modifier.basicMarquee(
+                                                                iterations = 1,
+                                                                initialDelayMillis = 3000,
+                                                                velocity = 30.dp,
+                                                            )
+                                                        },
+                                                    ).clickable(enabled = currentSong?.albumId != null) {
                                                         currentSong?.albumId?.let(onNavigateToAlbum)
                                                     }.then(
                                                         if (usesFullscreenThumbnail) {
@@ -1450,7 +1468,12 @@ fun PlayerScreen(
                                     Text(
                                         text =
                                             currentSong?.artists?.joinToString(", ") { it.name } ?: stringResource(R.string.unknown_artist),
-                                        style = MaterialTheme.typography.titleMedium,
+                                        style =
+                                            if (usesCanvasThumbnail) {
+                                                MaterialTheme.typography.bodyMedium
+                                            } else {
+                                                MaterialTheme.typography.titleMedium
+                                            },
                                         color = textBackgroundColor.copy(alpha = 0.7f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -1508,7 +1531,7 @@ fun PlayerScreen(
                         Spacer(
                             modifier =
                                 Modifier.height(
-                                    if (playerType == PlayerType.VINTAGE) 12.dp else 24.dp,
+                                    if (usesCanvasThumbnail || playerType == PlayerType.VINTAGE) 12.dp else 24.dp,
                                 ),
                         )
 
@@ -1531,7 +1554,7 @@ fun PlayerScreen(
                                     Spacer(
                                         modifier =
                                             Modifier.height(
-                                                if (playerType == PlayerType.VINTAGE) 8.dp else 24.dp,
+                                                if (usesCanvasThumbnail || playerType == PlayerType.VINTAGE) 8.dp else 24.dp,
                                             ),
                                     )
 

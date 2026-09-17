@@ -5169,4 +5169,5 @@
     <string name="device_connect_unshareable_queue">This queue contains local files and cannot be shared.</string>
     <string name="device_connect_handoff_pending">Listen Together handoff is pending.</string>
     <string name="device_connect_handoff_failed">Listen Together could not resume. Playback continues locally.</string>
+    <string name="canvas">Canvas</string>
 </resources>

@@ -1271,16 +1271,22 @@ fun rememberMetrolistSettingsRegistry(
 
     if (SettingsPageId.PLAYER_STYLE in host.availablePages) {
         val thumbnailChoices =
-            listOf(
-                SettingsChoice(PlayerThumbnailStyle.COMPACT.name, stringResource(Res.string.compact_rounded)),
-                SettingsChoice(PlayerThumbnailStyle.FULLSCREEN.name, stringResource(Res.string.full_screen)),
-            )
+            buildList {
+                add(SettingsChoice(PlayerThumbnailStyle.COMPACT.name, stringResource(Res.string.compact_rounded)))
+                add(SettingsChoice(PlayerThumbnailStyle.FULLSCREEN.name, stringResource(Res.string.full_screen)))
+                if (host.platform == SettingsPlatform.ANDROID) {
+                    add(SettingsChoice(PlayerThumbnailStyle.CANVAS.name, stringResource(Res.string.canvas)))
+                }
+            }
+        val selectedThumbnailStyle =
+            settings.playerThumbnailStyle.takeIf { style -> thumbnailChoices.any { it.id == style.name } }
+                ?: PlayerThumbnailStyle.COMPACT
         val playerTypeChoices =
             listOf(
                 SettingsChoice(PlayerType.MODERN.name, stringResource(Res.string.player_type_modern)),
                 SettingsChoice(PlayerType.VINTAGE.name, stringResource(Res.string.player_type_vintage)),
             )
-        val usesFullscreenThumbnail = settings.playerThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN
+        val usesFullscreenThumbnail = selectedThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN
         val playerBackgroundChoices =
             buildList {
                 add(SettingsChoice(PlayerBackgroundStyle.BLURRED_ARTWORK.name, stringResource(Res.string.blurred_artwork)))
@@ -1313,9 +1319,9 @@ fun rememberMetrolistSettingsRegistry(
                 choice(
                     id = "playerThumbnailStyle",
                     title = stringResource(Res.string.player_thumbnail_style),
-                    valueLabel = thumbnailChoices.first { it.id == settings.playerThumbnailStyle.name }.label,
+                    valueLabel = thumbnailChoices.first { it.id == selectedThumbnailStyle.name }.label,
                     choices = thumbnailChoices,
-                    selectedChoiceId = settings.playerThumbnailStyle.name,
+                    selectedChoiceId = selectedThumbnailStyle.name,
                 ) { selected ->
                     val style = PlayerThumbnailStyle.valueOf(selected)
                     settings.playerThumbnailStyle = style

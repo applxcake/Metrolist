@@ -31,6 +31,7 @@ enum class SliderStyle {
 enum class PlayerThumbnailStyle {
     COMPACT,
     FULLSCREEN,
+    CANVAS,
 }
 
 enum class PlayerBackgroundStyle {
