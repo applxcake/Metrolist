@@ -2238,38 +2238,38 @@
     <string name="song_type">Şarkı</string>
     <string name="playlist_imports_title">Çalma listesi içe aktarmaları</string>
     <string name="playlist_imports_description">Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube ve dosyalardan çalma listelerini içe aktar</string>
-    <string name="import_provider_spotify">Spotify</string>
+    <string name="import_provider_spotify" translatable="false">Spotify</string>
     <string name="import_provider_spotify_desc">Hesabınızı bağlayın veya bir Spotify bağlantısı yapıştırın</string>
-    <string name="import_provider_apple_music">Apple Music</string>
+    <string name="import_provider_apple_music" translatable="false">Apple Music</string>
     <string name="import_provider_apple_music_desc">Hesabınızı bağlayın veya bir Apple Music bağlantısı yapıştırın</string>
-    <string name="import_provider_youtube">YouTube Music</string>
+    <string name="import_provider_youtube" translatable="false">YouTube Music</string>
     <string name="import_provider_youtube_desc">YouTube veya YouTube Music bağlantılarından genel çalma listelerini içe aktar</string>
-    <string name="import_provider_deezer">Deezer</string>
+    <string name="import_provider_deezer" translatable="false">Deezer</string>
     <string name="import_provider_deezer_desc">Hesabınızı bağlayın veya bir Deezer bağlantısı yapıştırın</string>
-    <string name="import_provider_tidal">Tidal</string>
+    <string name="import_provider_tidal" translatable="false">Tidal</string>
     <string name="import_provider_tidal_desc">Hesabınızı bağlayın veya bir Tidal bağlantısı yapıştırın</string>
-    <string name="import_provider_amazon">Amazon Music</string>
+    <string name="import_provider_amazon" translatable="false">Amazon Music</string>
     <string name="import_provider_amazon_desc">Hesabınızı bağlayın veya bir Amazon Music bağlantısını yapıştırın</string>
     <string name="import_provider_file">Dosya veya Metin</string>
     <string name="import_provider_file_desc">Çalma listesi dosyalarını içe aktar (CSV, TSV, M3U, M3U8, JSON)</string>
     <string name="import_connect_spotify_account">Spotify hesabınızla giriş yapın</string>
     <string name="import_spotify_account_playlists">Spotify kütüphanesinden seçim yapın</string>
     <string name="import_paste_spotify_link">Spotify çalma listesi bağlantısını yapıştır</string>
-    <string name="import_paste_spotify_hint">https://open.spotify.com/playlist/...</string>
+    <string name="import_paste_spotify_hint" translatable="false">https://open.spotify.com/playlist/...</string>
     <string name="import_connect_apple_music_account">Apple Music hesabınızla giriş yapın</string>
     <string name="import_apple_music_account_playlists">Apple Music kütüphanesinden seçim yapın</string>
     <string name="import_paste_apple_music_link">Apple Music bağlantısını yapıştır</string>
-    <string name="import_paste_apple_music_hint">https://music.apple.com/.../playlist/...</string>
+    <string name="import_paste_apple_music_hint" translatable="false">https://music.apple.com/.../playlist/...</string>
     <string name="import_paste_youtube_link">YouTube Music bağlantısını yapıştır</string>
-    <string name="import_paste_youtube_hint">https://music.youtube.com/playlist?list=...</string>
+    <string name="import_paste_youtube_hint" translatable="false">https://music.youtube.com/playlist?list=...</string>
     <string name="import_paste_deezer_link">Deezer bağlantısını yapıştır</string>
-    <string name="import_paste_deezer_hint">https://www.deezer.com/playlist/...</string>
+    <string name="import_paste_deezer_hint" translatable="false">https://www.deezer.com/playlist/...</string>
     <string name="import_paste_tidal_prompt">Bir Tidal bağlantısını yapıştırın</string>
-    <string name="import_paste_tidal_hint">https://tidal.com/playlist/...</string>
+    <string name="import_paste_tidal_hint" translatable="false">https://tidal.com/playlist/...</string>
     <string name="import_paste_amazon_prompt">Bir Amazon Music bağlantısını yapıştırın</string>
-    <string name="import_paste_amazon_hint">https://music.amazon.com/playlists/...</string>
-    <string name="apple_music_sign_in">Apple Music\u0027e Giriş Yap</string>
-    <string name="apple_music_login_failed">Apple Music\u0027te oturum açma işlemi başarısız oldu</string>
+    <string name="import_paste_amazon_hint" translatable="false">https://music.amazon.com/playlists/...</string>
+    <string name="apple_music_sign_in">Apple Music\'e Giriş Yap</string>
+    <string name="apple_music_login_failed">Apple Music\'te oturum açma işlemi başarısız oldu</string>
     <string name="apple_music_login_ready">Apple Music girişini açmaya hazır.</string>
     <string name="apple_music_login_waiting">Apple Music oturum açma işlemi bekleniyor…</string>
     <string name="apple_music_login_button">Apple Music ile giriş yapmayı aç</string>
@@ -2282,7 +2282,7 @@
     <string name="import_deezer_picker_title">Deezer kütüphanesinden seçim yapın</string>
     <string name="import_deezer_picker_description">İçe aktarmak istediğiniz çalma listelerini seçin</string>
     <string name="import_deezer_selected_count">%1$d seçildi</string>
-    <string name="deezer_login_failed">Deezer\u0027da oturum açma işlemi başarısız oldu</string>
+    <string name="deezer_login_failed">Deezer\'da oturum açma işlemi başarısız oldu</string>
     <string name="import_connect_tidal_account">Tidal hesabınızla giriş yapın</string>
     <string name="import_tidal_account_playlists">Tidal kütüphanesinden seçim yapın</string>
     <string name="import_tidal_session_sign_in">Devam etmek için yukarıdaki pencerede Tidal hesabınızla oturum açın.</string>
@@ -2296,11 +2296,11 @@
     <string name="import_amazon_picker_title">Amazon Music kütüphanesinden seçim yapın</string>
     <string name="import_amazon_picker_description">İçe aktarmak istediğiniz çalma listelerini seçin</string>
     <string name="import_amazon_selected_count">%1$d seçildi</string>
-    <string name="amazon_music_login_failed">Amazon Music\u0027te oturum açma işlemi başarısız oldu</string>
+    <string name="amazon_music_login_failed">Amazon Music\'te oturum açma işlemi başarısız oldu</string>
     <string name="import_notifier_title">Çalma listesi içeri aktarılıyor</string>
     <string name="import_status_fetching_metadata">Çalma listesi meta verileri alınıyor…</string>
     <string name="import_status_fetching_tracks">Parçalar yükleniyor: %1$d / %2$s…</string>
-    <string name="import_status_matching_tracks">%1$d\u0027nin %2$d\u0027sine karşılık gelen parça: %3$s…</string>
+    <string name="import_status_matching_tracks">%1$d\'nin %2$d\'sine karşılık gelen parça: %3$s…</string>
     <string name="import_status_matching_tracks_short">%1$d / %2$d eşleştiriliyor…</string>
     <string name="import_status_saving_tracks">Kütüphaneye kaydediliyor: %1$d /%2$d…</string>
     <string name="import_status_completed">İçe aktarma başarıyla tamamlandı</string>
@@ -2331,7 +2331,7 @@
     <string name="import_destination_favorites">Favoriler</string>
     <string name="import_error_empty_input">Giriş alanı boş bırakılamaz</string>
     <string name="import_error_youtube_dedicated_flow">YouTube çalma listeleri, YouTube’a özel içe aktarma süreci aracılığıyla içe aktarılmalıdır</string>
-    <string name="import_error_invalid_youtube_url">Geçersiz YouTube çalma listesi URL\u0027si</string>
+    <string name="import_error_invalid_youtube_url">Geçersiz YouTube çalma listesi URL\'si</string>
     <string name="import_error_no_tracks_recognized">Sağlanan metin veya bağlantıdan herhangi bir parça tespit edilemedi</string>
     <string name="import_default_imported_playlist_title">İçe Aktarılan Çalma Listesi</string>
     <string name="import_source_text_file">Metin / Dosya</string>
