@@ -671,7 +671,7 @@
     <string name="use_rounded_rect_play_button">Yuvarlatılmış dikdörtgen oynat düğmesi kullan</string>
     <string name="artwork">Kapak Resmi</string>
     <string name="apple_music_artwork_title">Apple Music kapak resmi</string>
-    <string name="apple_music_artwork_description">Birincil kaynak olarak Apple Music\u0027in yüksek çözünürlüklü kapak resmini kullan. Eşleşme bulunamadığında varsayılan kapak kullanılır.</string>
+    <string name="apple_music_artwork_description">Birincil kaynak olarak Apple Music\'in yüksek çözünürlüklü kapak resmini kullan. Eşleşme bulunamadığında varsayılan kapak kullanılır.</string>
     <string name="updates_title">Uygulama güncellemesi</string>
     <string name="updates_check">Güncellemeleri kontrol et</string>
     <string name="updates_checking">Güncellemeler kontrol ediliyor…</string>
@@ -691,7 +691,7 @@
     <string name="updates_install">Yükle</string>
     <string name="updates_retry">Tekrar dene</string>
     <string name="updates_available_title">Metrolist %1$s mevcut</string>
-    <string name="updates_available_message">Güncellemeyi indirmek ve Android\u0027in yükleyicisine devam etmek için Güncelle\u0027ye dokunun.</string>
+    <string name="updates_available_message">Güncellemeyi indirmek ve Android\'in yükleyicisine devam etmek için Güncelle\'ye dokunun.</string>
     <string name="updates_changelog_preview">Yenilikler</string>
     <string name="updates_pending_parenthetical">(güncelleme bekliyor)</string>
     <string name="update_pending">Güncelleme bekliyor</string>
@@ -2133,7 +2133,7 @@
     <string name="cached_songs_empty">Önbelleğe alınan şarkı yok</string>
     <string name="cached_songs_empty_hint">Oynatmanın bir yan etkisi olarak önbelleğe alınan şarkılar burada görünür.</string>
     <string name="uploaded_songs_title">Yüklenen Şarkılar</string>
-    <string name="uploaded_songs_subtitle">YouTube Music\u0027e yüklediğiniz şarkılar</string>
+    <string name="uploaded_songs_subtitle">YouTube Music\'e yüklediğiniz şarkılar</string>
     <string name="uploaded_songs_empty">Yüklenen şarkı yok</string>
     <string name="uploaded_songs_empty_hint">YouTube Music’e yüklediğiniz şarkılar burada görünür.</string>
     <string name="upload_action">Yükle</string>
