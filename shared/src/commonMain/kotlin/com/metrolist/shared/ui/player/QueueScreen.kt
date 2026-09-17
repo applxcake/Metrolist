@@ -52,11 +52,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -64,11 +64,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -113,9 +112,12 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.songMediaMenuModel
+import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.theme.ComponentShapes
+import com.metrolist.shared.ui.utils.setText
 import com.metrolist.shared.utils.formatDuration
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
@@ -248,13 +250,11 @@ fun QueueScreen(
         }
     }
 
-    if (backHandlerEnabled) {
-        BackHandler {
-            if (hasSelection) {
-                onEvent(QueueEvent.ClearSelection)
-            } else {
-                onDismiss()
-            }
+    NavigationBackHandler(enabled = backHandlerEnabled) {
+        if (hasSelection) {
+            onEvent(QueueEvent.ClearSelection)
+        } else {
+            onDismiss()
         }
     }
 
@@ -915,7 +915,8 @@ fun QueueScreen(
 ) {
     val uiState by playbackController.state.collectAsState()
     val likedSongs by SongLikeState.likedSongsFlow.collectAsState()
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val coroutineScope = rememberCoroutineScope()
     var selectedIndices by remember { mutableStateOf(setOf<Int>()) }
     var reorderableTracks by remember { mutableStateOf(listOf<QueueTrack>()) }
     var trackMenuSong by remember { mutableStateOf<SongItem?>(null) }
@@ -1192,7 +1193,9 @@ fun QueueScreen(
                         onDislike = { SongLikeState.toggleDislike(song) },
                         onStartRadio = { playbackController.startRadio(song) },
                         onShare = {
-                            clipboard.setText(AnnotatedString("https://music.youtube.com/watch?v=${song.id}"))
+                            coroutineScope.launch {
+                                clipboard.setText("https://music.youtube.com/watch?v=${song.id}")
+                            }
                         },
                         onPlayNext = { playbackController.playNext(listOf(song)) },
                         onAddToQueue = { playbackController.addToQueue(listOf(song)) },

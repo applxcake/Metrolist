@@ -1,27 +1,24 @@
-@file:Suppress("UNCHECKED_CAST", "INVISIBLE_MEMBER", "ERROR_SUPPRESSION", "INVISIBLE_REFERENCE", "DEPRECATED")
-
 package com.metrolist.desktop.window
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.remember
 import androidx.compose.ui.InternalComposeUiApi
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.node.HitTestResult
-import androidx.compose.ui.node.LayoutNode
-import androidx.compose.ui.node.PointerInputModifierNode
-import androidx.compose.ui.node.RootNodeOwner
 import androidx.compose.ui.scene.ComposeScene
-import androidx.compose.ui.scene.CopiedList
-import androidx.compose.ui.scene.LocalComposeScene
-import androidx.compose.ui.util.fastForEachReversed
 import androidx.compose.ui.util.packFloats
 
-@Suppress("DEPRECATION")
+@Suppress("UNCHECKED_CAST")
+@OptIn(InternalComposeUiApi::class)
+private val localComposeScene =
+    Class
+        .forName("androidx.compose.ui.scene.ComposeScene_skikoKt")
+        .getMethod("getLocalComposeScene")
+        .invoke(null) as ProvidableCompositionLocal<ComposeScene?>
+
 @OptIn(InternalComposeUiApi::class)
 @Composable
 fun rememberLayoutHitTestOwner(): LayoutHitTestOwner {
-    // Remove LocalComposeScene later.
-    val scene = LocalComposeScene.current ?: error("no compose scene")
+    val scene = localComposeScene.current ?: error("no compose scene")
     return remember(scene) {
         when (scene::class.qualifiedName) {
             "androidx.compose.ui.scene.CanvasLayersComposeSceneImpl" -> {
@@ -47,24 +44,37 @@ interface LayoutHitTestOwner {
 }
 
 /*
-* reflect implementation for compose 1.8
+ * reflect implementation for compose 1.8
  */
 internal abstract class ReflectLayoutHitTestOwner : LayoutHitTestOwner {
     @OptIn(InternalComposeUiApi::class)
     protected val classLoader = ComposeScene::class.java.classLoader!!
+    private val rootNodeOwnerClass = classLoader.loadClass("androidx.compose.ui.node.RootNodeOwner")
+    private val ownerClass = classLoader.loadClass("androidx.compose.ui.node.Owner")
+    private val layoutNodeClass = classLoader.loadClass("androidx.compose.ui.node.LayoutNode")
+    private val pointerInputModifierNodeClass = classLoader.loadClass("androidx.compose.ui.node.PointerInputModifierNode")
+    private val hitTestResultConstructor =
+        classLoader
+            .loadClass("androidx.compose.ui.node.HitTestResult")
+            .getDeclaredConstructor()
+    private val rootNodeOwnerGetOwner = rootNodeOwnerClass.getMethod("getOwner")
+    private val ownerGetRoot = ownerClass.getMethod("getRoot")
+    private val layoutNodeHitTestMethod =
+        layoutNodeClass.declaredMethods
+            .single { it.name.startsWith("hitTest-") && it.name.endsWith("\$default") }
 
-    protected fun getLayoutNode(rootNodeOwner: RootNodeOwner): LayoutNode = rootNodeOwner.owner.root
+    protected fun getLayoutNode(rootNodeOwner: Any): Any = ownerGetRoot.invoke(rootNodeOwnerGetOwner.invoke(rootNodeOwner))
 
-    protected fun LayoutNode.layoutNodeHitTest(
+    protected fun Any.layoutNodeHitTest(
         x: Float,
         y: Float,
     ): Boolean {
         try {
-            val result = HitTestResult()
-            this.hitTest(pointerPosition = Offset(x, y), hitTestResult = result)
+            val result = hitTestResultConstructor.newInstance()
+            layoutNodeHitTestMethod.invoke(null, this, packFloats(x, y), result, 0, false, 12, null)
             // Hit testing returns the whole modifier chain. The last node may be a
             // layout/semantics node even when an interactive child handled the point.
-            return result.any { it is PointerInputModifierNode }
+            return (result as List<*>).any(pointerInputModifierNodeClass::isInstance)
         } catch (_: Exception) {
             // If anything goes wrong, return false to be safe
             return false
@@ -81,13 +91,13 @@ internal class PlatformLayersLayoutHitTestOwner(
     private val mainOwnerRef =
         sceneClass.getDeclaredMethod("getMainOwner").let {
             it.trySetAccessible()
-            it.invoke(scene) as RootNodeOwner
+            it.invoke(scene)
         }
 
     override fun hitTest(
         x: Float,
         y: Float,
-    ): Boolean = mainOwnerRef.owner.root.layoutNodeHitTest(x, y)
+    ): Boolean = getLayoutNode(mainOwnerRef).layoutNodeHitTest(x, y)
 }
 
 @OptIn(InternalComposeUiApi::class)
@@ -104,14 +114,19 @@ internal class CanvasLayersLayoutHitTestOwner(
     private val mainOwnerRef =
         sceneClass.getDeclaredField("mainOwner").let {
             it.trySetAccessible()
-            it.get(scene) as RootNodeOwner
+            it.get(scene)
         }
 
     private val layers =
         sceneClass.getDeclaredField("_layersCopyCache").let {
             it.trySetAccessible()
             it.get(scene)
-        } as CopiedList<*>
+        }
+
+    private val layersWithCopyMethod =
+        layers.javaClass.getMethod("withCopy", Function1::class.java).apply {
+            trySetAccessible()
+        }
 
     private val focusedLayerField =
         sceneClass.getDeclaredField("focusedLayer").apply {
@@ -137,15 +152,21 @@ internal class CanvasLayersLayoutHitTestOwner(
         x: Float,
         y: Float,
     ): Boolean {
-        layers.withCopy {
-            it.fastForEachReversed { layer ->
-                if (layerIsInBoundMethod?.invoke(layer, packFloats(x, y)) == true) {
-                    return getLayoutNode(layerOwnerField.get(layer) as RootNodeOwner).layoutNodeHitTest(x, y)
-                } else if (layer == focusedLayerField.get(scene)) {
-                    return false
+        var layerHitResult: Boolean? = null
+        layersWithCopyMethod.invoke(
+            layers,
+            { copy: List<*> ->
+                for (layer in copy.asReversed()) {
+                    if (layerIsInBoundMethod?.invoke(layer, packFloats(x, y)) == true) {
+                        layerHitResult = getLayoutNode(layerOwnerField.get(layer)).layoutNodeHitTest(x, y)
+                        break
+                    } else if (layer == focusedLayerField.get(scene)) {
+                        layerHitResult = false
+                        break
+                    }
                 }
-            }
-        }
-        return getLayoutNode(mainOwnerRef).layoutNodeHitTest(x, y)
+            },
+        )
+        return layerHitResult ?: getLayoutNode(mainOwnerRef).layoutNodeHitTest(x, y)
     }
 }

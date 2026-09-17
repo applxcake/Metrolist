@@ -80,7 +80,7 @@ kotlin {
                 // Explicit compose dependencies (replacing deprecated shorthand properties)
                 api(libs.runtime)
                 api(libs.foundation)
-                api(libs.ui.backhandler)
+                api(libs.androidx.navigationevent.compose)
                 api(libs.material)
                 api(libs.material3)
                 api(libs.material3.adaptive)

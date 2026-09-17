@@ -555,7 +555,11 @@ class MediaSessionPlayer(
 
     override fun getDeviceInfo(): DeviceInfo =
         if (remotePlaybackState?.value?.isConnected == true) {
-            DeviceInfo(DeviceInfo.PLAYBACK_TYPE_REMOTE, 0, 100)
+            DeviceInfo
+                .Builder(DeviceInfo.PLAYBACK_TYPE_REMOTE)
+                .setMinVolume(0)
+                .setMaxVolume(100)
+                .build()
         } else {
             DeviceInfo.UNKNOWN
         }
@@ -713,8 +717,8 @@ class MediaSessionPlayer(
                 )
         if (remotePlaybackState?.value?.isConnected == true) {
             builder.addAll(
-                Player.COMMAND_SET_DEVICE_VOLUME,
-                Player.COMMAND_ADJUST_DEVICE_VOLUME,
+                Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS,
+                Player.COMMAND_ADJUST_DEVICE_VOLUME_WITH_FLAGS,
             )
         }
         if (!isPlaybackLockedProvider()) {

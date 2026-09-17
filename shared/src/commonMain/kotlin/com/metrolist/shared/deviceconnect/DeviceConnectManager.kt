@@ -1162,9 +1162,7 @@ class DeviceConnectManager
                         onPing(payload)
                     }
 
-                    is PongPayload -> {
-                        Unit
-                    }
+                    is PongPayload -> {}
 
                     is ByePayload -> {
                         logInfo("$logTag peer said bye.")

@@ -1044,7 +1044,7 @@ object PlayerState {
                     "Refresh result: success=$refreshed hasVideo=${res?.hasVideo}" +
                         " hasSabrVideo=${res?.hasSabrVideo} hasDirectVideo=${res?.hasDirectVideo}",
                 )
-                if (refreshed && res?.hasVideo == true) {
+                if (refreshed && res.hasVideo) {
                     startVideo(force = true, startMs = resume, resetRecovery = false)
                 } else {
                     markVideoUnavailable()

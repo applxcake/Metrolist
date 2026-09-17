@@ -13,6 +13,7 @@ compose = "1.11.1"
 composeMaterial3 = "1.11.0-alpha07"
 composeMaterial3Adaptive = "1.3.0-alpha07"
 nav3Core = "1.2.0-alpha07"
+navigationEvent = "1.1.1"
 media3 = "1.11.0-rc01"
 protobufJava = "4.36.0-RC1"
 protobufPlugin = "0.10.0"
@@ -55,6 +56,7 @@ ktlintGradle = "14.2.0"
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "nav3Core" }
+androidx-navigationevent-compose = { module = "androidx.navigationevent:navigationevent-compose", version.ref = "navigationEvent" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTest" }
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "nav3Core" }
 
@@ -81,7 +83,6 @@ secret-service = { module = "de.swiesend:secret-service", version.ref = "secretS
 slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4jSimple" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqliteJdbc" }
 ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose" }
-ui-backhandler = { module = "org.jetbrains.compose.ui:ui-backhandler", version.ref = "compose" }
 ui-tooling = { module = "org.jetbrains.compose.ui:ui-tooling", version.ref = "compose" }
 ui-tooling-preview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "compose" }
 material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeMaterial3" }

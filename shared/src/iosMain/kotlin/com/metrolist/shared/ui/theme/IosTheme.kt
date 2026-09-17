@@ -48,7 +48,7 @@ actual fun localeAwareSystemFontFamily(languageTag: String): FontFamily =
 
 private fun resolveLocaleAwareSystemFontFamily(languageTag: String): FontFamily {
     val locale = NSLocale(languageTag)
-    val languageCode = locale.languageCode ?: return FontFamily.Default
+    val languageCode = locale.languageCode
     val sample = locale.displayNameForKey(NSLocaleLanguageCode, languageCode) ?: return FontFamily.Default
     val manager = FontMgr.default
     val base = manager.matchFamilyStyle(null, FontStyle.NORMAL) ?: return FontFamily.Default

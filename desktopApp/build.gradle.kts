@@ -550,6 +550,7 @@ compose.desktop {
         jvmArgs +=
             listOf(
                 "--enable-native-access=ALL-UNNAMED",
+                "-Dorg.slf4j.simpleLogger.log.org.freedesktop.dbus=warn",
                 "-XX:MaxDirectMemorySize=128m",
                 "-Xms32m",
                 "-Xmx384m",
@@ -624,7 +625,6 @@ compose.desktop {
                 listOf(
                     "--add-opens=java.base/java.lang=ALL-UNNAMED",
                     "--add-opens=java.desktop/sun.awt=ALL-UNNAMED",
-                    "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED",
                     "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
                     "--add-opens=java.desktop/sun.swing=ALL-UNNAMED",
                     "--add-opens=jdk.security.auth/com.sun.security.auth.module=ALL-UNNAMED",
@@ -642,6 +642,19 @@ compose.desktop {
                     "-Dorg.bytedeco.javacpp.maxPhysicalBytes=0",
                     "-Dorg.bytedeco.javacpp.maxBytes=0",
                 )
+            when (platform) {
+                "linux" -> {
+                    jvmArgs += "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED"
+                }
+
+                "mac" -> {
+                    jvmArgs +=
+                        listOf(
+                            "--add-opens=java.desktop/sun.lwawt=ALL-UNNAMED",
+                            "--add-opens=java.desktop/sun.lwawt.macosx=ALL-UNNAMED",
+                        )
+                }
+            }
 
             windows {
                 iconFile.set(project.file("src/desktopMain/resources/logo.ico"))
@@ -652,11 +665,6 @@ compose.desktop {
             }
             macOS {
                 bundleID = "com.metrolist.desktop"
-                jvmArgs +=
-                    listOf(
-                        "--add-opens=java.desktop/sun.lwawt=ALL-UNNAMED",
-                        "--add-opens=java.desktop/sun.lwawt.macosx=ALL-UNNAMED",
-                    )
                 infoPlist {
                     extraKeysRawXml =
                         """

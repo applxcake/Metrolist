@@ -39,7 +39,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
@@ -55,6 +54,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.constants.NavigationBarAnimationSpec
+import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -141,9 +141,10 @@ fun BottomSheet(
                     clip = true
                 },
     ) {
-        if (state.progress > 0.2f && !state.isDismissed) {
-            BackHandler(onBack = state::collapseSoft)
-        }
+        NavigationBackHandler(
+            enabled = state.progress > 0.2f && !state.isDismissed,
+            onBack = state::collapseSoft,
+        )
 
         if (!state.isDismissed && (preserveContentWhenCollapsed || !state.isCollapsed)) {
             BoxWithConstraints(

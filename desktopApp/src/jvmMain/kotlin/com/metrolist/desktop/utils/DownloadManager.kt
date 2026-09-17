@@ -565,7 +565,7 @@ object DownloadManager {
     private suspend fun resolvePlaybackResource(song: SongItem): PlaybackResource? {
         val resolver = GlobalYouTubeRepository.streamResolver ?: return null
         val hints = song.toContentHints().copy(playbackClientOverrideId = null, sabrFirst = false)
-        return resolver.resolve(song.id, hints, resolveAudioQuality(), sourceSong = song)?.also {
+        return resolver.resolve(song.id, hints, resolveAudioQuality(), sourceSong = song).also {
             if (!it.isDirectFile) throw IOException("This stream does not provide a direct download")
         }
     }

@@ -39,8 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,6 +80,7 @@ import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
+import com.metrolist.shared.ui.utils.setText
 import com.metrolist.shared.viewmodels.LyricsUiState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -99,7 +99,7 @@ fun LyricsMenu(
     onSaveCustomLyrics: (String) -> Unit,
     onManualAiTranslationChange: ((Boolean) -> Unit)? = null,
 ) {
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
     val coroutineScope = rememberCoroutineScope()
 
     var showEditDialog by remember { mutableStateOf(false) }
@@ -404,9 +404,9 @@ fun LyricsMenu(
                                 val textToCopy =
                                     lyricsUiState.rawLyrics
                                         ?: lyricsUiState.lyrics.joinToString("\n") { it.text }
-                                clipboard.setText(AnnotatedString(textToCopy))
-                                isCopied = true
                                 coroutineScope.launch {
+                                    clipboard.setText(textToCopy)
+                                    isCopied = true
                                     delay(1200)
                                     isCopied = false
                                 }

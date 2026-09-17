@@ -83,7 +83,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -96,12 +95,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -171,12 +169,14 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.LyricsMenu
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.songMediaMenuModel
+import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.PlaybackUiState
 import com.metrolist.shared.ui.playback.playbackPositionReachedSeekTarget
 import com.metrolist.shared.ui.player.QueueSheetDragHandle
 import com.metrolist.shared.ui.theme.getGradientColors
 import com.metrolist.shared.ui.theme.rememberArtworkSeedColor
+import com.metrolist.shared.ui.utils.setText
 import com.metrolist.shared.viewmodels.LyricsUiState
 import com.metrolist.shared.viewmodels.LyricsViewModel
 import kotlinx.coroutines.delay
@@ -246,7 +246,7 @@ fun PlayerScreen(
     val song = state.currentSong ?: return
     val likedSongs by SongLikeState.likedSongsFlow.collectAsState()
     val isLiked = likedSongs.any { it.id == song.id }
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
     val haptic = LocalHapticFeedback.current
     val isCastingEffective = isCasting || state.castState.isConnected
     var seekPosition by remember(song.id) { mutableStateOf(state.positionMs.toFloat()) }
@@ -459,7 +459,7 @@ fun PlayerScreen(
                 )
             }
 
-        BackHandler(enabled = queueSheetState.progress <= 0.2f) {
+        NavigationBackHandler(enabled = queueSheetState.progress <= 0.2f) {
             if (showLyricsOffsetEditor) {
                 showLyricsOffsetEditor = false
             } else {
@@ -610,7 +610,9 @@ fun PlayerScreen(
                             isLiked = isLiked,
                             onToggleLike = { SongLikeState.toggleLike(song) },
                             onShareSong = {
-                                clipboard.setText(AnnotatedString("https://music.youtube.com/watch?v=${song.id}"))
+                                coroutineScope.launch {
+                                    clipboard.setText("https://music.youtube.com/watch?v=${song.id}")
+                                }
                             },
                             onOpenQueue = { showQueue = true },
                             onShowPlayerMenu = { showPlayerMenu = true },
@@ -649,7 +651,9 @@ fun PlayerScreen(
                             isLiked = isLiked,
                             onToggleLike = { SongLikeState.toggleLike(song) },
                             onShareSong = {
-                                clipboard.setText(AnnotatedString("https://music.youtube.com/watch?v=${song.id}"))
+                                coroutineScope.launch {
+                                    clipboard.setText("https://music.youtube.com/watch?v=${song.id}")
+                                }
                             },
                             onOpenQueue = { showQueue = true },
                             onShowPlayerMenu = { showPlayerMenu = true },
@@ -1100,7 +1104,9 @@ fun PlayerScreen(
                                     isLiked = isLiked,
                                     onLikeClick = { SongLikeState.toggleLike(song) },
                                     onShareClick = {
-                                        clipboard.setText(AnnotatedString("https://music.youtube.com/watch?v=${song.id}"))
+                                        coroutineScope.launch {
+                                            clipboard.setText("https://music.youtube.com/watch?v=${song.id}")
+                                        }
                                     },
                                 )
                             }
@@ -1342,7 +1348,9 @@ fun PlayerScreen(
                                     onGoToArtist = onArtistClick,
                                     onGoToAlbum = onAlbumClick?.let { cb -> song.album?.id?.let { albumId -> { cb(albumId) } } },
                                     onShare = {
-                                        clipboard.setText(AnnotatedString("https://music.youtube.com/watch?v=${song.id}"))
+                                        coroutineScope.launch {
+                                            clipboard.setText("https://music.youtube.com/watch?v=${song.id}")
+                                        }
                                     },
                                 ),
                         )

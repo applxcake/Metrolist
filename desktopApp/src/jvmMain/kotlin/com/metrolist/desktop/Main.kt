@@ -614,7 +614,12 @@ fun main() {
 
     AppLogger.info("Main", "Metrolist starting up")
     AppLogger.info("Main", "OS: ${OsUtil.name}")
-    AppLogger.info("Main", "Java Version: ${System.getProperty("java.version")}")
+    val javaVersion = Runtime.version()
+    AppLogger.info(
+        "Main",
+        "Java Version: feature=${javaVersion.feature()} interim=${javaVersion.interim()} " +
+            "update=${javaVersion.update()} patch=${javaVersion.patch()}",
+    )
     AppLogger.info("Main", "App Version: ${BuildConfig.APP_VERSION}")
 
     startKoin {

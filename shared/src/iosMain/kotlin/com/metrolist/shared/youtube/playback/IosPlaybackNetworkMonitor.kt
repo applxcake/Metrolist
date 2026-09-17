@@ -14,7 +14,7 @@ import platform.darwin.dispatch_get_main_queue
 
 @OptIn(ExperimentalForeignApi::class)
 internal class IosPlaybackNetworkMonitor {
-    private var monitor: nw_path_monitor_t? = null
+    private var monitor: nw_path_monitor_t = null
     private val instanceId = NSUUID().UUIDString
     private var generation = 0L
 

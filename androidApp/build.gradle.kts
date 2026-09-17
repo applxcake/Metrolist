@@ -183,6 +183,15 @@ android {
 
         jniLibs {
             useLegacyPackaging = true
+            keepDebugSymbols +=
+                setOf(
+                    "**/libandroidx.graphics.path.so",
+                    "**/libdatastore_shared_counter.so",
+                    "**/libquickjs.so",
+                    "**/libsentry-android.so",
+                    "**/libsentry.so",
+                    "**/libsqliteJni.so",
+                )
         }
     }
 

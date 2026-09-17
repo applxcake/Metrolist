@@ -101,7 +101,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -113,10 +112,9 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -278,6 +276,7 @@ import com.metrolist.shared.ui.menu.songMediaMenuModel
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
+import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.playback.PlaybackController
@@ -302,6 +301,7 @@ import com.metrolist.shared.ui.theme.MetrolistTheme
 import com.metrolist.shared.ui.theme.ThemeColorExtractor
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.theme.rememberArtworkSeedColor
+import com.metrolist.shared.ui.utils.setText
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.openUrl
@@ -408,7 +408,7 @@ fun MobileApp(
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
     val likedSongsName = stringResource(Res.string.liked_songs)
     val authManager = remember { AuthManager().also(AuthManager::restorePersistedSession) }
     remember(systemCountry, systemLanguage) {
@@ -1129,11 +1129,11 @@ fun MobileApp(
                             else -> null
                         }
 
-                    BackHandler(enabled = showPlayer) {
+                    NavigationBackHandler(enabled = showPlayer) {
                         setPlayerVisible(false)
                     }
 
-                    BackHandler(enabled = !showPlayer && routeStack.isNotEmpty()) {
+                    NavigationBackHandler(enabled = !showPlayer && routeStack.isNotEmpty()) {
                         back()
                     }
 
@@ -1381,7 +1381,7 @@ fun MobileApp(
                                                 openUrl(session.authorizeUrl)
                                             },
                                             onOpenUrl = ::openUrl,
-                                            backHandler = { enabled, onBack -> BackHandler(enabled, onBack) },
+                                            backHandler = { enabled, onBack -> NavigationBackHandler(enabled, onBack) },
                                         ),
                                     modifier = Modifier.fillMaxSize(),
                                 )
@@ -1491,7 +1491,7 @@ fun MobileApp(
                                             appRevision++
                                             if (effect == SettingsChangeEffect.PLAYBACK_SPEED) playbackController.setPlaybackSpeed(value)
                                         },
-                                        backHandler = { enabled, onBack -> BackHandler(enabled, onBack) },
+                                        backHandler = { enabled, onBack -> NavigationBackHandler(enabled, onBack) },
                                     ),
                                     Modifier.fillMaxSize().padding(padding),
                                 )
@@ -1605,7 +1605,7 @@ fun MobileApp(
                                         database = database,
                                         playbackController = playbackController,
                                         onBack = ::back,
-                                        onShare = { clipboard.setText(AnnotatedString(it)) },
+                                        onShare = { scope.launch { clipboard.setText(it) } },
                                         onSongMenu = { menuItem = it to null },
                                         modifier = Modifier.fillMaxSize().padding(padding),
                                     )
@@ -1640,7 +1640,7 @@ fun MobileApp(
                                     database = database,
                                     playbackController = playbackController,
                                     onBack = ::back,
-                                    onShare = { clipboard.setText(AnnotatedString(it)) },
+                                    onShare = { scope.launch { clipboard.setText(it) } },
                                     onSongMenu = { menuItem = it to null },
                                     modifier = Modifier.fillMaxSize().padding(padding),
                                 )
@@ -1698,7 +1698,9 @@ fun MobileApp(
                                         onDislike = { SongLikeState.toggleDislike(song) },
                                         onStartRadio = { playbackController.startRadio(song) },
                                         onShare = {
-                                            clipboard.setText(AnnotatedString("https://music.youtube.com/watch?v=${song.id}"))
+                                            scope.launch {
+                                                clipboard.setText("https://music.youtube.com/watch?v=${song.id}")
+                                            }
                                         },
                                         onPlayNext = { playbackController.playNext(listOf(song)) },
                                         onAddToQueue = { playbackController.addToQueue(listOf(song)) },
@@ -1715,7 +1717,7 @@ fun MobileApp(
                                             song.album?.id?.let { albumId ->
                                                 {
                                                     menuItem = null
-                                                    open(MobileRoute.Album(albumId, song.album?.name ?: song.title))
+                                                    open(MobileRoute.Album(albumId, song.album.name))
                                                 }
                                             },
                                         onRemove =
@@ -1780,7 +1782,9 @@ fun MobileApp(
                                         onTogglePin = pin.toggle,
                                         onShare = {
                                             menuItem = null
-                                            clipboard.setText(AnnotatedString("https://music.youtube.com/playlist?list=${item.id}"))
+                                            scope.launch {
+                                                clipboard.setText("https://music.youtube.com/playlist?list=${item.id}")
+                                            }
                                         },
                                     ),
                                 )
@@ -1837,7 +1841,9 @@ fun MobileApp(
                                         onTogglePin = pin.toggle,
                                         onShare = {
                                             menuItem = null
-                                            clipboard.setText(AnnotatedString("https://music.youtube.com/browse/${item.id}"))
+                                            scope.launch {
+                                                clipboard.setText("https://music.youtube.com/browse/${item.id}")
+                                            }
                                         },
                                         onGoToArtist = { artistId ->
                                             menuItem = null
@@ -1898,7 +1904,9 @@ fun MobileApp(
                                         onTogglePin = pin.toggle,
                                         onShare = {
                                             menuItem = null
-                                            clipboard.setText(AnnotatedString("https://music.youtube.com/channel/${item.id}"))
+                                            scope.launch {
+                                                clipboard.setText("https://music.youtube.com/channel/${item.id}")
+                                            }
                                         },
                                     ),
                                 )
@@ -1960,7 +1968,9 @@ fun MobileApp(
                                         onTogglePin = pin.toggle,
                                         onShare = {
                                             menuItem = null
-                                            clipboard.setText(AnnotatedString("https://music.youtube.com/browse/${item.id}"))
+                                            scope.launch {
+                                                clipboard.setText("https://music.youtube.com/browse/${item.id}")
+                                            }
                                         },
                                     ),
                                 )
