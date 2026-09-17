@@ -1781,7 +1781,7 @@
     <string name="shortcut_seek_backward_forward">Sök bakåt / framåt 5a</string>
     <string name="shortcut_next_track">Nästa låt</string>
     <string name="shortcut_previous_track">Föregående låt</string>
-    <string name="shortcut_volume_up_down">Volym upp / ner 10\u0025</string>
+    <string name="shortcut_volume_up_down">Volym upp / ner 10%</string>
     <string name="shortcut_open_search">Öppna sök</string>
     <string name="shortcut_open_settings">Öppna inställningar</string>
     <string name="shortcut_reload_app">Ladda om appen</string>
@@ -2514,4 +2514,5 @@
     <string name="monthly_audience_short"></string>
     <string name="error_with_message"></string>
     <string name="apple_music_sign_in"></string>
+    <string name="downloading_percent">Ladda ner... %1$d%%</string>
 </resources>
