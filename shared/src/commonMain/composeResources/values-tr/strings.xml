@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources>
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources>
     <string name="home">Ana Sayfa</string>
     <string name="offline_mode">Çevrimdışı mod</string>
     <string name="songs">Şarkılar</string>
@@ -185,7 +182,7 @@
     <string name="music_video_quality_desc">Müzik videoları için kullanılan varsayılan çözünürlük</string>
     <string name="music_video_quality_smart">Akıllı</string>
     <string name="music_video_quality_auto">Otomatik (Önerilen)</string>
-    <string name="music_video_quality_resolution">%1$sp</string>
+    <string name="music_video_quality_resolution" translatable="false">%1$sp</string>
     <string name="music_video_resolution">Video çözünürlüğü</string>
     <string name="music_video_resolution_desc">Bu müzik videosunun çözünürlüğünü değiştirin</string>
     <string name="music_video_resolution_current">Şu anda oynatılan</string>
@@ -342,16 +339,16 @@
     <string name="settings_search_placeholder">Ayarlarda ara</string>
     <string name="settings_search_results">Arama sonuçları</string>
     <string name="settings_search_no_results">Ayar bulunamadı</string>
-    <string name="settings_search_no_results_desc">\u0022%1$s\u0022 için eşleşme yok</string>
+    <string name="settings_search_no_results_desc">\"%1$s\" için eşleşme yok</string>
     <string name="search_no_results">Sonuç bulunamadı</string>
     <string name="back">Geri</string>
     <string name="appearance_title">Görünüm</string>
     <string name="appearance_theme">Tema</string>
     <string name="appearance_style">Stil</string>
     <string name="appearance_app_icon">Uygulama simgesi</string>
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Alternatif simgeler: Kayé (Discord: @thy_k)</string>
-    <string name="material_you">Material You</string>
+    <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Oluşturulan dinamik Material renk düzenini kullan</string>
     <string name="song_artwork_colors">Şarkı kapağından renkler</string>
     <string name="song_artwork_colors_description">Mevcut olduğunda uygulama renklerini çalan şarkının kapağına göre uyarla</string>
@@ -422,11 +419,11 @@
     <string name="appearance_enable_haptic_feedback">Dokunsal geri bildirim</string>
     <string name="appearance_enable_haptic_feedback_description">Düğmelere basıldığında ve etkileşimlerde titreş</string>
     <string name="appearance_auto_playlists">Otomatik çalma listeleri</string>
-    <string name="appearance_show_liked_playlist">\u0022Beğenilenler\u0022 listesini göster</string>
-    <string name="appearance_show_downloaded_playlist">\u0022İndirilenler\u0022 listesini göster</string>
-    <string name="appearance_show_top_playlist">\u0022En Çok Dinlenenler\u0022 listesini göster</string>
-    <string name="appearance_show_uploaded_playlist">\u0022Yüklenenler\u0022 listesini göster</string>
-    <string name="appearance_show_cached_playlist">\u0022Önbelleğe Alınanlar\u0022 listesini göster</string>
+    <string name="appearance_show_liked_playlist">\"Beğenilenler\" listesini göster</string>
+    <string name="appearance_show_downloaded_playlist">\"İndirilenler\" listesini göster</string>
+    <string name="appearance_show_top_playlist">\"En Çok Dinlenenler\" listesini göster</string>
+    <string name="appearance_show_uploaded_playlist">\"Yüklenenler\" listesini göster</string>
+    <string name="appearance_show_cached_playlist">\"Önbelleğe Alınanlar\" listesini göster</string>
     <string name="player_settings_title">Müzik çalar ve ses</string>
     <string name="lyrics_settings_title">Şarkı sözleri</string>
     <string name="lyrics_upstream_providers">Şarkı sözü kaynakları</string>
@@ -512,7 +509,7 @@
         <item quantity="one">%1$d çalma listesi seçildi</item>
         <item quantity="other">%1$d çalma listesi seçildi</item>
     </plurals>
-    <string name="spotify_preview_summary">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="one">%1$d çalma listesi</item>
         <item quantity="other">%1$d çalma listesi</item>
@@ -660,7 +657,7 @@
     <string name="playback_speed">Çalma hızı</string>
     <string name="playback_speed_action">Tempo ve perde</string>
     <string name="playback_speed_description">Şarkının temposunu ve perdesini değiştirin</string>
-    <string name="playback_speed_value">%1$s×</string>
+    <string name="playback_speed_value" translatable="false">%1$s×</string>
     <string name="share_lyrics">Sözleri paylaş</string>
     <string name="equalizer">Ekolayzer</string>
     <string name="adjust_audio_equalizer">Ses ekolayzerini ayarla</string>
@@ -686,7 +683,7 @@
     <string name="updates_changelogs">Değişiklik günlükleri</string>
     <string name="updates_last_check">Son başarılı güncelleme kontrolü</string>
     <string name="updates_pending_title">Bekleyen güncelleme</string>
-    <string name="updates_download_progress">Güncelleme indiriliyor: %2$s%1$d</string>
+    <string name="updates_download_progress">Güncelleme indiriliyor: %%%1$d</string>
     <string name="updates_version">Metrolist sürümü</string>
     <string name="updates_size">Güncelleme boyutu</string>
     <string name="updates_date">Tarih</string>
@@ -836,7 +833,7 @@
     <string name="device_connect_discovered">Bulundu</string>
     <string name="device_connect_handshaking">El sıkışılıyor…</string>
     <string name="device_connect_logs_clip_label">Cihaz Bağlantısı günlükleri</string>
-    <string name="device_connect_peer_status">%1$s:%2$d · %3$s</string>
+    <string name="device_connect_peer_status" translatable="false">%1$s:%2$d · %3$s</string>
     <string name="device_has_no_microphone">Bu cihazda mikrofon bulunmuyor.</string>
     <string name="discord_unknown_album">Bilinmeyen albüm</string>
     <string name="disliked_song">Beğenilmeyen şarkı</string>
@@ -859,16 +856,16 @@
     <string name="explicit">Uygunsuz içerik (Explicit)</string>
     <string name="export_album">Albümü dışa aktar</string>
     <string name="export_collection">%1$s dışa aktar</string>
-    <string name="export_format_csv">CSV</string>
+    <string name="export_format_csv" translatable="false">CSV</string>
     <string name="export_format_csv_description">Elektronik tablolar için şarkı listesi</string>
-    <string name="export_format_m3u">M3U</string>
+    <string name="export_format_m3u" translatable="false">M3U</string>
     <string name="export_format_m3u_description">YouTube Music bağlantılı çalma listesi dosyası</string>
     <string name="export_saved">Dışa aktarma kaydedildi</string>
     <string name="full_screen">Tam ekran</string>
     <string name="enter_pip">Resim içinde Resim moduna geç</string>
     <string name="enter_fullscreen">Tam ekrana geç</string>
     <string name="genre">Tür</string>
-    <string name="hidden_item_fallback">%1$s - %2$s</string>
+    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
     <string name="hidden_item_type_auto">Otomatik çalma listesi</string>
     <string name="hidden_item_type_other">Diğer</string>
     <string name="history_also_delete_from_youtube">YouTube’dan da sil</string>
@@ -889,7 +886,7 @@
     <string name="home_load_item_failed">%1$s yüklenemedi</string>
     <string name="home_similar_to_artist">%1$s benzeri</string>
     <string name="home_trending_title">Şu sıralar popüler</string>
-    <string name="hours_and_minutes">%1$s %2$s</string>
+    <string name="hours_and_minutes" translatable="false">%1$s %2$s</string>
     <string name="increase">Artır</string>
     <string name="itag">Itag</string>
     <string name="keep_microphone_close">Mikrofonu müziğe yakın tutun.</string>
@@ -964,9 +961,9 @@
     <string name="lock_queue">Sırayı kilitle</string>
     <string name="login_failed_with_error">Giriş başarısız: %1$s</string>
     <string name="lyrics_offset_short">Zaman farkı (Offset)</string>
-    <string name="lyrics_preview_line_one">Never gonna give you up</string>
-    <string name="lyrics_preview_line_two">Never gonna let you down</string>
-    <string name="lyrics_preview_line_three">Never gonna run around and desert you</string>
+    <string name="lyrics_preview_line_one" translatable="false">Never gonna give you up</string>
+    <string name="lyrics_preview_line_two" translatable="false">Never gonna let you down</string>
+    <string name="lyrics_preview_line_three" translatable="false">Never gonna run around and desert you</string>
     <string name="lyrics_romanization_as_main_description">Orijinal satırı altta gösterir. Kelime düzeyinde vurgulama yalnızca orijinal metinde kalır.</string>
     <string name="lyrics_romanization_as_main_short_description">Orijinal satırı altta gösterir.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Satır başına Kiril alfabesini algıla</string>
@@ -1041,7 +1038,7 @@
     <string name="remove_from_recent_question">Son çalınanlardan kaldırılsın mı?</string>
     <string name="remove_from_saved_episodes">Kayıtlı bölümlerden kaldır</string>
     <string name="remove_from_speed_dial">Hızlı Aramadan kaldır</string>
-    <string name="remove_recent_search_description">\u0022%1$s\u0022 son aramalardan kaldırılsın mı?</string>
+    <string name="remove_recent_search_description">\"%1$s\" son aramalardan kaldırılsın mı?</string>
     <string name="remove_recent_search_item_description">%1$s son aramalardan kaldırılsın mı?</string>
     <string name="remove_recent_search_question">Son arama kaldırılsın mı?</string>
     <string name="remove_recent_search_action">Son aramayı kaldır</string>
@@ -1354,7 +1351,7 @@
     <string name="offline_content">Çevrimdışı içerik</string>
     <string name="romanizer_feature_name">Latinizasyon Kitaplıkları</string>
     <string name="romanizer_download_description">Daha iyi çevrimdışı performans için yerel Japonca (15 MB) ve Çince latinizasyon kitaplıklarını indirin.</string>
-    <string name="romanizer_downloading">İndiriliyor (%2$s%1$d)…</string>
+    <string name="romanizer_downloading">İndiriliyor (%%%1$d)…</string>
     <string name="romanizer_installed">Yüklendi</string>
     <string name="romanizer_download_failed">İndirme başarısız oldu</string>
     <string name="lyrics_offset">Şarkı Sözü Zaman Kayması</string>
@@ -1923,7 +1920,7 @@
     <string name="keyboard_shortcuts">Klavye Kısayolları</string>
     <string name="press_x_or_esc_to_dismiss">Kapatmak için %1$s ` veya Esc tuşuna basın</string>
     <string name="search_shortcuts">Kısayollarda ara…</string>
-    <string name="no_shortcuts_matching">\u0022%1$s\u0022 ile eşleşen kısayol bulunamadı</string>
+    <string name="no_shortcuts_matching">\"%1$s\" ile eşleşen kısayol bulunamadı</string>
     <string name="or">veya</string>
     <string name="no_lyrics_for_this_track">Bu parça için şarkı sözü yok</string>
     <string name="shortcuts_playback">Oynatma</string>
@@ -1932,12 +1929,12 @@
     <string name="shortcuts_navigation_interface">Gezinme ve Arayüz</string>
     <string name="shortcut_play_pause">Oynat / Duraklat</string>
     <string name="shortcut_seek_backward_forward">5 sn geri / ileri sar</string>
-    <string name="shortcut_jump_percent">Şuraya atla: 0\u0025 – 90\u0025</string>
+    <string name="shortcut_jump_percent">Şuraya atla: 0% – 90%</string>
     <string name="shortcut_next_track">Sonraki parça</string>
     <string name="shortcut_previous_track">Önceki parça</string>
     <string name="shortcut_toggle_shuffle">Karıştırmayı aç/kapat</string>
     <string name="shortcut_cycle_repeat">Tekrarlama modunu değiştir</string>
-    <string name="shortcut_volume_up_down">Sesi artır / azalt 10\u0025</string>
+    <string name="shortcut_volume_up_down">Sesi artır / azalt 10%</string>
     <string name="shortcut_volume_step">Sesi kademeli artır / azalt</string>
     <string name="shortcut_mute_unmute">Sesi Kapat / Aç</string>
     <string name="shortcut_toggle_video">Video modunu / oynatıcıyı aç/kapat</string>
@@ -1960,7 +1957,7 @@
     <string name="download_all">Tümünü indir</string>
     <string name="download_episodes">Bölümleri indir</string>
     <string name="download_playlist">Çalma listesini indir</string>
-    <string name="downloading_percent">İndiriliyor... %2$s%1$d</string>
+    <string name="downloading_percent">İndiriliyor... %%%1$d</string>
     <string name="follow_agent_positioning_hints">Rol konumlandırma ipuçlarını takip et</string>
     <string name="hide_lyrics">Şarkı sözlerini gizle</string>
     <string name="hide_queue">Sırayı gizle</string>
@@ -2017,7 +2014,7 @@
     <string name="restore_replaces_data">Bu işlem mevcut ayarlarınızı, kimlik bilgilerinizi, hesaplarınızı ve kütüphane verilerinizi değiştirir. Metrolist otomatik olarak yeniden başlatılacaktır.</string>
     <string name="sign_in_before_spotify_import">Spotify çalma listelerini içe aktarmadan önce YouTube Music ile oturum açın.</string>
     <string name="unknown_error">Bilinmiyor</string>
-    <string name="backup_filename">metrolist-yedek</string>
+    <string name="backup_filename" translatable="false">metrolist-yedek</string>
     <string name="create_backup_countdown">Yedek oluştur (%1$d)</string>
     <string name="paired_devices">Eşleşen cihazlar</string>
     <string name="listen_together_title">Birlikte Dinle</string>
@@ -2042,7 +2039,7 @@
     <string name="discord_logged_in">Giriş yapıldı</string>
     <string name="discord_app_id_help">Discord’da gösterilen etkinlik adını belirler. Kendi uygulamanızı discord.com/developers/applications adresinde oluşturabilirsiniz.</string>
     <string name="discord_available_variables">Kullanılabilir değişkenler:</string>
-    <string name="discord_available_variables_body">{song_name} • {artist_name} • {album_name} • {video_id}</string>
+    <string name="discord_available_variables_body" translatable="false">{song_name} • {artist_name} • {album_name} • {video_id}</string>
     <string name="discord_account_section">Hesap</string>
     <string name="basic_settings">Temel Ayarlar</string>
     <string name="lastfm_description">Last.fm’i bağlayın ve scrobble davranışını özelleştirin.</string>
@@ -2050,7 +2047,7 @@
     <string name="lastfm_not_logged_in">Giriş yapılmadı</string>
     <string name="lastfm_scrobble_music">Müziğinizi Last.fm’e scrobble yapın</string>
     <string name="lastfm_scrobble_sensitivity_title">Scrobble Hassasiyeti</string>
-    <string name="lastfm_scrobble_percentage">Yüzde: %2$s%1$d</string>
+    <string name="lastfm_scrobble_percentage">Yüzde: %%%1$d</string>
     <string name="lastfm_changes_save_automatically">Değişiklikler otomatik olarak kaydedilir.</string>
     <string name="lastfm_invalid_credentials">Geçersiz kullanıcı adı veya şifre. Lütfen Last.fm bilgilerinizi kontrol edin.</string>
     <string name="lastfm_login_session_invalid">Geçersiz oturum yanıtı</string>
@@ -2096,7 +2093,7 @@
     <string name="artist_actions">Sanatçı işlemleri</string>
     <string name="subscribed_with_count">Abone olundu%1$s</string>
     <string name="subscribe_with_count">Abone ol%1$s</string>
-    <string name="lastfm_photo_source">Last.fm</string>
+    <string name="lastfm_photo_source" translatable="false">Last.fm</string>
     <string name="library_filter_playlists">Çalma Listeleri</string>
     <string name="library_filter_albums">Albümler</string>
     <string name="library_filter_podcasts">Podcast’ler</string>
@@ -2152,7 +2149,7 @@
     <string name="close_cd">Kapat</string>
     <string name="clear_search_cd">Aramayı temizle</string>
     <string name="back_to_categories_cd">Kategorilere geri dön</string>
-    <string name="searching_for">Aranıyor: \u0022%1$s\u0022</string>
+    <string name="searching_for">Aranıyor: \"%1$s\"</string>
     <string name="tray_playing">Oynatılıyor</string>
     <string name="tray_paused">Duraklatıldı</string>
     <string name="tray_unknown">Bilinmiyor</string>
@@ -2380,4 +2377,144 @@
     <string name="import_error_unsupported_playlist_entries">Bu çalma listesi, Android’in erişemediği yerel dosyalar veya doğrudan bağlantılar içeriyor. YouTube bağlantıları içeren bir çalma listesi aktarın ya da masaüstünde yerel dosyaları seçin.</string>
     <string name="import_error_local_files_require_local_playlist">Yerel ses dosyaları yalnızca yerel bir çalma listesine aktarılabilir.</string>
     <string name="import_error_file_read_failed">Çalma listesi dosyası okunamadı. Dosyayı yeniden seçip erişim izni verin.</string>
+    <string name="sentry_error_reporting" translatable="false"></string>
+    <string name="sentry_error_reporting_desc" translatable="false"></string>
+    <string name="privacy_diagnostics" translatable="false"></string>
+    <string name="devtools_playback_sabr_clients_description" translatable="false"></string>
+    <string name="crash_upload_disclosure" translatable="false"></string>
+    <string name="crash_uploading" translatable="false"></string>
+    <string name="crash_uploaded" translatable="false"></string>
+    <string name="crash_upload_failed" translatable="false"></string>
+    <string name="crash_paste_id" translatable="false"></string>
+    <string name="brand_openrouter" translatable="false"></string>
+    <string name="brand_openai" translatable="false"></string>
+    <string name="brand_anthropic" translatable="false"></string>
+    <string name="brand_perplexity" translatable="false"></string>
+    <string name="brand_mistral" translatable="false"></string>
+    <string name="brand_xai" translatable="false"></string>
+    <string name="brand_deepl" translatable="false"></string>
+    <string name="brand_google_translate" translatable="false"></string>
+    <string name="brand_lyrics_plus" translatable="false"></string>
+    <string name="brand_better_lyrics" translatable="false"></string>
+    <string name="brand_unison" translatable="false"></string>
+    <string name="brand_lrclib" translatable="false"></string>
+    <string name="brand_kugou" translatable="false"></string>
+    <string name="brand_paxsenix" translatable="false"></string>
+    <string name="brand_zemer" translatable="false"></string>
+    <string name="build_type_debug" translatable="false"></string>
+    <string name="crash_paste_url" translatable="false"></string>
+    <string name="crash_report_android_version" translatable="false"></string>
+    <string name="crash_report_app_version" translatable="false"></string>
+    <string name="crash_report_device" translatable="false"></string>
+    <string name="crash_report_manufacturer" translatable="false"></string>
+    <string name="crash_report_stacktrace" translatable="false"></string>
+    <string name="playback_error_message" translatable="false"></string>
+    <string name="playback_error_code" translatable="false"></string>
+    <string name="playback_unable_to_play_queued_track" translatable="false"></string>
+    <string name="music_track_unavailable" translatable="false"></string>
+    <string name="google_cast" translatable="false"></string>
+    <string name="dlna" translatable="false"></string>
+    <string name="apple_music_style" translatable="false"></string>
+    <string name="error_playback_failed" translatable="false"></string>
+    <string name="youtube_music" translatable="false"></string>
+    <string name="crash_title" translatable="false"></string>
+    <string name="crash_description" translatable="false"></string>
+    <string name="crash_share_logs" translatable="false"></string>
+    <string name="crash_report_subject" translatable="false"></string>
+    <string name="crash_no_log" translatable="false"></string>
+    <string name="brand_google" translatable="false"></string>
+    <string name="account_menu_title" translatable="false"></string>
+    <string name="cd_devtools" translatable="false"></string>
+    <string name="devtools_playback_client_diagnostics_description" translatable="false"></string>
+    <string name="settings_artist_source_youtube" translatable="false"></string>
+    <string name="settings_artist_source_itunes" translatable="false"></string>
+    <string name="settings_artist_source_lastfm" translatable="false"></string>
+    <string name="app_name" translatable="false"></string>
+    <string name="crash_share_title" translatable="false"></string>
+    <string name="devtools_playback_benchmark_start" translatable="false"></string>
+    <string name="devtools_description" translatable="false"></string>
+    <string name="devtools_playback_log_description" translatable="false"></string>
+    <string name="devtools_playback_log_empty" translatable="false"></string>
+    <string name="devtools_playback_log_export_failed" translatable="false"></string>
+    <string name="app_font_inter" translatable="false"></string>
+    <string name="brand_gemini" translatable="false"></string>
+    <string name="app_font_roboto" translatable="false"></string>
+    <string name="platform_ios" translatable="false"></string>
+    <string name="devtools_playback_benchmark_title" translatable="false"></string>
+    <string name="devtools_playback_benchmark_description" translatable="false"></string>
+    <string name="devtools_playback_benchmark_open" translatable="false"></string>
+    <string name="devtools_playback_benchmark_profiles" translatable="false"></string>
+    <string name="devtools_playback_benchmark_profiles_description" translatable="false"></string>
+    <string name="devtools_playback_benchmark_select_direct" translatable="false"></string>
+    <string name="devtools_playback_benchmark_select_all" translatable="false"></string>
+    <string name="devtools_playback_benchmark_clear_selection" translatable="false"></string>
+    <string name="devtools_playback_benchmark_select_sabr" translatable="false"></string>
+    <string name="devtools_playback_benchmark_profile_count" translatable="false"></string>
+    <string name="devtools_playback_benchmark_direct_profiles" translatable="false"></string>
+    <string name="devtools_playback_benchmark_profile_group_description" translatable="false"></string>
+    <string name="devtools_playback_benchmark_run" translatable="false"></string>
+    <string name="devtools_playback_benchmark_anonymous_session" translatable="false"></string>
+    <string name="devtools_playback_benchmark_anonymous_session_description" translatable="false"></string>
+    <string name="devtools_playback_benchmark_run_description" translatable="false"></string>
+    <string name="devtools_playback_benchmark_cancel" translatable="false"></string>
+    <string name="devtools_playback_benchmark_active" translatable="false"></string>
+    <string name="devtools_playback_benchmark_results" translatable="false"></string>
+    <string name="devtools_playback_benchmark_results_summary" translatable="false"></string>
+    <string name="devtools_playback_benchmark_results_summary_anonymous" translatable="false"></string>
+    <string name="devtools_playback_benchmark_metrics" translatable="false"></string>
+    <string name="devtools_playback_benchmark_passed" translatable="false"></string>
+    <string name="devtools_playback_benchmark_failed_assertions" translatable="false"></string>
+    <string name="devtools_playback_benchmark_case_normal" translatable="false"></string>
+    <string name="devtools_playback_benchmark_case_explicit" translatable="false"></string>
+    <string name="devtools_playback_benchmark_case_kids" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_one_player" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_profile" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_usable" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_media" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_duration" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_advanced" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_seek" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_view_start" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_nonce" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_watchtime" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_final" translatable="false"></string>
+    <string name="devtools_playback_client_legend" translatable="false"></string>
+    <string name="devtools_playback_client_legend_content" translatable="false"></string>
+    <string name="devtools_playback_client_legend_content_description" translatable="false"></string>
+    <string name="devtools_playback_client_legend_access" translatable="false"></string>
+    <string name="devtools_playback_log_title" translatable="false"></string>
+    <string name="devtools_playback_log_filter_errors" translatable="false"></string>
+    <string name="devtools_playback_log_cleared" translatable="false"></string>
+    <string name="devtools_playback_log_share_title" translatable="false"></string>
+    <string name="app_font_google_sans" translatable="false"></string>
+    <string name="devtools_playback_benchmark_select_automatic" translatable="false"></string>
+    <string name="singles" translatable="false"></string>
+    <string name="android_auto_title" translatable="false"></string>
+    <string name="fcast" translatable="false"></string>
+    <string name="brand_telegram" translatable="false"></string>
+    <string name="app_font_maple_mono" translatable="false"></string>
+    <string name="app_font_lato" translatable="false"></string>
+    <string name="app_font_comic_neue" translatable="false"></string>
+    <string name="discord_rpc_title" translatable="false"></string>
+    <string name="brand_discord" translatable="false"></string>
+    <string name="brand_lastfm" translatable="false"></string>
+    <string name="brand_listenbrainz" translatable="false"></string>
+    <string name="devtools_title" translatable="false"></string>
+    <string name="devtools_enabled" translatable="false"></string>
+    <string name="devtools_playback_client" translatable="false"></string>
+    <string name="devtools_playback_client_description" translatable="false"></string>
+    <string name="devtools_playback_client_automatic" translatable="false"></string>
+    <string name="devtools_playback_client_automatic_description" translatable="false"></string>
+    <string name="devtools_playback_client_sabr_first" translatable="false"></string>
+    <string name="devtools_playback_client_sabr_first_description" translatable="false"></string>
+    <string name="devtools_playback_transport_direct" translatable="false"></string>
+    <string name="devtools_playback_transport_sabr" translatable="false"></string>
+    <string name="devtools_playback_direct_clients" translatable="false"></string>
+    <string name="devtools_playback_direct_clients_description" translatable="false"></string>
+    <string name="devtools_playback_sabr_clients" translatable="false"></string>
+    <string name="devtools_playback_client_legend_access_description" translatable="false"></string>
+    <string name="devtools_playback_log_count" translatable="false"></string>
+    <string name="devtools_playback_log_export" translatable="false"></string>
+    <string name="devtools_playback_log_filter_all" translatable="false"></string>
+    <string name="devtools_playback_log_filter_warnings" translatable="false"></string>
 </resources>
