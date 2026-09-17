@@ -190,7 +190,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Zadana rezolucija glazbenih spotova</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Prilagodljiva</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatska (Preporučena)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Rezolucija videozapisa</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Promjeni rezoluciju videozapisa</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Trenutačna kvaliteta</string>
@@ -274,9 +274,9 @@
     <string name="appearance_theme">Tema</string>
     <string name="appearance_style">Stil</string>
     <string name="appearance_app_icon">Ikona aplikacije</string>
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Alternativne ikone od Kayé (@thy_k na Discordu)</string>
-    <string name="material_you">Material You</string>
+    <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Koristi generiranu Material šemu boja</string>
     <string name="song_artwork_colors">Boje naslovnice</string>
     <string name="song_artwork_colors_description">Zamijeni boje aplikacije naslovnicom trenutne pjesme kada je dostupno</string>
@@ -334,10 +334,10 @@
     <string name="appearance_enable_haptic_feedback">Haptička povratna informacija</string>
     <string name="appearance_enable_haptic_feedback_description">Vibriraj na pritisak gumba i interakcije</string>
     <string name="appearance_auto_playlists">Automatski popisi pjesama</string>
-    <string name="appearance_show_liked_playlist">Prikaži popis za reprodukciju \u0022Sviđa mi se\u0022</string>
-    <string name="appearance_show_downloaded_playlist">Prikaži popis za reprodukciju \u0022Preuzeto\u0022</string>
-    <string name="appearance_show_top_playlist">Prikaži popis za reprodukciju \u0022Top\u0022</string>
-    <string name="appearance_show_uploaded_playlist">Prikaži popis za reprodukciju \u0022Preneseno*</string>
+    <string name="appearance_show_liked_playlist">Prikaži popis za reprodukciju \"Sviđa mi se\"</string>
+    <string name="appearance_show_downloaded_playlist">Prikaži popis za reprodukciju \"Preuzeto\"</string>
+    <string name="appearance_show_top_playlist">Prikaži popis za reprodukciju \"Top\"</string>
+    <string name="appearance_show_uploaded_playlist">Prikaži popis za reprodukciju \"Preneseno*</string>
     <string name="player_settings_title">Plejer i zvuk</string>
     <string name="lyrics_text_position_left">Lijevo</string>
     <string name="lyrics_text_position_center">Centar</string>
