@@ -93,6 +93,7 @@ class DeviceConnectCryptoTest {
 
     @Test
     fun aesGcmRejectsChangedEnvelopeMetadata() {
+        if (!deviceConnectCryptoAvailable) return
         val key = DeviceCrypto.hkdfSha256("k".encodeToByteArray(), null, "i".encodeToByteArray())
         val ciphertext =
             DeviceCrypto.aesGcmEncrypt(

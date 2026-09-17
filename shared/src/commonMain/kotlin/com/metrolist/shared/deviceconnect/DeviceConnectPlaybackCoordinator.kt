@@ -2590,7 +2590,8 @@ class DeviceConnectPlaybackCoordinator(
                 audioOutputIds = updated.audioOutputIds,
                 queueStateId = updated.queueStateId,
             )
-        current.members.filter { it != localDeviceId() && it in peers }.forEach { sendChecked(it, notice) }
+        survivors.filter { it != localDeviceId() && it in peers }.forEach { sendChecked(it, notice) }
+        if (deviceId in peers) sendChecked(deviceId, notice)
         canonical = updated
         followers.clear()
         if (coordinator == localDeviceId()) followers += survivors - localDeviceId()

@@ -17,6 +17,7 @@ import javax.jmdns.JmDNS
 import javax.jmdns.ServiceEvent
 import javax.jmdns.ServiceInfo
 import javax.jmdns.ServiceListener
+import kotlin.concurrent.thread
 
 actual class DeviceDiscoveryController actual constructor(
     context: Any,
@@ -167,10 +168,11 @@ actual class DeviceDiscoveryController actual constructor(
     actual fun close() {
         stopDiscovery()
         instances.forEach { jmDns ->
-            // JmDNS.close() unregisters every service itself. Calling
-            // unregisterAllServices() first doubles its graceful-close delay.
-            runCatching { jmDns.close() }
-                .onFailure { reportError("mDNS close failed: ${it.message}", it) }
+            // JmDNS waits several seconds per interface while sending goodbye packets.
+            thread(name = "DeviceConnect-mDNS-close", isDaemon = true) {
+                runCatching { jmDns.close() }
+                    .onFailure { reportError("mDNS close failed: ${it.message}", it) }
+            }
         }
         instances.clear()
     }

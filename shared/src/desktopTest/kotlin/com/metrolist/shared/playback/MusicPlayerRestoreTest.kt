@@ -20,6 +20,7 @@ class MusicPlayerRestoreTest {
     @Test
     fun pendingDevicePlaybackPreparesSilentlyAndRejectsStaleTransitions() =
         runBlocking {
+            assumeAudioOutputAvailable()
             val file = Files.createTempFile("metrolist-device-playback", ".wav")
             val player = MusicPlayer()
             try {
