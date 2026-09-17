@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">होम</string>
     <string name="offline_mode">अफलाइन मोड</string>
     <string name="songs">गीतहरू</string>
@@ -185,7 +182,7 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">डिफल्ट म्युजिक भिडियो रिजोल्युसन</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">स्मार्ट</string>
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">स्वचालित (सिफारिस गरिएको)</string>
-    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation">%1$sp</string>
+    <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">भिडियो रिजोल्युसन</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">यस म्युजिक भिडियोको रिजोल्युसन परिवर्तन गर्नुहोस्</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">हाल चलिरहेको</string>
@@ -348,9 +345,9 @@
     <string name="appearance_theme">थीम</string>
     <string name="appearance_style">स्टाइल</string>
     <string name="appearance_app_icon">एप आइकन</string>
-    <string name="appearance_app_icon_description">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">वैकलपिक आइकन Kayé (@thy_k on Discord) द्वारा</string>
-    <string name="material_you">Material You</string>
+    <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">उत्पन्न गरिएको Material रंग योजना प्रयोग गर्नुहोस्</string>
     <string name="song_artwork_colors">गीतको आर्टवर्कबाट रङ्गहरू</string>
     <string name="song_artwork_colors_description">उपलब्ध हुँदा वर्तमान गीतको आर्टवर्कबाट आवेक रङहरू प्रयोग गरेर एपको रङहरूलाई प्रतिस्थापन गर्नुहोस्</string>
@@ -511,7 +508,7 @@
         <item quantity="one">%1$d प्लेलिस्ट चयन गरिएको</item>
         <item quantity="other">%1$d प्लेलिस्टहरू चयन गरिएका</item>
     </plurals>
-    <string name="spotify_preview_summary">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="one">%1$d प्लेलिस्ट</item>
         <item quantity="other">%1$d प्लेलिस्टहरू</item>
@@ -1065,7 +1062,7 @@
     <string name="import_amazon_selected_count">%1$dवटा छानियो</string>
     <string name="import_notifier_title">प्लेलिस्ट आयात गरिँदै</string>
     <string name="import_notification_channel_name">प्लेलिस्ट आयातहरू</string>
-    <string name="import_notification_in_progress">\u0022%1$s\u0022 इम्पोर्ट गरिँदै</string>
+    <string name="import_notification_in_progress">\"%1$s\" इम्पोर्ट गरिँदै</string>
     <string name="import_duplicate_playlist_import_anyway">तैपनि आयात गर्नुहोस्</string>
     <string name="startup_error_message">Metrolist ले आफ्नो नेटिभ रनटाइम वा अस्थायी भण्डारण सुरु गर्न सकेन।\n\nस्थान: %1$s\nत्रुटि: %2$s\n\nडिस्कमा खाली ठाउँ बनाउनुहोस् वा अस्थायी डाइरेक्टरी परिवर्तन गर्नुहोस्, त्यसपछि Metrolist पुनः सुरु गर्नुहोस्।</string>
     <string name="video_viewer">भिडियो दर्शक</string>
@@ -1083,4 +1080,10 @@
     <string name="import_error_unsupported_playlist_entries">यो प्लेलिस्टमा Android ले पहुँच गर्न नसक्ने स्थानीय फाइल वा प्रत्यक्ष लिङ्कहरू छन्। YouTube लिङ्क भएको प्लेलिस्ट आयात गर्नुहोस् वा डेस्कटपमा स्थानीय फाइलहरू छान्नुहोस्।</string>
     <string name="import_error_local_files_require_local_playlist">स्थानीय अडियो फाइलहरू स्थानीय प्लेलिस्टमा मात्र आयात गर्न सकिन्छ।</string>
     <string name="import_error_file_read_failed">प्लेलिस्ट फाइल पढ्न सकिएन। यसलाई फेरि छानेर फाइल पहुँच अनुमति दिनुहोस्।</string>
+    <string name="updates_download_progress">अपडेट डाउनलोड गरिँदै: %1$d%%</string>
+    <string name="device_connect_summary">आफ्नो नेटवर्कमा उही खातामा साइन इन गरेका उपकरणहरू जोड्नुहोस्। एन्क्रिप्टेड (ECDH + AES-GCM)।</string>
+    <string name="device_connect_permission_needed">LAN खोजका लागि नजिकका उपकरणहरूको अनुमति आवश्यक छ।</string>
+    <string name="romanizer_downloading">डाउनलोडिँदै (%1$d%%)…</string>
+    <string name="downloading_percent">डाउनलोड गरिँदै…%1$d%%</string>
+    <string name="lastfm_scrobble_percentage">प्रतिशत: %1$d%%</string>
 </resources>
