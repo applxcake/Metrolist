@@ -2186,7 +2186,7 @@
     <string name="close_cd">Cerrar</string>
     <string name="clear_search_cd">Borrar búsqueda</string>
     <string name="back_to_categories_cd">Volver a las categorías</string>
-    <string name="searching_for">Buscando: \u0022%1$s\u0022</string>
+    <string name="searching_for">Buscando: \"%1$s\"</string>
     <string name="tray_playing">Escuchando</string>
     <string name="tray_paused">Pausado</string>
     <string name="tray_unknown">Desconocido</string>
@@ -2560,4 +2560,5 @@
     <string name="romanizer_downloading">Descargando (%1$d%%)…</string>
     <string name="lyrics_offset">Offset de letras</string>
     <string name="downloading_percent">Descargando… %1$d%%</string>
+    <string name="lastfm_scrobble_percentage">Porcentaje: %1$d%%</string>
 </resources>
