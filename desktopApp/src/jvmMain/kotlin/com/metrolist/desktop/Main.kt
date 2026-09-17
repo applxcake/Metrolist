@@ -114,6 +114,7 @@ import com.metrolist.desktop.utils.DesktopSingleInstance
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.MacMediaManager
 import com.metrolist.desktop.utils.MprisManager
+import com.metrolist.desktop.utils.NativeMemoryTrimmer
 import com.metrolist.desktop.utils.SentryManager
 import com.metrolist.desktop.utils.SkiaCacheCleaner
 import com.metrolist.desktop.utils.SongCacheManager
@@ -643,6 +644,7 @@ fun main() {
     }
 
     SkiaCacheCleaner.initialize()
+    NativeMemoryTrimmer.initialize()
 
     // Content region and language are resolved and applied by applyContentRegion below.
 

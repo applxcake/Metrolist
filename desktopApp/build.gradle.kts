@@ -185,6 +185,7 @@ kotlin {
         getByName("jvmTest") {
             dependencies {
                 implementation(kotlin("test"))
+                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinxCoroutines.get()}")
             }
         }
     }
@@ -473,9 +474,9 @@ tasks.withType<JavaExec>().configureEach {
     }
 
     jvmArgs(
-        "-XX:MaxDirectMemorySize=256m",
+        "-XX:MaxDirectMemorySize=128m",
         "-Xms32m",
-        "-Xmx512m",
+        "-Xmx384m",
         "-XX:+UseG1GC",
         "-XX:MinHeapFreeRatio=10",
         "-XX:MaxHeapFreeRatio=20",
@@ -549,9 +550,9 @@ compose.desktop {
         jvmArgs +=
             listOf(
                 "--enable-native-access=ALL-UNNAMED",
-                "-XX:MaxDirectMemorySize=256m",
+                "-XX:MaxDirectMemorySize=128m",
                 "-Xms32m",
-                "-Xmx512m",
+                "-Xmx384m",
                 "-XX:+UseG1GC",
                 "-XX:MinHeapFreeRatio=10",
                 "-XX:MaxHeapFreeRatio=20",
@@ -627,9 +628,9 @@ compose.desktop {
                     "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
                     "--add-opens=java.desktop/sun.swing=ALL-UNNAMED",
                     "--add-opens=jdk.security.auth/com.sun.security.auth.module=ALL-UNNAMED",
-                    "-XX:MaxDirectMemorySize=256m",
+                    "-XX:MaxDirectMemorySize=128m",
                     "-Xms32m",
-                    "-Xmx512m",
+                    "-Xmx384m",
                     "-XX:+UseG1GC",
                     "-XX:MinHeapFreeRatio=10",
                     "-XX:MaxHeapFreeRatio=20",

@@ -23,7 +23,7 @@ import java.io.IOException
 import okhttp3.Interceptor as OkHttpInterceptor
 
 private const val MAX_REMOTE_ARTWORK_BYTES = 12L * 1024 * 1024
-private const val MEMORY_CACHE_BYTES = 128L * 1024 * 1024
+private const val MEMORY_CACHE_BYTES = 64L * 1024 * 1024
 
 object DesktopImageLoader {
     private var imageLoader: ImageLoader? = null

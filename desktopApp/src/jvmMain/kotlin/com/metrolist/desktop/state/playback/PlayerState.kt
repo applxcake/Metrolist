@@ -20,6 +20,7 @@ import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.HistoryEntry
 import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.desktop.utils.HistoryStat
+import com.metrolist.desktop.utils.NativeMemoryTrimmer
 import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
@@ -972,6 +973,7 @@ object PlayerState {
         videoRecoveryStartMs = null
         videoFrame = null
         videoPlayer.close()
+        NativeMemoryTrimmer.schedule()
         isVideoActive = false
         isVideoResolving = false
         if (audioPausedForVideo) {

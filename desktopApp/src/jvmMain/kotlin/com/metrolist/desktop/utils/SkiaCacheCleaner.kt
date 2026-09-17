@@ -23,6 +23,7 @@ object SkiaCacheCleaner {
                         val beforeFont = Graphics.fontCacheUsed
                         val beforeResource = Graphics.resourceCacheTotalUsed
                         Graphics.purgeAllCaches()
+                        NativeMemoryTrimmer.schedule()
                         val afterFont = Graphics.fontCacheUsed
                         val afterResource = Graphics.resourceCacheTotalUsed
                         AppLogger.info(

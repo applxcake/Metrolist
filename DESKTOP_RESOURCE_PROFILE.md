@@ -2,7 +2,27 @@
 
 Measured on 2026-09-10. Linux/Hyprland, Ryzen 9 5950X (32 logical CPUs), RTX 3060 12 GiB, NVIDIA 610.57.04, Java 21. Window: 1912 × 1032 physical pixels.
 
-Current results and runtime settings are in [the retained-memory follow-up](#follow-up-retained-idle-memory). The first-pass measurements below are retained for comparison.
+## 2026-09-17 track-transition follow-up
+
+A four-track normal-playback pass reproduced the reported process growth with the packaged Linux allocator settings: the app reached 1,035 MiB RSS and retained 781 MiB after pausing. Live Java heap remained below 80 MiB. A direct allocator pressure release returned 129 MiB immediately, identifying freed native pages retained by the OS allocator rather than a growing Kotlin object graph.
+
+Metrolist now requests the platform allocator to release unused pages five seconds after track changes, once decoder teardown has settled. This uses `malloc_trim` on Linux, `_heapmin` on Windows, and `malloc_zone_pressure_relief` on macOS; it does not use JavaCPP's unsafe `Pointer.trimMemory()` deallocation path. The desktop heap/direct-memory limits are now 384/128 MiB, and the decoded-artwork memory cache is 64 MiB.
+
+Repeating the same transition pass without profiler intervention peaked at 908 MiB and retained 651 MiB after pausing. Including the 66 MiB token sidecar and 7 MiB settings helper kept the observed product tree below 1 GiB. This comparison was measured on Linux; the common runtime bounds and native pressure-release implementation cover Windows and macOS, but those allocators still require platform-specific field measurements.
+
+### Native-memory attribution
+
+A second run combined HotSpot Native Memory Tracking, `/proc/<pid>/smaps`, Heaptrack, Skia counters and NVIDIA process counters over the same four-track sequence. Process PSS grew by 117 MiB from settled idle to paused-after-playback, while all HotSpot-tracked categories grew by only 8.8 MiB. Approximately 108 MiB of the transition growth was therefore outside the JVM's heap, metadata, JIT, thread and GC allocators.
+
+At the final 629 MiB PSS sample, HotSpot reported 329 MiB committed: 73 MiB Java heap, 87 MiB metaspace, 43 MiB JIT code, 39 MiB GC bookkeeping, 37 MiB symbols, 13 MiB class space and 9 MiB thread stacks, plus smaller categories. File-backed mappings contributed 115 MiB PSS. Their largest native owners were the NVIDIA driver at roughly 59 MiB, FFmpeg/JNI at 13 MiB, Skiko at 12 MiB, and WebKit/JavaScriptCore at 7 MiB. These figures overlap slightly with HotSpot's mapped categories and must not be summed as an exact partition.
+
+The remaining approximately 180–200 MiB was external anonymous/native memory. Heaptrack found only 81 MiB of live `malloc` allocations at peak, including 62 MiB from HotSpot, about 7 MiB from the NVIDIA OpenGL stack, 7 MiB from JVM ZIP handling, 1.5 MiB from SQLite and 1.3 MiB from fontconfig. It found no large retained FFmpeg allocation. Live Skia caches were only 5.5 MiB of resources and 0.2 MiB of fonts; GPU framebuffer use was 48–56 MiB. The gap is predominantly anonymous mappings, graphics buffers, allocator fragmentation and freed pages that remain resident, which is why allocator pressure release lowers RSS while ordinary heap collection does not.
+
+A class-source inventory found that the desktop runtime loaded 1,010 classes from `kotlin-reflect`, pulled in transitively by Ktor's embedded server. Matched fresh launches measured 495.7 MiB PSS with that JAR and 479.1 MiB without it, including a 5 MiB metaspace reduction. Desktop Ktor dependencies now exclude `kotlin-reflect`; Device Connect and Listen Together server integration tests pass without it.
+
+Allocator pressure release is also scheduled after playback pauses, video decoder teardown, and delayed Skia cache purges. Software video decoding is capped at four FFmpeg threads instead of allowing FFmpeg to allocate one frame pipeline per host CPU. The thread cap limits high-core-count video peaks; it does not affect hardware-accelerated decoding.
+
+The earlier measurements below are retained for comparison.
 
 ## Before / after (first pass)
 
@@ -82,9 +102,9 @@ Passed: 69 desktop tests, 1,280 shared tests; one shared test skipped. No failur
 
 The first pass still used about half a GiB when idle. Further profiling attributed most of that to the JVM and native allocations rather than live application objects. A settled process had about 53 MiB of used Java heap but 114 MiB committed to it, about 83 MiB of live class metadata, compiled code, graphics-driver mappings, and native malloc arenas. A profiling-only `malloc_trim` experiment returned approximately 54 MiB of unused native pages. No periodic trimming was added to the app.
 
-### Current measurements
+### 2026-09-10 second-pass measurements
 
-Same machine, track, window size and sampling approach. Cells are **first-pass patch → current patch**, not original → current. These remain single-run comparisons, with normal native allocator, driver and warm-up variability.
+Same machine, track, window size and sampling approach. Cells are **first-pass patch → second-pass patch**, not original → latest. These remain single-run comparisons, with normal native allocator, driver and warm-up variability.
 
 | State | RAM/RSS (MiB) | CPU, one core (%) | VRAM (MiB) |
 | --- | ---: | ---: | ---: |
@@ -99,9 +119,9 @@ Cold-idle PSS was about **389 MiB**. A final normal Gradle launch, without profi
 
 **Trade-off:** active-playback CPU was higher in these samples, by approximately 3–7 percentage points of one logical CPU. This is a memory reduction, not a claim of improved active-playback CPU efficiency. Idle CPU remained low. There were no post-warm-up full collections in the retained configuration; logged stop-the-world pauses had a median of about 1.44 ms and maximum of 10.31 ms during the audio/video/lyrics checks.
 
-### Retained changes
+### Changes retained in that pass
 
-The JVM still uses G1 and the full optimizing compiler. The 512 MiB maximum heap, direct-memory limit and image quality are unchanged. The minimum heap is now smaller, and GC retains less spare heap:
+At that point, the JVM still used G1 and the full optimizing compiler. The 512 MiB maximum heap, direct-memory limit and image quality were unchanged. The minimum heap was smaller, and GC retained less spare heap:
 
 ```text
 -Xms32m

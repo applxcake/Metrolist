@@ -23,6 +23,11 @@ import java.net.URL
 import java.nio.*
 import java.util.*
 
+private const val MAX_SOFTWARE_VIDEO_DECODER_THREADS = 4
+
+internal fun softwareVideoDecoderThreadCount(availableProcessors: Int): Int =
+    availableProcessors.coerceIn(1, MAX_SOFTWARE_VIDEO_DECODER_THREADS)
+
 internal fun canDirectCopyPlanar(
     sourceWidth: Int,
     sourceHeight: Int,
@@ -902,7 +907,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                     video_c!!.thread_count(1)
                     video_c!!.thread_type(0)
                 } else {
-                    video_c!!.thread_count(0)
+                    video_c!!.thread_count(softwareVideoDecoderThreadCount(Runtime.getRuntime().availableProcessors()))
                     video_c!!.thread_type(AVCodecContext.FF_THREAD_FRAME or AVCodecContext.FF_THREAD_SLICE)
                 }
 
@@ -920,8 +925,8 @@ class FFmpegFrameGrabber : FrameGrabber {
                     hardwareDeviceName = null
                     video_c!!.hw_device_ctx(null)
                     video_c!!.get_format(null)
-                    video_c!!.thread_count(0)
-                    video_c!!.thread_type(3)
+                    video_c!!.thread_count(softwareVideoDecoderThreadCount(Runtime.getRuntime().availableProcessors()))
+                    video_c!!.thread_type(AVCodecContext.FF_THREAD_FRAME or AVCodecContext.FF_THREAD_SLICE)
                     openResult = avcodec_open2(video_c, codec, vOptions)
                 }
                 if (openResult < 0) throw Exception("avcodec_open2() error $openResult: Could not open video codec.")

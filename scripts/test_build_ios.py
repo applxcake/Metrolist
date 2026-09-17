@@ -29,9 +29,14 @@ def main():
     assert 'if: inputs.staging-release-tag != \'\'' in reusable_purged
     assert 'gh release upload "$STAGING_RELEASE_TAG" dist/Metrolist.ipa' in reusable_purged
     gradle_props = (repository / "gradle.properties").read_text()
-    assert "MaxRAMPercentage=60.0" in gradle_props, "Gradle daemon heap must scale with runner RAM"
-    assert '-Dkotlin.daemon.jvm.options\\="-XX:MaxRAMPercentage=60.0"' in gradle_props, (
-        "iOS release link OOMs when the Kotlin daemon heap is capped; size it from runner RAM via MaxRAMPercentage"
+    assert "org.gradle.jvmargs=-Xmx4096M" in gradle_props, "Local Gradle daemons must remain bounded"
+    assert '-Dkotlin.daemon.jvm.options\\="-Xmx4096M"' in gradle_props, "Local Kotlin daemons must remain bounded"
+    assert "MaxRAMPercentage" not in gradle_props, "Runner-sized heaps must not apply to local builds"
+    assert '-Dorg.gradle.jvmargs="-XX:MaxRAMPercentage=60.0' in reusable_purged, (
+        "iOS release linking needs a runner-sized Gradle heap"
+    )
+    assert "-Dkotlin.daemon.jvm.options=-XX:MaxRAMPercentage=60.0" in reusable_purged, (
+        "iOS release linking needs a runner-sized Kotlin heap"
     )
     assert "Raise iOS build daemon heap" not in reusable_purged, "iOS heap-cap sed hack must not return"
     assert 'ORG_GRADLE_PROJECT_org.gradle.workers.max: "2"' in reusable_purged, "iOS worker bound required"
