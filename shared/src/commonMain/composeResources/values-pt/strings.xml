@@ -2474,4 +2474,7 @@
     <string name="import_connect_amazon_music_account"></string>
     <string name="default_app_storage"></string>
     <string name="app_font_google_sans" translatable="false"></string>
+    <string name="lyrics_upstream_providers_desc">Defina a prioridade das fontes com os botões de seta. Ative ou desative cada fonte. A aplicação tenta utilizar as fontes ativadas por esta ordem.</string>
+    <string name="updates_download_progress">A transferir a atualização: %1$d%%</string>
+    <string name="device_connect_summary">Ligue dispositivos na sua rede que tenham sessão iniciada na mesma conta. Encriptado (ECDH + AES-GCM).</string>
 </resources>
