@@ -2438,4 +2438,6 @@
     <string name="see_all"></string>
     <string name="playlist_type"></string>
     <string name="favorites"></string>
+    <string name="lyrics_upstream_providers_desc">使用箭头按钮设置源优先级。切换每个源的开关。应用将按此顺序尝试启用的源。</string>
+    <string name="lyrics_source_preference">歌词来源偏好</string>
 </resources>
