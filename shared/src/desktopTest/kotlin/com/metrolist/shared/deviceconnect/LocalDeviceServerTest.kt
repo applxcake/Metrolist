@@ -53,11 +53,12 @@ class LocalDeviceServerTest {
             val server = LocalDeviceServer()
             val client = createDeviceConnectHttpClient()
             val maximum = "x".repeat(DEVICE_CONNECT_MAX_FRAME_BYTES.toInt())
-            val port = server.start(0) { channel ->
-                channel.send(maximum)
-                channel.send(maximum + "x")
-                channel.incoming.firstOrNull()
-            }
+            val port =
+                server.start(0) { channel ->
+                    channel.send(maximum)
+                    channel.send(maximum + "x")
+                    channel.incoming.firstOrNull()
+                }
             try {
                 withTimeout(2_000) {
                     client.webSocket(host = "127.0.0.1", port = port, path = "/connect") {
