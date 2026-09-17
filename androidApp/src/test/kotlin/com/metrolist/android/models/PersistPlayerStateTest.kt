@@ -38,6 +38,44 @@ class PersistPlayerStateTest {
     }
 
     @Test
+    fun clearThenShutdownLeavesNoStateForRelaunchDespiteQueuedWrites() {
+        val oldState = persistedState("old")
+        var stored = playbackPersistenceJson.encodeToString(PersistPlayerState.serializer(), oldState)
+        val writer = PlaybackPersistenceWriter { stored = it }
+        val pendingOldState = writer.request(oldState)
+        val pendingClear = writer.request(null)
+
+        writer.writeCurrent(null)
+        writer.write(pendingOldState)
+        writer.write(pendingClear)
+
+        assertEquals("", stored)
+    }
+
+    @Test
+    fun synchronousNonemptyLifecycleWriteWinsPendingStateAndAllowsLaterWrites() {
+        var stored = ""
+        val writer = PlaybackPersistenceWriter { stored = it }
+        val pendingOldState = writer.request(persistedState("old"))
+        val currentState = persistedState("current")
+
+        writer.writeCurrent(currentState)
+        writer.write(pendingOldState)
+
+        assertEquals(
+            currentState,
+            playbackPersistenceJson.decodeFromString(PersistPlayerState.serializer(), stored),
+        )
+
+        val laterState = persistedState("later")
+        writer.write(writer.request(laterState))
+        assertEquals(
+            laterState,
+            playbackPersistenceJson.decodeFromString(PersistPlayerState.serializer(), stored),
+        )
+    }
+
+    @Test
     fun persistencePreservesQueueRestorationMetadata() {
         val song1 = SongItem(id = "s1", title = "Song 1", thumbnail = null, artists = emptyList(), album = null)
         val song2 = SongItem(id = "s2", title = "Song 2", thumbnail = null, artists = emptyList(), album = null)
@@ -66,4 +104,16 @@ class PersistPlayerStateTest {
         assertEquals(45_000L, restored.currentPosition)
         assertEquals(listOf("s1", "s2"), restored.queueSongs.map { it.id })
     }
+
+    private fun persistedState(songId: String): PersistPlayerState =
+        PersistPlayerState(
+            playWhenReady = false,
+            repeatMode = 0,
+            shuffleModeEnabled = false,
+            volume = 1f,
+            currentPosition = 0L,
+            currentMediaItemIndex = 0,
+            playbackState = 1,
+            queueSongs = listOf(SongItem(id = songId, title = songId, thumbnail = null, artists = emptyList(), album = null)),
+        )
 }

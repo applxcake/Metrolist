@@ -1,0 +1,1239 @@
+package com.metrolist.android.playback
+
+import androidx.media3.common.C
+import androidx.media3.common.IllegalSeekPositionException
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.Timeline
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaSession
+import com.metrolist.shared.cast.CastConnectionStatus
+import com.metrolist.shared.cast.CastDevice
+import com.metrolist.shared.cast.CastProtocol
+import com.metrolist.shared.cast.CastState
+import com.metrolist.shared.deviceconnect.DcPlaybackAction
+import com.metrolist.shared.deviceconnect.DcPlaybackCommand
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueue
+import com.metrolist.shared.playback.MusicQueueEntry
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.guava.future
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.lang.reflect.InvocationHandler
+import java.lang.reflect.Method
+import java.lang.reflect.Proxy
+
+@UnstableApi
+class MediaSessionPlayerTest {
+    @Test
+    fun `cast duration waits for the replacement media generation`() {
+        val first = song("first")
+        val next = song("next")
+        val backend = RecordingPlaybackPlayer(listOf(first))
+        val castState = MutableStateFlow(castState(generation = 1, durationMs = 10_000))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                remotePlaybackState = castState,
+                scope = scope,
+            )
+        var timelineUpdates = 0
+        adapter.addListener(
+            object : Player.Listener {
+                override fun onTimelineChanged(
+                    timeline: Timeline,
+                    reason: Int,
+                ) {
+                    timelineUpdates++
+                }
+            },
+        )
+
+        backend.songQueue.value = listOf(next)
+        timelineUpdates = 0
+        backend.currentSong.value = next
+        assertEquals(1, timelineUpdates)
+
+        castState.value = castState(generation = 2, durationMs = 20_000)
+        assertEquals(2, timelineUpdates)
+        assertEquals(20_000, adapter.duration)
+
+        scope.cancel()
+    }
+
+    @Test
+    fun `cast generation refreshes known metadata duration after replacement`() {
+        val first = song("first", duration = 10)
+        val next = song("next", duration = 30)
+        val backend = RecordingPlaybackPlayer(listOf(first))
+        val castState = MutableStateFlow(castState(generation = 1, durationMs = 10_000))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                remotePlaybackState = castState,
+                scope = scope,
+            )
+        var timelineUpdates = 0
+        adapter.addListener(
+            object : Player.Listener {
+                override fun onTimelineChanged(
+                    timeline: Timeline,
+                    reason: Int,
+                ) {
+                    timelineUpdates++
+                }
+            },
+        )
+
+        backend.songQueue.value = listOf(next)
+        timelineUpdates = 0
+        backend.currentSong.value = next
+        assertEquals(1, timelineUpdates)
+
+        castState.value = castState(generation = 2, durationMs = 29_000)
+        assertEquals(2, timelineUpdates)
+        assertEquals(29_000, adapter.duration)
+
+        scope.cancel()
+    }
+
+    @Test
+    fun `same cast generation publishes corrected duration without position churn`() {
+        val backend = RecordingPlaybackPlayer(listOf(song("song")))
+        val initialState = castState(generation = 1, durationMs = 10_000)
+        val castState = MutableStateFlow(initialState)
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                remotePlaybackState = castState,
+                scope = scope,
+            )
+        val publishedDurations = mutableListOf<Long>()
+        adapter.addListener(
+            object : Player.Listener {
+                override fun onTimelineChanged(
+                    timeline: Timeline,
+                    reason: Int,
+                ) {
+                    if (reason == Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE) {
+                        publishedDurations += timeline.getWindow(0, Timeline.Window()).durationMs
+                    }
+                }
+            },
+        )
+
+        castState.value = initialState.copy(durationMs = 12_000)
+        castState.value = initialState.copy(durationMs = 12_000, positionMs = 1_000)
+        castState.value = initialState.copy(durationMs = 13_000, positionMs = 1_000)
+
+        assertEquals(listOf(12_000L, 13_000L), publishedDurations)
+
+        scope.cancel()
+    }
+
+    @Test
+    fun `cast connectivity changes publish the active duration source once`() {
+        val backend = RecordingPlaybackPlayer(listOf(song("song")))
+        backend.duration.value = 8_000
+        val connectedState = castState(generation = 1, durationMs = 10_000)
+        val castState = MutableStateFlow(connectedState)
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                remotePlaybackState = castState,
+                scope = scope,
+            )
+        val sourceDurations = mutableListOf<Long>()
+        adapter.addListener(
+            object : Player.Listener {
+                override fun onTimelineChanged(
+                    timeline: Timeline,
+                    reason: Int,
+                ) {
+                    if (reason == Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE) {
+                        sourceDurations += timeline.getWindow(0, Timeline.Window()).durationMs
+                    }
+                }
+            },
+        )
+
+        castState.value = connectedState.copy(positionMs = 1_000)
+        assertEquals(emptyList<Long>(), sourceDurations)
+
+        castState.value = connectedState.copy(status = CastConnectionStatus.DISCONNECTED, device = null)
+        assertEquals(listOf(8_000L), sourceDurations)
+
+        castState.value = connectedState.copy(positionMs = 2_000)
+        assertEquals(listOf(8_000L, 10_000L), sourceDurations)
+
+        castState.value = connectedState.copy(positionMs = 3_000)
+        assertEquals(listOf(8_000L, 10_000L), sourceDurations)
+
+        scope.cancel()
+    }
+
+    @Test
+    fun `runtime duration publishes for each consecutive duplicate occurrence`() {
+        val duplicate = song("duplicate")
+        val backend = RecordingPlaybackPlayer(listOf(duplicate, duplicate))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                scope = scope,
+            )
+        var sourceUpdates = 0
+        adapter.addListener(
+            object : Player.Listener {
+                override fun onTimelineChanged(
+                    timeline: Timeline,
+                    reason: Int,
+                ) {
+                    if (reason == Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE) sourceUpdates++
+                }
+            },
+        )
+
+        backend.latestQueuePlaybackRequestId = 1
+        backend.duration.value = 1_000
+        assertEquals(1, sourceUpdates)
+
+        backend.currentMediaItemIndex.value = 1
+        backend.latestQueuePlaybackRequestId = 2
+        backend.duration.value = 0
+        backend.duration.value = 2_000
+        assertEquals(2, sourceUpdates)
+
+        scope.cancel()
+    }
+
+    @Test
+    fun `automotive selection mutates once and autoplays while regular replacement preserves intent`() {
+        listOf(false, true).forEach { wasPlaying ->
+            val fresh = song("fresh")
+            val songs = mapOf(fresh.id to fresh)
+            val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+            var automotiveQueueReplacements = 0
+            var appliedQueueTitle: String? = null
+            val requestGate =
+                AutomotivePlaybackRequestGate { _, _, queueTitle, replacement ->
+                    automotiveQueueReplacements++
+                    appliedQueueTitle = queueTitle
+                    replacement()
+                }
+            val automotiveBackend = RecordingPlaybackPlayer(listOf(song("old"))).apply { wantsPlayback = wasPlaying }
+            val automotiveAdapter =
+                MediaSessionPlayer(
+                    musicPlayer = automotiveBackend.player,
+                    repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { false },
+                    isPlaybackLockedFlow = MutableStateFlow(false),
+                    mediaItemResolver = { item -> songs[AutomotiveMediaIds.songId(item.mediaId)] },
+                    automotivePlaybackRequestGate = requestGate,
+                    isAutomotiveSongBlocked = { false },
+                    scope = scope,
+                )
+            val generation = requestGate.start(isGuestPlaybackLocked = false)
+            val result =
+                requestGate.resolve(
+                    requestGeneration = generation,
+                    mediaItems = listOf(mediaItem(AutomotiveMediaIds.song(fresh.id))),
+                    startIndex = 0,
+                    startPositionMs = 0L,
+                    queueTitle = "Automotive queue",
+                )
+
+            automotiveAdapter.setMediaItems(result.mediaItems.toMutableList(), result.startIndex, result.startPositionMs)
+
+            assertEquals(1, automotiveQueueReplacements)
+            assertEquals("Automotive queue", appliedQueueTitle)
+            assertEquals(1, automotiveBackend.setQueueCalls)
+            assertEquals(true, automotiveBackend.lastSetQueueStartPlaying)
+
+            val regularBackend = RecordingPlaybackPlayer(listOf(song("old"))).apply { wantsPlayback = wasPlaying }
+            val regularAdapter =
+                MediaSessionPlayer(
+                    musicPlayer = regularBackend.player,
+                    repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { false },
+                    isPlaybackLockedFlow = MutableStateFlow(false),
+                    mediaItemResolver = { songs[it.mediaId] },
+                    automotivePlaybackRequestGate = requestGate,
+                    isAutomotiveSongBlocked = { false },
+                    scope = scope,
+                )
+
+            regularAdapter.setMediaItems(mutableListOf(mediaItem(fresh.id)), 0, 0L)
+
+            assertEquals(1, regularBackend.setQueueCalls)
+            assertEquals(wasPlaying, regularBackend.lastSetQueueStartPlaying)
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `bulk automotive resolution rejects missing items and preserves explicit occurrences`() {
+        val a = song("a")
+        val b = song("b")
+        val duplicate = song("duplicate")
+
+        assertEquals(
+            null,
+            resolveAutomotiveSongRequest(3, 1, null, null, listOf(null, a, b)),
+        )
+        assertEquals(
+            null,
+            resolveAutomotiveSongRequest(3, 1, null, null, listOf(a, null, b)),
+        )
+
+        val cachedSelection = AutomotiveSongQueue(listOf(song("cached"), song("cached-next")), startIndex = 1)
+        val explicitBulk =
+            resolveAutomotiveSongRequest(
+                requestedItemCount = 3,
+                requestedStartIndex = 2,
+                pinnedSongs = null,
+                singleItemQueue = cachedSelection,
+                individuallyResolvedSongs = listOf(duplicate, a, duplicate.copy()),
+            )
+        assertEquals(listOf("duplicate", "a", "duplicate"), explicitBulk?.songs?.map(SongItem::id))
+        assertEquals(2, explicitBulk?.startIndex)
+
+        val singleSelection = resolveAutomotiveSongRequest(1, 0, null, cachedSelection, emptyList())
+        assertEquals(listOf("cached", "cached-next"), singleSelection?.songs?.map(SongItem::id))
+        assertEquals(1, singleSelection?.startIndex)
+    }
+
+    @Test
+    fun `empty automotive result is rejected before a newer selection and controller clear still works`() {
+        val fresh = song("fresh")
+        val backend = RecordingPlaybackPlayer(listOf(song("old")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val requestGate = AutomotivePlaybackRequestGate()
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                mediaItemResolver = { item -> fresh.takeIf { AutomotiveMediaIds.songId(item.mediaId) == it.id } },
+                automotivePlaybackRequestGate = requestGate,
+                isAutomotiveSongBlocked = { false },
+                scope = scope,
+            )
+        val emptyGeneration = requestGate.start(isGuestPlaybackLocked = false)
+
+        assertThrows(CancellationException::class.java) {
+            requestGate.resolve(
+                requestGeneration = emptyGeneration,
+                mediaItems = emptyList(),
+                startIndex = 0,
+                startPositionMs = 0L,
+            )
+        }
+
+        val freshGeneration = requestGate.start(isGuestPlaybackLocked = false)
+        val freshResult =
+            requestGate.resolve(
+                requestGeneration = freshGeneration,
+                mediaItems = listOf(mediaItem(AutomotiveMediaIds.song(fresh.id))),
+                startIndex = 0,
+                startPositionMs = 0L,
+            )
+        adapter.setMediaItems(freshResult.mediaItems.toMutableList(), freshResult.startIndex, freshResult.startPositionMs)
+
+        assertEquals(listOf("fresh"), backend.songQueue.value.map(SongItem::id))
+        assertEquals(1, backend.setQueueCalls)
+
+        adapter.clearMediaItems()
+        assertEquals(emptyList<SongItem>(), backend.songQueue.value)
+        scope.cancel()
+    }
+
+    @Test
+    fun `cached automotive selection reapplies block policy and preserves selected occurrence`() {
+        val blockedArtistId = "blocked-artist"
+        val cachedSongs =
+            listOf(
+                song("allowed"),
+                song("blocked-song"),
+                song("blocked-artist-song").copy(artists = listOf(ArtistTiny(blockedArtistId, "Blocked artist"))),
+                song("selected"),
+            )
+        val cachedById = cachedSongs.associateBy(SongItem::id)
+        val blockedSongIds = mutableSetOf<String>()
+        val blockedArtistIds = mutableSetOf<String>()
+        val backend = RecordingPlaybackPlayer(listOf(song("old")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        var queueReplacements = 0
+        val requestGate =
+            AutomotivePlaybackRequestGate { _, _, _, replacement ->
+                queueReplacements++
+                replacement()
+            }
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                mediaItemResolver = { item -> cachedById[AutomotiveMediaIds.songId(item.mediaId)] },
+                automotivePlaybackRequestGate = requestGate,
+                isAutomotiveSongBlocked = { candidate ->
+                    candidate.id in blockedSongIds ||
+                        candidate.artists.any { artist -> artist.id?.let(blockedArtistIds::contains) == true }
+                },
+                scope = scope,
+            )
+        val cachedMediaItems = cachedSongs.map { mediaItem(AutomotiveMediaIds.song(it.id)) }
+        blockedSongIds += "blocked-song"
+        blockedArtistIds += blockedArtistId
+        val generation = requestGate.start(isGuestPlaybackLocked = false)
+        val result =
+            requestGate.resolve(
+                requestGeneration = generation,
+                mediaItems = cachedMediaItems,
+                startIndex = 3,
+                startPositionMs = 0L,
+            )
+
+        adapter.setMediaItems(result.mediaItems.toMutableList(), result.startIndex, result.startPositionMs)
+
+        assertEquals(listOf("allowed", "selected"), backend.songQueue.value.map(SongItem::id))
+        assertEquals(1, backend.currentMediaItemIndex.value)
+        assertEquals(true, backend.lastSetQueueStartPlaying)
+        assertEquals(1, backend.setQueueCalls)
+        assertEquals(1, queueReplacements)
+
+        blockedSongIds += setOf("allowed", "selected")
+        val allBlockedGeneration = requestGate.start(isGuestPlaybackLocked = false)
+        val allBlockedResult =
+            requestGate.resolve(
+                requestGeneration = allBlockedGeneration,
+                mediaItems = cachedMediaItems,
+                startIndex = 3,
+                startPositionMs = 0L,
+            )
+        adapter.setMediaItems(
+            allBlockedResult.mediaItems.toMutableList(),
+            allBlockedResult.startIndex,
+            allBlockedResult.startPositionMs,
+        )
+
+        assertEquals(listOf("allowed", "selected"), backend.songQueue.value.map(SongItem::id))
+        assertEquals(1, backend.setQueueCalls)
+        assertEquals(1, queueReplacements)
+        scope.cancel()
+    }
+
+    @Test
+    fun `automotive queue selection keeps exact duplicate occurrence without replacement`() {
+        val duplicate = song("duplicate")
+        val backend = RecordingPlaybackPlayer(listOf(duplicate, duplicate.copy()))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        var queueReplacements = 0
+        val requestGate =
+            AutomotivePlaybackRequestGate { _, _, _, replacement ->
+                queueReplacements++
+                replacement()
+            }
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                automotivePlaybackRequestGate = requestGate,
+                isAutomotiveSongBlocked = { false },
+                scope = scope,
+            )
+        val selected = adapter.getMediaItemAt(1)
+        val generation = requestGate.start(isGuestPlaybackLocked = false)
+        val result =
+            requestGate.resolve(
+                requestGeneration = generation,
+                mediaItems = listOf(selected),
+                startIndex = 0,
+                startPositionMs = 500L,
+                replacesQueue = false,
+            )
+
+        adapter.setMediaItems(result.mediaItems.toMutableList(), result.startIndex, result.startPositionMs)
+
+        assertEquals(1, backend.currentMediaItemIndex.value)
+        assertEquals(500L, backend.currentPosition.value)
+        assertEquals(
+            listOf(0L, 1L),
+            backend.queueState.value.entries
+                .map(MusicQueueEntry::key),
+        )
+        assertEquals(0, backend.setQueueCalls)
+        assertEquals(0, queueReplacements)
+        scope.cancel()
+    }
+
+    @Test
+    fun `automotive queue selection routes through device connect`() {
+        val backend = RecordingPlaybackPlayer(listOf(song("first"), song("selected")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val requestGate = AutomotivePlaybackRequestGate()
+        var interceptedCommand: DcPlaybackCommand? = null
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                automotivePlaybackRequestGate = requestGate,
+                isAutomotiveSongBlocked = { false },
+                deviceConnectInterceptor = { command, _ ->
+                    interceptedCommand = command
+                    true
+                },
+                scope = scope,
+            )
+        val generation = requestGate.start(isGuestPlaybackLocked = false)
+        val result =
+            requestGate.resolve(
+                requestGeneration = generation,
+                mediaItems = listOf(adapter.getMediaItemAt(1)),
+                startIndex = 0,
+                startPositionMs = 500L,
+                replacesQueue = false,
+            )
+
+        adapter.setMediaItems(result.mediaItems.toMutableList(), result.startIndex, result.startPositionMs)
+
+        assertEquals(DcPlaybackAction.SELECT, interceptedCommand?.action)
+        assertEquals(1, interceptedCommand?.index)
+        assertEquals(500L, interceptedCommand?.positionMs)
+        assertEquals(0, backend.currentMediaItemIndex.value)
+        assertEquals(0, backend.setQueueCalls)
+        scope.cancel()
+    }
+
+    @Test
+    fun `overlapping automotive requests apply only newest result to backend`() {
+        val songs = listOf(song("old"), song("fresh")).associateBy(SongItem::id)
+        val backend = RecordingPlaybackPlayer(listOf(songs.getValue("old")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val requestGate = AutomotivePlaybackRequestGate()
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                mediaItemResolver = { item -> songs[AutomotiveMediaIds.songId(item.mediaId)] },
+                automotivePlaybackRequestGate = requestGate,
+                isAutomotiveSongBlocked = { false },
+                scope = scope,
+            )
+        val staleStarted = CompletableDeferred<Unit>()
+        val releaseStale = CompletableDeferred<Unit>()
+        val staleFuture =
+            scope.future {
+                val generation = requestGate.start(isGuestPlaybackLocked = false)
+                staleStarted.complete(Unit)
+                releaseStale.await()
+                requestGate.resolve(
+                    requestGeneration = generation,
+                    mediaItems = listOf(mediaItem(AutomotiveMediaIds.song("old"))),
+                    startIndex = 0,
+                    startPositionMs = 0L,
+                )
+            }
+        runBlocking { staleStarted.await() }
+        val freshFuture =
+            scope.future {
+                val generation = requestGate.start(isGuestPlaybackLocked = false)
+                requestGate.resolve(
+                    requestGeneration = generation,
+                    mediaItems = listOf(mediaItem(AutomotiveMediaIds.song("fresh"))),
+                    startIndex = 0,
+                    startPositionMs = 0L,
+                )
+            }
+
+        fun apply(result: MediaSession.MediaItemsWithStartPosition) {
+            adapter.setMediaItems(result.mediaItems.toMutableList(), result.startIndex, result.startPositionMs)
+        }
+
+        apply(freshFuture.get())
+        releaseStale.complete(Unit)
+        assertThrows(CancellationException::class.java) { apply(staleFuture.get()) }
+
+        assertTrue(staleFuture.isCancelled)
+        assertEquals(1, backend.setQueueCalls)
+        assertEquals(listOf("fresh"), backend.songQueue.value.map(SongItem::id))
+
+        val delayedGeneration = requestGate.start(isGuestPlaybackLocked = false)
+        val delayedResult =
+            requestGate.resolve(
+                requestGeneration = delayedGeneration,
+                mediaItems = listOf(mediaItem(AutomotiveMediaIds.song("old"))),
+                startIndex = 0,
+                startPositionMs = 0L,
+            )
+        val latestGeneration = requestGate.start(isGuestPlaybackLocked = false)
+        val latestResult =
+            requestGate.resolve(
+                requestGeneration = latestGeneration,
+                mediaItems = listOf(mediaItem(AutomotiveMediaIds.song("fresh"))),
+                startIndex = 0,
+                startPositionMs = 0L,
+            )
+
+        apply(delayedResult)
+        assertEquals(1, backend.setQueueCalls)
+        apply(latestResult)
+        assertEquals(2, backend.setQueueCalls)
+        assertEquals(listOf("fresh"), backend.songQueue.value.map(SongItem::id))
+
+        scope.cancel()
+    }
+
+    @Test
+    fun `unresolved selection and guest requests cancel automotive application`() {
+        val requestGate = AutomotivePlaybackRequestGate()
+        val unresolved = requestGate.start(isGuestPlaybackLocked = false)
+
+        assertThrows(CancellationException::class.java) {
+            requestGate.resolve(
+                requestGeneration = unresolved,
+                mediaItems = listOf(mediaItem("unresolved")),
+                startIndex = 0,
+                startPositionMs = 0L,
+                canApply = false,
+            )
+        }
+
+        val superseded = requestGate.start(isGuestPlaybackLocked = false)
+        assertThrows(CancellationException::class.java) {
+            requestGate.start(isGuestPlaybackLocked = true)
+        }
+        assertThrows(CancellationException::class.java) {
+            requestGate.resolve(
+                requestGeneration = superseded,
+                mediaItems = listOf(mediaItem("stale")),
+                startIndex = 0,
+                startPositionMs = 0L,
+            )
+        }
+    }
+
+    @Test
+    fun `cached duplicate occurrence survives queue edits and is rejected after removal`() {
+        val duplicate = song("duplicate")
+        val backend = RecordingPlaybackPlayer(listOf(duplicate, song("other"), duplicate.copy()))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                scope = scope,
+            )
+        val cachedItem = adapter.getMediaItemAt(2)
+        val selectedKey = AutomotiveMediaIds.queueSong(cachedItem.mediaId)!!.entryKey
+
+        adapter.removeMediaItem(0)
+        assertEquals(1, automotiveQueueIndex(cachedItem.mediaId, backend.queueState.value.entries))
+        adapter.moveMediaItem(1, 0)
+        assertEquals(0, automotiveQueueIndex(cachedItem.mediaId, backend.queueState.value.entries))
+        backend.skipTo(0, 0)
+        adapter.setMediaItems(mutableListOf(cachedItem), 0, 0)
+        assertEquals(
+            listOf(selectedKey, 1L),
+            backend.queueState.value.entries
+                .map(MusicQueueEntry::key),
+        )
+
+        adapter.removeMediaItem(0)
+        adapter.setMediaItems(mutableListOf(cachedItem), 0, 0)
+        assertEquals(
+            listOf(1L),
+            backend.queueState.value.entries
+                .map(MusicQueueEntry::key),
+        )
+
+        scope.cancel()
+    }
+
+    @Test
+    fun `equal duplicate reorder preserves occurrence ids for subsequent selection`() {
+        val duplicate = song("duplicate")
+        val backend = RecordingPlaybackPlayer(listOf(duplicate, duplicate.copy()))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                scope = scope,
+            )
+        val first = adapter.getMediaItemAt(0)
+        val second = adapter.getMediaItemAt(1)
+
+        adapter.setMediaItems(mutableListOf(second, first), 0, 0)
+        assertEquals(
+            listOf(1L, 0L),
+            backend.queueState.value.entries
+                .map(MusicQueueEntry::key),
+        )
+        assertEquals(listOf(second.mediaId, first.mediaId), List(2) { adapter.getMediaItemAt(it).mediaId })
+
+        adapter.seekTo(1, 250)
+        adapter.setMediaItems(mutableListOf(first), 0, 250)
+        assertEquals(
+            listOf(1L, 0L),
+            backend.queueState.value.entries
+                .map(MusicQueueEntry::key),
+        )
+        assertEquals(1, backend.currentMediaItemIndex.value)
+        assertEquals(250, backend.currentPosition.value)
+
+        scope.cancel()
+    }
+
+    @Test
+    fun `replacement without reset keeps numeric position and falls back when invalid`() {
+        val songs = listOf("a", "b", "c", "d", "e", "f", "g", "h").associateWith(::song)
+        val backend = RecordingPlaybackPlayer(listOf(songs.getValue("a"), songs.getValue("b"), songs.getValue("c")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                mediaItemResolver = { songs[it.mediaId] },
+                scope = scope,
+            )
+        backend.skipTo(2, 30_000)
+
+        val currentItems = List(3, adapter::getMediaItemAt)
+        adapter.setMediaItems(currentItems.reversed().toMutableList(), false)
+        assertEquals(listOf("c", "b", "a"), backend.songQueue.value.map(SongItem::id))
+        assertEquals(
+            listOf(2L, 1L, 0L),
+            backend.queueState.value.entries
+                .map(MusicQueueEntry::key),
+        )
+        assertEquals(2, backend.currentMediaItemIndex.value)
+        assertEquals(30_000, backend.currentPosition.value)
+
+        adapter.setMediaItems(mutableListOf(mediaItem("d"), mediaItem("e"), mediaItem("f")), false)
+        assertEquals(listOf("d", "e", "f"), backend.songQueue.value.map(SongItem::id))
+        assertEquals(2, backend.currentMediaItemIndex.value)
+        assertEquals(30_000, backend.currentPosition.value)
+
+        adapter.setMediaItems(mutableListOf(mediaItem("g"), mediaItem("h")), false)
+        assertEquals(0, backend.currentMediaItemIndex.value)
+        assertEquals(0, backend.currentPosition.value)
+
+        adapter.setMediaItems(mutableListOf(), false)
+        assertEquals(emptyList<SongItem>(), backend.songQueue.value)
+        assertEquals(-1, backend.currentMediaItemIndex.value)
+
+        scope.cancel()
+    }
+
+    @Test
+    fun `explicit start index controls replacement position`() {
+        val songs = listOf("a", "b", "c", "d", "e", "f", "g", "h", "i").associateWith(::song)
+        val backend = RecordingPlaybackPlayer(listOf(songs.getValue("a"), songs.getValue("b"), songs.getValue("c")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                mediaItemResolver = { songs[it.mediaId] },
+                scope = scope,
+            )
+        backend.skipTo(2, 30_000)
+
+        adapter.setMediaItems(
+            mutableListOf(mediaItem("d"), mediaItem("e"), mediaItem("f")),
+            C.INDEX_UNSET,
+            C.TIME_UNSET,
+        )
+        assertEquals(2, backend.currentMediaItemIndex.value)
+        assertEquals(30_000, backend.currentPosition.value)
+
+        adapter.setMediaItems(mutableListOf(mediaItem("g"), mediaItem("h"), mediaItem("i")), 1, C.TIME_UNSET)
+        assertEquals(1, backend.currentMediaItemIndex.value)
+        assertEquals(0, backend.currentPosition.value)
+
+        assertThrows(IllegalSeekPositionException::class.java) {
+            adapter.setMediaItems(mutableListOf(mediaItem("g"), mediaItem("h")), 2, 1_000)
+        }
+
+        scope.cancel()
+    }
+
+    @Test
+    fun `cast connected empty mutations stop the receiver once`() {
+        val songs = listOf("a", "b").associateWith(::song)
+        val backend = RecordingPlaybackPlayer(listOf(songs.getValue("a")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val remoteState = MutableStateFlow(castState(generation = 1, durationMs = 1_000))
+        var playbackLocked = false
+        var remoteStops = 0
+        val queueChanges = mutableListOf<Boolean>()
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { playbackLocked },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                remotePlaybackState = remoteState,
+                onRemoteStop = { remoteStops++ },
+                onQueueChanged = queueChanges::add,
+                mediaItemResolver = { songs[it.mediaId] },
+                scope = scope,
+            )
+
+        adapter.clearMediaItems()
+        adapter.clearMediaItems()
+        assertEquals(1, remoteStops)
+
+        backend.player.setQueue(listOf(songs.getValue("a")))
+        adapter.removeMediaItem(0)
+        assertEquals(2, remoteStops)
+
+        backend.player.setQueue(listOf(songs.getValue("a")))
+        adapter.removeMediaItems(0, 1)
+        assertEquals(3, remoteStops)
+
+        backend.player.setQueue(listOf(songs.getValue("a")))
+        adapter.replaceMediaItems(0, 1, listOf(mediaItem("b")))
+        assertEquals(3, remoteStops)
+        assertEquals(listOf("b"), backend.songQueue.value.map(SongItem::id))
+        adapter.replaceMediaItems(0, 1, emptyList())
+        adapter.replaceMediaItems(0, 0, emptyList())
+        assertEquals(4, remoteStops)
+
+        backend.player.setQueue(listOf(songs.getValue("a")))
+        playbackLocked = true
+        adapter.clearMediaItems()
+        assertEquals(listOf("a"), backend.songQueue.value.map(SongItem::id))
+        assertEquals(4, remoteStops)
+        assertEquals(listOf(false, false, false, true, true), queueChanges)
+        scope.cancel()
+    }
+
+    @Test
+    fun `clear then add selects the real core queue item and preserves play intent`() {
+        val songs = listOf("old", "paused", "playing").associateWith(::song)
+        val backend = RecordingPlaybackPlayer(listOf(songs.getValue("old")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                mediaItemResolver = { songs[it.mediaId] },
+                scope = scope,
+            )
+
+        adapter.clearMediaItems()
+        adapter.addMediaItem(mediaItem("paused"))
+
+        assertEquals(0, backend.coreCurrentMediaItemIndex)
+        assertEquals("paused", backend.coreCurrentSong?.id)
+        assertEquals(QUEUE_SOURCE_ADDED_MANUALLY, backend.coreCurrentSong?.queueSourceTitle)
+        assertEquals(false, backend.lastSetQueueStartPlaying)
+        assertEquals(true, backend.lastSetQueuePreparePlayback)
+
+        adapter.play()
+        assertEquals(1, backend.resumeCalls)
+        assertEquals("paused", backend.coreCurrentSong?.id)
+
+        adapter.clearMediaItems()
+        adapter.addMediaItem(mediaItem("playing"))
+        assertEquals(0, backend.coreCurrentMediaItemIndex)
+        assertEquals("playing", backend.coreCurrentSong?.id)
+        assertEquals(true, backend.lastSetQueueStartPlaying)
+        scope.cancel()
+    }
+
+    @Test
+    fun `empty mutation invalidates delayed recommendation completion`() {
+        val backend = RecordingPlaybackPlayer(listOf(song("seed")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        var queueSessionId = 4L
+        var recommendationGeneration = 7L
+        val expectedSessionId = queueSessionId
+        val expectedRecommendationGeneration = recommendationGeneration
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                onQueueChanged = { replacesQueue ->
+                    if (replacesQueue || backend.songQueue.value.isEmpty()) {
+                        queueSessionId++
+                        recommendationGeneration++
+                    }
+                },
+                scope = scope,
+            )
+
+        adapter.clearMediaItems()
+        if (
+            isCurrentRecommendationRequest(
+                expectedSessionId,
+                expectedRecommendationGeneration,
+                queueSessionId,
+                recommendationGeneration,
+            )
+        ) {
+            backend.player.addToQueue(song("delayed-recommendation"))
+        }
+
+        assertEquals(emptyList<SongItem>(), backend.songQueue.value)
+        assertEquals(
+            false,
+            isCurrentRecommendationRequest(expectedSessionId, expectedRecommendationGeneration, queueSessionId, recommendationGeneration),
+        )
+        scope.cancel()
+    }
+
+    @Test
+    fun `advertised media item mutations update the playback queue`() {
+        val songs = listOf("a", "b", "c", "d", "e", "f").associateWith(::song)
+        val backend = RecordingPlaybackPlayer(listOf(songs.getValue("a"), songs.getValue("b")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val queueChanges = mutableListOf<Boolean>()
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                onQueueChanged = queueChanges::add,
+                mediaItemResolver = { songs[it.mediaId] },
+                scope = scope,
+            )
+
+        backend.skipTo(1, 0)
+        adapter.setMediaItems(mutableListOf(mediaItem(AutomotiveMediaIds.queueSong(1L, "b"))), 0, 0)
+        assertEquals(listOf("a", "b"), backend.songQueue.value.map(SongItem::id))
+
+        adapter.addMediaItem(1, mediaItem("e"))
+        adapter.addMediaItems(mutableListOf(mediaItem("c"), mediaItem("d")))
+        assertEquals(listOf("a", "e", "b", "c", "d"), backend.songQueue.value.map(SongItem::id))
+
+        adapter.moveMediaItems(1, 3, 3)
+        assertEquals(listOf("a", "c", "d", "e", "b"), backend.songQueue.value.map(SongItem::id))
+
+        adapter.replaceMediaItems(1, 3, listOf(mediaItem("f")))
+        assertEquals(listOf("a", "f", "e", "b"), backend.songQueue.value.map(SongItem::id))
+
+        adapter.removeMediaItems(2, 4)
+        assertEquals(listOf("a", "f"), backend.songQueue.value.map(SongItem::id))
+
+        adapter.setMediaItems(mutableListOf(mediaItem("c"), mediaItem("d")), 1, 1_200)
+        assertEquals(listOf("c", "d"), backend.songQueue.value.map(SongItem::id))
+        assertEquals(1, backend.currentMediaItemIndex.value)
+        assertEquals(1_200, backend.currentPosition.value)
+        assertEquals(false, backend.lastSetQueueStartPlaying)
+        assertEquals(true, backend.lastSetQueuePreparePlayback)
+
+        adapter.clearMediaItems()
+        assertEquals(emptyList<SongItem>(), backend.songQueue.value)
+        assertEquals(listOf(false, false, false, false, false, true, false), queueChanges)
+
+        scope.cancel()
+    }
+
+    private fun song(
+        id: String,
+        duration: Long? = null,
+    ) = SongItem(id = id, title = id, artists = emptyList(), album = null, thumbnail = null, duration = duration)
+
+    private fun mediaItem(id: String): MediaItem = MediaItem.Builder().setMediaId(id).build()
+
+    private fun castState(
+        generation: Long,
+        durationMs: Long,
+    ) = CastState(
+        status = CastConnectionStatus.CONNECTED,
+        device = CastDevice("device", "Receiver", CastProtocol.FCAST, "192.0.2.1", 46899),
+        durationMs = durationMs,
+        mediaGeneration = generation,
+    )
+}
+
+@Suppress("UNCHECKED_CAST")
+private class RecordingPlaybackPlayer(
+    initialQueue: List<SongItem>,
+) : InvocationHandler {
+    private val coreQueue = MusicQueue().apply { setQueue(initialQueue) }
+    val currentSong = MutableStateFlow(coreQueue.currentSong())
+    val isPlaying = MutableStateFlow(false)
+    val volume = MutableStateFlow(1f)
+    val playbackSpeed = MutableStateFlow(1f)
+    val currentPosition = MutableStateFlow(0L)
+    val bufferedPosition = MutableStateFlow(0L)
+    val duration = MutableStateFlow(0L)
+    val currentPlaybackResource = MutableStateFlow<com.metrolist.shared.youtube.playback.PlaybackResource?>(null)
+    val songQueue = MutableStateFlow(coreQueue.items.value)
+    val currentMediaItemIndex = MutableStateFlow(coreQueue.currentIndex.value)
+    val queueState = MutableStateFlow(coreQueue.state.value)
+    val queuePlaybackRequests = MutableSharedFlow<com.metrolist.shared.playback.QueuePlaybackRequest>()
+    val onEof = MutableSharedFlow<Long>()
+    val streamFailure = MutableSharedFlow<com.metrolist.shared.playback.PlaybackFailure>()
+    val shuffleEnabled = MutableStateFlow(false)
+    val loadError = MutableStateFlow<String?>(null)
+    var wantsPlayback = false
+    var setQueueCalls = 0
+    var resumeCalls = 0
+    var lastSetQueueStartPlaying: Boolean? = null
+    var lastSetQueuePreparePlayback: Boolean? = null
+    var latestQueuePlaybackRequestId = 0L
+
+    val coreCurrentMediaItemIndex: Int get() = coreQueue.currentIndex.value
+    val coreCurrentSong: SongItem? get() = coreQueue.currentSong()
+
+    val player: AndroidPlaybackPlayer =
+        Proxy.newProxyInstance(
+            AndroidPlaybackPlayer::class.java.classLoader,
+            arrayOf(AndroidPlaybackPlayer::class.java),
+            this,
+        ) as AndroidPlaybackPlayer
+
+    override fun invoke(
+        proxy: Any,
+        method: Method,
+        args: Array<out Any?>?,
+    ): Any? =
+        when (method.name) {
+            "getCurrentSong" -> {
+                currentSong
+            }
+
+            "isPlaying" -> {
+                isPlaying
+            }
+
+            "getWantsPlayback" -> {
+                wantsPlayback
+            }
+
+            "getVolume" -> {
+                volume
+            }
+
+            "getPlaybackSpeed" -> {
+                playbackSpeed
+            }
+
+            "getCurrentPosition" -> {
+                currentPosition
+            }
+
+            "getBufferedPosition" -> {
+                bufferedPosition
+            }
+
+            "getDuration" -> {
+                duration
+            }
+
+            "getCurrentPlaybackResource" -> {
+                currentPlaybackResource
+            }
+
+            "getSongQueue" -> {
+                songQueue
+            }
+
+            "getCurrentMediaItemIndex" -> {
+                currentMediaItemIndex
+            }
+
+            "getQueueState" -> {
+                queueState
+            }
+
+            "getQueuePlaybackRequests" -> {
+                queuePlaybackRequests
+            }
+
+            "getLatestQueuePlaybackRequestId" -> {
+                latestQueuePlaybackRequestId
+            }
+
+            "getOnEOFPlaybackInstance" -> {
+                onEof
+            }
+
+            "getStreamFailure" -> {
+                streamFailure
+            }
+
+            "getShuffleEnabled" -> {
+                shuffleEnabled
+            }
+
+            "getLoadError" -> {
+                loadError
+            }
+
+            "insertQueueItems" -> {
+                insert(args!![0] as Int, args[1] as List<SongItem>)
+            }
+
+            "resume" -> {
+                resumeCalls++
+                wantsPlayback = true
+            }
+
+            "pause" -> {
+                wantsPlayback = false
+            }
+
+            "moveQueueItem" -> {
+                move(args!![0] as Int, args[1] as Int)
+            }
+
+            "removeQueueItem" -> {
+                remove(setOf(args!![0] as Int))
+            }
+
+            "removeQueueItems" -> {
+                remove(args!![0] as Set<Int>)
+                null
+            }
+
+            "updateQueueItems" -> {
+                update(args!![0] as Map<Int, SongItem>)
+            }
+
+            "setQueue" -> {
+                setQueue(args!!)
+            }
+
+            "skipToQueueItem" -> {
+                skipTo(args!![0] as Int, args[1] as Long)
+            }
+
+            "seekTo" -> {
+                currentPosition.value = args!![0] as Long
+            }
+
+            "toString" -> {
+                "RecordingPlaybackPlayer"
+            }
+
+            "hashCode" -> {
+                System.identityHashCode(proxy)
+            }
+
+            "equals" -> {
+                proxy === args?.get(0)
+            }
+
+            else -> {
+                defaultValue(method.returnType)
+            }
+        }
+
+    private fun insert(
+        index: Int,
+        songs: List<SongItem>,
+    ) {
+        coreQueue.addToQueue(songs, insertIndex = index)
+        publishCoreQueue()
+    }
+
+    private fun move(
+        fromIndex: Int,
+        toIndex: Int,
+    ) {
+        coreQueue.move(fromIndex, toIndex)
+        publishCoreQueue()
+    }
+
+    private fun remove(indices: Set<Int>) {
+        coreQueue.removeAt(indices)
+        publishCoreQueue()
+    }
+
+    private fun update(updates: Map<Int, SongItem>) {
+        coreQueue.updateItems(updates)
+        publishCoreQueue()
+    }
+
+    private fun setQueue(args: Array<out Any?>) {
+        setQueueCalls++
+        coreQueue.setQueue(args[0] as List<SongItem>, args[1] as Int)
+        publishCoreQueue()
+        currentPosition.value = args[3] as Long
+        lastSetQueueStartPlaying = args[2] as Boolean
+        lastSetQueuePreparePlayback = args[4] as Boolean
+    }
+
+    fun skipTo(
+        index: Int,
+        positionMs: Long,
+    ) {
+        coreQueue.skipTo(index)
+        publishCoreQueue()
+        currentPosition.value = positionMs
+    }
+
+    private fun publishCoreQueue() {
+        songQueue.value = coreQueue.items.value
+        currentMediaItemIndex.value = coreQueue.currentIndex.value
+        currentSong.value = coreQueue.currentSong()
+        queueState.value = coreQueue.state.value
+    }
+
+    private fun defaultValue(type: Class<*>): Any? =
+        when (type) {
+            Boolean::class.javaPrimitiveType -> false
+            Int::class.javaPrimitiveType -> 0
+            Long::class.javaPrimitiveType -> 0L
+            Float::class.javaPrimitiveType -> 0f
+            else -> null
+        }
+}

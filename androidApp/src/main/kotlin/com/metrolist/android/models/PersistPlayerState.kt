@@ -1,4 +1,4 @@
-/**
+/*
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -45,3 +45,39 @@ data class PersistPlayerState(
     val radioQueuePlaylistId: String? = null,
     val radioQueueParams: String? = null,
 ) : java.io.Serializable
+
+internal class PlaybackPersistenceWriter(
+    private val writeStoredValue: (String) -> Unit,
+) {
+    class Request internal constructor(
+        internal val revision: Long,
+        internal val state: PersistPlayerState?,
+    )
+
+    private val lock = Any()
+    private var revision = 0L
+
+    fun request(state: PersistPlayerState?): Request =
+        synchronized(lock) {
+            Request(++revision, state)
+        }
+
+    fun write(request: Request) {
+        val storedValue = encode(request.state)
+        synchronized(lock) {
+            if (request.revision != revision) return
+            writeStoredValue(storedValue)
+        }
+    }
+
+    fun writeCurrent(state: PersistPlayerState?) {
+        val storedValue = encode(state)
+        synchronized(lock) {
+            revision++
+            writeStoredValue(storedValue)
+        }
+    }
+
+    private fun encode(state: PersistPlayerState?): String =
+        state?.let { playbackPersistenceJson.encodeToString(PersistPlayerState.serializer(), it) }.orEmpty()
+}

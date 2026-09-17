@@ -1,6 +1,8 @@
 package com.metrolist.android.playback
 
+import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -19,12 +21,51 @@ class AutomotiveMediaIdsTest {
         assertEquals(rawId, AutomotiveMediaIds.pinnedLocalPlaylistId(AutomotiveMediaIds.pinnedLocalPlaylist(rawId)))
         assertEquals(rawId, AutomotiveMediaIds.pinnedYoutubePlaylistId(AutomotiveMediaIds.pinnedYoutubePlaylist(rawId)))
         assertEquals(rawId, AutomotiveMediaIds.pinnedAutoPlaylistId(AutomotiveMediaIds.pinnedAutoPlaylist(rawId)))
+        assertEquals(
+            AutomotiveMediaIds.QueueSong(12L, rawId),
+            AutomotiveMediaIds.queueSong(AutomotiveMediaIds.queueSong(12L, rawId)),
+        )
     }
 
     @Test
     fun decoderRejectsWrongOrMalformedType() {
         assertNull(AutomotiveMediaIds.albumId(AutomotiveMediaIds.song("song")))
         assertNull(AutomotiveMediaIds.songId("auto:song:not-valid-base64!"))
+        assertNull(AutomotiveMediaIds.queueSong("auto:queue:-1:c29uZw"))
+        assertNull(AutomotiveMediaIds.queueSong("auto:queue:not-an-index:c29uZw"))
+        assertNull(AutomotiveMediaIds.queueSong("auto:queue:1:not-valid-base64!"))
+    }
+
+    @Test
+    fun storedPlaylistsKeepLocalAndRemoteSourcesDistinct() {
+        val local = PlaylistEntity(id = "LP1", name = "Local", isLocal = true)
+        val legacyLocal = PlaylistEntity(id = "LP2", name = "Legacy local")
+        val remote = PlaylistEntity(id = "stored", name = "Remote", browseId = "VLPLremote")
+
+        assertEquals("LP1", AutomotiveMediaIds.localPlaylistId(automotiveStoredPlaylistMediaId(local)))
+        assertEquals("LP2", AutomotiveMediaIds.localPlaylistId(automotiveStoredPlaylistMediaId(legacyLocal)))
+        assertEquals("VLPLremote", AutomotiveMediaIds.youtubePlaylistId(automotiveStoredPlaylistMediaId(remote)))
+    }
+
+    @Test
+    fun queueIdsFollowTheirOccurrenceAcrossEarlierRemovalAndReorder() {
+        val queue = MusicQueue().apply { setQueue(listOf(song("duplicate"), song("other"), song("duplicate"))) }
+        val selected = queue.state.value.entries[2]
+        val mediaId = AutomotiveMediaIds.queueSong(selected.key, selected.song.id)
+
+        assertEquals(2, automotiveQueueIndex(mediaId, queue.state.value.entries))
+        queue.removeAt(setOf(0))
+        assertEquals(1, automotiveQueueIndex(mediaId, queue.state.value.entries))
+        queue.move(1, 0)
+        assertEquals(0, automotiveQueueIndex(mediaId, queue.state.value.entries))
+        assertNull(
+            automotiveQueueIndex(
+                AutomotiveMediaIds.queueSong(selected.key, "other"),
+                queue.state.value.entries,
+            ),
+        )
+        queue.removeAt(setOf(0))
+        assertNull(automotiveQueueIndex(mediaId, queue.state.value.entries))
     }
 
     @Test

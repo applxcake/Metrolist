@@ -7,7 +7,8 @@ import org.junit.Test
 
 class AutomotiveCommandPolicyTest {
     @Test
-    fun automotiveControlsIncludeShuffleAndRepeat() {
+    fun automotiveControlsIncludeSelectionShuffleAndRepeat() {
+        assertTrue(automotiveExtraPlayerCommands.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS))
         assertTrue(automotiveExtraPlayerCommands.contains(Player.COMMAND_SET_SHUFFLE_MODE))
         assertTrue(automotiveExtraPlayerCommands.contains(Player.COMMAND_SET_REPEAT_MODE))
     }

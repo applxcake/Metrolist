@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.SystemClock
 import androidx.compose.runtime.snapshotFlow
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -41,6 +42,7 @@ import com.metrolist.android.deviceconnect.toPlayerRepeatMode
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.models.PersistPlayerState
 import com.metrolist.android.models.PersistRadioQueueChip
+import com.metrolist.android.models.PlaybackPersistenceWriter
 import com.metrolist.android.models.playbackPersistenceJson
 import com.metrolist.android.playback.PlaybackSnackbarEvents
 import com.metrolist.android.ui.GlobalPlaybackNetworkMonitor
@@ -415,11 +417,158 @@ internal fun SongItem.toAndroidContentHints(wantVideo: Boolean) =
         )
     }
 
+private const val AUTOMOTIVE_PLAYBACK_REQUEST_PREFIX = "auto:request:"
+
+private fun MediaItem.withAutomotivePlaybackRequestGeneration(generation: Long): MediaItem =
+    buildUpon()
+        .setMediaId("$AUTOMOTIVE_PLAYBACK_REQUEST_PREFIX$generation:$mediaId")
+        .build()
+
+private fun MediaItem.automotivePlaybackRequestGeneration(): Long? =
+    mediaId
+        .takeIf { it.startsWith(AUTOMOTIVE_PLAYBACK_REQUEST_PREFIX) }
+        ?.removePrefix(AUTOMOTIVE_PLAYBACK_REQUEST_PREFIX)
+        ?.substringBefore(':')
+        ?.toLongOrNull()
+
+internal data class AutomotiveSongResolution(
+    val songs: List<SongItem>,
+    val startIndex: Int,
+)
+
+internal fun resolveAutomotiveSongRequest(
+    requestedItemCount: Int,
+    requestedStartIndex: Int,
+    pinnedSongs: List<SongItem>?,
+    singleItemQueue: AutomotiveSongQueue?,
+    individuallyResolvedSongs: List<SongItem?>,
+): AutomotiveSongResolution? {
+    if (requestedItemCount == 1 && pinnedSongs != null) return AutomotiveSongResolution(pinnedSongs, 0)
+    if (requestedItemCount == 1 && singleItemQueue != null) {
+        return AutomotiveSongResolution(singleItemQueue.songs, singleItemQueue.startIndex)
+    }
+    if (individuallyResolvedSongs.size != requestedItemCount || individuallyResolvedSongs.any { it == null }) return null
+    val songs = individuallyResolvedSongs.filterNotNull()
+    if (songs.isEmpty()) return null
+    return AutomotiveSongResolution(songs, requestedStartIndex.takeIf(songs.indices::contains) ?: 0)
+}
+
+internal sealed interface AutomotiveMediaItemsApplication {
+    data object Reject : AutomotiveMediaItemsApplication
+
+    data class Apply(
+        val mediaItems: List<MediaItem>,
+        val queueTitle: String?,
+        val replacesQueue: Boolean,
+    ) : AutomotiveMediaItemsApplication
+}
+
+class AutomotivePlaybackRequestGate internal constructor(
+    private val queueReplacement: (songs: List<SongItem>, startIndex: Int, queueTitle: String?, replacement: () -> Unit) -> Unit =
+        { _, _, _, replacement -> replacement() },
+) {
+    private data class PendingApplication(
+        val generation: Long,
+        val mediaItems: List<MediaItem>,
+        val resolvedMediaIds: List<String>,
+        val startIndex: Int,
+        val startPositionMs: Long,
+        val queueTitle: String?,
+        val replacesQueue: Boolean,
+    )
+
+    private var generation = 0L
+    private var pendingApplication: PendingApplication? = null
+
+    @Synchronized
+    internal fun start(isGuestPlaybackLocked: Boolean): Long {
+        val requestGeneration = ++generation
+        pendingApplication = null
+        if (isGuestPlaybackLocked) throw CancellationException()
+        return requestGeneration
+    }
+
+    @Synchronized
+    internal fun resolve(
+        requestGeneration: Long,
+        mediaItems: List<MediaItem>,
+        startIndex: Int,
+        startPositionMs: Long,
+        queueTitle: String? = null,
+        replacesQueue: Boolean = true,
+        canApply: Boolean = true,
+    ): MediaSession.MediaItemsWithStartPosition {
+        if (!canApply || requestGeneration != generation || mediaItems.isEmpty()) throw CancellationException()
+        val originalItems = mediaItems.toList()
+        val resolvedItems = originalItems.map { it.withAutomotivePlaybackRequestGeneration(requestGeneration) }
+        pendingApplication =
+            PendingApplication(
+                generation = requestGeneration,
+                mediaItems = originalItems,
+                resolvedMediaIds = resolvedItems.map(MediaItem::mediaId),
+                startIndex = startIndex,
+                startPositionMs = normalizeMediaItemStartPosition(startPositionMs),
+                queueTitle = queueTitle,
+                replacesQueue = replacesQueue,
+            )
+        return MediaSession.MediaItemsWithStartPosition(resolvedItems, startIndex, startPositionMs)
+    }
+
+    @Synchronized
+    internal fun consume(
+        mediaItems: List<MediaItem>,
+        startIndex: Int,
+        startPositionMs: Long,
+    ): AutomotiveMediaItemsApplication? {
+        val requestGenerations = mediaItems.mapNotNull(MediaItem::automotivePlaybackRequestGeneration)
+        if (requestGenerations.isEmpty()) {
+            return if (mediaItems.any { it.mediaId.startsWith(AUTOMOTIVE_PLAYBACK_REQUEST_PREFIX) }) {
+                AutomotiveMediaItemsApplication.Reject
+            } else {
+                null
+            }
+        }
+        val requestGeneration = requestGenerations.distinct().singleOrNull() ?: return AutomotiveMediaItemsApplication.Reject
+        val pending = pendingApplication
+        if (
+            requestGenerations.size != mediaItems.size ||
+            pending?.generation != requestGeneration ||
+            pending.resolvedMediaIds != mediaItems.map(MediaItem::mediaId) ||
+            pending.startIndex != startIndex ||
+            pending.startPositionMs != normalizeMediaItemStartPosition(startPositionMs)
+        ) {
+            return AutomotiveMediaItemsApplication.Reject
+        }
+        pendingApplication = null
+        return AutomotiveMediaItemsApplication.Apply(pending.mediaItems, pending.queueTitle, pending.replacesQueue)
+    }
+
+    internal fun replaceQueue(
+        application: AutomotiveMediaItemsApplication.Apply,
+        songs: List<SongItem>,
+        startIndex: Int,
+        replacement: () -> Unit,
+    ) {
+        queueReplacement(songs, startIndex, application.queueTitle, replacement)
+    }
+}
+
+private fun normalizeMediaItemStartPosition(startPositionMs: Long): Long =
+    startPositionMs.takeUnless { it == C.TIME_UNSET }?.coerceAtLeast(0L) ?: 0L
+
+internal fun isCurrentRecommendationRequest(
+    expectedSessionId: Long,
+    expectedRequestGeneration: Long,
+    currentSessionId: Long,
+    currentRequestGeneration: Long,
+): Boolean = expectedSessionId == currentSessionId && expectedRequestGeneration == currentRequestGeneration
+
 @UnstableApi
 internal val automotiveExtraPlayerCommands =
     setOf(
         Player.COMMAND_SET_REPEAT_MODE,
         Player.COMMAND_SET_SHUFFLE_MODE,
+        Player.COMMAND_CHANGE_MEDIA_ITEMS,
     )
 
 @UnstableApi
@@ -445,7 +594,6 @@ internal fun isGuestRestrictedPlayerCommand(command: Int): Boolean =
 private fun automotivePlayerCommands(): Player.Commands =
     MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
         .buildUpon()
-        .remove(Player.COMMAND_CHANGE_MEDIA_ITEMS)
         .apply { automotiveExtraPlayerCommands.forEach(::add) }
         .build()
 
@@ -490,6 +638,21 @@ class MusicService :
     private var mediaController: MediaController? = null
     private lateinit var automotiveLibrary: AutomotiveMediaLibrary
     private val automotiveRootBrowsableOnly = ConcurrentHashMap<MediaSession.ControllerInfo, Boolean>()
+    private val automotivePlaybackRequestGate =
+        AutomotivePlaybackRequestGate { songs, startIndex, queueTitle, replacement ->
+            if (!AndroidDeviceConnect.intercept(
+                    DcPlaybackCommand(
+                        DcPlaybackAction.REPLACE_QUEUE,
+                        songs = songs,
+                        index = startIndex,
+                        title = queueTitle,
+                        finite = true,
+                    ),
+                )
+            ) {
+                replaceQueueSession(songs, startIndex, queueTitle, finite = true, replacement)
+            }
+        }
     private lateinit var scrobbleManager: ScrobbleManager
 
     @Volatile
@@ -564,7 +727,9 @@ class MusicService :
     private var listeningAccumulatedMs: Long = 0L
     private var listeningIsPlaying: Boolean = false
 
-    private val playbackPersistenceRequests = Channel<PersistPlayerState>(Channel.CONFLATED)
+    private val playbackPersistenceWriter =
+        PlaybackPersistenceWriter { Settings.shared.persistentPlaybackState = it }
+    private val playbackPersistenceRequests = Channel<PlaybackPersistenceWriter.Request>(Channel.CONFLATED)
 
     @Volatile
     private var restoringPersistedPlayback = false
@@ -805,6 +970,7 @@ class MusicService :
                 appVersion = BuildConfig.APP_VERSION,
             )
         player = ExoPlaybackPlayer(this)
+        automotiveLibrary = AutomotiveMediaLibrary(this, database)
         media3Player =
             MediaSessionPlayer(
                 musicPlayer = player,
@@ -815,8 +981,11 @@ class MusicService :
                 onRemoteStop = ::stopCastPlayback,
                 onRemoteSeek = ::seekCastTo,
                 onRemoteVolumeChange = ::setCastVolume,
+                onQueueChanged = ::synchronizeMediaSessionQueue,
+                mediaItemResolver = automotiveLibrary::resolveCachedSong,
+                automotivePlaybackRequestGate = automotivePlaybackRequestGate,
+                deviceConnectInterceptor = AndroidDeviceConnect::intercept,
             )
-        automotiveLibrary = AutomotiveMediaLibrary(this, database)
         scrobbleManager = ScrobbleManager(serviceScope)
         sleepTimerController =
             SleepTimerController(
@@ -1836,9 +2005,8 @@ class MusicService :
 
     private fun startPlaybackPersistence() {
         serviceScope.launch(Dispatchers.IO) {
-            for (state in playbackPersistenceRequests) {
-                Settings.shared.persistentPlaybackState =
-                    playbackPersistenceJson.encodeToString(PersistPlayerState.serializer(), state)
+            for (request in playbackPersistenceRequests) {
+                playbackPersistenceWriter.write(request)
             }
         }
         serviceScope.launch {
@@ -1858,9 +2026,7 @@ class MusicService :
         serviceScope.launch {
             snapshotFlow { Settings.shared.persistentQueue }
                 .distinctUntilChanged()
-                .collect { enabled ->
-                    if (enabled) savePlaybackState() else Settings.shared.persistentPlaybackState = ""
-                }
+                .collect { savePlaybackStateSync() }
         }
     }
 
@@ -1895,14 +2061,13 @@ class MusicService :
     }
 
     private fun savePlaybackState() {
-        val state = buildPersistPlayerState() ?: return
-        playbackPersistenceRequests.trySend(state)
+        if (restoringPersistedPlayback && Settings.shared.persistentQueue) return
+        playbackPersistenceRequests.trySend(playbackPersistenceWriter.request(buildPersistPlayerState()))
     }
 
     private fun savePlaybackStateSync() {
-        val state = buildPersistPlayerState() ?: return
-        Settings.shared.persistentPlaybackState =
-            playbackPersistenceJson.encodeToString(PersistPlayerState.serializer(), state)
+        if (restoringPersistedPlayback && Settings.shared.persistentQueue) return
+        playbackPersistenceWriter.writeCurrent(buildPersistPlayerState())
     }
 
     private suspend fun restorePersistedPlayback() {
@@ -1999,6 +2164,7 @@ class MusicService :
         autoLoadMoreJob?.cancel()
         autoLoadMoreJob = null
         lastAutoLoadedSongId = null
+        cancelAndroidCrossfade()
         cancelNextTrackPreload()
         cancelSongCache()
         queueSessionId = sessionId ?: queueSessionId + 1
@@ -2015,6 +2181,39 @@ class MusicService :
         seedSongId?.let { queuedSongIds.add(it) }
         streamRecoveryVideoId = null
         streamRecoveryBudget = null
+    }
+
+    private fun synchronizeMediaSessionQueue(replacesQueue: Boolean) {
+        val songs = player.songQueue.value
+        synchronized(queueSessionLock) {
+            if (replacesQueue || songs.isEmpty()) {
+                resetQueueSession(
+                    seedSongId = songs.getOrNull(player.currentMediaItemIndex.value)?.id,
+                    finite = true,
+                )
+            }
+            queuedSongIds.clear()
+            queuedSongIds.addAll(songs.map(SongItem::id))
+        }
+        if (songs.isNotEmpty()) Settings.shared.androidMiniPlayerVisible = true
+        savePlaybackState()
+    }
+
+    private fun replaceQueueSession(
+        songs: List<SongItem>,
+        startIndex: Int,
+        queueTitle: String?,
+        finite: Boolean,
+        replacement: () -> Unit,
+    ) {
+        val seed = songs.getOrNull(startIndex) ?: return
+        Settings.shared.androidMiniPlayerVisible = true
+        synchronized(queueSessionLock) {
+            resetQueueSession(seed.id, queueTitle, finite)
+            queuedSongIds.addAll(songs.map(SongItem::id))
+            replacement()
+        }
+        savePlaybackState()
     }
 
     fun playQueue(
@@ -2040,13 +2239,7 @@ class MusicService :
         }
         val playableSongs = BlockedContent.filterSongs(songs)
         val adjustedStartIndex = startIndex.coerceIn(0, playableSongs.lastIndex.coerceAtLeast(0))
-        val seed = playableSongs.getOrNull(adjustedStartIndex) ?: return
-
-        Settings.shared.androidMiniPlayerVisible = true
-        synchronized(queueSessionLock) {
-            resetQueueSession(seed.id, queueTitle, finite ?: true)
-            queuedSongIds.addAll(playableSongs.map(SongItem::id))
-
+        replaceQueueSession(playableSongs, adjustedStartIndex, queueTitle, finite ?: true) {
             player.setQueue(
                 songs = playableSongs,
                 startIndex = adjustedStartIndex,
@@ -2054,7 +2247,6 @@ class MusicService :
             )
             _shuffleModeEnabled.value = player.isShuffleEnabled
         }
-        savePlaybackState()
     }
 
     fun playMix(seed: SongItem) {
@@ -2182,9 +2374,12 @@ class MusicService :
         if (
             AndroidDeviceConnect.manager.playbackSync.isFollowing ||
             AndroidListenTogetherManager.isGuestPlaybackLocked ||
-            expectedSessionId != queueSessionId ||
-            expectedRequestGeneration != recommendationRequestGeneration ||
-            (isFiniteQueue && !Settings.shared.autoLoadMore)
+            !isCurrentRecommendationRequest(
+                expectedSessionId,
+                expectedRequestGeneration,
+                queueSessionId,
+                recommendationRequestGeneration,
+            ) || (isFiniteQueue && !Settings.shared.autoLoadMore)
         ) {
             return false
         }
@@ -3441,35 +3636,50 @@ class MusicService :
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
             serviceScope.future {
-                if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
-                    return@future MediaSession.MediaItemsWithStartPosition(emptyList(), 0, 0L)
-                }
+                val requestGeneration =
+                    automotivePlaybackRequestGate.start(AndroidListenTogetherManager.isGuestPlaybackLocked)
                 val requestedItem = mediaItems.singleOrNull()
+                val selectedIndex = startIndex.takeIf(mediaItems.indices::contains) ?: 0
+                val selectedItem = mediaItems.getOrNull(selectedIndex)
+                val queueSelection = selectedItem?.mediaId?.let(AutomotiveMediaIds::queueSong)
+                if (queueSelection != null) {
+                    val activeQueueIndex = automotiveQueueIndex(selectedItem.mediaId, player.queueState.value.entries)
+                    return@future automotivePlaybackRequestGate.resolve(
+                        requestGeneration = requestGeneration,
+                        mediaItems = mediaItems,
+                        startIndex = selectedIndex,
+                        startPositionMs = startPositionMs,
+                        replacesQueue = false,
+                        canApply =
+                            activeQueueIndex != null &&
+                                !AndroidListenTogetherManager.isGuestPlaybackLocked,
+                    )
+                }
+
                 val pinnedQueue = requestedItem?.let { automotiveLibrary.resolvePinnedPlaylist(it) }
                 val songQueue = requestedItem?.let(automotiveLibrary::resolveSongQueue)
-                val songs =
-                    pinnedQueue?.let(::automotivePinnedPlaylistSongs)
-                        ?: songQueue?.songs
-                        ?: mediaItems.mapNotNull { automotiveLibrary.resolveSong(it) }
-                if (songs.isEmpty()) {
-                    return@future MediaSession.MediaItemsWithStartPosition(mediaItems, startIndex, startPositionMs)
-                }
-                val resolvedStartIndex =
-                    when {
-                        pinnedQueue != null -> 0
-                        songQueue != null -> songQueue.startIndex
-                        else -> startIndex.coerceIn(0, songs.lastIndex)
+                val individuallyResolvedSongs =
+                    if (mediaItems.size != 1 || (pinnedQueue == null && songQueue == null)) {
+                        mediaItems.map { automotiveLibrary.resolveSong(it) }
+                    } else {
+                        emptyList()
                     }
-                this@MusicService.playQueue(
-                    songs = songs,
-                    startIndex = resolvedStartIndex,
+                val resolution =
+                    resolveAutomotiveSongRequest(
+                        requestedItemCount = mediaItems.size,
+                        requestedStartIndex = startIndex,
+                        pinnedSongs = pinnedQueue?.let(::automotivePinnedPlaylistSongs),
+                        singleItemQueue = songQueue,
+                        individuallyResolvedSongs = individuallyResolvedSongs,
+                    )
+                val songs = resolution?.songs.orEmpty()
+                automotivePlaybackRequestGate.resolve(
+                    requestGeneration = requestGeneration,
+                    mediaItems = songs.map(automotiveLibrary::playableItem),
+                    startIndex = resolution?.startIndex ?: startIndex,
+                    startPositionMs = startPositionMs,
                     queueTitle = pinnedQueue?.title,
-                    finite = true,
-                )
-                MediaSession.MediaItemsWithStartPosition(
-                    songs.map(automotiveLibrary::playableItem),
-                    resolvedStartIndex,
-                    startPositionMs,
+                    canApply = resolution != null && !AndroidListenTogetherManager.isGuestPlaybackLocked,
                 )
             }
     }

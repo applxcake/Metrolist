@@ -2,6 +2,7 @@ package com.metrolist.android.playback
 
 import android.content.Context
 import com.metrolist.android.R
+import com.metrolist.shared.model.SongItem
 
 internal const val QUEUE_SOURCE_ADDED_MANUALLY = "metrolist:queue-source:added-manually"
 internal const val QUEUE_SOURCE_AUTO_MIX = "metrolist:queue-source:auto-mix"
@@ -13,6 +14,14 @@ internal fun String?.isRecommendedQueueSource(): Boolean = this == QUEUE_SOURCE_
 internal fun String?.isAutoMixQueueSource(): Boolean = this == QUEUE_SOURCE_AUTO_MIX
 
 internal fun String?.isRecommendationGeneratedQueueSource(): Boolean = isRecommendedQueueSource() || isAutoMixQueueSource()
+
+internal fun SongItem.asManuallyAddedQueueItem(): SongItem =
+    copy(
+        queueSourceTitle =
+            queueSourceTitle
+                ?.takeUnless(String::isRecommendationGeneratedQueueSource)
+                ?: QUEUE_SOURCE_ADDED_MANUALLY,
+    )
 
 internal fun String.localizedQueueSourceTitle(context: Context): String =
     when {

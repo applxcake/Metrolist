@@ -285,6 +285,7 @@ class ExoPlaybackPlayer(
     override val currentPlaybackResource: StateFlow<PlaybackResource?> = _currentPlaybackResource.asStateFlow()
     override val songQueue: StateFlow<List<SongItem>> = queue.songs
     override val queueSnapshots: StateFlow<MusicQueueSnapshot> = queue.snapshots
+    override val queueState = queue.state
     override val currentMediaItemIndex: StateFlow<Int> = queue.currentIndex
     override val queuePlaybackRequests: SharedFlow<QueuePlaybackRequest> = queuePlaybackRequestsState
     override val latestQueuePlaybackRequestId: Long get() = requestCounter
@@ -545,17 +546,19 @@ class ExoPlaybackPlayer(
         songs: List<SongItem>,
         startIndex: Int,
         startPlaying: Boolean,
+        startPositionMs: Long,
+        preparePlayback: Boolean,
     ) {
         cancelNextInternal()
         queue.setQueue(songs, startIndex)
-        if (startPlaying) {
-            request(queue.currentSong())
+        if (preparePlayback) {
+            request(queue.currentSong(), startPositionMs, resumePlayback = startPlaying)
         } else {
             val current = queue.currentSong()
             currentSongValue = current
             _currentSong.value = current
             _duration.value = current?.duration?.times(1000L) ?: 0L
-            _currentPosition.value = 0L
+            _currentPosition.value = startPositionMs.coerceAtLeast(0L)
         }
     }
 
@@ -576,6 +579,14 @@ class ExoPlaybackPlayer(
 
     override val isReady: Boolean
         get() = exo.playbackState == Player.STATE_READY
+
+    override fun insertQueueItems(
+        index: Int,
+        songs: List<SongItem>,
+    ) {
+        queue.addToQueue(songs.map(SongItem::asManuallyAddedQueueItem), insertIndex = index)
+        cancelNextIfQueueTargetChanged()
+    }
 
     override fun addToQueue(
         song: SongItem,

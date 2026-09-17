@@ -11,11 +11,13 @@ import com.metrolist.innertubex.models.YouTubeDataPage
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.settings.AutomotiveAutoPlaylist
 import com.metrolist.shared.settings.AutomotivePinnedPlaylist
 import com.metrolist.shared.settings.AutomotivePinnedPlaylistPlaybackMode
@@ -61,6 +63,12 @@ internal object AutomotiveMediaIds {
     private const val PINNED_LOCAL_PLAYLIST_PREFIX = "auto:pinned:local:"
     private const val PINNED_YOUTUBE_PLAYLIST_PREFIX = "auto:pinned:youtube:"
     private const val PINNED_AUTO_PLAYLIST_PREFIX = "auto:pinned:auto:"
+    private const val QUEUE_SONG_PREFIX = "auto:queue:"
+
+    data class QueueSong(
+        val entryKey: Long,
+        val songId: String,
+    )
 
     fun song(id: String): String = SONG_PREFIX + encode(id)
 
@@ -78,6 +86,11 @@ internal object AutomotiveMediaIds {
 
     fun pinnedAutoPlaylist(id: String): String = PINNED_AUTO_PLAYLIST_PREFIX + encode(id)
 
+    fun queueSong(
+        entryKey: Long,
+        songId: String,
+    ): String = "$QUEUE_SONG_PREFIX$entryKey:${encode(songId)}"
+
     fun songId(mediaId: String): String? = decodeAfterPrefix(mediaId, SONG_PREFIX)
 
     fun albumId(mediaId: String): String? = decodeAfterPrefix(mediaId, ALBUM_PREFIX)
@@ -94,6 +107,14 @@ internal object AutomotiveMediaIds {
 
     fun pinnedAutoPlaylistId(mediaId: String): String? = decodeAfterPrefix(mediaId, PINNED_AUTO_PLAYLIST_PREFIX)
 
+    fun queueSong(mediaId: String): QueueSong? {
+        if (!mediaId.startsWith(QUEUE_SONG_PREFIX)) return null
+        val parts = mediaId.removePrefix(QUEUE_SONG_PREFIX).split(':', limit = 2)
+        val entryKey = parts.getOrNull(0)?.toLongOrNull()?.takeIf { it >= 0 } ?: return null
+        val songId = parts.getOrNull(1)?.let(::decode)?.takeIf(String::isNotEmpty) ?: return null
+        return QueueSong(entryKey, songId)
+    }
+
     private fun encode(value: String): String =
         Base64
             .getUrlEncoder()
@@ -105,10 +126,25 @@ internal object AutomotiveMediaIds {
         prefix: String,
     ): String? {
         if (!value.startsWith(prefix)) return null
-        return runCatching {
-            String(Base64.getUrlDecoder().decode(value.removePrefix(prefix)), StandardCharsets.UTF_8)
-        }.getOrNull()
+        return decode(value.removePrefix(prefix))
     }
+
+    private fun decode(value: String): String? =
+        runCatching { String(Base64.getUrlDecoder().decode(value), StandardCharsets.UTF_8) }.getOrNull()
+}
+
+internal fun automotiveStoredPlaylistMediaId(playlist: PlaylistEntity): String =
+    playlist.browseId
+        ?.takeUnless { playlist.isLocal }
+        ?.let(AutomotiveMediaIds::youtubePlaylist)
+        ?: AutomotiveMediaIds.localPlaylist(playlist.id)
+
+internal fun automotiveQueueIndex(
+    mediaId: String,
+    entries: List<MusicQueueEntry>,
+): Int? {
+    val queued = AutomotiveMediaIds.queueSong(mediaId) ?: return null
+    return entries.indexOfFirst { it.key == queued.entryKey && it.song.id == queued.songId }.takeIf { it >= 0 }
 }
 
 internal object AutomotivePaging {
@@ -328,7 +364,7 @@ internal class AutomotiveMediaLibrary(
                         .first()
                         .map { playlist ->
                             folder(
-                                mediaId = AutomotiveMediaIds.localPlaylist(playlist.id),
+                                mediaId = automotiveStoredPlaylistMediaId(playlist.playlist),
                                 title = playlist.title,
                                 mediaType = MediaMetadata.MEDIA_TYPE_PLAYLIST,
                                 artwork = playlist.thumbnailUrl,
@@ -474,10 +510,19 @@ internal class AutomotiveMediaLibrary(
 
     fun resolveSongQueue(mediaItem: MediaItem): AutomotiveSongQueue? = songQueuesByMediaId[mediaItem.mediaId]
 
+    fun resolveCachedSong(mediaItem: MediaItem): SongItem? =
+        songsByMediaId[mediaItem.mediaId]
+            ?: AutomotiveMediaIds.songId(mediaItem.mediaId)?.let(songsByVideoId::get)
+            ?: mediaItem.mediaId.takeUnless { AutomotiveMediaIds.queueSong(it) != null }?.let(songsByVideoId::get)
+
     private suspend fun resolveSong(mediaId: String): SongItem? {
         songsByMediaId[mediaId]?.let { return it }
         songsByVideoId[mediaId]?.let { return it }
-        val videoId = AutomotiveMediaIds.songId(mediaId) ?: mediaId.takeIf { !it.startsWith("auto:") } ?: return null
+        if (AutomotiveMediaIds.queueSong(mediaId) != null) return null
+        val videoId =
+            AutomotiveMediaIds.songId(mediaId)
+                ?: mediaId.takeIf { !it.startsWith("auto:") }
+                ?: return null
         songsByVideoId[videoId]?.let { return it }
         val local = database.dao().getSongById(videoId)?.toSongItem() ?: return null
         return local
