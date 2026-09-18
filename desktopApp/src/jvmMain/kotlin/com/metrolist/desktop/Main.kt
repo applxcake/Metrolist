@@ -64,6 +64,9 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -296,7 +299,13 @@ private fun WindowScope.AppContent(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .focusRequester(rootFocusRequester)
+                    .onPointerEvent(PointerEventType.Press) { event ->
+                        when (event.button) {
+                            PointerButton.Back -> navigator.goBack()
+                            PointerButton.Forward -> navigator.goForward()
+                            else -> Unit
+                        }
+                    }.focusRequester(rootFocusRequester)
                     .focusable()
                     .clip(RoundedCornerShape(windowCornerRadius)),
         ) {

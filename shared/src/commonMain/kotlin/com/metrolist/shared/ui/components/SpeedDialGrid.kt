@@ -35,6 +35,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -61,14 +62,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.view_artist
+import com.metrolist.shared.generated.resources.view_podcast
 import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.viewmodels.shouldShowSpeedDialSurprise
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -266,10 +273,13 @@ fun SpeedDialGridItem(
     onShowSecondaryMenu: (() -> Unit)? = null,
     enabled: Boolean = true,
 ) {
-    val shape =
+    val shape = RoundedCornerShape(12.dp)
+    val artworkShape = if (item is ArtistItem || item is PodcastItem) CircleShape else shape
+    val profileContentDescription =
         when (item) {
-            is PodcastItem -> CircleShape
-            else -> RoundedCornerShape(12.dp)
+            is ArtistItem -> Res.string.view_artist
+            is PodcastItem -> Res.string.view_podcast
+            else -> null
         }
     Box(
         modifier =
@@ -288,7 +298,7 @@ fun SpeedDialGridItem(
                 url = item.thumbnail,
                 contentDescription = item.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().clip(artworkShape),
             )
         }
 
@@ -331,6 +341,14 @@ fun SpeedDialGridItem(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            profileContentDescription?.let {
+                Icon(
+                    MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = stringResource(it),
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
         }
 
         if (isPinned) {
