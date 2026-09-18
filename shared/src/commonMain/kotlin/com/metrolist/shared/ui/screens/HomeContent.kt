@@ -357,12 +357,13 @@ private fun HomeGridShelf(
     isWide: Boolean = false,
 ) {
     val rows = shelf.rows ?: 2
-    val itemWidth = if (isWide) 460.dp else 300.dp
+    val useWideSizing = isWide && shelf.key != "keep_listening"
+    val itemWidth = if (useWideSizing) 460.dp else 300.dp
     val gridHeight =
         when {
-            isWide && rows == 1 -> 120.dp
-            isWide && rows == 2 -> 240.dp
-            isWide -> 360.dp
+            useWideSizing && rows == 1 -> 120.dp
+            useWideSizing && rows == 2 -> 240.dp
+            useWideSizing -> 360.dp
             rows == 1 -> 80.dp
             rows == 2 -> 160.dp
             else -> 240.dp
@@ -376,7 +377,7 @@ private fun HomeGridShelf(
                 .height(gridHeight),
         contentPadding = PaddingValues(horizontal = if (isWide) 16.dp else 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(if (isWide) 10.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (useWideSizing) 10.dp else 12.dp),
     ) {
         gridItemsIndexed(shelf.items, key = { index: Int, item: YTItem -> item.homeKey(shelf.key, index) }) { _, item ->
             GridShelfItem(item, itemWidth, isWide, isItemEnabled, onItemClick, onItemLongClick, onArtistClick, onAlbumClick)
