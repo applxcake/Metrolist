@@ -13,25 +13,43 @@ import kotlin.test.assertTrue
 
 class SpeedDialPolicyTest {
     @Test
-    fun localSignalsPrecedeHomeShelves() {
-        val homeSong = song("home-song")
-        val homePlaylist = PlaylistItem("home-playlist", "", null)
-
+    fun quickPicksPrecedeBalancedHomeShelves() {
         val result =
             speedDialRecommendations(
-                localItems = listOf(song("local-history"), song("local-picks")),
-                homeItems = listOf(homeSong, homePlaylist),
+                quickPicks = listOf(song("quick-1"), song("quick-2")),
+                otherShelves =
+                    listOf(
+                        listOf(song("shelf-a-1"), song("shelf-a-2")),
+                        listOf(PlaylistItem("shelf-b-1", "", null), song("shelf-b-2")),
+                    ),
+                localFallback = listOf(song("local-history")),
             )
 
-        assertEquals(listOf("local-history", "local-picks", "home-song", "home-playlist"), result.map { it.id })
+        assertEquals(
+            listOf("quick-1", "quick-2", "shelf-a-1", "shelf-b-1", "shelf-a-2", "shelf-b-2"),
+            result.map { it.id },
+        )
+    }
+
+    @Test
+    fun localSignalsFillAnEmptyHomeSpeedDial() {
+        val result =
+            speedDialRecommendations(
+                quickPicks = emptyList(),
+                otherShelves = emptyList(),
+                localFallback = listOf(song("local-history"), song("local-picks")),
+            )
+
+        assertEquals(listOf("local-history", "local-picks"), result.map { it.id })
     }
 
     @Test
     fun homeShelvesFillAnEmptyLocalSpeedDial() {
         val result =
             speedDialRecommendations(
-                localItems = emptyList(),
-                homeItems = listOf(song("home-song")),
+                quickPicks = emptyList(),
+                otherShelves = listOf(listOf(song("home-song"))),
+                localFallback = emptyList(),
             )
 
         assertEquals(listOf("home-song"), result.map { it.id })
@@ -126,8 +144,9 @@ class SpeedDialPolicyTest {
 
         val result =
             speedDialRecommendations(
-                localItems = emptyList(),
-                homeItems = listOf(vlPlaylist, plainPlaylist),
+                quickPicks = emptyList(),
+                otherShelves = listOf(listOf(vlPlaylist, plainPlaylist)),
+                localFallback = emptyList(),
             )
 
         assertEquals(1, result.size)
@@ -143,8 +162,9 @@ class SpeedDialPolicyTest {
 
         val result =
             speedDialRecommendations(
-                localItems = emptyList(),
-                homeItems = listOf(userPlaylist, libraryPlaylist, editorialPlaylist, recommendedSong),
+                quickPicks = emptyList(),
+                otherShelves = listOf(listOf(userPlaylist, libraryPlaylist, editorialPlaylist, recommendedSong)),
+                localFallback = emptyList(),
                 excludedPlaylistIds = setOf("PL_saved"),
             )
 

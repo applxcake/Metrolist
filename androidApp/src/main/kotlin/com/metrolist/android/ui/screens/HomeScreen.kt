@@ -261,6 +261,7 @@ fun HomeScreen(
             isItemEnabled = isHomeItemEnabled,
             onShowSurpriseMenu = { showSpeedDialSurpriseMenu = true },
             isLandscape = isLandscape,
+            speedDialSurpriseAtEndOfFirstPage = true,
             listState = listState,
             contentPadding =
                 androidx.compose.foundation.layout.PaddingValues(

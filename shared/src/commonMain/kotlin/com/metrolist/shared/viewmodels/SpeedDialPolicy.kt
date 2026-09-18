@@ -16,13 +16,22 @@ fun shouldShowSpeedDialSurprise(
 ): Boolean = isPinned || mediaItemCount > 0
 
 internal fun speedDialRecommendations(
-    localItems: List<SongItem>,
-    homeItems: List<YTItem>,
+    quickPicks: List<SongItem>,
+    otherShelves: List<List<YTItem>>,
+    localFallback: List<SongItem>,
     excludedPlaylistIds: Set<String> = emptySet(),
-): List<YTItem> =
-    (localItems + homeItems)
+): List<YTItem> {
+    val balancedHomeItems =
+        buildList {
+            repeat(otherShelves.maxOfOrNull { it.size } ?: 0) { index ->
+                otherShelves.forEach { shelf -> shelf.getOrNull(index)?.let(::add) }
+            }
+        }
+    return (quickPicks + balancedHomeItems)
         .filterNot { it is PlaylistItem && (it.isEditable || canonicalHomeItemId(it) in excludedPlaylistIds) }
         .distinctBy(::canonicalHomeItemId)
+        .ifEmpty { localFallback.distinctBy(::canonicalHomeItemId) }
+}
 
 internal fun <T> personalizedSection(
     apiItems: List<T>,

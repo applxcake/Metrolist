@@ -88,14 +88,15 @@ fun SpeedDialGrid(
     landscapeMaxItemSize: Dp = 136.dp,
     gridState: LazyGridState,
     showSurprise: Boolean = true,
+    surpriseAtEndOfFirstPage: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     isItemEnabled: (YTItem) -> Boolean = { true },
 ) {
     val enabledItems = items.filter(isItemEnabled)
     val showSurprise =
         showSurprise && enabledItems.isNotEmpty() && shouldShowSpeedDialSurprise(items.size, surprisePinned)
-    val surpriseIndex = if (showSurprise) 0 else -1
     val contentCount = items.size + if (showSurprise) 1 else 0
+    val surpriseIndex = if (surpriseAtEndOfFirstPage) items.size.coerceAtMost(8) else 0
     val itemGap = 6.dp
 
     if (isLandscape) {

@@ -109,6 +109,7 @@ fun HomeContent(
     onShowSurpriseSecondaryMenu: (() -> Unit)? = null,
     onLoadMoreRetry: (() -> Unit)? = null,
     isLandscape: Boolean = false,
+    speedDialSurpriseAtEndOfFirstPage: Boolean = false,
     header: (LazyListScope.() -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -139,6 +140,7 @@ fun HomeContent(
                 onShowSurpriseMenu = onShowSurpriseMenu,
                 onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
                 isLandscape = isLandscape,
+                speedDialSurpriseAtEndOfFirstPage = speedDialSurpriseAtEndOfFirstPage,
                 isWide = isWide,
             )
 
@@ -176,6 +178,7 @@ fun LazyListScope.renderHomeShelves(
     onShowSurpriseMenu: (() -> Unit)? = null,
     onShowSurpriseSecondaryMenu: (() -> Unit)? = null,
     isLandscape: Boolean = false,
+    speedDialSurpriseAtEndOfFirstPage: Boolean = false,
     isWide: Boolean = false,
 ) {
     items(shelves, key = { it.key }) { shelf ->
@@ -197,6 +200,7 @@ fun LazyListScope.renderHomeShelves(
                         onShowSurpriseMenu = onShowSurpriseMenu,
                         onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
                         isLandscape = isLandscape,
+                        speedDialSurpriseAtEndOfFirstPage = speedDialSurpriseAtEndOfFirstPage,
                         isWide = isWide,
                     )
                 }
@@ -218,6 +222,7 @@ private fun DefaultHomeShelf(
     onShowSurpriseMenu: (() -> Unit)? = null,
     onShowSurpriseSecondaryMenu: (() -> Unit)? = null,
     isLandscape: Boolean = false,
+    speedDialSurpriseAtEndOfFirstPage: Boolean = false,
     isWide: Boolean = false,
 ) {
     Column(Modifier.fillMaxWidth()) {
@@ -251,6 +256,7 @@ private fun DefaultHomeShelf(
                     onShowSurpriseSecondaryMenu,
                     isItemEnabled,
                     isLandscape,
+                    speedDialSurpriseAtEndOfFirstPage,
                     isWide,
                 )
             }
@@ -413,6 +419,7 @@ private fun HomeSpeedDialShelf(
     onShowSurpriseSecondaryMenu: (() -> Unit)? = null,
     isItemEnabled: (YTItem) -> Boolean,
     isLandscape: Boolean = false,
+    speedDialSurpriseAtEndOfFirstPage: Boolean = false,
     isWide: Boolean = false,
 ) {
     val horizontalPadding = if (isWide) 24.dp else 16.dp
@@ -428,6 +435,7 @@ private fun HomeSpeedDialShelf(
         onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
         isItemEnabled = isItemEnabled,
         isLandscape = isLandscape,
+        surpriseAtEndOfFirstPage = speedDialSurpriseAtEndOfFirstPage,
         modifier = if (isLandscape) Modifier else Modifier.padding(horizontal = horizontalPadding),
         contentPadding = if (isLandscape) PaddingValues(horizontal = horizontalPadding) else PaddingValues(0.dp),
         landscapeMaxItemSize = if (isWide) 170.dp else 136.dp,

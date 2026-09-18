@@ -483,6 +483,8 @@ class HomeViewModel(
                     // Fetch home page data and playlists in parallel
                     val homePageDataDeferred =
                         async { GlobalYouTubeRepository.instance.getHomePageData(params, browseId) }
+                    val authenticatedSpeedDialSectionsDeferred =
+                        async { authenticatedSpeedDialSections(params, browseId) }
                     val exploreSectionsDeferred =
                         async {
                             if (!isFiltered) {
@@ -526,9 +528,10 @@ class HomeViewModel(
                     val localSpeedDial = latestSpeedDialPins
 
                     val rawHomeSections = homePageData.sections
+                    val rawSpeedDialSections = authenticatedSpeedDialSectionsDeferred.await().ifEmpty { rawHomeSections }
                     val localSongMetadata =
                         loadLocalSongMetadata(
-                            sections = rawHomeSections + exploreSections,
+                            sections = rawHomeSections + exploreSections + rawSpeedDialSections,
                             fallbackSongs = localQuickPicks + localForgottenFavorites + localKeepListening,
                         )
                     if (generation != contentLoadGeneration) return@launch
@@ -563,22 +566,27 @@ class HomeViewModel(
                             isFiltered,
                         ).distinctBy(::canonicalHomeItemId)
 
-                    val speedDialHomeItems =
-                        homeSections
+                    val speedDialSections =
+                        rawSpeedDialSections
+                            .withLocalSongMetadata(localSongMetadata)
                             .withoutNonMusicalVideos()
                             .filterNot { it.isLibrarySection(userPlaylistIds) }
-                            .flatMap { it.items }
                     Logger.d(
                         HOME_LOG_TAG,
-                        "metadata merge localSongs=${localSongMetadata.size} homeSections=${homeSections.size}",
+                        "metadata merge localSongs=${localSongMetadata.size} homeSections=${homeSections.size} " +
+                            "speedDialSections=${speedDialSections.size}",
                     )
                     val speedDialRecommendations =
                         if (isFiltered) {
                             emptyList()
                         } else {
                             speedDialRecommendations(
-                                localItems = localKeepListening + localQuickPicks,
-                                homeItems = speedDialHomeItems,
+                                quickPicks = findSectionSongs(speedDialSections, "FEmusic_quickpicks"),
+                                otherShelves =
+                                    speedDialSections
+                                        .filterNot { it.browseId?.startsWith("FEmusic_quickpicks") == true }
+                                        .map { it.items },
+                                localFallback = localKeepListening + localQuickPicks,
                                 excludedPlaylistIds = userPlaylistIds,
                             )
                         }
@@ -1175,6 +1183,20 @@ class HomeViewModel(
                 )
         } catch (_: Exception) {
         }
+    }
+
+    private suspend fun authenticatedSpeedDialSections(
+        params: String?,
+        browseId: String,
+    ): List<HomeSection> {
+        val repository = GlobalYouTubeRepository.instance
+        if (GlobalYouTube.innerTube.useLoginForBrowse || !repository.isYouTubeHistoryAvailable()) return emptyList()
+        return repository
+            .getHomePageData(
+                params = params,
+                browseId = browseId,
+                setLogin = true,
+            ).sections
     }
 
     private fun buildSpeedDialItems(
