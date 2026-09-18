@@ -2480,7 +2480,7 @@ private fun LandscapePlayerContent(
             horizontalArrangement = Arrangement.spacedBy(paneGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BoxWithConstraints(
+            Box(
                 modifier =
                     Modifier
                         .weight(1.15f)

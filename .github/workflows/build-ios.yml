@@ -50,7 +50,7 @@ jobs:
     permissions:
       contents: read
     with:
-      upload-artifact: true
+      upload-artifact: ${{ github.event_name == 'workflow_dispatch' }}
       cache-read-only: ${{ github.event_name == 'pull_request' }}
     secrets:
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}

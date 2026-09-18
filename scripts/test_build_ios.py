@@ -24,6 +24,9 @@ def main():
                 assert "      contents: write" in job
     assert callers, "No iOS workflow callers checked"
 
+    verify = (repository / ".github/workflows/build-ios.yml").read_text()
+    assert "      upload-artifact: ${{ github.event_name == 'workflow_dispatch' }}" in verify
+
     reusable = (repository / ".github/workflows/reusable-ios-build.yml").read_text()
     reusable_purged = "\n".join(line for line in reusable.splitlines() if not line.lstrip().startswith("#"))
     assert 'if: inputs.staging-release-tag != \'\'' in reusable_purged

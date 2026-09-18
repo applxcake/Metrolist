@@ -172,12 +172,8 @@ kotlin {
                 implementation(libs.sqlite.jdbc)
                 implementation(libs.ktor.client.okhttp)
                 implementation(libs.ktor.client.cio)
-                implementation("io.ktor:ktor-server-cio:${libs.versions.ktor.get()}") {
-                    exclude(group = "org.jetbrains.kotlin", module = "kotlin-reflect")
-                }
-                implementation("io.ktor:ktor-server-websockets:${libs.versions.ktor.get()}") {
-                    exclude(group = "org.jetbrains.kotlin", module = "kotlin-reflect")
-                }
+                implementation(libs.ktor.server.cio)
+                implementation(libs.ktor.server.websockets)
                 implementation(libs.jna)
                 implementation(libs.jna.platform)
                 implementation(libs.jmdns)
