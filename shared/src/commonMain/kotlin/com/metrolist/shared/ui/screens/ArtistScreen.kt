@@ -383,6 +383,7 @@ private fun LazyListScope.renderArtistSections(
                             title = title,
                             modifier = Modifier.padding(horizontal = if (isWide) 24.dp else 16.dp),
                             seeAllLabel = stringResource(Res.string.see_all),
+                            showSeeAllLabel = false,
                             onClick =
                                 if (browseId != null && onSectionClick != null) {
                                     { onSectionClick(browseId, browseTarget.second, title) }

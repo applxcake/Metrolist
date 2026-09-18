@@ -157,7 +157,7 @@ fun AlbumHeaderMedium(
     ) {
         AsyncImage(
             url = album.thumbnail ?: "",
-            modifier = Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)),
+            modifier = Modifier.size(176.dp).clip(RoundedCornerShape(16.dp)),
             contentScale = ContentScale.Crop,
         )
         AlbumInfoCard(

@@ -124,8 +124,8 @@ fun FullscreenPlayerContent(
     onShareSong: () -> Unit,
     onToggleFullscreen: () -> Unit,
     onShowPlayerMenu: () -> Unit,
-    onOpenDeviceConnect: () -> Unit,
-    isDeviceConnectActive: Boolean,
+    onOpenCast: () -> Unit,
+    isCasting: Boolean,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -138,23 +138,11 @@ fun FullscreenPlayerContent(
 
     DisposableEffect(activity, view) {
         val window = activity?.window ?: return@DisposableEffect onDispose {}
-        val insetsController = WindowCompat.getInsetsController(window, view)
-
-        insetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-
-        onDispose {
-            insetsController.show(WindowInsetsCompat.Type.systemBars())
+        WindowCompat.getInsetsController(window, view).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
         }
-    }
-
-    LaunchedEffect(controlsVisible) {
-        val window = activity?.window ?: return@LaunchedEffect
-        val insetsController = WindowCompat.getInsetsController(window, view)
-        if (!controlsVisible) {
-            insetsController.hide(WindowInsetsCompat.Type.systemBars())
-        } else {
-            insetsController.show(WindowInsetsCompat.Type.systemBars())
-        }
+        onDispose {}
     }
 
     val isSplitScreen = uiState.isLyricsVisible || uiState.isQueueVisible
@@ -298,8 +286,8 @@ fun FullscreenPlayerContent(
                 onToggleRepeat = viewModel::toggleRepeat,
                 onShowPlayerMenu = onShowPlayerMenu,
                 onToggleSubtitle = { viewModel.setSubtitleActive(!uiState.isSubtitleActive) },
-                onOpenDeviceConnect = onOpenDeviceConnect,
-                isDeviceConnectActive = isDeviceConnectActive,
+                onOpenCast = onOpenCast,
+                isCasting = isCasting,
                 visible = controlsVisible,
                 onVisibilityChange = { controlsVisible = it },
                 viewModel = viewModel,
@@ -330,8 +318,8 @@ private fun FullscreenControlsOverlay(
     onToggleRepeat: () -> Unit,
     onShowPlayerMenu: () -> Unit,
     onToggleSubtitle: () -> Unit,
-    onOpenDeviceConnect: () -> Unit,
-    isDeviceConnectActive: Boolean,
+    onOpenCast: () -> Unit,
+    isCasting: Boolean,
     visible: Boolean,
     onVisibilityChange: (Boolean) -> Unit,
     viewModel: PlayerViewModel,
@@ -549,7 +537,7 @@ private fun FullscreenControlsOverlay(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // Left Actions: Like, Share, Queue, Cast (placeholder), Lyrics
+                        // Left Actions: Like, Share, Queue, Cast, Lyrics
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             PlayerLikeShareButtons(
                                 isLiked = isLiked,
@@ -575,8 +563,8 @@ private fun FullscreenControlsOverlay(
                                     },
                                 onSubtitleClick = onToggleSubtitle,
                                 isSubtitleActive = uiState.isSubtitleActive,
-                                onDeviceConnectClick = onOpenDeviceConnect,
-                                isDeviceConnectActive = isDeviceConnectActive,
+                                onCastClick = onOpenCast,
+                                isCasting = isCasting,
                                 touchTarget = 40.dp,
                             )
                         }

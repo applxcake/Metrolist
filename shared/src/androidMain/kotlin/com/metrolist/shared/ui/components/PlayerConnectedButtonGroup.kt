@@ -207,7 +207,13 @@ actual fun PlayerConnectedButtonGroup(
                             } else {
                                 PaddingValues(0.dp)
                             },
-                        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                        colors =
+                            ToggleButtonDefaults.toggleButtonColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                checkedContainerColor = MaterialTheme.colorScheme.primary,
+                                checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
                         modifier =
                             if (action.text != null) {
                                 Modifier.widthIn(min = buttonWidth)

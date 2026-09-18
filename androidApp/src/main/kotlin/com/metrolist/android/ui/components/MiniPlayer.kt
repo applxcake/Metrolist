@@ -200,7 +200,7 @@ fun MiniPlayer(
                 .fillMaxWidth()
                 .height(64.dp)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .padding(horizontal = 12.dp)
+                .padding(horizontal = 16.dp)
                 .miniPlayerGestures(
                     layoutDirection = layoutDirection,
                     hapticManager = hapticManager,
@@ -416,7 +416,8 @@ internal fun MiniPlayerCard(
         }
     }
     val backgroundColor = if (useSolidBlackMiniPlayer) Color.Black else MaterialTheme.colorScheme.surfaceContainer
-    val contentColor = if (useSolidBlackMiniPlayer || useGradientMiniPlayer) Color.White else MaterialTheme.colorScheme.onSurface
+    val contentColor =
+        if (useSolidBlackMiniPlayer || useGradientMiniPlayer) Color.White else MaterialTheme.colorScheme.onSurface
     val secondaryContentColor = contentColor.copy(alpha = 0.7f)
     val buttonBorderColor = contentColor.copy(alpha = 0.3f)
     val interactionSource = remember { MutableInteractionSource() }

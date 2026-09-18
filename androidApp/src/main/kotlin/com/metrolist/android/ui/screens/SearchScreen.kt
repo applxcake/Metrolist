@@ -29,17 +29,22 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
@@ -85,8 +90,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -174,7 +181,18 @@ fun SearchScreen(
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val isTv = LocalIsTv.current
-    val imeBottomInset = with(LocalDensity.current) { WindowInsets.ime.getBottom(this).toDp() }
+    val density = LocalDensity.current
+    val fullWindowWidth =
+        with(density) {
+            LocalWindowInfo.current.containerSize.width
+                .toDp()
+        }
+    val safeStartPadding =
+        WindowInsets.safeDrawing
+            .asPaddingValues()
+            .calculateStartPadding(LocalLayoutDirection.current)
+    val imeBottomInset = with(density) { WindowInsets.ime.getBottom(this).toDp() }
+    val isImeVisible = imeBottomInset > 0.dp
     val bottomOverlayInset = maxOf(imeBottomInset, miniPlayerInset)
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -368,7 +386,7 @@ fun SearchScreen(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         contentWindowInsets = WindowInsets(0),
     ) { paddingValues ->
-        Box(
+        BoxWithConstraints(
             modifier =
                 Modifier
                     .fillMaxSize()
@@ -376,6 +394,12 @@ fun SearchScreen(
                     .nestedScroll(fabNestedScrollConnection),
             contentAlignment = Alignment.TopCenter,
         ) {
+            val searchBarEndPadding =
+                if (isQuerySubmitted) {
+                    safeStartPadding
+                } else {
+                    (fullWindowWidth - maxWidth).coerceAtLeast(0.dp)
+                }
             if (backProgress > 0f) {
                 Column(
                     modifier =
@@ -383,6 +407,7 @@ fun SearchScreen(
                             .fillMaxSize()
                             .widthIn(max = 1400.dp)
                             .windowInsetsPadding(WindowInsets.statusBars)
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                             .graphicsLayer {
                                 alpha = backProgress
                                 val scale = 0.96f + (0.04f * backProgress)
@@ -457,7 +482,13 @@ fun SearchScreen(
                         .fillMaxSize()
                         .widthIn(max = 1400.dp)
                         .windowInsetsPadding(WindowInsets.statusBars)
-                        .graphicsLayer {
+                        .then(
+                            if (isQuerySubmitted) {
+                                Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                            } else {
+                                Modifier
+                            },
+                        ).graphicsLayer {
                             if (backProgress > 0f) {
                                 translationX = size.width * 0.32f * backProgress
                                 alpha = 1f - (0.28f * backProgress)
@@ -566,12 +597,13 @@ fun SearchScreen(
                             { navigator.navigate(Screen.Recognition) }
                         },
                     focusRequester = focusRequester,
+                    searchBarEndPadding = searchBarEndPadding,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
 
             AnimatedVisibility(
-                visible = showFloatingAction,
+                visible = showFloatingAction && !isImeVisible,
                 enter = fadeIn() + slideInVertically { it / 2 },
                 exit = fadeOut() + slideOutVertically { it / 2 },
                 modifier =

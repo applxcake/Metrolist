@@ -75,8 +75,6 @@ import com.metrolist.shared.deviceconnect.DcRoomRole
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.canToggleMusicVideo
-import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.targetHeight
@@ -87,7 +85,6 @@ import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
-import com.metrolist.shared.ui.menu.MediaMenuHeaderAction
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.utils.formatPlaybackSpeed
 import kotlinx.coroutines.CancellationException
@@ -95,6 +92,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -264,28 +262,12 @@ fun PlayerMenu(
                         bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
                     ),
             ) {
-                // Header: Title, Artist, Thumbnail, Like, Play/Pause
+                // Header: title, artist, and thumbnail
                 item {
                     ExpressiveMediaMenuHeader(
                         title = songTitle,
                         subtitle = artistName,
                         thumbnail = thumbnail,
-                        actions =
-                            listOf(
-                                MediaMenuHeaderAction(
-                                    icon = if (uiState.isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                                    contentDescription = stringResource(if (uiState.isLiked) R.string.unlike else R.string.action_like),
-                                    onClick = { playerViewModel.toggleLike() },
-                                    isToggle = true,
-                                    isChecked = uiState.isLiked,
-                                ),
-                                MediaMenuHeaderAction(
-                                    icon = if (uiState.isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                                    contentDescription = stringResource(if (uiState.isPlaying) R.string.pause else R.string.play),
-                                    onClick = playerViewModel::togglePlayPause,
-                                    isPrimary = true,
-                                ),
-                            ),
                     )
                 }
 
@@ -296,7 +278,7 @@ fun PlayerMenu(
                         shape = RoundedCornerShape(28.dp),
                         colors =
                             CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             ),
                     ) {
                         Column(
@@ -325,10 +307,13 @@ fun PlayerMenu(
                                         ),
                                 )
 
-                                Icon(
-                                    imageVector = MetrolistIcons.Default.MusicNote,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                Text(
+                                    text =
+                                        "${(volume.coerceIn(0f, 1f) * 100).roundToInt()}" +
+                                            stringResource(R.string.percent_symbol),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -431,53 +416,7 @@ fun PlayerMenu(
                     )
                 }
 
-                // Music video toggle: swap the current track for its official music video or vice versa.
-                // Hidden in Listen Together rooms, since swapping the host's queue item would
-                // desync the shared playback for every participant.
-                val currentSongItem = currentSong?.toSongItem()
-                val isCurrentlyVideo = uiState.isVideoModeActive
-                val canToggle = currentSongItem?.canToggleMusicVideo == true
-                val videoModeAvailable =
-                    !isInListenTogetherRoom &&
-                        canToggle
-                if (videoModeAvailable) {
-                    item {
-                        PlayerMenuActionGroup(
-                            actions =
-                                listOf(
-                                    PlayerMenuAction(
-                                        icon =
-                                            if (isCurrentlyVideo) {
-                                                MetrolistIcons.Outlined.MusicNote
-                                            } else {
-                                                MetrolistIcons.Outlined.PlayArrow
-                                            },
-                                        title =
-                                            when {
-                                                uiState.isVideoModeResolving -> {
-                                                    stringResource(R.string.music_video_looking_up)
-                                                }
-
-                                                isCurrentlyVideo -> {
-                                                    stringResource(R.string.play_original_track)
-                                                }
-
-                                                else -> {
-                                                    stringResource(R.string.play_music_video)
-                                                }
-                                            },
-                                        enabled = !uiState.isVideoModeResolving,
-                                        onClick = {
-                                            onDismiss()
-                                            playerViewModel.toggleVideoMode()
-                                        },
-                                    ),
-                                ),
-                        )
-                    }
-                }
-
-                if (isCurrentlyVideo && !isInListenTogetherRoom) {
+                if (uiState.isVideoModeActive && !isInListenTogetherRoom) {
                     item {
                         PlayerMenuActionGroup(
                             actions =

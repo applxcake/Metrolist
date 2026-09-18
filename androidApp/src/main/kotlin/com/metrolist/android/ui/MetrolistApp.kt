@@ -2,6 +2,7 @@ package com.metrolist.android.ui
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
@@ -75,6 +77,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -174,6 +177,7 @@ import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.constants.MiniPlayerHeight
 import com.metrolist.shared.constants.NavigationBarHeight
 import com.metrolist.shared.constants.SlimNavBarHeight
+import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
@@ -187,7 +191,6 @@ import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
-import com.metrolist.shared.ui.navigation.AdaptiveHeightBreakpoint
 import com.metrolist.shared.ui.navigation.AlbumSeed
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Navigator
@@ -226,6 +229,7 @@ fun MetrolistApp(
 ) {
     val hasDynamicColorSdk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val context = LocalContext.current
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val authManager = remember { AuthManager() }
     val playbackNetworkState by PlaybackNetworkStateStore.state.collectAsState()
     DisposableEffect(context) {
@@ -512,12 +516,22 @@ fun MetrolistApp(
         val adaptiveLayout = currentAdaptiveLayout(adaptiveFormFactor)
         val usesDirectionalNavigation = isAndroidTv || isAutomotive
         val navigationSuiteType =
-            if (adaptiveLayout.navigationSuiteType.isNavigationBar && !Settings.shared.slimNavBar) {
-                NavigationSuiteType.NavigationBar
-            } else {
-                adaptiveLayout.navigationSuiteType
+            when {
+                adaptiveFormFactor == AdaptiveFormFactor.TOUCH && isLandscape -> {
+                    NavigationSuiteType.WideNavigationRailCollapsed
+                }
+
+                adaptiveLayout.navigationSuiteType.isNavigationBar && !Settings.shared.slimNavBar -> {
+                    NavigationSuiteType.NavigationBar
+                }
+
+                else -> {
+                    adaptiveLayout.navigationSuiteType
+                }
             }
         val useNavigationRail = !navigationSuiteType.isNavigationBar
+        val isImeVisible = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
+        val shouldHideMiniPlayerForIme = isLandscape && isImeVisible
         val shouldShowMiniPlayer = hasMedia && showMiniPlayer
 
         val topLevelScreens = remember { setOf(Screen.Home, Screen.Library, Screen.EasterEgg) }
@@ -572,6 +586,8 @@ fun MetrolistApp(
         val miniPlayerBottomOffset =
             if (isMiniPlayerAnchored) {
                 navigationBarContentInset
+            } else if (isLandscape) {
+                16.dp
             } else {
                 safeBottomPadding + 12.dp
             }
@@ -588,6 +604,17 @@ fun MetrolistApp(
                 !shouldShowMiniPlayer -> if (isMiniPlayerAnchored) 0.dp else navigationBarBottomPadding
                 isMiniPlayerAnchored -> miniPlayerHeight + 8.dp
                 else -> miniPlayerHeight + miniPlayerBottomOffset
+            }
+        val miniPlayerRailPadding =
+            if (
+                adaptiveFormFactor == AdaptiveFormFactor.TOUCH &&
+                isLandscape &&
+                shouldShowNavigationBar &&
+                useNavigationRail
+            ) {
+                WideNavigationRailCollapsedWidth
+            } else {
+                0.dp
             }
         val menuState = remember { MenuState() }
         val routeIndexMap =
@@ -1052,8 +1079,8 @@ fun MetrolistApp(
                                                         navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     ),
                                                 windowInsets =
-                                                    if (adaptiveLayout.heightBreakpoint == AdaptiveHeightBreakpoint.COMPACT) {
-                                                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+                                                    if (isLandscape) {
+                                                        WindowInsets(0)
                                                     } else {
                                                         TopAppBarDefaults.windowInsets
                                                     },
@@ -1252,7 +1279,7 @@ fun MetrolistApp(
                             isDraggableWhenCollapsed = true,
                             preserveContentWhenCollapsed = true,
                             collapsedContent = {
-                                if (shouldShowMiniPlayer) {
+                                if (shouldShowMiniPlayer && !shouldHideMiniPlayerForIme) {
                                     MiniPlayer(
                                         onExpand = {
                                             focusManager.clearFocus(force = true)
@@ -1268,6 +1295,7 @@ fun MetrolistApp(
                                         },
                                         bottomSheetState = playerBottomSheetState,
                                         cardFocusRequester = miniPlayerFocusRequester,
+                                        modifier = Modifier.padding(start = miniPlayerRailPadding),
                                     )
                                 }
                             },

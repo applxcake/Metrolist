@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.search_no_results
+import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.filterForPlaylistSearch
@@ -85,10 +86,18 @@ fun AlbumContent(
     trackContainer: @Composable (SongItem, @Composable () -> Unit) -> Unit = { _, content -> content() },
     searchQuery: String = "",
     onSearchQueryChange: ((String) -> Unit)? = null,
+    searchAvailable: Boolean = true,
 ) {
-    var isSearchOpen by remember(album.id) { mutableStateOf(searchQuery.isNotBlank()) }
+    var isSearchOpen by remember(album.id, searchAvailable) {
+        mutableStateOf(searchAvailable && searchQuery.isNotBlank())
+    }
     var internalSearchQuery by remember(album.id) { mutableStateOf("") }
-    val effectiveQuery = onSearchQueryChange?.let { searchQuery } ?: internalSearchQuery
+    val effectiveQuery =
+        if (searchAvailable) {
+            onSearchQueryChange?.let { searchQuery } ?: internalSearchQuery
+        } else {
+            ""
+        }
     val updateQuery: (String) -> Unit = { newQuery ->
         if (onSearchQueryChange != null) {
             onSearchQueryChange(newQuery)
@@ -121,7 +130,7 @@ fun AlbumContent(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .padding(contentPadding),
+                        .padding(top = contentPadding.calculateTopPadding()),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 Row(
@@ -130,7 +139,7 @@ fun AlbumContent(
                             .fillMaxHeight()
                             .widthIn(max = 1400.dp)
                             .fillMaxWidth()
-                            .padding(24.dp),
+                            .padding(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(36.dp),
                 ) {
                     // Left Panel: Header
@@ -169,27 +178,44 @@ fun AlbumContent(
                             onToggleSearch = toggleSearch,
                             searchQuery = effectiveQuery,
                             onSearchQueryChange = updateQuery,
+                            isSearchAvailable = searchAvailable,
                         )
+                        Spacer(Modifier.height(contentPadding.calculateBottomPadding()))
                     }
 
                     // Right Panel: List
                     Column(
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     ) {
-                        ExpandableSearchBar(
-                            visible = isSearchOpen,
-                            query = effectiveQuery,
-                            onQueryChange = updateQuery,
-                            onClose = toggleSearch,
-                            modifier = Modifier.padding(bottom = 16.dp),
-                        )
+                        if (searchAvailable) {
+                            if (!isSearchOpen) {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                    contentAlignment = Alignment.CenterEnd,
+                                ) {
+                                    FilledTonalIconButton(onClick = toggleSearch) {
+                                        Icon(
+                                            imageVector = MetrolistIcons.Default.Search,
+                                            contentDescription = stringResource(Res.string.search_songs),
+                                        )
+                                    }
+                                }
+                            }
+                            ExpandableSearchBar(
+                                visible = isSearchOpen,
+                                query = effectiveQuery,
+                                onQueryChange = updateQuery,
+                                onClose = toggleSearch,
+                                modifier = Modifier.padding(bottom = 16.dp),
+                            )
+                        }
                         Box(
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                         ) {
                             LazyColumn(
                                 state = listState,
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(bottom = 32.dp),
+                                modifier = Modifier.fillMaxSize().padding(end = 16.dp),
+                                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
                             ) {
                                 if (displayedSongs.isEmpty() && effectiveQuery.isNotBlank()) {
                                     item(key = "search_no_results") {
@@ -318,19 +344,22 @@ fun AlbumContent(
                                 onToggleSearch = toggleSearch,
                                 searchQuery = effectiveQuery,
                                 onSearchQueryChange = updateQuery,
+                                isSearchAvailable = searchAvailable,
                             )
                         }
                     }
 
-                    item(key = "search_bar") {
-                        Box(itemModifier) {
-                            ExpandableSearchBar(
-                                visible = isSearchOpen,
-                                query = effectiveQuery,
-                                onQueryChange = updateQuery,
-                                onClose = toggleSearch,
-                                modifier = Modifier.padding(horizontal = if (isMedium) 0.dp else 16.dp, vertical = 8.dp),
-                            )
+                    if (searchAvailable) {
+                        item(key = "search_bar") {
+                            Box(itemModifier) {
+                                ExpandableSearchBar(
+                                    visible = isSearchOpen,
+                                    query = effectiveQuery,
+                                    onQueryChange = updateQuery,
+                                    onClose = toggleSearch,
+                                    modifier = Modifier.padding(horizontal = if (isMedium) 0.dp else 16.dp, vertical = 8.dp),
+                                )
+                            }
                         }
                     }
 

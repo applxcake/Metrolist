@@ -35,6 +35,7 @@ import com.metrolist.shared.generated.resources.cast_to_device
 import com.metrolist.shared.generated.resources.cast_unsupported_stream
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.connected_to_cast_device
+import com.metrolist.shared.generated.resources.device_connect_title
 import com.metrolist.shared.generated.resources.disconnect_cast
 import com.metrolist.shared.generated.resources.dlna
 import com.metrolist.shared.generated.resources.fcast
@@ -54,6 +55,8 @@ fun CastDeviceDialog(
     onStopDiscovery: () -> Unit,
     onDeviceClick: (CastDevice) -> Unit,
     onDisconnect: () -> Unit,
+    onDeviceConnectClick: (() -> Unit)? = null,
+    isDeviceConnectActive: Boolean = false,
 ) {
     DisposableEffect(Unit) {
         onStartDiscovery()
@@ -64,6 +67,19 @@ fun CastDeviceDialog(
         title = { Text(stringResource(Res.string.cast_to_device)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                onDeviceConnectClick?.let { onClick ->
+                    ListItem(
+                        headlineContent = { Text(stringResource(Res.string.device_connect_title)) },
+                        leadingContent = {
+                            Icon(
+                                if (isDeviceConnectActive) MetrolistIcons.Filled.Devices else MetrolistIcons.Outlined.Devices,
+                                contentDescription = null,
+                            )
+                        },
+                        modifier = Modifier.clickable(onClick = onClick),
+                    )
+                    HorizontalDivider()
+                }
                 state.device?.takeIf { state.status != CastConnectionStatus.DISCONNECTED }?.let { device ->
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(

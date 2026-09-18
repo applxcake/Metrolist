@@ -321,11 +321,18 @@ fun PlayerLikeShareButtons(
     }
 
     val buttonColors =
-        ToggleButtonDefaults.tonalToggleButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ToggleButtonDefaults.toggleButtonColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
             checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+    val likeButtonColors =
+        ToggleButtonDefaults.toggleButtonColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            checkedContainerColor = MaterialTheme.colorScheme.primary,
+            checkedContentColor = MaterialTheme.colorScheme.onPrimary,
         )
 
     Row(
@@ -396,7 +403,7 @@ fun PlayerLikeShareButtons(
                                 checkedShape = ButtonGroupDefaults.connectedTrailingButtonShape,
                             ),
                         contentPadding = PaddingValues(0.dp),
-                        colors = buttonColors,
+                        colors = likeButtonColors,
                         interactionSource = likeInteractionSource,
                         modifier =
                             Modifier
@@ -474,11 +481,11 @@ fun PlayerLyricsActionButtons(
     val menuInteractionSource = remember { MutableInteractionSource() }
 
     val buttonColors =
-        ToggleButtonDefaults.tonalToggleButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-            checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ToggleButtonDefaults.toggleButtonColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            checkedContainerColor = MaterialTheme.colorScheme.primary,
+            checkedContentColor = MaterialTheme.colorScheme.onPrimary,
         )
 
     Row(

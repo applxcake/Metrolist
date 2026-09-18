@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.search_no_results
+import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.playlistLazyItemKey
@@ -205,13 +206,26 @@ fun PlaylistContent(
                             onToggleSearch = toggleSearch,
                             searchQuery = effectiveQuery,
                             onSearchQueryChange = updateQuery,
-                            isSearchAvailable = searchEnabled && !reorderMode,
+                            isSearchAvailable = false,
                             onMoreOptions = onMoreOptions,
                         )
                     }
 
                     // Right Panel: Song List
                     Column(modifier = Modifier.weight(1f)) {
+                        if (searchEnabled && !reorderMode && !isSearchOpen) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                contentAlignment = Alignment.CenterEnd,
+                            ) {
+                                FilledTonalIconButton(onClick = toggleSearch) {
+                                    Icon(
+                                        imageVector = MetrolistIcons.Default.Search,
+                                        contentDescription = stringResource(Res.string.search_songs),
+                                    )
+                                }
+                            }
+                        }
                         ExpandableSearchBar(
                             visible = isSearchOpen,
                             query = effectiveQuery,
@@ -246,8 +260,7 @@ fun PlaylistContent(
                             ) {
                                 LazyColumn(
                                     state = listState,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentPadding = PaddingValues(bottom = 32.dp),
+                                    modifier = Modifier.fillMaxSize().padding(end = 16.dp),
                                 ) {
                                     itemsIndexed(displayedSongs, key = { index, song -> playlistSongKey(song, index) }) { index, song ->
                                         PlaylistSongItemRow(

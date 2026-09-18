@@ -6,6 +6,7 @@
 package com.metrolist.android.ui.screens
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.content.res.Resources
 import android.widget.Toast
 import androidx.compose.foundation.horizontalScroll
@@ -16,12 +17,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -68,10 +73,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,6 +93,7 @@ import com.metrolist.android.ui.components.SongMetadataRow
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.ui.utils.appBarScrollBehavior
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.viewmodels.PlaylistViewModel
@@ -238,13 +243,14 @@ fun PlaylistScreen(
         }
     }
 
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val scrollBehavior = if (isLandscape) appBarScrollBehavior() else TopAppBarDefaults.pinnedScrollBehavior()
     val isTopBarCollapsed = scrollBehavior.state.overlappedFraction > 0.5f
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
-    val isWideLayout = LocalWindowInfo.current.containerSize.width >= with(LocalDensity.current) { 840.dp.roundToPx() }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             if (isEditablePlaylist) {
@@ -269,20 +275,12 @@ fun PlaylistScreen(
                     }
                 },
                 navigationIcon = {
-                    if (!isWideLayout || isTopBarCollapsed) {
-                        FilledTonalIconButton(
-                            onClick = onBackClick,
-                            colors =
-                                IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor =
-                                        if (isTopBarCollapsed) {
-                                            Color.Transparent
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f)
-                                        },
-                                ),
-                        ) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                    if (!isLandscape) {
+                        FilledTonalIconButton(onClick = onBackClick) {
+                            Icon(
+                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.back),
+                            )
                         }
                     }
                 },
@@ -345,7 +343,6 @@ fun PlaylistScreen(
                         selectedSongKeys = selectedSongKeys.toggle(occurrenceKey(song))
                     }
                 },
-                onBackClick = onBackClick.takeIf { isWideLayout },
                 listState = listState,
                 contentPadding =
                     PaddingValues(
@@ -353,7 +350,7 @@ fun PlaylistScreen(
                         bottom =
                             paddingValues.calculateBottomPadding() +
                                 miniPlayerInset +
-                                if (isEditablePlaylist) 96.dp else 16.dp,
+                                if (isEditablePlaylist) 96.dp else 0.dp,
                     ),
                 currentSongId = currentSong?.id,
                 isPlaying = isPlaying,
@@ -512,6 +509,26 @@ fun PlaylistScreen(
                             .fillMaxWidth()
                             .padding(top = paddingValues.calculateTopPadding()),
                 )
+            }
+
+            if (isLandscape) {
+                FilledTonalIconButton(
+                    onClick = onBackClick,
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
+                            .padding(start = 8.dp, top = 12.dp),
+                    colors =
+                        IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
+                        ),
+                ) {
+                    Icon(
+                        MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.back),
+                    )
+                }
             }
         }
 

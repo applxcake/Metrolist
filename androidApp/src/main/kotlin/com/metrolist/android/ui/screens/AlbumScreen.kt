@@ -6,20 +6,28 @@
 package com.metrolist.android.ui.screens
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -29,6 +37,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,11 +46,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,7 +63,6 @@ import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.utils.shouldReduceVisualEffects
 import com.metrolist.android.viewmodels.AlbumViewModel
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
@@ -94,11 +100,6 @@ fun AlbumScreen(
     val albumPage by viewModel.albumPage
     val albumInfo = albumPage?.album
     val songs = albumPage?.songs ?: emptyList()
-    var searchQuery by remember(albumId) { mutableStateOf("") }
-    val displayedSongs =
-        remember(songs, searchQuery) {
-            songs.filterForPlaylistSearch(searchQuery)
-        }
     val isLoading by viewModel.isLoading
     val error by viewModel.errorMessage
     val isFavorite by viewModel.isFavorite.collectAsState()
@@ -133,39 +134,34 @@ fun AlbumScreen(
     var showMenu by remember { mutableStateOf(false) }
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
 
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val listState = rememberLazyListState()
+    val isTopBarCollapsed by remember {
+        derivedStateOf {
+            isLandscape && (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)
+        }
+    }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    val isTopBarCollapsed = scrollBehavior.state.overlappedFraction > 0.5f
-    val isWideLayout = LocalWindowInfo.current.containerSize.width >= with(LocalDensity.current) { 840.dp.roundToPx() }
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
                 title = {
-                    if (isTopBarCollapsed) {
-                        Text(
-                            text = albumInfo?.title ?: "",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    Text(
+                        text = albumInfo?.title ?: "",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 },
                 navigationIcon = {
-                    if (!isWideLayout || isTopBarCollapsed) {
-                        FilledTonalIconButton(
-                            onClick = onBackClick,
-                            colors =
-                                IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor =
-                                        if (isTopBarCollapsed) {
-                                            Color.Transparent
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f)
-                                        },
-                                ),
-                        ) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                        }
+                    IconButton(onClick = onBackClick) {
+                        Icon(
+                            MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.back),
+                        )
                     }
                 },
                 actions = {
@@ -232,19 +228,19 @@ fun AlbumScreen(
                     albumInfo?.let { info ->
                         AlbumContent(
                             album = info,
-                            songs = displayedSongs,
-                            searchQuery = searchQuery,
-                            onSearchQueryChange = { searchQuery = it },
+                            songs = songs,
                             text = albumContentText(),
+                            listState = listState,
+                            searchAvailable = false,
                             isFavorite = isFavorite,
                             onPlayAll = {
-                                if (displayedSongs.isNotEmpty()) {
-                                    playQueue(displayedSongs, 0)
+                                if (songs.isNotEmpty()) {
+                                    playQueue(songs, 0)
                                 }
                             },
                             onShuffle = {
-                                if (displayedSongs.isNotEmpty()) {
-                                    playQueue(displayedSongs.shuffled(), 0)
+                                if (songs.isNotEmpty()) {
+                                    playQueue(songs.shuffled(), 0)
                                 }
                             },
                             onFavorite = { viewModel.toggleFavorite(info, songs) },
@@ -253,11 +249,10 @@ fun AlbumScreen(
                                 if (song.id == currentSong?.id) {
                                     playerConnection?.togglePlayPause()
                                 } else {
-                                    playQueue(displayedSongs, index)
+                                    playQueue(songs, index)
                                 }
                             },
                             onTrackMenuClick = { selectedMenuSong = it },
-                            onBackClick = onBackClick.takeIf { isWideLayout },
                             currentSongId = currentSong?.id,
                             isPlaying = isPlaying,
                             description = albumPage?.description,
@@ -266,7 +261,7 @@ fun AlbumScreen(
                             contentPadding =
                                 PaddingValues(
                                     top = paddingValues.calculateTopPadding() + 16.dp,
-                                    bottom = miniPlayerInset + 16.dp,
+                                    bottom = miniPlayerInset,
                                 ),
                             trackContainer = { song, content ->
                                 SwipeGestureHandler(

@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -106,6 +107,7 @@ fun SearchScreen(
     onMicrophoneClick: (() -> Unit)? = null,
     focusRequester: FocusRequester = remember { FocusRequester() },
     showSearchBar: Boolean = true,
+    searchBarEndPadding: Dp = 0.dp,
 ) {
     val query = uiState.query
     val isQuerySubmitted = uiState.isQuerySubmitted
@@ -130,7 +132,10 @@ fun SearchScreen(
 
             Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (showSearchBar) {
-                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(end = searchBarEndPadding),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
                         Box(modifier = if (isWide) Modifier.widthIn(max = 1400.dp).fillMaxWidth() else Modifier.fillMaxWidth()) {
                             SearchBar(
                                 query = query,
