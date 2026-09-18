@@ -98,6 +98,7 @@ class Settings(
     var accountChannelHandle by preference("")
     var accountThumbnail by preference("")
     var useLoginForBrowse by preference(false)
+    var spotifySession by preference("")
 
     // --- Localization & Content ---
     var appLanguage by preference("SYSTEM")
@@ -633,7 +634,8 @@ class Settings(
     fun isPureBlackTheme(): Boolean = getCurrentThemeIsDark() && (pureBlack || themeMode == ThemeMode.PURE_BLACK)
 
     companion object {
-        private val backupCredentialKeys = secureSettingsKeys - setOf("listenTogetherPairedRoomCode", "deviceConnectPairedDevices")
+        private val backupCredentialKeys =
+            secureSettingsKeys - setOf("listenTogetherPairedRoomCode", "deviceConnectPairedDevices", "spotifySession")
         private val nonPortableKeys =
             secureSettingsKeys +
                 setOf(

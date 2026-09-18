@@ -19,4 +19,5 @@ internal val secureSettingsKeys =
         "listenTogetherDesktopSession",
         "deviceConnectPairedDevices",
         "listenTogetherPairedRoomCode",
+        "spotifySession",
     )

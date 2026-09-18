@@ -205,6 +205,8 @@ data class SettingsHostAction(
     val id: String,
     val title: String,
     val description: String? = null,
+    val valueLabel: String? = null,
+    val confirmationMessage: String? = null,
     val enabled: Boolean = true,
     val onClick: () -> Unit,
 )
@@ -238,6 +240,7 @@ data class SharedSettingsHost(
     val fontDownloadActions: List<SettingsHostAction> = emptyList(),
     val privacyDiagnosticActions: List<SettingsHostAction> = emptyList(),
     val blockAiSlopSourceAction: SettingsHostAction? = null,
+    val artworkLoginAction: SettingsHostAction? = null,
     val onClearSearchHistory: (() -> Unit)? = null,
     val customPageIcons: Map<SettingsPageId, @Composable (Color) -> Unit> = emptyMap(),
     val showIconContainers: Boolean = true,
@@ -1406,6 +1409,17 @@ fun rememberMetrolistSettingsRegistry(
             tone = SettingsTone.ROSE,
         ) {
             group("sources", stringResource(Res.string.artwork_sources)) {
+                host.artworkLoginAction?.let { item ->
+                    action(
+                        id = item.id,
+                        title = item.title,
+                        description = item.description,
+                        valueLabel = item.valueLabel,
+                        confirmationMessage = item.confirmationMessage,
+                        enabled = item.enabled,
+                        onClick = item.onClick,
+                    )
+                }
                 switch(
                     id = "appleMusicArtwork",
                     title = stringResource(Res.string.apple_music_artwork_title),
@@ -1421,6 +1435,7 @@ fun rememberMetrolistSettingsRegistry(
                 choice(
                     id = "animatedCoverResolution",
                     title = stringResource(Res.string.animated_cover_resolution),
+                    description = stringResource(Res.string.animated_cover_resolution_desc),
                     valueLabel = resolutionChoices.first { it.id == settings.animatedCoverResolution.name }.label,
                     choices = resolutionChoices,
                     selectedChoiceId = settings.animatedCoverResolution.name,

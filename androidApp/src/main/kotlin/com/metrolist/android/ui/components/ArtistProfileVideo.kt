@@ -5,7 +5,9 @@ import android.view.LayoutInflater
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -34,8 +36,10 @@ private const val TAG = "ArtworkVideo"
 fun ArtistProfileVideo(
     url: String,
     modifier: Modifier = Modifier,
+    onError: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val currentOnError = rememberUpdatedState(onError)
     val playerView = remember(url) { AtomicReference<PlayerView>() }
     val videoPlayer =
         remember(url) {
@@ -86,6 +90,7 @@ fun ArtistProfileVideo(
 
                 override fun onPlayerError(error: PlaybackException) {
                     YtLogger.e(TAG, "Artwork video playback failed: ${error.errorCodeName}", error)
+                    currentOnError.value?.invoke()
                 }
             }
         videoPlayer.addListener(listener)
@@ -105,22 +110,24 @@ fun ArtistProfileVideo(
         onStopOrDispose { videoPlayer.pause() }
     }
 
-    AndroidView(
-        factory = {
-            (LayoutInflater.from(it).inflate(R.layout.music_video_player_view, null, false) as PlayerView).apply {
-                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                setShutterBackgroundColor(Color.TRANSPARENT)
-                videoSurfaceView?.alpha = 0f
-                player = videoPlayer
-                playerView.set(this)
-            }
-        },
-        update = { it.player = videoPlayer },
-        onRelease = {
-            it.videoSurfaceView?.animate()?.cancel()
-            playerView.compareAndSet(it, null)
-            it.player = null
-        },
-        modifier = modifier,
-    )
+    key(url) {
+        AndroidView(
+            factory = {
+                (LayoutInflater.from(it).inflate(R.layout.music_video_player_view, null, false) as PlayerView).apply {
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    setShutterBackgroundColor(Color.TRANSPARENT)
+                    videoSurfaceView?.alpha = 0f
+                    player = videoPlayer
+                    playerView.set(this)
+                }
+            },
+            update = { it.player = videoPlayer },
+            onRelease = {
+                it.videoSurfaceView?.animate()?.cancel()
+                playerView.compareAndSet(it, null)
+                it.player = null
+            },
+            modifier = modifier,
+        )
+    }
 }

@@ -190,6 +190,8 @@ import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.utils.shouldReduceVisualEffects
 import com.metrolist.android.viewmodels.PlayerViewModel
+import com.metrolist.shared.api.artwork.CanvasArtworkState
+import com.metrolist.shared.api.artwork.selectAnimatedCoverUrl
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.constants.QueuePeekHeight
@@ -443,6 +445,27 @@ fun PlayerScreen(
     val playerType = Settings.shared.playerType
     val usesCanvasThumbnail = playerThumbnailStyle == PlayerThumbnailStyle.CANVAS
     val usesFullscreenThumbnail = playerThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN
+    var failedArtworkUrls by remember(currentSong?.id, playerThumbnailStyle, Settings.shared.enableAnimatedCovers) {
+        mutableStateOf(emptySet<String>())
+    }
+    val selectedAnimatedCover =
+        currentSong?.let {
+            selectAnimatedCoverUrl(
+                canvasUrl = it.canvasUrl,
+                animatedCoverUrl = it.animatedCoverUrl,
+                canvasState = it.canvasState,
+                failedUrls = failedArtworkUrls,
+                thumbnailStyle = playerThumbnailStyle,
+                animatedCoversEnabled = Settings.shared.enableAnimatedCovers,
+                reduceVisualEffects = reduceVisualEffects,
+            )
+        }
+    val fullscreenCanvasUrl =
+        selectedAnimatedCover.takeIf {
+            usesCanvasThumbnail &&
+                currentSong?.canvasState == CanvasArtworkState.AVAILABLE &&
+                it == currentSong.canvasUrl
+        }
     val selectedPlayerBackground = Settings.shared.playerBackgroundStyle
     val requestedPlayerBackground =
         if (usesFullscreenThumbnail && selectedPlayerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
@@ -675,7 +698,7 @@ fun PlayerScreen(
         val maxHeight = this.maxHeight
         val useLandscapeLayout = (isLandscape || screenWidth > maxHeight) && screenWidth >= 600.dp && maxHeight >= 320.dp
         val useTabletLayout = useLandscapeLayout && minOf(screenWidth, maxHeight) >= 600.dp
-        val showFullscreenThumbnailBackground = usesFullscreenThumbnail && !useLandscapeLayout
+        val showFullscreenThumbnailBackground = (usesFullscreenThumbnail && !useLandscapeLayout) || fullscreenCanvasUrl != null
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val displayCutoutTopPadding = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
@@ -754,17 +777,49 @@ fun PlayerScreen(
             val isPlayerVisible = !bottomSheetState.isCollapsed && backgroundAlphaImmediate > 0f
             if (isPlayerVisible) {
                 if (showFullscreenThumbnailBackground && currentSong?.displayThumbnail != null && !showVideoSurface) {
-                    FullscreenThumbnailBackground(
-                        thumbnailUrl = currentSong.displayThumbnail!!,
-                        playerBackground = playerBackground,
-                        backgroundColor = backgroundColor,
-                        gradientColorStops = gradientColorStops,
-                        alpha = backgroundAlphaImmediate * (1f - lyricsBackgroundAlpha),
-                        transitionBounds = fullscreenTransitionBounds,
-                        reduceVisualEffects = reduceVisualEffects,
-                        isLandscape = useLandscapeLayout,
-                        animatedCoverUrl = currentSong.displayAnimatedCover.takeUnless { bottomSheetState.isCollapsed },
-                    )
+                    val canvasBackgroundUrl = fullscreenCanvasUrl.takeUnless { bottomSheetState.isCollapsed || reduceVisualEffects }
+                    if (canvasBackgroundUrl != null) {
+                        ArtistProfileVideo(
+                            url = canvasBackgroundUrl,
+                            onError = { failedArtworkUrls = failedArtworkUrls + canvasBackgroundUrl },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            0f to Color.Black.copy(alpha = 0.65f),
+                                            0.12f to Color.Black.copy(alpha = 0.45f),
+                                            0.3f to Color.Black.copy(alpha = 0.2f),
+                                            0.48f to Color.Black.copy(alpha = 0.2f),
+                                            0.64f to Color.Black.copy(alpha = 0.65f),
+                                            1f to Color.Black.copy(alpha = 0.8f),
+                                        ),
+                                    ),
+                        )
+                    } else {
+                        FullscreenThumbnailBackground(
+                            thumbnailUrl = currentSong.displayThumbnail!!,
+                            playerBackground = playerBackground,
+                            backgroundColor = backgroundColor,
+                            gradientColorStops = gradientColorStops,
+                            alpha = backgroundAlphaImmediate * (1f - lyricsBackgroundAlpha),
+                            transitionBounds = fullscreenTransitionBounds,
+                            reduceVisualEffects = reduceVisualEffects,
+                            isLandscape = useLandscapeLayout,
+                            animatedCoverUrl =
+                                selectedAnimatedCover.takeUnless {
+                                    bottomSheetState.isCollapsed || reduceVisualEffects
+                                },
+                            onAnimatedCoverError = { url ->
+                                if (playerThumbnailStyle == PlayerThumbnailStyle.CANVAS) {
+                                    failedArtworkUrls = failedArtworkUrls + url
+                                }
+                            },
+                        )
+                    }
                 } else if (
                     (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK || (usesFullscreenThumbnail && showVideoSurface)) &&
                     currentSong?.displayThumbnail != null
@@ -1306,11 +1361,16 @@ fun PlayerScreen(
                                                 }
 
                                                 if (!uiState.isLyricsVisible) {
-                                                    currentSong.displayAnimatedCover
+                                                    selectedAnimatedCover
                                                         .takeUnless { bottomSheetState.isCollapsed }
                                                         ?.let { coverUrl ->
                                                             ArtistProfileVideo(
                                                                 url = coverUrl,
+                                                                onError = {
+                                                                    if (playerThumbnailStyle == PlayerThumbnailStyle.CANVAS) {
+                                                                        failedArtworkUrls = failedArtworkUrls + coverUrl
+                                                                    }
+                                                                },
                                                                 modifier =
                                                                     Modifier
                                                                         .fillMaxWidth()
@@ -3258,6 +3318,7 @@ private fun FullscreenThumbnailBackground(
     reduceVisualEffects: Boolean,
     isLandscape: Boolean,
     animatedCoverUrl: String? = null,
+    onAnimatedCoverError: (String) -> Unit = {},
 ) {
     if (isLandscape) {
         LandscapeFullscreenThumbnailBackground(
@@ -3368,6 +3429,7 @@ private fun FullscreenThumbnailBackground(
                 if (animatedCoverUrl != null) {
                     ArtistProfileVideo(
                         url = animatedCoverUrl,
+                        onError = { onAnimatedCoverError(animatedCoverUrl) },
                         modifier =
                             Modifier
                                 .fillMaxWidth()

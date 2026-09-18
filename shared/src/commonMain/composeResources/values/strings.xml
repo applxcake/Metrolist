@@ -546,6 +546,8 @@
     <string name="clear_animated_cover_cache">Clear animated cover cache</string>
     <!-- Translators: Option or section label for animated cover resolution in the settings. -->
     <string name="animated_cover_resolution">Animated cover quality</string>
+    <!-- Translators: Supporting text for animated cover quality. Single-resolution clips are not resized by this setting. -->
+    <string name="animated_cover_resolution_desc">Single-resolution clips use their original resolution.</string>
     <!-- Translators: Option or section label for animated cover resolution low in the settings. -->
     <string name="animated_cover_resolution_low">Low (360p)</string>
     <!-- Translators: Option or section label for animated cover resolution medium in the settings. -->
@@ -5170,4 +5172,8 @@
     <string name="device_connect_handoff_pending">Listen Together handoff is pending.</string>
     <string name="device_connect_handoff_failed">Listen Together could not resume. Playback continues locally.</string>
     <string name="canvas">Canvas</string>
+    <string name="artwork_sign_in">Sign in for Canvas</string>
+    <string name="artwork_sign_in_description">Connect an account for animated clips. Sign-in is saved on this device.</string>
+    <string name="artwork_sign_out">Sign out of Canvas</string>
+    <string name="artwork_sign_out_description">Clear the saved Canvas sign-in from this device.</string>
 </resources>
