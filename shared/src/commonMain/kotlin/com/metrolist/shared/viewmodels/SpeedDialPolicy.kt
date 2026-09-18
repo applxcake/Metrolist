@@ -16,15 +16,13 @@ fun shouldShowSpeedDialSurprise(
 ): Boolean = isPinned || mediaItemCount > 0
 
 internal fun speedDialRecommendations(
-    apiQuickPicks: List<SongItem>,
-    allApiItems: List<YTItem>,
-    localFallback: List<SongItem>,
+    localItems: List<SongItem>,
+    homeItems: List<YTItem>,
     excludedPlaylistIds: Set<String> = emptySet(),
 ): List<YTItem> =
-    (apiQuickPicks + allApiItems.filterIsInstance<SongItem>() + allApiItems)
+    (localItems + homeItems)
         .filterNot { it is PlaylistItem && (it.isEditable || canonicalHomeItemId(it) in excludedPlaylistIds) }
         .distinctBy(::canonicalHomeItemId)
-        .ifEmpty { localFallback.distinctBy(::canonicalHomeItemId) }
 
 internal fun <T> personalizedSection(
     apiItems: List<T>,

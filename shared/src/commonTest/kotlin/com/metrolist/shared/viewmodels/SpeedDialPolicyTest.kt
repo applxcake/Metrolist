@@ -13,30 +13,28 @@ import kotlin.test.assertTrue
 
 class SpeedDialPolicyTest {
     @Test
-    fun freshApiRecommendationsReplaceLocalFallbacks() {
-        val apiSong = song("api-song")
-        val apiPlaylist = PlaylistItem("api-playlist", "", null)
+    fun localSignalsPrecedeHomeShelves() {
+        val homeSong = song("home-song")
+        val homePlaylist = PlaylistItem("home-playlist", "", null)
 
         val result =
             speedDialRecommendations(
-                apiQuickPicks = emptyList(),
-                allApiItems = listOf(apiSong, apiPlaylist),
-                localFallback = listOf(song("local-history"), song("local-picks")),
+                localItems = listOf(song("local-history"), song("local-picks")),
+                homeItems = listOf(homeSong, homePlaylist),
             )
 
-        assertEquals(listOf("api-song", "api-playlist"), result.map { it.id })
+        assertEquals(listOf("local-history", "local-picks", "home-song", "home-playlist"), result.map { it.id })
     }
 
     @Test
-    fun localRecommendationsRemainAnEmptyApiFallback() {
+    fun homeShelvesFillAnEmptyLocalSpeedDial() {
         val result =
             speedDialRecommendations(
-                apiQuickPicks = emptyList(),
-                allApiItems = emptyList(),
-                localFallback = listOf(song("local-history"), song("local-picks")),
+                localItems = emptyList(),
+                homeItems = listOf(song("home-song")),
             )
 
-        assertEquals(listOf("local-history", "local-picks"), result.map { it.id })
+        assertEquals(listOf("home-song"), result.map { it.id })
     }
 
     @Test
@@ -128,9 +126,8 @@ class SpeedDialPolicyTest {
 
         val result =
             speedDialRecommendations(
-                apiQuickPicks = emptyList(),
-                allApiItems = listOf(vlPlaylist, plainPlaylist),
-                localFallback = emptyList(),
+                localItems = emptyList(),
+                homeItems = listOf(vlPlaylist, plainPlaylist),
             )
 
         assertEquals(1, result.size)
@@ -146,13 +143,12 @@ class SpeedDialPolicyTest {
 
         val result =
             speedDialRecommendations(
-                apiQuickPicks = emptyList(),
-                allApiItems = listOf(userPlaylist, libraryPlaylist, editorialPlaylist, recommendedSong),
-                localFallback = emptyList(),
+                localItems = emptyList(),
+                homeItems = listOf(userPlaylist, libraryPlaylist, editorialPlaylist, recommendedSong),
                 excludedPlaylistIds = setOf("PL_saved"),
             )
 
-        assertEquals(listOf("song_rec", "PL_editorial"), result.map { it.id })
+        assertEquals(listOf("PL_editorial", "song_rec"), result.map { it.id })
     }
 
     @Test
