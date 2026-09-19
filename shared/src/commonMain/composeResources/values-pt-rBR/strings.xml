@@ -848,7 +848,7 @@
     <string name="device_has_no_microphone">Este dispositivo não possui um microfone.</string>
     <string name="discord_unknown_album">Álbum desconhecido</string>
     <string name="disliked_song">Marcada como \'Não gostei\'</string>
-    <string name="dislike_song">Marcar como \'Não gostei\'</string>
+    <string name="dislike_song">Marcar como Não Gostei</string>
     <string name="done">Feito</string>
     <string name="download_not_found">Download não encontrado</string>
     <string name="download_notifications_required">Notificações são necessárias para downloads</string>
