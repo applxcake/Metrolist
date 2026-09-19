@@ -82,7 +82,7 @@ fun AboutScreen(
     val devtoolsEnabledMessage = stringResource(Res.string.devtools_enabled)
     val devmodeAlreadyActiveMessage = stringResource(Res.string.devmode_already_active)
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-    var contributionCounts by remember { mutableStateOf<Map<String, Int>>(baselineContributionCounts) }
+    var contributionCounts by remember { mutableStateOf(baselineContributionCounts) }
 
     LaunchedEffect(Unit) {
         contributionCounts = fetchGitHubContributionCounts()

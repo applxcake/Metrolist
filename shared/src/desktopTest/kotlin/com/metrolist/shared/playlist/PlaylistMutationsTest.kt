@@ -24,6 +24,7 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -34,6 +35,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
+import kotlin.time.Duration.Companion.milliseconds
 
 class PlaylistMutationsTest {
     @Test
@@ -106,7 +108,7 @@ class PlaylistMutationsTest {
                 dao.insert(PlaylistSongMap(playlistId = playlist.id, songId = id, position = index))
             }
             val original = dao.playlistSongs(playlist.id).first()
-            withTimeout(5_000) {
+            withTimeout(5_000.milliseconds) {
                 val observed =
                     async(start = CoroutineStart.UNDISPATCHED) {
                         dao.playlistSongs(playlist.id).first { it.size == 2 }
@@ -811,8 +813,8 @@ class PlaylistMutationsTest {
             val repository = YouTubeRepository(InnerTube(HttpClient(engine)))
             val song = createSongItem("add-song", "Song", null)
             val results =
-                withTimeout(5_000) {
-                    (1..2).map { async { addSongToStoredPlaylist(database, repository, playlist.id, song) } }.map { it.await() }
+                withTimeout(5_000.milliseconds) {
+                    (1..2).map { async { addSongToStoredPlaylist(database, repository, playlist.id, song) } }.awaitAll()
                 }
             assertEquals(1, results.count { it.isSuccess })
             assertEquals(1, results.count { it.exceptionOrNull() is PlaylistSongAlreadyPresentException })

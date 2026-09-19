@@ -55,7 +55,6 @@ class AndroidTokenProvider(
                 return@withLock null
             }
 
-            val startMs = elapsedNowMs
             try {
                 val activeMinter = getOrCreateMinter(visitorData, cookie, videoId)
                 val sessionToken =
@@ -78,7 +77,7 @@ class AndroidTokenProvider(
                     )
                 YtLogger.d(
                     TAG,
-                    "getPoToken success target=video elapsed=${android.os.SystemClock.elapsedRealtime() - startMs}ms",
+                    "getPoToken success target=video elapsed=${android.os.SystemClock.elapsedRealtime() - elapsedNowMs}ms",
                 )
                 result
             } catch (error: CancellationException) {
@@ -86,7 +85,7 @@ class AndroidTokenProvider(
             } catch (error: Exception) {
                 YtLogger.w(
                     TAG,
-                    "getPoToken failed target=video elapsed=${android.os.SystemClock.elapsedRealtime() - startMs}ms type=${error::class.simpleName}",
+                    "getPoToken failed target=video elapsed=${android.os.SystemClock.elapsedRealtime() - elapsedNowMs}ms type=${error::class.simpleName}",
                 )
                 resetMinter()
                 unavailableVisitorData = visitorData

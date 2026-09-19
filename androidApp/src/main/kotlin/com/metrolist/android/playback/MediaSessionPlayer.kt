@@ -1129,11 +1129,11 @@ class MediaSessionPlayer(
     override fun getCurrentLiveOffset(): Long = 0L
 
     override fun mute() {
-        setVolume(0f)
+        volume = 0f
     }
 
     override fun unmute() {
-        setVolume(1f)
+        volume = 1f
     }
 
     override fun getSurfaceSize(): androidx.media3.common.util.Size = androidx.media3.common.util.Size.UNKNOWN

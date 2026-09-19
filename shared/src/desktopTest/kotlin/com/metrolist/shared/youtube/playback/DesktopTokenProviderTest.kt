@@ -21,6 +21,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class DesktopTokenProviderTest {
     @Test
@@ -157,10 +158,10 @@ class DesktopTokenProviderTest {
                 )
             try {
                 val request = launch { provider.getPoToken("video", "visitor", null) }
-                withTimeout(2_000) { started.await() }
+                withTimeout(2_000.milliseconds) { started.await() }
                 request.cancelAndJoin()
                 assertFalse(cancelled.isCompleted)
-                withTimeout(2_000) { provider.close() }
+                withTimeout(2_000.milliseconds) { provider.close() }
                 assertTrue(cancelled.isCompleted)
             } finally {
                 provider.close()

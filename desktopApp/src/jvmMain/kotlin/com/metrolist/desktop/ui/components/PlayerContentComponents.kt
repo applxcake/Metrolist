@@ -79,6 +79,7 @@ import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.utils.formatDuration
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun PlayerContentColumn(
@@ -423,7 +424,7 @@ fun PlayerProgressSection() {
 
     LaunchedEffect(pendingSeekTargetMs) {
         if (pendingSeekTargetMs != null) {
-            kotlinx.coroutines.delay(1200)
+            kotlinx.coroutines.delay(1200.milliseconds)
             pendingSeekTargetMs = null
         }
     }

@@ -166,7 +166,6 @@ fun MiniPlayer(
     val hapticManager = rememberHapticManager()
     val context = LocalContext.current
     val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
-    val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
 
     val dragOffset = remember { mutableStateOf(Offset.Zero) }

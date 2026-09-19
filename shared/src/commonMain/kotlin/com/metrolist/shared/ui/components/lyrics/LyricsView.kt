@@ -138,7 +138,6 @@ fun LyricsView(
     }
 
     var isAutoScrollEnabled by rememberSaveable { mutableStateOf(true) }
-    val autoScrollRequested = shouldFollowPlayback && isAutoScrollEnabled
 
     val retimedLyrics =
         remember(lyrics) {
@@ -320,7 +319,6 @@ fun LyricsView(
                 LyricsScrollTarget(playbackIdx, highlightActiveIndices)
             }
         }
-    val playbackListIndex by remember { derivedStateOf { scrollTargetState.value.playbackListIndex } }
 
     val currentSongKey = songId?.toString()
     var lastHandledSongKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -618,10 +616,9 @@ fun LyricsView(
                                             is LyricsListItem.Line -> {
                                                 val entry = listItem.entry
                                                 val idx = listItem.index
-                                                val renderSyncedHighlights = isLrcSynced
-                                                val isActive = if (!renderSyncedHighlights) true else activeLineIndices.contains(idx)
+                                                val isActive = if (!isLrcSynced) true else activeLineIndices.contains(idx)
                                                 val signedDistance =
-                                                    if (!renderSyncedHighlights) {
+                                                    if (!isLrcSynced) {
                                                         0
                                                     } else if (predictiveLineIndex >=
                                                         0
@@ -634,7 +631,7 @@ fun LyricsView(
                                                 val staggerDelayMs = (lineDistance * delayIncrementMs).toLong().coerceAtMost(200L)
                                                 val adjustedEndTimeMs = retimedLyrics.getOrNull(idx)?.adjustedEndTimeMs
                                                 val lineCurrentPosition =
-                                                    if (renderSyncedHighlights && lineDistance <= 2) {
+                                                    if (isLrcSynced && lineDistance <= 2) {
                                                         lyricsPosition
                                                     } else {
                                                         0L

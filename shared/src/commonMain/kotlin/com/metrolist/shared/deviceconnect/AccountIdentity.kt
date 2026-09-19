@@ -26,10 +26,14 @@ object AccountIdentity {
     /** Immutable account material used by a single Device Connect handshake. */
     fun snapshot(): AccountIdentitySnapshot {
         val dataSyncId = Settings.shared.dataSyncId.trim()
-        val credential = supportedYouTubeAuthCredential(Settings.shared.innerTubeCookie.trim())
-        if (credential == null) {
-            return AccountIdentitySnapshot(secret = "", fingerprint = "", anonymous = true, resolved = true)
-        }
+        val credential =
+            supportedYouTubeAuthCredential(Settings.shared.innerTubeCookie.trim())
+                ?: return AccountIdentitySnapshot(
+                    secret = "",
+                    fingerprint = "",
+                    anonymous = true,
+                    resolved = true,
+                )
 
         if (dataSyncId.isBlank()) {
             return AccountIdentitySnapshot(

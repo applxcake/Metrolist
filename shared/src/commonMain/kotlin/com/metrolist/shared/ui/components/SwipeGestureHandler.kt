@@ -36,16 +36,6 @@ fun SwipeGestureHandler(
     val autoSwipeThreshold = with(LocalDensity.current) { 64.dp.toPx() }
     val swipeOverlayColor = MaterialTheme.colorScheme.primary
 
-    val animatedDragAmount by animateFloatAsState(
-        targetValue = dragAmount,
-        animationSpec =
-            spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessLow,
-            ),
-        label = "swipe_drag",
-    )
-
     Box(
         modifier =
             modifier

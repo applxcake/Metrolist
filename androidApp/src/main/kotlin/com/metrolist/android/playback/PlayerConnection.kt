@@ -11,7 +11,6 @@ import com.metrolist.android.R
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.deviceconnect.toDeviceConnectRepeatMode
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
-import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.deviceconnect.DcPlaybackAction
@@ -188,7 +187,7 @@ class PlayerConnection(
     private val _castState = MutableStateFlow(CastState())
     val castState: StateFlow<CastState> = _castState.asStateFlow()
 
-    val videoPlayer: androidx.media3.common.Player?
+    val videoPlayer: Player?
         get() = musicService?.media3Player
 
     val audioSessionId: Int
@@ -717,21 +716,27 @@ class PlayerConnection(
         val player = musicService?.player ?: return null
         val sync = AndroidDeviceConnect.manager.playbackSync
         if (!sync.canControl || AndroidListenTogetherManager.isGuestPlaybackLocked) return null
-        val before = expectedQueue
-        val previewQueue = MusicQueue().apply { restore(before) }
+        val previewQueue = MusicQueue().apply { restore(expectedQueue) }
         val removal = previewQueue.removeAt(indices) ?: return null
         val validIndices = removal.items.mapTo(mutableSetOf()) { it.index }
         val after = previewQueue.snapshot()
         if (AndroidDeviceConnect.intercept(
                 DcPlaybackCommand(DcPlaybackAction.REMOVE, indices = validIndices),
-                expectedQueue = before,
+                expectedQueue = expectedQueue,
             )
         ) {
-            queueUndo = QueueUndo(removal, before, after, sync.state.value.sessionId, sync.queueRevision?.plus(1))
+            queueUndo =
+                QueueUndo(
+                    removal,
+                    expectedQueue,
+                    after,
+                    sync.state.value.sessionId,
+                    sync.queueRevision?.plus(1),
+                )
             return removal
         }
         val localRemoval = player.removeQueueItems(validIndices) ?: return null
-        queueUndo = QueueUndo(localRemoval, before, player.queueSnapshot(), null, null)
+        queueUndo = QueueUndo(localRemoval, expectedQueue, player.queueSnapshot(), null, null)
         return localRemoval
     }
 

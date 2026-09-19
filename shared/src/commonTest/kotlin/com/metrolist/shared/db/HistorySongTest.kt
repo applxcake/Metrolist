@@ -194,7 +194,7 @@ class HistorySongTest {
         val legacy = SongArtistMap("song", "unknown", 0)
         val synthetic = SongArtistMap("song", "LH:song:0", 0)
 
-        assertEquals(emptyList<SongArtistMap>(), obsoleteHistoryArtistMaps("song", emptySet(), listOf(legacy, synthetic)))
+        assertEquals(emptyList(), obsoleteHistoryArtistMaps("song", emptySet(), listOf(legacy, synthetic)))
         assertEquals(
             listOf(legacy, synthetic),
             obsoleteHistoryArtistMaps("song", setOf("real-artist"), listOf(legacy, synthetic)),

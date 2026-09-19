@@ -16,6 +16,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -41,6 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.milliseconds
 
 /** State bridge from MainActivity.onNewIntent to the active Discord OAuth flow. */
 object DiscordLoginFlow {
@@ -62,8 +64,8 @@ fun IntegrationsScreen(
     val playerConnection = LocalPlayerConnection.current
     val currentSong by playerConnection?.currentSong?.collectAsState(initial = null) ?: remember { mutableStateOf(null) }
     val artworkUrl by playerConnection?.effectiveArtworkUrl?.collectAsState(initial = null) ?: remember { mutableStateOf(null) }
-    val position by playerConnection?.currentPosition?.collectAsState(initial = 0L) ?: remember { mutableStateOf(0L) }
-    val duration by playerConnection?.duration?.collectAsState(initial = 0L) ?: remember { mutableStateOf(0L) }
+    val position by playerConnection?.currentPosition?.collectAsState(initial = 0L) ?: remember { mutableLongStateOf(0L) }
+    val duration by playerConnection?.duration?.collectAsState(initial = 0L) ?: remember { mutableLongStateOf(0L) }
     val isPlaying by playerConnection?.isPlaying?.collectAsState(initial = false) ?: remember { mutableStateOf(false) }
     var discordLoginInProgress by remember { mutableStateOf(false) }
     var showDeviceConnect by remember { mutableStateOf(false) }
@@ -179,7 +181,7 @@ private fun AndroidDiscordLoginEffect(
 
     LaunchedEffect(loginInProgress) {
         if (!loginInProgress) return@LaunchedEffect
-        delay(120_000L)
+        delay(120_000L.milliseconds)
         if (DiscordLoginFlow.isActive) {
             DiscordLoginFlow.isActive = false
             DiscordLoginFlow.pendingSession = null

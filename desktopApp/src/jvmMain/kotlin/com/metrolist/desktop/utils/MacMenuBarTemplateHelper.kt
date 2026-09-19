@@ -29,6 +29,7 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.net.URI
 import javax.imageio.ImageIO
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Enhances macOS Application Menu Bar items with native macOS SF Symbols,
@@ -122,7 +123,7 @@ object MacMenuBarTemplateHelper {
         vararg args: Any?,
     ): Pointer? {
         if (receiver == null || selector == null) return null
-        val fullArgs = arrayOf<Any?>(receiver, selector, *args)
+        val fullArgs = arrayOf(receiver, selector, *args)
         return runCatching { msgSendFunc?.invokePointer(fullArgs) }.getOrNull()
     }
 
@@ -258,7 +259,7 @@ object MacMenuBarTemplateHelper {
                 }
 
                 // Yield briefly for AWT / Compose to populate NSApp mainMenu
-                delay(50)
+                delay(50.milliseconds)
                 val dispatch = libDispatch
                 val queue = mainQueue
                 if (dispatch != null && queue != null) {

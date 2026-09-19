@@ -61,7 +61,7 @@ internal abstract class ReflectLayoutHitTestOwner : LayoutHitTestOwner {
     private val ownerGetRoot = ownerClass.getMethod("getRoot")
     private val layoutNodeHitTestMethod =
         layoutNodeClass.declaredMethods
-            .single { it.name.startsWith("hitTest-") && it.name.endsWith("\$default") }
+            .single { it.name.startsWith("hitTest-") && it.name.endsWith($$"$default") }
 
     protected fun getLayoutNode(rootNodeOwner: Any): Any = ownerGetRoot.invoke(rootNodeOwnerGetOwner.invoke(rootNodeOwner))
 
@@ -108,7 +108,7 @@ internal class CanvasLayersLayoutHitTestOwner(
     private val layerClass =
         sceneClass.declaredClasses.first {
             it.name ==
-                "androidx.compose.ui.scene.CanvasLayersComposeSceneImpl\$AttachedComposeSceneLayer"
+                $$"androidx.compose.ui.scene.CanvasLayersComposeSceneImpl$AttachedComposeSceneLayer"
         }
 
     private val mainOwnerRef =

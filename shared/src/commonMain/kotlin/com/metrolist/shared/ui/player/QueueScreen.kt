@@ -937,13 +937,6 @@ fun QueueScreen(
             likedSongs,
         ) {
             val seenIds = mutableSetOf<String>()
-            val defaultSourceTitle =
-                uiState.queueTitle?.takeIf { it.isNotBlank() }
-                    ?: uiState.queue
-                        .firstOrNull()
-                        ?.title
-                        ?.takeIf { it.isNotBlank() }
-                        ?.let { startedFromFormat.replace("%1\$s", it) }
             uiState.queue.mapIndexed { index, song ->
                 val baseId = song.id
                 val uniqueKey = if (baseId in seenIds) "${baseId}_dup$index" else baseId

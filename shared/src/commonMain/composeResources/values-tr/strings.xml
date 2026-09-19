@@ -1575,7 +1575,7 @@
     <string name="spotify_login_open">Giriş açık</string>
     <string name="spotify_login_button">Spotify girişini aç</string>
     <string name="spotify_import_picker_title">Spotify çalma listelerini seçin</string>
-    <string name="spotify_import_picker_description">Mevcut bir hedefe eklemek için bir çalma listesi seçin veya ayrı ayrı oluşturmak için birkaç tane seçin.</string>
+    <string name="spotify_import_picker_description">Mevcut bir hedefe eklemek için bir çalma listesi seçin veya ayrı oluşturmak için birkaç tane seçin.</string>
     <string name="spotify_import_selected_count">%1$d seçildi</string>
     <string name="spotify_import_playlist_label">Spotify çalma listesi</string>
     <string name="spotify_import_song_count">%1$d şarkı</string>
@@ -1955,7 +1955,7 @@
     <string name="download_all">Tümünü indir</string>
     <string name="download_episodes">Bölümleri indir</string>
     <string name="download_playlist">Çalma listesini indir</string>
-    <string name="downloading_percent">İndiriliyor... %2$s%1$d</string>
+    <string name="downloading_percent">İndiriliyor… %2$s%1$d</string>
     <string name="follow_agent_positioning_hints">Rol konumlandırma ipuçlarını takip et</string>
     <string name="hide_lyrics">Şarkı sözlerini gizle</string>
     <string name="hide_queue">Sırayı gizle</string>

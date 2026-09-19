@@ -63,7 +63,7 @@ class BrowseContinuationPagerTest {
         runBlocking {
             val calls = mutableListOf<String>()
             val result =
-                BrowseContinuationPager<String>(
+                BrowseContinuationPager(
                     pageSource =
                         BrowseContinuationPageSource { token, _ ->
                             calls += token
@@ -77,7 +77,7 @@ class BrowseContinuationPagerTest {
 
             val maxCalls = mutableListOf<String>()
             val maxResult =
-                BrowseContinuationPager<String>(
+                BrowseContinuationPager(
                     pageSource =
                         BrowseContinuationPageSource { token, _ ->
                             maxCalls += token
@@ -94,7 +94,7 @@ class BrowseContinuationPagerTest {
     fun keepsItemsWhenAnOrdinaryPageFails() =
         runBlocking {
             val result =
-                BrowseContinuationPager<String>(
+                BrowseContinuationPager(
                     pageSource =
                         BrowseContinuationPageSource { token, _ ->
                             if (token == "bad") error("network")
@@ -123,7 +123,7 @@ class BrowseContinuationPagerTest {
         runBlocking {
             val calls = mutableListOf<String>()
             val result =
-                BrowseContinuationPager<String>(
+                BrowseContinuationPager(
                     pageSource =
                         BrowseContinuationPageSource { token, _ ->
                             calls += token
@@ -137,7 +137,7 @@ class BrowseContinuationPagerTest {
         }
 
     private fun pager(responses: Map<String, BrowseResponse>) =
-        BrowseContinuationPager<String>(
+        BrowseContinuationPager(
             pageSource = BrowseContinuationPageSource { token, _ -> responses.getValue(token) },
             itemParser = { it["id"]?.jsonPrimitive?.content },
         )

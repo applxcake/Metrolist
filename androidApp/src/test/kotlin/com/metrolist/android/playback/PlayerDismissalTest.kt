@@ -7,7 +7,7 @@ class PlayerDismissalTest {
     @Test
     fun dismissalSurvivesPreparationButCannotStopReplacementOrDisconnectedPlayback() {
         var requestId: Long? = 1L
-        var playbackState = "loading"
+        var playbackState: String
         val dismissLoading = preparePlayerDismissal({ requestId }) { playbackState = "stopped" }
 
         playbackState = "playing"

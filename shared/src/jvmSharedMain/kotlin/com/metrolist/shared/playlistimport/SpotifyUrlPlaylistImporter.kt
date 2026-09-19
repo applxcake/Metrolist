@@ -268,7 +268,7 @@ object SpotifyUrlPlaylistImporter {
     ) {
         val clientToken = getClientToken() ?: return
         var offset = tracks.size
-        var totalCount: Int? = null
+        var totalCount: Int?
 
         while (tracks.size < PlaylistImportManager.MAX_PLAYLIST_TRACKS) {
             val variables =
@@ -322,7 +322,7 @@ object SpotifyUrlPlaylistImporter {
             if (response.status.value == 429) {
                 val retryAfter = response.headers[HttpHeaders.RetryAfter]?.toLongOrNull() ?: 2L
                 if (retryAfter in 1..5) {
-                    delay(retryAfter * 1000L)
+                    delay((retryAfter * 1000L).milliseconds)
                     continue
                 } else {
                     break

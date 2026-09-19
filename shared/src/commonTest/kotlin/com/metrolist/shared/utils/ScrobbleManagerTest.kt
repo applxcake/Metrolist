@@ -22,6 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class ScrobbleManagerTest {
     @BeforeTest
@@ -93,7 +94,7 @@ class ScrobbleManagerTest {
 
             manager.setReportingEnabled(false, track, playing = false, session = incomplete)
             manager.setReportingEnabled(true, track, playing = true, session = incomplete.copy(completed = true))
-            delay(20)
+            delay(20.milliseconds)
 
             assertTrue(requireNotNull(manager.session()).completed)
             assertEquals(emptyList(), sends)
@@ -109,13 +110,13 @@ class ScrobbleManagerTest {
             val track = song()
 
             owner.onSongStart(track)
-            withTimeout(2_000) { while (sends.size != 1) delay(1) }
+            withTimeout(2_000.milliseconds) { while (sends.size != 1) delay(1.milliseconds) }
             owner.setReportingEnabled(false, track, playing = false)
             owner.setReportingEnabled(true, track, playing = true, session = null)
             submissionGate.complete(Unit)
-            withTimeout(2_000) { while (owner.session()?.pending == true) delay(1) }
+            withTimeout(2_000.milliseconds) { while (owner.session()?.pending == true) delay(1.milliseconds) }
             owner.onPlayerStateChanged(isPlaying = true, song = track)
-            delay(20)
+            delay(20.milliseconds)
 
             assertTrue(requireNotNull(owner.session()).completed)
             assertEquals(listOf(track.title), sends)
@@ -138,10 +139,10 @@ class ScrobbleManagerTest {
             val track = song()
 
             manager.onSongStart(track)
-            withTimeout(2_000) { while (sends.size != 1) delay(1) }
+            withTimeout(2_000.milliseconds) { while (sends.size != 1) delay(1.milliseconds) }
             manager.setReportingEnabled(false, track, playing = false)
             submissionGate.complete(Unit)
-            withTimeout(2_000) { while (PendingScrobbleStore.all().isEmpty()) delay(1) }
+            withTimeout(2_000.milliseconds) { while (PendingScrobbleStore.all().isEmpty()) delay(1.milliseconds) }
 
             assertEquals(track.title, PendingScrobbleStore.all().single().track)
         }
@@ -176,7 +177,7 @@ class ScrobbleManagerTest {
             val replacement = song(id = "replacement")
 
             manager.onSongStart(first)
-            withTimeout(2_000) { while (sends.size != 1) delay(1) }
+            withTimeout(2_000.milliseconds) { while (sends.size != 1) delay(1.milliseconds) }
             manager.setReportingEnabled(
                 false,
                 replacement,

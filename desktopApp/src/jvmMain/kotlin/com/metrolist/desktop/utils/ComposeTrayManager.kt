@@ -37,6 +37,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
 import java.awt.EventQueue
 import java.awt.Window
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Modern system tray manager using ComposeNativeTray
@@ -265,8 +266,8 @@ object ComposeTrayManager {
 
     suspend fun cleanup() {
         withContext(Dispatchers.Main) { trayEnabled.value = false }
-        withTimeoutOrNull(1000) { trayDisposed.await() }
-        delay(50)
+        withTimeoutOrNull(1000.milliseconds) { trayDisposed.await() }
+        delay(50.milliseconds)
         windowState = null
         mainWindow = null
         onQuit = null

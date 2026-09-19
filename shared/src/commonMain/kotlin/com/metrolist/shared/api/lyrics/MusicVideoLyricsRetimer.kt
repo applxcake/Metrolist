@@ -130,7 +130,7 @@ object MusicVideoLyricsRetimer {
                     if (hasAnyTrailingSpace) {
                         var currentWord = StringBuilder()
                         var wordStartMs = 0L
-                        var wordEndMs = 0L
+                        var wordEndMs: Long
                         var firstWordIdx = 0
 
                         mainWords.forEachIndexed { wordIdx, w ->

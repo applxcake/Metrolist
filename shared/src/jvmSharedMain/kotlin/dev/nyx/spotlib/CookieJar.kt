@@ -89,7 +89,7 @@ internal class ApiHttp(
         block()
     }
 
-    private suspend fun send(response: HttpResponse): HttpResponse {
+    private fun send(response: HttpResponse): HttpResponse {
         response.headers.getAll(HttpHeaders.SetCookie)?.let { jar.capture(response.call.request.url, it) }
         val request = response.call.request
         Log.info("${request.method.value} ${request.url.host}${request.url.encodedPath} -> ${response.status.value}")

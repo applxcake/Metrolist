@@ -1,11 +1,13 @@
 package com.metrolist.android.locale
 
+import android.annotation.SuppressLint
 import android.app.LocaleManager
 import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Build
 import android.os.LocaleList
+import androidx.core.content.edit
 import com.metrolist.android.BuildConfig
 import com.metrolist.shared.settings.Settings
 import java.util.Locale
@@ -49,9 +51,9 @@ object AppLocale {
         val normalized = normalize(value)
         context
             .getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-            .edit()
-            .putString(LANGUAGE, normalized)
-            .apply()
+            .edit {
+                putString(LANGUAGE, normalized)
+            }
         val locale = resolveSelectedLocale(normalized, BuildConfig.BUNDLED_LANGUAGE_TAGS)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             context.getSystemService(LocaleManager::class.java).applicationLocales =
@@ -62,6 +64,7 @@ object AppLocale {
 
     fun sync(context: Context) = applySelection(context, Settings.shared.appLanguage)
 
+    @SuppressLint("AppBundleLocaleChanges")
     fun wrap(context: Context): Context {
         val saved = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getString(LANGUAGE, SYSTEM)
         val locale = resolveSelectedLocale(saved, BuildConfig.BUNDLED_LANGUAGE_TAGS) ?: return context

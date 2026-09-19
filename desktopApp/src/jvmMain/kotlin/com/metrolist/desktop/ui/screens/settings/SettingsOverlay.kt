@@ -25,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -128,7 +127,6 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                 label = if (language.isSystem) systemDefaultLabel else requireNotNull(language.displayName),
             )
         }
-    val contentLanguageChoices = appLanguageChoices
     val deviceLanguageLabel = stringResource(Res.string.device_language)
     val lyricsTargetLanguageChoices =
         listOf(SettingsChoice("device", deviceLanguageLabel)) + appLanguageChoices.filterNot { it.id == GlobalYouTube.SYSTEM }
@@ -363,7 +361,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                         },
                         hostChoices =
                             mapOf(
-                                SettingsHostChoice.CONTENT_LANGUAGE to contentLanguageChoices,
+                                SettingsHostChoice.CONTENT_LANGUAGE to appLanguageChoices,
                                 SettingsHostChoice.CONTENT_COUNTRY to contentCountryChoices,
                                 SettingsHostChoice.APP_LANGUAGE to appLanguageChoices,
                                 SettingsHostChoice.LYRICS_TARGET_LANGUAGE to lyricsTargetLanguageChoices,

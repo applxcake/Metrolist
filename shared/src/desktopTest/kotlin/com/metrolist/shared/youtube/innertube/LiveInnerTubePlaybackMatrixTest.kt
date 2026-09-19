@@ -49,6 +49,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -404,13 +405,11 @@ class LiveInnerTubePlaybackMatrixTest {
                     }
                     check(prepared) { "FFmpeg could not prepare the media stream" }
 
-                    stage = "initial_playback"
                     awaitPosition(player, minimumMs = 1_000L, playbackFailure, completed)
                     val initialWindow = playWindow("initial", player, playbackFailure, completed)
                     playbackWindows += initialWindow
                     positions += initialWindow.endPositionMs
 
-                    stage = "forward_seek"
                     val forwardStart = player.getCurrentPosition()
                     val forwardTarget = forwardSeekTarget(forwardStart, player.getDuration())
                     LiveInnerTubeSuite.log(
@@ -424,7 +423,6 @@ class LiveInnerTubePlaybackMatrixTest {
                     playbackWindows += forwardWindow
                     positions += forwardWindow.endPositionMs
 
-                    stage = "backward_seek"
                     val backwardStart = player.getCurrentPosition()
                     val backwardTarget = (backwardStart - BACKWARD_SEEK_DISTANCE_MS).coerceAtLeast(MIN_BACKWARD_TARGET_MS)
                     check(backwardTarget < backwardStart - MIN_SEEK_DISTANCE_MS) {
@@ -643,7 +641,7 @@ class LiveInnerTubePlaybackMatrixTest {
         while (elapsed.elapsedNow() < PLAYBACK_WINDOW) {
             ensurePlaybackHealthy(player, playbackFailure, completed)
             player.getCurrentPosition()
-            delay(PLAYBACK_POLL_INTERVAL)
+            delay(PLAYBACK_POLL_INTERVAL.milliseconds)
         }
         val endPosition = player.getCurrentPosition()
         check(endPosition - startPosition >= MIN_WINDOW_PROGRESS_MS) {
@@ -670,7 +668,7 @@ class LiveInnerTubePlaybackMatrixTest {
         withTimeout(PLAYBACK_START_TIMEOUT) {
             while (player.getCurrentPosition() < minimumMs) {
                 ensurePlaybackHealthy(player, playbackFailure, completed)
-                delay(PLAYBACK_POLL_INTERVAL)
+                delay(PLAYBACK_POLL_INTERVAL.milliseconds)
             }
         }
     }
@@ -684,7 +682,7 @@ class LiveInnerTubePlaybackMatrixTest {
         withTimeout(SEEK_TIMEOUT) {
             while (abs(player.getCurrentPosition() - targetMs) > SEEK_TOLERANCE_MS) {
                 ensurePlaybackHealthy(player, playbackFailure, completed)
-                delay(PLAYBACK_POLL_INTERVAL)
+                delay(PLAYBACK_POLL_INTERVAL.milliseconds)
             }
         }
     }

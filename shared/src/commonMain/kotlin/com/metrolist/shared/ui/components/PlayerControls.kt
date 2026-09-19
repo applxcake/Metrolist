@@ -152,13 +152,12 @@ fun PlayerPrimaryControls(
         label = "nextButtonWeight",
     )
 
-    val effectiveButtonHeight = buttonHeight
     val effectiveSideButtonHeight = sideButtonHeight ?: buttonHeight
-    val isCompact = effectiveButtonHeight < 52.dp
+    val isCompact = buttonHeight < 52.dp
     val minPlayWidth =
-        if (effectiveButtonHeight < 40.dp) {
+        if (buttonHeight < 40.dp) {
             44.dp
-        } else if (effectiveButtonHeight < 48.dp) {
+        } else if (buttonHeight < 48.dp) {
             80.dp
         } else if (isCompact) {
             100.dp
@@ -215,7 +214,7 @@ fun PlayerPrimaryControls(
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
             modifier =
                 Modifier
-                    .height(effectiveButtonHeight)
+                    .height(buttonHeight)
                     .widthIn(min = minPlayWidth)
                     .weight(playPauseWeight)
                     .then(

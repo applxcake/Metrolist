@@ -129,7 +129,27 @@ class ListenTogetherManager(
         val session: DefaultClientWebSocketSession,
         val bytes: ByteArray,
         val delivered: CompletableDeferred<Boolean> = CompletableDeferred(),
-    )
+    ) {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (javaClass != other?.javaClass) return false
+
+            other as OutgoingMessage
+
+            if (session != other.session) return false
+            if (!bytes.contentEquals(other.bytes)) return false
+            if (delivered != other.delivered) return false
+
+            return true
+        }
+
+        override fun hashCode(): Int {
+            var result = session.hashCode()
+            result = 31 * result + bytes.contentHashCode()
+            result = 31 * result + delivered.hashCode()
+            return result
+        }
+    }
 
     private data class PendingBarrier(
         val trackId: String,
@@ -300,7 +320,7 @@ class ListenTogetherManager(
                         )
                     session.send(Frame.Binary(true, capabilities))
                     val serverCapabilities =
-                        withTimeoutOrNull(CAPABILITY_TIMEOUT_MS) {
+                        withTimeoutOrNull(CAPABILITY_TIMEOUT_MS.milliseconds) {
                             val frame = session.incoming.receive() as? Frame.Binary ?: return@withTimeoutOrNull null
                             runCatching { codec.decodeServerCapabilities(frame.data) }.getOrNull()
                         }
@@ -1177,7 +1197,7 @@ class ListenTogetherManager(
         }
     }
 
-    private suspend fun handleRoomCreated(payload: RoomCreatedPayload) {
+    private fun handleRoomCreated(payload: RoomCreatedPayload) {
         if (!claimRoomRequest()) return
         sessionToken = payload.sessionToken
         restoredRoomCode = payload.roomCode

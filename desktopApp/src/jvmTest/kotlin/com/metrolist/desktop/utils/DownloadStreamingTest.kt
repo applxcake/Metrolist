@@ -16,6 +16,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class DownloadStreamingTest {
     @Test
@@ -54,13 +55,13 @@ class DownloadStreamingTest {
         val job = async(Dispatchers.IO) { download("http://127.0.0.1:${server.address.port}/media", name) }
         try {
             assertTrue(firstBytesSent.await(5, TimeUnit.SECONDS))
-            withTimeout(3_000) {
+            withTimeout(3_000.milliseconds) {
                 while (directory.listFiles().orEmpty().none { it.name.startsWith(name) && it.length() > 0 }) {
-                    delay(10)
+                    delay(10.milliseconds)
                 }
             }
             finishBody.countDown()
-            val result = assertNotNull(withTimeout(5_000) { job.await() })
+            val result = assertNotNull(withTimeout(5_000.milliseconds) { job.await() })
             assertEquals(block.size * 2L, result.length())
             assertTrue(result.readBytes().all { it == 7.toByte() })
         } finally {

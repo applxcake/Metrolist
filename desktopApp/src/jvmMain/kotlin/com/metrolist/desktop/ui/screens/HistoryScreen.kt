@@ -17,6 +17,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun HistoryScreen() {
@@ -24,7 +25,7 @@ fun HistoryScreen() {
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(state.query) {
-        delay(300)
+        delay(300.milliseconds)
         state.debouncedQuery = state.query
     }
     LaunchedEffect(state.refreshKey) { state.loadHistory(scope) }

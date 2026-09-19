@@ -597,7 +597,7 @@
     <string name="listen_together_guest_choice_message">Tambahkan muzik ini ke barisan bilik atau tinggalkan Listen Together dan dengar sendiri?</string>
     <string name="listen_together_guest_queue">Tambah ke baris gilir bilik</string>
     <string name="listen_together_guest_solo">Biarkan dan dengarkan sendirian</string>
-    <string name="listen_together_waiting_for_approval">Sedang menunggu hos meluluskan permintaan anda...</string>
+    <string name="listen_together_waiting_for_approval">Sedang menunggu hos meluluskan permintaan anda…</string>
     <string name="listen_together_host">Hos</string>
     <string name="player_type">Jenis pemain</string>
     <string name="player_type_modern">Moden</string>

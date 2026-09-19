@@ -43,6 +43,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Duration.Companion.milliseconds
 import com.metrolist.shared.model.LyricsWithProvider as LyricsWithProviderModel
 
 const val LOCAL_LYRICS_PROVIDER = "METROLIST_LOCAL"
@@ -193,7 +194,7 @@ class LyricsRepository(
             }
         } else {
             searchCompleted =
-                withTimeoutOrNull(QUALITY_SEARCH_TIMEOUT_MS) {
+                withTimeoutOrNull(QUALITY_SEARCH_TIMEOUT_MS.milliseconds) {
                     providers
                         .mapIndexed { index, provider ->
                             async {
@@ -296,7 +297,7 @@ class LyricsRepository(
         provider: LyricsProvider,
     ): ProviderLyricsFetch =
         try {
-            withTimeoutOrNull(if (provider == LyricsProvider.LYPRIO) LYPRIO_PROVIDER_TIMEOUT_MS else PROVIDER_TIMEOUT_MS) {
+            withTimeoutOrNull((if (provider == LyricsProvider.LYPRIO) LYPRIO_PROVIDER_TIMEOUT_MS else PROVIDER_TIMEOUT_MS).milliseconds) {
                 ProviderLyricsFetch(
                     lyrics = lyricsClient.getLyrics(title, artist, duration, album, videoId, provider),
                 )

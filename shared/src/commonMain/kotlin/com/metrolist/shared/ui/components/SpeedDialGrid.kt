@@ -29,15 +29,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -108,8 +105,7 @@ fun SpeedDialGrid(
 
     if (isLandscape) {
         val rows = 3
-        val itemSize = landscapeMaxItemSize
-        val gridHeight = itemSize * rows + itemGap * (rows - 1)
+        val gridHeight = landscapeMaxItemSize * rows + itemGap * (rows - 1)
 
         LazyHorizontalGrid(
             rows = GridCells.Fixed(rows),
@@ -124,7 +120,7 @@ fun SpeedDialGrid(
             verticalArrangement = Arrangement.spacedBy(itemGap),
         ) {
             items(contentCount) { index ->
-                val itemModifier = Modifier.size(itemSize)
+                val itemModifier = Modifier.size(landscapeMaxItemSize)
                 if (showSurprise && index == surpriseIndex) {
                     Dice(
                         items = enabledItems,

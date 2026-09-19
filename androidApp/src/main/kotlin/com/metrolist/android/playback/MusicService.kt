@@ -44,7 +44,6 @@ import com.metrolist.android.models.PersistPlayerState
 import com.metrolist.android.models.PersistRadioQueueChip
 import com.metrolist.android.models.PlaybackPersistenceWriter
 import com.metrolist.android.models.playbackPersistenceJson
-import com.metrolist.android.playback.PlaybackSnackbarEvents
 import com.metrolist.android.ui.GlobalPlaybackNetworkMonitor
 import com.metrolist.android.widget.EXTRA_WIDGET_COMMAND_TOKEN
 import com.metrolist.android.widget.MetrolistWidgetManager
@@ -73,7 +72,6 @@ import com.metrolist.shared.deviceconnect.DcScrobbleSession
 import com.metrolist.shared.deviceconnect.DcSyncError
 import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackPort
 import com.metrolist.shared.discord.DiscordActivityBuilder
-import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.PresenceStatus
 import com.metrolist.shared.model.RadioQueueChip
@@ -139,6 +137,7 @@ import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.milliseconds
 import com.metrolist.shared.generated.resources.Res as SharedRes
 import com.metrolist.shared.generated.resources.shuffle as sharedShuffle
 import com.metrolist.shared.generated.resources.start_radio as sharedStartRadio
@@ -1174,7 +1173,7 @@ class MusicService :
                     }
                     while (isActive) {
                         syncDiscordState()
-                        delay(30_000)
+                        delay(30_000.milliseconds)
                     }
                 }
         }
@@ -1315,7 +1314,7 @@ class MusicService :
                     if (trigger.shouldPreload && trigger.nextVideoId != null) {
                         if (!trigger.hasValidPreload) {
                             if (nextTrackPreloadToken != null) cancelNextTrackPreload()
-                            delay(NEXT_TRACK_PRELOAD_SETTLE_DELAY_MS)
+                            delay(NEXT_TRACK_PRELOAD_SETTLE_DELAY_MS.milliseconds)
                             scheduleNextTrackPreload(trigger)
                         }
                     } else if (nextTrackPreloadToken != null || nextTrackPreloadJob?.isActive == true) {
@@ -1473,9 +1472,7 @@ class MusicService :
                         null
                     }
                 if (previous != null && previousSongId != null && previousPlayTime != null) {
-                    val songToRecord = previous
-                    val playTimeMs = previousPlayTime
-                    serviceScope.launch { recordLocalPlayIfQualified(songToRecord, playTimeMs) }
+                    serviceScope.launch { recordLocalPlayIfQualified(previous, previousPlayTime) }
                 }
                 lastListeningSong = song
                 listeningSongId = song?.id
@@ -1526,7 +1523,7 @@ class MusicService :
 
         if (streamRecoveryVideoId != videoId) {
             streamRecoveryVideoId = videoId
-            streamRecoveryBudget = PlaybackRecoveryBudget.starting(android.os.SystemClock.elapsedRealtime())
+            streamRecoveryBudget = PlaybackRecoveryBudget.starting(SystemClock.elapsedRealtime())
         }
 
         val hints = song.toAndroidContentHints(wantVideo = Settings.shared.videoViewerVisible)
@@ -1537,7 +1534,7 @@ class MusicService :
             failure.category.takeUnless { it == PlaybackFailureCategory.UNKNOWN }
                 ?: lastHttpStatusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
                 ?: PlaybackFailureClassifier.fromThrowable(lastFailure)
-        var budget = streamRecoveryBudget ?: PlaybackRecoveryBudget.starting(android.os.SystemClock.elapsedRealtime())
+        var budget = streamRecoveryBudget ?: PlaybackRecoveryBudget.starting(SystemClock.elapsedRealtime())
         PlaybackEventLog.warn(
             kind = PlaybackEventKind.RECOVERY,
             message = "Android playback recovery started.",
@@ -1548,7 +1545,7 @@ class MusicService :
             error = failure.cause,
         )
         while (
-            budget.canStart(android.os.SystemClock.elapsedRealtime()) &&
+            budget.canStart(SystemClock.elapsedRealtime()) &&
             player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
             player.latestQueuePlaybackRequestId == queueRequestId &&
             player.currentSong.value?.id == videoId
@@ -1557,7 +1554,7 @@ class MusicService :
                 PlaybackRecoveryPolicy.decide(
                     category = failureCategory,
                     budget = budget,
-                    nowMs = android.os.SystemClock.elapsedRealtime(),
+                    nowMs = SystemClock.elapsedRealtime(),
                 )
             budget = decision.budget
             if (decision.action == PlaybackRecoveryAction.NONE) break
@@ -1790,8 +1787,8 @@ class MusicService :
                 errorReason = result.errorReason
                 playbackFailure = result.failure
                 var resource = result.resource ?: return@withQueueLoading false
-                var budget = PlaybackRecoveryBudget.starting(android.os.SystemClock.elapsedRealtime())
-                while (budget.canStart(android.os.SystemClock.elapsedRealtime())) {
+                var budget = PlaybackRecoveryBudget.starting(SystemClock.elapsedRealtime())
+                while (budget.canStart(SystemClock.elapsedRealtime())) {
                     if (!isCurrentQueueRequest(sessionId, request)) return@withQueueLoading false
                     var prepareFailure: Throwable? = null
                     if (wantVideo && resource.hasVideo) {
@@ -1822,7 +1819,7 @@ class MusicService :
                         PlaybackRecoveryPolicy.decide(
                             category = category,
                             budget = budget,
-                            nowMs = android.os.SystemClock.elapsedRealtime(),
+                            nowMs = SystemClock.elapsedRealtime(),
                         )
                     budget = decision.budget
                     val action = decision.action
@@ -2016,7 +2013,7 @@ class MusicService :
             player.isPlaying.collectLatest { isPlaying ->
                 savePlaybackState()
                 while (isPlaying) {
-                    delay(PLAYBACK_PERSISTENCE_INTERVAL_MS)
+                    delay(PLAYBACK_PERSISTENCE_INTERVAL_MS.milliseconds)
                     savePlaybackState()
                 }
             }
@@ -2170,7 +2167,7 @@ class MusicService :
         cancelAndroidCrossfade()
         cancelNextTrackPreload()
         cancelSongCache()
-        queueSessionId = sessionId ?: queueSessionId + 1
+        queueSessionId = sessionId ?: (queueSessionId + 1)
         recommendationRequestGeneration++
         recommendationSeedSongId = seedSongId
         _queueTitle.value = queueTitle
@@ -2556,7 +2553,7 @@ class MusicService :
                     player.setNextVolume(incomingGain * 100f)
                     crossfadeStateValue.value = AndroidCrossfadeState(nextSong, progress)
                     if (progress >= 1f) break
-                    delay(CROSSFADE_UPDATE_INTERVAL_MS)
+                    delay(CROSSFADE_UPDATE_INTERVAL_MS.milliseconds)
                 }
                 player.setTransitionVolume(0f)
                 player.setNextVolume(100f)
@@ -2770,7 +2767,6 @@ class MusicService :
         seedSongId: String,
         promoteFirst: Boolean,
     ): Boolean {
-        val requestGeneration = ++recommendationRequestGeneration
         val continuation = radioQueueContinuation
 
         var page: RadioQueuePage? = null

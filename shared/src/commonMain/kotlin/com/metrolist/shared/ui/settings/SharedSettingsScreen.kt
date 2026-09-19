@@ -43,7 +43,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -143,6 +142,7 @@ import com.metrolist.shared.utils.formatPlaybackSpeed
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 enum class SettingsPlatform {
     ANDROID,
@@ -2952,7 +2952,7 @@ private fun SettingsRootRow(
                 .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val tone = page.tone.colors()
+        val tone = colors()
         val iconContainerColor = if (showIconContainer) tone.first else Color.Transparent
         val iconTint = if (showIconContainer) tone.second else MaterialTheme.colorScheme.onSurfaceVariant
         Box(
@@ -3057,7 +3057,7 @@ private fun SettingsItemRow(
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     LaunchedEffect(highlighted) {
         if (highlighted) {
-            delay(50)
+            delay(50.milliseconds)
             bringIntoViewRequester.bringIntoView()
         }
     }
@@ -4139,7 +4139,7 @@ private fun connectedShape(
 )
 
 @Composable
-private fun SettingsTone.colors(selected: Boolean = false): Pair<Color, Color> {
+private fun colors(selected: Boolean = false): Pair<Color, Color> {
     val scheme = MaterialTheme.colorScheme
     if (selected) return scheme.primary to scheme.onPrimary
     return scheme.primaryContainer to scheme.onPrimaryContainer

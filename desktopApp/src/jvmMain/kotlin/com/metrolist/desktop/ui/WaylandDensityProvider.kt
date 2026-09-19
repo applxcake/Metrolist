@@ -21,6 +21,7 @@ import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.delay
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun WindowScope.WaylandDensityProvider(content: @Composable () -> Unit) {
@@ -55,7 +56,7 @@ fun WindowScope.WaylandDensityProvider(content: @Composable () -> Unit) {
     // Compositors sometimes swallow move events during active drag, so poll the in-memory monitor cache.
     LaunchedEffect(Unit) {
         while (true) {
-            delay(200)
+            delay(200.milliseconds)
             val newScale = WaylandScale.getWindowScale(window.x, window.y)
             if (newScale != scale) {
                 scale = newScale

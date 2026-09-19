@@ -19,6 +19,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
 
 class QueuePlaybackRequestFlowTest {
     @Test
@@ -79,7 +80,7 @@ class QueuePlaybackRequestFlowTest {
             assertTrue(requests.tryEmit(request(4)))
             assertEquals(4L, requests.replayCache.single().requestId)
             releaseCollector.complete(Unit)
-            withTimeout(1_000) { collector.join() }
+            withTimeout(1_000.milliseconds) { collector.join() }
 
             assertEquals(listOf(1L, 3L), received.map(QueuePlaybackRequest::requestId))
         }

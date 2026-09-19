@@ -372,7 +372,7 @@ fun readPlaylistText(
             val read = reader.read(buffer)
             if (read < 0) break
             check(output.length + read <= maxCharacters) { "Playlist file is too large" }
-            output.append(buffer, 0, read)
+            output.appendRange(buffer, 0, read)
         }
         output.toString()
     }

@@ -1,7 +1,5 @@
 package com.metrolist.shared.youtube.playback
 
-import com.metrolist.innertubex.extraction.PlaybackTrackingData
-import com.metrolist.innertubex.extraction.appendClientPlaybackNonce
 import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
 import com.metrolist.innertubex.extraction.replaceClientPlaybackNonce
 

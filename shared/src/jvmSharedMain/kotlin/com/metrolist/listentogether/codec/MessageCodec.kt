@@ -495,7 +495,7 @@ class MessageCodec(
     private fun decodeProtobufPayload(
         msgType: String,
         payloadBytes: ByteArray,
-    ): Any? =
+    ): Any =
         when (msgType) {
             MessageTypes.CREATE_ROOM -> {
                 val pb = Listentogether.CreateRoomPayload.parseFrom(payloadBytes)

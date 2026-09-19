@@ -572,7 +572,7 @@
     <string name="backup_restore_busy">Trabalhando…</string>
     <string name="backup_sensitive_title">Backup sensível</string>
     <string name="backup_sensitive_message">Backups contém suas chaves de API, credenciais de conta, cookies de autenticação, tokens de sessão, e outras informações sensíveis. Qualquer um com esse arquivo PODERÁ acessar suas contas. Guarde com segurança e NUNCA COMPARTILHE.</string>
-    <string name="restore_in_progress">Restaurando seu backup...\nO Metrolist irá reiniciar automaticamente.</string>
+    <string name="restore_in_progress">Restaurando seu backup…\nO Metrolist irá reiniciar automaticamente.</string>
     <string name="scrobble_section">Scrobbling</string>
     <string name="scrobble_not_connected">Não conectado</string>
     <string name="scrobble_signed_in_as">Entrou como %1$s</string>

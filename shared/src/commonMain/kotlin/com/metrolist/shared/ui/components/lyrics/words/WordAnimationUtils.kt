@@ -644,7 +644,6 @@ internal fun DrawScope.drawRomanizedWordClusters(
 
         val lineLeft = lineLefts.getOrElse(li) { 0f }
         val lineStart = lineStarts.getOrElse(li) { 0f }
-        val lineWidth = lineWidths.getOrElse(li) { totalWidth }
 
         if (!isActiveLine) {
             val c = lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))

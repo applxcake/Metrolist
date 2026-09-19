@@ -129,7 +129,10 @@ class MprisManagerTest {
                                 setOf("CanControl", "CanPlay", "CanPause", "CanSeek", "CanGoNext", "CanGoPrevious"),
                                 change?.propertiesChanged?.keys?.toSet(),
                             )
-                            assertTrue(change?.propertiesChanged?.values?.all { it.value == expected } == true)
+                            assertEquals(
+                                change?.propertiesChanged?.values?.all { it.value == expected },
+                                true,
+                            )
                         }
                     }
                     client.releaseBusName(fallbackName)

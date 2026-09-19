@@ -911,7 +911,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                                 newValue = newValue,
                                 cacheType = songCacheTypeString,
                                 readSize = ::readSongCacheSize,
-                                updateSize = { songCacheSize = it },
+                                updateSize = { it -> songCacheSize = it },
                                 applyLimit = {
                                     Settings.shared.maxSongCacheSize = newValue
                                     maxSongCacheSize = newValue
@@ -997,7 +997,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                                 newValue = newValue,
                                 cacheType = imageCacheTypeString,
                                 readSize = ::readImageCacheSize,
-                                updateSize = { imageCacheSize = it },
+                                updateSize = { it -> imageCacheSize = it },
                                 applyLimit = {
                                     Settings.shared.maxImageCacheSize = newValue
                                     maxImageCacheSize = newValue
@@ -1054,7 +1054,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                                 newValue = newValue,
                                 cacheType = animatedCoverCacheTypeString,
                                 readSize = ::readAnimatedCoverCacheSize,
-                                updateSize = { animatedCoverCacheSize = it },
+                                updateSize = { it -> animatedCoverCacheSize = it },
                                 applyLimit = {
                                     Settings.shared.animatedCoverCacheSize = newValue
                                     maxAnimatedCoverCacheSize = newValue

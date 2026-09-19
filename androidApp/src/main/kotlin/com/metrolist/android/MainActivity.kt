@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
     private val isInPipModeState = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val splashScreen = installSplashScreen()
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         (application as App).restoreDeviceConnectIfEnabled()
         incomingIntentState.value = intent

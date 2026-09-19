@@ -17,7 +17,7 @@ internal fun containsAndroidInaccessibleReference(tracks: List<PlaylistImportMan
             (it.directReference != null && (it.title.isBlank() || it.artist.isBlank()))
     }
 
-suspend fun PlaylistImportManager.readCsv(
+suspend fun readCsv(
     context: Context,
     uri: Uri,
 ): Result<List<PlaylistImportManager.CsvTrack>> =

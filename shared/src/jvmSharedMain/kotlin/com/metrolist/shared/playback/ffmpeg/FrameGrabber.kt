@@ -7,6 +7,8 @@ import java.nio.Buffer
 import java.nio.charset.Charset
 import java.util.*
 import java.util.concurrent.*
+import kotlin.math.max
+import kotlin.math.min
 
 abstract class FrameGrabber : Closeable {
     companion object {
@@ -239,7 +241,7 @@ abstract class FrameGrabber : Closeable {
         }
         future =
             executor.submit(
-                Callable<Void> {
+                Callable {
                     do {
                         delayedFrame = grab()
                         delayedTime = System.nanoTime() / 1000 - start
@@ -315,7 +317,7 @@ abstract class FrameGrabber : Closeable {
             for (i in grabbers.indices) {
                 grabbedFrames!![i] = grabbers[i].grab()
                 if (grabbedFrames!![i] != null) {
-                    newestTimestamp = Math.max(newestTimestamp, grabbers[i].timestamp)
+                    newestTimestamp = max(newestTimestamp, grabbers[i].timestamp)
                 }
                 if (grabbers[i].javaClass != grabbers[(i + 1) % grabbers.size].javaClass) {
                     unsynchronized = true
@@ -325,7 +327,7 @@ abstract class FrameGrabber : Closeable {
 
             for (i in grabbers.indices) {
                 if (grabbedFrames!![i] != null) {
-                    latencies!![i] = newestTimestamp - Math.max(0, grabbers[i].timestamp)
+                    latencies!![i] = newestTimestamp - max(0, grabbers[i].timestamp)
                 }
             }
             if (bestLatencies == null) {
@@ -342,21 +344,21 @@ abstract class FrameGrabber : Closeable {
                 }
             }
 
-            bestInterval = Math.min(bestInterval, newestTimestamp - lastNewestTimestamp)
+            bestInterval = min(bestInterval, newestTimestamp - lastNewestTimestamp)
             for (i in bestLatencies!!.indices) {
-                bestLatencies!![i] = Math.min(bestLatencies!![i], bestInterval * 9 / 10)
+                bestLatencies!![i] = min(bestLatencies!![i], bestInterval * 9 / 10)
             }
 
             for (j in 0..1) {
                 for (i in grabbers.indices) {
                     if (grabbers[i].isTriggerMode || grabbedFrames!![i] == null) continue
-                    var latency = (newestTimestamp - Math.max(0, grabbers[i].timestamp)).toInt()
+                    var latency = (newestTimestamp - max(0, grabbers[i].timestamp)).toInt()
                     while (latency - bestLatencies!![i] > 0.1 * bestLatencies!![i]) {
                         grabbedFrames!![i] = grabbers[i].grab()
                         if (grabbedFrames!![i] == null) break
-                        latency = (newestTimestamp - Math.max(0, grabbers[i].timestamp)).toInt()
+                        latency = (newestTimestamp - max(0, grabbers[i].timestamp)).toInt()
                         if (latency < 0) {
-                            newestTimestamp = Math.max(0, grabbers[i].timestamp)
+                            newestTimestamp = max(0, grabbers[i].timestamp)
                             break
                         }
                     }

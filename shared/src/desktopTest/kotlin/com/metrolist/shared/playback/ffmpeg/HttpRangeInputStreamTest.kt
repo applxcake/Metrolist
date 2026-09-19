@@ -411,8 +411,8 @@ class HttpRangeInputStreamTest {
                 mediaSize = 1_024,
             )
         try {
-            kotlin.test.assertEquals(0L, input.mediaPosition)
-            kotlin.test.assertEquals(0L, input.bufferedBytePosition)
+            assertEquals(0L, input.mediaPosition)
+            assertEquals(0L, input.bufferedBytePosition)
         } finally {
             input.close()
             client.connectionPool.evictAll()

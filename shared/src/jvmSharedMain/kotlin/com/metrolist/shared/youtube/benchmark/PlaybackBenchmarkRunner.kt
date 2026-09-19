@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +29,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.coroutineContext
+import kotlin.time.Duration.Companion.milliseconds
 
 data class PlaybackBenchmarkEnvironment(
     val httpClient: HttpClient,
@@ -48,7 +50,7 @@ class PlaybackBenchmarkRunner(
         withContext(Dispatchers.Default) {
             val results = mutableListOf<PlaybackBenchmarkCaseResult>()
             val profiles =
-                buildList<PlaybackClientOption?> {
+                buildList {
                     if (config.includeAutomaticSelection) add(null)
                     addAll(config.selectedProfiles)
                 }
@@ -110,8 +112,8 @@ class PlaybackBenchmarkRunner(
         var player: PlaybackBenchmarkPlayer? = null
         var reporter: YouTubePlaybackReporter? = null
         var reporterScope: CoroutineScope? = null
-        var startedAt = 0L
-        var watchtimeEnd = 0L
+        var startedAt: Long
+        var watchtimeEnd: Long
         var duration: Long? = null
         var advanced = 0L
         var forwardSeek: Long? = null
@@ -119,7 +121,7 @@ class PlaybackBenchmarkRunner(
         var usable = false
         var noFailure = true
         var noHttp4xx = false
-        var oneAttempt = false
+        var oneAttempt: Boolean
         var requestedProfileUsed = false
         var stable = false
         var seeksSettled = false
@@ -142,7 +144,7 @@ class PlaybackBenchmarkRunner(
         return try {
             resource = resolver.resolve(sample.videoId, hints)
             resolutionMs = elapsedMs(caseStartedNanos)
-            val resolvedResource = requireNotNull(resource)
+            val resolvedResource = resource
             nonce = resolvedResource.playbackTracking?.clientPlaybackNonce ?: nonce
             val diagnostics = resolvedResource.streamDiagnostics
             val requestedAttempts = diagnostics?.attempts.orEmpty().filterNot { it.outcome.startsWith("selection:") }
@@ -175,7 +177,7 @@ class PlaybackBenchmarkRunner(
                 reporterScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
                 reporter =
                     YouTubePlaybackReporter(
-                        scope = requireNotNull(reporterScope),
+                        scope = reporterScope,
                         repository = repository,
                         onPingResult = playbackStatsRecorder::record,
                     )
@@ -375,9 +377,9 @@ class PlaybackBenchmarkRunner(
     ): Long? {
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(PLAYBACK_START_TIMEOUT_MS)
         while (System.nanoTime() < deadline && player.failure == null) {
-            coroutineContext.ensureActive()
+            currentCoroutineContext().ensureActive()
             if (player.isPlaying()) return elapsedMs(caseStartedNanos)
-            kotlinx.coroutines.delay(25L)
+            kotlinx.coroutines.delay(25L.milliseconds)
         }
         return null
     }
@@ -389,10 +391,10 @@ class PlaybackBenchmarkRunner(
     ): Long? {
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
         while (System.nanoTime() < deadline) {
-            coroutineContext.ensureActive()
+            currentCoroutineContext().ensureActive()
             val position = player.currentPosition()
             if (kotlin.math.abs(position - target) <= 1_000L) return position
-            kotlinx.coroutines.delay(50L)
+            kotlinx.coroutines.delay(50L.milliseconds)
         }
         return null
     }
@@ -409,8 +411,8 @@ class PlaybackBenchmarkRunner(
         var sampledPositionMs = player.currentPosition()
         var advancedMs = 0L
         while (System.nanoTime() < deadline && player.failure == null) {
-            coroutineContext.ensureActive()
-            kotlinx.coroutines.delay(100L)
+            currentCoroutineContext().ensureActive()
+            kotlinx.coroutines.delay(100L.milliseconds)
             val nowNanos = System.nanoTime()
             val positionMs = player.currentPosition()
             val elapsedMs = TimeUnit.NANOSECONDS.toMillis(nowNanos - sampledAtNanos).coerceAtLeast(0L)

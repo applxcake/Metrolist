@@ -16,6 +16,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 
 class AnimatedArtworkServiceTest {
     @Test
@@ -892,7 +893,7 @@ $ARTIST_VIDEO_1080
 
                     service.fetchArtistArtwork("Billie Eilish")
                     assertEquals(4, artistAssetRequests)
-                    delay(600)
+                    delay(600.milliseconds)
                     val restoredService = AnimatedArtworkService(client)
                     try {
                         val restored = restoredService.fetchArtistArtwork("Billie Eilish") as ArtistArtworkFetchResult.Found

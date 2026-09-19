@@ -6,6 +6,7 @@ import org.w3c.dom.Element
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class StringResourcePlaceholderTest {
@@ -134,8 +135,9 @@ class StringResourcePlaceholderTest {
                             .map { it.value }
                             .toList()
 
-                    assertTrue(
-                        baseSpecs.size == locSpecs.size,
+                    assertEquals(
+                        baseSpecs.size,
+                        locSpecs.size,
                         "Specifier count mismatch in ${file.name} for '$name': base $baseSpecs vs loc $locSpecs",
                     )
                 }

@@ -5,6 +5,7 @@ import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.TextureView
+import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -29,6 +30,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 actual typealias VideoFrame = Any
 
@@ -289,7 +291,7 @@ actual class VideoPlayer actual constructor(
                             currentAppliedSpeed = 1.0f
                             player.setPlaybackSpeed(1.0f)
                         }
-                        delay(50)
+                        delay(50.milliseconds)
                         continue
                     }
 
@@ -329,7 +331,7 @@ actual class VideoPlayer actual constructor(
                         currentAppliedSpeed = targetSpeed
                         player.setPlaybackSpeed(targetSpeed)
                     }
-                    delay(50)
+                    delay(50.milliseconds)
                 }
             }
     }
@@ -398,6 +400,6 @@ actual class VideoPlayer actual constructor(
     }
 
     private companion object {
-        val SABR_VIDEO_URI: Uri = Uri.parse("sabr-video://stream")
+        val SABR_VIDEO_URI: Uri = "sabr-video://stream".toUri()
     }
 }

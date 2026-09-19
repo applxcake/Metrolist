@@ -27,7 +27,29 @@ internal data class DeviceConnectHelloMaterial(
     val deviceId: String,
     val nonce: ByteArray,
     val publicKey: ByteArray,
-)
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as DeviceConnectHelloMaterial
+
+        if (role != other.role) return false
+        if (deviceId != other.deviceId) return false
+        if (!nonce.contentEquals(other.nonce)) return false
+        if (!publicKey.contentEquals(other.publicKey)) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = role.hashCode()
+        result = 31 * result + deviceId.hashCode()
+        result = 31 * result + nonce.contentHashCode()
+        result = 31 * result + publicKey.contentHashCode()
+        return result
+    }
+}
 
 internal fun isSupportedDeviceConnectVersion(version: Int): Boolean = version == DEVICE_CONNECT_PROTOCOL_VERSION
 
@@ -106,7 +128,35 @@ internal data class DevicePair(
     val anonymous: Boolean,
     val secret: ByteArray,
     val peerDeviceType: DeviceConnectDeviceType = DeviceConnectDeviceType.UNKNOWN,
-)
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as DevicePair
+
+        if (anonymous != other.anonymous) return false
+        if (peerDeviceId != other.peerDeviceId) return false
+        if (peerDeviceName != other.peerDeviceName) return false
+        if (peerModel != other.peerModel) return false
+        if (accountFingerprint != other.accountFingerprint) return false
+        if (!secret.contentEquals(other.secret)) return false
+        if (peerDeviceType != other.peerDeviceType) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = anonymous.hashCode()
+        result = 31 * result + peerDeviceId.hashCode()
+        result = 31 * result + peerDeviceName.hashCode()
+        result = 31 * result + peerModel.hashCode()
+        result = 31 * result + accountFingerprint.hashCode()
+        result = 31 * result + secret.contentHashCode()
+        result = 31 * result + peerDeviceType.hashCode()
+        return result
+    }
+}
 
 @Serializable
 private data class StoredDevicePairs(

@@ -199,10 +199,8 @@ class HomeViewModel(
     private val database: MusicDatabase,
     private val scope: CoroutineScope,
     private val httpClient: HttpClient = GlobalYouTube.client,
-    likedSongsName: String,
+    var likedSongsName: String,
 ) {
-    var likedSongsName: String = likedSongsName
-
     private val _uiState =
         MutableStateFlow(
             HomeUiState(speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned),
@@ -436,7 +434,7 @@ class HomeViewModel(
                     val lastFmDeferred: Deferred<Pair<List<LastFmArtistMatch>, LastFmObsession?>> =
                         async {
                             if (!lastFmConfigured) {
-                                Pair(emptyList<LastFmArtistMatch>(), null)
+                                Pair(emptyList(), null)
                             } else if (!isRefresh && cachedLastFmMatches != null) {
                                 Pair(cachedLastFmMatches!!, cachedLastFmObsession)
                             } else {
@@ -600,7 +598,7 @@ class HomeViewModel(
                         if (generation != contentLoadGeneration) return@supervisorScope
                         if (!isFiltered) speedDialRecommendationItems = speedDialRecommendations
 
-                        val (lastFmArtistMatches, lastFmObsession) = lastFmDeferred.await()
+                        val (_, _) = lastFmDeferred.await()
                         if (generation != contentLoadGeneration) return@supervisorScope
 
                         val loadedState =
@@ -1329,7 +1327,7 @@ class HomeViewModel(
         val lastFmEnabled: Boolean = true,
     ) {
         fun loadedHomeSongs(): List<SongItem> =
-            buildList<YTItem> {
+            buildList {
                 addAll(quickPicks)
                 addAll(trending)
                 addAll(keepListening)

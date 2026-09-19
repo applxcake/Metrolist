@@ -122,7 +122,6 @@ class HomePageParsingTest {
             for (status in listOf(HttpStatusCode.Unauthorized, HttpStatusCode.TooManyRequests, HttpStatusCode.InternalServerError)) {
                 assertFails { repository("{}", status).getHomeSectionsContinuation("page-1") }
             }
-            Unit
         }
 
     @Test

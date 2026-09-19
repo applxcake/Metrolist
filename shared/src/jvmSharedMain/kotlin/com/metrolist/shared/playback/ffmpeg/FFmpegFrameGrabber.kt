@@ -22,6 +22,8 @@ import java.io.*
 import java.net.URL
 import java.nio.*
 import java.util.*
+import kotlin.math.abs
+import kotlin.math.roundToLong
 
 private const val MAX_SOFTWARE_VIDEO_DECODER_THREADS = 4
 
@@ -81,7 +83,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                 av_jni_set_java_vm(Loader.getJavaVM(), null)
                 avformat_network_init()
             } catch (t: Throwable) {
-                val ex = if (t is Exception) t else Exception("Failed to load ${FFmpegFrameGrabber::class.java}", t)
+                val ex = t as? Exception ?: Exception("Failed to load ${FFmpegFrameGrabber::class.java}", t)
                 loadingException = ex
                 throw ex
             }
@@ -114,7 +116,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                             size
                         }
                     } catch (t: Throwable) {
-                        if (t !is java.io.InterruptedIOException &&
+                        if (t !is InterruptedIOException &&
                             t !is kotlin.coroutines.cancellation.CancellationException
                         ) {
                             Logger.w("FFmpegGrabber", "Error on InputStream.read(): $t")
@@ -627,7 +629,7 @@ class FFmpegFrameGrabber : FrameGrabber {
 
     override fun getLengthInTime(): Long = (oc?.takeUnless { it.isNull }?.duration() ?: 0L) * 1000000L / AV_TIME_BASE
 
-    fun getLengthInVideoFrames(): Int = Math.round(getLengthInTime() * frameRate / 1000000L).toInt()
+    fun getLengthInVideoFrames(): Int = (getLengthInTime() * frameRate / 1000000L).roundToLong().toInt()
 
     fun getLengthInAudioFrames(): Int {
         val afr = getAudioFrameRate()
@@ -858,7 +860,7 @@ class FFmpegFrameGrabber : FrameGrabber {
                         if (av_hwdevice_ctx_create(hwCtx, hwType, null as String?, null as AVDictionary?, 0) >= 0) {
                             val refForCodec = av_buffer_ref(hwCtx)
                             video_c!!.hw_device_ctx(refForCodec)
-                            hw_device_ctx = hwCtx.retainReference<AVBufferRef>()
+                            hw_device_ctx = hwCtx.retainReference()
                             hardwareDeviceName = hwName
 
                             val targetHwPixFmt = getHwPixelFormat(hwType)
@@ -1189,8 +1191,6 @@ class FFmpegFrameGrabber : FrameGrabber {
         destinationHeight: Int,
     ): Boolean {
         if (dstAddress == 0L || dstStride <= 0 || destinationWidth <= 0 || destinationHeight <= 0) return false
-        val targetW = destinationWidth
-        val targetH = destinationHeight
         val pic = picture ?: return false
         if (pic.isNull) return false
 
@@ -1220,12 +1220,12 @@ class FFmpegFrameGrabber : FrameGrabber {
         val dstFmt = pixelFormat
 
         // Guard against invalid dimensions, formats, and undersized native destinations.
-        if (srcW <= 0 || srcH <= 0 || targetW <= 0 || targetH <= 0 ||
+        if (srcW <= 0 || srcH <= 0 || destinationWidth <= 0 || destinationHeight <= 0 ||
             !isValidSoftwareFormat(srcFmt) || !isValidSoftwareFormat(dstFmt)
         ) {
             return false
         }
-        val minimumStride = av_image_get_linesize(dstFmt, targetW, 0)
+        val minimumStride = av_image_get_linesize(dstFmt, destinationWidth, 0)
         if (minimumStride <= 0 || dstStride < minimumStride) return false
 
         img_convert_ctx =
@@ -1234,8 +1234,8 @@ class FFmpegFrameGrabber : FrameGrabber {
                 srcW,
                 srcH,
                 srcFmt,
-                targetW,
-                targetH,
+                destinationWidth,
+                destinationHeight,
                 dstFmt,
                 if (imageScalingFlags != 0) imageScalingFlags else SWS_FAST_BILINEAR,
                 null,
@@ -1248,13 +1248,13 @@ class FFmpegFrameGrabber : FrameGrabber {
         }
         val targetFrame = custom_target_picture ?: return false
         targetFrame.format(dstFmt)
-        targetFrame.width(targetW)
-        targetFrame.height(targetH)
+        targetFrame.width(destinationWidth)
+        targetFrame.height(destinationHeight)
 
         if (custom_target_ptr == null) {
             custom_target_ptr = CustomAddressPointer()
         }
-        custom_target_ptr!!.setDirectAddress(dstAddress, dstStride.toLong() * targetH)
+        custom_target_ptr!!.setDirectAddress(dstAddress, dstStride.toLong() * destinationHeight)
 
         targetFrame.data(0, custom_target_ptr)
         targetFrame.linesize(0, dstStride)
@@ -1454,12 +1454,11 @@ class FFmpegFrameGrabber : FrameGrabber {
     ) {
         if (srcAddr == 0L || dstAddr == 0L || widthBytes <= 0 || heightLines <= 0) return
         val copyW = minOf(widthBytes, dstStride, srcStride)
-        val copyH = heightLines
         val totalSrc = srcStride.toLong() * heightLines
         val totalDst = dstStride.toLong() * heightLines
         copySrcPtr.setDirectAddress(srcAddr, totalSrc)
         copyDstPtr.setDirectAddress(dstAddr, totalDst)
-        av_image_copy_plane(copyDstPtr, dstStride, copySrcPtr, srcStride, copyW, copyH)
+        av_image_copy_plane(copyDstPtr, dstStride, copySrcPtr, srcStride, copyW, heightLines)
     }
 
     private fun processSamples() {
@@ -1716,7 +1715,10 @@ class FFmpegFrameGrabber : FrameGrabber {
                             val tb = video_st!!.time_base()
                             _timestamp = 1000000L * pts * tb.num() / tb.den()
                             val ts0 = if (oc!!.start_time() != AV_NOPTS_VALUE) oc!!.start_time() else 0L
-                            _frameNumber = Math.round((_timestamp - ts0) * frameRate / 1000000L).toInt()
+                            _frameNumber =
+                                ((_timestamp - ts0) * frameRate / 1000000L)
+                                    .roundToLong()
+                                    .toInt()
                             frame!!.image = image_buf
                             if (doProcessing) processImage()
                             done = true
@@ -1791,7 +1793,7 @@ class FFmpegFrameGrabber : FrameGrabber {
         get() = _frameNumber
         set(value) {
             if (hasVideo()) {
-                setTimestamp(Math.round((1000000L * value + 500000L) / frameRate), true)
+                setTimestamp(((1000000L * value + 500000L) / frameRate).roundToLong(), true)
             } else {
                 _frameNumber = value
             }
@@ -1819,10 +1821,10 @@ class FFmpegFrameGrabber : FrameGrabber {
                 var early_ts = ts + ts0
                 ts += ts0
 
-                var initialSeekPosition = Long.MIN_VALUE
+                var initialSeekPosition: Long
                 var maxSeekSteps = 0L
-                var count = 0L
-                var seekFrame: Frame? = null
+                var count: Long
+                var seekFrame: Frame?
                 do {
                     var ret = avformat_seek_file(oc, -1, Long.MIN_VALUE, early_ts, early_ts, AVSEEK_FLAG_BACKWARD)
                     if (ret < 0) {
@@ -1881,8 +1883,8 @@ class FFmpegFrameGrabber : FrameGrabber {
 
                     var delta = 0.0
                     if (frameDuration > 0.0) {
-                        delta = (currentTs - ts0) / frameDuration - Math.round((currentTs - ts0) / frameDuration)
-                        if (Math.abs(delta) > 0.2) delta = 0.0
+                        delta = (currentTs - ts0) / frameDuration - ((currentTs - ts0) / frameDuration).roundToLong()
+                        if (abs(delta) > 0.2) delta = 0.0
                     }
                     currentTs -= delta * frameDuration
                     if (currentTs + frameDuration > ts) break

@@ -1,7 +1,9 @@
 package com.metrolist.android.playback
 
 import android.content.Context
+import android.os.Build
 import android.os.Bundle
+import androidx.annotation.RequiresApi
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -115,6 +117,7 @@ internal object AutomotiveMediaIds {
         return QueueSong(entryKey, songId)
     }
 
+    @RequiresApi(Build.VERSION_CODES.O)
     private fun encode(value: String): String =
         Base64
             .getUrlEncoder()
@@ -129,6 +132,7 @@ internal object AutomotiveMediaIds {
         return decode(value.removePrefix(prefix))
     }
 
+    @RequiresApi(Build.VERSION_CODES.O)
     private fun decode(value: String): String? =
         runCatching { String(Base64.getUrlDecoder().decode(value), StandardCharsets.UTF_8) }.getOrNull()
 }

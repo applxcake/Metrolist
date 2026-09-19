@@ -74,9 +74,6 @@ fun PodcastLibraryScreen(
 ) {
     val database: MusicDatabase = koinInject()
     val playerConnection = LocalPlayerConnection.current
-    val downloadManager: SongDownloadManager = koinInject()
-    val requireDownloadPermission = rememberDownloadPermissionGate()
-    val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val bottomInset = LocalMiniPlayerBottomInset.current
 

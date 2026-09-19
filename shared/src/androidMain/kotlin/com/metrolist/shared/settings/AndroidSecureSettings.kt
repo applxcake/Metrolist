@@ -12,7 +12,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 internal class AndroidSecureSettings(
-    private val context: Context,
+    context: Context,
     private val delegate: Settings,
 ) : Settings by delegate {
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)

@@ -82,7 +82,6 @@ import com.metrolist.android.ui.menu.SongDetailsSheet
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.tv.RequestTvFocus
 import com.metrolist.android.ui.tv.tvFocusHighlight
-import com.metrolist.android.ui.utils.playQueue
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.AddSongToPlaylistResult
@@ -166,7 +165,6 @@ fun HomeScreen(
     var showSpeedDialSurpriseMenu by remember { mutableStateOf(false) }
     val editablePlaylists by database.dao().editablePlaylistsByCreateDateAsc().collectAsState(initial = emptyList())
     val authManager = remember { AuthManager() }
-    val isLoggedIn = authManager.isLoggedIn
     var isRefreshing by remember { mutableStateOf(false) }
     val showTopRefreshIndicator = isRefreshing || uiState.isRefreshing
     val isTv = LocalIsTv.current
@@ -213,7 +211,6 @@ fun HomeScreen(
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val enablePullToRefresh = !isLandscape
-    val bottomOverlayInset = miniPlayerInset
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topAppBarHeight = 56.dp
     val topPadding = statusBarPadding + topAppBarHeight
@@ -222,8 +219,7 @@ fun HomeScreen(
     RequestTvFocus(initialTvFocusRequester, enabled = !showTopRefreshIndicator)
 
     fun shuffleHomeContent() {
-        val connection = playerConnection
-        if (connection == null) {
+        if (playerConnection == null) {
             Toast.makeText(context, R.string.player_not_ready, Toast.LENGTH_SHORT).show()
             return
         }
@@ -232,7 +228,7 @@ fun HomeScreen(
             Toast.makeText(context, R.string.no_playable_items, Toast.LENGTH_SHORT).show()
             return
         }
-        connection.playQueue(
+        playerConnection.playQueue(
             songs,
             0,
             queueTitle = resources.getString(R.string.shuffle),
@@ -264,12 +260,12 @@ fun HomeScreen(
             speedDialSurpriseAtEndOfFirstPage = true,
             listState = listState,
             contentPadding =
-                androidx.compose.foundation.layout.PaddingValues(
+                PaddingValues(
                     top = topPadding,
-                    bottom = bottomOverlayInset + 16.dp,
+                    bottom = miniPlayerInset + 16.dp,
                 ),
             modifier =
-                androidx.compose.ui.Modifier
+                Modifier
                     .fillMaxSize()
                     .focusGroup()
                     .focusRestorer(),
@@ -365,7 +361,7 @@ fun HomeScreen(
                         .align(Alignment.BottomEnd)
                         .padding(
                             end = 16.dp,
-                            bottom = bottomOverlayInset + 16.dp,
+                            bottom = miniPlayerInset + 16.dp,
                         ),
             ) {
                 Column(
@@ -375,8 +371,8 @@ fun HomeScreen(
                     SmallFloatingActionButton(
                         onClick = onNavigateToRecognition,
                         shape = RoundedCornerShape(8.dp),
-                        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onPrimaryContainer,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     ) {
                         Icon(
                             imageVector = MetrolistIcons.Outlined.Equalizer,
@@ -679,7 +675,7 @@ private fun HomeSpeedDialSurpriseMenu(
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(
                 text = stringResource(R.string.shuffle),
-                style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             )
             ListItem(

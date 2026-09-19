@@ -68,6 +68,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun AppContentHost(
@@ -193,7 +194,7 @@ fun AppContentHost(
                                 pendingPlaybackRequest = null
                                 scope.launch {
                                     ListenTogetherState.listenTogetherManager.leaveRoom()
-                                    withTimeoutOrNull(3000) {
+                                    withTimeoutOrNull(3000.milliseconds) {
                                         ListenTogetherState.listenTogetherManager.isInRoom.first { !it }
                                     }
                                     if (request.queue.isNotEmpty()) {

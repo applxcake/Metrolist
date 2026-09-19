@@ -51,6 +51,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import io.ktor.server.cio.CIO as ServerCIO
 import io.ktor.server.websocket.WebSockets as ServerWebSockets
 
@@ -117,7 +118,7 @@ class ListenTogetherManagerLifecycleTest {
             assertEquals("kept", manager.username.value)
             manager.connect()
             assertFalse(manager.hasActiveOrPendingRoom)
-            assertTrue(manager.connectionState.value == ListenTogetherConnectionState.DISCONNECTED)
+            assertEquals(manager.connectionState.value, ListenTogetherConnectionState.DISCONNECTED)
             assertTrue(manager.setPlaybackParticipationAllowed(true))
             assertTrue(manager.createRoom("listener"))
             assertEquals("listener", manager.username.value)
@@ -150,7 +151,7 @@ class ListenTogetherManagerLifecycleTest {
         manager.close()
 
         assertTrue(callerJob.isActive)
-        assertTrue(client.coroutineContext[Job]?.isActive == true)
+        assertEquals(client.coroutineContext[Job]?.isActive, true)
         client.close()
         callerScope.cancel()
     }
@@ -502,13 +503,13 @@ class ListenTogetherManagerLifecycleTest {
             try {
                 manager.setServerUrl("wss://127.0.0.1:$port/ws")
                 manager.createRoom("listener")
-                withTimeout(8_000L) { manager.isInRoom.first { it } }
+                withTimeout(8_000L.milliseconds) { manager.isInRoom.first { it } }
                 manager.publishHostPlaybackChange(trackChanged = true)
-                withTimeout(5_000L) { actions.first { messages -> messages.any { it.action == PlaybackActions.PAUSE } } }
+                withTimeout(5_000L.milliseconds) { actions.first { messages -> messages.any { it.action == PlaybackActions.PAUSE } } }
 
                 playback.positionMs.value = 45_000L
                 manager.publishHostPlaybackChange(trackChanged = false, seekPositionMs = 45_000L)
-                withTimeout(5_000L) {
+                withTimeout(5_000L.milliseconds) {
                     actions.first { messages ->
                         messages.any { it.action == PlaybackActions.SEEK && it.position == 45_000L }
                     }
@@ -521,10 +522,14 @@ class ListenTogetherManagerLifecycleTest {
                 playback.instanceId = 2L
                 playback.positionMs.value = 0L
                 manager.publishHostPlaybackChange(trackChanged = true)
-                withTimeout(5_000L) { actions.first { messages -> messages.count { it.action == PlaybackActions.PAUSE } == 2 } }
+                withTimeout(5_000L.milliseconds) {
+                    actions.first { messages ->
+                        messages.count { it.action == PlaybackActions.PAUSE } == 2
+                    }
+                }
                 manager.publishHostPlaybackChange(trackChanged = true)
                 manager.publishHostPlaybackChange(trackChanged = false)
-                delay(1_000L) // Include a normal 800ms host observer tick after both bridge notifications.
+                delay(1_000L.milliseconds) // Include a normal 800ms host observer tick after both bridge notifications.
 
                 val changes = actions.value.filter { it.action == PlaybackActions.CHANGE_TRACK }
                 assertEquals(listOf("same", "same"), changes.map { it.trackId })
@@ -553,7 +558,7 @@ class ListenTogetherManagerLifecycleTest {
             try {
                 oldManager.setServerUrl("wss://127.0.0.1:${server.port()}/ws")
                 oldManager.createRoom("Listener")
-                withTimeout(8_000L) { oldManager.isInRoom.first { it } }
+                withTimeout(8_000L.milliseconds) { oldManager.isInRoom.first { it } }
 
                 val bundle = requireNotNull(oldManager.exportResumeBundle())
                 assertEquals("handoff-session", bundle.sessionToken)
@@ -563,20 +568,20 @@ class ListenTogetherManagerLifecycleTest {
                 assertTrue(bundle.sessionAgeMs >= 0L)
 
                 val resumed = async { successor.resumeFromHandoff(bundle) }
-                withTimeout(5_000L) { server.reconnectRequests.first { it == 1 } }
-                withTimeout(5_000L) {
+                withTimeout(5_000L.milliseconds) { server.reconnectRequests.first { it == 1 } }
+                withTimeout(5_000L.milliseconds) {
                     successor.connectionState.first { it == ListenTogetherConnectionState.RECONNECTING }
                 }
                 assertFalse(resumed.isCompleted)
                 assertFalse(successor.isInRoom.value)
 
-                assertTrue(withTimeout(5_000L) { oldManager.detachForHandoff() })
+                assertTrue(withTimeout(5_000L.milliseconds) { oldManager.detachForHandoff() })
                 assertFalse(oldManager.hasActiveOrPendingRoom)
                 assertEquals(null, oldManager.exportResumeBundle())
                 assertEquals(ListenTogetherConnectionState.DISCONNECTED, oldManager.connectionState.value)
                 assertEquals("", Settings.shared.listenTogetherDesktopSession)
 
-                assertTrue(withTimeout(8_000L) { resumed.await() })
+                assertTrue(withTimeout(8_000L.milliseconds) { resumed.await() })
                 assertTrue(successor.isInRoom.value)
                 assertEquals(ListenTogetherRoomRole.GUEST, successor.role.value)
                 assertTrue(successor.resumeFromHandoff(bundle))
@@ -603,13 +608,13 @@ class ListenTogetherManagerLifecycleTest {
             try {
                 oldManager.setServerUrl("wss://127.0.0.1:${server.port()}/ws")
                 oldManager.createRoom("Listener")
-                withTimeout(8_000L) { oldManager.isInRoom.first { it } }
+                withTimeout(8_000L.milliseconds) { oldManager.isInRoom.first { it } }
                 val bundle = requireNotNull(oldManager.exportResumeBundle()).copy(roleHint = DcRoomRole.GUEST)
 
                 oldManager.close()
-                withTimeout(5_000L) { server.sessionDisconnects.first { it >= 1 } }
+                withTimeout(5_000L.milliseconds) { server.sessionDisconnects.first { it >= 1 } }
                 val resumed = async { successor.resumeFromHandoff(bundle) }
-                withTimeout(5_000L) { server.reconnectRequests.first { it == 1 } }
+                withTimeout(5_000L.milliseconds) { server.reconnectRequests.first { it == 1 } }
                 val duplicateResume = async { successor.resumeFromHandoff(bundle) }
 
                 assertFalse(resumed.isCompleted)
@@ -618,8 +623,8 @@ class ListenTogetherManagerLifecycleTest {
                 assertEquals("", Settings.shared.listenTogetherDesktopSession)
                 reconnectGate.complete(Unit)
 
-                assertTrue(withTimeout(5_000L) { resumed.await() })
-                assertTrue(withTimeout(5_000L) { duplicateResume.await() })
+                assertTrue(withTimeout(5_000L.milliseconds) { resumed.await() })
+                assertTrue(withTimeout(5_000L.milliseconds) { duplicateResume.await() })
                 assertEquals(ListenTogetherRoomRole.HOST, successor.role.value)
                 assertTrue(Settings.shared.listenTogetherDesktopSession.isNotBlank())
                 assertEquals(0, server.leaveRequests.get())
@@ -645,21 +650,21 @@ class ListenTogetherManagerLifecycleTest {
             try {
                 oldManager.setServerUrl("wss://127.0.0.1:${server.port()}/ws")
                 oldManager.createRoom("Listener")
-                withTimeout(8_000L) { oldManager.isInRoom.first { it } }
+                withTimeout(8_000L.milliseconds) { oldManager.isInRoom.first { it } }
                 val bundle = requireNotNull(oldManager.exportResumeBundle())
 
                 oldManager.close()
-                withTimeout(5_000L) { server.sessionDisconnects.first { it >= 1 } }
+                withTimeout(5_000L.milliseconds) { server.sessionDisconnects.first { it >= 1 } }
                 val restoredManager = handoffManager(callerScope, client, sessionPersistenceEnabled = true)
                 successor = restoredManager
 
                 val resumed = async { restoredManager.resumeFromHandoff(bundle) }
-                withTimeout(5_000L) { server.reconnectRequests.first { it == 1 } }
+                withTimeout(5_000L.milliseconds) { server.reconnectRequests.first { it == 1 } }
                 assertFalse(resumed.isCompleted)
                 assertFalse(restoredManager.isInRoom.value)
 
                 reconnectGate.complete(Unit)
-                assertTrue(withTimeout(5_000L) { resumed.await() })
+                assertTrue(withTimeout(5_000L.milliseconds) { resumed.await() })
                 assertTrue(restoredManager.isInRoom.value)
                 assertEquals(ListenTogetherRoomRole.HOST, restoredManager.role.value)
             } finally {
@@ -701,8 +706,8 @@ class ListenTogetherManagerLifecycleTest {
                     async {
                         manager.events.first { it is ListenTogetherEvent.Reconnecting && it.attempt == 15 }
                     }
-                assertFalse(withTimeout(10_000L) { manager.resumeFromHandoff(bundle) })
-                withTimeout(1_000L) { finalRetry.await() }
+                assertFalse(withTimeout(10_000L.milliseconds) { manager.resumeFromHandoff(bundle) })
+                withTimeout(1_000L.milliseconds) { finalRetry.await() }
                 assertTrue(server.reconnectRequests.value in 1..16)
                 assertFalse(manager.hasActiveOrPendingRoom)
                 assertFalse(manager.isInRoom.value)
@@ -726,9 +731,9 @@ class ListenTogetherManagerLifecycleTest {
             try {
                 oldManager.setServerUrl("wss://127.0.0.1:${server.port()}/ws")
                 oldManager.createRoom("Listener")
-                withTimeout(8_000L) { oldManager.isInRoom.first { it } }
-                withTimeout(1_000L) {
-                    while (Settings.shared.listenTogetherDesktopSession.isBlank()) delay(10L)
+                withTimeout(8_000L.milliseconds) { oldManager.isInRoom.first { it } }
+                withTimeout(1_000L.milliseconds) {
+                    while (Settings.shared.listenTogetherDesktopSession.isBlank()) delay(10L.milliseconds)
                 }
 
                 val restored =
@@ -739,9 +744,9 @@ class ListenTogetherManagerLifecycleTest {
                         reconnectDelayMillis = 10L,
                     )
                 restoredManager = restored
-                withTimeout(10_000L) { server.reconnectRequests.first { it >= 15 } }
-                withTimeout(5_000L) {
-                    while (restored.hasActiveOrPendingRoom) delay(10L)
+                withTimeout(10_000L.milliseconds) { server.reconnectRequests.first { it >= 15 } }
+                withTimeout(5_000L.milliseconds) {
+                    while (restored.hasActiveOrPendingRoom) delay(10L.milliseconds)
                 }
 
                 assertTrue(oldManager.isInRoom.value)
@@ -768,7 +773,7 @@ class ListenTogetherManagerLifecycleTest {
             try {
                 oldManager.setServerUrl("wss://127.0.0.1:${server.port()}/ws")
                 oldManager.createRoom("Listener")
-                withTimeout(8_000L) { oldManager.isInRoom.first { it } }
+                withTimeout(8_000L.milliseconds) { oldManager.isInRoom.first { it } }
                 val persistedSession = Settings.shared.listenTogetherDesktopSession
                 oldManager.close()
                 server.stop()
@@ -787,9 +792,13 @@ class ListenTogetherManagerLifecycleTest {
                             it is ListenTogetherEvent.Reconnecting && it.attempt == 15
                         }
                     }
-                withTimeout(10_000L) { finalRetry.await() }
-                withTimeout(5_000L) {
-                    while (restored.connectionState.value != ListenTogetherConnectionState.ERROR) delay(10L)
+                withTimeout(10_000L.milliseconds) { finalRetry.await() }
+                withTimeout(5_000L.milliseconds) {
+                    while (restored.connectionState.value != ListenTogetherConnectionState.ERROR) {
+                        delay(
+                            10L.milliseconds,
+                        )
+                    }
                 }
 
                 assertTrue(restored.hasPersistedSession)
@@ -822,7 +831,7 @@ class ListenTogetherManagerLifecycleTest {
                             as ListenTogetherEvent.Reconnecting
                     }
                 manager.createRoom("Listener")
-                assertEquals(1, withTimeout(5_000L) { firstRetry.await() }.attempt)
+                assertEquals(1, withTimeout(5_000L.milliseconds) { firstRetry.await() }.attempt)
 
                 manager.leaveRoomAndWait()
 
@@ -832,7 +841,7 @@ class ListenTogetherManagerLifecycleTest {
                             as ListenTogetherEvent.Reconnecting
                     }
                 manager.createRoom("Listener")
-                assertEquals(1, withTimeout(5_000L) { newRoomRetry.await() }.attempt)
+                assertEquals(1, withTimeout(5_000L.milliseconds) { newRoomRetry.await() }.attempt)
             } finally {
                 manager.close()
                 client.close()
@@ -902,29 +911,29 @@ class ListenTogetherManagerLifecycleTest {
             try {
                 manager.setServerUrl("wss://127.0.0.1:$port/ws")
                 manager.joinRoom("ROOM1234", "Listener")
-                withTimeout(5_000L) { firstRequest.await() }
+                withTimeout(5_000L.milliseconds) { firstRequest.await() }
                 assertTrue(manager.hasPendingRoomRequest)
                 assertTrue(manager.joinRequestPending.value)
                 assertEquals("ROOM1234", manager.pendingRoomCode)
 
                 manager.joinRoom("OTHER567", "Other")
-                delay(250L)
+                delay(250L.milliseconds)
                 assertEquals(1, requests.get())
                 assertEquals("ROOM1234", manager.pendingRoomCode)
 
                 rejectRequest.complete(Unit)
-                withTimeout(5_000L) {
-                    while (manager.hasPendingRoomRequest) delay(10L)
+                withTimeout(5_000L.milliseconds) {
+                    while (manager.hasPendingRoomRequest) delay(10L.milliseconds)
                 }
                 assertFalse(manager.hasActiveOrPendingRoom)
                 assertFalse(manager.joinRequestPending.value)
 
                 manager.joinRoom("OTHER567", "Other")
-                withTimeout(5_000L) {
-                    while (requests.get() != 2) delay(10L)
+                withTimeout(5_000L.milliseconds) {
+                    while (requests.get() != 2) delay(10L.milliseconds)
                 }
-                withTimeout(5_000L) {
-                    while (manager.hasPendingRoomRequest) delay(10L)
+                withTimeout(5_000L.milliseconds) {
+                    while (manager.hasPendingRoomRequest) delay(10L.milliseconds)
                 }
                 assertEquals(ListenTogetherConnectionState.ERROR, manager.connectionState.value)
                 assertFalse(manager.joinRequestPending.value)

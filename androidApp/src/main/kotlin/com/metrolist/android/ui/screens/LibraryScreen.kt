@@ -99,7 +99,6 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.screens.LibraryAutoPlaylist
 import com.metrolist.shared.ui.screens.LibraryContent
-import com.metrolist.shared.ui.screens.LibraryContentText
 import com.metrolist.shared.ui.screens.LibraryFilter
 import com.metrolist.shared.ui.screens.LibrarySortType
 import com.metrolist.shared.ui.screens.libraryAutoPlaylists
@@ -221,7 +220,6 @@ fun LibraryScreen(
     val hiddenItemKeys = remember(hiddenItemVersion, contentFilterVersion) { HiddenLibraryItems.keys() }
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
-    val bottomInset = miniPlayerInset
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topBarOffset =
         with(LocalDensity.current) {
@@ -501,7 +499,7 @@ fun LibraryScreen(
                         }
                     },
                     sharedTransitionScope = this,
-                    bottomPadding = bottomInset,
+                    bottomPadding = miniPlayerInset,
                     extraBottomPadding = 0.dp,
                     scrollState = libraryGridState,
                 )
@@ -683,7 +681,7 @@ fun LibraryScreen(
                 modifier =
                     Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(end = 16.dp, bottom = bottomInset + 16.dp),
+                        .padding(end = 16.dp, bottom = miniPlayerInset + 16.dp),
             ) {
                 ExtendedFloatingActionButton(
                     expanded = libraryGridState.firstVisibleItemIndex == 0 && libraryGridState.firstVisibleItemScrollOffset == 0,

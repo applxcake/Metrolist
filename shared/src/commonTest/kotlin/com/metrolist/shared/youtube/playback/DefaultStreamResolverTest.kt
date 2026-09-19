@@ -34,6 +34,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
+import kotlin.time.Duration.Companion.milliseconds
 
 class DefaultStreamResolverTest {
     @BeforeTest
@@ -325,7 +326,7 @@ class DefaultStreamResolverTest {
                 resolver.invalidateNetworkScope(PlaybackNetworkState(scope = "new-network"))
 
                 assertFailsWith<CancellationException> { caller.await() }
-                withTimeout(2_000L) { cancelled.await() }
+                withTimeout(2_000L.milliseconds) { cancelled.await() }
             } finally {
                 resolver.close()
             }
@@ -347,7 +348,7 @@ class DefaultStreamResolverTest {
                 resolver.clearPlaybackFailures("video")
                 resolver.close()
 
-                withTimeout(2_000L) { caller.join() }
+                withTimeout(2_000L.milliseconds) { caller.join() }
                 assertFailsWith<CancellationException> { caller.await() }
                 Unit
             } finally {
@@ -379,7 +380,7 @@ class DefaultStreamResolverTest {
             resolver.invalidateNetworkScope(networkState)
             release.complete(Unit)
             assertFailsWith<CancellationException> { oldCaller.await() }
-            delay(25L)
+            delay(25L.milliseconds)
 
             resolver.resolve("video")
 
@@ -410,7 +411,7 @@ class DefaultStreamResolverTest {
 
             // Change network via flow
             networkFlow.value = PlaybackNetworkState(scope = "network-b")
-            delay(50L)
+            delay(50L.milliseconds)
 
             // Cache was invalidated, next resolve calls extractor
             resolver.resolve("video")
@@ -544,7 +545,7 @@ class DefaultStreamResolverTest {
             excludedClients: Set<String>,
             audioQuality: AudioQuality,
             clientPlaybackNonce: String,
-        ): ExtractedStream? {
+        ): ExtractedStream {
             lastVideoId = videoId
             lastExcludedClients = excludedClients
             lastHints = hints
@@ -605,7 +606,7 @@ class DefaultStreamResolverTest {
                     throw e
                 }
             }
-            if (delayMs > 0L) delay(delayMs)
+            if (delayMs > 0L) delay(delayMs.milliseconds)
             return ExtractedStream(
                 videoId = videoId,
                 audioUrl = "https://example.test/$videoId/${audioQuality.name}/$calls",

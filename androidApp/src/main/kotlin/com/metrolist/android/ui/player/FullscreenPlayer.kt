@@ -107,6 +107,7 @@ import com.metrolist.shared.ui.icons.PictureInPictureIcon
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun FullscreenPlayerContent(
@@ -117,7 +118,7 @@ fun FullscreenPlayerContent(
     isLiked: Boolean,
     uiState: PlayerViewModel.PlayerUiState,
     textBackgroundColor: Color,
-    videoPlayer: androidx.media3.common.Player?,
+    videoPlayer: Player?,
     playbackResource: PlaybackResource?,
     onNavigateToArtist: (String) -> Unit,
     onToggleLike: () -> Unit,
@@ -331,7 +332,7 @@ private fun FullscreenControlsOverlay(
 
     LaunchedEffect(isPlaying, visible, remoteInteractionVersion) {
         if (isPlaying && visible) {
-            delay(5000)
+            delay(5000.milliseconds)
             onVisibilityChange(false)
         }
     }

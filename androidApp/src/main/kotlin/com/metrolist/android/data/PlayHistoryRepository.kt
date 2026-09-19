@@ -1,6 +1,8 @@
 package com.metrolist.android.data
 
 import android.database.Cursor
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.metrolist.shared.api.YouTubeHistoryEntry
@@ -509,6 +511,7 @@ class PlayHistoryRepository(
         return base - index * 1000L
     }
 
+    @RequiresApi(Build.VERSION_CODES.O)
     private fun parseHistoryMonth(text: String): Long? =
         runCatching {
             YearMonth

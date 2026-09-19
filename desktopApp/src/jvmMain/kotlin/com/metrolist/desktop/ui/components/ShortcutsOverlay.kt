@@ -106,6 +106,7 @@ import com.metrolist.shared.generated.resources.shortcuts_volume
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.OsUtil
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration.Companion.milliseconds
 
 private data class ShortcutItem(
     val description: String,
@@ -156,7 +157,7 @@ fun ShortcutsOverlay(
         }
 
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(60)
+        kotlinx.coroutines.delay(60.milliseconds)
         try {
             focusRequester.requestFocus()
         } catch (_: Exception) {

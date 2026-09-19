@@ -144,7 +144,7 @@ class LyprioLyricsProvider private constructor(
                 return null
             }
             val key =
-                runCatching { Base64.Default.decode(signingKeyBase64) }
+                runCatching { Base64.decode(signingKeyBase64) }
                     .getOrNull()
                     ?.takeIf { it.size == 32 }
                     ?: return null

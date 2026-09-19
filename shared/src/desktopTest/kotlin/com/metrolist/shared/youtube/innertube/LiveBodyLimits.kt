@@ -2,7 +2,6 @@ package com.metrolist.shared.youtube.innertube
 
 import com.metrolist.innertubex.bodyAsTextLimited
 import io.ktor.client.statement.HttpResponse
-import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 
 private const val LIVE_JSON_LIMIT = 16 * 1024 * 1024

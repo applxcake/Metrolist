@@ -139,7 +139,6 @@ object DiscordRpcState {
 
         val now = System.currentTimeMillis()
         val currentPosition = PlayerState.player.currentPosition.value
-        val speed = 1.0f // Desktop player speed support check?
         val adjustedTime = currentPosition
         val startTime = if (isPlaying) now - adjustedTime else 0L
         val durationMs = song.duration?.times(1000L) ?: PlayerState.player.duration.value

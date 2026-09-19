@@ -21,6 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -118,17 +119,17 @@ class LiveDesktopSabrPlaybackTest {
                                 sabrBootstrap = bootstrap,
                             ),
                     )
-                    withTimeout(30_000L) { player.isPlaying.first { it } }
+                    withTimeout(30_000L.milliseconds) { player.isPlaying.first { it } }
                     player.pause()
-                    withTimeout(5_000L) { player.isPlaying.first { !it } }
+                    withTimeout(5_000L.milliseconds) { player.isPlaying.first { !it } }
                     val seekStarted = TimeSource.Monotonic.markNow()
                     player.seekTo(60_000L)
                     assertTrue(seekStarted.elapsedNow() < 1.seconds, "Paused SABR seek blocked its caller")
                     player.resume()
-                    withTimeout(30_000L) { player.currentPosition.first { it >= 59_000L } }
-                    delay(500L)
+                    withTimeout(30_000L.milliseconds) { player.currentPosition.first { it >= 59_000L } }
+                    delay(500L.milliseconds)
                     player.stop()
-                    delay(250L)
+                    delay(250L.milliseconds)
                     assertEquals(null, player.currentSong.value)
                     assertEquals(false, player.isPlaying.value)
                 } finally {

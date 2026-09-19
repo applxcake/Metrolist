@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NativeMemoryTrimmerTest {
@@ -24,13 +25,13 @@ class NativeMemoryTrimmerTest {
             }
 
             events.emit(Unit)
-            advanceTimeBy(4_000L)
+            advanceTimeBy(4_000L.milliseconds)
             events.emit(Unit)
-            advanceTimeBy(4_999L)
+            advanceTimeBy(4_999L.milliseconds)
             runCurrent()
             assertEquals(emptyList(), trimmed)
 
-            advanceTimeBy(1L)
+            advanceTimeBy(1L.milliseconds)
             runCurrent()
             assertEquals(listOf(9_000L), trimmed)
         }

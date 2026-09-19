@@ -34,6 +34,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class LyricsPersistenceTest {
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -433,7 +434,7 @@ class LyricsPersistenceTest {
                         provider: LyricsProvider,
                     ): LyricsWithProvider? {
                         calls++
-                        if (calls == 1) delay(20_000)
+                        if (calls == 1) delay(20_000.milliseconds)
                         return if (calls == 1) null else LyricsWithProvider(lyrics, "YouTube Music")
                     }
                 }
@@ -546,7 +547,7 @@ class LyricsPersistenceTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
-                    ): LyricsWithProvider? = error("Temporary provider failure")
+                    ): LyricsWithProvider = error("Temporary provider failure")
                 }
             try {
                 val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())

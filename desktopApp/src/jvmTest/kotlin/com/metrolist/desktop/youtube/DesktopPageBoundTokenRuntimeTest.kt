@@ -5,6 +5,7 @@ import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.time.Duration.Companion.milliseconds
 
 class DesktopPageBoundTokenRuntimeTest {
     @Test
@@ -15,7 +16,7 @@ class DesktopPageBoundTokenRuntimeTest {
             runtime.detach()
             assertFalse(runtime.available)
             assertFalse(runtime.requested.value)
-            withTimeout(1_000) {
+            withTimeout(1_000.milliseconds) {
                 assertFailsWith<IllegalStateException> { runtime.evaluate("unused") }
                 runtime.reset()
             }

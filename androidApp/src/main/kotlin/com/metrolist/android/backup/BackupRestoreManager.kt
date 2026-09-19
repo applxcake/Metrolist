@@ -97,7 +97,6 @@ class BackupRestoreManager(
                         archive.inputStream().buffered().use { it.copyTo(output) }
                         output.flush()
                     } ?: error("Could not open backup destination")
-                    Unit
                 } finally {
                     snapshot.delete()
                     archive.delete()

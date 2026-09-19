@@ -57,6 +57,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Duration.Companion.milliseconds
 
 enum class DownloadState { NOT_DOWNLOADED, QUEUED, DOWNLOADING, DOWNLOADED, FAILED }
 
@@ -115,8 +116,7 @@ data class DownloadedFile(
     fun toSongItem(): SongItem {
         val localThumb =
             thumbnailFilePath?.takeIf { DownloadManager.safePersistedFile(it)?.isFile == true }?.let {
-                java.io
-                    .File(it)
+                File(it)
                     .toURI()
                     .toString()
             }
@@ -635,7 +635,7 @@ object DownloadManager {
                                 if (attempt >= maxRetries) {
                                     throw e
                                 }
-                                kotlinx.coroutines.delay(1000L * attempt)
+                                kotlinx.coroutines.delay((1000L * attempt).milliseconds)
                             }
                         }
 

@@ -340,7 +340,7 @@ class DeviceConnectManager
             // exits do not leave a discoverable port that is no longer listening.
             stopDiscovery()
             sessions.forEach { it.close(intentional = true) }
-            withTimeoutOrNull(2_000) {
+            withTimeoutOrNull(2_000.milliseconds) {
                 sessions.forEach { it.awaitClosed() }
             }
             runCatching { server?.stop() }
@@ -449,7 +449,7 @@ class DeviceConnectManager
         suspend fun forget(deviceId: String) =
             withContext(NonCancellable) {
                 if (playbackSync.removeMember(deviceId)) {
-                    withTimeoutOrNull(2_000L) {
+                    withTimeoutOrNull(2_000L.milliseconds) {
                         playbackSync.state.first { deviceId !in it.members }
                     }
                     if (deviceId in playbackSync.state.value.members) playbackSync.stopAndAwait()
@@ -461,7 +461,7 @@ class DeviceConnectManager
                 suspend fun closeMatchingSessions() {
                     val sessions = stateMutex.withLock { connections.values.filter { it.device.id == deviceId } }
                     sessions.forEach { it.close(intentional = true) }
-                    withTimeoutOrNull(HANDSHAKE_TIMEOUT) {
+                    withTimeoutOrNull(HANDSHAKE_TIMEOUT.milliseconds) {
                         sessions.forEach { it.awaitClosed() }
                     }
                 }
@@ -1791,7 +1791,7 @@ class DeviceConnectManager
                 return false
             }
 
-            private suspend fun ensureSessionIdentityCurrent(): Boolean {
+            private fun ensureSessionIdentityCurrent(): Boolean {
                 if (isCurrentDeviceConnectIdentity(identity, identityProvider())) return true
                 logWarn("$logTag account identity changed during pairing; session was suspended.")
                 close()
@@ -1905,7 +1905,7 @@ class DeviceConnectManager
                                 if (playbackTimeoutJob == null) {
                                     playbackTimeoutJob =
                                         scope.launch {
-                                            delay(DEVICE_CONNECT_PLAYBACK_TIMEOUT_MS)
+                                            delay(DEVICE_CONNECT_PLAYBACK_TIMEOUT_MS.milliseconds)
                                             playbackReceiveMutex.withLock {
                                                 playbackAssembler.clear()
                                                 protocolViolation("playback assembly timed out")
@@ -2040,10 +2040,10 @@ class DeviceConnectManager
                 scope.launch {
                     try {
                         if (notifyPeer) {
-                            withTimeoutOrNull(500) { sendEncrypted(DcMessageTypes.BYE, ByePayload()) }
+                            withTimeoutOrNull(500.milliseconds) { sendEncrypted(DcMessageTypes.BYE, ByePayload()) }
                             // Keep receiving briefly so the peer can consume BYE and close this
                             // link intentionally instead of treating the transport close as a loss.
-                            withTimeoutOrNull(500) { done.await() }
+                            withTimeoutOrNull(500.milliseconds) { done.await() }
                         }
                         collectJob?.cancel()
                         channel.close()
@@ -2061,8 +2061,6 @@ class DeviceConnectManager
                 pairingMutex.withLock { rollbackUnconfirmedPair() }
                 logInfo("$logTag session closed.")
                 val id = device.id
-                val host = device.host
-                val port = device.port
                 clearPairingRequest()
                 connectionSlots.release()
                 stateMutex.withLock {

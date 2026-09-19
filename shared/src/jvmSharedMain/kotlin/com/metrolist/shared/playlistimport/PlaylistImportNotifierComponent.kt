@@ -46,6 +46,7 @@ import com.metrolist.shared.generated.resources.import_status_saving_tracks
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -90,7 +91,7 @@ fun PlaylistImportProgressCard(
 
     LaunchedEffect(importInfo.id, importInfo.state) {
         if (importInfo.state is ImportProgressState.Completed) {
-            delay(6000)
+            delay(6000.milliseconds)
             PlaylistImportStatusManager.dismiss(importInfo.id)
         }
     }

@@ -6,20 +6,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.MutableWindowInsets
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material.Icon
@@ -34,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
@@ -72,7 +67,7 @@ import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef.HWND
 import com.sun.jna.platform.win32.WinUser
 import kotlinx.coroutines.delay
-import java.awt.Window
+import kotlin.time.Duration.Companion.milliseconds
 
 val MinimizeIcon: ImageVector =
     ImageVector
@@ -218,7 +213,7 @@ val CloseIcon: ImageVector =
                 strokeLineCap = StrokeCap.Butt,
                 strokeLineJoin = StrokeJoin.Bevel,
                 strokeLineMiter = 1f,
-                pathFillType = PathFillType.Companion.NonZero,
+                pathFillType = PathFillType.NonZero,
             ) {
                 moveToRelative(4.4f, 4.55f)
                 lineToRelative(0.07f, -0.08f)
@@ -263,7 +258,7 @@ val ArrowLeftIcon: ImageVector =
                 strokeLineCap = StrokeCap.Butt,
                 strokeLineJoin = StrokeJoin.Bevel,
                 strokeLineMiter = 1f,
-                pathFillType = PathFillType.Companion.NonZero,
+                pathFillType = PathFillType.NonZero,
             ) {
                 moveTo(10.3f, 19.72f)
                 arcToRelative(1.0f, 1.0f, 0.0f, false, false, 1.4f, -1.43f)
@@ -298,7 +293,7 @@ val ExitFullscreenIcon: ImageVector =
                 strokeLineCap = StrokeCap.Butt,
                 strokeLineJoin = StrokeJoin.Bevel,
                 strokeLineMiter = 1f,
-                pathFillType = PathFillType.Companion.NonZero,
+                pathFillType = PathFillType.NonZero,
             ) {
                 moveTo(21.78f, 2.22f)
                 curveToRelative(0.26f, 0.27f, 0.29f, 0.68f, 0.07f, 0.98f)
@@ -503,7 +498,7 @@ fun FrameWindowScope.WindowsWindowFrame(
         val offset = animateDpAsState(if (offsetCondition.value) -captionBarHeight else 0.dp)
         LaunchedEffect(PlayerState.isExpanded && !hoveringFullscreen.value) {
             if (PlayerState.isExpanded && !hoveringFullscreen.value) {
-                delay(1000)
+                delay(1000.milliseconds)
                 offsetCondition.value = true
             } else {
                 offsetCondition.value = false
@@ -520,25 +515,15 @@ fun FrameWindowScope.WindowsWindowFrame(
                     .onGloballyPositioned { captionBarRect.value = it.boundsInWindow() },
         ) {
             Spacer(modifier = Modifier.weight(1f))
-            window.CaptionButtonRow(
+            CaptionButtonRow(
                 windowHandle = procedure.windowHandle,
                 state = state,
                 isMaximize = state.placement == WindowPlacement.Maximized,
-                onCloseRequest = onCloseRequest,
-                onMaximizeButtonRectUpdate = {
-                    maxButtonRect.value = it
-                },
-                onMinimizeButtonRectUpdate = {
-                    minButtonRect.value = it
-                },
-                onCloseButtonRectUpdate = {
-                    closeButtonRect.value = it
-                },
-                toggleFullscreen = { windowsToggleFullscreen() },
-                accentColor = procedure.windowFrameColor,
-                frameColorEnabled = procedure.isWindowFrameAccentColorEnabled,
                 isActive = procedure.isWindowActive,
                 darkTheme = darkTheme,
+                accentColor = procedure.windowFrameColor,
+                frameColorEnabled = procedure.isWindowFrameAccentColorEnabled,
+                onCloseRequest = onCloseRequest,
                 modifier =
                     Modifier
                         .align(Alignment.Top)
@@ -560,7 +545,16 @@ fun FrameWindowScope.WindowsWindowFrame(
                                 }
                             }
                         },
-            )
+                toggleFullscreen = { windowsToggleFullscreen() },
+                onMaximizeButtonRectUpdate = {
+                    maxButtonRect.value = it
+                },
+                onMinimizeButtonRectUpdate = {
+                    minButtonRect.value = it
+                },
+            ) {
+                closeButtonRect.value = it
+            }
         }
         if (PlayerState.isExpanded) {
             Box(
@@ -590,7 +584,7 @@ fun FrameWindowScope.WindowsWindowFrame(
 }
 
 @Composable
-fun Window.CaptionButtonRow(
+fun CaptionButtonRow(
     windowHandle: HWND,
     state: WindowState,
     isMaximize: Boolean,

@@ -31,7 +31,7 @@ class AudioPlayer(
     private var seekThread: Thread? = null
 
     @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
-    private val seekLock = java.lang.Object()
+    private val seekLock = Object()
     private var pendingSeek: Pair<Long, Long>? = null
 
     @Volatile
@@ -63,7 +63,25 @@ class AudioPlayer(
     private data class QueuedAudioFrame(
         val data: ByteArray?,
         val seekVersion: Long,
-    )
+    ) {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (javaClass != other?.javaClass) return false
+
+            other as QueuedAudioFrame
+
+            if (seekVersion != other.seekVersion) return false
+            if (!data.contentEquals(other.data)) return false
+
+            return true
+        }
+
+        override fun hashCode(): Int {
+            var result = seekVersion.hashCode()
+            result = 31 * result + (data?.contentHashCode() ?: 0)
+            return result
+        }
+    }
 
     private var currentVolume = 1.0f
     private var audioOutputEnabled = true
@@ -278,8 +296,7 @@ class AudioPlayer(
                             continue
                         }
 
-                        val frame = playbackQueue.poll(50, TimeUnit.MILLISECONDS)
-                        if (frame == null) continue
+                        val frame = playbackQueue.poll(50, TimeUnit.MILLISECONDS) ?: continue
                         if (frame.seekVersion != seekRequestVersion) continue
 
                         if (frame.data == null) {

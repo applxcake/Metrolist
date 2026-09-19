@@ -311,13 +311,23 @@ private fun HomeCarouselShelf(
         horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 12.dp),
     ) {
         itemsIndexed(shelf.items, key = { index: Int, item: YTItem -> item.homeKey(shelf.key, index) }) { _, item: YTItem ->
-            CarouselItem(item, itemWidth, imageSize, isWide, isItemEnabled, onItemClick, onItemLongClick, onArtistClick, onAlbumClick)
+            CarouselItem(
+                item,
+                itemWidth,
+                imageSize,
+                isWide,
+                isItemEnabled,
+                onItemClick,
+                onItemLongClick,
+                onArtistClick,
+                onAlbumClick,
+            )
         }
     }
 }
 
 @Composable
-private fun LazyItemScope.CarouselItem(
+private fun CarouselItem(
     item: YTItem,
     itemWidth: Dp,
     imageSize: Dp,

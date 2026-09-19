@@ -19,6 +19,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.math.roundToLong
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Zemer: lyrics for Jewish music, matched by YouTube videoId (exact identity, no title search).
@@ -52,7 +53,7 @@ class ZemerLyricsProvider(
             resolved?.sources?.sortedBy { zemerSourceRank(it.type) }?.firstNotNullOfOrNull { source ->
                 val body =
                     try {
-                        withTimeoutOrNull(SOURCE_TIMEOUT_MS) { fetchBody(source) }
+                        withTimeoutOrNull(SOURCE_TIMEOUT_MS.milliseconds) { fetchBody(source) }
                     } catch (error: CancellationException) {
                         throw error
                     } catch (_: Exception) {

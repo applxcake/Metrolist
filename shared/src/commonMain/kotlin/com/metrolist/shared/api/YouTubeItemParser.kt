@@ -55,7 +55,7 @@ internal object YouTubeItemParser {
         return parseTwoRowItem(item)
     }
 
-    private fun unwrapRenderer(item: JsonObject): JsonObject? =
+    private fun unwrapRenderer(item: JsonObject): JsonObject =
         item["musicResponsiveListItemRenderer"]?.jsonObject?.let(::unwrapRenderer)
             ?: item["musicTwoRowItemRenderer"]?.jsonObject?.let(::unwrapRenderer)
             ?: item["musicNavigationButtonRenderer"]?.jsonObject?.let(::unwrapRenderer)

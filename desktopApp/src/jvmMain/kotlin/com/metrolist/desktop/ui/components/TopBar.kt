@@ -162,6 +162,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.utils.OsUtil
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration.Companion.milliseconds
 
 val LocalCaptionBarInsets = staticCompositionLocalOf { WindowInsets(0) }
 
@@ -342,8 +343,7 @@ fun WindowScope.TopBarWithPlayer(
     val isPlayPausePressed by playPauseInteractionSource.collectIsPressedAsState()
 
     val adaptiveInfo =
-        androidx.compose.material3.adaptive
-            .currentWindowAdaptiveInfoV2()
+        currentWindowAdaptiveInfoV2()
     val isWindowTight = adaptiveInfo.windowSizeClass.minWidthDp < 960
 
     val playPauseWeight by animateFloatAsState(
@@ -904,7 +904,7 @@ fun M3ExpressiveSearchBar(
         selectedIndex = -1
         SearchState.onQueryChange(searchText)
         if (searchText.isNotBlank()) {
-            kotlinx.coroutines.delay(300L)
+            kotlinx.coroutines.delay(300L.milliseconds)
             SearchState.previewSearch(searchText)
         } else {
             SearchState.reset()

@@ -1034,7 +1034,7 @@ object PlayerState {
             try {
                 if (reportProfile) reportVideoProfileFailure(statusCode)
                 stopVideo()
-                delay(1000)
+                delay(1000.milliseconds)
                 if (!isCurrentPlaybackTransition(generation)) return@launch
                 Logger.i("PlayerState", "Refreshing playback resource for video recovery attempt #$videoRecoveryAttempts")
                 val res = refreshVideoResource()
@@ -1096,7 +1096,7 @@ object PlayerState {
         videoStallWatchdogJob =
             scope.launch {
                 while (videoStallWatchdogJob?.isActive == true) {
-                    delay(1000)
+                    delay(1000.milliseconds)
                     val timeout = if (hasRenderedFirstFrame) VIDEO_STALL_TIMEOUT_MS else VIDEO_STALL_TIMEOUT_MS * 2
                     if (
                         shouldRecoverStalledVideo(
@@ -1302,7 +1302,7 @@ object PlayerState {
                     val videoHeaders = resource.headers
 
                     val hasPot = videoUrl?.let { it.contains("&pot=") || it.contains("?pot=") } ?: false
-                    val urlHost = videoUrl?.let { runCatching { java.net.URI(it).host }.getOrNull() } ?: "null"
+                    val urlHost = videoUrl?.let { runCatching { URI(it).host }.getOrNull() } ?: "null"
                     Logger.i(
                         "PlayerState",
                         "startVideo: hasSabrVideo=${resource.hasSabrVideo}" +
@@ -1316,7 +1316,6 @@ object PlayerState {
                         return@launch
                     }
 
-                    val wasPlaying = isPlaying
                     val positionProvider: () -> Long = { videoRecoveryStartMs ?: player.currentPosition.value }
 
                     val loaded =
@@ -1346,7 +1345,6 @@ object PlayerState {
                                     val freshVideoUrl = freshResource.videoUrl
                                     val freshHeaders = freshResource.headers
                                     if (freshResource.hasVideo) {
-                                        resource = freshResource
                                         loadedInner =
                                             withContext(Dispatchers.IO) {
                                                 if (!canUseDesktopVideoResource(
@@ -1430,7 +1428,7 @@ object PlayerState {
     private suspend fun waitForFirstVideoFrame() {
         val deadline = System.currentTimeMillis() + VIDEO_FIRST_FRAME_WAIT_MS
         while (videoFrame == null && System.currentTimeMillis() < deadline && videoPlaybackJob?.isActive == true) {
-            delay(50)
+            delay(50.milliseconds)
         }
     }
 
@@ -2230,7 +2228,7 @@ object PlayerState {
                         bufferedProgress = 0f
                     }
                 }
-                delay(100)
+                delay(100.milliseconds)
             }
         }
 
@@ -2329,7 +2327,7 @@ object PlayerState {
         }
         scope.launch {
             while (true) {
-                delay(PERSISTENCE_INTERVAL_MS)
+                delay(PERSISTENCE_INTERVAL_MS.milliseconds)
                 persistPlaybackState()
             }
         }
@@ -3853,10 +3851,16 @@ object PlayerState {
         if (deviceConnect.isActive) {
             val sessionId = deviceConnect.state.value.sessionId ?: return null
             val revision = deviceConnect.queueRevision ?: return null
-            val originalQueue = expectedQueue
-            val localQueue = MusicQueue().apply { restore(originalQueue) }
+            val localQueue = MusicQueue().apply { restore(expectedQueue) }
             val removal = localQueue.removeAt(indices) ?: return null
-            deviceConnectQueueUndo = DeviceConnectQueueUndo(removal, originalQueue, localQueue.snapshot(), sessionId, revision + 1L)
+            deviceConnectQueueUndo =
+                DeviceConnectQueueUndo(
+                    removal,
+                    expectedQueue,
+                    localQueue.snapshot(),
+                    sessionId,
+                    revision + 1L,
+                )
             deviceConnect.intercept(
                 DcPlaybackCommand(DcPlaybackAction.REMOVE, indices = indices),
                 expectedQueueRevision = revision,
@@ -4244,7 +4248,7 @@ object PlayerState {
                 player.pause()
                 videoSeekTimeoutJob =
                     scope.launch {
-                        delay(2500L)
+                        delay(2500L.milliseconds)
                         if (audioPausedForVideo) {
                             audioPausedForVideo = false
                             isVideoResolving = false

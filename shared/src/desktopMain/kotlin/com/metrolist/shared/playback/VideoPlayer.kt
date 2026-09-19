@@ -612,9 +612,8 @@ actual class VideoPlayer actual constructor(
                                     !isPaused &&
                                     (System.currentTimeMillis() - startWaitMs) < MAX_WAIT_MS
                                 ) {
-                                    val source = playbackSource
                                     val streamFailure =
-                                        (source as? PlaybackPositionInput)
+                                        (playbackSource as? PlaybackPositionInput)
                                             ?.streamFailure
                                     if (streamFailure != null) break
                                     try {

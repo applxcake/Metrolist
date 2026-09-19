@@ -30,7 +30,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -75,7 +74,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -91,16 +89,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -130,7 +122,6 @@ import com.metrolist.shared.generated.resources.detail_content
 import com.metrolist.shared.generated.resources.detail_duration
 import com.metrolist.shared.generated.resources.detail_explicit
 import com.metrolist.shared.generated.resources.detail_in_library
-import com.metrolist.shared.generated.resources.detail_none
 import com.metrolist.shared.generated.resources.detail_remove_token
 import com.metrolist.shared.generated.resources.detail_title
 import com.metrolist.shared.generated.resources.detail_video_id
@@ -166,21 +157,17 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoType
-import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
-import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
-import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.components.sliders.LinearSlider
-import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import com.metrolist.shared.ui.components.sliders.WavySlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -189,6 +176,7 @@ import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.utils.formatFileSize
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun PersistentPlayerDrawer(
@@ -600,7 +588,7 @@ fun StandardBottomPlayer(
 
     LaunchedEffect(pendingSeekTargetMs) {
         if (pendingSeekTargetMs != null) {
-            kotlinx.coroutines.delay(1200)
+            kotlinx.coroutines.delay(1200.milliseconds)
             pendingSeekTargetMs = null
         }
     }
@@ -688,9 +676,6 @@ fun StandardBottomPlayer(
             val isLargeOrExtraLarge = width >= 1280.dp
             val isWide = isExpanded || isLargeOrExtraLarge
 
-            val showAllActions = isWide
-            val showLikeShare = isWide
-            val showPlayPauseLabel = isWide
             val controlsButtonHeight =
                 if (isCompact) {
                     40.dp
@@ -1046,7 +1031,7 @@ fun StandardBottomPlayer(
                                 }
                             }
 
-                            if (showLikeShare) {
+                            if (isWide) {
                                 Spacer(Modifier.width(12.dp))
 
                                 // Like, Share & More action buttons
@@ -1153,7 +1138,7 @@ fun StandardBottomPlayer(
                                                         },
                                                 ),
                                             buttonHeight = controlsButtonHeight,
-                                            showLabels = showPlayPauseLabel,
+                                            showLabels = isWide,
                                             sideButtonContainerColor = colorScheme.surfaceContainerHighest,
                                             sideButtonContentColor = colorScheme.onSurfaceVariant,
                                             centerButtonContainerColor = colorScheme.primaryContainer,

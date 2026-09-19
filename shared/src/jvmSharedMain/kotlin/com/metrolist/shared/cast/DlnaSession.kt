@@ -24,6 +24,7 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URI
 import javax.xml.parsers.DocumentBuilderFactory
+import kotlin.time.Duration.Companion.milliseconds
 
 internal data class DlnaDescriptor(
     val id: String,
@@ -134,7 +135,7 @@ internal class DlnaSession(
                 scope.launch(Dispatchers.IO) {
                     var consecutiveErrors = 0
                     while (isActive && !closed) {
-                        delay(POLL_INTERVAL_MS)
+                        delay(POLL_INTERVAL_MS.milliseconds)
                         val ok = runCatching { pollState() }.isSuccess
                         if (ok) {
                             consecutiveErrors = 0
@@ -330,7 +331,25 @@ internal fun isLocalNetworkAddress(address: InetAddress): Boolean {
 private data class LocalHttpResponse(
     val status: Int,
     val body: ByteArray,
-)
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (javaClass != other?.javaClass) return false
+
+        other as LocalHttpResponse
+
+        if (status != other.status) return false
+        if (!body.contentEquals(other.body)) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = status
+        result = 31 * result + body.contentHashCode()
+        return result
+    }
+}
 
 private fun localHttpRequest(
     uri: URI,

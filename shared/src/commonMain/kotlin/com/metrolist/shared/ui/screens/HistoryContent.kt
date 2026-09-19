@@ -99,6 +99,7 @@ import com.metrolist.shared.utils.isPullToRefreshSupported
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -136,7 +137,7 @@ fun HistoryContent(
 
     LaunchedEffect(Unit) {
         while (true) {
-            delay(30_000)
+            delay(30_000.milliseconds)
             nowMs = currentTimeMillis()
         }
     }

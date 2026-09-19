@@ -31,6 +31,7 @@ import java.io.File
 import kotlin.math.roundToLong
 import kotlin.test.Test
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
 @OptIn(ExperimentalSabrApi::class)
@@ -94,9 +95,9 @@ class LivePlaybackResolutionBenchmarkTest {
                                 )
                                 val firstMediaStatus = probeFirstMedia(httpClient, resource)
                                 val firstMediaAt = Clock.System.now().toEpochMilliseconds()
-                                val cacheStartedAt = firstMediaAt
                                 resolver.resolve(stream.videoId, stream.hints)
-                                val cacheMs = Clock.System.now().toEpochMilliseconds() - cacheStartedAt
+                                val cacheMs =
+                                    Clock.System.now().toEpochMilliseconds() - firstMediaAt
                                 val attempts =
                                     resource.streamDiagnostics
                                         ?.attempts
@@ -157,7 +158,7 @@ class LivePlaybackResolutionBenchmarkTest {
     ): Int? {
         var httpStatus: Int? = null
         return try {
-            withTimeout(FIRST_MEDIA_TIMEOUT_MS) {
+            withTimeout(FIRST_MEDIA_TIMEOUT_MS.milliseconds) {
                 resource.sabrBootstrap?.let { bootstrap ->
                     var status: Int? = null
                     SabrAudioStream(

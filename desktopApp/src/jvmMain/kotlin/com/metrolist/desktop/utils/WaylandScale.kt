@@ -115,7 +115,7 @@ object WaylandScale {
         return true
     }
 
-    private fun findDisplay(): String? {
+    private fun findDisplay(): String {
         val x11Dir = File("/tmp/.X11-unix")
         if (x11Dir.isDirectory) {
             val sockets =
@@ -477,7 +477,7 @@ object WaylandScale {
                                 val count = reader.read(buffer)
                                 if (count < 0) break
                                 val remaining = MAX_COMMAND_OUTPUT_CHARS - output.length
-                                if (remaining > 0) output.append(buffer, 0, minOf(count, remaining))
+                                if (remaining > 0) output.appendRange(buffer, 0, minOf(count, remaining))
                             }
                         }
                     }

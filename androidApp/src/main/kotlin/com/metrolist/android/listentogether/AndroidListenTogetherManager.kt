@@ -1,7 +1,9 @@
 package com.metrolist.android.listentogether
 
 import android.content.Context
+import android.os.Build
 import android.os.SystemClock
+import androidx.annotation.RequiresApi
 import com.metrolist.android.R
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.playback.PlayerConnection
@@ -41,6 +43,7 @@ import timber.log.Timber
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.time.Duration.Companion.milliseconds
 
 object AndroidListenTogetherManager {
     private const val TAG = "AndroidListenTogether"
@@ -87,7 +90,7 @@ object AndroidListenTogetherManager {
         } else {
             sharedManager?.leaveRoomAndWait() ?: return false
         }
-        return withTimeoutOrNull(20_000L) {
+        return withTimeoutOrNull(20_000L.milliseconds) {
             isGuestPlaybackLockedFlow.first { !it }
             true
         } == true
@@ -114,8 +117,12 @@ object AndroidListenTogetherManager {
         ) {
             scope.launch {
                 val connected =
-                    withTimeoutOrNull(5_000L) {
-                        while (!playerConnection.isConnected.value && playback.currentPlayer === playerConnection) delay(50L)
+                    withTimeoutOrNull(5_000L.milliseconds) {
+                        while (!playerConnection.isConnected.value && playback.currentPlayer === playerConnection) {
+                            delay(
+                                50L.milliseconds,
+                            )
+                        }
                         true
                     } == true
                 if (connected && playback.currentPlayer === playerConnection) manager.requestSync()
@@ -124,6 +131,7 @@ object AndroidListenTogetherManager {
         return manager
     }
 
+    @RequiresApi(Build.VERSION_CODES.O)
     private fun createManager(context: Context): ListenTogetherManager {
         if (Settings.shared.listenTogetherUsername.isBlank()) {
             Settings.shared.listenTogetherUsername =

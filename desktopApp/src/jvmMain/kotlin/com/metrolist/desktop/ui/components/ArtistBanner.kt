@@ -57,7 +57,6 @@ fun ArtistBanner(
         )
 
         // Centered artwork with soft edge mask to remove sharp vertical lines
-        val centerBlur by animateDpAsState(targetValue = if (blurMode) 8.dp else 0.dp, animationSpec = tween(320))
 
         Box(
             modifier =

@@ -323,7 +323,7 @@ private fun migrateLegacyPreferences(
             for (alias in legacySecretAliases.values.flatten()) {
                 runCatching { node.remove(alias) }
             }
-            runCatching { node.flush() }.getOrThrow()
+            run { node.flush() }
         }
         publicProperties.setProperty(LEGACY_SECRET_CLEANUP_V2, true.toString())
     }
@@ -433,7 +433,7 @@ internal class UnavailableSecretStore(
 }
 
 private class LinuxSecretServiceStore(
-    private val legacyFile: File,
+    legacyFile: File,
 ) : SecretStore {
     private val properties = Properties()
     private val secretToolPath =

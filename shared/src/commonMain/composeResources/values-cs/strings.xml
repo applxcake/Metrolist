@@ -586,7 +586,7 @@
     <string name="backup_restore_busy">Zpracovávání…</string>
     <string name="backup_sensitive_title">Citlivá záloha</string>
     <string name="backup_sensitive_message">Zálohy obsahují tvoje API klíče, přihlašovací údaje, ověřovací cookies, relační tokeny a další citlivé informace. Kdokoliv s tímto souborem BUDE mít přístup k tvým účtům. Ulož ho bezpečně a NIKDY HO NESDÍLEJ.</string>
-    <string name="restore_in_progress">Obnovování tvé zálohy...\nMetrolist se automaticky restartuje.</string>
+    <string name="restore_in_progress">Obnovování tvé zálohy…\nMetrolist se automaticky restartuje.</string>
     <string name="scrobble_section">Scrobbling</string>
     <string name="scrobble_not_connected">Nepřipojeno</string>
     <string name="scrobble_signed_in_as">Přihlášen jako %1$s</string>

@@ -38,6 +38,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509TrustManager
+import kotlin.time.Duration.Companion.milliseconds
 
 internal data class CastWireMessage(
     val sourceId: String,
@@ -206,7 +207,7 @@ internal class GoogleCastSession(
                 application = findDefaultReceiver(launchResponse)
                 if (application == null) {
                     application =
-                        withTimeout(LAUNCH_TIMEOUT_MS) {
+                        withTimeout(LAUNCH_TIMEOUT_MS.milliseconds) {
                             messages
                                 .mapNotNull { message ->
                                     message.payloadObject()?.takeIf { it.type() == "RECEIVER_STATUS" }?.let(::findDefaultReceiver)
@@ -256,7 +257,7 @@ internal class GoogleCastSession(
                 scope.launch(Dispatchers.IO) {
                     var consecutiveErrors = 0
                     while (isActive && !closed) {
-                        delay(POLL_INTERVAL_MS)
+                        delay(POLL_INTERVAL_MS.milliseconds)
                         val ok = runCatching { sendMediaCommand("GET_STATUS") }.isSuccess
                         if (ok) {
                             consecutiveErrors = 0
@@ -339,7 +340,7 @@ internal class GoogleCastSession(
                 content()
             }
         send(namespace, destinationId, payload.toString())
-        return withTimeout(COMMAND_TIMEOUT_MS) {
+        return withTimeout(COMMAND_TIMEOUT_MS.milliseconds) {
             messages
                 .mapNotNull { message ->
                     message.payloadObject()?.takeIf { it["requestId"]?.jsonPrimitive?.intOrNull == requestId }

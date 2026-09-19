@@ -79,7 +79,6 @@ actual fun PlayerConnectedButtonGroup(
     touchTarget: Dp,
 ) {
     val iconSize = if (compact) 20.dp else 24.dp
-    val buttonHeight = touchTarget
     val buttonWidth = touchTarget + 2.dp
 
     val actions =
@@ -185,7 +184,7 @@ actual fun PlayerConnectedButtonGroup(
         expandedRatio = 1f,
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.height(buttonHeight),
+        modifier = modifier.height(touchTarget),
     ) {
         actions.forEachIndexed { index, action ->
             customItem(
@@ -239,8 +238,8 @@ actual fun PlayerConnectedButtonGroup(
                 },
                 menuContent = {
                     val isChecked = action.checked == true
-                    val activeColor = androidx.compose.material3.MaterialTheme.colorScheme.primary
-                    val defaultColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+                    val activeColor = MaterialTheme.colorScheme.primary
+                    val defaultColor = MaterialTheme.colorScheme.onSurface
                     DropdownMenuItem(
                         modifier =
                             Modifier
@@ -255,7 +254,7 @@ actual fun PlayerConnectedButtonGroup(
                                     if (isChecked) {
                                         activeColor
                                     } else {
-                                        androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                                        MaterialTheme.colorScheme.onSurfaceVariant
                                     },
                             )
                         },
@@ -281,7 +280,7 @@ actual fun PlayerConnectedButtonGroup(
                                         if (action.trailingText != null) {
                                             Text(
                                                 action.trailingText,
-                                                style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                                                style = MaterialTheme.typography.labelMedium,
                                                 color = activeColor,
                                                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                                             )

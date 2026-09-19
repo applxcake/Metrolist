@@ -29,7 +29,7 @@ private fun JsonObject?.obj(key: String): JsonObject? = this?.get(key) as? JsonO
 private fun JsonObject?.array(key: String): JsonArray = this?.get(key) as? JsonArray ?: JsonArray(emptyList())
 
 private fun JsonObject?.objects(key: String): List<JsonObject> =
-    (this?.get(key) as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList()
+    (this?.get(key) as? JsonArray)?.filterIsInstance<JsonObject>() ?: emptyList()
 
 internal data class LibraryPage(
     val playlists: List<PlaylistMeta> = emptyList(),

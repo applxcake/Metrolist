@@ -122,7 +122,7 @@ object MlxParser {
                     val matchingLines = linesWithSongParts.filter { it.songPart == part.name }
                     if (matchingLines.isNotEmpty()) {
                         val minTime = matchingLines.minOf { it.time }
-                        val maxTime = matchingLines.mapNotNull { it.endTime ?: it.time }.maxOrNull()
+                        val maxTime = matchingLines.map { it.endTime ?: it.time }.maxOrNull()
                         part.copy(startMs = minTime, endMs = maxTime)
                     } else {
                         part

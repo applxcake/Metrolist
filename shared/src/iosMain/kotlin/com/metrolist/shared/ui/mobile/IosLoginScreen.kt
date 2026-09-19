@@ -88,6 +88,7 @@ import platform.WebKit.WKWebViewConfiguration
 import platform.WebKit.WKWindowFeatures
 import platform.darwin.NSObject
 import kotlin.coroutines.resume
+import kotlin.time.Duration.Companion.milliseconds
 
 private enum class IosLoginStage {
     AUTHENTICATING,
@@ -351,7 +352,7 @@ internal fun IosLoginScreen(
 private suspend fun extractIosAuthData(webView: WKWebView): IosAuthData? {
     repeat(40) {
         val config =
-            suspendCancellableCoroutine<IosWebConfig?> { continuation ->
+            suspendCancellableCoroutine { continuation ->
                 webView.evaluateJavaScript(
                     "JSON.stringify({ visitorData: globalThis.ytcfg?.get?.('VISITOR_DATA') || globalThis.yt?.config_?.VISITOR_DATA || '', dataSyncId: globalThis.ytcfg?.get?.('DATASYNC_ID') || globalThis.yt?.config_?.DATASYNC_ID || '', authUser: String(globalThis.ytcfg?.get?.('SESSION_INDEX') ?? globalThis.yt?.config_?.SESSION_INDEX ?? '') })",
                 ) { result, _ ->
@@ -360,7 +361,7 @@ private suspend fun extractIosAuthData(webView: WKWebView): IosAuthData? {
                 }
             }
         val cookies =
-            suspendCancellableCoroutine<List<NSHTTPCookie>> { continuation ->
+            suspendCancellableCoroutine { continuation ->
                 webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { values ->
                     if (continuation.isActive) {
                         continuation.resume(values.orEmpty().filterIsInstance<NSHTTPCookie>())
@@ -378,7 +379,7 @@ private suspend fun extractIosAuthData(webView: WKWebView): IosAuthData? {
                 authUser = config.authUser,
             )
         }
-        delay(250)
+        delay(250.milliseconds)
     }
     return null
 }

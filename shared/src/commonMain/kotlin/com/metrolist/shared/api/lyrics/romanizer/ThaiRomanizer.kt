@@ -279,17 +279,14 @@ internal fun romanizeThai(text: String): String {
                     if (leadingCh == SARA_E) {
                         vowel.append("ao")
                         i++
-                        hasVowel = true
                     } else {
                         vowel.append(leadingVowelFallback(leadingCh!!))
-                        hasVowel = true
                     }
                 }
 
                 i < n && text[i] == SARA_A -> {
                     vowel.append(leadingVowelFallback(leadingCh!!))
                     i++
-                    hasVowel = true
                 }
 
                 i < n && text[i] == SARA_UEE -> {
@@ -297,7 +294,6 @@ internal fun romanizeThai(text: String): String {
                     // ื and the อ (เพื่อน = ื + ่ + อ), so skip over it before checking.
                     vowel.append("uea")
                     i++
-                    hasVowel = true
                     var j = i
                     while (j < n && text[j] in skipChars) j++
                     if (j < n && text[j] == O_ANG) i = j + 1
@@ -307,14 +303,12 @@ internal fun romanizeThai(text: String): String {
                     // เ-ีย : "ia" (e.g. เสีย, เดียว)
                     vowel.append("ia")
                     i += 2
-                    hasVowel = true
                 }
 
                 i < n && text[i] == O_ANG -> {
                     // เ-อ : "oe"
                     vowel.append("oe")
                     i++
-                    hasVowel = true
                     if (i < n && text[i] == SARA_A) i++
                     if (i < n && text[i] == YO_YAK && (i + 1 >= n || text[i + 1] !in initialConsonant)) {
                         vowel = StringBuilder("oei")
@@ -326,12 +320,10 @@ internal fun romanizeThai(text: String): String {
                     // เ-ิ : short "oe" as in เกิด, เดิน (no visible อ, same sound).
                     vowel.append("oe")
                     i++
-                    hasVowel = true
                 }
 
                 else -> {
                     vowel.append(leadingVowelFallback(leadingCh!!))
-                    hasVowel = true
                 }
             }
 

@@ -1,6 +1,5 @@
 package com.metrolist.shared.youtube.innertube
 
-import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.cipher.YouTubeCipherService
 import com.metrolist.innertubex.extraction.PoTokenResult
 import com.metrolist.innertubex.extraction.selectBestVideoFormat
@@ -14,7 +13,6 @@ import com.metrolist.innertubex.sabr.SabrVideoStream
 import com.metrolist.innertubex.sabr.sabrRequestOrigin
 import com.metrolist.innertubex.sabr.toSabrBootstrap
 import com.metrolist.shared.youtube.playback.DesktopTokenProvider
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -235,8 +233,9 @@ class LiveSabrAudioStreamTest {
                         bootstrap.contentLengthBytes?.let { expected ->
                             assertEquals(expected, byteCount.toLong(), "SABR emitted an incomplete audio stream")
                         }
-                        assertTrue(
-                            firstChunk?.let { isExpectedContainerHeader(bootstrap.mimeType, it) } == true,
+                        assertEquals(
+                            firstChunk?.let { isExpectedContainerHeader(bootstrap.mimeType, it) },
+                            true,
                             "SABR initialization segment does not match ${bootstrap.mimeType}",
                         )
                         LiveInnerTubeSuite.log("SABR PASS client=${case.propertyName} bytes=$byteCount")

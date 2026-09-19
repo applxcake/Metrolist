@@ -27,6 +27,7 @@ import java.net.NetworkInterface
 import java.net.URI
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
+import kotlin.time.Duration.Companion.milliseconds
 
 internal class CastOperationLock {
     private val mutex = Mutex()
@@ -76,7 +77,7 @@ class JvmCastManager(
                 mdnsDiscovery.start(::addDevice, ::removeDevice)
                 while (discovering.get()) {
                     runCatching { discoverDlna(localAddresses()) }
-                    delay(DISCOVERY_INTERVAL_MS)
+                    delay(DISCOVERY_INTERVAL_MS.milliseconds)
                 }
             }
     }

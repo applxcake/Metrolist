@@ -88,7 +88,7 @@ class LiveLyricsProviderParserTest {
                             LyricsProvider.YOUTUBESUBTITLE,
                             "YouTube Subtitle",
                             youtubeTracks,
-                        ) { youtubeSubtitleLyricsProvider.getLyrics(it.id).getOrElse { error(it.message ?: "failed") } },
+                        ) { youtubeSubtitleLyricsProvider.getLyrics(it.id).getOrElse { it -> error(it.message ?: "failed") } },
                         ProviderCase(
                             LyricsProvider.YOUTUBE,
                             "YouTube Music",

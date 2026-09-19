@@ -2044,7 +2044,7 @@ class YouTubeRepository(
 
             val continuationPages =
                 collectPageBranches(
-                    initial = BranchingParsedPage(emptyList<ParsedBrowse>(), parsed.continuationBranches),
+                    initial = BranchingParsedPage(emptyList(), parsed.continuationBranches),
                 ) { branch ->
                     val contResponse =
                         innerTube.browse(
@@ -2446,7 +2446,7 @@ class YouTubeRepository(
                 }
             check(response.status.isSuccess()) { "Podcast save failed with HTTP ${response.status.value}" }
             true
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             YtLogger.e(TAG, "setPodcastSaved failed type=${e::class.simpleName ?: "unknown"}")
@@ -2486,7 +2486,7 @@ class YouTubeRepository(
                 check(response.status.isSuccess()) { "Episode library update failed with HTTP ${response.status.value}" }
             }
             Result.success(Unit)
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Result.failure(e)
@@ -3019,7 +3019,7 @@ class YouTubeRepository(
                 collectPages(
                     initial =
                         ParsedPage(
-                            emptyList<SongItem>(),
+                            emptyList(),
                             shelf.findContinuationToken(),
                             shelf.findContinuationTokens().size > 1,
                         ),
@@ -4130,7 +4130,7 @@ class YouTubeRepository(
             } else {
                 UploadSongResult(false, "Upload failed ($status).")
             }
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             YtLogger.e(TAG, "uploadSong failed (${e::class.simpleName})")
@@ -4373,7 +4373,7 @@ class YouTubeRepository(
             val response = innerTube.createPlaylist(YouTubeClient.WEB_REMIX, normalizedTitle)
             check(response.status.isSuccess()) { "Create playlist failed with HTTP ${response.status.value}" }
             Result.success(response.bodyLimited<CreatePlaylistResponse>(SMALL_RESPONSE_LIMIT).playlistId)
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Result.failure(e)
@@ -4392,7 +4392,7 @@ class YouTubeRepository(
                 check(response.status.isSuccess()) { "Rename playlist failed with HTTP ${response.status.value}" }
             }
             Result.success(Unit)
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Result.failure(e)
@@ -4410,7 +4410,7 @@ class YouTubeRepository(
                 check(response.status.isSuccess()) { "Set playlist description failed with HTTP ${response.status.value}" }
             }
             Result.success(Unit)
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Result.failure(e)
@@ -4472,7 +4472,7 @@ class YouTubeRepository(
                 deleteRemotePlaylist(owned, playlistId, requestSession)
             }
             Result.success(Unit)
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Result.failure(e)
@@ -4558,7 +4558,7 @@ class YouTubeRepository(
                 check(response.status.isSuccess()) { "Add song failed with HTTP ${response.status.value}" }
             }
             Result.success(Unit)
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Result.failure(e)
@@ -4575,7 +4575,7 @@ class YouTubeRepository(
                 check(response.status.isSuccess()) { "Move song failed with HTTP ${response.status.value}" }
             }
             Result.success(Unit)
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Result.failure(e)
@@ -4592,7 +4592,7 @@ class YouTubeRepository(
                 check(response.status.isSuccess()) { "Remove song failed with HTTP ${response.status.value}" }
             }
             Result.success(Unit)
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Result.failure(e)
@@ -4609,7 +4609,7 @@ class YouTubeRepository(
                 check(response.status.isSuccess()) { "Remove songs failed with HTTP ${response.status.value}" }
             }
             Result.success(Unit)
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Result.failure(e)

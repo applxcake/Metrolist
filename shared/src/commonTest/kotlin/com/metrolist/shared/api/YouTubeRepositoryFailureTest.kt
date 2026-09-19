@@ -80,7 +80,7 @@ class YouTubeRepositoryFailureTest {
 
     @Test
     fun songMetadataKeepsUnlinkedAndCombinedArtistNames() =
-        runBlocking<Unit> {
+        runBlocking {
             val bodies = mutableListOf(SONG_METADATA_UNLINKED_ARTIST, SONG_METADATA_COMBINED_BYLINE)
             val client =
                 HttpClient(

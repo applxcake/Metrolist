@@ -27,6 +27,7 @@ import java.net.Socket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.milliseconds
 
 internal fun isCurrentFcastPlaybackUpdate(
     awaitingCurrentMediaUpdate: Boolean,
@@ -102,7 +103,7 @@ internal class FcastSession(
             output = BufferedOutputStream(socket.getOutputStream())
             readerJob = scope.launch(Dispatchers.IO) { readLoop() }
             send(OPCODE_VERSION, buildJsonObject { put("version", PROTOCOL_VERSION) }.toString())
-            val receiverProtocol = withTimeoutOrNull(CONNECT_TIMEOUT_MS.toLong()) { receiverVersion.await() } ?: 1
+            val receiverProtocol = withTimeoutOrNull(CONNECT_TIMEOUT_MS.toLong().milliseconds) { receiverVersion.await() } ?: 1
             check(!closed)
             val negotiatedVersion = minOf(PROTOCOL_VERSION, receiverProtocol)
             if (negotiatedVersion >= 3) {
@@ -118,7 +119,7 @@ internal class FcastSession(
             heartbeatJob =
                 scope.launch(Dispatchers.IO) {
                     while (isActive && !closed) {
-                        delay(HEARTBEAT_INTERVAL_MS)
+                        delay(HEARTBEAT_INTERVAL_MS.milliseconds)
                         runCatching { send(OPCODE_PING) }.onFailure { close() }
                     }
                 }

@@ -315,12 +315,10 @@ class YouTubeLyricsProvider(
                     val simpleText =
                         subtitleObj?.get("simpleText")?.jsonPrimitive?.contentOrNull
                             ?: contentSection["subtitle"]?.jsonPrimitive?.contentOrNull
-                    if (simpleText != null) {
-                        simpleText.split('\n', ',').forEach { part ->
-                            val trimmed = part.trim()
-                            if (trimmed.isNotBlank()) {
-                                writers.add(trimmed)
-                            }
+                    simpleText?.split('\n', ',')?.forEach { part ->
+                        val trimmed = part.trim()
+                        if (trimmed.isNotBlank()) {
+                            writers.add(trimmed)
                         }
                     }
                 }

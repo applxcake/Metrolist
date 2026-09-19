@@ -3,6 +3,7 @@ package com.metrolist.shared.utils
 import android.content.Intent
 import android.os.PowerManager
 import androidx.core.content.getSystemService
+import androidx.core.net.toUri
 import com.metrolist.shared.youtube.playback.AndroidContextProvider
 
 actual fun restartApp() {
@@ -14,8 +15,8 @@ actual fun restartApp() {
 
 actual fun getUrlHost(url: String): String? =
     runCatching {
-        android.net.Uri
-            .parse(url)
+        url
+            .toUri()
             .host
     }.getOrNull()
         ?: runCatching { java.net.URI(url).host }.getOrNull()
@@ -57,7 +58,7 @@ actual val isPullToRefreshSupported: Boolean = true
 
 actual fun openUrl(url: String) {
     val context = runCatching { AndroidContextProvider.applicationContext }.getOrNull() ?: return
-    val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+    val intent = Intent(Intent.ACTION_VIEW, url.toUri())
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { context.startActivity(intent) }
 }

@@ -47,7 +47,7 @@ class SpotifyUrlPlaylistImporterTest {
                     "37i9dQZF1DXbTxeAdrVG2l" to "37i9dQZF1DXbTxeAdrVG2l",
                 )
 
-            for ((url, expectedId) in validUrls) {
+            for ((url, _) in validUrls) {
                 val result = SpotifyUrlPlaylistImporter.loadPlaylist(url)
                 // With default (unmocked) or missing client it will try fetching the URL, but the parse step succeeded
                 // Here we verify parseUrl handles all URL styles without erroring on "Invalid Spotify URL or URI"

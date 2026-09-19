@@ -31,6 +31,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class ListenTogetherManagerSyncTest {
     @Test
@@ -115,8 +116,12 @@ class ListenTogetherManagerSyncTest {
             assertEquals(0, playback.playQueueCalls)
             resolverRelease.complete(target)
             playback.readiness.value = PlaybackReadiness.READY
-            withTimeout(1_000L) {
-                while (playback.currentSong.value?.id != target.id || playback.lastRemotePosition == null) delay(10L)
+            withTimeout(1_000L.milliseconds) {
+                while (playback.currentSong.value?.id != target.id || playback.lastRemotePosition == null) {
+                    delay(
+                        10L.milliseconds,
+                    )
+                }
             }
 
             assertEquals(target.id, playback.currentSong.value?.id)
@@ -167,7 +172,7 @@ class ListenTogetherManagerSyncTest {
                 ),
             )
             resolverRelease.complete(target)
-            delay(100L)
+            delay(100L.milliseconds)
 
             assertEquals(ListenTogetherRoomRole.HOST, testManager.manager.role.value)
             assertEquals(0, playback.playQueueCalls)
@@ -198,8 +203,8 @@ class ListenTogetherManagerSyncTest {
 
             assertEquals(null, playback.lastRemotePosition)
             playback.readiness.value = PlaybackReadiness.READY
-            withTimeout(1_000L) {
-                while (playback.lastRemotePosition == null) delay(10L)
+            withTimeout(1_000L.milliseconds) {
+                while (playback.lastRemotePosition == null) delay(10L.milliseconds)
             }
 
             assertEquals(25_000L, playback.lastRemotePosition)
@@ -283,8 +288,8 @@ class ListenTogetherManagerSyncTest {
             assertNull(playback.lastRemotePosition)
             assertEquals(listOf("current", "next"), playback.queue.value.map { it.id })
             playback.readiness.value = PlaybackReadiness.READY
-            withTimeout(1_000L) {
-                while (playback.lastRemotePosition != 20_000L) delay(10L)
+            withTimeout(1_000L.milliseconds) {
+                while (playback.lastRemotePosition != 20_000L) delay(10L.milliseconds)
             }
             assertFalse(playback.playing.value)
 
@@ -331,8 +336,8 @@ class ListenTogetherManagerSyncTest {
             assertFalse(playback.playing.value)
             assertNull(playback.lastRemotePosition)
             playback.readiness.value = PlaybackReadiness.READY
-            withTimeout(1_000L) {
-                while (playback.lastRemotePosition != 30_000L) delay(10L)
+            withTimeout(1_000L.milliseconds) {
+                while (playback.lastRemotePosition != 30_000L) delay(10L.milliseconds)
             }
             testManager.manager.handleBinary(codec.encode(MessageTypes.BUFFER_COMPLETE, BufferCompletePayload(current.id)))
 
@@ -374,7 +379,7 @@ class ListenTogetherManagerSyncTest {
                 ),
             )
             playback.readiness.value = PlaybackReadiness.READY
-            delay(100L)
+            delay(100L.milliseconds)
 
             assertNull(playback.lastRemotePosition)
             testManager.close()
@@ -409,7 +414,7 @@ class ListenTogetherManagerSyncTest {
                 ),
             )
             playback.readiness.value = PlaybackReadiness.READY
-            delay(100L)
+            delay(100L.milliseconds)
 
             assertFalse(testManager.manager.isInRoom.value)
             assertNull(playback.lastRemotePosition)

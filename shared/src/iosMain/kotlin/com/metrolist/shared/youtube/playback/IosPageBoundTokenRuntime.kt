@@ -34,6 +34,7 @@ import platform.WebKit.WKWebsiteDataStore
 import platform.darwin.NSObject
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlin.time.Duration.Companion.milliseconds
 
 internal const val IOS_PAGE_BOUND_PO_TOKEN_USER_AGENT =
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
@@ -54,7 +55,7 @@ internal object IosPageBoundTokenRuntime : PageBoundPoTokenJavaScriptRuntime {
     }
 
     override suspend fun evaluate(script: String): String =
-        withTimeout(20_000L) {
+        withTimeout(20_000L.milliseconds) {
             mutex.withLock {
                 withContext(Dispatchers.Main) {
                     val view = checkNotNull(webView) { "iOS page-bound WebView is unavailable" }

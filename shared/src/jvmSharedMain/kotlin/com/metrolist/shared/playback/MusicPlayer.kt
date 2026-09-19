@@ -43,6 +43,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalSabrApi::class)
 actual class MusicPlayer actual constructor() {
@@ -269,7 +270,7 @@ actual class MusicPlayer actual constructor() {
                         if (_currentSong.value?.id == updatedSong.id) _currentSong.value = updatedSong
                     }
                 }
-                delay(50)
+                delay(50.milliseconds)
             }
         }
     }
@@ -884,7 +885,7 @@ actual class MusicPlayer actual constructor() {
         cancelNext()
         val reporters = synchronized(playerLock) { playbackReporters.toList() }
         runBlocking {
-            withTimeoutOrNull(RELEASE_STATS_TIMEOUT_MS) {
+            withTimeoutOrNull(RELEASE_STATS_TIMEOUT_MS.milliseconds) {
                 reporters.forEach { it.awaitPendingPings() }
             }
         }

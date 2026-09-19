@@ -38,8 +38,8 @@ class SkiaLayerWindowProcedure(
         uMsg: Int,
         wParam: WinDef.WPARAM,
         lParam: WinDef.LPARAM,
-    ): LRESULT {
-        return when (uMsg) {
+    ): LRESULT =
+        when (uMsg) {
             WM_NCHITTEST -> {
                 hitResult = lParam.useMousePoint { x, y -> hitTest(x.toFloat(), y.toFloat()) }
                 when (hitResult) {
@@ -60,14 +60,13 @@ class SkiaLayerWindowProcedure(
 
             WM_NCLBUTTONUP -> {
                 User32Extend.instance?.SendMessage(contentHandle, WM_LBUTTONUP, wParam, lParam)
-                return LRESULT(0)
+                LRESULT(0)
             }
 
             else -> {
                 User32Extend.instance?.CallWindowProc(defaultWindowProcedure, hwnd, uMsg, wParam, lParam) ?: LRESULT(0)
             }
         }
-    }
 
     internal inline fun <T> WinDef.LPARAM.useMousePoint(crossinline block: (x: Int, y: Int) -> T): T {
         val lParamValue = toInt()

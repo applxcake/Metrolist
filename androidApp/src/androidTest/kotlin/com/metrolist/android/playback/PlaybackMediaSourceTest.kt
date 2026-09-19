@@ -106,7 +106,7 @@ class PlaybackMediaSourceTest {
                 expiresAt = null,
                 mimeType = "audio/webm",
             )
-        try {
+        client.use { client ->
             assertTrue(buildMediaSource(context, audio, client) is ProgressiveMediaSource)
             assertTrue(
                 buildMediaSource(context, audio.copy(videoUrl = "https://r.googlevideo.com/videoplayback?video=1"), client)
@@ -116,8 +116,6 @@ class PlaybackMediaSourceTest {
             val hls = audio.copy(url = manifest, videoUrl = manifest, mimeType = "application/x-mpegURL")
             assertTrue(buildMediaSource(context, hls, client) is HlsMediaSource)
             assertTrue(buildMediaSource(context, hls.copy(videoUrl = null), client) is HlsMediaSource)
-        } finally {
-            client.close()
         }
     }
 }

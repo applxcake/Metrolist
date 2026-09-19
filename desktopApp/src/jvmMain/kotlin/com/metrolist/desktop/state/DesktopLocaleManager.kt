@@ -30,7 +30,7 @@ object DesktopLocaleManager {
 
     fun languages(system: Locale = Locale.getDefault()): List<DesktopLanguage> =
         listOf(DesktopLanguage(SYSTEM, isSystem = true)) +
-            bundledTags.mapNotNull { tag ->
+            bundledTags.map { tag ->
                 val locale = Locale.forLanguageTag(tag)
                 DesktopLanguage(tag, locale.getDisplayName(system))
             }

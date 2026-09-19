@@ -20,6 +20,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 class MusicVideoResolverTest {
@@ -586,7 +587,7 @@ class MusicVideoResolverTest {
             val first = async { resolver.resolveMusicVideo(track) }
             startGate.await()
             val second = async { resolver.resolveMusicVideo(track) }
-            delay(50)
+            delay(50.milliseconds)
             releaseGate.complete(Unit)
             val expected = MusicVideoResult.Found("MVID", source = CounterpartResolutionSource.AUTHORITATIVE)
             assertEquals(expected, first.await())
@@ -612,10 +613,10 @@ class MusicVideoResolverTest {
 
         runBlocking {
             val resolver = MusicVideoResolver(search = search, counterpartLookup = { null }, songLookup = { null }, settings = settings)
-            val first = async { resolver.resolveMusicVideo(track) }
+            async { resolver.resolveMusicVideo(track) }
             startGate.await()
             val second = async { resolver.resolveMusicVideo(track) }
-            delay(50)
+            delay(50.milliseconds)
             resolver.clearCache()
             releaseGate.complete(Unit)
             assertEquals(MusicVideoResult.Error, second.await())

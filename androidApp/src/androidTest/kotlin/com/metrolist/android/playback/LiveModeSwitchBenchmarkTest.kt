@@ -23,6 +23,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
 
 class LiveModeSwitchBenchmarkTest {
     @Test
@@ -44,9 +45,9 @@ class LiveModeSwitchBenchmarkTest {
                 withContext(Dispatchers.Main) {
                     assertTrue(player.prepareAndPlay(song, audio, positionMs = spec.getLong("positionMs")))
                 }
-                withTimeout(20_000) { player.isPlaying.first { it } }
+                withTimeout(20_000.milliseconds) { player.isPlaying.first { it } }
                 val audioStartMs = SystemClock.elapsedRealtime() - audioStart
-                delay(500)
+                delay(500.milliseconds)
                 val audioClockAtSwitch = withContext(Dispatchers.Main) { player.getRealtimePositionMs() }
                 val videoStart = SystemClock.elapsedRealtime()
                 withContext(Dispatchers.Main) {
@@ -64,12 +65,12 @@ class LiveModeSwitchBenchmarkTest {
                     withContext(Dispatchers.Main) {
                         player.getRealtimePositionMs() - audioClockAtSwitch - videoSwitchMs
                     }
-                delay(500)
+                delay(500.milliseconds)
                 val seekStart = SystemClock.elapsedRealtime()
                 withContext(Dispatchers.Main) { player.seekTo(spec.getLong("seekPositionMs")) }
-                withTimeout(20_000) { player.isPlaying.first { it } }
+                withTimeout(20_000.milliseconds) { player.isPlaying.first { it } }
                 val seekMs = SystemClock.elapsedRealtime() - seekStart
-                delay(500)
+                delay(500.milliseconds)
                 val videoClockAtSwitch = withContext(Dispatchers.Main) { player.getRealtimePositionMs() }
                 val audioSwitchStart = SystemClock.elapsedRealtime()
                 withContext(Dispatchers.Main) {
@@ -137,7 +138,7 @@ class LiveModeSwitchBenchmarkTest {
                         cipher.setPreprocessedPlayerCache(cache::read, cache::write)
                         val start = SystemClock.elapsedRealtime()
                         val resolved =
-                            withTimeout(30_000) {
+                            withTimeout(30_000.milliseconds) {
                                 cipher.processFormats(config.playerUrl, listOf(format)).single()
                             }
                         durations += SystemClock.elapsedRealtime() - start

@@ -40,6 +40,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlin.io.encoding.Base64
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 
 class DefaultStreamResolver(
     private val extractor: StreamExtractor,
@@ -366,7 +367,7 @@ class DefaultStreamResolver(
         try {
             val resource =
                 try {
-                    withTimeout(resolveTimeoutMs) {
+                    withTimeout(resolveTimeoutMs.milliseconds) {
                         resolveUncached(videoId, hints, audioQuality, sourceSong, sessionFingerprint)
                     }
                 } catch (error: TimeoutCancellationException) {

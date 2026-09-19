@@ -94,6 +94,6 @@ class NavigationStateTest {
         NavigationState(
             startRoute = startRoute,
             topLevelRoute = mutableStateOf(startRoute),
-            backStacks = mapOf(startRoute to NavBackStack<NavKey>(startRoute)),
+            backStacks = mapOf(startRoute to NavBackStack(startRoute)),
         )
 }

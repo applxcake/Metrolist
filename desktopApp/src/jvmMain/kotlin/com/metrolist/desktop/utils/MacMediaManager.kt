@@ -24,6 +24,7 @@ import java.net.HttpURLConnection
 import java.net.URI
 import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
+import kotlin.time.Duration.Companion.milliseconds
 
 internal fun isTrustedMacArtworkUrl(value: String): Boolean =
     runCatching {
@@ -395,7 +396,7 @@ object MacMediaManager {
                     }
                 } catch (_: Exception) {
                 }
-                delay(1000)
+                delay(1000.milliseconds)
             }
         }
     }
@@ -456,7 +457,7 @@ object MacMediaManager {
             }
         }.getOrDefault(false)
 
-    private suspend fun updateNowPlayingInfo(
+    private fun updateNowPlayingInfo(
         objc: LibObjC,
         track: SongItem?,
         isPlaying: Boolean,

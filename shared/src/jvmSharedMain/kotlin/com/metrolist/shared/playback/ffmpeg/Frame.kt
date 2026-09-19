@@ -4,6 +4,7 @@ import org.bytedeco.javacpp.*
 import org.bytedeco.javacpp.indexer.*
 import java.nio.*
 import java.util.EnumSet
+import kotlin.math.abs
 
 class Frame :
     AutoCloseable,
@@ -23,7 +24,7 @@ class Frame :
         const val DEPTH_DOUBLE = 64
 
         @JvmStatic
-        fun pixelSize(depth: Int): Int = Math.abs(depth) / 8
+        fun pixelSize(depth: Int): Int = abs(depth) / 8
     }
 
     enum class Type {
@@ -39,11 +40,11 @@ class Frame :
     var imageDepth: Int = 0
     var imageChannels: Int = 0
     var imageStride: Int = 0
-    var image: kotlin.Array<Buffer?>? = null
+    var image: Array<Buffer?>? = null
 
     var sampleRate: Int = 0
     var audioChannels: Int = 0
-    var samples: kotlin.Array<Buffer?>? = null
+    var samples: Array<Buffer?>? = null
 
     var data: ByteBuffer? = null
     var streamIndex: Int = -1
@@ -68,7 +69,7 @@ class Frame :
         this.imageChannels = channels
         this.imageStride = imageStride
         this.pictType = '\u0000'
-        this.image = arrayOfNulls<Buffer>(1)
+        this.image = arrayOfNulls(1)
         this.data = null
         this.streamIndex = -1
         this.type = null
@@ -84,7 +85,7 @@ class Frame :
             DEPTH_DOUBLE -> image!![0] = buffer.asDoubleBuffer()
             else -> throw UnsupportedOperationException("Unsupported depth value: $imageDepth")
         }
-        opaque = arrayOf<Pointer>(pointer.retainReference<Pointer>())
+        opaque = arrayOf<Pointer>(pointer.retainReference())
     }
 
     override fun <I : Indexer?> createIndexer(direct: Boolean): I? {
@@ -197,14 +198,14 @@ class Frame :
         newFrame.opaque = opaque
 
         if (image != null) {
-            newFrame.image = arrayOfNulls<Buffer>(image!!.size)
+            newFrame.image = arrayOfNulls(image!!.size)
             opaque[0] = cloneBufferArray(image!!, newFrame.image!!)
         }
 
         newFrame.audioChannels = audioChannels
         newFrame.sampleRate = sampleRate
         if (samples != null) {
-            newFrame.samples = arrayOfNulls<Buffer>(samples!!.size)
+            newFrame.samples = arrayOfNulls(samples!!.size)
             opaque[1] = cloneBufferArray(samples!!, newFrame.samples!!)
         }
 
@@ -219,8 +220,8 @@ class Frame :
     }
 
     private fun cloneBufferArray(
-        srcBuffers: kotlin.Array<Buffer?>,
-        clonedBuffers: kotlin.Array<Buffer?>,
+        srcBuffers: Array<Buffer?>,
+        clonedBuffers: Array<Buffer?>,
     ): Pointer? {
         var opaque: Pointer? = null
         if (srcBuffers.isNotEmpty()) {
@@ -309,7 +310,7 @@ class Frame :
                 clonedBuffers[i]?.rewind()
             }
         }
-        return opaque?.retainReference<Pointer>()
+        return opaque?.retainReference()
     }
 
     fun getTypes(): EnumSet<Type> {
@@ -321,8 +322,8 @@ class Frame :
     }
 
     override fun close() {
-        if (opaque is kotlin.Array<*>) {
-            val array = opaque as kotlin.Array<*>
+        if (opaque is Array<*>) {
+            val array = opaque as Array<*>
             for (p in array) {
                 if (p is Pointer) {
                     p.releaseReference()

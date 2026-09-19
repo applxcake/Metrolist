@@ -221,7 +221,7 @@ internal class ComposeWindowProcedure(
 
             WM_NCHITTEST -> {
                 // Hit test result return
-                return LRESULT(hitResult.toLong())
+                LRESULT(hitResult.toLong())
             }
 
             WM_DESTROY -> {

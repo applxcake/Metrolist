@@ -47,12 +47,11 @@ import org.jetbrains.skia.Image as SkiaImage
 private const val THEME_SAMPLE_WIDTH = 256
 
 /** Scale a SkiaImage down to fit within [maxWidth], preserving aspect ratio. */
-private fun org.jetbrains.skia.Image.scaledTo(maxWidth: Int): org.jetbrains.skia.Image {
+private fun SkiaImage.scaledTo(maxWidth: Int): SkiaImage {
     if (width <= maxWidth) return this
     val scale = maxWidth.toFloat() / width
-    val dstW = maxWidth
     val dstH = (height * scale).toInt().coerceAtLeast(1)
-    return org.jetbrains.skia.Surface.makeRasterN32Premul(dstW, dstH).use { surface ->
+    return org.jetbrains.skia.Surface.makeRasterN32Premul(maxWidth, dstH).use { surface ->
         org.jetbrains.skia.Paint().use { paint ->
             paint.isAntiAlias = true
             surface.canvas.drawImageRect(
@@ -60,7 +59,7 @@ private fun org.jetbrains.skia.Image.scaledTo(maxWidth: Int): org.jetbrains.skia
                 org.jetbrains.skia.Rect
                     .makeWH(width.toFloat(), height.toFloat()),
                 org.jetbrains.skia.Rect
-                    .makeWH(dstW.toFloat(), dstH.toFloat()),
+                    .makeWH(maxWidth.toFloat(), dstH.toFloat()),
                 org.jetbrains.skia.SamplingMode.LINEAR,
                 paint,
                 true,

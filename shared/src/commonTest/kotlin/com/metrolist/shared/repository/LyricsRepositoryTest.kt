@@ -27,6 +27,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LyricsRepositoryTest {
@@ -83,7 +84,7 @@ class LyricsRepositoryTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
-                    ): LyricsWithProvider? {
+                    ): LyricsWithProvider {
                         calls += provider
                         return LyricsWithProvider(
                             if (provider == LyricsProvider.YOUTUBE) lineSynced else wordSynced,
@@ -125,7 +126,7 @@ class LyricsRepositoryTest {
                     ): LyricsWithProvider? {
                         calls += provider
                         if (provider == LyricsProvider.YOUTUBE) {
-                            delay(20_000)
+                            delay(20_000.milliseconds)
                             return null
                         }
                         return LyricsWithProvider(lyrics, "Fallback")
@@ -175,7 +176,7 @@ class LyricsRepositoryTest {
                     ): LyricsWithProvider? {
                         calls += provider
                         if (provider in leadingProviders) {
-                            delay(20_000)
+                            delay(20_000.milliseconds)
                             return null
                         }
                         return LyricsWithProvider(lyrics, "Later")
@@ -229,7 +230,7 @@ class LyricsRepositoryTest {
                             }
 
                             LyricsProvider.LYRICSPLUS -> {
-                                delay(100)
+                                delay(100.milliseconds)
                                 LyricsWithProvider(wordSynced, "Word")
                             }
 
@@ -238,7 +239,7 @@ class LyricsRepositoryTest {
                             }
 
                             LyricsProvider.BETTERLYRICS, LyricsProvider.KUGOU -> {
-                                delay(10_000)
+                                delay(10_000.milliseconds)
                                 null
                             }
 
@@ -304,17 +305,17 @@ class LyricsRepositoryTest {
                             }
 
                             LyricsProvider.BETTERLYRICS -> {
-                                delay(200)
+                                delay(200.milliseconds)
                                 LyricsWithProvider(firstLine, "First")
                             }
 
                             LyricsProvider.UNISON -> {
-                                delay(10)
+                                delay(10.milliseconds)
                                 LyricsWithProvider(fasterLine, "Faster")
                             }
 
                             LyricsProvider.KUGOU -> {
-                                delay(10_000)
+                                delay(10_000.milliseconds)
                                 null
                             }
 
@@ -358,7 +359,7 @@ class LyricsRepositoryTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
-                    ): LyricsWithProvider? {
+                    ): LyricsWithProvider {
                         if (provider == LyricsProvider.YOUTUBE) {
                             return LyricsWithProvider(
                                 MlxBuilder().meta("Initial").line(1_000, "Initial").build(),
@@ -439,9 +440,9 @@ class LyricsRepositoryTest {
                         album: String?,
                         videoId: String?,
                         provider: LyricsProvider,
-                    ): LyricsWithProvider? {
+                    ): LyricsWithProvider {
                         assertEquals(LyricsProvider.LYPRIO, provider)
-                        delay(11_000)
+                        delay(11_000.milliseconds)
                         return LyricsWithProvider(lyrics, "Lyprio")
                     }
                 }
@@ -839,7 +840,7 @@ class LyricsRepositoryTest {
                     enabledLanguages = setOf("Japanese"),
                     cyrillicByLine = false,
                 )
-            kotlin.test.assertNotNull(result)
+            assertNotNull(result)
             assertEquals("ai", result.first)
             assertEquals(2, result.second.size)
             assertEquals("a", result.second[0].text)

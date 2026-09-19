@@ -44,10 +44,7 @@ internal fun invalidateYouTubeSession(innerTube: InnerTube) {
 internal fun invalidateYouTubeSessionIfCurrent(
     innerTube: InnerTube,
     expectedSession: InnerTube.SessionSnapshot,
-): Boolean {
-    if (!innerTube.clearSessionIfMatches(expectedSession)) return false
-    return true
-}
+): Boolean = innerTube.clearSessionIfMatches(expectedSession)
 
 private fun clearStoredYouTubeSession() {
     YtLogger

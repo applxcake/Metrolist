@@ -142,7 +142,6 @@ fun PlaylistScreen(
     val downloadedSongIds by viewModel.downloadedSongIds
     val isFavorite by viewModel.isFavorite
     val isLoading by viewModel.isLoading
-    val error by viewModel.errorMessage
     val operationState by viewModel.operationState
     val playerConnection = LocalPlayerConnection.current
     val context = LocalContext.current

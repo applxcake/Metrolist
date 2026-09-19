@@ -7,7 +7,6 @@ import org.gradle.api.tasks.bundling.Jar
 import org.gradle.api.tasks.bundling.Zip
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
-import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 import java.io.File
 import java.io.OutputStream
 import java.nio.file.Files
@@ -63,8 +62,8 @@ val appVersion = providers.gradleProperty("appVersion").get()
 version = appVersion
 
 interface ArchiveOps {
-    @get:javax.inject.Inject
-    val archiveOperations: org.gradle.api.file.ArchiveOperations
+    @get:Inject
+    val archiveOperations: ArchiveOperations
 }
 val archiveOps = objects.newInstance<ArchiveOps>().archiveOperations
 
@@ -498,9 +497,8 @@ tasks.withType<JavaExec>().configureEach {
         jvmArgs("--add-opens", "java.desktop/sun.lwawt.macosx=ALL-UNNAMED")
 
         val brewPath = if (System.getProperty("os.arch").lowercase().contains("aarch64")) "/opt/homebrew/lib" else "/usr/local/lib"
-        val macSearchPaths = brewPath
         val existing = System.getenv("DYLD_FALLBACK_LIBRARY_PATH") ?: ""
-        environment("DYLD_FALLBACK_LIBRARY_PATH", if (existing.isEmpty()) macSearchPaths else "$existing:$macSearchPaths")
+        environment("DYLD_FALLBACK_LIBRARY_PATH", if (existing.isEmpty()) brewPath else "$existing:$brewPath")
     }
 }
 
@@ -829,14 +827,11 @@ val verifyReleaseDistributableJars =
         inputs.dir(desktopClasses)
         inputs.dir(sharedClasses)
 
-        val appDirProvider = appDirectory
-        val desktopClassesProvider = desktopClasses
-        val sharedClassesProvider = sharedClasses
         val expectedSqlitePrefix = "org/sqlite/native/$sqliteNativePath/"
         val requireLinuxArm64WebView = currentOperatingSystem.isLinux && isArm64
 
         doLast {
-            val root = appDirProvider.get().asFile
+            val root = appDirectory.get().asFile
             val jars = root.walkTopDown().filter { it.isFile && it.extension.equals("jar", ignoreCase = true) }.toList()
             if (jars.isEmpty()) throw GradleException("Release distributable contains no JARs at ${root.absolutePath}")
 
@@ -858,7 +853,7 @@ val verifyReleaseDistributableJars =
                 throw GradleException("Release distributable must contain only $expectedSqlitePrefix SQLite natives")
             }
             val compiledClasses =
-                listOf(desktopClassesProvider.get().asFile, sharedClassesProvider.get().asFile)
+                listOf(desktopClasses.get().asFile, sharedClasses.get().asFile)
                     .flatMap { classesDirectory ->
                         classesDirectory
                             .walkTopDown()
@@ -1001,7 +996,7 @@ tasks.register("patchLinuxLauncher") {
             for (line in lines) {
                 if (line.startsWith("app.classpath=")) {
                     if (!classpathReplaced) {
-                        patchedLines.add("app.classpath=\$APPDIR/*")
+                        patchedLines.add($$"app.classpath=$APPDIR/*")
                         classpathReplaced = true
                     }
                 } else {
@@ -1132,9 +1127,8 @@ fun registerWindowsPortableArchive(
     val generateManifest =
         tasks.register("generate${buildType}WindowsInstallManifest") {
             outputs.file(manifestFile)
-            val manifestDestination = manifestFile
             doLast {
-                val output = manifestDestination.get().asFile
+                val output = manifestFile.get().asFile
                 output.parentFile.mkdirs()
                 val manifest =
                     mapOf(

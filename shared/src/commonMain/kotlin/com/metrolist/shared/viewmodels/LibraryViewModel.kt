@@ -42,6 +42,7 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 
 const val LIBRARY_REFRESH_TTL_MILLIS = 5 * 60 * 1000L
 const val LIBRARY_SEARCH_DEBOUNCE_MILLIS = 300L
@@ -281,7 +282,7 @@ class LibraryViewModel(
         }
         scope.launch {
             searchQuery
-                .debounce(LIBRARY_SEARCH_DEBOUNCE_MILLIS)
+                .debounce(LIBRARY_SEARCH_DEBOUNCE_MILLIS.milliseconds)
                 .distinctUntilChanged()
                 .collectLatest { query ->
                     _contentMatchedSongs.value =

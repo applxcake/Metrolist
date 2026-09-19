@@ -20,6 +20,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import java.time.Instant
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val PAGE_SIZE = 50
 private val OPEN_HOST = Url("https://open.spotify.com/")
@@ -47,7 +48,7 @@ class SpotifyClient internal constructor(
 
     val session: SpotifySession get() = currentSession
 
-    suspend fun attachSession(session: SpotifySession): SpotifyClient {
+    fun attachSession(session: SpotifySession): SpotifyClient {
         currentSession = session
         jar.clear()
         for ((name, value) in session.cookies) jar.store(OPEN_HOST, name, value)
@@ -143,7 +144,7 @@ class SpotifyClient internal constructor(
         if (response.status.value == 401) throw SpotifySessionExpiredException("$operation: Spotify session expired")
         if (response.status.value == 429) {
             val retryAfterSeconds = response.headers["Retry-After"]?.toLongOrNull() ?: 2L
-            kotlinx.coroutines.delay(retryAfterSeconds * 1000L)
+            kotlinx.coroutines.delay((retryAfterSeconds * 1000L).milliseconds)
             return query(operation, hash, variables)
         }
         if (response.status.value >= 400) throw SpotifyException("$operation: HTTP ${response.status.value}")

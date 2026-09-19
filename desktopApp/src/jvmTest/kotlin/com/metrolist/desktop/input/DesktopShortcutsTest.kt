@@ -5,6 +5,7 @@ import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.state.performNavigationBack
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -84,6 +85,6 @@ class DesktopShortcutsTest {
 
         assertFalse(performNavigationBack(canGoBack = false) { backCalls++ })
         assertTrue(performNavigationBack(canGoBack = true) { backCalls++ })
-        assertTrue(backCalls == 1)
+        assertEquals(backCalls, 1)
     }
 }

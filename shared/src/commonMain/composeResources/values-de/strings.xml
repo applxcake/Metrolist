@@ -709,7 +709,7 @@
     <string name="updates_release_unavailable">Dieses Version beinhaltet keine kompatible APK.</string>
     <string name="updates_release_notes_title">Was ist neu in Metrolist-Version %1$s</string>
     <string name="device_connect_title">Geräteverbindung</string>
-    <string name="device_connect_summary">Verbinde Geräte, die mit dem selben Account angemeldet sind. Die Verbindung ist verschlüsselt (ECDH + AES-GCM).</string>
+    <string name="device_connect_summary">Verbinde Geräte, die mit demselben Account angemeldet sind. Die Verbindung ist verschlüsselt (ECDH + AES-GCM).</string>
     <string name="device_connect_beta">Beta</string>
     <string name="device_connect_enable">Aktivieren</string>
     <string name="device_connect_open_mode">Offener Modus: Du bist nicht angemeldet, daher kann sich jedes Gerät in der Nähe mit diesem koppeln.</string>

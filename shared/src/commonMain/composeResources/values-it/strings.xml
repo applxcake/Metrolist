@@ -539,9 +539,9 @@
         <item quantity="other">%1$d tracce</item>
     </plurals>
     <plurals name="spotify_playlist_load_skipped">
-        <item quantity="one">Saltata %1$d playlist perchè non è stato possibile caricare le tracce.</item>
-        <item quantity="many">Saltate %1$d playlist perchè non è stato possibile caricare le tracce.</item>
-        <item quantity="other">Saltate %1$d playlist perchè non è stato possibile caricare le tracce.</item>
+        <item quantity="one">Saltata %1$d playlist perché non è stato possibile caricare le tracce.</item>
+        <item quantity="many">Saltate %1$d playlist perché non è stato possibile caricare le tracce.</item>
+        <item quantity="other">Saltate %1$d playlist perché non è stato possibile caricare le tracce.</item>
     </plurals>
     <string name="spotify_import_skipped_details">Le seguenti playlist non sono state caricate:\n%1$s</string>
     <string name="spotify_login_failed">Accesso a Spotify fallito: %1$s</string>
@@ -566,7 +566,7 @@
     <string name="backup_restore_busy">Elaborando…</string>
     <string name="backup_sensitive_title">Backup sensibile</string>
     <string name="backup_sensitive_message">I backups contengono le tue chiavi API, credenziali dell\u0027account, cookies di autenticazione, tokens di sessione ed altre informazioni sensibili. Chiunque entri in possesso di questo file POTRÀ accedere ai tuoi accounts. Conservalo con cura e NON CONDIVIDERLO MAI.</string>
-    <string name="restore_in_progress">Ripristinando il tuo backup...\nMetrolist si riavvierà automaticamente.</string>
+    <string name="restore_in_progress">Ripristinando il tuo backup…\nMetrolist si riavvierà automaticamente.</string>
     <string name="scrobble_section">Scrobbling</string>
     <string name="scrobble_not_connected">Non collegato</string>
     <string name="scrobble_signed_in_as">Accesso eseguito come %1$s</string>

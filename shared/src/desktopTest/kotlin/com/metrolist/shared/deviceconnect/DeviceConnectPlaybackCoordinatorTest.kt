@@ -15,6 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class DeviceConnectPlaybackCoordinatorTest {
     @Test
@@ -42,7 +43,7 @@ class DeviceConnectPlaybackCoordinatorTest {
                 eventually { follower.core.isFollowing && follower.port.value.playing }
 
                 follower.port.speeds.clear()
-                delay(1_100L)
+                delay(1_100L.milliseconds)
 
                 assertTrue(follower.port.speeds.isEmpty())
             }
@@ -59,7 +60,7 @@ class DeviceConnectPlaybackCoordinatorTest {
 
                 // A buffering host's decoder position is frozen while its desired state remains playing.
                 graph.nowMs += 10_000L
-                delay(1_100L)
+                delay(1_100L.milliseconds)
                 assertTrue(host.port.seeks.isEmpty())
             }
         }
@@ -1079,7 +1080,7 @@ class DeviceConnectPlaybackCoordinatorTest {
                 val previousRevision = follower.core.queueRevision
                 val gate = follower.port.blockNextApply()
                 host.core.intercept(DcPlaybackCommand(DcPlaybackAction.MOVE, index = 1, toIndex = 2))
-                withTimeout(CORE_TEST_TIMEOUT_MS) { gate.started.await() }
+                withTimeout(CORE_TEST_TIMEOUT_MS.milliseconds) { gate.started.await() }
                 assertTrue(follower.core.queueRevision != previousRevision)
                 val accepted = host.port.value.queue
                 val commandCount = graph.packets.count { it.message.type == DcSyncMessageType.COMMAND }
@@ -1141,7 +1142,7 @@ class DeviceConnectPlaybackCoordinatorTest {
                 eventually { follower.port.value.queue == host.port.value.queue && follower.core.isFollowing }
                 val gate = follower.port.blockNextApply()
                 host.core.intercept(DcPlaybackCommand(DcPlaybackAction.NEXT))
-                withTimeout(CORE_TEST_TIMEOUT_MS) { gate.started.await() }
+                withTimeout(CORE_TEST_TIMEOUT_MS.milliseconds) { gate.started.await() }
                 host.core.intercept(DcPlaybackCommand(DcPlaybackAction.NEXT))
                 eventually { follower.port.value.queue.currentIndex == 2 }
                 gate.release.complete(Unit)
@@ -1159,7 +1160,7 @@ class DeviceConnectPlaybackCoordinatorTest {
                 val follower = graph.node("b", playback(emptyList()))
                 val gate = follower.port.blockNextApply()
                 graph.link(host.id, follower.id, initiator = host.id)
-                withTimeout(CORE_TEST_TIMEOUT_MS) { gate.started.await() }
+                withTimeout(CORE_TEST_TIMEOUT_MS.milliseconds) { gate.started.await() }
                 eventually { graph.packets.any { it.message.type == DcSyncMessageType.PONG } }
                 settle()
                 graph.nowMs += 5_000L
@@ -1221,7 +1222,7 @@ class DeviceConnectPlaybackCoordinatorTest {
                 eventually { follower.port.value.playing && follower.core.isFollowing }
                 val gate = follower.port.blockNextApply()
                 host.core.intercept(DcPlaybackCommand(DcPlaybackAction.NEXT))
-                withTimeout(CORE_TEST_TIMEOUT_MS) { gate.started.await() }
+                withTimeout(CORE_TEST_TIMEOUT_MS.milliseconds) { gate.started.await() }
                 val stale = graph.latestSnapshot(host.id, follower.id)
                 graph.autoConnect = false
                 graph.drop(host.id, follower.id, intentional = false)
@@ -2155,7 +2156,7 @@ class DeviceConnectPlaybackCoordinatorTest {
                             .isEmpty()
                 }
                 val attempts = graph.connectionAttempts.size
-                delay(20L)
+                delay(20L.milliseconds)
                 assertEquals(attempts, graph.connectionAttempts.size)
             }
         }
@@ -2287,7 +2288,7 @@ private class PlaybackGraph(
             )
         return PlaybackNode(id, core, port).also {
             nodes[id] = it
-            port.onApplied = { core.localStateChanged(trackChanged = it) }
+            port.onApplied = { it -> core.localStateChanged(trackChanged = it) }
             core.attach(port)
         }
     }
@@ -2558,7 +2559,7 @@ private fun playback(items: List<SongItem> = listOf(song("one"), song("two"), so
     )
 
 private suspend fun eventually(predicate: () -> Boolean) {
-    withTimeout(CORE_TEST_TIMEOUT_MS) { while (!predicate()) delay(1L) }
+    withTimeout(CORE_TEST_TIMEOUT_MS.milliseconds) { while (!predicate()) delay(1L.milliseconds) }
 }
 
 private suspend fun settle() {

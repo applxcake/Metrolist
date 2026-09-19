@@ -92,6 +92,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun AccountMenu(
@@ -177,7 +178,7 @@ fun AccountMenu(
     LaunchedEffect(Unit) { isVisible = true }
     LaunchedEffect(isVisible) {
         if (!isVisible) {
-            kotlinx.coroutines.delay(if (modal) 100L else 160L)
+            kotlinx.coroutines.delay((if (modal) 100L else 160L).milliseconds)
             onDismiss()
         }
     }

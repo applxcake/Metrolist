@@ -107,7 +107,7 @@
     <string name="save">Guardar</string>
     <string name="edit_playlist">Editar lista de reprodução</string>
     <string name="create_playlist">Criar lista de reprodução</string>
-    <string name="could_not_create_playlist">Não foi possivel criar a lista de reprodução: %1$s</string>
+    <string name="could_not_create_playlist">Não foi possível criar a lista de reprodução: %1$s</string>
     <string name="error_playlist_name_empty">O nome da lista de reprodução não pode estar vazio.</string>
     <string name="duplicates">Duplicadas</string>
     <string name="add_anyway">Adicionar na mesma</string>
@@ -305,7 +305,7 @@
     <string name="discord_status_not_initialized">Não inicializado</string>
     <string name="discord_status_authorized">Autorizado</string>
     <string name="discord_error_denied">Autorização negada pelo Discord.</string>
-    <string name="discord_error_connection_failed">Não foi possivel se conectar ao Discord. O Metrolist vai tentar novamente automaticamente.</string>
+    <string name="discord_error_connection_failed">Não foi possível se conectar ao Discord. O Metrolist vai tentar novamente automaticamente.</string>
     <string name="discord_error_no_browser">Nenhuma aplicação disponível para abrir a autorização do Discord.</string>
     <string name="discord_error_token_exchange_failed">Troca de tokens falhada. Por favor tenta novamente.</string>
     <string name="discord_error_token_refresh_failed">Falha na atualização do token. Por favor, faz login novamente.</string>
@@ -414,7 +414,7 @@
     <string name="appearance_show_library_tab">Mostrar o separador Biblioteca</string>
     <string name="mysterious_fourth_tab">O misterioso quarto separador</string>
     <string name="mysterious_fourth_tab_description">Os outros separadores estão escondidos. Abra o menu da conta para aceder às definições e convidá-los a voltar.</string>
-    <string name="appearance_swipe_song_gesture_description">Desliza em uma musica para a esquerda para adiciona-la á fila, ou para a direita para reproduzi-la no próximo lugar</string>
+    <string name="appearance_swipe_song_gesture_description">Desliza em uma música para a esquerda para adiciona-la á fila, ou para a direita para reproduzi-la no próximo lugar</string>
     <string name="appearance_swipe_song_gesture_playlists_description">Desliza em uma música para remove-la de uma lista de reprodução</string>
     <string name="appearance_show_liked_playlist">Mostrar lista de reprodução de gostos</string>
     <string name="appearance_show_downloaded_playlist">Mostrar lista de reprodução transferida</string>

@@ -92,6 +92,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.OsUtil
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun MiniplayerWindow() {
@@ -160,7 +161,7 @@ private fun StandardMiniplayer(
 
     LaunchedEffect(pendingSeekTargetMs) {
         if (pendingSeekTargetMs != null) {
-            kotlinx.coroutines.delay(1200)
+            kotlinx.coroutines.delay(1200.milliseconds)
             pendingSeekTargetMs = null
         }
     }
@@ -402,7 +403,7 @@ private fun FocusModeMiniplayer(
 
     LaunchedEffect(pendingSeekTargetMs) {
         if (pendingSeekTargetMs != null) {
-            kotlinx.coroutines.delay(1200)
+            kotlinx.coroutines.delay(1200.milliseconds)
             pendingSeekTargetMs = null
         }
     }

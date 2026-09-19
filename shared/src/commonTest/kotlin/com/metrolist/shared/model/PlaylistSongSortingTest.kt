@@ -50,7 +50,7 @@ class PlaylistSongSortingTest {
         assertEquals(listOf(1, 2), duplicates.playlistSearchIndices(" beta "))
         assertEquals(listOf(3), duplicates.playlistSearchIndices("first"))
         assertEquals(duplicates.indices.toList(), duplicates.playlistSearchIndices(" "))
-        assertEquals(emptyList<Int>(), duplicates.playlistSearchIndices("absent"))
+        assertEquals(emptyList(), duplicates.playlistSearchIndices("absent"))
     }
 
     @Test
@@ -64,7 +64,7 @@ class PlaylistSongSortingTest {
     @Test
     fun librarySearchMatchesTitleAuthorAndArtistsAcrossItemTypes() {
         val items =
-            listOf<YTItem>(
+            listOf(
                 song("1", "Golden Hour", "Marsh", "Golden", null, null),
                 PlaylistItem("pl", "Morning Mix", null, author = "You"),
                 ArtistItem("ar", "Marshmello", null),

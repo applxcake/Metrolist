@@ -183,41 +183,6 @@ internal fun SimpleWordAnimation(
                 if (hasSyllableRomanization) (fontSizePx * 1.05f) else 0f
             }
 
-        val reconstructedWords =
-            remember(alignedSyllables, formattedMainText) {
-                val result = mutableListOf<ReconstructedWord>()
-                var idx = 0
-                while (idx < alignedSyllables.size) {
-                    val group = mutableListOf<AlignedSyllable>()
-                    group.add(alignedSyllables[idx])
-                    idx++
-                    while (idx < alignedSyllables.size) {
-                        val prev = group.last()
-                        val next = alignedSyllables[idx]
-                        val gapStart = prev.endOffset
-                        val gapEnd = next.startOffset
-                        val hasSpaceBetween = gapEnd > gapStart && formattedMainText.substring(gapStart, gapEnd).contains(' ')
-                        if (hasSpaceBetween) break
-                        group.add(next)
-                        idx++
-                    }
-                    if (group.isNotEmpty()) {
-                        val wordLen = group.sumOf { it.syllable.text.length }
-                        result.add(
-                            ReconstructedWord(
-                                startIndex = group.first().startOffset,
-                                endIndex = group.last().endOffset,
-                                wordStartTimeMs = kotlin.math.round(group.first().syllable.startTime * 1000).toLong(),
-                                wordEndTimeMs = kotlin.math.round(group.last().syllable.endTime * 1000).toLong(),
-                                wordLen = wordLen,
-                                syllables = group,
-                            ),
-                        )
-                    }
-                }
-                result
-            }
-
         val charPositionMaps =
             rememberCharXMap(
                 mainText = formattedMainText,

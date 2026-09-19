@@ -19,9 +19,11 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.milliseconds
 
 object NativeMemoryTrimmer {
     private const val SETTLE_DELAY_MS = 5_000L
@@ -62,14 +64,13 @@ object NativeMemoryTrimmer {
             trimAfterEvents(
                 merge(
                     PlayerState.player.currentSong
-                        .map { it?.id }
-                        .filterNotNull()
+                        .mapNotNull { it?.id }
                         .distinctUntilChanged()
-                        .map { Unit },
+                        .map { },
                     PlayerState.player.isPlaying
                         .drop(1)
                         .filter { !it }
-                        .map { Unit },
+                        .map { },
                     explicitRequests,
                 ),
             ) {
@@ -90,7 +91,7 @@ object NativeMemoryTrimmer {
         trim: suspend () -> Unit,
     ) {
         events.collectLatest {
-            delay(settleDelayMs)
+            delay(settleDelayMs.milliseconds)
             trim()
         }
     }

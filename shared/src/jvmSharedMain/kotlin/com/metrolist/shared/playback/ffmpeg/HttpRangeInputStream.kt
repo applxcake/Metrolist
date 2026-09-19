@@ -30,6 +30,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val STARTUP_PROBE_CHUNK_SIZE = 65_536
 private const val DEFAULT_CHUNK_SIZE = 4_194_304
@@ -354,7 +355,7 @@ class HttpRangeInputStream(
                             break
                         } catch (_: Exception) {
                         }
-                        if (prefetchStarts.size > 1) delay(50)
+                        if (prefetchStarts.size > 1) delay(50.milliseconds)
                     }
                 }
         }
@@ -516,7 +517,7 @@ class HttpRangeInputStream(
                 }
                 if (attempt < 1 && !closed) {
                     try {
-                        delay((attempt + 1) * 200L)
+                        delay(((attempt + 1) * 200L).milliseconds)
                     } catch (_: CancellationException) {
                         break
                     }

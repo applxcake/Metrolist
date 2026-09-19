@@ -19,9 +19,11 @@ internal data class CrashPaste(
 
 internal fun redactCrashLog(value: String): String =
     value
-        .replace(Regex("(?im)^(\\s*(?:authorization|cookie|set-cookie|client-token|x-csrf-token)\\s*[:=]).*$"), "${'$'}1 [redacted]")
-        .replace(Regex("(?i)(https?://[^\\s?]+)\\?[^\\s]+"), "${'$'}1?[redacted]")
-        .replace(Regex("(?i)\\b(token|secret|password|cookie)=([^\\s&,;]+)"), "${'$'}1=[redacted]")
+        .replace(
+            Regex("(?im)^(\\s*(?:authorization|cookie|set-cookie|client-token|x-csrf-token)\\s*[:=]).*$"),
+            $$"$1 [redacted]",
+        ).replace(Regex("(?i)(https?://[^\\s?]+)\\?[^\\s]+"), $$"$1?[redacted]")
+        .replace(Regex("(?i)\\b(token|secret|password|cookie)=([^\\s&,;]+)"), $$"$1=[redacted]")
 
 internal class CrashLogUploader(
     private val client: OkHttpClient = OkHttpClient(),

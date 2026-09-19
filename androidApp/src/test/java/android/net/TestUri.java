@@ -1,6 +1,9 @@
 package android.net;
 
 import android.os.Parcel;
+
+import androidx.annotation.NonNull;
+
 import java.util.Collections;
 import java.util.List;
 
@@ -32,7 +35,8 @@ public final class TestUri extends Uri {
     @Override public String getUserInfo() { return null; }
     @Override public boolean isHierarchical() { return true; }
     @Override public boolean isRelative() { return false; }
+    @NonNull
     @Override public String toString() { return "metrolist://video"; }
     @Override public int describeContents() { return 0; }
-    @Override public void writeToParcel(Parcel parcel, int flags) {}
+    @Override public void writeToParcel(@NonNull Parcel parcel, int flags) {}
 }

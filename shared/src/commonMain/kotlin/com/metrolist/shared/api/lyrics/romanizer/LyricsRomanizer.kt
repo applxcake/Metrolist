@@ -528,8 +528,7 @@ object LyricsRomanizer {
         romanizedGuides: List<String>,
         words: List<WordTimestamp>,
     ): List<String> {
-        val target = fullText
-        val n = target.length
+        val n = fullText.length
         val m = romanizedGuides.size
 
         if (m == 0) return emptyList()
@@ -560,7 +559,7 @@ object LyricsRomanizer {
 
                     if (dp[i - 1][k] == Double.MAX_VALUE) continue
 
-                    val candidate = target.substring(k, j)
+                    val candidate = fullText.substring(k, j)
                     val segmentCost = calculateMatchCost(candidate, guideRom, isLatin)
                     val totalCost = dp[i - 1][k] + segmentCost
 
@@ -593,17 +592,17 @@ object LyricsRomanizer {
             if (prevJ == -1) {
                 results[i - 1] = ""
             } else {
-                results[i - 1] = target.substring(prevJ, currJ)
+                results[i - 1] = fullText.substring(prevJ, currJ)
                 currJ = prevJ
             }
         }
 
         if (currJ > 0 && results.isNotEmpty()) {
-            results[0] = target.substring(0, currJ) + results[0]
+            results[0] = fullText.substring(0, currJ) + results[0]
         }
         val totalLen = results.sumOf { it.length }
         if (totalLen < n && results.isNotEmpty()) {
-            results[results.lastIndex] += target.substring(totalLen)
+            results[results.lastIndex] += fullText.substring(totalLen)
         }
 
         return results

@@ -324,6 +324,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.mp.KoinPlatform
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
 
 private sealed interface MobileRoute {
@@ -429,7 +430,7 @@ fun MobileApp(
     val playerState by playbackController.state.collectAsState()
     val homeListState = rememberLazyListState()
     val visibleTabRoutes =
-        buildList<MobileRoute> {
+        buildList {
             if (Settings.shared.showBottomNavHome) add(MobileRoute.Home)
             if (Settings.shared.showBottomNavSearch) add(MobileRoute.Search)
             if (Settings.shared.showBottomNavLibrary) add(MobileRoute.Library)
@@ -761,7 +762,7 @@ fun MobileApp(
 
     LaunchedEffect(discordLoginInProgress) {
         if (!discordLoginInProgress) return@LaunchedEffect
-        delay(120_000L)
+        delay(120_000L.milliseconds)
         if (pendingDiscordSession != null) {
             pendingDiscordSession = null
             discordLoginInProgress = false
@@ -1672,7 +1673,7 @@ fun MobileApp(
             menuItem?.let { (item, removeFromPlaylist) ->
                 when (item) {
                     is SongItem, is EpisodeItem -> {
-                        val song = if (item is SongItem) item else (item as EpisodeItem).toSongItem()
+                        val song = item as? SongItem ?: (item as EpisodeItem).toSongItem()
                         val likedSongs by SongLikeState.likedSongsFlow.collectAsState()
                         val pin = rememberSpeedDialToggle(song, database)
                         ModalBottomSheet(

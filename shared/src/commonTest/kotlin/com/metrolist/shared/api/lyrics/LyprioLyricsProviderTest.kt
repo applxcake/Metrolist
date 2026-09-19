@@ -9,7 +9,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -49,7 +48,10 @@ class LyprioLyricsProviderTest {
                     val body = (request.body as TextContent).text
                     assertEquals("/v1/lyrics/search", request.url.encodedPath)
                     assertEquals(TEST_TIMESTAMP.toString(), request.headers["X-Lyprio-Timestamp"])
-                    assertTrue(request.headers[HttpHeaders.AcceptEncoding]?.contains("gzip") == true)
+                    assertEquals(
+                        request.headers[HttpHeaders.AcceptEncoding]?.contains("gzip"),
+                        true,
+                    )
                     assertEquals(
                         lyprioRequestSignature(TEST_KEY, TEST_TIMESTAMP.toString(), body),
                         request.headers["X-Lyprio-Signature"],

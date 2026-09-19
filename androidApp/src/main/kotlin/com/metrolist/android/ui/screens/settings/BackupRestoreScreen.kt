@@ -86,7 +86,6 @@ import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import meow.nyx.spotlib.PlaylistMeta
 import org.koin.compose.koinInject
@@ -293,7 +292,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                     ) {
                         ImportedPlaylistData(
                             title = baseName,
-                            tracks = playlistImportManager.readCsv(context, uri).getOrThrow(),
+                            tracks = readCsv(context, uri).getOrThrow(),
                             source = fileSource,
                         )
                     },

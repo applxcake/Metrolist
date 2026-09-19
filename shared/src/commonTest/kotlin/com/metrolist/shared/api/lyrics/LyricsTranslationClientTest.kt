@@ -18,6 +18,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class LyricsTranslationClientTest {
     @Test
@@ -317,13 +318,13 @@ class LyricsTranslationClientTest {
             val client =
                 HttpClient(
                     MockEngine {
-                        delay(Long.MAX_VALUE)
+                        delay(Long.MAX_VALUE.milliseconds)
                         respond("", HttpStatusCode.OK)
                     },
                 )
 
             assertFailsWith<TimeoutCancellationException> {
-                withTimeout(100) {
+                withTimeout(100.milliseconds) {
                     LyricsTranslationClient(client).translateLyricsLines(
                         lines = listOf("Hello"),
                         provider = "OpenAI",

@@ -16,7 +16,6 @@ class LiveMusicVideoResolutionProbeTest {
             if (!LiveInnerTubeSuite.liveClientTestsEnabled()) return@runBlocking
 
             withLiveInnerTubeClient { _, innerTube ->
-                val repository = YouTubeRepository(innerTube)
                 val resolver = MusicVideoResolver()
                 val samples =
                     listOf(

@@ -1,11 +1,11 @@
 package com.metrolist.shared.playback
 
 import com.metrolist.shared.model.SongItem
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class MusicQueueTest {
@@ -214,9 +214,9 @@ class MusicQueueTest {
         queue.restore(MusicQueueSnapshot(currentIndex = 50, isShuffled = true))
         assertEquals(emptyList(), queue.items.value)
         assertEquals(-1, queue.currentIndex.value)
-        assertTrue(queue.currentItem() == null)
-        assertTrue(queue.getNext() == null)
-        assertTrue(queue.getPrevious() == null)
+        assertEquals(queue.currentItem(), null)
+        assertEquals(queue.getNext(), null)
+        assertEquals(queue.getPrevious(), null)
         queue.toggleShuffle()
         assertFalse(queue.isShuffled)
         assertEquals(-1, queue.currentIndex.value)
@@ -546,7 +546,7 @@ class MusicQueueTest {
         val displayed = queue.snapshots.value
         val itemsBefore = queue.items.value
         queue.move(1, 2)
-        assertTrue(itemsBefore === queue.items.value)
+        assertSame(itemsBefore, queue.items.value)
         assertEquals(listOf(0, 1, 2), displayed.originalIndices)
         assertEquals(listOf(0, 2, 1), queue.snapshots.value.originalIndices)
         assertEquals(0, queue.snapshots.value.currentIndex)

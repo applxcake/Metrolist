@@ -87,6 +87,7 @@ import platform.MediaPlayer.MPRemoteCommandHandlerStatusSuccess
 import platform.MediaPlayer.MPSkipIntervalCommandEvent
 import platform.UIKit.UIImage
 import platform.darwin.NSObjectProtocol
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalForeignApi::class)
 actual class MusicPlayer actual constructor() {
@@ -240,7 +241,7 @@ actual class MusicPlayer actual constructor() {
                     wantsPlayback = wantsPlayback,
                     playbackSpeed = _playbackSpeed.value,
                 )
-                delay(100)
+                delay(100.milliseconds)
             }
         }
     }

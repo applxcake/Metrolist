@@ -283,9 +283,7 @@ fun PlayerScreen(
     val queueItems = uiState.queueItems
     val currentQueueIndex = uiState.currentQueueIndex
     val currentPosition by viewModel.currentPosition.collectAsState()
-    val isQueueLoading = uiState.isQueueLoading
     val isLiked = uiState.isLiked
-    val gradientUiColors = uiState.gradientColors
 
     val playerConnection = LocalPlayerConnection.current
     val isPlaybackLoading by playerConnection?.isPlaybackLoading?.collectAsState()
@@ -295,9 +293,9 @@ fun PlayerScreen(
         ?: remember { mutableStateOf(SleepTimerState()) }
     val isPlayerConnected by playerConnection?.isConnected?.collectAsState() ?: remember { mutableStateOf(false) }
     val playbackResource by playerConnection?.currentPlaybackResource?.collectAsState()
-        ?: remember { mutableStateOf<PlaybackResource?>(null) }
+        ?: remember { mutableStateOf(null) }
     val crossfadeState by playerConnection?.crossfadeState?.collectAsState()
-        ?: remember { mutableStateOf<AndroidCrossfadeState?>(null) }
+        ?: remember { mutableStateOf(null) }
     val crossfadeNextArtworkUrl = crossfadeState?.nextSong?.thumbnail
     val artworkCrossfadeProgress = crossfadeState?.progress ?: 0f
     val isVideoViewerVisible by playerConnection?.isVideoViewerVisible?.collectAsState()
@@ -324,8 +322,7 @@ fun PlayerScreen(
     val castDevices by playerConnection?.castDevices?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
     val castState by playerConnection?.castState?.collectAsState() ?: remember {
         mutableStateOf(
-            com.metrolist.shared.cast
-                .CastState(),
+            CastState(),
         )
     }
     var showCastDialog by remember { mutableStateOf(false) }
@@ -386,7 +383,6 @@ fun PlayerScreen(
         }
     }
 
-    val isSystemInDarkTheme = isSystemInDarkTheme()
     val isTv = LocalIsTv.current
     val isInPipMode = LocalIsInPipMode.current
     val activity = remember(context) { context.findActivity() }
@@ -520,12 +516,6 @@ fun PlayerScreen(
             gradientColors = emptyList()
         }
     }
-    val playButtonShape =
-        if (useRoundedRectPlayButton) {
-            RoundedCornerShape(4.dp)
-        } else {
-            RoundedCornerShape(0.dp)
-        }
 
     val showVideoSurface =
         isVideoViewerVisible &&
@@ -564,7 +554,7 @@ fun PlayerScreen(
     val shouldPrefetchLyrics = uiState.isLyricsVisible && currentPosition >= 30_000L
     LaunchedEffect(currentSong?.id, nextSong?.id, shouldPrefetchLyrics) {
         if (shouldPrefetchLyrics && nextSong != null) {
-            delay(1_000L)
+            delay(1_000L.milliseconds)
             viewModel.prefetchLyrics(nextSong)
         }
     }
@@ -579,7 +569,7 @@ fun PlayerScreen(
             -> MaterialTheme.colorScheme.surfaceContainer
         }
 
-    val (textButtonColor, iconButtonColor) =
+    val (_, _) =
         when (playerBackground) {
             PlayerBackgroundStyle.BLURRED_ARTWORK,
             PlayerBackgroundStyle.GRADIENT,
@@ -1201,7 +1191,7 @@ fun PlayerScreen(
                                                     },
                                                     shape = CircleShape,
                                                     colors =
-                                                        androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
+                                                        IconButtonDefaults.filledIconButtonColors(
                                                             containerColor =
                                                                 if (castState.isConnected) {
                                                                     MaterialTheme.colorScheme.primary
@@ -2826,7 +2816,6 @@ private fun FocusedPlayerActionIconButton(
     content: @Composable () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isFocused by interactionSource.collectIsFocusedAsState()
 
     FilledIconButton(
         onClick = onClick,

@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import java.awt.Window
 import java.io.File
 import java.security.MessageDigest
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val WINDOWS_MEDIA_LIBRARY = "metrolist-media-controls.dll"
 private const val WINDOWS_MEDIA_LIBRARY_DIGEST = "$WINDOWS_MEDIA_LIBRARY.sha256"
@@ -122,7 +123,7 @@ object WindowsMediaManager {
                             if (snapshot.controlsEnabled) 1 else 0,
                         )
                     }
-                    delay(250)
+                    delay(250.milliseconds)
                 }
             }
     }

@@ -107,6 +107,7 @@ import org.jetbrains.compose.resources.stringResource
 import java.awt.Point
 import java.awt.Toolkit
 import java.awt.image.BufferedImage
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun VideoFullscreenOverlay(
@@ -141,23 +142,21 @@ fun VideoFullscreenOverlay(
 
             val drawerWidth = minOf(preferredWidth, (availableWidth - 260.dp).coerceAtLeast(260.dp))
 
-            val queueDrawerWidth = drawerWidth
             val animatedQueueWidth by animateDpAsState(
-                targetValue = queueDrawerWidth,
+                targetValue = drawerWidth,
                 animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
                 label = "queueWidth",
             )
 
-            val lyricsDrawerWidth = drawerWidth
             val animatedLyricsWidth by animateDpAsState(
-                targetValue = lyricsDrawerWidth,
+                targetValue = drawerWidth,
                 animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
                 label = "lyricsWidth",
             )
 
             val totalActiveDrawerWidth =
-                (if (showQueue) queueDrawerWidth else 0.dp) +
-                    (if (showLyrics) lyricsDrawerWidth else 0.dp)
+                (if (showQueue) drawerWidth else 0.dp) +
+                    (if (showLyrics) drawerWidth else 0.dp)
             val isOverlayMode =
                 availableWidth < 760.dp || (availableWidth - totalActiveDrawerWidth) < 480.dp
 
@@ -248,7 +247,7 @@ fun VideoFullscreenOverlay(
 
 @Composable
 private fun VideoPlayerArea(
-    colorScheme: androidx.compose.material3.ColorScheme,
+    colorScheme: ColorScheme,
     showQueue: Boolean,
     onQueueClick: () -> Unit,
     showLyrics: Boolean,
@@ -308,7 +307,7 @@ private fun VideoPlayerArea(
             return@LaunchedEffect
         }
         while (true) {
-            delay(250)
+            delay(250.milliseconds)
             if (System.currentTimeMillis() - lastActivityTime >= 2500L) {
                 isControlsVisible = false
                 break
@@ -497,7 +496,7 @@ private fun VideoPlayerArea(
 
 @Composable
 private fun FullscreenVideoControls(
-    colorScheme: androidx.compose.material3.ColorScheme,
+    colorScheme: ColorScheme,
     showQueue: Boolean,
     onQueueClick: () -> Unit,
     showLyrics: Boolean,
@@ -531,8 +530,6 @@ private fun FullscreenVideoControls(
     ) {
         val controlsWidth = maxWidth
         val isWideControls = controlsWidth >= 960.dp
-        val showLikeShare = isWideControls
-        val showPlayPauseLabel = isWideControls
 
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -659,7 +656,7 @@ private fun FullscreenVideoControls(
                                     }
                                 }
                             }
-                            if (showLikeShare) {
+                            if (isWideControls) {
                                 Spacer(Modifier.width(16.dp))
                                 val isLiked = PlayerState.isLiked(track.id)
                                 Box {
@@ -734,7 +731,7 @@ private fun FullscreenVideoControls(
                                         onUserInteract()
                                         PlayerState.skipNext()
                                     },
-                                    modifier = Modifier.widthIn(max = if (showPlayPauseLabel) 280.dp else 200.dp),
+                                    modifier = Modifier.widthIn(max = if (isWideControls) 280.dp else 200.dp),
                                 )
                             } else {
                                 PlayerPrimaryControls(
@@ -753,9 +750,9 @@ private fun FullscreenVideoControls(
                                         onUserInteract()
                                         PlayerState.skipNext()
                                     },
-                                    modifier = Modifier.widthIn(max = if (showPlayPauseLabel) 280.dp else 200.dp),
+                                    modifier = Modifier.widthIn(max = if (isWideControls) 280.dp else 200.dp),
                                     buttonHeight = 52.dp,
-                                    showLabels = showPlayPauseLabel,
+                                    showLabels = isWideControls,
                                     useRoundedRect = Settings.shared.useRoundedRectPlayButton,
                                 )
                             }

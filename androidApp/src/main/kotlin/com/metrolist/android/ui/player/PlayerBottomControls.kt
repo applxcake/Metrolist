@@ -102,7 +102,6 @@ internal fun PlayerBottomControls(
     val hapticManager = rememberHapticManager()
     val playerConnection = LocalPlayerConnection.current
     val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
-    val currentSong by playerConnection?.currentSong?.collectAsState() ?: remember { mutableStateOf(null) }
     var lastAudibleVolume by remember { mutableFloatStateOf(1f) }
     val showShuffle = !isListenTogetherGuest
     val showRepeat = true

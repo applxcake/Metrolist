@@ -67,6 +67,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import kotlin.time.Duration.Companion.milliseconds
 
 internal fun queueSelectionTargetIndex(
     index: Int,
@@ -1272,7 +1273,7 @@ class PlayerViewModel(
         lyricsOffsetSaveJob?.cancel()
         lyricsOffsetSaveJob =
             viewModelScope.launch {
-                delay(150)
+                delay(150.milliseconds)
                 lyricsRepository.setLyricsOffset(targetId, offsetMs)
             }
     }

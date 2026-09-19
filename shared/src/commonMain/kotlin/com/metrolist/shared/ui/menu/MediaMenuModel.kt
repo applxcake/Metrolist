@@ -225,7 +225,7 @@ fun songMediaMenuModel(
                     )
                 },
             ),
-            buildList<PlayerMenuAction> {
+            buildList {
                 if (onGoToArtist != null) {
                     song.artists.forEach { artist ->
                         artist.id?.let { artistId ->

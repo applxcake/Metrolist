@@ -85,6 +85,7 @@ import com.metrolist.shared.viewmodels.LyricsUiState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -407,7 +408,7 @@ fun LyricsMenu(
                                 coroutineScope.launch {
                                     clipboard.setText(textToCopy)
                                     isCopied = true
-                                    delay(1200)
+                                    delay(1200.milliseconds)
                                     isCopied = false
                                 }
                             },

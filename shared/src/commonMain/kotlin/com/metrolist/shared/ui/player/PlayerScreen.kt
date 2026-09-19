@@ -4,14 +4,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -107,8 +103,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.lyrics.LyricsUtils
-import com.metrolist.shared.cast.CastDevice
-import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.constants.QueuePeekHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_art
@@ -139,7 +133,6 @@ import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.MusicVideoType
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.isVideoType
 import com.metrolist.shared.model.parseMusicVideoType
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.settings.PlayerBackgroundStyle
@@ -173,7 +166,6 @@ import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.PlaybackUiState
 import com.metrolist.shared.ui.playback.playbackPositionReachedSeekTarget
-import com.metrolist.shared.ui.player.QueueSheetDragHandle
 import com.metrolist.shared.ui.theme.getGradientColors
 import com.metrolist.shared.ui.theme.rememberArtworkSeedColor
 import com.metrolist.shared.ui.utils.setText
@@ -183,7 +175,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
-import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
 
 private fun Modifier.artworkSwipe(
     enabled: Boolean,
@@ -325,17 +316,16 @@ fun PlayerScreen(
 
     val gradientColorStops =
         remember(gradientColors, MaterialTheme.colorScheme) {
-            val colors = gradientColors
-            if (colors.size >= 3) {
+            if (gradientColors.size >= 3) {
                 arrayOf(
-                    0.0f to colors[0],
-                    0.5f to colors[1],
-                    1.0f to colors[2],
+                    0.0f to gradientColors[0],
+                    0.5f to gradientColors[1],
+                    1.0f to gradientColors[2],
                 )
-            } else if (colors.isNotEmpty()) {
+            } else if (gradientColors.isNotEmpty()) {
                 arrayOf(
-                    0.0f to colors[0],
-                    0.6f to colors[0].copy(alpha = 0.7f),
+                    0.0f to gradientColors[0],
+                    0.6f to gradientColors[0].copy(alpha = 0.7f),
                     1.0f to Color.Black,
                 )
             } else {
@@ -348,7 +338,7 @@ fun PlayerScreen(
     }
     LaunchedEffect(pendingSeekTarget) {
         if (pendingSeekTarget != null) {
-            delay(1500L)
+            delay(1500L.milliseconds)
             pendingSeekTarget = null
         }
     }
@@ -361,7 +351,7 @@ fun PlayerScreen(
     val shouldPrefetchLyrics = showLyrics && state.positionMs >= 30_000L
     LaunchedEffect(song.id, nextSong?.id, shouldPrefetchLyrics) {
         if (shouldPrefetchLyrics && nextSong != null) {
-            delay(1_000L)
+            delay(1_000L.milliseconds)
             lyricsViewModel.prefetchLyrics(nextSong)
         }
     }

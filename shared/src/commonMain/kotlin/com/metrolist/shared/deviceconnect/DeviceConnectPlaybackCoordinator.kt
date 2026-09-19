@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlin.concurrent.Volatile
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
 private data class PendingAdmission(
@@ -759,7 +760,7 @@ class DeviceConnectPlaybackCoordinator(
         }
     }
 
-    private suspend fun startCoordinator(playback: DcLocalPlaybackState) {
+    private fun startCoordinator(playback: DcLocalPlaybackState) {
         if (isActive) return
         lastEndedTrack = -1L
         if (!validDcPlayback(playback) || !playback.isShareableDeviceConnectState()) {
@@ -844,7 +845,7 @@ class DeviceConnectPlaybackCoordinator(
             admissionJob?.cancel()
             admissionJob =
                 scope.launch {
-                    delay(pairingTimeoutMs)
+                    delay(pairingTimeoutMs.milliseconds)
                     enqueue {
                         if (!isActive && desiredSession == session && desiredCoordinator == coordinator) {
                             abandonPendingJoin()
@@ -951,7 +952,7 @@ class DeviceConnectPlaybackCoordinator(
             admissionJob?.cancel()
             admissionJob =
                 scope.launch {
-                    delay(pairingTimeoutMs)
+                    delay(pairingTimeoutMs.milliseconds)
                     enqueue {
                         if (pendingAdmission?.newcomerId == newcomerId) rejectAdmission(DcSyncError.UNAVAILABLE)
                     }
@@ -1150,7 +1151,6 @@ class DeviceConnectPlaybackCoordinator(
             return false
         }
         if (awaitedCoordinatorSnapshot) awaitingCoordinatorSnapshotFrom = null
-        val merged = expectedMerge
         if (current != snapshot) {
             canonical = snapshot
             followers.clear()
@@ -1165,8 +1165,8 @@ class DeviceConnectPlaybackCoordinator(
             pendingJoinAuthorized = false
             expectedNewcomers.clear()
             snapshot.members.filter { it != localDeviceId() }.forEach { lastSharedQueueStateIds[it] = snapshot.queueStateId }
-            clearPendingMerge(keepConflict = !merged)
-            publishCanonicalState(snapshot, announcedCoordinator, clearConflict = merged)
+            clearPendingMerge(keepConflict = !expectedMerge)
+            publishCanonicalState(snapshot, announcedCoordinator, clearConflict = expectedMerge)
             if (announcedCoordinator == localDeviceId()) {
                 room?.setParticipationAllowed(true)
             } else if (room?.setParticipationAllowed(false) == false) {
@@ -1587,7 +1587,7 @@ class DeviceConnectPlaybackCoordinator(
                     driftJob =
                         scope.launch {
                             playback.setSpeed((baseSpeed + correction.speed - 1f).coerceIn(0.5f, 2f))
-                            delay(correction.durationMs)
+                            delay(correction.durationMs.milliseconds)
                             if (generation == applyGeneration) playback.setSpeed(canonical?.playback?.speed ?: baseSpeed)
                         }
                 }
@@ -1601,7 +1601,7 @@ class DeviceConnectPlaybackCoordinator(
         tickJob =
             scope.launch {
                 while (true) {
-                    delay(1_000L)
+                    delay(1_000L.milliseconds)
                     enqueue {
                         if (!isActive) return@enqueue
                         if (isFollowing) {
@@ -1981,7 +1981,7 @@ class DeviceConnectPlaybackCoordinator(
         reconnectJobs[peerId] =
             scope.launch {
                 while (true) {
-                    delay(reconnectIntervalMs.coerceAtLeast(1L))
+                    delay(reconnectIntervalMs.coerceAtLeast(1L).milliseconds)
                     enqueue {
                         if (reconnectDeadlines[peerId] != deadline) return@enqueue
                         if (monotonicClockMs() >= deadline) {
@@ -2272,7 +2272,7 @@ class DeviceConnectPlaybackCoordinator(
             mergeJob?.cancel()
             mergeJob =
                 scope.launch {
-                    delay(pairingTimeoutMs)
+                    delay(pairingTimeoutMs.milliseconds)
                     enqueue {
                         val pending = pendingMerge
                         if (pending?.id == proposed.id) {

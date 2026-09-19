@@ -115,7 +115,7 @@ actual class AudioRenderer actual constructor(
 
     actual fun resetPosition(mediaMs: Long) {
         synchronized(safeLock) {
-            val lineFrame = line.getLongFramePosition()
+            val lineFrame = line.longFramePosition
             writtenFrameCount = lineFrame
             positionClock.reset(mediaMs, lineFrame, playbackSpeed)
             hasWrittenAudio = false
@@ -128,7 +128,7 @@ actual class AudioRenderer actual constructor(
     actual fun getPlayedPositionMs(): Long =
         synchronized(safeLock) {
             if (line.isOpen) {
-                positionClock.position(line.getLongFramePosition())
+                positionClock.position(line.longFramePosition)
             } else {
                 0L
             }

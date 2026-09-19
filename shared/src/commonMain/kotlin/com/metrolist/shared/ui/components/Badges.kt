@@ -79,7 +79,7 @@ fun NewBadge(modifier: Modifier = Modifier) {
                 .RoundedCornerShape(2.dp),
         modifier = modifier.height(14.dp),
     ) {
-        androidx.compose.foundation.layout.Box(
+        Box(
             modifier = Modifier.padding(horizontal = 4.dp),
             contentAlignment = Alignment.Center,
         ) {

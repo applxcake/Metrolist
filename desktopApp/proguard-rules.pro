@@ -10,6 +10,7 @@
 -keep class com.dokar.quickjs.** { *; }
 -keep class com.sun.jna.** { *; }
 -keep interface com.sun.jna.** { *; }
+#noinspection ShrinkerUnresolvedReference
 -keep class * implements com.sun.jna.Callback { *; }
 -keep class * implements com.sun.jna.Structure { *; }
 -keep class * implements com.sun.jna.Library { *; }

@@ -115,7 +115,6 @@ fun SettingsScreen(
                     }.sortedBy(SettingsChoice::label)
                     .toList()
         }
-    val appLanguageChoices = contentLanguageChoices
     val contentCountryChoices =
         remember(systemLocale, systemDefaultLabel) {
             listOf(SettingsChoice(GlobalYouTube.SYSTEM, systemDefaultLabel)) +
@@ -375,7 +374,7 @@ fun SettingsScreen(
                     mapOf(
                         SettingsHostChoice.CONTENT_LANGUAGE to contentLanguageChoices,
                         SettingsHostChoice.CONTENT_COUNTRY to contentCountryChoices,
-                        SettingsHostChoice.APP_LANGUAGE to appLanguageChoices,
+                        SettingsHostChoice.APP_LANGUAGE to contentLanguageChoices,
                         SettingsHostChoice.LYRICS_TARGET_LANGUAGE to lyricsTargetLanguageChoices,
                         SettingsHostChoice.APP_ICON to appIconChoices,
                     ),

@@ -134,7 +134,6 @@ fun AutoPlaylistScreen(
     onBackClick: () -> Unit = {},
 ) {
     val playerConnection = LocalPlayerConnection.current
-    val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val database: MusicDatabase = koinInject()
     val audioCacheManager: AudioCacheManager = koinInject()
     val songDownloadManager: SongDownloadManager = koinInject()

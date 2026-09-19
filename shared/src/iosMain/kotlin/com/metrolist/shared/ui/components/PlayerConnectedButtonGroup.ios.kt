@@ -80,7 +80,6 @@ actual fun PlayerConnectedButtonGroup(
     touchTarget: Dp,
 ) {
     val iconSize = if (compact) 20.dp else 24.dp
-    val buttonHeight = touchTarget
     val buttonWidth = touchTarget + 2.dp
 
     val actions =
@@ -173,7 +172,7 @@ actual fun PlayerConnectedButtonGroup(
         expandedRatio = 1f,
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.height(buttonHeight),
+        modifier = modifier.height(touchTarget),
     ) {
         actions.forEachIndexed { index, action ->
             customItem(

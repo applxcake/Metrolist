@@ -128,7 +128,7 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                     OnboardingPage.WELCOME -> stringResource(Res.string.onboarding_tagline)
                     OnboardingPage.CRASH_REPORTS -> stringResource(Res.string.onboarding_crash_reports_title)
                     OnboardingPage.FINISH -> stringResource(Res.string.onboarding_finish_title)
-                    else -> kotlin.error("Unsupported desktop onboarding page")
+                    else -> error("Unsupported desktop onboarding page")
                 },
             description =
                 when (page) {

@@ -60,7 +60,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 
@@ -358,7 +360,7 @@ class IosPlaybackControllerTest {
                     val snapshot = player.queueSnapshot()
                     assertEquals(persistentShuffle, snapshot.isShuffled)
                     assertEquals(if (persistentShuffle) 0 else 2, snapshot.currentIndex)
-                    assertTrue(snapshot.displayedItems[snapshot.currentIndex] === replacement[2])
+                    assertSame(snapshot.displayedItems[snapshot.currentIndex], replacement[2])
                     assertEquals(replacement, snapshot.originalItems)
                     assertEquals(replacement.toSet(), snapshot.displayedItems.toSet())
                     Settings.shared.persistentShuffleAcrossQueues = false
@@ -599,8 +601,8 @@ class IosPlaybackControllerTest {
                 val savedQueue = player.queueSnapshot()
                 assertEquals(songs, savedQueue.originalItems)
                 assertTrue(savedQueue.isShuffled)
-                assertFalse(savedQueue.displayedItems == savedQueue.originalItems)
-                advanceTimeBy(300L)
+                assertNotEquals(savedQueue.displayedItems, savedQueue.originalItems)
+                advanceTimeBy(300L.milliseconds)
                 runCurrent()
                 val persisted = Json.decodeFromString<IosPersistedPlaybackState>(settings.persistentPlaybackState)
                 assertEquals(savedQueue, persisted.queue)

@@ -27,6 +27,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlin.time.Duration.Companion.milliseconds
 
 const val FRIENDS_REFRESH_INTERVAL_MS = 60_000L
 const val FRIENDS_BACKGROUND_REFRESH_INTERVAL_MS = 5 * 60_000L
@@ -130,7 +131,7 @@ class FriendsViewModel(
                         // A non-network failure must not kill the loop or strand the spinner.
                         _uiState.update { it.copy(isLoading = false, error = error.message.orEmpty()) }
                     }
-                    delay(intervalMs)
+                    delay(intervalMs.milliseconds)
                 }
             }
     }

@@ -32,6 +32,6 @@ class DesktopPlatformSupportTest {
             directory.deleteRecursively()
         }
 
-        assertFalse(isOmarchy(osRelease = "ID=arch", omarchyPath = null, installationDirectories = emptyList<File>()))
+        assertFalse(isOmarchy(osRelease = "ID=arch", omarchyPath = null, installationDirectories = emptyList()))
     }
 }

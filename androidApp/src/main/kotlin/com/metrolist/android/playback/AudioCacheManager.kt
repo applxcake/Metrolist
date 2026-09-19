@@ -511,7 +511,9 @@ class AudioCacheManager(
                         check(downloadedBytes + read <= maxAllowedBytes) {
                             "Audio download exceeded the expected size"
                         }
-                        check(tempFile.parentFile?.usableSpace ?: 0L > read + MIN_FREE_SPACE_BYTES) {
+                        check(
+                            (tempFile.parentFile?.usableSpace ?: 0L) > read + MIN_FREE_SPACE_BYTES,
+                        ) {
                             "Insufficient space for audio download"
                         }
                         output.write(buffer, 0, read)
@@ -641,7 +643,9 @@ class AudioCacheManager(
                         val read = input.read(buffer)
                         if (read == -1) break
                         check(chunkBytes + read <= expectedBytes) { "Range response exceeded requested size" }
-                        check(tempFile.parentFile?.usableSpace ?: 0L > read + MIN_FREE_SPACE_BYTES) {
+                        check(
+                            (tempFile.parentFile?.usableSpace ?: 0L) > read + MIN_FREE_SPACE_BYTES,
+                        ) {
                             "Insufficient space for audio download"
                         }
                         output.write(buffer, 0, read)
@@ -669,7 +673,7 @@ class AudioCacheManager(
         bytes: Long,
     ) {
         check(bytes in 1..MAX_AUDIO_BYTES) { "Invalid audio download size" }
-        check(file.parentFile?.usableSpace ?: 0L > bytes + MIN_FREE_SPACE_BYTES) {
+        check((file.parentFile?.usableSpace ?: 0L) > bytes + MIN_FREE_SPACE_BYTES) {
             "Insufficient space for audio download"
         }
     }
@@ -747,7 +751,7 @@ class AudioCacheManager(
             val fallbackDir = internalDirectory(KIND_DOWNLOAD)
             return moveToDirectory(source, fallbackDir, fileName, null)
         }
-        val treeUri = Uri.parse(customUriString)
+        val treeUri = customUriString.toUri()
         val parentDocUri =
             DocumentsContract.buildDocumentUriUsingTree(
                 treeUri,
@@ -842,7 +846,7 @@ class AudioCacheManager(
         target.parentFile?.mkdirs()
         val input =
             if (isContentUri(sourcePath)) {
-                context.contentResolver.openInputStream(Uri.parse(sourcePath)) ?: error("Could not open downloaded audio")
+                context.contentResolver.openInputStream(sourcePath.toUri()) ?: error("Could not open downloaded audio")
             } else {
                 File(sourcePath).inputStream()
             }
@@ -852,7 +856,7 @@ class AudioCacheManager(
     private fun audioSize(path: String): Long =
         runCatching {
             if (isContentUri(path)) {
-                context.contentResolver.openAssetFileDescriptor(Uri.parse(path), "r")?.use { descriptor ->
+                context.contentResolver.openAssetFileDescriptor(path.toUri(), "r")?.use { descriptor ->
                     descriptor.length.takeIf { it >= 0L } ?: descriptor.parcelFileDescriptor.statSize
                 } ?: -1L
             } else {
@@ -863,7 +867,7 @@ class AudioCacheManager(
     private fun deleteAudio(path: String): Boolean =
         runCatching {
             if (isContentUri(path)) {
-                val uri = Uri.parse(path)
+                val uri = path.toUri()
                 if (DocumentsContract.isDocumentUri(context, uri)) {
                     DocumentsContract.deleteDocument(context.contentResolver, uri)
                 } else {
@@ -922,7 +926,7 @@ class AudioCacheManager(
             primaryStorageLabel: String,
         ): String =
             runCatching {
-                val uri = Uri.parse(uriString)
+                val uri = uriString.toUri()
                 val docId = DocumentsContract.getTreeDocumentId(uri)
                 if (docId.startsWith("primary:")) {
                     val relativePath = docId.removePrefix("primary:")

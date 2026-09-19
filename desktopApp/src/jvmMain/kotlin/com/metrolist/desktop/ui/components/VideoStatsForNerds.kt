@@ -60,6 +60,7 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 private val StatsBackground = Color.Black.copy(alpha = 0.85f)
 private val LabelColor = Color.White
@@ -79,7 +80,7 @@ fun VideoStatsForNerdsOverlay(
         while (true) {
             stats = PlayerState.getVideoStats()
             currentDateTime = ZonedDateTime.now().format(formatter)
-            delay(250)
+            delay(250.milliseconds)
         }
     }
 

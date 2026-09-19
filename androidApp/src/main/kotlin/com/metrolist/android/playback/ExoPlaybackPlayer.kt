@@ -83,6 +83,7 @@ import timber.log.Timber
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val PREPARATION_TIMEOUT_MS = 15_000L
 private const val RELEASE_STATS_TIMEOUT_MS = 2_000L
@@ -421,7 +422,7 @@ class ExoPlaybackPlayer(
                     updateProgressState(reportSample = true)
                     var lastStateEmitTimeMs = SystemClock.elapsedRealtime()
                     while (isPlaying) {
-                        delay(FAST_POLL_INTERVAL_MS)
+                        delay(FAST_POLL_INTERVAL_MS.milliseconds)
                         val now = SystemClock.elapsedRealtime()
                         if (now - lastStateEmitTimeMs >= STATE_UPDATE_INTERVAL_MS) {
                             lastStateEmitTimeMs = now
@@ -761,7 +762,7 @@ class ExoPlaybackPlayer(
         val reporters = playbackReporters.toList()
         scope.launch(Dispatchers.IO) {
             try {
-                withTimeoutOrNull(RELEASE_STATS_TIMEOUT_MS) {
+                withTimeoutOrNull(RELEASE_STATS_TIMEOUT_MS.milliseconds) {
                     reporters.forEach { it.awaitPendingPings() }
                 }
             } finally {
@@ -931,7 +932,7 @@ class ExoPlaybackPlayer(
                         onVideoSourceOpened = { candidateVideoSource = it },
                     )
                 val preparation =
-                    withTimeoutOrNull(PREPARATION_TIMEOUT_MS) {
+                    withTimeoutOrNull(PREPARATION_TIMEOUT_MS.milliseconds) {
                         when (
                             val ready =
                                 awaitPlayerReady(candidate) {
@@ -948,7 +949,7 @@ class ExoPlaybackPlayer(
                                     candidate.playbackState == Player.STATE_READY &&
                                     !hasSwitchBuffer(candidate.bufferedPosition, candidate.currentPosition, candidate.duration)
                                 ) {
-                                    delay(50L)
+                                    delay(50L.milliseconds)
                                 }
                                 if (candidate.playerError != null) {
                                     MediaPreparationResult.Failed(candidate.playerError!!)
@@ -991,7 +992,7 @@ class ExoPlaybackPlayer(
                                 nextProgressJob =
                                     scope.launch {
                                         while (isCurrentNext(candidate, token) && candidate.isPlaying) {
-                                            delay(STATE_UPDATE_INTERVAL_MS)
+                                            delay(STATE_UPDATE_INTERVAL_MS.milliseconds)
                                             reportNextPlaybackSample(candidate, token, resource, reporter)
                                         }
                                     }
@@ -1452,7 +1453,7 @@ class ExoPlaybackPlayer(
                     previousPlayer.audioSessionId.takeIf { it > 0 }?.let(candidate::setAudioSessionId)
                     candidate.playWhenReady = previousPlayer.playWhenReady
                     val preparation =
-                        withTimeoutOrNull(PREPARATION_TIMEOUT_MS) {
+                        withTimeoutOrNull(PREPARATION_TIMEOUT_MS.milliseconds) {
                             when (
                                 val ready =
                                     awaitPlayerReady(candidate) {
@@ -1504,7 +1505,7 @@ class ExoPlaybackPlayer(
                                         ) {
                                             break
                                         }
-                                        delay(50L)
+                                        delay(50L.milliseconds)
                                     }
                                     MediaPreparationResult.Ready
                                 }
@@ -1925,7 +1926,7 @@ internal class ExoPlaybackBenchmarkPlayer(
             activeSources.forEach(SeekableMediaSource::close)
             activeSources.clear()
             val result =
-                withTimeoutOrNull(PREPARATION_TIMEOUT_MS) {
+                withTimeoutOrNull(PREPARATION_TIMEOUT_MS.milliseconds) {
                     awaitPlayerReady(exo) {
                         exo.setMediaSource(
                             buildMediaSource(

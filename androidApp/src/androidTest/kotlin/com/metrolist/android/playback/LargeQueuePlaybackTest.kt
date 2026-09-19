@@ -28,6 +28,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.time.Duration.Companion.milliseconds
 
 class LargeQueuePlaybackTest {
     @Test
@@ -81,7 +82,7 @@ class LargeQueuePlaybackTest {
 
                 val failure = async(start = CoroutineStart.UNDISPATCHED) { activePlayer.streamFailure.first() }
                 withContext(Dispatchers.Default) { activePlayer.invalidateActiveStreamForNetworkChange() }
-                assertEquals(PlaybackFailureCategory.NETWORK, withTimeout(5_000L) { failure.await() }.category)
+                assertEquals(PlaybackFailureCategory.NETWORK, withTimeout(5_000L.milliseconds) { failure.await() }.category)
             } finally {
                 withContext(Dispatchers.Main) { player?.release() }
                 audioFile.delete()
@@ -108,7 +109,7 @@ class LargeQueuePlaybackTest {
                             active.prepareNextTrack(nextResource, startPaused = true)
                         }
                     active.setPlaybackSpeed(1.25f)
-                    val token = requireNotNull(withTimeout(10_000L) { preparation.await() })
+                    val token = requireNotNull(withTimeout(10_000L.milliseconds) { preparation.await() })
                     val candidate = activeMedia3Player(active, "nextPlayer")
                     assertEquals(1.25f, candidate.playbackParameters.speed, 0f)
 
@@ -183,7 +184,7 @@ class LargeQueuePlaybackTest {
                     assertTrue(active.prepareAndPlay(songs[0], resource, resumePlayback = false))
                     val token =
                         requireNotNull(
-                            withTimeout(10_000L) { active.prepareNextTrack(nextResource, startPaused = true) },
+                            withTimeout(10_000L.milliseconds) { active.prepareNextTrack(nextResource, startPaused = true) },
                         )
 
                     active.updateQueueItems(mapOf(1 to songs[1].copy(title = "Updated")))
@@ -235,11 +236,11 @@ class LargeQueuePlaybackTest {
             try {
                 withContext(Dispatchers.Main) {
                     player = ExoPlaybackPlayer(context)
-                    assertTrue(requireNotNull(player).prepareAndPlay(song, audioResource, resumePlayback = true))
+                    assertTrue(player.prepareAndPlay(song, audioResource, resumePlayback = true))
                 }
                 val activePlayer = requireNotNull(player)
-                withTimeout(5_000L) { activePlayer.isPlaying.first { it } }
-                delay(1_250L)
+                withTimeout(5_000L.milliseconds) { activePlayer.isPlaying.first { it } }
+                delay(1_250L.milliseconds)
                 val previousInstance = activePlayer.currentPlaybackInstanceId
                 val startPosition = withContext(Dispatchers.Main) { activePlayer.getRealtimePositionMs() }
 
@@ -266,7 +267,7 @@ class LargeQueuePlaybackTest {
 
                     activePlayer.pause()
                 }
-                withTimeout(5_000L) { activePlayer.isPlaying.first { !it } }
+                withTimeout(5_000L.milliseconds) { activePlayer.isPlaying.first { !it } }
 
                 assertTrue(
                     withContext(Dispatchers.Main) {
@@ -306,11 +307,11 @@ class LargeQueuePlaybackTest {
                         ),
                     )
                     player.prepare()
-                    withTimeout(5_000L) {
+                    withTimeout(5_000L.milliseconds) {
                         while (player.playbackState != Player.STATE_READY || player.isLoading ||
                             player.bufferedPosition < 20_000L
                         ) {
-                            delay(10L)
+                            delay(10L.milliseconds)
                         }
                     }
                     assertTrue("Loader exceeded the time budget: ${player.bufferedPosition}", player.bufferedPosition in 20_000L..30_000L)

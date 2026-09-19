@@ -8,6 +8,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.net.NetworkInterface
 import java.security.MessageDigest
+import kotlin.time.Duration.Companion.milliseconds
 
 class JvmPlaybackNetworkMonitor(
     private val scope: CoroutineScope,
@@ -27,7 +28,7 @@ class JvmPlaybackNetworkMonitor(
                     lastState = state
                     PlaybackNetworkStateStore.publish(state)
                     if (changed) onNetworkChanged()
-                    delay(pollIntervalMs)
+                    delay(pollIntervalMs.milliseconds)
                 }
             }
     }

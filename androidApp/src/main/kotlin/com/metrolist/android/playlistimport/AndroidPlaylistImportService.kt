@@ -4,7 +4,9 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.IBinder
+import androidx.annotation.RequiresApi
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.metrolist.android.R
@@ -28,6 +30,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Duration.Companion.milliseconds
 
 internal enum class PlaylistImportPreparationType {
     IMPORT_DATA,
@@ -301,6 +304,7 @@ class AndroidPlaylistImportService : Service() {
         AndroidPlaylistImportNotifier.ensureChannel(this)
     }
 
+    @RequiresApi(Build.VERSION_CODES.Q)
     override fun onStartCommand(
         intent: Intent?,
         flags: Int,
@@ -360,7 +364,7 @@ class AndroidPlaylistImportService : Service() {
                 try {
                     val outcome =
                         try {
-                            withTimeout(IMPORT_TIMEOUT_MILLIS) {
+                            withTimeout(IMPORT_TIMEOUT_MILLIS.milliseconds) {
                                 request.work { state ->
                                     PlaylistImportStatusManager.updateProgress(request.statusId, state)
                                     showProgress(request, state)

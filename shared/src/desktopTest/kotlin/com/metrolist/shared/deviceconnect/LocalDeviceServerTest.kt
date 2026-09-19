@@ -16,6 +16,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class LocalDeviceServerTest {
     @Test
@@ -60,7 +61,7 @@ class LocalDeviceServerTest {
                     channel.incoming.firstOrNull()
                 }
             try {
-                withTimeout(2_000) {
+                withTimeout(2_000.milliseconds) {
                     client.webSocket(host = "127.0.0.1", port = port, path = "/connect") {
                         assertEquals(maximum, assertIs<Frame.Text>(incoming.receive()).readText())
                         assertIs<FrameTooBigException>(incoming.receiveCatching().exceptionOrNull())
@@ -82,7 +83,7 @@ class LocalDeviceServerTest {
                     received.complete(channel.incoming.firstOrNull())
                 }
             try {
-                withTimeout(2_000) {
+                withTimeout(2_000.milliseconds) {
                     client.webSocket(host = "127.0.0.1", port = port, path = "/connect") {
                         send("x".repeat(size))
                         if (size > DEVICE_CONNECT_MAX_FRAME_BYTES) {

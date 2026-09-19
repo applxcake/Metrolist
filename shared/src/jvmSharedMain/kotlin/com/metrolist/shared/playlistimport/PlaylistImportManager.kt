@@ -34,6 +34,7 @@ import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.getString
 import java.net.URI
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 
 class PlaylistImportManager(
     private val database: MusicDatabase,
@@ -313,7 +314,7 @@ class PlaylistImportManager(
                 throw error
             } catch (_: Exception) {
                 if (!shouldRetryTrackResolution(attempt)) return null
-                delay(RESOLVE_RETRY_DELAY_MILLIS * (attempt + 1))
+                delay((RESOLVE_RETRY_DELAY_MILLIS * (attempt + 1)).milliseconds)
             }
         }
         return null
@@ -336,7 +337,7 @@ class PlaylistImportManager(
                 }
             if (remoteSongIds.getOrNull()?.contains(songId) == true) return Result.success(Unit)
             if (!shouldRetryRemoteAdd(attempt, remoteSongIds.isSuccess)) return failure
-            delay(REMOTE_ADD_RETRY_DELAY_MILLIS * (attempt + 1))
+            delay((REMOTE_ADD_RETRY_DELAY_MILLIS * (attempt + 1)).milliseconds)
             failure = repository.addToPlaylist(playlistId, songId)
         }
         return failure

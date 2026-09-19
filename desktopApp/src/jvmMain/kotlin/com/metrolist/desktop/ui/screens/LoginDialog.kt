@@ -154,7 +154,7 @@ fun LoginDialog(
             val webKitAvailable = rememberLinuxWebKitAvailable()
             if (cleanupRequested) {
                 LaunchedEffect(cleanupAttempt) {
-                    delay(250L)
+                    delay(250L.milliseconds)
                     val result = withContext(Dispatchers.IO) { runCatching { clearWebCookies() } }
                     result.onSuccess { onDismissRequest() }
                     result.onFailure {
@@ -164,7 +164,7 @@ fun LoginDialog(
                 Column(
                     Modifier.fillMaxSize().padding(24.dp),
                     verticalArrangement =
-                        androidx.compose.foundation.layout.Arrangement
+                        Arrangement
                             .spacedBy(12.dp),
                 ) {
                     Text(
@@ -377,7 +377,7 @@ private fun WebViewContent(
         val maxAttempts = 8
         repeat(maxAttempts) { attempt ->
             if (hasCompletedLogin) return null
-            if (attempt > 0) delay(1000L)
+            if (attempt > 0) delay(1000L.milliseconds)
 
             val urlCookies =
                 try {

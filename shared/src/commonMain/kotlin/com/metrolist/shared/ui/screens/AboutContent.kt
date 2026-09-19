@@ -564,7 +564,6 @@ private fun GalaxyOrbitSystem(
         }
 
         displayOrbits.forEachIndexed { orbitIndex, orbitContributors ->
-            val orbitRadius = with(density) { layout.radiiPx[orbitIndex].toDp() }
             val avatarD = with(density) { layout.avatarDiameterPx.toDp() }
             val durationMillis = (40000 + orbitIndex * 15000)
             val reversed = orbitIndex % 2 == 1
@@ -682,7 +681,27 @@ private data class OrbitLayout(
     val radiiPx: FloatArray,
     val avatarDiameterPx: Float,
     val ringCounts: List<Int>,
-)
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+
+        other as OrbitLayout
+
+        if (avatarDiameterPx != other.avatarDiameterPx) return false
+        if (!radiiPx.contentEquals(other.radiiPx)) return false
+        if (ringCounts != other.ringCounts) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = avatarDiameterPx.hashCode()
+        result = 31 * result + radiiPx.contentHashCode()
+        result = 31 * result + ringCounts.hashCode()
+        return result
+    }
+}
 
 private fun computeOrbitLayout(
     maxRadiusPx: Float,

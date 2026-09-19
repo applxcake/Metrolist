@@ -178,14 +178,13 @@ fun FullscreenPlayerView(
                             (minOf(maxW, maxH) * 0.45f).coerceIn(320.dp, 560.dp)
                         }
                     }
-                val animatedArtworkSize by androidx.compose.animation.core.animateDpAsState(
+                val animatedArtworkSize by animateDpAsState(
                     targetValue = targetArtworkSize,
                     animationSpec =
-                        androidx.compose.animation.core.tween(
+                        tween(
                             durationMillis = 400,
                             easing =
-                                androidx.compose.animation.core
-                                    .CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f),
+                                CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f),
                         ),
                     label = "animatedArtworkSize",
                 )

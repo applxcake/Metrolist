@@ -92,7 +92,6 @@ fun AlbumScreen(
     val playerConnection = LocalPlayerConnection.current
     val context = LocalContext.current
     val resources = LocalResources.current
-    val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
     val coroutineScope = rememberCoroutineScope()
     val downloadManager: SongDownloadManager = koinInject()
     val requireDownloadNotifications = rememberDownloadPermissionGate()

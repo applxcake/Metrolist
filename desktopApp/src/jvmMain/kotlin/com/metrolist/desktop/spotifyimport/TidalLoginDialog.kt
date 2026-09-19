@@ -68,7 +68,6 @@ private fun TidalWebViewContent(
     onDismissRequest: () -> Unit,
     onSessionAuthenticated: (sessionId: String, userId: String) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     val webViewState =
         rememberWebViewState(TIDAL_LOGIN_URL).apply {
             webSettings.customUserAgentString = buildTidalBrowserUserAgent()

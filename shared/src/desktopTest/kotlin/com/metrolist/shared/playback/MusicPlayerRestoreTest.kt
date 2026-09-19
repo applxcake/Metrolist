@@ -15,6 +15,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class MusicPlayerRestoreTest {
     @Test
@@ -318,7 +319,7 @@ class MusicPlayerRestoreTest {
                 assertTrue(player.playPaused(current, resource(current.id, file.toString())))
 
                 player.setQueue(listOf(pending), startIndex = 0, startPlaying = true)
-                delay(150)
+                delay(150.milliseconds)
 
                 assertSame(pending, player.songQueue.value.single())
                 assertNull(

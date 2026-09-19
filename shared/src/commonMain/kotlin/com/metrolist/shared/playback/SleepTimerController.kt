@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
 data class SleepTimerState(
@@ -73,7 +74,7 @@ open class SleepTimerController(
                         finish()
                         break
                     }
-                    delay(updateIntervalMs.coerceAtMost(remainingMs))
+                    delay(updateIntervalMs.coerceAtMost(remainingMs).milliseconds)
                 }
             }
     }
@@ -91,7 +92,7 @@ open class SleepTimerController(
                     val currentRemainingMs = currentTrackRemainingMs()
                     _state.value = _state.value.copy(remainingMs = currentRemainingMs)
                     updateFade(currentRemainingMs)
-                    delay(updateIntervalMs)
+                    delay(updateIntervalMs.milliseconds)
                 }
             }
     }

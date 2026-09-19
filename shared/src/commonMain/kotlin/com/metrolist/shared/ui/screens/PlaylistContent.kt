@@ -600,7 +600,7 @@ private fun LazyItemScope.PlaylistSongItemRow(
 }
 
 @Composable
-private fun LazyItemScope.PlaylistSuggestionItemRow(
+private fun PlaylistSuggestionItemRow(
     song: SongItem,
     index: Int,
     count: Int,
