@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources>
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources>
     <string name="home">Ana Sayfa</string>
     <string name="offline_mode">Çevrimdışı mod</string>
     <string name="songs">Şarkılar</string>
@@ -342,7 +339,7 @@
     <string name="settings_search_placeholder">Ayarlarda ara</string>
     <string name="settings_search_results">Arama sonuçları</string>
     <string name="settings_search_no_results">Ayar bulunamadı</string>
-    <string name="settings_search_no_results_desc">\u0022%1$s\u0022 için eşleşme yok</string>
+    <string name="settings_search_no_results_desc">\"%1$s\" için eşleşme yok</string>
     <string name="search_no_results">Sonuç bulunamadı</string>
     <string name="back">Geri</string>
     <string name="appearance_title">Görünüm</string>
@@ -422,11 +419,11 @@
     <string name="appearance_enable_haptic_feedback">Dokunsal geri bildirim</string>
     <string name="appearance_enable_haptic_feedback_description">Düğmelere basıldığında ve etkileşimlerde titreş</string>
     <string name="appearance_auto_playlists">Otomatik çalma listeleri</string>
-    <string name="appearance_show_liked_playlist">\u0022Beğenilenler\u0022 listesini göster</string>
-    <string name="appearance_show_downloaded_playlist">\u0022İndirilenler\u0022 listesini göster</string>
-    <string name="appearance_show_top_playlist">\u0022En Çok Dinlenenler\u0022 listesini göster</string>
-    <string name="appearance_show_uploaded_playlist">\u0022Yüklenenler\u0022 listesini göster</string>
-    <string name="appearance_show_cached_playlist">\u0022Önbelleğe Alınanlar\u0022 listesini göster</string>
+    <string name="appearance_show_liked_playlist">\"Beğenilenler\" listesini göster</string>
+    <string name="appearance_show_downloaded_playlist">\"İndirilenler\" listesini göster</string>
+    <string name="appearance_show_top_playlist">\"En Çok Dinlenenler\" listesini göster</string>
+    <string name="appearance_show_uploaded_playlist">\"Yüklenenler\" listesini göster</string>
+    <string name="appearance_show_cached_playlist">\"Önbelleğe Alınanlar\" listesini göster</string>
     <string name="player_settings_title">Müzik çalar ve ses</string>
     <string name="lyrics_settings_title">Şarkı sözleri</string>
     <string name="lyrics_upstream_providers">Şarkı sözü kaynakları</string>
@@ -1041,7 +1038,7 @@
     <string name="remove_from_recent_question">Son çalınanlardan kaldırılsın mı?</string>
     <string name="remove_from_saved_episodes">Kayıtlı bölümlerden kaldır</string>
     <string name="remove_from_speed_dial">Hızlı Aramadan kaldır</string>
-    <string name="remove_recent_search_description">\u0022%1$s\u0022 son aramalardan kaldırılsın mı?</string>
+    <string name="remove_recent_search_description">\"%1$s\" son aramalardan kaldırılsın mı?</string>
     <string name="remove_recent_search_item_description">%1$s son aramalardan kaldırılsın mı?</string>
     <string name="remove_recent_search_question">Son arama kaldırılsın mı?</string>
     <string name="remove_recent_search_action">Son aramayı kaldır</string>
@@ -1918,7 +1915,7 @@
     <string name="keyboard_shortcuts">Klavye Kısayolları</string>
     <string name="press_x_or_esc_to_dismiss">Kapatmak için %1$s ` veya Esc tuşuna basın</string>
     <string name="search_shortcuts">Kısayollarda ara…</string>
-    <string name="no_shortcuts_matching">\u0022%1$s\u0022 ile eşleşen kısayol bulunamadı</string>
+    <string name="no_shortcuts_matching">\"%1$s\" ile eşleşen kısayol bulunamadı</string>
     <string name="or">veya</string>
     <string name="no_lyrics_for_this_track">Bu parça için şarkı sözü yok</string>
     <string name="shortcuts_playback">Oynatma</string>
@@ -2147,7 +2144,7 @@
     <string name="close_cd">Kapat</string>
     <string name="clear_search_cd">Aramayı temizle</string>
     <string name="back_to_categories_cd">Kategorilere geri dön</string>
-    <string name="searching_for">Aranıyor: \u0022%1$s\u0022</string>
+    <string name="searching_for">Aranıyor: \"%1$s\"</string>
     <string name="tray_playing">Oynatılıyor</string>
     <string name="tray_paused">Duraklatıldı</string>
     <string name="tray_unknown">Bilinmiyor</string>

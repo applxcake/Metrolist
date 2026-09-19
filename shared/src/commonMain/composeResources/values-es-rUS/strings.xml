@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Inicio</string>
     <string name="offline_mode">Modo sin conexión</string>
     <string name="songs">Canciones</string>
@@ -474,7 +471,7 @@
     <string name="blocked_artists">Artistas bloqueados</string>
     <string name="blocked_artists_desc">Artistas bloqueados de filas, recomendaciones y estadísticas</string>
     <string name="blocked_songs_empty">No hay canciones que no te gusten</string>
-    <string name="blocked_songs_empty_desc">Marca una canción como \u0022no me gusta\u0022 para bloquearla de la reproducción y recomendaciones.</string>
+    <string name="blocked_songs_empty_desc">Marca una canción como \"no me gusta\" para bloquearla de la reproducción y recomendaciones.</string>
     <string name="blocked_artists_empty">No hay artistas bloqueados</string>
     <string name="blocked_artists_empty_desc">Bloquea a un artista desde el menú del reproductor para mantenerlo fuera de la reproducción y las recomendaciones.</string>
     <plurals name="blocked_songs_count">
@@ -579,7 +576,7 @@
     <string name="scrobble_connected_as">Conectado como %1$s</string>
     <string name="scrobble_tap_to_disconnect">Toca para desconectar</string>
     <string name="scrobble_enable">Activar el scrobbling</string>
-    <string name="scrobble_now_playing">Actualizaciones de \u0022Reproduciendo ahora\u0022</string>
+    <string name="scrobble_now_playing">Actualizaciones de \"Reproduciendo ahora\"</string>
     <string name="scrobble_connecting">Conectando…</string>
     <string name="scrobble_login_required_error">Ingrese tanto el nombre de usuario como la contraseña</string>
     <string name="scrobble_login_failed">Error al iniciar sesión</string>
@@ -702,7 +699,7 @@
     <string name="updates_changelogs">Registro de cambios</string>
     <string name="updates_last_check">Última búsqueda exitosa de actualizaciones</string>
     <string name="updates_pending_title">Actualización pendiente</string>
-    <string name="updates_download_progress">Descargando la actualización: %1$d%2$s</string>
+    <string name="updates_download_progress">Descargando actualización: %1$d%2$s</string>
     <string name="updates_version">Versión de Metrolist</string>
     <string name="updates_size">Tamaño de la actualización</string>
     <string name="updates_date">Fecha</string>
@@ -2360,7 +2357,7 @@
     <string name="import_error_details_title">Detalles y errores de importación</string>
     <string name="import_error_details_summary">%1$d canciones no se pudieron cargar o encontrar:</string>
     <string name="import_duplicate_playlist_title">La lista de reproducción ya existe</string>
-    <string name="import_duplicate_playlist_message">Ya existe una lista llamada \u0022%1$s\u0022 con %2$d canciones. ¿Importar de todos modos?</string>
+    <string name="import_duplicate_playlist_message">Ya existe una lista llamada \"%1$s\" con %2$d canciones. ¿Importar de todos modos?</string>
     <string name="import_duplicate_playlist_import_anyway">Importar de todos modos</string>
     <string name="import_duplicate_playlist_skip">Omitir</string>
     <string name="import_large_playlist_notice">Se detectó una lista grande (%1$d canciones). La importación se ejecuta en segundo plano y te notificará cuando termine.</string>
@@ -2413,10 +2410,10 @@
     <string name="ms_unit">ms</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="device_connect_confirm_pairing">Confirmar vinculación</string>
+    <string name="device_connect_confirm_pairing">Confirmar emparejamiento</string>
     <string name="device_connect_pairing_code">Código: %1$s</string>
     <string name="device_connect_confirm">Los códigos coinciden</string>
     <string name="import_error_unsupported_playlist_entries">Esta lista de reproducción contiene archivos locales o enlaces directos a los que Android no puede acceder. Importa una lista con enlaces de YouTube o elige los archivos locales en la computadora.</string>
-    <string name="import_error_local_files_require_local_playlist">Los archivos de audio locales solo se pueden importar en una lista de reproducción local.</string>
-    <string name="import_error_file_read_failed">No se pudo leer el archivo de la lista de reproducción. Vuelve a elegirlo y concede acceso al archivo.</string>
+    <string name="import_error_local_files_require_local_playlist">Los archivos de audio locales solo se pueden importar a una lista de reproducción local.</string>
+    <string name="import_error_file_read_failed">No se pudo leer el archivo de la lista de reproducción. Vuelva a elegirlo y conceda acceso al archivo.</string>
 </resources>

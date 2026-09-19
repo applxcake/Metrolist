@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Hem</string>
     <string name="offline_mode">Offline-läge</string>
     <string name="songs">Låtar</string>
@@ -431,7 +428,7 @@
     <string name="lyrics_settings_title">Låttext</string>
     <string name="lyrics_upstream_providers">Källor till låttexter</string>
     <string name="sources">Källor</string>
-    <string name="lyrics_upstream_providers_desc">Ställ in källprioritet med pilknapparna. Aktivera eller inaktivera varje källa. Appen provar aktiverade källor i denna ordning.</string>
+    <string name="lyrics_upstream_providers_desc">Välj och sortera källor i den manuella väljaren. Automatiserad hämtning använder Lyprio, sedan LRCLIB och Zemer; de andra direkta källorna används endast när Lyprio är otillgänglig.</string>
     <string name="lyrics_provider_better_lyrics_description">Ord-synkroniserad TTML med sångarroller, bakgrundssång och translittereringar där sådana finns tillgängliga.</string>
     <string name="lyrics_provider_unison_description">Crowdsourcad matchning av källor via YouTube-ID eller metadata, som kan returnera låttexter synkroniserade på ord- eller radnivå, eller som vanlig låttext.</string>
     <string name="lyrics_provider_lrclib_description">Gemenskapsdriven databas med radssynkroniserad eller vanlig låttext.</string>

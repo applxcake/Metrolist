@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Accueil</string>
     <string name="offline_mode">Mode hors ligne</string>
     <string name="songs">Titres</string>
@@ -17,7 +14,7 @@
     </plurals>
     <string name="history">Historique</string>
     <string name="mood_and_genres">Ambiances et genres</string>
-    <string name="home_footer_greeting">coucou de l\u0027équipe metrolist :3</string>
+    <string name="home_footer_greeting">coucou de l\u0027équipe metrolist :3</string>
     <string name="account">Compte</string>
     <string name="quick_picks">Sélection rapide</string>
     <string name="forgotten_favorites">Favoris oubliés</string>
@@ -107,7 +104,7 @@
     <string name="save">Enregistrer</string>
     <string name="edit_playlist">Modifier la playlist</string>
     <string name="create_playlist">Créer une playlist</string>
-    <string name="could_not_create_playlist">Impossible de créer la playlist : %1$s</string>
+    <string name="could_not_create_playlist">Impossible de créer la playlist : %1$s</string>
     <string name="error_playlist_name_empty">Le nom de la playlist ne peut pas être vide.</string>
     <string name="duplicates">Doublons</string>
     <string name="add_anyway">Ajouter quand même</string>
@@ -143,7 +140,7 @@
     <string name="sleep_timer_end_current_song">Fin du titre en cours</string>
     <string name="sleep_timer_fade_out">Fondu de fin</string>
     <string name="sleep_timer_fade_out_enabled">Baisse progressive du volume pendant la dernière minute.</string>
-    <string name="sleep_timer_remaining">Temps restant : %1$s</string>
+    <string name="sleep_timer_remaining">Temps restant : %1$s</string>
     <string name="sleep_timer_start">Démarrer</string>
     <string name="sleep_timer_cancel">Annuler la minuterie</string>
     <string name="error_unknown">Erreur inconnue</string>
@@ -165,7 +162,7 @@
     <string name="theme_mode">Mode d\u0027affichage</string>
     <string name="pure_black">Noir profond</string>
     <string name="lyrics_provided_by">Paroles fournies par %1$s</string>
-    <string name="lyrics_written_by">Écrit par : %1$s</string>
+    <string name="lyrics_written_by">Écrit par : %1$s</string>
     <string name="lyrics_auto_scroll_btn">Défilement automatique</string>
     <string name="squiggly">Ondulé</string>
     <string name="action_logout">Se déconnecter</string>
@@ -204,7 +201,7 @@
     <string name="song_cache">Cache des titres</string>
     <string name="unlimited">Illimitée</string>
     <string name="clear_all_downloads">Supprimer tous les téléchargements</string>
-    <string name="clear_all_downloads_dialog">Êtes-vous certain·e de vouloir supprimer tous les fichiers audio téléchargés ?</string>
+    <string name="clear_all_downloads_dialog">Êtes-vous certain·e de vouloir supprimer tous les fichiers audio téléchargés ?</string>
     <string name="max_image_cache_size">Taille maximale du cache d\u0027images</string>
     <string name="clear_image_cache">Vider le cache d\u0027images</string>
     <string name="max_song_cache_size">Taille maximale du cache des titres</string>
@@ -247,7 +244,7 @@
     <string name="block_screenshots_desc">Bloque les captures et les enregistrements d\u0027écran. Le contenu de l\u0027application est également masqué dans l\u0027écran des applications récentes et sur les affichages non sécurisés.</string>
     <string name="hidden_playlists">Éléments masqués de la bibliothèque</string>
     <string name="hidden_playlists_desc">Restaure les éléments que vous avez masqués de votre bibliothèque</string>
-    <string name="hidden_playlists_count">Masqué : %1$d</string>
+    <string name="hidden_playlists_count">Masqué : %1$d</string>
     <string name="hidden_playlists_empty">Aucun élément de votre bibliothèque est masqué</string>
     <string name="hidden_playlists_empty_desc">Les éléments que vous masquez depuis l\u0027affichage de la bibliothèque apparaissent ici.</string>
     <string name="hide_from_library">Masquer dans la bibliothèque</string>
@@ -283,8 +280,8 @@
     <string name="credits_view_repo">Voir le dépôt</string>
     <string name="credits_license_name">Licence</string>
     <string name="credits_license_desc">Metrolist est distribué sous la licence GPL-3.0.</string>
-    <string name="wanna_play_favorite_song">Envie d\u0027écouter un titre favori ?</string>
-    <string name="yeah">Ouais !</string>
+    <string name="wanna_play_favorite_song">Envie d\u0027écouter un titre favori ?</string>
+    <string name="yeah">Ouais !</string>
     <string name="credits_collaborators_section">Contributeur·rice·s</string>
     <string name="community_and_info">Communauté et informations</string>
     <string name="buy_mo_a_coffee">Offre un café à Mo</string>
@@ -381,8 +378,8 @@
     <string name="app_font_choose">Choisir un fichier de police</string>
     <string name="app_font_picker_desc">Sélectionnez un fichier TTF ou OTF. Metrolist le copiera dans l\u0027espace de stockage privé de l\u0027application.</string>
     <string name="app_font_system">Police par défaut</string>
-    <string name="app_font_applied">Police utilisée : %1$s</string>
-    <string name="app_font_invalid">Impossible d\u0027utiliser cette police. Veuillez sélectionner un fichier TTF ou OTF valide de moins de 20 Mo.</string>
+    <string name="app_font_applied">Police utilisée : %1$s</string>
+    <string name="app_font_invalid">Impossible d\u0027utiliser cette police. Veuillez sélectionner un fichier TTF ou OTF valide de moins de 20 Mo.</string>
     <string name="app_font_downloads">Téléchargement rapide de polices</string>
     <string name="app_font_checking">Vérification des polices installées…</string>
     <string name="app_font_reset">Réinitialiser la police</string>
@@ -449,7 +446,7 @@
     <string name="appearance_mini_player_swipe_sensitivity">Sensibilité du balayage</string>
     <string name="appearance_navigation_tabs">Barre de navigation</string>
     <string name="appearance_show_home_tab">Afficher l\u0027onglet Accueil</string>
-    <string name="lyrics_upstream_providers_desc">Activez ou désactivez des sources, puis définissez leur ordre de priorité avec les flèches. L\u0027application essaie les sources activées dans l\u0027ordre défini.</string>
+    <string name="lyrics_upstream_providers_desc">Sélectionnez des sources et définissez leur ordre de priorité manuellement. La récupération automatique utilise Lyprio, puis LRCLIB, puis Zemer ; les autres sources directes sont utilisées uniquement lorsque Lyprio n\u0027est pas disponible.</string>
     <string name="appearance_show_uploaded_playlist">Afficher la playlist Téléversés</string>
     <string name="appearance_show_cached_playlist">Afficher la playlist Mis en cache</string>
     <string name="appearance_show_search_tab">Afficher l\u0027onglet Recherche</string>
@@ -469,4 +466,88 @@
     <string name="appearance_show_top_playlist">Afficher la playlist Top</string>
     <string name="lyrics_settings_title">Paroles</string>
     <string name="sources">Sources</string>
+    <string name="lyrics_change_on_tap_desc">Quand l\u0027option est activée, appuyer sur une ligne de paroles déplace la lecture à cet endroit. Quand désactivée, appuyer sur les paroles ne fait rien.</string>
+    <string name="blocked_songs_empty_desc">Appuyez sur \"Je n\u0027aime pas\" pour retirer un titre de la lecture et des recommendations.</string>
+    <string name="lyrics_source_preference">Source de paroles manuelle</string>
+    <string name="blocked_artists_empty_desc">Bloquez un·e artiste pour le·a retirer de la lecture et des recommendations.</string>
+    <string name="spotify_track_limit_warning">Les importations depuis Spotify sont limitées aux 5000 premiers titres de chaque playlist.</string>
+    <plurals name="blocked_songs_count">
+        <item quantity="one">%1$d titre pas aimé</item>
+        <item quantity="many">%1$d titres pas aimés</item>
+        <item quantity="other">%1$d titres pas aimés</item>
+    </plurals>
+    <string name="android_auto_pinned_playlists_desc">Choisissez jusqu\u0027à six playlists à afficher en premier sur l\u0027écran d\u0027accueil de votre voiture pour une lecture en un clic. L\u0027ordre de sélection et préservé.</string>
+    <string name="lyrics_provider_better_lyrics_description">Paroles TTML synchronisées mot par mot avec les rôles des chanteurs, les voix de fond, et les transcriptions quand disponibles.</string>
+    <string name="blocked_songs">Titres pas aimés</string>
+    <string name="lyrics_alignment">Alignement des paroles</string>
+    <string name="lyrics_auto_scroll">Défilement automatique</string>
+    <string name="lyrics_provider_kugou_description">Paroles LRC synchronisées ligne par ligne avec correspondance de durée, particulièrement utile pour la musique chinoise et plus généralement asiatique.</string>
+    <string name="lyrics_display">Affichage</string>
+    <string name="lyrics_provider_lrclib_description">Base de donnée communautaire avec des paroles simples ou synchronisées ligne par ligne.</string>
+    <string name="lyrics_provider_paxsenix_description">Recherche dans Apple Music et récupère les paroles synchronisées mot par mot, les voix de fond, et les transcriptions.</string>
+    <string name="lyrics_provider_lyrics_plus_description">Source multi-backend avec des paroles synchronisées mot par mot ou ligne par ligne, les rôles des chanteurs, les voix de fond, et les transcriptions.</string>
+    <string name="lyrics_show_on_player">Afficher sur le lecteur</string>
+    <string name="lyrics_provider_zemer_description">Paroles pour la musique juive, avec correspondance par identifiant video exact.</string>
+    <string name="lyrics_respect_agent_positioning_desc">Aligner les paroles selon le role (ex. voix de fond).</string>
+    <string name="lyrics_behavior">Comportement des paroles</string>
+    <string name="lyrics_hide_status_bar_fullscreen">Masquer les commandes multimédias en plein écran</string>
+    <string name="lyrics_hide_status_bar_fullscreen_desc">Masque les touches de contrôle multimédias lorsque les paroles sont affichées en plein écran.</string>
+    <string name="lyrics_change_on_tap">Appuyer pour changer</string>
+    <string name="lyrics_auto_scroll_desc">Les paroles synchronisées défilent automatiquement avec la lecture.</string>
+    <string name="lyrics_show_on_player_desc">Affiche la ligne de paroles en cours de lecture sous la pochette du titre dans le lecteur.</string>
+    <string name="history_duration_desc">Durée de lecture minimale d\u0027un titre avant de l\u0027ajouter à l\u0027historique</string>
+    <string name="privacy_blocklists">Liste noire</string>
+    <string name="blocked_songs_desc">Titres ignorés ; masqués des files d\u0027attente, des recommendations et des statistiques</string>
+    <string name="blocked_artists">Artistes bloqué·e·s</string>
+    <string name="android_auto_pinned_playlists">Playlists épinglées en conduite</string>
+    <string name="blocked_artists_desc">Artistes masqué·e·s des files d\u0027attente, des recommendations et des statistiques</string>
+    <string name="blocked_songs_empty">Aucun titre pas aimé</string>
+    <string name="blocked_artists_empty">Aucun·e artiste bloqué·e</string>
+    <string name="android_auto_pinned_playlist_mode">Lecture d\u0027une playlist</string>
+    <string name="android_auto_play_in_order">Lire dans l\u0027ordre</string>
+    <string name="voice_search_unavailable">La recherche vocale n\u0027est pas disponible sur cet appareil.</string>
+    <string name="import_csv_playlist">Importer une playlist depuis un fichier CSV</string>
+    <string name="import_youtube_playlist">Importer une playlist YouTube</string>
+    <plurals name="spotify_playlist_count">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="many">%1$d playlists</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
+    <string name="android_auto_pinned_playlist_mode_desc">Choisissez comment démarre la lecture des playlists épinglées.</string>
+    <string name="android_auto_no_playlists">Aucune playlist disponible.</string>
+    <string name="android_auto_local_playlist">Playlist sauvegardée</string>
+    <string name="android_auto_youtube_playlist">Playlist YouTube</string>
+    <string name="uploaded_playlist_name">Téléversée</string>
+    <string name="prompt_continue_playback">Demander avant de reprendre la lecture</string>
+    <string name="prompt_continue_playback_desc">À l\u0027ouverture de l\u0027application, restaure la file d\u0027attente précédemment mise en pause et demande avant de reprendre la lecture.</string>
+    <string name="continue_playback_title">Reprendre la lecture ?</string>
+    <string name="continue_playback_message">Reprendre la lecture de \"%1$s\" ?</string>
+    <string name="yes">Oui</string>
+    <string name="no">Non</string>
+    <string name="voice_search_prompt">Que voulez-vous écouter ?</string>
+    <string name="import_youtube_playlist_description">Copier une playlist publique dans une nouvelle playlist ou une existante</string>
+    <string name="import_spotify_playlist_description">Connectez vous à Spotify, choisissez une ou plusieurs playlists, prévisualiser leurs titres, et faites les correspondre avec leurs équivalents sur YouTube Music</string>
+    <string name="spotify_sign_in">Se connecter à Spotify</string>
+    <string name="spotify_import_multiple_title">Importer des playlists Spotify</string>
+    <string name="spotify_import_multiple_description">Chaque playlist Spotify va être importée en tant que playlist distincte en gardant son nom actuel.</string>
+    <string name="spotify_loading_title">Chargement des playlists</string>
+    <plurals name="spotify_selected_playlist_count">
+        <item quantity="one">%1$d playlist sélectionnée</item>
+        <item quantity="many">%1$d playlists sélectionnées</item>
+        <item quantity="other">%1$d playlists sélectionnées</item>
+    </plurals>
+    <string name="android_auto_pinned_playlists_count">Épinglées : %1$d sur %2$d</string>
+    <string name="android_auto_choose_pinned_playlists">Sélectionnez vos playlists de conduite</string>
+    <string name="voice_search">Recherche vocale</string>
+    <string name="backup_restore_title">Sauvegarde et importation</string>
+    <plurals name="blocked_artists_count">
+        <item quantity="one">%1$d artiste bloqué·e</item>
+        <item quantity="many">%1$d artistes bloqué·e·s</item>
+        <item quantity="other">%1$d artistes bloqué·e·s</item>
+    </plurals>
+    <string name="my_top_100">Mon top 100</string>
+    <string name="spotify_sign_in_again">Se connecter de nouveau</string>
+    <string name="spotify_choose_playlists_supporting">Sélectionnez les playlists que vous voulez importer dans Metrolist.</string>
+    <string name="spotify_matching_title">Titres correspondants</string>
+    <string name="lyrics_provider_unknown_description">Source de paroles additionnelle.</string>
 </resources>

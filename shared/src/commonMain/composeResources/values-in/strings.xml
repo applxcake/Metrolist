@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Beranda</string>
     <string name="offline_mode">Mode offline</string>
     <string name="songs">Lagu</string>
@@ -13,7 +10,7 @@
     <plurals name="n_selected">
         <item quantity="other">%1$d dipilih</item>
     </plurals>
-    <string name="history">Riwayat</string>
+    <string name="history">Riwayat mendengarkan</string>
     <string name="mood_and_genres">Mood dan Genre</string>
     <string name="home_footer_greeting">hai dari tim metrolist :3</string>
     <string name="account">Akun</string>
@@ -386,14 +383,14 @@
     <string name="lyrics_settings_title">Lirik</string>
     <string name="lyrics_upstream_providers">Sumber lirik</string>
     <string name="sources">Sumber</string>
-    <string name="lyrics_upstream_providers_desc">Atur prioritas sumber dengan tombol panah. Aktifkan atau nonaktifkan setiap sumber. Aplikasi akan mencoba sumber yang diaktifkan sesuai urutan ini.</string>
+    <string name="lyrics_upstream_providers_desc">Pilih dan urutkan sumber di pemilih manual. Pengambilan otomatis menggunakan Lyprio, lalu LRCLIB dan Zemer; sumber langsung lainnya hanya digunakan saat Lyprio tidak tersedia.</string>
     <string name="lyrics_provider_zemer_description">Lirik untuk musik Yahudi, dicocokkan berdasarkan ID video yang tepat.</string>
     <string name="lyrics_provider_unknown_description">Sumber lirik tambahan.</string>
     <string name="lyrics_text_position_left">Kiri</string>
     <string name="lyrics_text_position_center">Tengah</string>
     <string name="lyrics_text_position_right">Kanan</string>
     <string name="lyrics_alignment">Penyelarasan lirik</string>
-    <string name="lyrics_source_preference">Preferensi sumber lirik</string>
+    <string name="lyrics_source_preference">Sumber lirik manual</string>
     <string name="lyrics_hide_status_bar_fullscreen">Sembunyikan kontrol media dalam layar penuh</string>
     <string name="lyrics_hide_status_bar_fullscreen_desc">Sembunyikan kontrol media saat mode layar penuh lirik aktif.</string>
     <string name="lyrics_change_on_tap">Ubah lirik saat ditekan</string>
@@ -426,7 +423,7 @@
     <string name="prompt_continue_playback">Tanya sebelum melanjutkan pemutaran</string>
     <string name="prompt_continue_playback_desc">Pulihkan antrean yang dijeda sebelumnya dan tanya sebelum melanjutkan pemutaran saat aplikasi dibuka.</string>
     <string name="continue_playback_title">Lanjutkan pemutaran?</string>
-    <string name="continue_playback_message">Lanjutkan pemutaran \u0022%1$s\u0022?</string>
+    <string name="continue_playback_message">Lanjutkan pemutaran \"%1$s\"?</string>
     <string name="yes">Ya</string>
     <string name="no">Tidak</string>
     <string name="voice_search">Pencarian suara</string>
@@ -1143,7 +1140,7 @@
     <string name="import_error_empty_playlist">Playlist tidak memiliki lagu yang dapat diimpor.</string>
     <string name="import_error_load_failed">Gagal memuat playlist: %1$s</string>
     <string name="import_duplicate_playlist_title">Playlist sudah ada</string>
-    <string name="import_duplicate_playlist_message">Playlist bernama \u0022%1$s\u0022 sudah ada dengan %2$d lagu. Tetap impor?</string>
+    <string name="import_duplicate_playlist_message">Playlist bernama \"%1$s\" sudah ada dengan %2$d lagu. Tetap impor?</string>
     <string name="import_duplicate_playlist_import_anyway">Tetap impor</string>
     <string name="import_duplicate_playlist_skip">Lewati</string>
     <string name="import_review_tracks_title">Pratinjau Lagu (%1$d)</string>
@@ -1190,4 +1187,40 @@
     <string name="import_error_unsupported_playlist_entries">Playlist ini berisi file lokal atau tautan langsung yang tidak dapat diakses Android. Impor playlist berisi tautan YouTube, atau pilih file lokal di desktop.</string>
     <string name="import_error_local_files_require_local_playlist">File audio lokal hanya dapat diimpor ke playlist lokal.</string>
     <string name="import_error_file_read_failed">File playlist tidak dapat dibaca. Pilih lagi dan berikan akses file.</string>
+    <string name="settings_lyrics_description">Pengambilan dan penerjemahan lirik</string>
+    <string name="appearance_app_icon_credit">Ikon alternatif dari Kayé (@thy_k on Discord)</string>
+    <string name="lyrics_show_on_player_desc">Tampilkan baris lirik yang sedang aktif di bawah sampul album.</string>
+    <string name="sponsor_android_development">Sponsor pengembangan Android</string>
+    <string name="discord_rich_presence">Rich presence</string>
+    <string name="theme_palette_vibrant">Cerah (Vibrant)</string>
+    <string name="progress_bar">Bilah kemajuan</string>
+    <string name="immersive_player_description">Sembunyikan bilah sistem saat pemutar diperluas</string>
+    <string name="appearance_mini_player_swipe_sensitivity">Sensitivitas usapan</string>
+    <string name="lyrics_provider_better_lyrics_description">TTML yang disinkronkan per kata dengan peran penyanyi, vokal latar, dan transliterasi jika tersedia.</string>
+    <string name="lyrics_provider_unison_description">Pencocokan sumber berbasis kontribusi komunitas melalui ID YouTube atau metadata yang dapat menyediakan lirik yang disinkronkan per kata, per baris, atau lirik biasa.</string>
+    <string name="lyrics_provider_paxsenix_description">Mencari di Apple Music dan mengambil lirik yang disinkronkan per kata, vokal latar, serta transliterasi.</string>
+    <string name="lyrics_auto_scroll_desc">Gulir lirik yang disinkronkan secara otomatis mengikuti pemutaran.</string>
+    <string name="lyrics_provider_lrclib_description">Basis data komunitas dengan lirik yang disinkronkan per baris atau lirik biasa.</string>
+    <string name="block_screenshots_desc">Memblokir tangkapan layar dan perekaman layar. Konten aplikasi juga disembunyikan dari Terbaru dan tampilan non-aman lainnya.</string>
+    <string name="theme_palette_style_system_description">Dikendalikan oleh Android saat warna sistem aktif</string>
+    <string name="song_cache_location_custom_desc">Folder kustom dipilih via Storage Access Framework</string>
+    <plurals name="authors_contributions">
+        <item quantity="other">%1$d kontribusi</item>
+    </plurals>
+    <string name="blocked_artists_empty_desc">Blokir artis dari menu pemutar agar lagu dari artis tersebut tidak diputar dan tidak muncul dalam rekomendasi.</string>
+    <string name="mysterious_fourth_tab_description">Tab lainnya disembunyikan. Buka menu akun untuk membuka Pengaturan dan menampilkan tab tersebut.</string>
+    <string name="blocked_songs_empty_desc">Tandai lagu sebagai tidak disukai dari menu pemutar agar lagu tersebut tidak diputar dan tidak muncul dalam rekomendasi.</string>
+    <string name="block_screenshots">Blokir tangkapan layar</string>
+    <string name="credits_lyrics_ui_services">UI dan layanan lirik</string>
+    <string name="lyrics_change_on_tap_desc">Saat aktif, mengetuk baris akan melompat ke awal baris tersebut. Saat tidak aktif, ketukan tidak memberikan efek apa pun.</string>
+    <string name="appearance_mini_player_type">Tipe pemutar mini</string>
+    <string name="lyrics_provider_kugou_description">LRC yang disinkronkan per baris dengan durasi yang sesuai, terutama berguna untuk musik Tiongkok dan Asia.</string>
+    <string name="theme_palette_tonal_spot">Titik tonal</string>
+    <string name="theme_palette_fruit_salad">Salad buah (Fruid salad)</string>
+    <string name="app_icon_arctic_haze">Kabut Arktik (Arctic Haze)</string>
+    <string name="app_icon_metromallow">Metromallow</string>
+    <string name="app_icon_pride_special">Edisi Spesial Pride</string>
+    <string name="app_font_downloads">Unduhan font cepat</string>
+    <string name="android_auto_pinned_playlist_mode">Pemutar playlist</string>
+    <string name="animated_cover_cache">Cache Animasi Sampul</string>
 </resources>

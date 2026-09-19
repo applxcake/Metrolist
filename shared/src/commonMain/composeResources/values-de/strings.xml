@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Startseite</string>
     <string name="offline_mode">Offline-Modus</string>
     <string name="songs">Songs</string>
@@ -226,9 +223,9 @@
     <string name="enable_animated_covers">Animierte Cover aktivieren</string>
     <string name="enable_animated_covers_desc">Zeige animierte Album-Cover von Apple Music, wenn verfügbar. Höhere Speicher- und Datennutzung.</string>
     <string name="pause_listen_history">Hörverlauf pausieren</string>
-    <string name="queue_youtube_history_when_offline">Speichern des Hörverlaufs wenn Offline</string>
-    <string name="queue_youtube_history_when_offline_desc">Wenn aktiviert, werden Songs, die mit dem Hörverlauf synchronisiert werden können, erneut synchronisiert, sobald du wieder online bist. Pausierter Hörverlauf und die Mindestspieldauer gelten weiterhin.</string>
-    <string name="search_history">Hörverlauf durchsuchen</string>
+    <string name="queue_youtube_history_when_offline">Speichern des Youtube-Verlaufs wenn Offline</string>
+    <string name="queue_youtube_history_when_offline_desc">Wenn aktiviert, werden Songs, die mit dem Verlauf synchronisiert werden können, erneut versucht zu synchronisieren, sobald du wieder online bist. Pausierter Verlauf und die Mindestspieldauer gelten weiterhin.</string>
+    <string name="search_history">Verlauf durchsuchen</string>
     <string name="pause_search_history">Suchverlauf pausieren</string>
     <string name="clear_search_history">Suchverlauf löschen</string>
     <string name="settings_clear_search_history_description">Entferne gespeicherte Suchanfragen von diesem Gerät und von YouTube.</string>
@@ -254,7 +251,7 @@
     <string name="restore_failed">Wiederherstellen der Sicherung fehlgeschlagen</string>
     <string name="dismiss">Ablehnen</string>
     <string name="preview">Vorschau</string>
-    <string name="about">Über Metrolist</string>
+    <string name="about">Über</string>
     <string name="app_version">App-Version</string>
     <string name="credits_lead_developer">Lead-Entwickler</string>
     <string name="credits_android_lead">Lead Android-Entwickler</string>
@@ -390,7 +387,7 @@
     <string name="appearance_mini_player_type">Mini-Player Typ</string>
     <string name="appearance_player">Player</string>
     <string name="appearance_player_style">Player-Stil</string>
-    <string name="appearance_player_style_description">Player, Cover, Hintergründe, Slider, Schaltflächen-Farben</string>
+    <string name="appearance_player_style_description">Player, Cover, Hintergründe, Slider, Schaltflächen</string>
     <string name="player_artwork_description">Hochauflösende und animierte Grafiken</string>
     <string name="miniplayer_style_description">Typ und Hintergrund</string>
     <string name="layout">Layout</string>
@@ -422,16 +419,16 @@
     <string name="appearance_enable_haptic_feedback">Haptisches Feedback</string>
     <string name="appearance_enable_haptic_feedback_description">Bei Knopfdruck und Interaktionen vibrieren</string>
     <string name="appearance_auto_playlists">Automatische Playlists</string>
-    <string name="appearance_show_liked_playlist">\u0022Gelikte Songs\u0022-Playlist anzeigen</string>
-    <string name="appearance_show_downloaded_playlist">\u0022Downloads\u0022-Playlist anzeigen</string>
+    <string name="appearance_show_liked_playlist">\"Gelikte Songs\"-Playlist anzeigen</string>
+    <string name="appearance_show_downloaded_playlist">\"Downloads\"-Playlist anzeigen</string>
     <string name="appearance_show_top_playlist">Top-Playlist anzeigen</string>
-    <string name="appearance_show_uploaded_playlist">\u0022Hochgeladen\u0022-Playlist anzeigen</string>
-    <string name="appearance_show_cached_playlist">\u0022Im Cache\u0022-Playlist anzeigen</string>
+    <string name="appearance_show_uploaded_playlist">\"Hochgeladen\"-Playlist anzeigen</string>
+    <string name="appearance_show_cached_playlist">\"Im Cache\"-Playlist anzeigen</string>
     <string name="player_settings_title">Player und Audio</string>
     <string name="lyrics_settings_title">Lyrics</string>
     <string name="lyrics_upstream_providers">Lyrics Quellen</string>
     <string name="sources">Quellen</string>
-    <string name="lyrics_upstream_providers_desc">Stelle die Priorität der verschiedenen Quellen mit den Pfeiltasten ein. Schalte einzelne Quellen an oder aus. Die App versucht aktivierte Quellen in dieser Reihenfolge zu verwenden.</string>
+    <string name="lyrics_upstream_providers_desc">Wähle und ordne Quellen im manuellen Auswähler. Automatischer Abruf verwendet Lyprio, dann LRCLIB und Zemer; die anderen direkten Quellen werden nur verwendet, wenn Lyprio nicht verfügbar ist.</string>
     <string name="lyrics_provider_better_lyrics_description">Wortsynchronisiertes TTML mit Sänger-Rollen, Backing Vocals und Transliterationen, sofern verfügbar.</string>
     <string name="lyrics_provider_unison_description">Crowdsourcing-basierte Quelle, die anhand der YouTube-ID oder Metadaten wortsynchrone, zeilensynchrone oder einfache Lyrics liefern kann.</string>
     <string name="lyrics_provider_lrclib_description">Community Datenbank mit zeilensynchronen oder einfachen Lyrics.</string>
@@ -447,7 +444,7 @@
     <string name="lyrics_respect_agent_positioning_desc">Lyrics basierend auf der Agenten-Rolle ausrichten (z. B. Hintergrundgesang).</string>
     <string name="lyrics_alignment">Lyrics-Ausrichtung</string>
     <string name="lyrics_behavior">Lyrics-Verhalten</string>
-    <string name="lyrics_source_preference">Bevorzugte Lyrics-Quelle</string>
+    <string name="lyrics_source_preference">Manuelle Lyrics-Quelle</string>
     <string name="lyrics_hide_status_bar_fullscreen">Mediensteuerung im Vollbild ausblenden</string>
     <string name="lyrics_hide_status_bar_fullscreen_desc">Blendet die Mediensteuerung aus, wenn der Vollbildmodus aktiv ist.</string>
     <string name="lyrics_change_on_tap">Zeile beim Tippen wechseln</string>
@@ -492,7 +489,7 @@
     <string name="prompt_continue_playback">Vor dem Fortsetzen der Wiedergabe fragen</string>
     <string name="prompt_continue_playback_desc">Stellt die vorherige Warteschlange pausiert wieder her und fragt beim Öffnen der App vor dem Fortsetzen der Wiedergabe nach.</string>
     <string name="continue_playback_title">Wiedergabe fortsetzen?</string>
-    <string name="continue_playback_message">Wiedergabe von \u0022%1$s\u0022 fortsetzen?</string>
+    <string name="continue_playback_message">Wiedergabe von \"%1$s\" fortsetzen?</string>
     <string name="yes">Ja</string>
     <string name="no">Nein</string>
     <string name="voice_search">Sprachsuche</string>
@@ -563,7 +560,7 @@
     <string name="scrobble_connected_as">Verbunden als %1$s</string>
     <string name="scrobble_tap_to_disconnect">Tippen zum Trennen</string>
     <string name="scrobble_enable">Scrobbeln aktivieren</string>
-    <string name="scrobble_now_playing">\u0022Aktuelle Wiedergabe\u0022-Updates</string>
+    <string name="scrobble_now_playing">\"Aktuelle Wiedergabe\"-Updates</string>
     <string name="scrobble_connecting">Verbindung wird hergestellt…</string>
     <string name="scrobble_login_required_error">Bitte gib Benutzername und Passwort ein</string>
     <string name="scrobble_login_failed">Anmeldung fehlgeschlagen</string>
@@ -709,7 +706,7 @@
     <string name="updates_release_unavailable">Dieses Version beinhaltet keine kompatible APK.</string>
     <string name="updates_release_notes_title">Was ist neu in Metrolist-Version %1$s</string>
     <string name="device_connect_title">Geräteverbindung</string>
-    <string name="device_connect_summary">Verbinde Geräte, die mit demselben Account angemeldet sind. Die Verbindung ist verschlüsselt (ECDH + AES-GCM).</string>
+    <string name="device_connect_summary">Kopple vertraute Geräte in deinem lokalen Netzwerk. Die Verbindungen sind verschlüsselt.</string>
     <string name="device_connect_beta">Beta</string>
     <string name="device_connect_enable">Aktivieren</string>
     <string name="device_connect_open_mode">Offener Modus: Du bist nicht angemeldet, daher kann sich jedes Gerät in der Nähe mit diesem koppeln.</string>
@@ -725,7 +722,7 @@
     <string name="device_connect_loopback">Führe Loopback-Selbsttest aus</string>
     <string name="device_connect_rescan">Erneut scannen</string>
     <string name="device_connect_account_mismatch">Anderer Account</string>
-    <string name="device_connect_permission_needed">\u0022Geräte in der Nähe\u0022-Berechtigung ist erforderlich, um Geräte im Netzwerk zu finden.</string>
+    <string name="device_connect_permission_needed">Zugriff auf das lokale Netzwerk ist erforderlich, um Geräte zu finden und sich zu verbinden.</string>
     <string name="device_connect_grant_permission">Berechtigung gewähren</string>
     <string name="device_connect_log">Verbindungsprotokoll</string>
     <string name="device_connect_log_events">Ereignisse</string>
@@ -744,7 +741,7 @@
     <string name="lastfm_friends_loading">Lade Freundesaktivität…</string>
     <string name="lastfm_friends_empty">Derzeit keine Aktivität von Freunden. Folgt euch gegenseitig auf Last.fm, um Freunde zu werden.</string>
     <string name="lastfm_friends_error">Konnte Freundesaktivität nicht laden</string>
-    <string name="side_menu_pin_to_app_bar">\u0022An App-Leiste anheften\u0022</string>
+    <string name="side_menu_pin_to_app_bar">An App-Leiste anheften</string>
     <string name="side_menu_unpin_from_app_bar">Von App-Leiste lösen</string>
     <string name="action_cannot_be_undone">Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="add">Hinzufügen</string>
@@ -757,7 +754,7 @@
     <string name="ai_default_json_array_prompt">Standard-Prompt für präzises JSON-Array</string>
     <string name="ai_detector_model_automatic_only">Nur im automatischen Modus verwendet</string>
     <string name="ai_prompt">Prompt</string>
-    <string name="ai_prompt_line_count_description">Optional. Nutze {lineCount}, wenn du die genaue Eingabezeilenzahl in deinem Prompt benötigst.</string>
+    <string name="ai_prompt_line_count_description">Optional. Nutze {lineCount}, wenn du die genaue Eingabezeilenanzahl in deinem Prompt benötigst.</string>
     <string name="ai_provider_default">Standard des Anbieters</string>
     <string name="ai_provider_compatible">%1$s kompatibel</string>
     <string name="ai_provider_keyless">%1$s (ohne Schlüssel)</string>
@@ -776,7 +773,7 @@
     <string name="device_language">Gerätesprache</string>
     <string name="ai_translation_trigger">Auslöser</string>
     <string name="ai_translation_trigger_automatic_description">Erkenne Sprache, übersetze dann nur bei Bedarf</string>
-    <string name="ai_translation_trigger_manual_description">Nutze den Lyrics-Menü-Schalter pro Song</string>
+    <string name="ai_translation_trigger_manual_description">Nutze den Lyrics-Menüschalter pro Song</string>
     <string name="album">Album</string>
     <string name="album_default_genre">Pop</string>
     <string name="album_link">Album-Link</string>
@@ -797,12 +794,12 @@
     <string name="block">Blockieren</string>
     <string name="block_artist">Künstler blockieren</string>
     <string name="blurred_artwork">Verschwommene Grafiken</string>
-    <string name="liquid">Liquid</string>
+    <string name="liquid">Flüssig</string>
     <string name="browse">Durchsuchen</string>
     <string name="cached_audio">Gecachtes Audio</string>
     <string name="checking_shazam_fingerprint">Generiere einen Fingerprint und gleiche ihn mit Shazam ab.</string>
     <string name="choose_lyrics">Wähle Lyrics</string>
-    <string name="clear_recent_from_searches_question">Kürzlich aus Suchanfragen leeren?</string>
+    <string name="clear_recent_from_searches_question">Songs von kürzlichen Suchanfragen entfernen?</string>
     <string name="clear_recent_searches_question">Kürzliche Suchen leeren?</string>
     <string name="clear_recognition_history_description">Alle erkannten Songs werden von diesem Gerät gelöscht.</string>
     <string name="clear_recognition_history_question">Erkennungsverlauf löschen?</string>
@@ -816,12 +813,12 @@
     <string name="could_not_add_to_playlist">Konnte nicht zu %1$s hinzugefügt werden: %2$s</string>
     <string name="could_not_finish_adding_song">Hinzufügen zu %1$s konnte nicht abgeschlossen werden: %2$s</string>
     <string name="could_not_finish_removing_songs">Entfernen der Songs konnte nicht abgeschlossen werden: %1$s</string>
-    <string name="could_not_queue_download">Datei konnte nicht zum Herunterladen eingereiht werden</string>
+    <string name="could_not_queue_download">Konnte nicht zum Herunterladen eingereiht werden</string>
     <string name="country_poland">Polen</string>
     <string name="credits">Credits</string>
     <string name="decrease">Verringern</string>
     <string name="deepl_api_key">DeepL API-Schlüssel</string>
-    <string name="delete_all_recent_from_searches_question">Alle Songs in kürzlich aus Suchanfragen löschen?</string>
+    <string name="delete_all_recent_from_searches_question">Alle Songs aus den kürzlichen Suchanfragen löschen?</string>
     <string name="delete_all_recent_searches_question">Alle kürzlichen Suchanfragen löschen?</string>
     <string name="delete_downloaded_audio">Heruntergeladenes Audio löschen</string>
     <string name="delete_downloaded_episodes">Heruntergeladene Episoden löschen</string>
@@ -873,12 +870,12 @@
     <string name="hidden_item_type_other">Andere</string>
     <string name="history_also_delete_from_youtube">Auch von YouTube löschen</string>
     <string name="history_delete_from_youtube">Auch von YouTube löschen</string>
-    <string name="history_delete_item_title">Eintrag aus dem Hörverlauf löschen?</string>
+    <string name="history_delete_item_title">Eintrag aus dem Verlauf löschen?</string>
     <string name="history_delete_locally">Lokal löschen</string>
-    <string name="history_deleting_message">Bitte warte, während der Eintrag aus dem Hörverlauf gelöscht wird.</string>
-    <string name="history_deleting_title">Eintrag aus Hörverlauf löschen</string>
+    <string name="history_deleting_message">Bitte warte, während der Eintrag aus dem Verlauf gelöscht wird.</string>
+    <string name="history_deleting_title">Eintrag aus Verlauf löschen</string>
     <string name="history_edit_metadata_title">Scrobble-Metadaten bearbeiten</string>
-    <string name="history_empty">Noch keinen Hörverlauf</string>
+    <string name="history_empty">Noch keinen Wiedergabeverlauf</string>
     <string name="history_just_now">jetzt</string>
     <string name="history_listening_title">Hörverlauf</string>
     <string name="history_no_search_results">In deinem Verlauf wurden keine Ergebnisse gefunden</string>
@@ -1139,7 +1136,7 @@
     <string name="title">Titel</string>
     <string name="token_login">Token-Login</string>
     <string name="top_results">Top-Ergebnisse</string>
-    <string name="total_listening">Gesamthörzeit</string>
+    <string name="total_listening">Gesamtwiedergaben</string>
     <string name="total_time_listening">Gesamthörzeit</string>
     <string name="track">Song</string>
     <string name="tracks">Songs</string>
@@ -1340,7 +1337,7 @@
     </plurals>
     <string name="sleep_timer_custom">Benutzerdefiniert</string>
     <string name="player_settings_category">Kategorie</string>
-    <string name="disable_load_more_when_repeat_all">Automatisches Laden im Wiederholungsmodus \u0022Alle\u0022 deaktivieren</string>
+    <string name="disable_load_more_when_repeat_all">Automatisches Laden im Wiederholungsmodus \"Alle\" deaktivieren</string>
     <string name="disable_load_more_when_repeat_all_desc">Nicht automatisch weitere Songs oder ähnliche Inhalte laden, wenn der Wiederholungsmodus „Alle“ aktiviert ist</string>
     <string name="pause_music_when_media_is_muted">Musik pausieren, wenn Medien stummgeschaltet sind</string>
     <string name="keep_screen_on_when_player_is_expanded">Bildschirm eingeschaltet lassen, wenn erweiterte Player geöffnet ist</string>
@@ -1479,9 +1476,9 @@
     <string name="onboarding_tagline">Musik, ohne den Lärm</string>
     <string name="onboarding_welcome_description">Stelle Privatsphäre und Sytemberechtigungen vor deinem ersten Hören ein.</string>
     <string name="onboarding_migration_title">Deine V.13 Bibliothek ist hier</string>
-    <string name="onboarding_migration_description">Wir haben eine eigenständige Metrolist-Datenbank gefunden. Migriere Playlists, Hörverlauf, Likes und Bibliotheksdaten. Deine ursprünglichen Daten bleiben wieder herstellbar, falls die Migration fehlschlägt.</string>
+    <string name="onboarding_migration_description">Wir haben eine eigenständige Metrolist-Datenbank gefunden. Migriere Playlists, Verlauf, Likes und Bibliotheksdaten. Deine ursprünglichen Daten bleiben wieder herstellbar, falls die Migration fehlschlägt.</string>
     <string name="onboarding_migration_complete_title">Dein Konto wurde migriert</string>
-    <string name="onboarding_migration_complete_description">Dein Konto, Playlists, Hörverlauf, Likes und Bibliotheksdaten sind in dieser Metrolist-Version verfügbar.</string>
+    <string name="onboarding_migration_complete_description">Dein Konto, Playlists, Verlauf, Likes und Bibliotheksdaten sind in dieser Metrolist-Version verfügbar.</string>
     <string name="onboarding_crash_reports_title">Hilf, Metrolist zu verbessern</string>
     <string name="onboarding_crash_reports_description">Teile optionale Diagnosedaten über Sentry, um uns dabei zu helfen Probleme schneller zu finden und zu lösen. Du kannst dies jederzeit in den Einstellungen ändern.</string>
     <string name="onboarding_notifications_title">Benachrichtigungen erlauben</string>
@@ -1490,7 +1487,7 @@
     <string name="onboarding_migrate_library">Meine Bibliothek migrieren</string>
     <string name="onboarding_finish_setup">Einrichtung fertig</string>
     <string name="onboarding_notification_denied">Benachrichtigungsberechtigung wurde nicht erteilt. Wähle „Ja“ um es erneut zu versuchen oder „Nein“, um die Einrichtung ohne Benachrichtigungen fertig zu stellen.</string>
-    <string name="onboarding_sentry_opt_in">Sentry-Meldung ist optional und wird nur eingeschaltet wen du „Ja“ wählst.</string>
+    <string name="onboarding_sentry_opt_in">Sentry-Meldung ist optional und wird nur eingeschaltet, wenn du „Ja“ wählst.</string>
     <string name="onboarding_sentry_diagnostics">Meldungen helfen uns Abstürze, Appfehler und Wiedergabefehlschläge zu diagnostizieren.</string>
     <string name="onboarding_sentry_private">Anmeldeinformationen, Tokens, Cookies und signierte URLs sind aus Meldungen ausgeschlossen.</string>
     <string name="onboarding_privacy_policy">Lese unsere Datenschutzrichtlinie</string>
@@ -1737,7 +1734,7 @@
     <string name="menu_unlove_song">Aus gelikten Songs entfernen</string>
     <string name="menu_download">Download</string>
     <string name="menu_remove_download">Download entfernen</string>
-    <string name="menu_history">Hörverlauf</string>
+    <string name="menu_history">Verlauf</string>
     <string name="menu_stats">Statistiken</string>
     <string name="sleep_timer_end_of_song">Ende des aktuellen Songs</string>
     <string name="fade_out_audio">Audio ausblenden</string>
@@ -1781,8 +1778,8 @@
     <string name="min_track_duration">Mindestdauer des Songs: %1$d</string>
     <string name="max_delay">Maximale Verzögerung: %1$ds</string>
     <string name="login_to_lastfm">Bei Last.fm anmelden</string>
-    <string name="deleting_history_item">Löscht Hörverlaufeintrag</string>
-    <string name="deleting_history_wait">Bitte warte, während der Hörverlaufeintrag gelöscht wird.</string>
+    <string name="deleting_history_item">Lösche Verlaufseintrag</string>
+    <string name="deleting_history_wait">Bitte warte, während der Verlaufeintrag gelöscht wird.</string>
     <string name="edit_metadata">Metadaten bearbeiten</string>
     <string name="library">Bibliothek</string>
     <string name="lyrics">Lyrics</string>
@@ -1841,8 +1838,8 @@
     <string name="restoring_backup">Sicherung wird wiederhergestellt…\nMetrolist startet automatisch neu.</string>
     <string name="action_cannot_undone">Diese Aktion kann nicht rückgängig gemacht werden.</string>
     <string name="also_delete_from_youtube">Auch von YouTube löschen</string>
-    <string name="delete_history_item_confirm">Eintrag aus dem Hörverlauf löschen?</string>
-    <string name="remove_from_history_confirm">%1$s aus deinem Hörverlauf entfernen.</string>
+    <string name="delete_history_item_confirm">Eintrag aus dem Verlauf löschen?</string>
+    <string name="remove_from_history_confirm">%1$s aus deinem Verlauf entfernen.</string>
     <string name="remote_deletion_unavailable">Fernlöschung ist nicht verfügbar, bis dieser Eintrag von YouTube synchronisiert wurde, während du angemeldet bist.</string>
     <string name="hidden_items_count">Ausgeblendete Elemente (%1$d)</string>
     <string name="hidden_library_items">Ausgeblendete Bibliothekselemente</string>
@@ -2061,9 +2058,9 @@
     <string name="connect_to_listenbrainz_in_progress">Verbinde mit ListenBrainz</string>
     <string name="listenbrainz_connect_failed">Verbindung fehlgeschlagen</string>
     <string name="connect_listenbrainz_failed">Verbindung fehlgeschlagen</string>
-    <string name="refresh_history">Hörverlauf aktualisieren</string>
-    <string name="no_play_history_yet">Noch keinen Hörverlauf</string>
-    <string name="just_now">Jetzt</string>
+    <string name="refresh_history">Verlauf aktualisieren</string>
+    <string name="no_play_history_yet">Noch keinen Wiedergabeverlauf</string>
+    <string name="just_now">Gerade eben</string>
     <string name="minutes_ago">vor %1$dMin.</string>
     <string name="hours_ago">vor %1$dh</string>
     <string name="days_ago">Vor %1$d Tag</string>
@@ -2114,7 +2111,7 @@
     <string name="liked_songs_empty">Keine gelikten Songs</string>
     <string name="liked_songs_empty_hint">Song die du likst werden hier erscheinen.\nTippe das Herzsymbol auf einem Song, um ihn zu deinen gelikten Songs hinzuzufügen.</string>
     <string name="top_playlist_title">Meine Top 100</string>
-    <string name="top_playlist_subtitle">Basierend auf deinem Hörverlauf</string>
+    <string name="top_playlist_subtitle">Basierend auf deinem Wiedergabeverlauf</string>
     <string name="top_playlist_empty">Noch keine Songs</string>
     <string name="top_playlist_empty_hint">Höre etwas Musik um deine Top 100 aufzubauen.</string>
     <string name="downloaded_songs_title">Heruntergeladene Songs</string>
@@ -2360,4 +2357,43 @@
     <string name="import_error_file_read_failed">Die Playlist-Datei konnte nicht gelesen werden. Wähle sie erneut aus und erlaube den Dateizugriff.</string>
     <string name="downloading_percent">Herunterladen… %1$d%2$s</string>
     <string name="lastfm_scrobble_percentage">Prozent: %1$d%2$s</string>
+    <string name="device_connect_forget_title">%1$s vergessen?</string>
+    <string name="device_connect_device_type_android_auto">Android Auto</string>
+    <string name="device_connect_audio_outputs_title">Audio-Wiedergabe an</string>
+    <string name="device_connect_split_conflict">Die Warteschlangen haben sich auf beiden Seiten geändert. Verbinde dich neu, um eine auszuwählen.</string>
+    <string name="device_connect_pair_same_account_message">%1$s nutzt den selben Account. Dieses Gerät zulassen?</string>
+    <string name="device_connect_pair_code_accessibility">Kopplungscode: %1$s</string>
+    <string name="device_connect_picker_title">Mit einem Gerät verbinden</string>
+    <string name="device_connect_handoff_pending">Die Übergabe von gemeinsam hören steht noch aus.</string>
+    <string name="device_connect_final_output_required">Mindestens ein Gerät muss Audio wiedergeben.</string>
+    <string name="device_connect_forget_message">Dieses Gerät muss erneut gekoppelt werden, bevor es sich wieder verbinden kann.</string>
+    <string name="device_connect_sync_conflict">Bitte verlasse die aktuelle Sitzung vor der Synchronisation.</string>
+    <string name="device_connect_pair_code_message">Bestätige, dass dieser Code auf %1$s übereinstimmt, und genehmige die Anfrage dann auf beiden Geräten.</string>
+    <string name="device_connect_waiting_peer">Warte auf das andere Gerät…</string>
+    <string name="device_connect_forget">Vergessen</string>
+    <string name="device_connect_device_type_android_phone">Android</string>
+    <string name="device_connect_device_type_desktop">Desktop</string>
+    <string name="device_connect_device_type_wear_os">Wear OS</string>
+    <string name="device_connect_available">Verfügbar</string>
+    <string name="lyrics_show_translations">Übersetzungen anzeigen</string>
+    <string name="settings_disable_wayland_fix">Wayland-Skalierungskorrektur deaktivieren</string>
+    <string name="settings_disable_wayland_fix_description">Automatische Skalierungserkennung für Wayland-Sitzungen deaktivieren. Erfordert einen Neustart.</string>
+    <string name="shortcut_toggle_device_connect">Geräteverbindungs-Panel ein-/ausblenden</string>
+    <string name="device_connect_sync_stale_queue">Die Warteschlange hat sich geändert. Versuche es erneut.</string>
+    <string name="device_connect_sync_too_large">Diese Warteschlange ist zu groß zum Synchronisieren.</string>
+    <string name="device_connect_reconnecting">Wiederverbinden…</string>
+    <string name="device_connect_unshareable_queue">Diese Warteschlange enthält lokale Dateien und kann nicht geteilt werden.</string>
+    <string name="device_connect_handoff_failed">Gemeinsam hören konnte nicht fortgesetzt werden. Die Wiedergabe wird lokal fortgesetzt.</string>
+    <string name="device_connect_signed_out_pairing">Abgemeldet: Vergleiche den Pairing-Code auf beiden Geräten vor dem Bestätigen.</string>
+    <string name="device_connect_pair_title">Mit %1$s verbinden?</string>
+    <string name="device_connect_paired">Gekoppelt</string>
+    <string name="device_connect_pairing">Koppeln…</string>
+    <string name="device_connect_waiting_approval">Warte auf Bestätigung…</string>
+    <string name="device_connect_offline">Offline</string>
+    <string name="device_connect_device_type_ios">iOS</string>
+    <string name="device_connect_device_type_unknown">Unbekanntes Gerät</string>
+    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
+    <string name="device_connect_sync_active">Die Wiedergabesynchronisation ist aktiv.</string>
+    <string name="device_connect_this_device_label">Dieses Gerät</string>
+    <string name="device_connect_pair">Koppeln</string>
 </resources>

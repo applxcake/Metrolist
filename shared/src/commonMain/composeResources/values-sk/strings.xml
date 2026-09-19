@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Domov</string>
     <string name="offline_mode">Režim Offline</string>
     <string name="songs">Piesne</string>
@@ -381,7 +378,7 @@
     <string name="uploaded_playlist_name">Nahrané</string>
     <string name="prompt_continue_playback">Pred pokračovaním v prehrávaní sa opýtať</string>
     <string name="continue_playback_title">Pokračovať v prehrávaní?</string>
-    <string name="continue_playback_message">Pokračovať v prehrávaní \u0022%1$s\u0022?</string>
+    <string name="continue_playback_message">Pokračovať v prehrávaní \"%1$s\"?</string>
     <string name="yes">Áno</string>
     <string name="no">Nie</string>
     <string name="voice_search">Hlasové vyhľadávanie</string>
@@ -505,4 +502,81 @@
     <string name="import_error_local_files_require_local_playlist">Miestne zvukové súbory možno importovať iba do miestneho playlistu.</string>
     <string name="import_error_file_read_failed">Súbor playlistu sa nepodarilo prečítať. Vyberte ho znova a povoľte prístup k súboru.</string>
     <string name="lyrics_source_preference">Preferovaný zdroj textov piesní</string>
+    <string name="discord_refresh_rpc">Obnoviť RPC</string>
+    <string name="discord_refresh_rate_limited">Pred opätovným obnovením stránky chvíľu počkajte</string>
+    <string name="app_font_installed">Nainštalované · Kliknuťim použijete</string>
+    <string name="app_font_import_custom">Importovať súbor TTF alebo OTF</string>
+    <string name="appearance_mini_player">Mini prehrávač</string>
+    <string name="immersive_player_description">Skryť systémové lišty, keď je prehrávač rozšírený</string>
+    <string name="appearance_slim_bottom_nav_description">Odstráňte štítky z navigačného panela</string>
+    <string name="appearance_show_downloaded_playlist">Zobraziť stiahnutý playlist</string>
+    <string name="lyrics_behavior">Správanie sa textov</string>
+    <string name="import_csv_playlist">Importovať playlist z CSV</string>
+    <string name="app_font_download_and_use">Kliknutím stiahnete a použijete</string>
+    <string name="listenbrainz_integration_description">Prepojte ListenBrainz a odosielajte prehraté skladby</string>
+    <string name="theme_palette_tonal_spot">Tónovaná škvrna</string>
+    <string name="app_font_reset_description">Použite systémovi font písma a odstráňte importovaní font</string>
+    <string name="app_font_download_error">Nepodarilo sa stiahnuť %1$s. Skontrolujte pripojenie a skúste to znova.</string>
+    <string name="progress_bar">Ukazovateľ priebehu</string>
+    <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">Prehrávať videá v mini prehrávači</string>
+    <string name="appearance_play_videos_in_mini_player_desc" tools:ignore="MissingTranslation">Zobrazovať hudobné videá, keď je mini-prehrávač minimalizovaný</string>
+    <string name="appearance_show_search_tab">Zobraziť kartu Hľadať</string>
+    <string name="appearance_show_library_tab">Zobraziť kartu Knižnica</string>
+    <string name="appearance_player_style">Štýl prehrávača</string>
+    <string name="appearance_mini_player_type">Typ mini prehrávača</string>
+    <string name="immersive_player">Imerzívny prehrávač</string>
+    <string name="miniplayer_style_description">Typ a pozadie</string>
+    <string name="spotify_import_multiple_description">Každý playlist z Spotify sa importuje ako samostatný zoznam skladieb s jeho aktuálnym názvom.</string>
+    <string name="appearance_slim_bottom_nav">Úzky spodný navigačný panel</string>
+    <string name="appearance_swipe_song_gesture_playlists">Gesto potiahnutia skladby v playlistov</string>
+    <string name="appearance_enable_haptic_feedback_description">Vibrácie pri stlačení tlačidiel a interakciách</string>
+    <string name="spotify_batch_import_success">Importovaný %1$d plylist s %2$s</string>
+    <string name="appearance_swipe_song_gesture">Gesto potiahnutia skladby</string>
+    <string name="appearance_swipe_song_gesture_description">Potiahnite skladbu doľava a pridajte ju do radi, alebo doprava a prehrajte ju ako ďalšiu</string>
+    <string name="appearance_swipe_song_gesture_playlists_description">Potiahnutím skladbu odstránite zo playlistu</string>
+    <string name="appearance_auto_playlists">Auto playlist</string>
+    <string name="appearance_show_liked_playlist">Zobraziť playlist obľúbených skladieb</string>
+    <string name="lyrics_change_on_tap">Zmeniť text piesne po kliknutí</string>
+    <string name="lyrics_auto_scroll_desc">Automaticky posúvajte synchronizované texty spolu s prehrávaním.</string>
+    <string name="lyrics_show_on_player">Zobraziť text skladby v prehrávači</string>
+    <string name="lyrics_show_on_player_desc">Zobrazte aktívny riadok textu pod obalom albumu.</string>
+    <string name="lyrics_hide_status_bar_fullscreen">Skryť ovládanie médií v režime celej obrazovky</string>
+    <string name="lyrics_change_on_tap_desc">Keď je táto funkcia zapnutá, klepnutie na riadok presunie kurzor na jeho začiatok. Keď je vypnutá, klepnutia nemajú žiadny účinok.</string>
+    <string name="mysterious_fourth_tab">Záhadná štvrtá karta</string>
+    <string name="appearance_player_style_description">Prehrávač, obal, pozadia, posuvník, farby tlačidiel</string>
+    <string name="appearance_navigation_tabs">Navigačné karty</string>
+    <string name="import_youtube_playlist">Importovať YouTube playlist</string>
+    <string name="appearance_enable_swipe_to_change_track">Potiahnutím po obrázku albumu zmeníte skladbu</string>
+    <string name="lyrics_respect_agent_positioning_desc">Zoraďte texty podľa úlohy interpreta (napr. sprievodné vokály).</string>
+    <string name="blocked_songs_desc">Skladby preskočené a skryté z radi, odporúčaní a štatistík</string>
+    <string name="blocked_artists_desc">Interpreti vylúčení z radov, odporúčaní a štatistík</string>
+    <string name="android_auto_pinned_playlists">Pripnuté autové playlisty</string>
+    <string name="android_auto_choose_pinned_playlists">Vyberte si autové playlisty</string>
+    <string name="prompt_continue_playback_desc">Po otvorení aplikácie obnovte pozastavený predchádzajúci rad a pred pokračovaním v prehrávaní požiadajte o potvrdenie.</string>
+    <string name="voice_search_setting_desc">Na hlasové vyhľadávanie použite tlačidlo mikrofónu. Podržaním rozpoznáte hudbu hrajúcu v okolí.</string>
+    <string name="player_artwork_description">Grafika vo vysokom rozlíšení a animovaná</string>
+    <string name="android_auto_pinned_playlists_desc">Vyberte až šesť playlistov, ktoré sa majú ako prvé zobraziť na domovskej obrazovke v aute a umožniť tak prehrávanie jediným klepnutím. Ich poradie výberu zostane zachované.</string>
+    <string name="scrobble_max_delay">Maximálne oneskorenie</string>
+    <string name="appearance_show_top_playlist">Zobraziť najlepšie playlisty</string>
+    <string name="android_auto_no_playlists">Nie su k dispozícii žiadne playlisty.</string>
+    <string name="spotify_choose_playlists_supporting">Vyberte si playlisty, ktoré chcete preniesť do Metrolist.</string>
+    <string name="spotify_import_cancelled">Import zo Spotify bol zrušený. Keď budete pripravení, môžete to skúsiť znova.</string>
+    <string name="spotify_import_skipped_details">Nasledujúce playlisty sa nepodarilo načítať:\n%1$s</string>
+    <string name="backup_sensitive_message">Zálohy obsahujú vaše kľúče API, prihlasovacie údaje k účtu, overovacie súbory cookie, tokeny relácie a ďalšie citlivé informácie. Ktokoľvek s týmto súborom BUDE mať prístup k vašim účtom. Uschovajte si ho bezpečne a NIKDY HO NEZDIEĽAJTE.</string>
+    <string name="scrobble_delay_description">Percentuálny podiel dĺžky skladby, ktorý treba počkať pred scrobblingom</string>
+    <string name="scrobble_delay">Oneskorenie scrobblovania</string>
+    <string name="app_font_applied">Použivanie %1$s</string>
+    <string name="app_font_picker_desc">Vyberte súbor TTF alebo OTF. Aplikácia Metrolist ho skopíruje do svojho súkromného úložiska.</string>
+    <string name="android_auto_pinned_playlist_mode">Prehrávanie playlistov</string>
+    <string name="restore_in_progress">Obnovovanie zálohy…\nMetrolist sa automaticky reštartuje.</string>
+    <string name="scrobble_sensitivity">Citlivosť</string>
+    <string name="privacy_blocklists">Blocklisty</string>
+    <string name="appearance_show_home_tab">Zobraziť Domovskú kartu</string>
+    <string name="appearance_show_uploaded_playlist">Zobraziť nahraný playlist</string>
+    <string name="appearance_show_cached_playlist">Zobraziť Medzipamäťový playlist</string>
+    <string name="app_font_choose">Vybrať súbor fontu</string>
+    <string name="spotify_track_limit_warning">Import od Spotify je obmedzený na prvých 5 000 skladieb v každom playliste skladieb.</string>
+    <string name="backup_restore_busy">Pracujem…</string>
+    <string name="lyrics_alignment">Zarovnanie textu piesne</string>
+    <string name="lastfm_friends_description">Zobrazte v bočnej ponuke čo počúvajú vaši priatelia</string>
 </resources>

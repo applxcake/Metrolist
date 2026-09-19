@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Acasă</string>
     <string name="offline_mode">Mod offline</string>
     <string name="songs">Melodii</string>
@@ -435,7 +432,7 @@
     <string name="lyrics_settings_title">Versuri</string>
     <string name="lyrics_upstream_providers">Surse pentru versuri</string>
     <string name="sources">Surse</string>
-    <string name="lyrics_upstream_providers_desc">Setează prioritatea surselor cu butoanele săgeată. Activează sau dezactivează fiecare sursă. Aplicația încearcă sursele activate în această ordine.</string>
+    <string name="lyrics_upstream_providers_desc">Alege și ordonează sursele în selectorul manual. Preluarea automată folosește Lyprio, apoi LRCLIB și Zemer; celelalte surse directe sunt utilizate doar când Lyprio nu este disponibil.</string>
     <string name="lyrics_provider_better_lyrics_description">TTML sincronizat după cuvinte cu rolurile cântăreților, voci de fundal și transliterări atunci când sunt disponibile.</string>
     <string name="lyrics_provider_unison_description">Potrivire a surselor bazată pe colaborare colectivă pe baza ID-ului YouTube sau a metadatelor care poate returna versuri sincronizate după cuvinte, rânduri sau în format simplu.</string>
     <string name="lyrics_provider_lrclib_description">Bază de date comunitară cu versuri sincronizate după rânduri sau simple.</string>
@@ -451,7 +448,7 @@
     <string name="lyrics_respect_agent_positioning_desc">Aliniază versurile în funcție de rolul agentului (ex. voci de fundal).</string>
     <string name="lyrics_alignment">Alinierea versurilor</string>
     <string name="lyrics_behavior">Comportamentul versurilor</string>
-    <string name="lyrics_source_preference">Preferința pentru sursa versurilor</string>
+    <string name="lyrics_source_preference">Surse manuale pentru versuri</string>
     <string name="lyrics_hide_status_bar_fullscreen">Ascunde comenzile media în ecran complet</string>
     <string name="lyrics_hide_status_bar_fullscreen_desc">Ascunde comenzile media atunci când modul ecran complet pentru versuri este activ.</string>
     <string name="lyrics_change_on_tap">Modifică versurile la atingere</string>
@@ -720,7 +717,7 @@
     <string name="updates_release_unavailable">Această lansare nu include un APK compatibil.</string>
     <string name="updates_release_notes_title">Ce este nou în Metrolist %1$s</string>
     <string name="device_connect_title">Conectare dispozitiv</string>
-    <string name="device_connect_summary">Conectează dispozitivele din rețeaua ta conectate la același cont. Criptat (ECDH + AES-GCM).</string>
+    <string name="device_connect_summary">Asociază-ți dispozitivele de încredere din rețeaua ta locală. Conexiunile sunt criptate.</string>
     <string name="device_connect_beta">Beta</string>
     <string name="device_connect_enable">Activează</string>
     <string name="device_connect_open_mode">Mod deschis: nu ești autentificat, așa că orice dispozitiv din apropiere se poate asocia cu acesta.</string>
@@ -736,7 +733,7 @@
     <string name="device_connect_loopback">Rulează autotestarea loopback</string>
     <string name="device_connect_rescan">Rescanează</string>
     <string name="device_connect_account_mismatch">Cont diferit</string>
-    <string name="device_connect_permission_needed">Este necesară permisiunea pentru dispozitive din apropiere pentru detectarea dispozitivelor din rețeaua locală.</string>
+    <string name="device_connect_permission_needed">Permisiunea pentru rețeaua locală este necesară pentru a găsi și a te conecta la dispozitive.</string>
     <string name="device_connect_grant_permission">Acordă permisiunea</string>
     <string name="device_connect_log">Jurnale de conectare</string>
     <string name="device_connect_log_events">Evenimente</string>
@@ -1570,7 +1567,7 @@
     <string name="filter_episodes">Episoade</string>
     <string name="filter_channels">Canale</string>
     <string name="settings_content_artist_display">Afișare pagină artist</string>
-    <string name="settings_content_show_subscriber_count_description">Afișează numărul de abonați împreună cu textul \u0022abonați\u0022 pe paginile artiștilor</string>
+    <string name="settings_content_show_subscriber_count_description">Afișează numărul de abonați împreună cu textul \"abonați\" pe paginile artiștilor</string>
     <string name="settings_content_show_monthly_listeners_description">Afișează numărul ascultătorilor lunar pe paginile artiștilor</string>
     <string name="app_language">Limba aplicației</string>
     <string name="app_language_group">Limbă</string>
@@ -2181,7 +2178,7 @@
     <string name="close_cd">Închide</string>
     <string name="clear_search_cd">Șterge căutarea</string>
     <string name="back_to_categories_cd">Înapoi la categorii</string>
-    <string name="searching_for">Se caută: \u0022%1$s\u0022</string>
+    <string name="searching_for">Se caută: \"%1$s\"</string>
     <string name="tray_playing">Se redă</string>
     <string name="tray_paused">În pauză</string>
     <string name="tray_unknown">Necunoscut</string>
@@ -2219,7 +2216,7 @@
     <string name="saved_room_with_code">Cameră salvată: %1$s</string>
     <string name="auto_join_enabled_for_device">Alăturarea automată este activată pentru acest dispozitiv.</string>
     <string name="auto_join_disabled_for_device">Alăturarea automată este dezactivată pentru acest dispozitiv.</string>
-    <string name="paired_room_saved_autojoin_on">Această cameră este salvată pentru alăturarea automată a dispozitivelor pereche.</string>
+    <string name="paired_room_saved_autojoin_on">Această cameră este salvată pentru alăturarea automată a dispozitivelor asociate.</string>
     <string name="paired_room_saved_autojoin_off">Această cameră este salvată, dar alăturarea automată este momentan dezactivată.</string>
     <string name="paired_room_save_hint">Salvează această cameră dacă dorești ca celelalte dispozitive să se reconecteze la aceeași sesiune de redare partajată.</string>
     <string name="downloads_storage">Stocare Descărcări</string>
@@ -2350,7 +2347,7 @@
     <string name="import_error_details_title">Detalii și erori ale importului</string>
     <string name="import_error_details_summary">%1$d piese nu au putut fi încărcate sau potrivite:</string>
     <string name="import_duplicate_playlist_title">Playlistul există deja</string>
-    <string name="import_duplicate_playlist_message">Există deja un playlist cu numele \u0022%1$s\u0022 ce conține %2$d melodii. Vrei să-l importezi oricum?</string>
+    <string name="import_duplicate_playlist_message">Există deja un playlist cu numele \"%1$s\" ce conține %2$d melodii. Vrei să-l importezi oricum?</string>
     <string name="import_duplicate_playlist_import_anyway">Importă oricum</string>
     <string name="import_duplicate_playlist_skip">Omite</string>
     <string name="import_large_playlist_notice">Playlist mare detectat (%1$d melodii). Importul se desfășoară în fundal și vei fi notificat când se finalizează.</string>
@@ -2403,7 +2400,7 @@
     <string name="ms_unit">ms</string>
     <string name="bitrate_value">%1$d kbit/s</string>
     <string name="sample_rate_value">%1$d Hz</string>
-    <string name="device_connect_confirm_pairing">Confirmați asocierea</string>
+    <string name="device_connect_confirm_pairing">Confirmă asocierea</string>
     <string name="device_connect_pairing_code">Cod: %1$s</string>
     <string name="device_connect_confirm">Codurile coincid</string>
     <string name="import_error_unsupported_playlist_entries">Această listă de redare conține fișiere locale sau linkuri directe pe care Android nu le poate accesa. Importă o listă cu linkuri YouTube sau alege fișierele locale pe computer.</string>
@@ -2419,4 +2416,43 @@
         <item quantity="few">S-au omis %1$d playlisturi Spotify care nu au avut melodii importabile.</item>
         <item quantity="other">S-au omis %1$d de playlisturi Spotify care nu au avut melodii importabile.</item>
     </plurals>
+    <string name="device_connect_split_conflict">Cozile s-au modificat pe ambele dispozitive. Conectează-te din nou pentru a alege una.</string>
+    <string name="device_connect_handoff_pending">Transferul pentru Ascultă împreună este în așteptare.</string>
+    <string name="device_connect_this_device_label">Acest dispozitiv</string>
+    <string name="device_connect_reconnecting">Se reconectează…</string>
+    <string name="settings_disable_wayland_fix_description">Dezactivează detecția scalării automate pentru sesiunile Wayland. Necesită o repornire.</string>
+    <string name="device_connect_pair">Asociază</string>
+    <string name="device_connect_device_type_wear_os">Wear OS</string>
+    <string name="device_connect_device_type_ios">iOS</string>
+    <string name="device_connect_paired">Asociat</string>
+    <string name="device_connect_sync_conflict">Părăsește sesiunea curentă înainte de sincronizare.</string>
+    <string name="device_connect_pairing">Se asociază…</string>
+    <string name="device_connect_device_type_unknown">Dispozitiv necunoscut</string>
+    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
+    <string name="device_connect_picker_title">Conectează-te la un dispozitiv</string>
+    <string name="device_connect_available">Disponibil</string>
+    <string name="lyrics_show_translations">Afișează traducerile</string>
+    <string name="device_connect_final_output_required">Cel puțin un dispozitiv trebuie să redea audio.</string>
+    <string name="device_connect_unshareable_queue">Această coadă conține fișiere locale și nu poate fi partajată.</string>
+    <string name="device_connect_offline">Offline</string>
+    <string name="device_connect_device_type_android_phone">Telefon Android</string>
+    <string name="settings_disable_wayland_fix">Dezactivează remediul pentru scalare pentru Wayland</string>
+    <string name="shortcut_toggle_device_connect">Comută panoul Conectarea dispozitivelor</string>
+    <string name="device_connect_sync_active">Sincronizarea redării este activă.</string>
+    <string name="device_connect_waiting_peer">Se așteaptă celălalt dispozitiv…</string>
+    <string name="device_connect_pair_code_accessibility">Cod de asociere: %1$s</string>
+    <string name="device_connect_pair_title">Te asociezi cu %1$s?</string>
+    <string name="device_connect_waiting_approval">Se așteaptă aprobarea…</string>
+    <string name="device_connect_forget_message">Acest dispozitiv trebuie asociat din nou înainte de a putea fi reconectat.</string>
+    <string name="device_connect_device_type_desktop">Desktop</string>
+    <string name="device_connect_device_type_android_auto">Android Auto</string>
+    <string name="device_connect_sync_too_large">Coada este prea lungă pentru a fi sincronizată.</string>
+    <string name="device_connect_audio_outputs_title">Redă audio pe</string>
+    <string name="device_connect_signed_out_pairing">Neautentificat: compară codul de asociere pe ambele dispozitive înainte de a aproba.</string>
+    <string name="device_connect_pair_same_account_message">%1$s folosește același cont. Aprobi acest dispozitiv?</string>
+    <string name="device_connect_pair_code_message">Confirmă faptul că acest cod coincide cu cel de pe %1$s, apoi aprobă asocierea pe ambele dispozitive.</string>
+    <string name="device_connect_forget">Uită</string>
+    <string name="device_connect_forget_title">Uiți de %1$s?</string>
+    <string name="device_connect_sync_stale_queue">Coada s-a modificat. Încearcă din nou.</string>
+    <string name="device_connect_handoff_failed">Funcția Ascultă împreună nu a putut fi reluată. Redarea va continua local.</string>
 </resources>

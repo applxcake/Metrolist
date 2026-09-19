@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">ఇల్లు</string>
     <string name="offline_mode">ఆఫ్‌లైన్ పాషకం</string>
     <string name="songs">పాటలు</string>
@@ -225,7 +222,7 @@
     <string name="enable_animated_covers_desc">Apple Music నుంచి యానిమేటెడ్ ఆల్బమ్ చిత్రాలు దొరికితే చూపించండి. ఎక్కువ నిల్వ మరియు మొబైల్ డేటాను వాడుతుంది.</string>
     <string name="pause_listen_history">విన్న చరిత్రను పాజ్ చేయండి</string>
     <string name="queue_youtube_history_when_offline">YouTube చరిత్ర ఆఫ్లైన ఉన్నప్పుడు క్యు‌ చెయండి</string>
-    <string name="queue_youtube_history_when_offline_desc">ఇది ఉపయోగిస్తే, చరిత్ర సమకాలీకరణ చేసే పాటలు మీరు ఆన్‌లైన్ వచ్చాక మళ్ళీ పెటడ్డానికి ప్రయత్నిస్తాము. \u0022విన్న చరిత్ర ఆగిపోతుంది\u0022 గాని చరిత్ర కాలపరిమానం ఇంకా ఉంటుంది</string>
+    <string name="queue_youtube_history_when_offline_desc">ఇది ఉపయోగిస్తే, చరిత్ర సమకాలీకరణ చేసే పాటలు మీరు ఆన్‌లైన్ వచ్చాక మళ్ళీ పెటడ్డానికి ప్రయత్నిస్తాము. \"విన్న చరిత్ర ఆగిపోతుంది\" గాని చరిత్ర కాలపరిమానం ఇంకా ఉంటుంది</string>
     <string name="search_history">శోధన చరిత్ర</string>
     <string name="pause_search_history">శోధన చరిత్రను పాజ్ చేయండి</string>
     <string name="clear_search_history">శోధన చరిత్రను క్లియర్ చేయండి</string>
@@ -435,4 +432,7 @@
     <string name="import_error_unsupported_playlist_entries">ఈ ప్లేలిస్ట్‌లో Android యాక్సెస్ చేయలేని స్థానిక ఫైళ్లు లేదా ప్రత్యక్ష లింకులు ఉన్నాయి. YouTube లింకులు ఉన్న ప్లేలిస్ట్‌ను దిగుమతి చేయండి లేదా డెస్క్‌టాప్‌లో స్థానిక ఫైళ్లను ఎంచుకోండి.</string>
     <string name="import_error_local_files_require_local_playlist">స్థానిక ఆడియో ఫైళ్లను స్థానిక ప్లేలిస్ట్‌లోకి మాత్రమే దిగుమతి చేయవచ్చు.</string>
     <string name="import_error_file_read_failed">ప్లేలిస్ట్ ఫైల్‌ను చదవలేకపోయాము. దాన్ని మళ్లీ ఎంచుకుని ఫైల్ యాక్సెస్‌ను అనుమతించండి.</string>
+    <string name="mysterious_fourth_tab">రహస్యమైన నాల్గవ ట్యాబ్</string>
+    <string name="could_not_create_playlist">ప్లేలిస్టును చేయలేకపోయాము : %1$s</string>
+    <string name="appearance_show_library_tab">గ్రంథాలయం ట్యాబ్ చూపించు</string>
 </resources>

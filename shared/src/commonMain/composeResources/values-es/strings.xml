@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Inicio</string>
     <string name="offline_mode">Modo sin conexión</string>
     <string name="songs">Canciones</string>
@@ -440,7 +437,7 @@
     <string name="lyrics_settings_title">Letras</string>
     <string name="lyrics_upstream_providers">Proveedores de letras</string>
     <string name="sources">Proveedores</string>
-    <string name="lyrics_upstream_providers_desc">Establece la prioridad de los proveedores con los botones de flecha. Activa o desactiva cada uno. La aplicación probará los proveedores activados en este orden.</string>
+    <string name="lyrics_upstream_providers_desc">Elija y ordene las fuentes en el selector manual. La obtención automática utiliza Lyprio, seguido de LRCLIB y Zemer; las otras fuentes directas se utilizan solo cuando Lyprio no está disponible.</string>
     <string name="lyrics_provider_better_lyrics_description">TTML sincronizado letra por letra con roles de cantante, voces de fondo y transliteraciones cuando sea posible.</string>
     <string name="lyrics_provider_unison_description">Búsqueda de fuentes colaborativas por ID de YouTube o metadatos que puede devolver letras sincronizadas por palabras, sincronizadas por líneas o en texto plano.</string>
     <string name="lyrics_provider_lrclib_description">Base de datos comunitaria con sincronizacion por línea o sin sincronizar.</string>
@@ -456,7 +453,7 @@
     <string name="lyrics_respect_agent_positioning_desc">Alinea la letra según el rol del agente (por ejemplo, voces de fondo).</string>
     <string name="lyrics_alignment">Alineación de la letra</string>
     <string name="lyrics_behavior">Comportamiento de la letra</string>
-    <string name="lyrics_source_preference">Preferencia de proveedor de las letras</string>
+    <string name="lyrics_source_preference">Fuentes de letras manuales</string>
     <string name="lyrics_hide_status_bar_fullscreen">Ocultar controles de reproducción en pantalla completa</string>
     <string name="lyrics_hide_status_bar_fullscreen_desc">Ocultar el control de medios cuando el modo de letras a pantalla completa esté activo.</string>
     <string name="lyrics_change_on_tap">Cambiar letra al tocar</string>
@@ -503,7 +500,7 @@
     <string name="prompt_continue_playback">Preguntar antes de reanudar</string>
     <string name="prompt_continue_playback_desc">Restablece la cola anterior pausada y pregunta antes de continuar la reproducción al abrir la aplicación.</string>
     <string name="continue_playback_title">¿Continuar reproducción?</string>
-    <string name="continue_playback_message">¿Continuar la reproducción de \u0022 %1$s\u0022?</string>
+    <string name="continue_playback_message">¿Continuar la reproducción de \" %1$s\"?</string>
     <string name="yes">Sí</string>
     <string name="no">No</string>
     <string name="voice_search">Búsqueda por voz</string>
@@ -725,7 +722,7 @@
     <string name="updates_release_unavailable">Esta versión no incluye un APK compatible.</string>
     <string name="updates_release_notes_title">Novedades de Metrolist %1$s</string>
     <string name="device_connect_title">Dispositivo conectado</string>
-    <string name="device_connect_summary">Conecte dispositivos en su red que hayan iniciado sesión en la misma cuenta. Cifrado (ECDH + AES-GCM).</string>
+    <string name="device_connect_summary">Empareje dispositivos de confianza en su red local. Las conexiones están cifradas.</string>
     <string name="device_connect_beta">Beta</string>
     <string name="device_connect_enable">Activar</string>
     <string name="device_connect_open_mode">Modo abierto: no has iniciado sesión, por lo que cualquier dispositivo cercano puede emparejarse con este.</string>
@@ -741,7 +738,7 @@
     <string name="device_connect_loopback">Ejecute la autoprueba de bucle invertido</string>
     <string name="device_connect_rescan">Reescanear</string>
     <string name="device_connect_account_mismatch">Cuenta diferente</string>
-    <string name="device_connect_permission_needed">Se requiere permiso de dispositivos cercanos para el descubrimiento de LAN.</string>
+    <string name="device_connect_permission_needed">Se requiere permiso de red local para encontrar y conectar dispositivos.</string>
     <string name="device_connect_grant_permission">Conceder permiso</string>
     <string name="device_connect_log">Registro de conexión</string>
     <string name="device_connect_log_events">Eventos</string>
@@ -1884,7 +1881,7 @@
     <string name="action_cannot_undone">Esta acción no se puede deshacer.</string>
     <string name="also_delete_from_youtube">Eliminar también de YouTube</string>
     <string name="delete_history_item_confirm">¿Eliminar elemento del historial?</string>
-    <string name="remove_from_history_confirm">Elimina \\\u0022%1$s\\\u0022 de tu historial de escucha.</string>
+    <string name="remove_from_history_confirm">Elimina \\\"%1$s\\\" de tu historial de escucha.</string>
     <string name="remote_deletion_unavailable">La eliminación remota no estára disponible hasta que este elemento se haya sincronizado con YouTube mientras estas logeado.</string>
     <string name="hidden_items_count">Elementos ocultos (%1$d)</string>
     <string name="hidden_library_items">Elementos ocultos de la biblioteca</string>
@@ -1960,7 +1957,7 @@
     <string name="keyboard_shortcuts">Atajos de teclado</string>
     <string name="press_x_or_esc_to_dismiss">Presione %1$s ` o Esc para descartar</string>
     <string name="search_shortcuts">Buscar atajos…</string>
-    <string name="no_shortcuts_matching">No hay atajos que coincidan con \\\u0022%1$s\\\u0022</string>
+    <string name="no_shortcuts_matching">No hay atajos que coincidan con \\\"%1$s\\\"</string>
     <string name="or">o</string>
     <string name="no_lyrics_for_this_track">No hay letra para esta canción</string>
     <string name="shortcuts_playback">Reproducción</string>
@@ -2185,7 +2182,7 @@
     <string name="close_cd">Cerrar</string>
     <string name="clear_search_cd">Borrar búsqueda</string>
     <string name="back_to_categories_cd">Volver a las categorías</string>
-    <string name="searching_for">Buscando: \u0022%1$s\u0022</string>
+    <string name="searching_for">Buscando: \"%1$s\"</string>
     <string name="tray_playing">Escuchando</string>
     <string name="tray_paused">Pausado</string>
     <string name="tray_unknown">Desconocido</string>
@@ -2342,7 +2339,7 @@
     <string name="import_error_details_title">Detalles y errores de importación</string>
     <string name="import_error_details_summary">%1$d canciones no se pudieron cargar o emparejar:</string>
     <string name="import_duplicate_playlist_title">La lista ya existe</string>
-    <string name="import_duplicate_playlist_message">Una lista de reproducción llamada \u0022%1$s\u0022 ya existe con %2$d canciones. ¿Importar de todos modos?</string>
+    <string name="import_duplicate_playlist_message">Una lista de reproducción llamada \"%1$s\" ya existe con %2$d canciones. ¿Importar de todos modos?</string>
     <string name="import_duplicate_playlist_import_anyway">Importar de todos modos</string>
     <string name="import_duplicate_playlist_skip">Saltar</string>
     <string name="import_large_playlist_notice">Se ha detectado una lista de reproducción grande (%1$d canciones). La importación se está realizando de forma asíncrona y se le notificará cuando finalice.</string>
@@ -2404,4 +2401,5 @@
     <string name="lyrics_offset">Offset de letras</string>
     <string name="downloading_percent">Descargando… %1$d%2$s</string>
     <string name="lastfm_scrobble_percentage">Porcentaje: %1$d%2$s</string>
+    <string name="device_connect_signed_out_pairing">Sesión cerrada: compare el código de emparejamiento en ambos dispositivos antes de aprobar.</string>
 </resources>

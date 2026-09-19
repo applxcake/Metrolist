@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
-<!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
-<!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. -->
-<resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Główna</string>
     <string name="offline_mode">Tryb offline</string>
     <string name="songs">Utwory</string>
@@ -449,7 +446,7 @@
     <string name="lyrics_settings_title">Teksty</string>
     <string name="lyrics_upstream_providers">Źródła tekstów</string>
     <string name="sources">Źródła</string>
-    <string name="lyrics_upstream_providers_desc">Ustaw priorytet źródeł za pomocą przycisków ze strzałkami. Włączaj lub wyłączaj poszczególne źródła. Aplikacja próbuje pobierać dane z włączonych źródeł w tej kolejności.</string>
+    <string name="lyrics_upstream_providers_desc">Wybierz i uporządkuj źródła przy ręcznym wyborze. Automatyczne pobieranie korzysta z Lyprio, a następnie z LRCLIB i Zemer; pozostałe bezpośrednie źródła są używane tylko wtedy, gdy Lyprio jest niedostępne.</string>
     <string name="lyrics_provider_better_lyrics_description">Synchronizacja słów TTML z rolami wykonawców, chórkami i romanizacjami, jeśli są dostępne.</string>
     <string name="lyrics_provider_unison_description">Dopasowywanie źródeł tworzone przez społeczność na podstawie identyfikatora YouTube lub metadanych, które może zwracać teksty z synchronizacją słów, wierszy lub zwykłe teksty.</string>
     <string name="lyrics_provider_lrclib_description">Baza danych społeczności zawierająca teksty synchronizowane co do wersu lub zwykłe teksty.</string>
@@ -465,7 +462,7 @@
     <string name="lyrics_respect_agent_positioning_desc">Wyrównaj teksty na podstawie roli wykonawcy (np. chórki).</string>
     <string name="lyrics_alignment">Wyrównanie tekstów</string>
     <string name="lyrics_behavior">Zachowanie tekstów</string>
-    <string name="lyrics_source_preference">Prefererowane źródła tekstów</string>
+    <string name="lyrics_source_preference">Źródła tekstów (wybór ręczny)</string>
     <string name="lyrics_hide_status_bar_fullscreen">Ukryj sterowanie odtwarzaczem, gdy aktywny jest tryb pełnoekranowy</string>
     <string name="lyrics_hide_status_bar_fullscreen_desc">Ukryj sterowanie odtwarzaczem, gdy aktywny jest tryb pełnoekranowy tekstów.</string>
     <string name="lyrics_change_on_tap">Zmieniaj tekst po stuknięciu</string>
@@ -741,7 +738,7 @@
     <string name="updates_release_unavailable">To wydanie nie posiada zgodnego pliku APK.</string>
     <string name="updates_release_notes_title">Co nowego w Metrolist %1$s</string>
     <string name="device_connect_title">Device Connect</string>
-    <string name="device_connect_summary">Łącz urządzenia w sieci zalogowane na to samo konto. Szyfrowane (ECDH + AES-GCM).</string>
+    <string name="device_connect_summary">Sparuj zaufane urządzenia w sieci lokalnej. Połączenia są szyfrowane.</string>
     <string name="device_connect_beta">Beta</string>
     <string name="device_connect_enable">Włącz</string>
     <string name="device_connect_open_mode">Tryb otwarty: nie jesteś zalogowany, więc każde urządzenie w pobliżu może sparować się z tym urządzeniem.</string>
@@ -757,7 +754,7 @@
     <string name="device_connect_loopback">Uruchom autotest pętli zwrotnej (loopback)</string>
     <string name="device_connect_rescan">Skanuj ponownie</string>
     <string name="device_connect_account_mismatch">Inne konto</string>
-    <string name="device_connect_permission_needed">Wykrywanie urządzeń w sieci LAN wymaga uprawnienia do wyszukiwania urządzeń w pobliżu.</string>
+    <string name="device_connect_permission_needed">Wymagane jest uprawnienie dostępu do sieci lokalnej, aby wyszukiwać urządzenia i łączyć się z nimi.</string>
     <string name="device_connect_grant_permission">Udziel uprawnienia</string>
     <string name="device_connect_log">Dziennik połączeń</string>
     <string name="device_connect_log_events">Zdarzenia</string>
@@ -2226,7 +2223,7 @@
     <string name="close_cd">Zamknij</string>
     <string name="clear_search_cd">Wyczyść wyszukiwanie</string>
     <string name="back_to_categories_cd">Powrót do kategorii</string>
-    <string name="searching_for">Wyszukiwanie: \u0022%1$s\u0022</string>
+    <string name="searching_for">Wyszukiwanie: \"%1$s\"</string>
     <string name="tray_playing">Odtwarzanie</string>
     <string name="tray_paused">Wstrzymano</string>
     <string name="tray_unknown">Nieznany</string>
@@ -2383,7 +2380,7 @@
     <string name="import_error_details_title">Szczegóły importu i błędy</string>
     <string name="import_error_details_summary">%1$d utworów nie udało się załadować lub dopasować:</string>
     <string name="import_duplicate_playlist_title">Playlista już istnieje</string>
-    <string name="import_duplicate_playlist_message">Playlista o nazwie \u0022%1$s\u0022 już istnieje z utworami w ilości %2$d. Czy importować mimo tego?</string>
+    <string name="import_duplicate_playlist_message">Playlista o nazwie \"%1$s\" już istnieje z utworami w ilości %2$d. Czy importować mimo tego?</string>
     <string name="import_duplicate_playlist_import_anyway">Importuj mimo to</string>
     <string name="import_duplicate_playlist_skip">Pomiń</string>
     <string name="import_large_playlist_notice">Wykryto dużą playlistę (liczba utworów: %1$d). Import trwa asynchronicznie i powiadomimy Cię po zakończeniu.</string>
@@ -2441,8 +2438,47 @@
     <string name="device_connect_confirm">Kody są zgodne</string>
     <string name="import_error_unsupported_playlist_entries">Ta playlista zawiera pliki lokalne lub bezpośrednie odnośniki, do których Android nie ma dostępu. Zaimportuj playlistę z odnośnikami YouTube albo wybierz pliki lokalne na komputerze.</string>
     <string name="import_error_local_files_require_local_playlist">Lokalne pliki dźwiękowe można importować tylko do lokalnej playlisty.</string>
-    <string name="import_error_file_read_failed">Nie udało się odczytać pliku playlisty. Wybierz go ponownie i przyznaj dostęp do pliku.</string>
+    <string name="import_error_file_read_failed">Nie udało się odczytać pliku playlisty. Wybierz go ponownie i przyznaj dostęp.</string>
     <string name="downloading_percent">Pobieranie… %1$d%2$s</string>
     <string name="lastfm_scrobble_percentage">Procent: %1$d%2$s</string>
     <string name="lyrics_offset">Przesunięcie tekstu</string>
+    <string name="device_connect_paired">Sparowano</string>
+    <string name="device_connect_signed_out_pairing">Wylogowano: przed zatwierdzeniem porównaj kod parowania na obu urządzeniach.</string>
+    <string name="device_connect_pair">Sparuj</string>
+    <string name="device_connect_waiting_approval">Oczekiwanie na zatwierdzenie…</string>
+    <string name="device_connect_pairing">Parowanie…</string>
+    <string name="device_connect_pair_title">Sparować z %1$s?</string>
+    <string name="device_connect_offline">Offline</string>
+    <string name="settings_disable_wayland_fix_description">Wyłącz automatyczne wykrywanie skalowania dla sesji Wayland. Wymaga ponownego uruchomienia.</string>
+    <string name="lyrics_show_translations">Pokaż tłumaczenia</string>
+    <string name="settings_disable_wayland_fix">Wyłącz korektę skali Wayland</string>
+    <string name="shortcut_toggle_device_connect">Przełącz panel Device Connect</string>
+    <string name="device_connect_sync_active">Synchronizacja odtwarzania jest aktywna.</string>
+    <string name="device_connect_this_device_label">To urządzenie</string>
+    <string name="device_connect_handoff_failed">Nie udało się wznowić sesji Słuchaj Razem. Odtwarzanie trwa lokalnie.</string>
+    <string name="device_connect_device_type_unknown">Nieznane urządzenie</string>
+    <string name="device_connect_pair_same_account_message">%1$s używa tego samego konta. Zatwierdzić to urządzenie?</string>
+    <string name="device_connect_pair_code_message">Potwierdź zgodność kodu na urządzeniu %1$s, a następnie zatwierdź na obu urządzeniach.</string>
+    <string name="device_connect_pair_code_accessibility">Kod parowania: %1$s</string>
+    <string name="device_connect_waiting_peer">Oczekiwanie na drugie urządzenie…</string>
+    <string name="device_connect_forget">Zapomnij</string>
+    <string name="device_connect_forget_title">Zapomnij o urządzeniu %1$s?</string>
+    <string name="device_connect_forget_message">To urządzenie musi zostać ponownie sparowane przed ponownym nawiązaniem połączenia.</string>
+    <string name="device_connect_device_type_android_phone">Telefon z Androidem</string>
+    <string name="device_connect_device_type_desktop">Komputer</string>
+    <string name="device_connect_device_type_android_auto">Android Auto</string>
+    <string name="device_connect_device_type_wear_os">Wear OS</string>
+    <string name="device_connect_device_type_ios">iOS</string>
+    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
+    <string name="device_connect_picker_title">Połącz z urządzeniem</string>
+    <string name="device_connect_available">Dostępne</string>
+    <string name="device_connect_sync_conflict">Opuść bieżącą sesję przed rozpoczęciem synchronizacji.</string>
+    <string name="device_connect_sync_stale_queue">Kolejka się zmieniła. Spróbuj ponownie.</string>
+    <string name="device_connect_sync_too_large">Ta kolejka jest zbyt duża do zsynchronizowania.</string>
+    <string name="device_connect_audio_outputs_title">Odtwarzaj dźwięk na</string>
+    <string name="device_connect_final_output_required">Co najmniej jedno urządzenie musi odtwarzać dźwięk.</string>
+    <string name="device_connect_reconnecting">Ponowne łączenie…</string>
+    <string name="device_connect_split_conflict">Kolejki uległy zmianie po obu stronach. Połącz się ponownie, aby wybrać jedną.</string>
+    <string name="device_connect_unshareable_queue">Ta kolejka zawiera pliki lokalne i nie może być udostępniana.</string>
+    <string name="device_connect_handoff_pending">Oczekiwanie na przekazanie sesji Słuchaj Razem.</string>
 </resources>
