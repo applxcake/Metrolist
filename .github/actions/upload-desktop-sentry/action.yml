@@ -47,7 +47,8 @@ runs:
         curl --fail --location --silent --show-error --retry 3 \
           "https://downloads.sentry-cdn.com/sentry-cli/${version}/${asset}" \
           --output "$cli"
-        printf '%s  %s\n' "$sha256" "$cli" | sha256sum -c > /dev/null
+        actual_sha256="$(sha256sum "$cli")"
+        [[ "${actual_sha256%% *}" == "$sha256" ]]
         chmod +x "$cli"
         echo "SENTRY_CLI=$cli" >> "$GITHUB_ENV"
 
@@ -91,6 +92,10 @@ runs:
         bundle_id="$(awk -F= '$1 == "io.sentry.bundle-ids" { print $2; exit }' "$meta")"
         source_root="${RUNNER_TEMP}/metrolist-sentry-sources"
         bundle_dir="${RUNNER_TEMP}/metrolist-sentry-jvm"
+        if command -v cygpath >/dev/null 2>&1; then
+          source_root="$(cygpath -u "$source_root")"
+          bundle_dir="$(cygpath -u "$bundle_dir")"
+        fi
         rm -rf "$source_root" "$bundle_dir"
         mkdir -p "$source_root" "$bundle_dir"
         for source in \
