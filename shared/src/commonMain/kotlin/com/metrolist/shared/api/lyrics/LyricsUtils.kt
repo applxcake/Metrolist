@@ -58,6 +58,13 @@ object LyricsUtils {
 
     // Alignment
 
+    fun textAlignment(lyricsTextPosition: String): TextAlign =
+        when (lyricsTextPosition.uppercase()) {
+            "LEFT" -> TextAlign.Start
+            "RIGHT" -> TextAlign.End
+            else -> TextAlign.Center
+        }
+
     /**
      * Assign a [TextAlign] to each lyric line index.
      *
@@ -70,12 +77,7 @@ object LyricsUtils {
         respectAgentPositioning: Boolean = true,
         lyricsTextPosition: String = "CENTER",
     ): Map<Int, TextAlign> {
-        val base =
-            when (lyricsTextPosition.uppercase()) {
-                "LEFT" -> TextAlign.Start
-                "RIGHT" -> TextAlign.End
-                else -> TextAlign.Center
-            }
+        val base = textAlignment(lyricsTextPosition)
 
         val assignments = mutableMapOf<Int, TextAlign>()
         var currentSideIsLeft = true
