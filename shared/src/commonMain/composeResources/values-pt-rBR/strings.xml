@@ -1910,4 +1910,15 @@
     <string name="menu_go_to_current_song">Ir para a Música Atual</string>
     <string name="menu_set_volume_maximum">Colocar o Volume no Máximo</string>
     <string name="menu_set_volume_minimum">Colocar o Volume no Mínimo</string>
+    <string name="menu_new_playlist">Nova Playlist</string>
+    <string name="menu_add_to_playlist">Adicionar a Playlist</string>
+    <string name="menu_copy_link">Copiar Link</string>
+    <string name="menu_create_station">Criar Estação</string>
+    <string name="menu_play_next">Reproduzir o Próximo</string>
+    <string name="menu_add_to_queue">Adicionar a Fila</string>
+    <string name="menu_show_artist_in_library">Mostrar Artista na Biblioteca</string>
+    <string name="menu_show_album_in_library">Mostrar o Álbum na Biblioteca</string>
+    <string name="menu_show_in_youtube_music">Mostrar no YouTube Music</string>
+    <string name="menu_love_song">Adicionar ás Curtidas</string>
+    <string name="menu_unlove_song">Remover das Curtidas</string>
 </resources>
