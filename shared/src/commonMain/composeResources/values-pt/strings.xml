@@ -104,7 +104,7 @@
     <string name="save">Guardar</string>
     <string name="edit_playlist">Editar lista de reprodução</string>
     <string name="create_playlist">Criar lista de reprodução</string>
-    <string name="could_not_create_playlist">Não foi possível criar a lista de reprodução: %1$s</string>
+    <string name="could_not_create_playlist">Não foi possivel criar a lista de reprodução: %1$s</string>
     <string name="error_playlist_name_empty">O nome da lista de reprodução não pode estar vazio.</string>
     <string name="duplicates">Duplicadas</string>
     <string name="add_anyway">Adicionar na mesma</string>
