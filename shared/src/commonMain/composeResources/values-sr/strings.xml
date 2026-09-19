@@ -765,7 +765,7 @@
     <string name="ai_translation_model">Model prevođenja</string>
     <string name="ai_judge_detector_model">Model sudije/detektora</string>
     <string name="ai_translation_mode">Mod prevođenja</string>
-    <string name="ai_target_language">Ciljni jezok</string>
+    <string name="ai_target_language">Ciljni jezik</string>
     <string name="ai_deepl_formality">Formalnost</string>
     <string name="ai_deepl_formality_default">Podrazumevano</string>
     <string name="ai_deepl_formality_more">Veća formalnost</string>
