@@ -730,7 +730,7 @@
     <string name="side_menu_friend_activity_live">Ngayon</string>
     <string name="lastfm_friends_connect_hint">Ikonekta ang iyong Last.fm account para makita kung ano ang pinapakinggan ng iyong mga kaibigan</string>
     <string name="lastfm_friends_loading">Naglo-load ng mga aktibidad ng mga kaibigan…</string>
-    <string name="lastfm_friends_empty">Walang aktibidad ng mga kaibigan ngayon. Mag-follow sa isa\u0027t isa sa Last.fm para maging mag kaibigan.</string>
+    <string name="lastfm_friends_empty">Walang aktibidad ng mga kaibigan ngayon. Mag-follow sa isa\'t isa sa Last.fm para maging mag kaibigan.</string>
     <string name="lastfm_friends_error">Hindi ma-load ang aktibidad ng mga kaibigan.</string>
     <string name="side_menu_pin_to_app_bar">I-pin sa Top Bar</string>
     <string name="side_menu_unpin_from_app_bar">I-unpin sa Top Bar</string>
