@@ -10,8 +10,9 @@ import java.security.MessageDigest
 import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
 import kotlin.test.Test
-import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WindowsMediaManagerTest {
     @Test
@@ -30,11 +31,13 @@ class WindowsMediaManagerTest {
                     .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') },
             )
 
-            assertEquals(library.toFile(), resolvePackagedWindowsMediaLibrary(resources.toFile()))
+            val nestedResult = assertNotNull(resolvePackagedWindowsMediaLibrary(resources.toFile()))
+            assertTrue(Files.isSameFile(library, nestedResult.toPath()))
 
             val flattenedLibrary = Files.move(library, resources.resolve(library.fileName))
             Files.move(digest, resources.resolve(digest.fileName))
-            assertEquals(flattenedLibrary.toFile(), resolvePackagedWindowsMediaLibrary(resources.toFile()))
+            val flattenedResult = assertNotNull(resolvePackagedWindowsMediaLibrary(resources.toFile()))
+            assertTrue(Files.isSameFile(flattenedLibrary, flattenedResult.toPath()))
 
             flattenedLibrary.writeBytes("tampered bridge".encodeToByteArray())
             assertNull(resolvePackagedWindowsMediaLibrary(resources.toFile()))

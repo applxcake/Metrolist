@@ -47,7 +47,7 @@ runs:
         curl --fail --location --silent --show-error --retry 3 \
           "https://downloads.sentry-cdn.com/sentry-cli/${version}/${asset}" \
           --output "$cli"
-        printf '%s  %s\n' "$sha256" "$cli" | sha256sum --check --status
+        printf '%s  %s\n' "$sha256" "$cli" | sha256sum -c > /dev/null
         chmod +x "$cli"
         echo "SENTRY_CLI=$cli" >> "$GITHUB_ENV"
 

@@ -3,8 +3,10 @@ package com.metrolist.desktop.utils
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.utils.OsUtil
 import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
 import org.freedesktop.dbus.interfaces.Properties
+import org.junit.Assume.assumeTrue
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
@@ -80,6 +82,7 @@ class MprisManagerTest {
 
     @Test
     fun exportsPropertiesAndCapabilityChangesOnARealSessionBus() {
+        assumeTrue(OsUtil.isLinux)
         val daemon =
             ProcessBuilder("dbus-daemon", "--session", "--nofork", "--nopidfile", "--print-address=1")
                 .redirectErrorStream(true)
