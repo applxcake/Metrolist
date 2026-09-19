@@ -579,4 +579,7 @@
     <string name="backup_restore_busy">Pracujem…</string>
     <string name="lyrics_alignment">Zarovnanie textu piesne</string>
     <string name="lastfm_friends_description">Zobrazte v bočnej ponuke čo počúvajú vaši priatelia</string>
+    <string name="onboarding_no_saved_accounts">Nenašli sa žiadne prepojené účty.</string>
+    <string name="copy">Kopírovať</string>
+    <string name="unavailable">Nedostupné</string>
 </resources>
