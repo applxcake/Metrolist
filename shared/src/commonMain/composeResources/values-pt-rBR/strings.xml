@@ -179,7 +179,7 @@
     <string name="persistent_queue">Fila persistente</string>
     <string name="persistent_queue_desc">Restaurar sua última fila ao iniciar o app</string>
     <string name="auto_load_more">Carregar mais músicas automaticamente</string>
-    <string name="auto_load_more_desc">Automaticamente adicionar músicas similares a fila do Rádio e Mix quando estiverem próximas de acabar</string>
+    <string name="auto_load_more_desc">Automaticamente adicione músicas similares a fila do Rádio e Mix quando estiverem próximas de acabar</string>
     <string name="skip_silence">Pular silêncio</string>
     <string name="audio_normalization">Normalização de áudio</string>
     <string name="auto_skip_next_on_error">Pular automaticamente para a próxima música quando um erro ocorre</string>
@@ -1396,8 +1396,8 @@
     <string name="username">Nome de usuário</string>
     <string name="password">Senha</string>
     <string name="details_desc">Ver informações da música</string>
-    <string name="play_next_desc">Adicionar ao topo da sua fila</string>
-    <string name="add_to_queue_desc">Adicionar ao final da sua lista</string>
+    <string name="play_next_desc">Adicione ao topo da sua fila</string>
+    <string name="add_to_queue_desc">Adicione ao final da sua lista</string>
     <string name="download_desc">Deixe disponível para reprodução offline</string>
     <string name="refetch_desc">Obtenha a metadata mais recente do YouTube Music</string>
     <string name="cache_size_warning_title">Calma ae!</string>
@@ -1787,7 +1787,7 @@
     <string name="spotify_import_song_count">%1$d música</string>
     <string name="spotify_import_song_count_plural">%1$d músicas</string>
     <string name="spotify_import_import_playlists">Importe playlists</string>
-    <string name="spotify_import_destination_description">Criar uma playlist sincronizada do YouTube Music ou adicionar essas músicas para o que você pode editar.</string>
+    <string name="spotify_import_destination_description">Crie uma playlist sincronizada do YouTube Music ou adicione essas músicas para o que você pode editar.</string>
     <string name="spotify_import_create_new_playlist">Crie uma nova playlist do YouTube Music</string>
     <string name="spotify_import_existing_playlists">Playlists existentes</string>
     <string name="spotify_import_playlist_progress">Playlist %1$d de %2$d</string>
