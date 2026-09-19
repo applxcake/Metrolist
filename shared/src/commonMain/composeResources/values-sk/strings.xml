@@ -2489,4 +2489,5 @@
     <string name="video_stats_position_vol"></string>
     <string name="artist_type"></string>
     <string name="ms_unit"></string>
+    <string name="theme_palette_vibrant"></string>
 </resources>
