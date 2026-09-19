@@ -58,7 +58,7 @@ class PaxsenixLyricsProvider(
             val topScore = scoredResults.firstOrNull()?.second ?: 0.0
 
             for ((result, score) in scoredResults.take(10)) {
-                if (topScore - score > 15.0) break
+                if (topScore - score > 15.0 || (bestLyrics != null && score < bestScore)) break
                 val lyrics = fetchLyricsForTrack(result.id, title, artist) ?: continue
                 val quality = getQuality(lyrics)
                 if (bestLyrics == null || score > bestScore || (score == bestScore && quality > bestQuality)) {
@@ -223,7 +223,7 @@ class PaxsenixLyricsProvider(
     private fun extractVariantTags(raw: String): Set<String> =
         variantTagRegex
             .findAll(raw)
-            .map { normalizeForMatch(it.value) }
+            .map { normalizeForMatch(it.value.trim('(', ')', '[', ']')) }
             .filter { it.isNotEmpty() }
             .toSet()
 
@@ -482,6 +482,9 @@ internal fun paxsenixLyricsJsonToMlx(
 ): String? {
     val response = appleJson.decodeFromString<PaxsenixLyricsResponse>(jsonText)
 
+    if (response.type.equals("None", ignoreCase = true)) {
+        response.plain?.takeIf { it.isNotBlank() }?.let { return plainToMlx(it, title, artist) }
+    }
     response.ttmlContent?.takeIf { it.isNotBlank() }?.let { ttml ->
         parseTtmlToMlx(ttml, title, artist, "Paxsenix").takeIf { it.isNotBlank() }?.let { return it }
     }

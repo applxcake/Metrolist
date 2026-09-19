@@ -53,6 +53,21 @@ object MlxParser {
     //  Regexes
 
     private val SECTION_HEADER = """^\[([a-zA-Z_]+)\]$""".toRegex()
+    private val SECTION_NAMES =
+        setOf(
+            "meta",
+            "song",
+            "agents",
+            "agentcolors",
+            "lyrics",
+            "romanlyrics",
+            "roman_lyrics",
+            "translatedlyrics",
+            "translated_lyrics",
+            "colors",
+            "songparts",
+            "song_parts",
+        )
     private val LINE_HEADER =
         """\[(\d+:\d{2}[.:]\d{2,3})(?:~(\d+:\d{2}[.:]\d{2,3}))?(?:\|([^\]|]+))?\]""".toRegex()
     private val PART_TAG =
@@ -80,9 +95,14 @@ object MlxParser {
 
         for (rawLine in cleanedText.lines()) {
             val trimmed = rawLine.trim()
-            val sectionMatch = SECTION_HEADER.matchEntire(trimmed)
-            if (sectionMatch != null) {
-                current = sectionMatch.groupValues[1].lowercase()
+            val section =
+                SECTION_HEADER
+                    .matchEntire(trimmed)
+                    ?.groupValues
+                    ?.get(1)
+                    ?.lowercase()
+            if (section != null && section in SECTION_NAMES) {
+                current = section
                 sections.getOrPut(current) { mutableListOf() }
             } else if (current.isNotEmpty()) {
                 sections[current]?.add(rawLine)

@@ -61,6 +61,7 @@ class LyprioLyricsProviderTest {
                     assertEquals("Rick Astley", query.getValue("artist").jsonPrimitive.content)
                     assertEquals("212", query.getValue("duration").jsonPrimitive.content)
                     assertEquals("dQw4w9WgXcQ", query.getValue("videoId").jsonPrimitive.content)
+                    assertNull(query["allSources"])
                     val response =
                         """{"results":[{"subprovider":"MUSIXMATCH","format":"mlx","syncType":"word","lyrics":""" +
                             Json.encodeToString(mlx) +
@@ -118,7 +119,9 @@ class LyprioLyricsProviderTest {
                 )}},{"subprovider":"RICH","format":"mlx","syncType":"word","lyrics":${Json.encodeToString(wordSynced)}}]}"""
             val client =
                 HttpClient(
-                    MockEngine {
+                    MockEngine { request ->
+                        val query = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                        assertEquals("true", query.getValue("allSources").jsonPrimitive.content)
                         respond(
                             response,
                             HttpStatusCode.OK,

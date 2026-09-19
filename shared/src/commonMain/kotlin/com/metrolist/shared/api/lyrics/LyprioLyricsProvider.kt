@@ -47,7 +47,7 @@ class LyprioLyricsProvider private constructor(
         duration: Long?,
         album: String? = null,
         videoId: String? = null,
-    ): String? = getLyricsResults(title, artist, duration, album, videoId).firstOrNull()
+    ): String? = requestLyrics(title, artist, duration, album, videoId, allSources = false).firstOrNull()
 
     suspend fun getLyricsResults(
         title: String,
@@ -55,6 +55,15 @@ class LyprioLyricsProvider private constructor(
         duration: Long?,
         album: String? = null,
         videoId: String? = null,
+    ): List<String> = requestLyrics(title, artist, duration, album, videoId, allSources = true)
+
+    private suspend fun requestLyrics(
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String?,
+        videoId: String?,
+        allSources: Boolean,
     ): List<String> {
         val body =
             json.encodeToString(
@@ -64,6 +73,7 @@ class LyprioLyricsProvider private constructor(
                     album = album?.takeIf { it.isNotBlank() },
                     duration = duration?.takeIf { it > 0 }?.div(1_000),
                     videoId = videoId?.takeIf { it.isNotBlank() },
+                    allSources = allSources,
                 ),
             )
         val timestamp = nowEpochSeconds().toString()
@@ -175,6 +185,7 @@ private data class LyprioLyricsRequest(
     val album: String? = null,
     val duration: Long? = null,
     val videoId: String? = null,
+    val allSources: Boolean = false,
 )
 
 @Serializable

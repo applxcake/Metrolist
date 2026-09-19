@@ -1,6 +1,5 @@
 package com.metrolist.shared.ui.menu
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,20 +9,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -38,7 +30,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -62,12 +53,8 @@ import com.metrolist.shared.generated.resources.lyrics_timing_unsynced
 import com.metrolist.shared.generated.resources.lyrics_timing_word_synced
 import com.metrolist.shared.generated.resources.no_provider_results_found
 import com.metrolist.shared.generated.resources.offset_ms
-import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.refetch
 import com.metrolist.shared.generated.resources.save
-import com.metrolist.shared.generated.resources.search_lyrics
-import com.metrolist.shared.generated.resources.song_artists
-import com.metrolist.shared.generated.resources.song_title
 import com.metrolist.shared.generated.resources.sources
 import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.LyricsTimingKind
@@ -106,8 +93,8 @@ fun LyricsMenu(
     var showEditDialog by remember { mutableStateOf(false) }
     var showProviderDialog by remember { mutableStateOf(false) }
 
-    var customTitleText by remember(song.id) { mutableStateOf(song.title) }
-    var customArtistText by remember(song.id) { mutableStateOf(song.artists.joinToString { it.name }) }
+    val queryTitle = lyricsUiState.queryTitle ?: song.title
+    val queryArtist = lyricsUiState.queryArtist ?: song.artists.joinToString { it.name }
     var editText by remember(lyricsUiState.rawLyrics) { mutableStateOf(TextFieldValue(lyricsUiState.rawLyrics.orEmpty())) }
     var isCopied by remember { mutableStateOf(false) }
     var romanizationEnabled by remember { mutableStateOf(Settings.shared.lyricsRomanizationEnabled) }
@@ -270,7 +257,7 @@ fun LyricsMenu(
                             icon = MetrolistIcons.Outlined.Cached,
                             title = stringResource(Res.string.refetch),
                             onClick = {
-                                onRefetch(null, null)
+                                onRefetch(queryTitle, queryArtist)
                                 onDismiss()
                             },
                         ),
@@ -278,9 +265,10 @@ fun LyricsMenu(
                             icon = MetrolistIcons.Outlined.Search,
                             title = stringResource(Res.string.sources),
                             onClick = {
-                                val queryTitle = customTitleText.trim().ifEmpty { null }
-                                val queryArtist = customArtistText.trim().ifEmpty { null }
-                                onLoadProviders(queryTitle, queryArtist)
+                                onLoadProviders(
+                                    queryTitle.trim().ifEmpty { null },
+                                    queryArtist.trim().ifEmpty { null },
+                                )
                                 showProviderDialog = true
                             },
                         ),
@@ -415,103 +403,6 @@ fun LyricsMenu(
                         ),
                     ),
             )
-
-            // Inline Search Section matching Android design
-            Text(
-                text = stringResource(Res.string.search_lyrics),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
-                colors =
-                    CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    ),
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Icon(
-                        imageVector = MetrolistIcons.Outlined.Search,
-                        contentDescription = null,
-                        modifier = Modifier.size(32.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    Text(
-                        text = stringResource(Res.string.search_lyrics),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-
-                    OutlinedTextField(
-                        value = customTitleText,
-                        onValueChange = { customTitleText = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        placeholder = { Text(stringResource(Res.string.song_title)) },
-                        trailingIcon = {
-                            if (customTitleText.isNotEmpty()) {
-                                IconButton(onClick = { customTitleText = "" }) {
-                                    Icon(MetrolistIcons.Default.Close, contentDescription = null)
-                                }
-                            }
-                        },
-                        shape = RoundedCornerShape(16.dp),
-                    )
-
-                    OutlinedTextField(
-                        value = customArtistText,
-                        onValueChange = { customArtistText = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        placeholder = { Text(stringResource(Res.string.song_artists)) },
-                        trailingIcon = {
-                            if (customArtistText.isNotEmpty()) {
-                                IconButton(onClick = { customArtistText = "" }) {
-                                    Icon(MetrolistIcons.Default.Close, contentDescription = null)
-                                }
-                            }
-                        },
-                        shape = RoundedCornerShape(16.dp),
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        TextButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(stringResource(Res.string.cancel))
-                        }
-
-                        Button(
-                            onClick = {
-                                val queryTitle = customTitleText.trim().ifEmpty { null }
-                                val queryArtist = customArtistText.trim().ifEmpty { null }
-                                onRefetch(queryTitle, queryArtist)
-                                onDismiss()
-                            },
-                            modifier = Modifier.weight(1f),
-                            colors =
-                                ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                ),
-                        ) {
-                            Text(stringResource(Res.string.ok))
-                        }
-                    }
-                }
-            }
 
             Spacer(Modifier.height(24.dp))
         }

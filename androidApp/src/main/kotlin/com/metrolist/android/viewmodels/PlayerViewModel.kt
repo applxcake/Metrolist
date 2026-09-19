@@ -204,6 +204,8 @@ class PlayerViewModel(
                         rawLyrics = if (isNewSong) null else _uiState.value.rawLyrics,
                         isLyricsLoading = if (isNewSong) false else _uiState.value.isLyricsLoading,
                         lyricsProvider = if (isNewSong) null else _uiState.value.lyricsProvider,
+                        lyricsQueryTitle = if (isNewSong) null else _uiState.value.lyricsQueryTitle,
+                        lyricsQueryArtist = if (isNewSong) null else _uiState.value.lyricsQueryArtist,
                         lyricsOffsetMs = if (isNewSong) 0 else _uiState.value.lyricsOffsetMs,
                         lyricsProviderResults = if (isNewSong) emptyList() else _uiState.value.lyricsProviderResults,
                         isLyricsProviderResultsLoading = if (isNewSong) false else _uiState.value.isLyricsProviderResultsLoading,
@@ -1124,6 +1126,7 @@ class PlayerViewModel(
         val previousRetimeJob = retimeLyricsJob
         previousFetchJob?.cancel()
         previousRetimeJob?.cancel()
+        _uiState.value = _uiState.value.copy(lyricsQueryTitle = title, lyricsQueryArtist = artist)
         lyricsFetchJob =
             viewModelScope.launch {
                 previousFetchJob?.join()
@@ -1322,6 +1325,8 @@ class PlayerViewModel(
             viewModelScope.launch {
                 _uiState.value =
                     _uiState.value.copy(
+                        lyricsQueryTitle = title,
+                        lyricsQueryArtist = artist,
                         lyricsProviderResults = emptyList(),
                         isLyricsProviderResultsLoading = true,
                     )
@@ -1529,6 +1534,8 @@ class PlayerViewModel(
         val rawLyrics: String? = null,
         val isLyricsLoading: Boolean = false,
         val lyricsProvider: String? = null,
+        val lyricsQueryTitle: String? = null,
+        val lyricsQueryArtist: String? = null,
         val lyricsOffsetMs: Int = 0,
         val lyricsProviderResults: List<LyricsProviderResult> = emptyList(),
         val isLyricsProviderResultsLoading: Boolean = false,
