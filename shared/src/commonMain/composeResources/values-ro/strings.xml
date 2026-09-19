@@ -1957,7 +1957,7 @@
     <string name="shortcuts_navigation_interface">Navigare și interfață</string>
     <string name="shortcut_play_pause">Redare / Pauză</string>
     <string name="shortcut_seek_backward_forward">Derulează înapoi / înainte cu 5 s</string>
-    <string name="shortcut_jump_percent" formatted="false">Sari la 0\u0025 – 90\u0025</string>
+    <string name="shortcut_jump_percent" formatted="false">Sari la 0% – 90%</string>
     <string name="shortcut_next_track">Piesa următoare</string>
     <string name="shortcut_previous_track">Piesa anterioară</string>
     <string name="shortcut_toggle_shuffle">Comută amestecarea</string>
