@@ -1962,7 +1962,7 @@
     <string name="shortcut_previous_track">Piesa anterioară</string>
     <string name="shortcut_toggle_shuffle">Comută amestecarea</string>
     <string name="shortcut_cycle_repeat">Schimbă modul de repetare</string>
-    <string name="shortcut_volume_up_down">Crește / scade volumul cu 10\u0025</string>
+    <string name="shortcut_volume_up_down">Crește / scade volumul cu 10%</string>
     <string name="shortcut_volume_step">Creștere / scădere volum</string>
     <string name="shortcut_mute_unmute">Mut / Activare Audio</string>
     <string name="shortcut_toggle_video">Comută între modul video și vizualizatorul video</string>
