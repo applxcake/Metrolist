@@ -33,6 +33,7 @@
 -keep class androidx.compose.ui.node.PointerInputModifierNode { *; }
 -keep class androidx.compose.ui.scene.CanvasLayersComposeSceneImpl { *; }
 -keep class androidx.compose.ui.scene.CanvasLayersComposeSceneImpl$AttachedComposeSceneLayer { *; }
+-keep class androidx.compose.ui.scene.CopiedList { *; }
 -keep class androidx.compose.ui.scene.PlatformLayersComposeSceneImpl { *; }
 
 # ServiceLoader providers.
