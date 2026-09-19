@@ -84,7 +84,7 @@ internal fun DesktopSpotifyImportFlow(
     val logger = remember { Logger.getLogger("SpotifyImport") }
     val spotifyManager =
         remember {
-            SpotifyImportManager {
+            SpotifyImportManager(clientFactory = {
                 SpotifyClient.create(
                     SpotifyConfig(
                         engine = CIO.create(),
@@ -92,7 +92,7 @@ internal fun DesktopSpotifyImportFlow(
                         logger = SpotifyLogger { _, message -> logger.fine(message) },
                     ),
                 )
-            }
+            })
         }
     val playlistManager =
         remember(database) { PlaylistImportManager(database, GlobalYouTubeRepository.instance) }

@@ -2137,6 +2137,14 @@ private fun buildDirectDataSourceFactory(
     )
 }
 
+internal fun buildDirectVideoMediaSource(
+    context: Context,
+    resource: PlaybackResource,
+): MediaSource {
+    val factory = buildDirectDataSourceFactory(context, resource, true, {}, {})
+    return buildStreamingMediaSource(factory, checkNotNull(resource.videoUrl), resource.videoMimeType)
+}
+
 internal fun buildMediaSource(
     context: Context,
     resource: PlaybackResource,

@@ -108,6 +108,11 @@ enum class MusicVideoQuality {
     P480,
 }
 
+enum class YouTubeCanvasMode {
+    SHORT_CLIPS,
+    FULL_VIDEO,
+}
+
 val MusicVideoQuality.targetHeight: Int?
     get() =
         when (this) {

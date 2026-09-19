@@ -556,6 +556,14 @@
     <string name="animated_cover_resolution_high">High (1080p)</string>
     <!-- Translators: Animated-cover resolution option that keeps the source resolution. -->
     <string name="animated_cover_resolution_original">Original</string>
+    <!-- Translators: Quality setting for YouTube music videos used as animated canvas backgrounds. -->
+    <string name="youtube_canvas_quality">YouTube canvas quality</string>
+    <!-- Translators: Supporting text for YouTube canvas quality. This is independent from normal music video quality. -->
+    <string name="youtube_canvas_quality_desc">Resolution used for YouTube music videos shown as canvas backgrounds.</string>
+    <string name="youtube_canvas_mode">YouTube canvas playback</string>
+    <string name="youtube_canvas_mode_desc">Choose whether YouTube canvas backgrounds use short clips or the full music video.</string>
+    <string name="youtube_canvas_mode_short_clips">Short clips</string>
+    <string name="youtube_canvas_mode_full_video">Full music video</string>
     <!-- Translators: Imperative action label for enable animated covers in the settings. -->
     <string name="enable_animated_covers">Enable animated covers</string>
     <!-- Translators: Supporting text beneath the enable animated covers option in the settings. -->
@@ -5172,6 +5180,11 @@
     <string name="device_connect_handoff_pending">Listen Together handoff is pending.</string>
     <string name="device_connect_handoff_failed">Listen Together could not resume. Playback continues locally.</string>
     <string name="canvas">Canvas</string>
+    <string name="canvas_content_order">Canvas content order</string>
+    <string name="canvas_content_order_desc">Choose which animated artwork source is tried first.</string>
+    <string name="canvas_source_spotify" translatable="false">Spotify Canvas</string>
+    <string name="canvas_source_youtube_music_video">YouTube music video</string>
+    <string name="canvas_source_apple_music" translatable="false">Apple Music</string>
     <string name="artwork_sign_in">Sign in for Canvas</string>
     <string name="artwork_sign_in_description">Connect an account for animated clips. Sign-in is saved on this device.</string>
     <string name="artwork_sign_out">Sign out of Canvas</string>

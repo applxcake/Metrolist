@@ -62,6 +62,7 @@ import com.metrolist.shared.constants.SwipeToRemoveSongKey
 import com.metrolist.shared.constants.SwipeToSongKey
 import com.metrolist.shared.constants.VideoViewerVisibleKey
 import com.metrolist.shared.constants.VoiceSearchEnabledKey
+import com.metrolist.shared.constants.YouTubeCanvasModeKey
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SortDirection
 import kotlinx.serialization.Serializable
@@ -207,6 +208,7 @@ class Settings(
     var lyricsAutoScroll by preference(true)
     var lyricsProviderOrder by preference("LYPRIO,BETTERLYRICS,UNISON,LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS,ZEMER")
     var lyricsEnabledProviders by preference("")
+    var canvasContentOrder by preference("SPOTIFY_CANVAS,YOUTUBE_MUSIC_VIDEO,APPLE_MUSIC")
     var lyricsShowTranslations by preference(false)
     var lyricsAiTranslationEnabled by preference(false)
     var lyricsAiProvider by preference("OpenRouter")
@@ -395,6 +397,8 @@ class Settings(
     var enableAppleMusicArtistImages by preference(AppleMusicArtistImagesKey.name, false)
     var enableAppleMusicArtistVideos by preference(AppleMusicArtistVideosKey.name, enableAppleMusicArtistImages)
     var animatedCoverResolution by preference(AnimatedCoverResolution.MEDIUM_720)
+    var youtubeCanvasQuality by preference(MusicVideoQuality.P480)
+    var youtubeCanvasMode by preference(YouTubeCanvasModeKey.name, YouTubeCanvasMode.SHORT_CLIPS)
     var appleMusicArtistVideoResolution by preference(AppleMusicArtistVideoResolutionKey.name, animatedCoverResolution)
     var animatedCoverCacheSize by preference(1024)
     var animatedCoverCacheJson by preference("{}")

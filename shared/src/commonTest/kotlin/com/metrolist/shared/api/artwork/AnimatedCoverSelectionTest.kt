@@ -7,10 +7,12 @@ import kotlin.test.assertNull
 
 class AnimatedCoverSelectionTest {
     @Test
-    fun `Canvas waits then falls back to Apple and static`() {
-        assertNull(
+    fun `Canvas uses available fallbacks while Spotify loads`() {
+        assertEquals(
+            "mv",
             selectAnimatedCoverUrl(
                 canvasUrl = null,
+                musicVideoUrl = "mv",
                 animatedCoverUrl = "apple",
                 canvasState = CanvasArtworkState.LOADING,
                 thumbnailStyle = PlayerThumbnailStyle.CANVAS,
@@ -19,20 +21,21 @@ class AnimatedCoverSelectionTest {
             ),
         )
         assertEquals(
-            "apple",
-            selectAnimatedCoverUrl(null, "apple", CanvasArtworkState.UNAVAILABLE, PlayerThumbnailStyle.CANVAS, true, false),
+            "mv",
+            selectAnimatedCoverUrl(null, "mv", "apple", CanvasArtworkState.UNAVAILABLE, PlayerThumbnailStyle.CANVAS, true, false),
         )
         assertNull(
-            selectAnimatedCoverUrl(null, null, CanvasArtworkState.UNAVAILABLE, PlayerThumbnailStyle.CANVAS, true, false),
+            selectAnimatedCoverUrl(null, null, null, CanvasArtworkState.UNAVAILABLE, PlayerThumbnailStyle.CANVAS, true, false),
         )
     }
 
     @Test
     fun `playback failures advance through each source and reset for a new track`() {
         assertEquals(
-            "apple",
+            "mv",
             selectAnimatedCoverUrl(
                 "canvas",
+                "mv",
                 "apple",
                 CanvasArtworkState.AVAILABLE,
                 PlayerThumbnailStyle.CANVAS,
@@ -41,20 +44,34 @@ class AnimatedCoverSelectionTest {
                 setOf("canvas"),
             ),
         )
-        assertNull(
+        assertEquals(
+            "apple",
             selectAnimatedCoverUrl(
                 "canvas",
+                "mv",
                 "apple",
                 CanvasArtworkState.AVAILABLE,
                 PlayerThumbnailStyle.CANVAS,
                 true,
                 false,
-                setOf("canvas", "apple"),
+                setOf("canvas", "mv"),
+            ),
+        )
+        assertNull(
+            selectAnimatedCoverUrl(
+                "canvas",
+                "mv",
+                "apple",
+                CanvasArtworkState.AVAILABLE,
+                PlayerThumbnailStyle.CANVAS,
+                true,
+                false,
+                setOf("canvas", "mv", "apple"),
             ),
         )
         assertEquals(
             "canvas",
-            selectAnimatedCoverUrl("canvas", "apple", CanvasArtworkState.AVAILABLE, PlayerThumbnailStyle.CANVAS, true, false),
+            selectAnimatedCoverUrl("canvas", "mv", "apple", CanvasArtworkState.AVAILABLE, PlayerThumbnailStyle.CANVAS, true, false),
         )
     }
 
@@ -62,17 +79,63 @@ class AnimatedCoverSelectionTest {
     fun `Canvas is Canvas-only and animation gates every source`() {
         assertEquals(
             "canvas",
-            selectAnimatedCoverUrl("canvas", "apple", CanvasArtworkState.AVAILABLE, PlayerThumbnailStyle.CANVAS, true, false),
+            selectAnimatedCoverUrl("canvas", "mv", "apple", CanvasArtworkState.AVAILABLE, PlayerThumbnailStyle.CANVAS, true, false),
         )
         assertEquals(
             "apple",
-            selectAnimatedCoverUrl("canvas", "apple", CanvasArtworkState.AVAILABLE, PlayerThumbnailStyle.FULLSCREEN, true, false),
+            selectAnimatedCoverUrl("canvas", "mv", "apple", CanvasArtworkState.AVAILABLE, PlayerThumbnailStyle.FULLSCREEN, true, false),
         )
         assertNull(
-            selectAnimatedCoverUrl("canvas", "apple", CanvasArtworkState.AVAILABLE, PlayerThumbnailStyle.CANVAS, false, false),
+            selectAnimatedCoverUrl("canvas", "mv", "apple", CanvasArtworkState.AVAILABLE, PlayerThumbnailStyle.CANVAS, false, false),
         )
         assertNull(
-            selectAnimatedCoverUrl("canvas", "apple", CanvasArtworkState.AVAILABLE, PlayerThumbnailStyle.CANVAS, true, true),
+            selectAnimatedCoverUrl("canvas", "mv", "apple", CanvasArtworkState.AVAILABLE, PlayerThumbnailStyle.CANVAS, true, true),
+        )
+    }
+
+    @Test
+    fun `Spotify URL is ignored until available`() {
+        CanvasArtworkState.entries.filter { it != CanvasArtworkState.AVAILABLE }.forEach { state ->
+            assertEquals(
+                "apple",
+                selectAnimatedCoverUrl(
+                    "canvas",
+                    "mv",
+                    "apple",
+                    state,
+                    PlayerThumbnailStyle.CANVAS,
+                    true,
+                    false,
+                    setOf("mv"),
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `custom Canvas order is respected`() {
+        val order =
+            listOf(
+                CanvasContentSource.APPLE_MUSIC,
+                CanvasContentSource.YOUTUBE_MUSIC_VIDEO,
+                CanvasContentSource.SPOTIFY_CANVAS,
+            )
+        assertEquals(
+            "apple",
+            selectAnimatedCoverUrl(
+                "canvas",
+                "mv",
+                "apple",
+                CanvasArtworkState.AVAILABLE,
+                PlayerThumbnailStyle.CANVAS,
+                true,
+                false,
+                contentOrder = order,
+            ),
+        )
+        assertEquals(
+            order,
+            CanvasContentSource.parseOrder(CanvasContentSource.serialize(order)),
         )
     }
 }
