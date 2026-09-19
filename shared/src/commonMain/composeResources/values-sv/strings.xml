@@ -1828,7 +1828,7 @@
     <string name="import_error_local_files_require_local_playlist">Lokala ljudfiler kan bara importeras till en lokal spellista.</string>
     <string name="import_error_file_read_failed">Det gick inte att läsa spellistefilen. Välj den igen och ge åtkomst till filen.</string>
     <string name="lyrics_offset">Låttextförskjutning</string>
-    <string name="downloading_percent">Ladda ner… %1$d%2$s</string>
+    <string name="downloading_percent">Ladda ner... %1$d%2$s</string>
     <string name="retry_cleanup"></string>
     <string name="server_logs"></string>
     <string name="hidden_items_count"></string>
