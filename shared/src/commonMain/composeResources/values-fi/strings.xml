@@ -553,7 +553,7 @@
     <string name="backup_restore_busy">Työskennellään…</string>
     <string name="backup_sensitive_title">Arkaluonteinen varmuuskopio</string>
     <string name="backup_sensitive_message">Varmuuskopioi API-avaimesi, tilitietosi, evästeet, istunnon tunnisteet ja muuta arkaluonteista tietoa. KUKA TAHANSA voi käyttää tiliäsi tällä tiedostolla. Pidä se turvassa ÄLÄKÄ KOSKAAN JAA SITÄ.</string>
-    <string name="restore_in_progress">Tuodaan varmuuskopiota…\nMetrolist käynnistyy automaattisesti uudelleen.</string>
+    <string name="restore_in_progress">Tuodaan varmuuskopiota...\nMetrolist käynnistyy automaattisesti uudelleen.</string>
     <string name="scrobble_section">Scrobblaaminen</string>
     <string name="scrobble_not_connected">Ei yhdistetty</string>
     <string name="scrobble_signed_in_as">Kirjauduttu sisään profiililla \"%1$s\"</string>
