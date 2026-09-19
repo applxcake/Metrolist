@@ -837,7 +837,7 @@
     <string name="device_has_no_microphone">Dieses Gerät stellt kein Mikrofon bereit.</string>
     <string name="discord_unknown_album">Unbekanntes Album</string>
     <string name="disliked_song">Gedislikter Song</string>
-    <string name="dislike_song">Song disliken</string>
+    <string name="dislike_song">Song gefällt mir nicht</string>
     <string name="done">Fertig</string>
     <string name="download_not_found">Download nicht gefunden</string>
     <string name="download_notifications_required">Benachrichtigungen sind für Downloads erforderlich</string>
@@ -1672,7 +1672,7 @@
     <string name="menu_close_window">Fenster schließen</string>
     <string name="menu_undo">Rückgängig machen</string>
     <string name="menu_redo">Wiederholen</string>
-    <string name="menu_cut">Schneiden</string>
+    <string name="menu_cut">Ausschneiden</string>
     <string name="menu_copy">Kopieren</string>
     <string name="menu_paste">Einfügen</string>
     <string name="menu_select_all">Alle auswählen</string>
@@ -1692,7 +1692,7 @@
     <string name="menu_mute">Stummschalten</string>
     <string name="menu_unmute">Stummschaltung aufheben</string>
     <string name="menu_signed_in_as">Angemeldet als %1$s</string>
-    <string name="menu_switch_account">Konto wechseln…</string>
+    <string name="menu_switch_account">Account wechseln…</string>
     <string name="menu_sign_out">Abmelden</string>
     <string name="menu_sign_in">Anmelden…</string>
     <string name="menu_show_lyrics">Lyrics anzeigen</string>
@@ -1705,7 +1705,7 @@
     <string name="menu_enter_full_screen">Vollbild</string>
     <string name="menu_exit_full_screen">Vollbild beenden</string>
     <string name="menu_minimize">Minimieren</string>
-    <string name="menu_zoom">Zoomen</string>
+    <string name="menu_zoom">Zoom</string>
     <string name="menu_miniplayer">Mini-Player</string>
     <string name="menu_keyboard_shortcuts">Tastenkürzel</string>
     <string name="menu_application_logs">App-Protokolle</string>
@@ -2092,7 +2092,7 @@
     <string name="library_empty_message">Deine Bibliothek ist leer</string>
     <string name="library_grid">Raster</string>
     <string name="library_list">Liste</string>
-    <string name="auto_playlist_liked_title">Gelikt</string>
+    <string name="auto_playlist_liked_title">Gelikte Songs</string>
     <string name="auto_playlist_liked_subtitle">Lieblingssongs</string>
     <string name="auto_playlist_downloaded_title">Heruntergeladen</string>
     <string name="auto_playlist_downloaded_subtitle">Offline-Songs</string>
@@ -2109,7 +2109,7 @@
     <string name="liked_songs_title">Gelikte Songs</string>
     <string name="liked_songs_subtitle">Deine Lieblingssongs</string>
     <string name="liked_songs_empty">Keine gelikten Songs</string>
-    <string name="liked_songs_empty_hint">Song die du likst werden hier erscheinen.\nTippe das Herzsymbol auf einem Song, um ihn zu deinen gelikten Songs hinzuzufügen.</string>
+    <string name="liked_songs_empty_hint">Songs, die dir gefallen, werden hier erscheinen.\nTippe das Herzsymbol auf einem Song, um ihn zu deinen gelikten Songs hinzuzufügen.</string>
     <string name="top_playlist_title">Meine Top 100</string>
     <string name="top_playlist_subtitle">Basierend auf deinem Wiedergabeverlauf</string>
     <string name="top_playlist_empty">Noch keine Songs</string>
@@ -2150,7 +2150,7 @@
     <string name="tray_pause">Pausieren</string>
     <string name="tray_play">Wiedergeben</string>
     <string name="tray_next_track">Nächster Song</string>
-    <string name="tray_previous_track">Letzter Song</string>
+    <string name="tray_previous_track">Vorheriger Song</string>
     <string name="tray_hide_window">Fenster ausblenden</string>
     <string name="tray_show_window">Fenster anzeigen</string>
     <string name="tray_show_miniplayer">Mini-Player anzeigen</string>
@@ -2396,4 +2396,19 @@
     <string name="device_connect_sync_active">Die Wiedergabesynchronisation ist aktiv.</string>
     <string name="device_connect_this_device_label">Dieses Gerät</string>
     <string name="device_connect_pair">Koppeln</string>
+    <string name="animated_cover_resolution_desc">Clips, die nur eine Auflösung haben, nutzen die Originalauflösung.</string>
+    <string name="youtube_canvas_quality">YouTube Canvas-Qualität</string>
+    <string name="youtube_canvas_quality_desc">Auflösung der YouTube-Musikvideos, die als Canvas-Hintergründe angezeigt werden.</string>
+    <string name="youtube_canvas_mode">YouTube Canvas-Wiedergabe</string>
+    <string name="youtube_canvas_mode_desc">Wähle, ob YouTube Canvas-Hintergründe kurze Clips oder das vollständige Musikvideo verwenden.</string>
+    <string name="youtube_canvas_mode_short_clips">Kurze Clips</string>
+    <string name="youtube_canvas_mode_full_video">Vollständiges Musikvideo</string>
+    <string name="canvas">Canvas</string>
+    <string name="canvas_content_order">Reihenfolge der Canvas-Inhalte</string>
+    <string name="canvas_content_order_desc">Wählen Sie, welche animierte Grafik zuerst verwendet wird.</string>
+    <string name="canvas_source_youtube_music_video">YouTube-Musikvideo</string>
+    <string name="artwork_sign_in">Für Canvas anmelden</string>
+    <string name="artwork_sign_in_description">Verbinde einen Account für animierte Clips. Die Anmeldung wird auf diesem Gerät gespeichert.</string>
+    <string name="artwork_sign_out">Von Canvas abmelden</string>
+    <string name="artwork_sign_out_description">Lösche die auf diesem Gerät gespeicherte Canvas-Anmeldung.</string>
 </resources>
