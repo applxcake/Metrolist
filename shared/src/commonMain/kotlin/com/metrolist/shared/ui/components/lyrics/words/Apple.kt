@@ -1,6 +1,8 @@
 package com.metrolist.shared.ui.components.lyrics.words
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -9,6 +11,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,21 +50,11 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.model.WordTimestamp
+import com.metrolist.shared.settings.Settings
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
 import androidx.compose.ui.graphics.Canvas as GraphicsCanvas
-
-internal fun appleWordGrowProgress(
-    currentPositionMs: Long,
-    wordStartMs: Long,
-    wordEndMs: Long,
-    characterDelayMs: Long,
-): Float {
-    val wordDuration = (wordEndMs - wordStartMs).coerceAtLeast(1L)
-    val animationStart = wordStartMs + characterDelayMs.coerceIn(0L, wordDuration - 1L)
-    return ((currentPositionMs - animationStart).toFloat() / (wordEndMs - animationStart).coerceAtLeast(1L))
-        .coerceIn(0f, 1f)
-}
 
 @Composable
 internal fun AppleWordAnimation(
@@ -628,14 +622,42 @@ internal fun AppleWordAnimation(
                 }
             }
 
-        val curGX =
-            if (activeS == null) {
-                0f
-            } else {
-                val start = globalX(activeS.startOffset)
-                val end = globalX(activeS.endOffset)
-                start + (end - start) * activeSylProgress
+        val playbackSpeed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
+        LaunchedEffect(activeSylIdx, alignedSyllables, totalWidth, isPlaying, playbackSpeed) {
+            if (!isPlaying) {
+                animState.globalX.stop()
+                return@LaunchedEffect
             }
+            if (activeSylIdx == -1) {
+                if (animState.isFirstRun) {
+                    animState.globalX.snapTo(0f)
+                } else {
+                    animState.globalX.animateTo(0f, spring(stiffness = Spring.StiffnessHigh, dampingRatio = Spring.DampingRatioNoBouncy))
+                }
+            } else {
+                val s = alignedSyllables[activeSylIdx]
+                val ssMs = (s.syllable.startTime * 1000).toLong()
+                val seMs = (s.syllable.endTime * 1000).toLong()
+                val sgStart = globalX(s.startOffset)
+                val sgEnd = globalX(s.endOffset)
+                val dur = maxOf(1L, seMs - ssMs)
+                val elapsed = (currentPosition - ssMs).coerceIn(0L, dur)
+                val progress = elapsed.toFloat() / dur.toFloat()
+                val startValue = sgStart + (sgEnd - sgStart) * progress
+
+                val jumpedFar = kotlin.math.abs(animState.globalX.value - startValue) > totalWidth * 0.3f
+                if (animState.isFirstRun || jumpedFar) {
+                    animState.globalX.snapTo(startValue)
+                }
+
+                val remainingMs = ((dur - elapsed) / playbackSpeed).toInt()
+                if (remainingMs > 0) {
+                    withContext(FixedMotionDurationScale) {
+                        animState.globalX.animateTo(sgEnd, tween(durationMillis = remainingMs, easing = LinearEasing))
+                    }
+                }
+            }
+        }
 
         val targetCS = if (currentPosition > effectiveEndTimeMs) 1f else 0f
         val targetSS = if (currentPosition in lineStartTime..effectiveEndTimeMs) 1f else 0f
@@ -693,23 +715,84 @@ internal fun AppleWordAnimation(
             }
         }
 
-        val clusterGrowFractions =
-            remember(clusters, currentPosition) {
-                FloatArray(clusters.size) { index ->
-                    val cluster = clusters[index]
-                    if (cluster.isHeavy) {
-                        appleWordGrowProgress(
-                            currentPositionMs = currentPosition,
-                            wordStartMs = cluster.wordStartMs,
-                            wordEndMs = cluster.wordEndMs,
-                            characterDelayMs = cluster.charDelayMs,
-                        )
-                    } else {
-                        0f
+        val lastLinePosition = remember { longArrayOf(-1L) }
+        val seekGeneration = remember { mutableStateOf(0) }
+        SideEffect {
+            val previousPosition = lastLinePosition[0]
+            if (previousPosition >= 0L && kotlin.math.abs(currentPosition - previousPosition) > 250L) {
+                seekGeneration.value += 1
+            }
+            lastLinePosition[0] = currentPosition
+        }
+
+        val clusterGrowStates: List<State<Float>> =
+            clusters.mapIndexed { idx, vc ->
+                val growDuration = maxOf(1L, ((vc.wordEndMs - vc.wordStartMs) * 1.2f).toLong())
+                val charDelayMs = vc.charDelayMs.coerceIn(0L, growDuration - 1)
+                val wordActive = isActiveLine && vc.isHeavy && currentPosition >= vc.wordStartMs
+                val growAnim = animState.growAnimFor(idx)
+
+                LaunchedEffect(wordActive, seekGeneration.value, isPlaying, playbackSpeed) {
+                    if (!isPlaying) {
+                        growAnim.stop()
+                        return@LaunchedEffect
+                    }
+                    withContext(FixedMotionDurationScale) {
+                        if (!wordActive) {
+                            if (growAnim.value < 0.05f) {
+                                growAnim.snapTo(0f)
+                            } else {
+                                val remaining = (((1f - growAnim.value) * growDuration) / playbackSpeed).toInt()
+                                growAnim.animateTo(1f, tween(durationMillis = remaining, easing = LinearEasing))
+                            }
+                        } else {
+                            val elapsedSinceWordStart = currentPosition - vc.wordStartMs
+                            val elapsedSinceOwnStart = elapsedSinceWordStart - charDelayMs
+                            if (elapsedSinceOwnStart < 0L) {
+                                growAnim.snapTo(0f)
+                                growAnim.animateTo(
+                                    1f,
+                                    tween(
+                                        durationMillis = (growDuration / playbackSpeed).toInt(),
+                                        delayMillis = ((-elapsedSinceOwnStart) / playbackSpeed).toInt(),
+                                        easing = LinearEasing,
+                                    ),
+                                )
+                            } else {
+                                val progress = (elapsedSinceOwnStart.toFloat() / growDuration.toFloat()).coerceIn(0f, 1f)
+                                growAnim.snapTo(progress)
+                                val remainingMs = (((1f - progress) * growDuration) / playbackSpeed).toInt()
+                                if (remainingMs > 0) {
+                                    growAnim.animateTo(1f, tween(durationMillis = remainingMs, easing = LinearEasing))
+                                }
+                            }
+                        }
                     }
                 }
+                growAnim.asState()
             }
 
+        val lineEndX = if (alignedSyllables.isEmpty()) 0f else globalX(alignedSyllables.last().endOffset)
+        val lastSylIdx = alignedSyllables.lastIndex
+        val lastSylStartMs = alignedSyllables.lastOrNull()?.let { (it.syllable.startTime * 1000).toLong() } ?: Long.MAX_VALUE
+        val reachedLineEnd = currentPosition >= lastSylStartMs
+
+        LaunchedEffect(isActiveLine, lineEndX) {
+            if (isActiveLine || animState.isFirstRun) return@LaunchedEffect
+            val gx = animState.globalX.value
+            if (reachedLineEnd && gx in 1f..(lineEndX - 0.5f)) {
+                withContext(FixedMotionDurationScale) {
+                    animState.globalX.animateTo(lineEndX, tween(durationMillis = 180, easing = LinearOutSlowInEasing))
+                }
+            } else if (!reachedLineEnd && gx != 0f) {
+                animState.globalX.snapTo(0f)
+            }
+        }
+
+        val curGX by animState.globalX.asState()
+        val isFinishing = !isActiveLine && reachedLineEnd && lastSylIdx >= 0 && curGX in 1f..(lineEndX - 0.5f)
+        val wipeSylIdx = if (isFinishing) lastSylIdx else activeSylIdx
+        val wipeLineIdx = if (isFinishing) lineCount - 1 else activeLineIdx
         val curColorState by animState.colorState.asState()
         val curSimpleState by animState.simpleState.asState()
 
@@ -780,21 +863,21 @@ internal fun AppleWordAnimation(
                     }.graphicsLayer {
                         clip = false
                         compositingStrategy =
-                            if (isActiveLine && anyGlowPossible) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                            if ((isActiveLine || isFinishing) && anyGlowPossible) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                     },
         ) {
             val litAlpha = 1f
             val litColor = expressiveAccent.copy(alpha = litAlpha)
             val unlitColor = expressiveAccent.copy(alpha = focusedAlpha)
             val pastColor = if (curColorState <= 0f) litColor else lerp(litColor, unlitColor, curColorState)
-            val inactiveBrush = if (!isActiveLine) SolidColor(lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))) else null
+            val inactiveBrush = if (!isActiveLine && !isFinishing) SolidColor(lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))) else null
 
             val n = clusters.size
             var anyGlow = false
 
             for (idx in 0 until n) {
                 val vc = clusters[idx]
-                val growFraction = clusterGrowFractions[idx]
+                val growFraction = clusterGrowStates[idx].value
                 val elevValue = clusterElevAnims[idx].value
 
                 var scale = 1.0f
@@ -925,11 +1008,11 @@ internal fun AppleWordAnimation(
                                 pivot = Offset(vc.width / 2f, 0f),
                             )
                         }) {
-                            if (!isActiveLine) {
+                            if (inactiveBrush != null) {
                                 drawText(
                                     textLayoutResult = vc.subLayout,
                                     topLeft = Offset.Zero,
-                                    brush = inactiveBrush!!,
+                                    brush = inactiveBrush,
                                     shadow = LyricsClearShadow,
                                 )
                             } else {
@@ -942,12 +1025,12 @@ internal fun AppleWordAnimation(
                                     lineRight = lr,
                                     lineStart = lgs,
                                     lineWidth = lw,
-                                    activeSylIdx = activeSylIdx,
-                                    activeLineIdx = activeLineIdx,
+                                    activeSylIdx = wipeSylIdx,
+                                    activeLineIdx = wipeLineIdx,
                                     curGX = curGX,
                                     charXMap = charXMap,
-                                    isActiveSylLastOfLine = isActiveSylLastOfLine,
-                                    activeSylProgress = activeSylProgress,
+                                    isActiveSylLastOfLine = isActiveSylLastOfLine || isFinishing,
+                                    activeSylProgress = if (isFinishing) 1f else activeSylProgress,
                                     gradientWidth = gradientWidth,
                                     pastBrush = pastBrush,
                                     unlitBrush = unlitBrush,
@@ -959,11 +1042,11 @@ internal fun AppleWordAnimation(
                             }
                         }
                     } else {
-                        if (!isActiveLine) {
+                        if (inactiveBrush != null) {
                             drawText(
                                 textLayoutResult = vc.subLayout,
                                 topLeft = topLeft,
-                                brush = inactiveBrush!!,
+                                brush = inactiveBrush,
                                 shadow = LyricsClearShadow,
                             )
                         } else {
@@ -976,12 +1059,12 @@ internal fun AppleWordAnimation(
                                 lineRight = lr,
                                 lineStart = lgs,
                                 lineWidth = lw,
-                                activeSylIdx = activeSylIdx,
-                                activeLineIdx = activeLineIdx,
+                                activeSylIdx = wipeSylIdx,
+                                activeLineIdx = wipeLineIdx,
                                 curGX = curGX,
                                 charXMap = charXMap,
-                                isActiveSylLastOfLine = isActiveSylLastOfLine,
-                                activeSylProgress = activeSylProgress,
+                                isActiveSylLastOfLine = isActiveSylLastOfLine || isFinishing,
+                                activeSylProgress = if (isFinishing) 1f else activeSylProgress,
                                 gradientWidth = gradientWidth,
                                 pastBrush = pastBrush,
                                 unlitBrush = unlitBrush,
@@ -1002,11 +1085,11 @@ internal fun AppleWordAnimation(
                         size = Size(w.toFloat(), h.toFloat()),
                     ) {
                         drawRect(Color.Transparent, blendMode = BlendMode.Clear)
-                        if (!isActiveLine) {
+                        if (inactiveBrush != null) {
                             drawText(
                                 textLayoutResult = vc.subLayout,
                                 topLeft = Offset.Zero,
-                                brush = inactiveBrush!!,
+                                brush = inactiveBrush,
                                 shadow = LyricsClearShadow,
                             )
                         } else {
@@ -1019,12 +1102,12 @@ internal fun AppleWordAnimation(
                                 lineRight = lr,
                                 lineStart = lgs,
                                 lineWidth = lw,
-                                activeSylIdx = activeSylIdx,
-                                activeLineIdx = activeLineIdx,
+                                activeSylIdx = wipeSylIdx,
+                                activeLineIdx = wipeLineIdx,
                                 curGX = curGX,
                                 charXMap = charXMap,
-                                isActiveSylLastOfLine = isActiveSylLastOfLine,
-                                activeSylProgress = activeSylProgress,
+                                isActiveSylLastOfLine = isActiveSylLastOfLine || isFinishing,
+                                activeSylProgress = if (isFinishing) 1f else activeSylProgress,
                                 gradientWidth = gradientWidth,
                                 pastBrush = pastBrush,
                                 unlitBrush = unlitBrush,
@@ -1072,12 +1155,12 @@ internal fun AppleWordAnimation(
                     fontSizePx = fontSizePx,
                     lineExtraHeight = lineExtraHeight,
                     currentPosition = currentPosition,
-                    isActiveLine = isActiveLine,
-                    activeSylIdx = activeSylIdx,
-                    activeLineIdx = activeLineIdx,
+                    isActiveLine = isActiveLine || isFinishing,
+                    activeSylIdx = wipeSylIdx,
+                    activeLineIdx = wipeLineIdx,
                     curGX = curGX,
-                    isActiveSylLastOfLine = isActiveSylLastOfLine,
-                    activeSylProgress = activeSylProgress,
+                    isActiveSylLastOfLine = isActiveSylLastOfLine || isFinishing,
+                    activeSylProgress = if (isFinishing) 1f else activeSylProgress,
                     gradientWidth = gradientWidth,
                     pastBrush = pastBrush,
                     unlitBrush = unlitBrush,
