@@ -2,6 +2,7 @@ package com.metrolist.shared.ui.components.lyrics.words
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -758,9 +759,29 @@ internal fun ExpressiveWordAnimation(
             }
         }
 
+        val lineEndX = if (alignedSyllables.isEmpty()) 0f else globalX(alignedSyllables.last().endOffset)
+        val lastSylIdx = alignedSyllables.lastIndex
+        val lastSylStartMs = alignedSyllables.lastOrNull()?.let { (it.syllable.startTime * 1000).toLong() } ?: Long.MAX_VALUE
+        val reachedLineEnd = currentPosition >= lastSylStartMs
+
+        LaunchedEffect(isActiveLine, lineEndX) {
+            if (isActiveLine || animState.isFirstRun) return@LaunchedEffect
+            val gx = animState.globalX.value
+            if (reachedLineEnd && gx in 1f..(lineEndX - 0.5f)) {
+                withContext(FixedMotionDurationScale) {
+                    animState.globalX.animateTo(lineEndX, tween(durationMillis = 180, easing = LinearOutSlowInEasing))
+                }
+            } else if (!reachedLineEnd && gx != 0f) {
+                animState.globalX.snapTo(0f)
+            }
+        }
+
         LaunchedEffect(Unit) { animState.isFirstRun = false }
 
         val curGX by animState.globalX.asState()
+        val isFinishing = !isActiveLine && reachedLineEnd && lastSylIdx >= 0 && curGX in 1f..(lineEndX - 0.5f)
+        val wipeSylIdx = if (isFinishing) lastSylIdx else activeSylIdx
+        val wipeLineIdx = if (isFinishing) lineCount - 1 else activeLineIdx
         val curColorState by animState.colorState.asState()
         val curSimpleState by animState.simpleState.asState()
         val sylSungFactorValues = FloatArray(sylSungFactors.size) { i -> sylSungFactors[i].value }
@@ -852,14 +873,14 @@ internal fun ExpressiveWordAnimation(
                     }.graphicsLayer {
                         clip = false
                         compositingStrategy =
-                            if (isActiveLine && anyGlowPossible) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                            if ((isActiveLine || isFinishing) && anyGlowPossible) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                     },
         ) {
             val litAlpha = 1f
             val litColor = expressiveAccent.copy(alpha = litAlpha)
             val unlitColor = expressiveAccent.copy(alpha = focusedAlpha)
             val pastColor = if (curColorState <= 0f) litColor else lerp(litColor, unlitColor, curColorState)
-            val inactiveBrush = if (!isActiveLine) SolidColor(lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))) else null
+            val inactiveBrush = if (!isActiveLine && !isFinishing) SolidColor(lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))) else null
 
             val n = clusters.size
             var anyGlow = false
@@ -1085,11 +1106,11 @@ internal fun ExpressiveWordAnimation(
                                     ),
                             )
                         }) {
-                            if (!isActiveLine) {
+                            if (inactiveBrush != null) {
                                 drawText(
                                     textLayoutResult = vc.subLayout,
                                     topLeft = Offset.Zero,
-                                    brush = inactiveBrush!!,
+                                    brush = inactiveBrush,
                                     shadow = LyricsClearShadow,
                                 )
                             } else {
@@ -1102,12 +1123,12 @@ internal fun ExpressiveWordAnimation(
                                     lineRight = lr,
                                     lineStart = lgs,
                                     lineWidth = lw,
-                                    activeSylIdx = activeSylIdx,
-                                    activeLineIdx = activeLineIdx,
+                                    activeSylIdx = wipeSylIdx,
+                                    activeLineIdx = wipeLineIdx,
                                     curGX = curGX,
                                     charXMap = charXMap,
-                                    isActiveSylLastOfLine = isActiveSylLastOfLine,
-                                    activeSylProgress = activeSylProgress,
+                                    isActiveSylLastOfLine = isActiveSylLastOfLine || isFinishing,
+                                    activeSylProgress = if (isFinishing) 1f else activeSylProgress,
                                     gradientWidth = gradientWidth,
                                     pastBrush = pastBrush,
                                     unlitBrush = unlitBrush,
@@ -1119,11 +1140,11 @@ internal fun ExpressiveWordAnimation(
                             }
                         }
                     } else {
-                        if (!isActiveLine) {
+                        if (inactiveBrush != null) {
                             drawText(
                                 textLayoutResult = vc.subLayout,
                                 topLeft = topLeft,
-                                brush = inactiveBrush!!,
+                                brush = inactiveBrush,
                                 shadow = LyricsClearShadow,
                             )
                         } else {
@@ -1136,12 +1157,12 @@ internal fun ExpressiveWordAnimation(
                                 lineRight = lr,
                                 lineStart = lgs,
                                 lineWidth = lw,
-                                activeSylIdx = activeSylIdx,
-                                activeLineIdx = activeLineIdx,
+                                activeSylIdx = wipeSylIdx,
+                                activeLineIdx = wipeLineIdx,
                                 curGX = curGX,
                                 charXMap = charXMap,
-                                isActiveSylLastOfLine = isActiveSylLastOfLine,
-                                activeSylProgress = activeSylProgress,
+                                isActiveSylLastOfLine = isActiveSylLastOfLine || isFinishing,
+                                activeSylProgress = if (isFinishing) 1f else activeSylProgress,
                                 gradientWidth = gradientWidth,
                                 pastBrush = pastBrush,
                                 unlitBrush = unlitBrush,
@@ -1162,11 +1183,11 @@ internal fun ExpressiveWordAnimation(
                         size = Size(w.toFloat(), h.toFloat()),
                     ) {
                         drawRect(Color.Transparent, blendMode = BlendMode.Clear)
-                        if (!isActiveLine) {
+                        if (inactiveBrush != null) {
                             drawText(
                                 textLayoutResult = vc.subLayout,
                                 topLeft = Offset.Zero,
-                                brush = inactiveBrush!!,
+                                brush = inactiveBrush,
                                 shadow = LyricsClearShadow,
                             )
                         } else {
@@ -1179,12 +1200,12 @@ internal fun ExpressiveWordAnimation(
                                 lineRight = lr,
                                 lineStart = lgs,
                                 lineWidth = lw,
-                                activeSylIdx = activeSylIdx,
-                                activeLineIdx = activeLineIdx,
+                                activeSylIdx = wipeSylIdx,
+                                activeLineIdx = wipeLineIdx,
                                 curGX = curGX,
                                 charXMap = charXMap,
-                                isActiveSylLastOfLine = isActiveSylLastOfLine,
-                                activeSylProgress = activeSylProgress,
+                                isActiveSylLastOfLine = isActiveSylLastOfLine || isFinishing,
+                                activeSylProgress = if (isFinishing) 1f else activeSylProgress,
                                 gradientWidth = gradientWidth,
                                 pastBrush = pastBrush,
                                 unlitBrush = unlitBrush,
@@ -1237,12 +1258,12 @@ internal fun ExpressiveWordAnimation(
                     fontSizePx = fontSizePx,
                     lineExtraHeight = lineExtraHeight,
                     currentPosition = currentPosition,
-                    isActiveLine = isActiveLine,
-                    activeSylIdx = activeSylIdx,
-                    activeLineIdx = activeLineIdx,
+                    isActiveLine = isActiveLine || isFinishing,
+                    activeSylIdx = wipeSylIdx,
+                    activeLineIdx = wipeLineIdx,
                     curGX = curGX,
-                    isActiveSylLastOfLine = isActiveSylLastOfLine,
-                    activeSylProgress = activeSylProgress,
+                    isActiveSylLastOfLine = isActiveSylLastOfLine || isFinishing,
+                    activeSylProgress = if (isFinishing) 1f else activeSylProgress,
                     gradientWidth = gradientWidth,
                     pastBrush = pastBrush,
                     unlitBrush = unlitBrush,

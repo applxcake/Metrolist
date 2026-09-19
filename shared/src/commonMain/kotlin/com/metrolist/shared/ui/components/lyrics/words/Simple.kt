@@ -1,6 +1,7 @@
 package com.metrolist.shared.ui.components.lyrics.words
 
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -181,6 +182,41 @@ internal fun SimpleWordAnimation(
         val lineExtraHeight =
             remember(hasSyllableRomanization, fontSizePx) {
                 if (hasSyllableRomanization) (fontSizePx * 1.05f) else 0f
+            }
+
+        val reconstructedWords =
+            remember(alignedSyllables, formattedMainText) {
+                val result = mutableListOf<ReconstructedWord>()
+                var idx = 0
+                while (idx < alignedSyllables.size) {
+                    val group = mutableListOf<AlignedSyllable>()
+                    group.add(alignedSyllables[idx])
+                    idx++
+                    while (idx < alignedSyllables.size) {
+                        val prev = group.last()
+                        val next = alignedSyllables[idx]
+                        val gapStart = prev.endOffset
+                        val gapEnd = next.startOffset
+                        val hasSpaceBetween = gapEnd > gapStart && formattedMainText.substring(gapStart, gapEnd).contains(' ')
+                        if (hasSpaceBetween) break
+                        group.add(next)
+                        idx++
+                    }
+                    if (group.isNotEmpty()) {
+                        val wordLen = group.sumOf { it.syllable.text.length }
+                        result.add(
+                            ReconstructedWord(
+                                startIndex = group.first().startOffset,
+                                endIndex = group.last().endOffset,
+                                wordStartTimeMs = kotlin.math.round(group.first().syllable.startTime * 1000).toLong(),
+                                wordEndTimeMs = kotlin.math.round(group.last().syllable.endTime * 1000).toLong(),
+                                wordLen = wordLen,
+                                syllables = group,
+                            ),
+                        )
+                    }
+                }
+                result
             }
 
         val charPositionMaps =
@@ -419,9 +455,30 @@ internal fun SimpleWordAnimation(
             }
         }
 
+        val lineEndX = if (alignedSyllables.isEmpty()) 0f else globalX(alignedSyllables.last().endOffset)
+        val lastSylIdx = alignedSyllables.lastIndex
+        val lastSylStartMs = alignedSyllables.lastOrNull()?.let { (it.syllable.startTime * 1000).toLong() } ?: Long.MAX_VALUE
+        val reachedLineEnd = currentPosition >= lastSylStartMs
+
+        LaunchedEffect(isActiveLine, lineEndX) {
+            if (isActiveLine || animState.isFirstRun) return@LaunchedEffect
+            val gx = animState.globalX.value
+            if (reachedLineEnd && gx in 1f..(lineEndX - 0.5f)) {
+                withContext(FixedMotionDurationScale) {
+                    animState.globalX.animateTo(lineEndX, tween(durationMillis = 180, easing = LinearOutSlowInEasing))
+                }
+            } else if (!reachedLineEnd && gx != 0f) {
+                animState.globalX.snapTo(0f)
+            }
+        }
+
         LaunchedEffect(Unit) { animState.isFirstRun = false }
 
         val curGX by animState.globalX.asState()
+        val isFinishing = !isActiveLine && reachedLineEnd && lastSylIdx >= 0 && curGX in 1f..(lineEndX - 0.5f)
+        val showWipe = isActiveLine || isFinishing
+        val wipeSylIdx = if (isFinishing) lastSylIdx else activeSylIdx
+        val wipeLineIdx = if (isFinishing) lineCount - 1 else activeLineIdx
 
         Canvas(
             modifier =
@@ -454,7 +511,7 @@ internal fun SimpleWordAnimation(
                         }
                     }.graphicsLayer {
                         clip = false
-                        compositingStrategy = if (isActiveLine) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                        compositingStrategy = if (showWipe) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                     },
         ) {
             val litAlpha = 1f
@@ -483,7 +540,7 @@ internal fun SimpleWordAnimation(
                 val topLeft = Offset(cdDrawX + extraPaddingPx, cdDrawY + extraPaddingPx)
 
                 fun DrawScope.drawClusterContent(targetTopLeft: Offset = Offset.Zero) {
-                    if (!isActiveLine) {
+                    if (!showWipe) {
                         drawText(
                             textLayoutResult = vc.subLayout,
                             topLeft = targetTopLeft,
@@ -500,12 +557,12 @@ internal fun SimpleWordAnimation(
                             lineRight = lr,
                             lineStart = lgs,
                             lineWidth = lw,
-                            activeSylIdx = activeSylIdx,
-                            activeLineIdx = activeLineIdx,
+                            activeSylIdx = wipeSylIdx,
+                            activeLineIdx = wipeLineIdx,
                             curGX = curGX,
                             charXMap = charXMap,
-                            isActiveSylLastOfLine = isActiveSylLastOfLine,
-                            activeSylProgress = activeSylProgress,
+                            isActiveSylLastOfLine = isActiveSylLastOfLine || isFinishing,
+                            activeSylProgress = if (isFinishing) 1f else activeSylProgress,
                             gradientWidth = gradientWidth,
                             pastBrush = pastBrush,
                             unlitBrush = unlitBrush,
@@ -535,12 +592,12 @@ internal fun SimpleWordAnimation(
                     fontSizePx = fontSizePx,
                     lineExtraHeight = lineExtraHeight,
                     currentPosition = currentPosition,
-                    isActiveLine = isActiveLine,
-                    activeSylIdx = activeSylIdx,
-                    activeLineIdx = activeLineIdx,
+                    isActiveLine = showWipe,
+                    activeSylIdx = wipeSylIdx,
+                    activeLineIdx = wipeLineIdx,
                     curGX = curGX,
-                    isActiveSylLastOfLine = isActiveSylLastOfLine,
-                    activeSylProgress = activeSylProgress,
+                    isActiveSylLastOfLine = isActiveSylLastOfLine || isFinishing,
+                    activeSylProgress = if (isFinishing) 1f else activeSylProgress,
                     gradientWidth = gradientWidth,
                     pastBrush = pastBrush,
                     unlitBrush = unlitBrush,
