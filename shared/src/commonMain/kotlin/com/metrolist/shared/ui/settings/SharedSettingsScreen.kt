@@ -1459,29 +1459,31 @@ fun rememberMetrolistSettingsRegistry(
                     choices = resolutionChoices,
                     selectedChoiceId = settings.animatedCoverResolution.name,
                 ) { settings.animatedCoverResolution = AnimatedCoverResolution.valueOf(it) }
-                choice(
-                    id = "youtubeCanvasQuality",
-                    title = stringResource(Res.string.youtube_canvas_quality),
-                    description = stringResource(Res.string.youtube_canvas_quality_desc),
-                    valueLabel = youtubeCanvasQualityChoices.first { it.id == settings.youtubeCanvasQuality.name }.label,
-                    choices = youtubeCanvasQualityChoices,
-                    selectedChoiceId = settings.youtubeCanvasQuality.name,
-                ) { settings.youtubeCanvasQuality = MusicVideoQuality.valueOf(it) }
-                choice(
-                    id = "youtubeCanvasMode",
-                    title = stringResource(Res.string.youtube_canvas_mode),
-                    description = stringResource(Res.string.youtube_canvas_mode_desc),
-                    valueLabel = youtubeCanvasModeChoices.first { it.id == settings.youtubeCanvasMode.name }.label,
-                    choices = youtubeCanvasModeChoices,
-                    selectedChoiceId = settings.youtubeCanvasMode.name,
-                ) { settings.youtubeCanvasMode = YouTubeCanvasMode.valueOf(it) }
-                if (SettingsPageId.CANVAS_CONTENT_ORDER in host.availablePages) {
-                    navigation(
-                        id = "canvasContentOrder",
-                        title = stringResource(Res.string.canvas_content_order),
-                        destination = SettingsPageId.CANVAS_CONTENT_ORDER,
-                        description = stringResource(Res.string.canvas_content_order_desc),
-                    )
+                if (host.platform == SettingsPlatform.ANDROID) {
+                    choice(
+                        id = "youtubeCanvasQuality",
+                        title = stringResource(Res.string.youtube_canvas_quality),
+                        description = stringResource(Res.string.youtube_canvas_quality_desc),
+                        valueLabel = youtubeCanvasQualityChoices.first { it.id == settings.youtubeCanvasQuality.name }.label,
+                        choices = youtubeCanvasQualityChoices,
+                        selectedChoiceId = settings.youtubeCanvasQuality.name,
+                    ) { settings.youtubeCanvasQuality = MusicVideoQuality.valueOf(it) }
+                    choice(
+                        id = "youtubeCanvasMode",
+                        title = stringResource(Res.string.youtube_canvas_mode),
+                        description = stringResource(Res.string.youtube_canvas_mode_desc),
+                        valueLabel = youtubeCanvasModeChoices.first { it.id == settings.youtubeCanvasMode.name }.label,
+                        choices = youtubeCanvasModeChoices,
+                        selectedChoiceId = settings.youtubeCanvasMode.name,
+                    ) { settings.youtubeCanvasMode = YouTubeCanvasMode.valueOf(it) }
+                    if (SettingsPageId.CANVAS_CONTENT_ORDER in host.availablePages) {
+                        navigation(
+                            id = "canvasContentOrder",
+                            title = stringResource(Res.string.canvas_content_order),
+                            destination = SettingsPageId.CANVAS_CONTENT_ORDER,
+                            description = stringResource(Res.string.canvas_content_order_desc),
+                        )
+                    }
                 }
                 switch(
                     id = "appleMusicArtistImages",
@@ -1507,7 +1509,10 @@ fun rememberMetrolistSettingsRegistry(
         }
     }
 
-    if (SettingsPageId.CANVAS_CONTENT_ORDER in host.availablePages) {
+    if (
+        host.platform == SettingsPlatform.ANDROID &&
+        SettingsPageId.CANVAS_CONTENT_ORDER in host.availablePages
+    ) {
         builder.page(
             id = SettingsPageId.CANVAS_CONTENT_ORDER,
             title = stringResource(Res.string.canvas_content_order),

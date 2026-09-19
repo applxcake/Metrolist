@@ -548,23 +548,30 @@ fun PlayerScreen(
             playbackResource?.hasVideo == true &&
             !uiState.isLyricsVisible
 
+    val isCanvasBackdropVisible =
+        fullscreenCanvasUrl != null &&
+            !bottomSheetState.isCollapsed &&
+            !showVideoSurface &&
+            !uiState.isLyricsVisible
     val textBackgroundColor by animateColorAsState(
         targetValue =
-            when (playerBackground) {
-                PlayerBackgroundStyle.BLURRED_ARTWORK,
-                PlayerBackgroundStyle.LIQUID,
-                -> if (currentSong?.displayThumbnail != null) Color.White else MaterialTheme.colorScheme.onSurface
+            if (isCanvasBackdropVisible) {
+                Color.White
+            } else {
+                when (playerBackground) {
+                    PlayerBackgroundStyle.BLURRED_ARTWORK,
+                    PlayerBackgroundStyle.LIQUID,
+                    -> if (currentSong?.displayThumbnail != null) Color.White else MaterialTheme.colorScheme.onSurface
 
-                PlayerBackgroundStyle.GRADIENT,
-                PlayerBackgroundStyle.ANIMATED_GRADIENT,
-                -> Color.White
+                    PlayerBackgroundStyle.GRADIENT,
+                    PlayerBackgroundStyle.ANIMATED_GRADIENT,
+                    -> Color.White
 
-                PlayerBackgroundStyle.SOLID -> MaterialTheme.colorScheme.onSurface
+                    PlayerBackgroundStyle.SOLID -> MaterialTheme.colorScheme.onSurface
+                }
             },
         label = "TextBackgroundColor",
     )
-
-    // side button colors are defined below based on `playerBackground`
 
     var lastFetchedSongId by remember { mutableStateOf<String?>(null) }
 
@@ -594,36 +601,11 @@ fun PlayerScreen(
             -> MaterialTheme.colorScheme.surfaceContainer
         }
 
-    val (_, _) =
-        when (playerBackground) {
-            PlayerBackgroundStyle.BLURRED_ARTWORK,
-            PlayerBackgroundStyle.GRADIENT,
-            PlayerBackgroundStyle.ANIMATED_GRADIENT,
-            PlayerBackgroundStyle.LIQUID,
-            -> {
-                Pair(
-                    Color.White,
-                    Color.Black,
-                )
-            }
-
-            PlayerBackgroundStyle.SOLID -> {
-                Pair(MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.surface)
-            }
-        }
-
     val (sideButtonContainerColor, sideButtonContentColor) =
-        when (playerBackground) {
-            PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.LIQUID -> {
-                Pair(
-                    MaterialTheme.colorScheme.secondaryContainer,
-                    MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-            }
-
-            PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT, PlayerBackgroundStyle.SOLID -> {
-                Pair(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
-            }
+        if (isCanvasBackdropVisible) {
+            Pair(Color.Black.copy(alpha = 0.2f), Color.White)
+        } else {
+            Pair(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
         }
 
     val palette = MaterialTheme.colorScheme
@@ -794,30 +776,34 @@ fun PlayerScreen(
                 if (showFullscreenThumbnailBackground && currentSong?.displayThumbnail != null && !showVideoSurface) {
                     val canvasBackgroundUrl = fullscreenCanvasUrl.takeUnless { bottomSheetState.isCollapsed || reduceVisualEffects }
                     if (canvasBackgroundUrl != null) {
-                        ArtistProfileVideo(
-                            url = canvasBackgroundUrl,
-                            headers = selectedMusicVideoCanvas?.resource?.headers.orEmpty(),
-                            playbackResource = selectedMusicVideoCanvas?.resource,
-                            clips = selectedMusicVideoCanvas?.clips.orEmpty(),
-                            useActualDurationForClips = selectedMusicVideoCanvas?.needsActualDuration == true,
-                            onError = { failedArtworkUrls = failedArtworkUrls + canvasBackgroundUrl },
-                            modifier = Modifier.fillMaxSize(),
-                        )
                         Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            0f to Color.Black.copy(alpha = 0.65f),
-                                            0.12f to Color.Black.copy(alpha = 0.45f),
-                                            0.3f to Color.Black.copy(alpha = 0.2f),
-                                            0.48f to Color.Black.copy(alpha = 0.2f),
-                                            0.64f to Color.Black.copy(alpha = 0.65f),
-                                            1f to Color.Black.copy(alpha = 0.8f),
+                            modifier = Modifier.fillMaxSize().alpha(backgroundAlphaImmediate * (1f - lyricsBackgroundAlpha)),
+                        ) {
+                            ArtistProfileVideo(
+                                url = canvasBackgroundUrl,
+                                headers = selectedMusicVideoCanvas?.resource?.headers.orEmpty(),
+                                playbackResource = selectedMusicVideoCanvas?.resource,
+                                clips = selectedMusicVideoCanvas?.clips.orEmpty(),
+                                useActualDurationForClips = selectedMusicVideoCanvas?.needsActualDuration == true,
+                                onError = { failedArtworkUrls = failedArtworkUrls + canvasBackgroundUrl },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                0f to Color.Black.copy(alpha = 0.65f),
+                                                0.12f to Color.Black.copy(alpha = 0.45f),
+                                                0.3f to Color.Black.copy(alpha = 0.2f),
+                                                0.48f to Color.Black.copy(alpha = 0.2f),
+                                                0.64f to Color.Black.copy(alpha = 0.65f),
+                                                1f to Color.Black.copy(alpha = 0.8f),
+                                            ),
                                         ),
-                                    ),
-                        )
+                            )
+                        }
                     } else {
                         FullscreenThumbnailBackground(
                             thumbnailUrl = currentSong.displayThumbnail!!,

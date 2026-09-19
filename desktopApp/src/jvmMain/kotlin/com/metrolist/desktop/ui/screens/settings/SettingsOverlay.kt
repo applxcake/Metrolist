@@ -117,7 +117,6 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                 SettingsPageId.LYRICS_AI_TRANSLATION,
                 SettingsPageId.LYRICS_ROMANIZATION,
                 SettingsPageId.PLAYER_ARTWORK,
-                SettingsPageId.CANVAS_CONTENT_ORDER,
             )
     val systemDefaultLabel = stringResource(Res.string.app_language_system)
     val systemLocale = Locale.getDefault()
