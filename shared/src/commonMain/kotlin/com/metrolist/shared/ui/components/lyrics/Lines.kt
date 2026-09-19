@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.settings.Settings
@@ -74,7 +75,7 @@ fun ActiveLyricsLineContent(
     textColor: Color,
     lyricStyle: TextStyle,
     textMeasurer: TextMeasurer,
-    alignment: TextAlign = TextAlign.Center,
+    alignment: TextAlign = LyricsUtils.textAlignment(Settings.shared.lyricsTextPosition),
     maxLines: Int = Int.MAX_VALUE,
 ) {
     val romanizationEnabled = Settings.shared.lyricsRomanizationEnabled
