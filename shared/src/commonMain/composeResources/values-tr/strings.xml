@@ -1952,7 +1952,7 @@
     <string name="download_all">Tümünü indir</string>
     <string name="download_episodes">Bölümleri indir</string>
     <string name="download_playlist">Çalma listesini indir</string>
-    <string name="downloading_percent">İndiriliyor… %2$s%1$d</string>
+    <string name="downloading_percent">İndiriliyor... %2$s%1$d</string>
     <string name="follow_agent_positioning_hints">Rol konumlandırma ipuçlarını takip et</string>
     <string name="hide_lyrics">Şarkı sözlerini gizle</string>
     <string name="hide_queue">Sırayı gizle</string>
