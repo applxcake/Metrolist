@@ -975,6 +975,8 @@
     <string name="app_font_roboto" translatable="false">Roboto</string>
     <!-- Translators: Option or section label for comic neue in the font settings. -->
     <string name="app_font_comic_neue" translatable="false">Comic Neue</string>
+    <!-- Translators: Option or section label for atkinson hyperlegible next in the font settings. -->
+    <string name="app_font_atkinson_hyperlegible_next" translatable="false">Atkinson Hyperlegible Next</string>
     <!-- Translators: Option or section label for mini player in the Appearance settings. -->
     <string name="appearance_mini_player">Mini player</string>
     <!-- Translators: Option or section label for mini player type in the Appearance settings. -->

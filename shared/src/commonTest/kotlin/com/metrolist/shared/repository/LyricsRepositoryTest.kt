@@ -602,6 +602,20 @@ class LyricsRepositoryTest {
                             ),
                     ),
                     throwing = setOf(LyricsProvider.UNISON),
+                    candidateResults =
+                        mapOf(
+                            LyricsProvider.LYPRIO to
+                                listOf(
+                                    LyricsWithProvider(
+                                        """{"version":2,"provider":"LYPRIO","subprovider":"RICH","syncType":"word","lines":[{"startMs":1000,"endMs":2000,"text":"Rich","words":[{"text":"Rich","startMs":1000,"endMs":2000}]}]}""",
+                                        "Lyprio",
+                                    ),
+                                    LyricsWithProvider(
+                                        """{"version":2,"provider":"LYPRIO","subprovider":"PLAIN","syncType":"plain","lines":[{"text":"Plain"}]}""",
+                                        "Lyprio",
+                                    ),
+                                ),
+                        ),
                 )
             val client = HttpClient(MockEngine { error("Translation client must not be called") })
             client.use { client ->
@@ -617,6 +631,7 @@ class LyricsRepositoryTest {
                                 LyricsProvider.AUTO,
                                 LyricsProvider.BETTERLYRICS,
                                 LyricsProvider.UNISON,
+                                LyricsProvider.LYPRIO,
                                 LyricsProvider.LRCLIB,
                                 LyricsProvider.BETTERLYRICS,
                                 LyricsProvider.YOUTUBE,
@@ -624,11 +639,27 @@ class LyricsRepositoryTest {
                     )
 
                 assertEquals(
-                    listOf(LyricsProvider.BETTERLYRICS, LyricsProvider.YOUTUBE),
+                    listOf(
+                        LyricsProvider.BETTERLYRICS,
+                        LyricsProvider.LYPRIO,
+                        LyricsProvider.LYPRIO,
+                        LyricsProvider.YOUTUBE,
+                    ),
                     results.map { it.provider },
                 )
-                assertEquals(listOf("BetterLyrics", "YouTube Music"), results.map { it.providerName })
-                assertEquals(listOf(LyricsTimingKind.LINE_SYNCED, LyricsTimingKind.LINE_SYNCED), results.map { it.timingKind })
+                assertEquals(
+                    listOf("BetterLyrics", "Lyprio/RICH", "Lyprio/PLAIN", "YouTube Music"),
+                    results.map { it.providerName },
+                )
+                assertEquals(
+                    listOf(
+                        LyricsTimingKind.LINE_SYNCED,
+                        LyricsTimingKind.WORD_SYNCED,
+                        LyricsTimingKind.UNSYNCED,
+                        LyricsTimingKind.LINE_SYNCED,
+                    ),
+                    results.map { it.timingKind },
+                )
             }
         }
 
@@ -996,6 +1027,7 @@ class LyricsRepositoryTest {
 private class FakeLyricsFetcher(
     private val results: Map<LyricsProvider, LyricsWithProvider?>,
     private val throwing: Set<LyricsProvider> = emptySet(),
+    private val candidateResults: Map<LyricsProvider, List<LyricsWithProvider>> = emptyMap(),
 ) : LyricsFetcher {
     override suspend fun getLyrics(
         title: String,
@@ -1007,5 +1039,17 @@ private class FakeLyricsFetcher(
     ): LyricsWithProvider? {
         if (provider in throwing) error("Provider failed")
         return results[provider]
+    }
+
+    override suspend fun getLyricsResults(
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String?,
+        videoId: String?,
+        provider: LyricsProvider,
+    ): List<LyricsWithProvider> {
+        if (provider in throwing) error("Provider failed")
+        return candidateResults[provider] ?: listOfNotNull(results[provider])
     }
 }

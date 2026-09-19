@@ -13,6 +13,15 @@ interface LyricsFetcher {
         videoId: String? = null,
         provider: LyricsProvider = LyricsProvider.AUTO,
     ): LyricsWithProvider?
+
+    suspend fun getLyricsResults(
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String? = null,
+        videoId: String? = null,
+        provider: LyricsProvider = LyricsProvider.AUTO,
+    ): List<LyricsWithProvider> = listOfNotNull(getLyrics(title, artist, duration, album, videoId, provider))
 }
 
 class LyricsClient(
@@ -101,6 +110,21 @@ class LyricsClient(
             }
         }
     }
+
+    override suspend fun getLyricsResults(
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String?,
+        videoId: String?,
+        provider: LyricsProvider,
+    ): List<LyricsWithProvider> =
+        if (provider == LyricsProvider.LYPRIO) {
+            val lyprio = checkNotNull(lyprioLyricsProvider) { "Lyprio is not configured" }
+            lyprio.getLyricsResults(title, artist, duration, album, videoId).map { LyricsWithProvider(it, "Lyprio") }
+        } else {
+            listOfNotNull(getLyrics(title, artist, duration, album, videoId, provider))
+        }
 
     private suspend fun result(
         provider: String,

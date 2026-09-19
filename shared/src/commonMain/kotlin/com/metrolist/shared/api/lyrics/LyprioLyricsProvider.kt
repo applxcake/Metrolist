@@ -47,7 +47,15 @@ class LyprioLyricsProvider private constructor(
         duration: Long?,
         album: String? = null,
         videoId: String? = null,
-    ): String? {
+    ): String? = getLyricsResults(title, artist, duration, album, videoId).firstOrNull()
+
+    suspend fun getLyricsResults(
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String? = null,
+        videoId: String? = null,
+    ): List<String> {
         val body =
             json.encodeToString(
                 LyprioLyricsRequest(
@@ -66,15 +74,13 @@ class LyprioLyricsProvider private constructor(
                 setBody(TextContent(body, ContentType.Application.Json))
             }
         val responseBody = response.bodyAsTextLimited(MAX_RESPONSE_BYTES) ?: error("Lyprio response is too large")
-        if (response.status == HttpStatusCode.NotFound) return null
+        if (response.status == HttpStatusCode.NotFound) return emptyList()
         check(response.status == HttpStatusCode.OK) { "Lyprio request failed with ${response.status.value}" }
         return json
             .decodeFromString<LyprioLyricsResponse>(responseBody)
             .results
-            .asSequence()
             .sortedByDescending { it.syncQuality() }
             .mapNotNull { result -> result.toMlx(title, artist) }
-            .firstOrNull()
     }
 
     private fun LyprioLyricsResult.syncQuality(): Int =

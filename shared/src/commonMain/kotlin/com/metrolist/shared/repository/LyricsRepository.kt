@@ -18,6 +18,7 @@ import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.MlxDocument
 import com.metrolist.shared.model.WordTimestamp
+import com.metrolist.shared.model.lyricsProviderLabel
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.getSystemLanguage
 import kotlinx.coroutines.CancellationException
@@ -239,19 +240,20 @@ class LyricsRepository(
         flow {
             val providers = preferredProviders.filter { it != LyricsProvider.AUTO }.distinct()
             for (provider in providers) {
-                val fetch = fetchProviderLyrics(videoId, title, artist, duration, album, provider)
-                val result = fetch.lyrics
-                val parsed = result?.lyrics?.let(LyricsUtils::parseLyrics).orEmpty()
-                if (result == null || parsed.none { it.text.isNotBlank() }) continue
+                for (result in fetchProviderLyricsResults(videoId, title, artist, duration, album, provider)) {
+                    val document = LyricsUtils.parseMlxDocument(result.lyrics)
+                    val parsed = document?.lines ?: LyricsUtils.parseLyrics(result.lyrics)
+                    if (parsed.none { it.text.isNotBlank() }) continue
 
-                emit(
-                    LyricsProviderResult(
-                        provider = provider,
-                        providerName = result.provider,
-                        lyrics = result.lyrics,
-                        timingKind = lyricsTimingKind(parsed),
-                    ),
-                )
+                    emit(
+                        LyricsProviderResult(
+                            provider = provider,
+                            providerName = lyricsProviderLabel(result.provider, document) ?: result.provider,
+                            lyrics = result.lyrics,
+                            timingKind = lyricsTimingKind(parsed),
+                        ),
+                    )
+                }
             }
         }
 
@@ -306,6 +308,24 @@ class LyricsRepository(
             throw error
         } catch (_: Exception) {
             ProviderLyricsFetch(failed = true)
+        }
+
+    private suspend fun fetchProviderLyricsResults(
+        videoId: String,
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String?,
+        provider: LyricsProvider,
+    ): List<LyricsWithProviderModel> =
+        try {
+            withTimeoutOrNull((if (provider == LyricsProvider.LYPRIO) LYPRIO_PROVIDER_TIMEOUT_MS else PROVIDER_TIMEOUT_MS).milliseconds) {
+                lyricsClient.getLyricsResults(title, artist, duration, album, videoId, provider)
+            }.orEmpty()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            emptyList()
         }
 
     private data class ProviderLyricsFetch(

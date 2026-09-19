@@ -32,6 +32,7 @@ object QuickFontManager {
     const val LATO_ID = "lato"
     const val ROBOTO_ID = "roboto"
     const val COMIC_NEUE_ID = "comic_neue"
+    const val ATKINSON_HYPERLEGIBLE_NEXT_ID = "atkinson_hyperlegible_next"
     const val SYSTEM_ID = "SYSTEM"
     const val CUSTOM_ID = "CUSTOM"
 
@@ -83,6 +84,16 @@ object QuickFontManager {
                 boldUrl = "https://fonts.gstatic.com/s/comicneue/v9/4UaErEJDsxBrF37olUeD_xHMwpteKQtG.ttf",
                 regularFileName = "ComicNeue-Regular.ttf",
                 boldFileName = "ComicNeue-Bold.ttf",
+            ),
+            QuickFont(
+                ATKINSON_HYPERLEGIBLE_NEXT_ID,
+                R.string.app_font_atkinson_hyperlegible_next,
+                regularUrl =
+                    "https://fonts.gstatic.com/s/atkinsonhyperlegiblenext/v7/NaP4cYPdHfdVxJw0IfIP0lvYFqijb-UxCtm5_wdGscKFt4tOOfV4ZmW37LQhtNl73T0.ttf",
+                boldUrl =
+                    "https://fonts.gstatic.com/s/atkinsonhyperlegiblenext/v7/NaP4cYPdHfdVxJw0IfIP0lvYFqijb-UxCtm5_wdGscKFt4tOOfV4ZmW3C7MhtNl73T0.ttf",
+                regularFileName = "AtkinsonHyperlegibleNext-Regular.ttf",
+                boldFileName = "AtkinsonHyperlegibleNext-Bold.ttf",
             ),
         )
 
