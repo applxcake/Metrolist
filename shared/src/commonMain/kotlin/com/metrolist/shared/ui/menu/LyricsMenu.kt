@@ -48,6 +48,7 @@ import com.metrolist.shared.generated.resources.lyrics_offset
 import com.metrolist.shared.generated.resources.lyrics_providers_loading
 import com.metrolist.shared.generated.resources.lyrics_romanize_title
 import com.metrolist.shared.generated.resources.lyrics_show_translations
+import com.metrolist.shared.generated.resources.lyrics_show_translations_desc
 import com.metrolist.shared.generated.resources.lyrics_timing_line_synced
 import com.metrolist.shared.generated.resources.lyrics_timing_unsynced
 import com.metrolist.shared.generated.resources.lyrics_timing_word_synced
@@ -308,6 +309,7 @@ fun LyricsMenu(
                         if (lyricsUiState.lyrics.any { !it.translatedText.isNullOrBlank() }) {
                             Material3MenuItemData(
                                 title = { Text(stringResource(Res.string.lyrics_show_translations)) },
+                                description = { Text(stringResource(Res.string.lyrics_show_translations_desc)) },
                                 icon = {
                                     Icon(
                                         imageVector = MetrolistIcons.Outlined.Translate,

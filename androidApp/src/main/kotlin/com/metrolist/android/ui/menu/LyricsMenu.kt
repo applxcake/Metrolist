@@ -323,6 +323,7 @@ fun LyricsMenu(
                             if (lyrics.any { !it.translatedText.isNullOrBlank() }) {
                                 Material3MenuItemData(
                                     title = { Text(stringResource(R.string.lyrics_show_translations)) },
+                                    description = { Text(stringResource(R.string.lyrics_show_translations_desc)) },
                                     cardColors = menuCardColors,
                                     icon = {
                                         Icon(

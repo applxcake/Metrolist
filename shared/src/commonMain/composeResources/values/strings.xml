@@ -2957,6 +2957,8 @@
     <!-- Romanization Settings -->
     <!-- Translators: Option to show translations included with lyrics. -->
     <string name="lyrics_show_translations">Show translations</string>
+    <!-- Translators: Supporting text beneath the option to show translations included with lyrics. -->
+    <string name="lyrics_show_translations_desc">Show translations included by the lyrics provider (like QQ Music)</string>
     <!-- Translators: Heading for romanize in the lyrics. -->
     <string name="lyrics_romanize_title">Romanization</string>
     <!-- Translators: Option or section label for offline content in the settings. -->
