@@ -2009,12 +2009,12 @@
     <string name="shortcuts_navigation_interface">Навигация и Интерфейс</string>
     <string name="shortcut_play_pause">Играть / Пауза</string>
     <string name="shortcut_seek_backward_forward">Перемотать назад / вперед на 5с</string>
-    <string name="shortcut_jump_percent" formatted="false">Перейти к 0\u0025 – 90\u0025</string>
+    <string name="shortcut_jump_percent" formatted="false">Перейти к 0% – 90%</string>
     <string name="shortcut_next_track">Следующий трек</string>
     <string name="shortcut_previous_track">Предыдущий трек</string>
     <string name="shortcut_toggle_shuffle">Переключить перемешивание</string>
     <string name="shortcut_cycle_repeat">Режим цикличного повтора</string>
-    <string name="shortcut_volume_up_down">Увеличение / уменьшение громкости на 10\u0025</string>
+    <string name="shortcut_volume_up_down">Увеличение / уменьшение громкости на 10%</string>
     <string name="shortcut_volume_step">Увеличение / уменьшение шага громкости</string>
     <string name="shortcut_mute_unmute">Выкл. звук / Вкл. звук</string>
     <string name="shortcut_toggle_video">Переключить режим видео / просмотра</string>
