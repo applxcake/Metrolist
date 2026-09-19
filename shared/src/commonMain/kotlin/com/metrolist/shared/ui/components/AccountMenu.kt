@@ -1,12 +1,6 @@
 package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -54,10 +48,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -91,6 +83,8 @@ import com.metrolist.shared.generated.resources.switch_youtube_channel
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationEnterTransition
+import com.metrolist.shared.ui.navigation.navigationExitTransition
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -122,21 +116,12 @@ fun AccountMenu(
 ) {
     var isVisible by remember { mutableStateOf(false) }
     val density = LocalDensity.current
-    val layoutDirection = LocalLayoutDirection.current
     val windowSize = LocalWindowInfo.current.containerSize
     val popupSpacing = with(density) { 4.dp.roundToPx() }
     val windowWidth = with(density) { windowSize.width.toDp() }
     val windowHeight = with(density) { windowSize.height.toDp() }
     val menuWidth = (windowWidth - 16.dp).coerceAtMost(menuMaxWidth)
     val maxMenuHeight = (windowHeight - 64.dp).coerceIn(240.dp, 640.dp)
-    val expandsFromRight =
-        if (alignToAnchorEnd) {
-            layoutDirection == LayoutDirection.Ltr
-        } else {
-            layoutDirection == LayoutDirection.Rtl
-        }
-    val transformOrigin =
-        if (modal) TransformOrigin(0.5f, 0.5f) else TransformOrigin(if (expandsFromRight) 1f else 0f, 0f)
     val popupPositionProvider =
         remember(popupSpacing, alignToAnchorEnd, modal) {
             object : PopupPositionProvider {
@@ -178,7 +163,7 @@ fun AccountMenu(
     LaunchedEffect(Unit) { isVisible = true }
     LaunchedEffect(isVisible) {
         if (!isVisible) {
-            kotlinx.coroutines.delay((if (modal) 100L else 160L).milliseconds)
+            kotlinx.coroutines.delay(200.milliseconds)
             onDismiss()
         }
     }
@@ -187,28 +172,8 @@ fun AccountMenu(
     val menuContent: @Composable () -> Unit = {
         AnimatedVisibility(
             visible = isVisible,
-            enter =
-                if (modal) {
-                    fadeIn(animationSpec = tween(100))
-                } else {
-                    fadeIn(animationSpec = spring(dampingRatio = 0.8f, stiffness = 400f)) +
-                        scaleIn(
-                            animationSpec = spring(dampingRatio = 0.7f, stiffness = 350f),
-                            initialScale = 0.88f,
-                            transformOrigin = transformOrigin,
-                        )
-                },
-            exit =
-                if (modal) {
-                    fadeOut(animationSpec = tween(100))
-                } else {
-                    fadeOut(animationSpec = tween(150)) +
-                        scaleOut(
-                            animationSpec = tween(150),
-                            targetScale = 0.90f,
-                            transformOrigin = transformOrigin,
-                        )
-                },
+            enter = navigationEnterTransition(),
+            exit = navigationExitTransition(),
         ) {
             Card(
                 modifier =

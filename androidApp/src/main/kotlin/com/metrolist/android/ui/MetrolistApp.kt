@@ -12,8 +12,6 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -197,6 +195,8 @@ import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
 import com.metrolist.shared.ui.navigation.isNavigationBar
+import com.metrolist.shared.ui.navigation.navigationEnterTransition
+import com.metrolist.shared.ui.navigation.navigationExitTransition
 import com.metrolist.shared.ui.navigation.rememberNavigationState
 import com.metrolist.shared.ui.navigation.toEntries
 import com.metrolist.shared.ui.playback.LocalPlaybackController
@@ -617,17 +617,8 @@ fun MetrolistApp(
                 0.dp
             }
         val menuState = remember { MenuState() }
-        val routeIndexMap =
-            remember {
-                mapOf(
-                    Screen.Home to 0,
-                    Screen.Search to 1,
-                    Screen.Library to 2,
-                    Screen.EasterEgg to 3,
-                )
-            }
-        val quickSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()
-        val quickEffectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        val navigationEnter = navigationEnterTransition()
+        val navigationExit = navigationExitTransition()
 
         CompositionLocalProvider(
             LocalNavigator provides navigator,
@@ -1148,82 +1139,10 @@ fun MetrolistApp(
                                                     },
                                                     sceneStrategies = remember { listOf(DialogSceneStrategy()) },
                                                     modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
-                                                    transitionSpec = {
-                                                        val targetKey = targetState.key as? Screen
-                                                        val initialKey = initialState.key as? Screen
-
-                                                        val targetIndex = routeIndexMap[targetKey] ?: -1
-                                                        val initialIndex = routeIndexMap[initialKey] ?: -1
-
-                                                        val enterTransition =
-                                                            if (targetIndex == -1 || targetIndex > initialIndex) {
-                                                                slideInHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
-                                                                    fadeIn(quickEffectsSpec)
-                                                            } else {
-                                                                slideInHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
-                                                                    fadeIn(quickEffectsSpec)
-                                                            }
-
-                                                        val exitTransition =
-                                                            if (targetIndex == -1 || targetIndex > initialIndex) {
-                                                                slideOutHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
-                                                                    fadeOut(quickEffectsSpec)
-                                                            } else {
-                                                                slideOutHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
-                                                                    fadeOut(quickEffectsSpec)
-                                                            }
-
-                                                        enterTransition togetherWith exitTransition
-                                                    },
-                                                    popTransitionSpec = {
-                                                        val targetKey = targetState.key as? Screen
-                                                        val initialKey = initialState.key as? Screen
-
-                                                        val targetIndex = routeIndexMap[targetKey] ?: -1
-                                                        val initialIndex = routeIndexMap[initialKey] ?: -1
-
-                                                        val enterTransition =
-                                                            if (initialIndex != -1 && initialIndex < targetIndex) {
-                                                                slideInHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
-                                                                    fadeIn(quickEffectsSpec)
-                                                            } else {
-                                                                slideInHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
-                                                                    fadeIn(quickEffectsSpec)
-                                                            }
-
-                                                        val exitTransition =
-                                                            if (initialIndex != -1 && initialIndex < targetIndex) {
-                                                                slideOutHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
-                                                                    fadeOut(quickEffectsSpec)
-                                                            } else {
-                                                                slideOutHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
-                                                                    fadeOut(quickEffectsSpec)
-                                                            }
-
-                                                        enterTransition togetherWith exitTransition
-                                                    },
+                                                    transitionSpec = { navigationEnter togetherWith navigationExit },
+                                                    popTransitionSpec = { navigationEnter togetherWith navigationExit },
                                                     predictivePopTransitionSpec = {
-                                                        val targetKey = targetState.key as? Screen
-                                                        val initialKey = initialState.key as? Screen
-
-                                                        val targetIndex = routeIndexMap[targetKey] ?: -1
-                                                        val initialIndex = routeIndexMap[initialKey] ?: -1
-
-                                                        val enterTransition =
-                                                            if (initialIndex != -1 && initialIndex < targetIndex) {
-                                                                slideInHorizontally { it / 8 } + fadeIn()
-                                                            } else {
-                                                                slideInHorizontally { -it / 8 } + fadeIn()
-                                                            }
-
-                                                        val exitTransition =
-                                                            if (initialIndex != -1 && initialIndex < targetIndex) {
-                                                                slideOutHorizontally { -it / 8 } + fadeOut()
-                                                            } else {
-                                                                slideOutHorizontally { it / 8 } + fadeOut()
-                                                            }
-
-                                                        enterTransition togetherWith exitTransition
+                                                        navigationEnter togetherWith navigationExit
                                                     },
                                                 )
                                             }

@@ -13,12 +13,6 @@ package com.metrolist.shared.ui.settings
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -136,6 +130,8 @@ import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import com.metrolist.shared.ui.components.sliders.WavySlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationEnterTransition
+import com.metrolist.shared.ui.navigation.navigationExitTransition
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.utils.formatPlaybackSpeed
 import kotlinx.coroutines.delay
@@ -623,6 +619,8 @@ internal fun SharedSettingsRegistryScreen(
     var highlightedItemId by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedPageName = pageStack.lastOrNull()
     val selectedPageId = selectedPageName?.let { runCatching { SettingsPageId.valueOf(it) }.getOrNull() }
+    val navigationEnter = navigationEnterTransition()
+    val navigationExit = navigationExitTransition()
 
     fun openPage(
         pageId: SettingsPageId,
@@ -671,10 +669,7 @@ internal fun SharedSettingsRegistryScreen(
                     ) {
                         AnimatedContent(
                             targetState = detailPageId,
-                            transitionSpec = {
-                                fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith
-                                    fadeOut(tween(120, easing = FastOutSlowInEasing))
-                            },
+                            transitionSpec = { navigationEnter togetherWith navigationExit },
                             contentAlignment = Alignment.CenterStart,
                             label = "desktopSettingsTitle",
                             modifier = Modifier.weight(1f),
@@ -698,23 +693,7 @@ internal fun SharedSettingsRegistryScreen(
                     ) {
                         AnimatedContent(
                             targetState = detailPageId,
-                            transitionSpec = {
-                                val initialIndex = registry.pages.indexOfFirst { it.id == initialState }
-                                val targetIndex = registry.pages.indexOfFirst { it.id == targetState }
-                                val enterSign = if (initialIndex >= 0 && targetIndex < initialIndex) -1 else 1
-                                val exitSign = -enterSign
-                                (
-                                    fadeIn(tween(200, easing = FastOutSlowInEasing)) +
-                                        slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) {
-                                            (it * 0.06f * enterSign).toInt()
-                                        }
-                                ) togetherWith (
-                                    fadeOut(tween(150, easing = FastOutSlowInEasing)) +
-                                        slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) {
-                                            (it * 0.06f * exitSign).toInt()
-                                        }
-                                )
-                            },
+                            transitionSpec = { navigationEnter togetherWith navigationExit },
                             label = "desktopSettingsPage",
                             modifier = Modifier.fillMaxSize(),
                         ) { pageId ->
@@ -734,7 +713,7 @@ internal fun SharedSettingsRegistryScreen(
         } else {
             AnimatedContent(
                 targetState = selectedPageId,
-                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) },
+                transitionSpec = { navigationEnter togetherWith navigationExit },
                 label = "settingsPage",
                 modifier = Modifier.fillMaxSize(),
             ) { pageId ->

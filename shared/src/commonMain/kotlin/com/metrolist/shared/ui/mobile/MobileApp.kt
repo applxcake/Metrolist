@@ -278,6 +278,8 @@ import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
+import com.metrolist.shared.ui.navigation.navigationEnterTransition
+import com.metrolist.shared.ui.navigation.navigationExitTransition
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.playbackPositionReachedSeekTarget
@@ -1661,7 +1663,9 @@ fun MobileApp(
                     ) {
                         AnimatedContent(
                             targetState = currentRoute,
-                            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                            transitionSpec = {
+                                navigationEnterTransition() togetherWith navigationExitTransition()
+                            },
                             label = "mobileNavigation",
                         ) { route ->
                             RenderRoute(route)

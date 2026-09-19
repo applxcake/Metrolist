@@ -89,10 +89,7 @@ fun AppContentHost(
         modifier = modifier.background(colorScheme.surface, contentShape).clip(contentShape),
     ) {
         key(LayoutUtils.contentRefreshKey) {
-            NavigationTransition(
-                route = route,
-                direction = navigator.state.lastDirection,
-            ) { destination ->
+            NavigationTransition(route = route) { destination ->
                 when (destination) {
                     is Screen.Artist -> {
                         if (ArtistState.selectedArtistId == destination.id) ArtistScreenHost() else LoadingScreen()
