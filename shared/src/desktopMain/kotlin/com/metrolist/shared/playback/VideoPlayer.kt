@@ -141,7 +141,7 @@ actual class VideoPlayer actual constructor(
     private val clockLock = Any()
 
     @Volatile
-    private var masterClock = ClockAnchor()
+    private var pausedPositionMs = 0L
 
     @Volatile
     private var loopClock = LoopClockAnchor()
@@ -154,7 +154,7 @@ actual class VideoPlayer actual constructor(
 
     private fun resetMasterClock(initialMs: Long = 0L) {
         synchronized(clockLock) {
-            masterClock = ClockAnchor(initialMs, System.nanoTime())
+            pausedPositionMs = initialMs
         }
     }
 
@@ -691,7 +691,7 @@ actual class VideoPlayer actual constructor(
         synchronized(clockLock) {
             val currentPosition = audioClock()
             isPaused = true
-            masterClock = ClockAnchor(currentPosition, System.nanoTime())
+            pausedPositionMs = currentPosition
         }
     }
 
@@ -700,9 +700,9 @@ actual class VideoPlayer actual constructor(
             play(startPaused = false)
         } else {
             synchronized(clockLock) {
-                val currentPosition = if (looping) masterClock.positionMs else positionProvider()
+                val currentPosition = if (looping) pausedPositionMs else positionProvider()
                 if (looping) resetLoopClock(currentPosition)
-                masterClock = ClockAnchor(currentPosition, System.nanoTime())
+                pausedPositionMs = currentPosition
                 isPaused = false
             }
         }
@@ -722,7 +722,7 @@ actual class VideoPlayer actual constructor(
         synchronized(clockLock) {
             val currentPosition = audioClock()
             if (looping) resetLoopClock(currentPosition)
-            masterClock = ClockAnchor(currentPosition, System.nanoTime())
+            pausedPositionMs = currentPosition
             playbackSpeed = speed.coerceIn(0.5f, 2.0f)
         }
     }
@@ -976,70 +976,23 @@ actual class VideoPlayer actual constructor(
     private fun audioClock(): Long =
         synchronized(clockLock) {
             if (isPaused) {
-                return@synchronized masterClock.positionMs
+                return@synchronized pausedPositionMs
             }
-            val now = System.nanoTime()
-            val rawAudio =
-                if (looping) {
-                    val loopAnchor = loopClock
-                    advancedClockPositionMs(loopAnchor.positionMs, now - loopAnchor.startedNanos, playbackSpeed)
-                } else {
-                    positionProvider()
-                }
-            val anchor = masterClock
-            if (anchor.startedNanos == 0L) {
-                masterClock = ClockAnchor(rawAudio, now)
-                return@synchronized rawAudio
+            if (looping) {
+                val anchor = loopClock
+                advancedClockPositionMs(anchor.positionMs, System.nanoTime() - anchor.startedNanos, playbackSpeed)
+            } else {
+                // The renderer clock already accounts for speed, seeks, and audio underruns.
+                positionProvider()
             }
-            val expected = anchor.positionMs + scaledClockElapsedMs(now - anchor.startedNanos, playbackSpeed)
-            val drift = rawAudio - expected
-            if (kotlin.math.abs(drift) > 350L) {
-                // Snaps on large jumps/seeks
-                if ((now - anchor.startedNanos) < 1_500_000_000L && kotlin.math.abs(drift) > 1000L) {
-                    return@synchronized expected
-                }
-                masterClock = ClockAnchor(rawAudio, now)
-                return@synchronized rawAudio
-            } else if (kotlin.math.abs(drift) > 15L) {
-                // Gentle continuous phase slewing prevents clock jumps and eliminates jitter
-                masterClock = anchor.copy(positionMs = anchor.positionMs + (drift * 0.05).toLong())
-            }
-            expected
         }
 
     private fun waitForAudioClock(frameMs: Long): Boolean {
-        val startWaitNanos = System.nanoTime()
         while (isRunning && !isPaused) {
-            if (pendingSeekMs != null) return false
-            val now = System.nanoTime()
-            val clock = audioClock()
-            val remainingMs = frameMs - clock
-            if (remainingMs <= 0) return true
-            if (remainingMs > 500L) {
-                val waitedMs = (now - startWaitNanos) / 1_000_000L
-                if (waitedMs > MAX_WAIT_MS) {
-                    resetMasterClock(frameMs)
-                    return true
-                }
-                LockSupport.parkNanos(10_000_000L)
-                continue
-            }
-
-            val (anchor, speed) = synchronized(clockLock) { masterClock to playbackSpeed }
-            val targetNanos = anchor.startedNanos + frameDelayNanos(frameMs - anchor.positionMs, speed)
-            val nanosLeft = targetNanos - System.nanoTime()
-            if (nanosLeft <= 0L) return true
-
-            if (nanosLeft > 2_000_000L) {
-                // Coarse park leaving 1.5ms buffer for fine spin-wait
-                LockSupport.parkNanos(nanosLeft - 1_500_000L)
-            } else {
-                // High-precision spin wait eliminates macOS timer oversleeping jitter
-                while (isRunning && !isPaused && System.nanoTime() < targetNanos) {
-                    Thread.onSpinWait()
-                }
-                return true
-            }
+            if (pendingSeekMs != null || Thread.currentThread().isInterrupted) return false
+            val remainingMs = frameMs - audioClock()
+            if (remainingMs <= 0L) return true
+            LockSupport.parkNanos(frameDelayNanos(remainingMs, playbackSpeed).coerceAtMost(10_000_000L))
         }
         return isRunning
     }
@@ -1143,7 +1096,7 @@ actual class VideoPlayer actual constructor(
     private companion object {
         val OPTIMAL_VIDEO_THREADS = minOf(8, maxOf(4, Runtime.getRuntime().availableProcessors())).toString()
         const val MAX_DECODE_HEIGHT = 2160
-        const val DROP_THRESHOLD_MS = 1500L
+        const val DROP_THRESHOLD_MS = 200L
         const val RESYNC_DRIFT_THRESHOLD_MS = 2500L
         const val RESYNC_COOLDOWN_MS = 3000L
         const val MAX_WAIT_MS = 20_000L
@@ -1151,11 +1104,6 @@ actual class VideoPlayer actual constructor(
         const val INITIAL_SEEK_LEAD_MS = 300L
     }
 }
-
-private data class ClockAnchor(
-    val positionMs: Long = 0L,
-    val startedNanos: Long = 0L,
-)
 
 private data class LoopClockAnchor(
     val positionMs: Long = 0L,

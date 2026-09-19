@@ -126,12 +126,11 @@ actual class AudioRenderer actual constructor(
      * Milliseconds of audio actually played through the line since [mediaMs] was anchored.
      */
     actual fun getPlayedPositionMs(): Long =
-        synchronized(safeLock) {
-            if (line.isOpen) {
-                positionClock.position(line.longFramePosition)
-            } else {
-                0L
-            }
+        if (line.isOpen) {
+            // PCM writes may block on a full device buffer; clock reads must not wait for them.
+            positionClock.position(line.longFramePosition)
+        } else {
+            0L
         }
 
     actual fun pause() {
@@ -245,6 +244,7 @@ internal class AudioPositionClock(
     private val segments = mutableListOf(Segment(0L, 0L, 1f))
     private var lastPositionMs = 0L
 
+    @Synchronized
     fun reset(
         mediaMs: Long,
         lineFrame: Long,
@@ -255,6 +255,7 @@ internal class AudioPositionClock(
         segments += Segment(lineFrame, lastPositionMs, playbackSpeed)
     }
 
+    @Synchronized
     fun changeSpeed(
         firstFrameAtNewSpeed: Long,
         playbackSpeed: Float,
@@ -268,6 +269,7 @@ internal class AudioPositionClock(
             )
     }
 
+    @Synchronized
     fun position(lineFrame: Long): Long {
         if (sampleRate <= 0f) return lastPositionMs
         val segmentIndex = segments.indexOfLast { lineFrame >= it.lineFrame }.coerceAtLeast(0)

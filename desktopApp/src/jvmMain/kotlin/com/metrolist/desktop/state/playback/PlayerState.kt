@@ -1259,7 +1259,7 @@ object PlayerState {
                     LyricsState.retimeCurrentLyricsIfPossible()
                 }
                 if (UiState.showVideoViewer || UiState.showVideoFullscreen || isVideoActive) {
-                    startVideo(force = true)
+                    startVideo()
                 }
             }
         } else {
@@ -1316,7 +1316,7 @@ object PlayerState {
                         return@launch
                     }
 
-                    val positionProvider: () -> Long = { videoRecoveryStartMs ?: player.currentPosition.value }
+                    val positionProvider: () -> Long = { videoRecoveryStartMs ?: player.currentPlaybackPositionMs() }
 
                     val loaded =
                         videoLoadMutex.withLock {
@@ -3403,7 +3403,7 @@ object PlayerState {
                                 LyricsState.retimeCurrentLyricsIfPossible()
                             }
                             if (UiState.showVideoViewer || UiState.showVideoFullscreen || isVideoActive) {
-                                startVideo(force = true)
+                                startVideo()
                             }
                         }
                     } else {

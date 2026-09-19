@@ -139,6 +139,30 @@ class AudioPlayerTest {
     }
 
     @Test
+    fun renderedPlaybackPositionAdvancesTheStreamReadaheadClock() {
+        assumeAudioOutputAvailable()
+        val bytes = silentWav(sampleRate = 8_000, samples = 40_000)
+        val input = BlockingSeekInputStream(bytes)
+        val player = AudioPlayer()
+        try {
+            assertTrue(player.prepareStream(input, bytes.size, startPaused = true))
+            player.play()
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            var position = player.getCurrentPosition()
+            while (position < 250L && System.nanoTime() < deadline) {
+                Thread.sleep(20)
+                position = player.getCurrentPosition()
+            }
+            assertTrue(position >= 250L, "Audio renderer did not advance")
+            assertEquals(position, input.playbackPositionMs, "SABR must see the audible position, not a frozen or decode-ahead clock")
+            player.pause()
+            assertEquals(player.getCurrentPosition(), input.playbackPositionMs)
+        } finally {
+            player.close()
+        }
+    }
+
+    @Test
     fun pendingSeekPositionBecomesMasterClockImmediately() {
         val bytes = silentWav(sampleRate = 8_000, samples = 8_000)
         val input = BlockingSeekInputStream(bytes)
@@ -228,7 +252,13 @@ class AudioPlayerTest {
     private class BlockingSeekInputStream(
         private val bytes: ByteArray,
     ) : InputStream(),
-        SeekableMediaInput {
+        SeekableMediaInput,
+        PlaybackPositionInput {
+        override val streamFailure: Throwable? = null
+
+        @Volatile
+        var playbackPositionMs = 0L
+
         @Volatile
         private var position = 0L
 
@@ -279,7 +309,9 @@ class AudioPlayerTest {
             return position.coerceIn(0L, mediaSize).also { this.position = it }
         }
 
-        override fun updatePlaybackPosition(positionMs: Long) = Unit
+        override fun updatePlaybackPosition(positionMs: Long) {
+            playbackPositionMs = positionMs
+        }
 
         override fun close() {
             allowSeek.countDown()

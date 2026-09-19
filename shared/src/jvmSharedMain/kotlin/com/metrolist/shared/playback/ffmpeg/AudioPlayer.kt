@@ -521,7 +521,11 @@ class AudioPlayer(
 
     fun getCurrentPosition(): Long {
         activeSeekPosition?.let { return it }
-        renderer?.let { return it.getPlayedPositionMs().coerceAtLeast(0L) }
+        renderer?.let {
+            val position = it.getPlayedPositionMs().coerceAtLeast(0L)
+            (decoder?.inputStream as? PlaybackPositionInput)?.updatePlaybackPosition(position)
+            return position
+        }
         return decoder?.getCurrentPosition()?.coerceAtLeast(0L) ?: 0L
     }
 
