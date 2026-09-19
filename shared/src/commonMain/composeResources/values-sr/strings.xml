@@ -2489,4 +2489,5 @@
     <string name="video_stats_color_space"></string>
     <string name="video_stats_stream_source"></string>
     <string name="video_stats_position_vol"></string>
+    <string name="import_error_file_read_failed"></string>
 </resources>
