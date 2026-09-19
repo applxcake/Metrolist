@@ -125,6 +125,8 @@ fun VideoRenderer(
     onViewportSizeChanged: (width: Int, height: Int) -> Unit = { _, _ -> },
 ) {
     val renderPaint = androidx.compose.runtime.remember { Paint() }
+    val yuvBuilder = androidx.compose.runtime.remember { RuntimeShaderBuilder(yuv420pEffect) }
+    val nv12Builder = androidx.compose.runtime.remember { RuntimeShaderBuilder(nv12Effect) }
 
     Spacer(
         modifier =
@@ -166,12 +168,11 @@ fun VideoRenderer(
                                         val uvImage = frame.planeUV ?: return@drawIntoCanvas
                                         yImage.makeShader(filterClamp, filterClamp, linearSampling).use { yShader ->
                                             uvImage.makeShader(filterClamp, filterClamp, linearSampling).use { uvShader ->
-                                                val builder = RuntimeShaderBuilder(nv12Effect)
-                                                builder.child("yTex", yShader)
-                                                builder.child("uvTex", uvShader)
-                                                builder.uniform("colorSpace", csUniform)
-                                                builder.uniform("colorRange", crUniform)
-                                                builder.makeShader().use { shader ->
+                                                nv12Builder.child("yTex", yShader)
+                                                nv12Builder.child("uvTex", uvShader)
+                                                nv12Builder.uniform("colorSpace", csUniform)
+                                                nv12Builder.uniform("colorRange", crUniform)
+                                                nv12Builder.makeShader().use { shader ->
                                                     renderPaint.shader = shader
                                                     val count = skia.save()
                                                     try {
@@ -193,13 +194,12 @@ fun VideoRenderer(
                                         yImage.makeShader(filterClamp, filterClamp, linearSampling).use { yShader ->
                                             uImage.makeShader(filterClamp, filterClamp, linearSampling).use { uShader ->
                                                 vImage.makeShader(filterClamp, filterClamp, linearSampling).use { vShader ->
-                                                    val builder = RuntimeShaderBuilder(yuv420pEffect)
-                                                    builder.child("yTex", yShader)
-                                                    builder.child("uTex", uShader)
-                                                    builder.child("vTex", vShader)
-                                                    builder.uniform("colorSpace", csUniform)
-                                                    builder.uniform("colorRange", crUniform)
-                                                    builder.makeShader().use { shader ->
+                                                    yuvBuilder.child("yTex", yShader)
+                                                    yuvBuilder.child("uTex", uShader)
+                                                    yuvBuilder.child("vTex", vShader)
+                                                    yuvBuilder.uniform("colorSpace", csUniform)
+                                                    yuvBuilder.uniform("colorRange", crUniform)
+                                                    yuvBuilder.makeShader().use { shader ->
                                                         renderPaint.shader = shader
                                                         val count = skia.save()
                                                         try {

@@ -180,8 +180,6 @@ actual class VideoPlayer actual constructor(
     @Volatile
     private var requestedFillViewport = false
 
-    private var publishedFrame: VideoFrame? = null
-
     @Volatile
     private var loadJobId = 0L
 
@@ -825,8 +823,6 @@ actual class VideoPlayer actual constructor(
             runCatching { activeGrabber?.release() }
             synchronized(lifecycleLock) {
                 if (loadJobId == closeJobId) {
-                    publishedFrame?.close()
-                    publishedFrame = null
                     frameHolders.forEach { it.reset() }
                     nextFrameHolderIndex = 0
                     cachedW = 0
@@ -884,6 +880,7 @@ actual class VideoPlayer actual constructor(
         }
 
         val holder = frameHolders[nextFrameHolderIndex]
+        holder.prepareForReuse()
         holder.allocate(cachedW, cachedH)
         if (holder.yAddr == 0L) return false
 
@@ -980,8 +977,7 @@ actual class VideoPlayer actual constructor(
         }
 
         val emitStartNanos = System.nanoTime()
-        publishedFrame?.close()
-        publishedFrame = videoFrame
+        holder.currentFrame = videoFrame
         nextFrameHolderIndex = (nextFrameHolderIndex + 1) % frameHolders.size
         onFrame(videoFrame)
         val renderDuration = processDuration + (System.nanoTime() - emitStartNanos)
@@ -1087,6 +1083,7 @@ actual class VideoPlayer actual constructor(
 
     private class FrameBitmapHolder {
         val imageLock = Any()
+        var currentFrame: VideoFrame? = null
         val planeY = Bitmap()
         val planeU = Bitmap()
         val planeV = Bitmap()
@@ -1102,6 +1099,13 @@ actual class VideoPlayer actual constructor(
         var vStride: Int = 0
         var bgraStride: Int = 0
 
+        fun prepareForReuse() {
+            synchronized(imageLock) {
+                currentFrame?.close()
+                currentFrame = null
+            }
+        }
+
         fun allocate(
             width: Int,
             height: Int,
@@ -1111,17 +1115,17 @@ actual class VideoPlayer actual constructor(
 
             // Skia Alpha8 bitmaps for planar Y, U, V
             if (planeY.width != width || planeY.height != height) {
-                planeY.allocPixels(ImageInfo(width, height, ColorType.ALPHA_8, ColorAlphaType.PREMUL, ColorSpace.sRGB))
+                planeY.allocPixels(ImageInfo(width, height, ColorType.ALPHA_8, ColorAlphaType.PREMUL))
                 yAddr = planeY.peekPixels()?.addr ?: 0L
                 yStride = planeY.rowBytes
             }
             if (planeU.width != uvW || planeU.height != uvH) {
-                planeU.allocPixels(ImageInfo(uvW, uvH, ColorType.ALPHA_8, ColorAlphaType.PREMUL, ColorSpace.sRGB))
+                planeU.allocPixels(ImageInfo(uvW, uvH, ColorType.ALPHA_8, ColorAlphaType.PREMUL))
                 uAddr = planeU.peekPixels()?.addr ?: 0L
                 uStride = planeU.rowBytes
             }
             if (planeV.width != uvW || planeV.height != uvH) {
-                planeV.allocPixels(ImageInfo(uvW, uvH, ColorType.ALPHA_8, ColorAlphaType.PREMUL, ColorSpace.sRGB))
+                planeV.allocPixels(ImageInfo(uvW, uvH, ColorType.ALPHA_8, ColorAlphaType.PREMUL))
                 vAddr = planeV.peekPixels()?.addr ?: 0L
                 vStride = planeV.rowBytes
             }
@@ -1139,22 +1143,26 @@ actual class VideoPlayer actual constructor(
         }
 
         fun reset() {
-            planeY.reset()
-            planeU.reset()
-            planeV.reset()
-            bgraBitmap.reset()
-            yAddr = 0L
-            uAddr = 0L
-            vAddr = 0L
-            bgraAddr = 0L
-            yStride = 0
-            uStride = 0
-            vStride = 0
-            bgraStride = 0
+            synchronized(imageLock) {
+                currentFrame?.close()
+                currentFrame = null
+                planeY.reset()
+                planeU.reset()
+                planeV.reset()
+                bgraBitmap.reset()
+                yAddr = 0L
+                uAddr = 0L
+                vAddr = 0L
+                bgraAddr = 0L
+                yStride = 0
+                uStride = 0
+                vStride = 0
+                bgraStride = 0
+            }
         }
     }
 
-    private val frameHolders = Array(2) { FrameBitmapHolder() }
+    private val frameHolders = Array(4) { FrameBitmapHolder() }
     private var nextFrameHolderIndex = 0
     private var cachedW = 0
     private var cachedH = 0
