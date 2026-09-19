@@ -1110,4 +1110,8 @@
     <string name="import_error_unsupported_playlist_entries">Senarai main ini mengandungi fail setempat atau pautan terus yang tidak dapat dicapai oleh Android. Import senarai main dengan pautan YouTube atau pilih fail setempat pada desktop.</string>
     <string name="import_error_local_files_require_local_playlist">Fail audio setempat hanya boleh diimport ke senarai main setempat.</string>
     <string name="import_error_file_read_failed">Fail senarai main tidak dapat dibaca. Pilih sekali lagi dan benarkan akses fail.</string>
+    <plurals name="download_notification_progress">
+    </plurals>
+    <plurals name="authors_contributions">
+    </plurals>
 </resources>
