@@ -774,8 +774,8 @@ internal fun AppleWordAnimation(
 
         val lineEndX = if (alignedSyllables.isEmpty()) 0f else globalX(alignedSyllables.last().endOffset)
         val lastSylIdx = alignedSyllables.lastIndex
-        val lastSylStartMs = alignedSyllables.lastOrNull()?.let { (it.syllable.startTime * 1000).toLong() } ?: Long.MAX_VALUE
-        val reachedLineEnd = currentPosition >= lastSylStartMs
+        val lineStartMs = alignedSyllables.firstOrNull()?.let { (it.syllable.startTime * 1000).toLong() } ?: Long.MAX_VALUE
+        val reachedLineEnd = currentPosition > 0L && currentPosition >= lineStartMs
 
         LaunchedEffect(isActiveLine, lineEndX) {
             if (isActiveLine || animState.isFirstRun) return@LaunchedEffect
