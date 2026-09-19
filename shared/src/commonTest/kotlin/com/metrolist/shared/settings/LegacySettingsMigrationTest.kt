@@ -26,6 +26,13 @@ class LegacySettingsMigrationTest {
     }
 
     @Test
+    fun acceptsCanvasThumbnailStyle() {
+        val settings = Settings(MapSettings("playerThumbnailStyle" to PlayerThumbnailStyle.CANVAS.ordinal))
+
+        assertEquals(PlayerThumbnailStyle.CANVAS, settings.playerThumbnailStyle)
+    }
+
+    @Test
     fun convertsEnumsAndLegacyNumericTypesBeforeDelegatesRead() {
         val backing = MapSettings("themeMode" to "DARK", "selectedThemeColor" to 42, "topListLength" to "75")
 

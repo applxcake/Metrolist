@@ -31,6 +31,7 @@ enum class SliderStyle {
 enum class PlayerThumbnailStyle {
     COMPACT,
     FULLSCREEN,
+    CANVAS,
 }
 
 enum class PlayerBackgroundStyle {
@@ -105,6 +106,11 @@ enum class MusicVideoQuality {
     P1080,
     P720,
     P480,
+}
+
+enum class YouTubeCanvasMode {
+    SHORT_CLIPS,
+    FULL_VIDEO,
 }
 
 val MusicVideoQuality.targetHeight: Int?

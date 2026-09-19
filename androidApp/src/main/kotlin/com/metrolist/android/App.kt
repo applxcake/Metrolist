@@ -29,6 +29,7 @@ import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.DownloadService
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.spotifyimport.androidSpotifyImportManager
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.utils.AppIcon
 import com.metrolist.android.utils.CrashHandler
@@ -52,6 +53,7 @@ import com.metrolist.shared.youtube.playback.AndroidContextProvider
 import com.metrolist.shared.youtube.playback.PreprocessedPlayerCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import okhttp3.Interceptor
 import org.koin.android.ext.android.get
@@ -132,6 +134,9 @@ class App :
 
         DiscordTokenStore.init(this)
         DiscordRpcManager.init(GlobalYouTube.client)
+        CoroutineScope(Dispatchers.IO).launch {
+            androidSpotifyImportManager.restorePersistedSession()
+        }
 
         val koinStart = SystemClock.elapsedRealtime()
         startKoin {

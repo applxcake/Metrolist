@@ -2,6 +2,7 @@ package com.metrolist.android.spotifyimport
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -102,6 +103,7 @@ fun SpotifyLoginScreen(
                 modifier = Modifier.fillMaxSize(),
                 factory = { webViewContext ->
                     WebView(webViewContext).apply webView@{
+                        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                         webView = this
                         CookieManager.getInstance().apply {
                             setAcceptCookie(true)
@@ -236,4 +238,4 @@ private fun clearSpotifySessionCookie() {
 private const val TAG = "SpotifyImport"
 private const val SPOTIFY_OPEN_URL = "https://open.spotify.com/"
 private const val SPOTIFY_LOGIN_URL =
-    "https://accounts.spotify.com/en/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
+    "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F"

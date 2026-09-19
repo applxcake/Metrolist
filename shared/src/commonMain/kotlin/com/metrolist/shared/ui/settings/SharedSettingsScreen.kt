@@ -112,6 +112,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.lyrics.LyricsProviderRegistry
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.model.LyricsProvider
@@ -129,6 +130,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.settings.ThemePaletteStyle
+import com.metrolist.shared.settings.YouTubeCanvasMode
 import com.metrolist.shared.settings.normalizeDefaultOpenTab
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.ExpressiveSwitch
@@ -160,6 +162,7 @@ enum class SettingsPageId {
     FONTS,
     PLAYER_STYLE,
     PLAYER_ARTWORK,
+    CANVAS_CONTENT_ORDER,
     MINI_PLAYER_STYLE,
     LYRICS_SOURCES,
     LYRICS_AI_TRANSLATION,
@@ -205,6 +208,8 @@ data class SettingsHostAction(
     val id: String,
     val title: String,
     val description: String? = null,
+    val valueLabel: String? = null,
+    val confirmationMessage: String? = null,
     val enabled: Boolean = true,
     val onClick: () -> Unit,
 )
@@ -238,6 +243,7 @@ data class SharedSettingsHost(
     val fontDownloadActions: List<SettingsHostAction> = emptyList(),
     val privacyDiagnosticActions: List<SettingsHostAction> = emptyList(),
     val blockAiSlopSourceAction: SettingsHostAction? = null,
+    val artworkLoginAction: SettingsHostAction? = null,
     val onClearSearchHistory: (() -> Unit)? = null,
     val customPageIcons: Map<SettingsPageId, @Composable (Color) -> Unit> = emptyMap(),
     val showIconContainers: Boolean = true,
@@ -1271,16 +1277,22 @@ fun rememberMetrolistSettingsRegistry(
 
     if (SettingsPageId.PLAYER_STYLE in host.availablePages) {
         val thumbnailChoices =
-            listOf(
-                SettingsChoice(PlayerThumbnailStyle.COMPACT.name, stringResource(Res.string.compact_rounded)),
-                SettingsChoice(PlayerThumbnailStyle.FULLSCREEN.name, stringResource(Res.string.full_screen)),
-            )
+            buildList {
+                add(SettingsChoice(PlayerThumbnailStyle.COMPACT.name, stringResource(Res.string.compact_rounded)))
+                add(SettingsChoice(PlayerThumbnailStyle.FULLSCREEN.name, stringResource(Res.string.full_screen)))
+                if (host.platform == SettingsPlatform.ANDROID) {
+                    add(SettingsChoice(PlayerThumbnailStyle.CANVAS.name, stringResource(Res.string.canvas)))
+                }
+            }
+        val selectedThumbnailStyle =
+            settings.playerThumbnailStyle.takeIf { style -> thumbnailChoices.any { it.id == style.name } }
+                ?: PlayerThumbnailStyle.COMPACT
         val playerTypeChoices =
             listOf(
                 SettingsChoice(PlayerType.MODERN.name, stringResource(Res.string.player_type_modern)),
                 SettingsChoice(PlayerType.VINTAGE.name, stringResource(Res.string.player_type_vintage)),
             )
-        val usesFullscreenThumbnail = settings.playerThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN
+        val usesFullscreenThumbnail = selectedThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN
         val playerBackgroundChoices =
             buildList {
                 add(SettingsChoice(PlayerBackgroundStyle.BLURRED_ARTWORK.name, stringResource(Res.string.blurred_artwork)))
@@ -1313,9 +1325,9 @@ fun rememberMetrolistSettingsRegistry(
                 choice(
                     id = "playerThumbnailStyle",
                     title = stringResource(Res.string.player_thumbnail_style),
-                    valueLabel = thumbnailChoices.first { it.id == settings.playerThumbnailStyle.name }.label,
+                    valueLabel = thumbnailChoices.first { it.id == selectedThumbnailStyle.name }.label,
                     choices = thumbnailChoices,
-                    selectedChoiceId = settings.playerThumbnailStyle.name,
+                    selectedChoiceId = selectedThumbnailStyle.name,
                 ) { selected ->
                     val style = PlayerThumbnailStyle.valueOf(selected)
                     settings.playerThumbnailStyle = style
@@ -1392,6 +1404,22 @@ fun rememberMetrolistSettingsRegistry(
                 SettingsChoice(AnimatedCoverResolution.HIGH_1080.name, stringResource(Res.string.animated_cover_resolution_high)),
                 SettingsChoice(AnimatedCoverResolution.ORIGINAL.name, stringResource(Res.string.animated_cover_resolution_original)),
             )
+        val youtubeCanvasQualityChoices =
+            MusicVideoQuality.entries.map { quality ->
+                SettingsChoice(
+                    quality.name,
+                    if (quality == MusicVideoQuality.AUTO) {
+                        stringResource(Res.string.music_video_quality_auto)
+                    } else {
+                        stringResource(Res.string.music_video_quality_resolution, quality.name.drop(1))
+                    },
+                )
+            }
+        val youtubeCanvasModeChoices =
+            listOf(
+                SettingsChoice(YouTubeCanvasMode.SHORT_CLIPS.name, stringResource(Res.string.youtube_canvas_mode_short_clips)),
+                SettingsChoice(YouTubeCanvasMode.FULL_VIDEO.name, stringResource(Res.string.youtube_canvas_mode_full_video)),
+            )
         builder.page(
             id = SettingsPageId.PLAYER_ARTWORK,
             title = stringResource(Res.string.artwork),
@@ -1400,6 +1428,17 @@ fun rememberMetrolistSettingsRegistry(
             tone = SettingsTone.ROSE,
         ) {
             group("sources", stringResource(Res.string.artwork_sources)) {
+                host.artworkLoginAction?.let { item ->
+                    action(
+                        id = item.id,
+                        title = item.title,
+                        description = item.description,
+                        valueLabel = item.valueLabel,
+                        confirmationMessage = item.confirmationMessage,
+                        enabled = item.enabled,
+                        onClick = item.onClick,
+                    )
+                }
                 switch(
                     id = "appleMusicArtwork",
                     title = stringResource(Res.string.apple_music_artwork_title),
@@ -1415,10 +1454,37 @@ fun rememberMetrolistSettingsRegistry(
                 choice(
                     id = "animatedCoverResolution",
                     title = stringResource(Res.string.animated_cover_resolution),
+                    description = stringResource(Res.string.animated_cover_resolution_desc),
                     valueLabel = resolutionChoices.first { it.id == settings.animatedCoverResolution.name }.label,
                     choices = resolutionChoices,
                     selectedChoiceId = settings.animatedCoverResolution.name,
                 ) { settings.animatedCoverResolution = AnimatedCoverResolution.valueOf(it) }
+                if (host.platform == SettingsPlatform.ANDROID) {
+                    choice(
+                        id = "youtubeCanvasQuality",
+                        title = stringResource(Res.string.youtube_canvas_quality),
+                        description = stringResource(Res.string.youtube_canvas_quality_desc),
+                        valueLabel = youtubeCanvasQualityChoices.first { it.id == settings.youtubeCanvasQuality.name }.label,
+                        choices = youtubeCanvasQualityChoices,
+                        selectedChoiceId = settings.youtubeCanvasQuality.name,
+                    ) { settings.youtubeCanvasQuality = MusicVideoQuality.valueOf(it) }
+                    choice(
+                        id = "youtubeCanvasMode",
+                        title = stringResource(Res.string.youtube_canvas_mode),
+                        description = stringResource(Res.string.youtube_canvas_mode_desc),
+                        valueLabel = youtubeCanvasModeChoices.first { it.id == settings.youtubeCanvasMode.name }.label,
+                        choices = youtubeCanvasModeChoices,
+                        selectedChoiceId = settings.youtubeCanvasMode.name,
+                    ) { settings.youtubeCanvasMode = YouTubeCanvasMode.valueOf(it) }
+                    if (SettingsPageId.CANVAS_CONTENT_ORDER in host.availablePages) {
+                        navigation(
+                            id = "canvasContentOrder",
+                            title = stringResource(Res.string.canvas_content_order),
+                            destination = SettingsPageId.CANVAS_CONTENT_ORDER,
+                            description = stringResource(Res.string.canvas_content_order_desc),
+                        )
+                    }
+                }
                 switch(
                     id = "appleMusicArtistImages",
                     title = stringResource(Res.string.apple_music_artist_images_title),
@@ -1439,6 +1505,32 @@ fun rememberMetrolistSettingsRegistry(
                     choices = resolutionChoices,
                     selectedChoiceId = settings.appleMusicArtistVideoResolution.name,
                 ) { settings.appleMusicArtistVideoResolution = AnimatedCoverResolution.valueOf(it) }
+            }
+        }
+    }
+
+    if (
+        host.platform == SettingsPlatform.ANDROID &&
+        SettingsPageId.CANVAS_CONTENT_ORDER in host.availablePages
+    ) {
+        builder.page(
+            id = SettingsPageId.CANVAS_CONTENT_ORDER,
+            title = stringResource(Res.string.canvas_content_order),
+            subtitle = stringResource(Res.string.canvas_content_order_desc),
+            icon = MetrolistIcons.Outlined.Palette,
+            tone = SettingsTone.PURPLE,
+        ) {
+            group(
+                id = "sources",
+                title = stringResource(Res.string.canvas_content_order),
+                description = stringResource(Res.string.canvas_content_order_desc),
+            ) {
+                custom(
+                    id = "sourceOrder",
+                    title = stringResource(Res.string.canvas_content_order),
+                ) {
+                    CanvasContentOrderSetting()
+                }
             }
         }
     }
@@ -3531,6 +3623,50 @@ private fun highlightSearchMatches(
         }
     }
 }
+
+@Composable
+private fun CanvasContentOrderSetting() {
+    val settings = Settings.shared
+    val contentOrder = CanvasContentSource.parseOrder(settings.canvasContentOrder)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        contentOrder.forEachIndexed { index, source ->
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(canvasContentSourceLabel(source), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                IconButton(
+                    onClick = {
+                        val updated = contentOrder.toMutableList().apply { add(index - 1, removeAt(index)) }
+                        settings.canvasContentOrder = CanvasContentSource.serialize(updated)
+                    },
+                    enabled = index > 0,
+                ) {
+                    Icon(MetrolistIcons.Outlined.KeyboardArrowUp, stringResource(Res.string.move_up))
+                }
+                IconButton(
+                    onClick = {
+                        val updated = contentOrder.toMutableList().apply { add(index + 1, removeAt(index)) }
+                        settings.canvasContentOrder = CanvasContentSource.serialize(updated)
+                    },
+                    enabled = index < contentOrder.lastIndex,
+                ) {
+                    Icon(MetrolistIcons.Outlined.KeyboardArrowDown, stringResource(Res.string.move_down))
+                }
+            }
+            if (index < contentOrder.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        }
+    }
+}
+
+@Composable
+private fun canvasContentSourceLabel(source: CanvasContentSource): String =
+    when (source) {
+        CanvasContentSource.SPOTIFY_CANVAS -> stringResource(Res.string.canvas_source_spotify)
+        CanvasContentSource.YOUTUBE_MUSIC_VIDEO -> stringResource(Res.string.canvas_source_youtube_music_video)
+        CanvasContentSource.APPLE_MUSIC -> stringResource(Res.string.canvas_source_apple_music)
+    }
 
 @Composable
 private fun LyricsProviderOrderSetting() {

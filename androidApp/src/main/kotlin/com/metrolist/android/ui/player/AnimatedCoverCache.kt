@@ -57,14 +57,17 @@ object AnimatedCoverCache {
      * Creates a [CacheDataSource.Factory] that caches video data to disk.
      * Returns null if caching is disabled (cache size = 0).
      */
-    fun createDataSourceFactory(context: Context): DataSource.Factory? {
-        val cache = getCache(context) ?: return null
-
+    fun createDataSourceFactory(
+        context: Context,
+        headers: Map<String, String> = emptyMap(),
+    ): DataSource.Factory {
         val upstreamFactory =
             DefaultHttpDataSource
                 .Factory()
                 .setConnectTimeoutMs(30_000)
                 .setReadTimeoutMs(60_000)
+                .setDefaultRequestProperties(headers)
+        val cache = getCache(context) ?: return upstreamFactory
 
         return CacheDataSource
             .Factory()

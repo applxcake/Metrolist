@@ -31,7 +31,7 @@ class SpotifyClient internal constructor(
     private val http: HttpClient,
     internal val jar: SpotifyCookieJar,
     private val auth: AuthHttp,
-    private val api: ApiHttp,
+    internal val api: ApiHttp,
 ) : AutoCloseable {
     private val json = Json { ignoreUnknownKeys = true }
     private val authMutex = Mutex()
