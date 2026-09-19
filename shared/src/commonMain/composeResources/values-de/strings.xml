@@ -1013,7 +1013,7 @@
     <string name="queue_source_added_manually">Manuell hinzugefügt</string>
     <string name="queue_source_added_to_mix">Zum Mix hinzugefügt</string>
     <string name="queue_source_started_from">Gestartet von %1$s</string>
-    <string name="recent_from_searches">Kürzlich aus Suchanfragen</string>
+    <string name="recent_from_searches">Aus kürzlichen Suchanfragen</string>
     <string name="recent_searches">Kürzliche Suchanfragen</string>
     <string name="recognition_failed">Erkennung fehlgeschlagen</string>
     <string name="recognition_failed_with_code">Erkennung fehlgeschlagen (%1$d)</string>
