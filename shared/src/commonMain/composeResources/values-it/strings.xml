@@ -1353,4 +1353,87 @@
         <item quantity="many">Aggiungi %1$d tracce alla coda o sostituisci quella attuale.</item>
         <item quantity="other">Aggiungi %1$d tracce alla coda o sostituisci quella attuale.</item>
     </plurals>
+    <plurals name="listen_together_suggest_tracks_to_host">
+        <item quantity="one">Consiglia %1$d brano all\'host. Solo l\'host può rimpiazzare la coda della stanza.</item>
+        <item quantity="many">Consiglia %1$d brani all\'host. Solo l\'host può rimpiazzare la coda della stanza.</item>
+        <item quantity="other">Consiglia %1$d brani all\'host. Solo l\'host può rimpiazzare la coda della stanza.</item>
+    </plurals>
+    <plurals name="minutes">
+        <item quantity="one">%1$d minuto</item>
+        <item quantity="many">%1$d minuti</item>
+        <item quantity="other">%1$d minuti</item>
+    </plurals>
+    <plurals name="minutes_short">
+        <item quantity="one">%1$d min</item>
+        <item quantity="many">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <plurals name="n_track">
+        <item quantity="one">%1$d brano</item>
+        <item quantity="many">%1$d brani</item>
+        <item quantity="other">%1$d brani</item>
+    </plurals>
+    <plurals name="queued_downloads">
+        <item quantity="one">%1$d download in coda</item>
+        <item quantity="many">%1$d downloads in coda</item>
+        <item quantity="other">%1$d wodnloads in coda</item>
+    </plurals>
+    <plurals name="queued_songs">
+        <item quantity="one">%1$d brano in coda su %2$d</item>
+        <item quantity="many">%1$d brani in coda su %2$d</item>
+        <item quantity="other">%1$d brani in coda su %2$d</item>
+    </plurals>
+    <plurals name="removed_downloads">
+        <item quantity="one">Rimosso %1$d download</item>
+        <item quantity="many">Rimossi %1$d downloads</item>
+        <item quantity="other">Rimossi %1$d downloads</item>
+    </plurals>
+    <plurals name="removed_from_queue">
+        <item quantity="one">Rimosso %1$d brano dalla coda</item>
+        <item quantity="many">Rimossi %1$d brani dalla coda</item>
+        <item quantity="other">Rimossi %1$d brani dalla coda</item>
+    </plurals>
+    <plurals name="removed_songs_from_playlist">
+        <item quantity="one">Rimosso %1$d brano dalla playlist</item>
+        <item quantity="many">Rimossi %1$d brani dalla playlist</item>
+        <item quantity="other">Rimossi %1$d brani dalla playlist</item>
+    </plurals>
+    <plurals name="seconds_short">
+        <item quantity="one">%1$d s</item>
+        <item quantity="many">%1$d s</item>
+        <item quantity="other">%1$d s</item>
+    </plurals>
+    <plurals name="statistics_tracks">
+        <item quantity="one">%1$d brano</item>
+        <item quantity="many">%1$d brani</item>
+        <item quantity="other">%1$d brani</item>
+    </plurals>
+    <plurals name="stored_remove_selected_title">
+        <item quantity="one">Rimuovere %1$d brano da questo dispositivo?</item>
+        <item quantity="many">Rimuovere %1$d brani da questo dispositivo?</item>
+        <item quantity="other">Rimuovere %1$d brani da questo dispositivo?</item>
+    </plurals>
+    <string name="fonts">Fonts</string>
+    <string name="my_top">Più riprodotti</string>
+    <string name="cached_playlist">Nella cache</string>
+    <string name="cancel">Cancella</string>
+    <string name="show_more">Mostra di più</string>
+    <string name="show_less">Mostra meno</string>
+    <string name="genres">Generi</string>
+    <string name="total_views">Visualizzazioni totali</string>
+    <string name="could_not_load_info">Impossibile caricare le informazioni dell\'artista</string>
+    <string name="lastfm_profile_hint">Puoi aiutare aggiungendo informazioni al loro profilo Last.fm.</string>
+    <string name="no_bio_title">Nessuna bio disponibile</string>
+    <string name="no_bio_hint">Quest\'artista non ha ancora una biografia, ma puoi contribuire modificando il loro profilo Last.fm.</string>
+    <string name="lastfm_link_text">Profilo Last.fm</string>
+    <string name="link_copied">Link copiato negli appunti</string>
+    <string name="now_playing">Ascoltando</string>
+    <string name="close">Chiudi</string>
+    <plurals name="n_time">
+        <item quantity="one">%1$d volta</item>
+        <item quantity="many">%1$d volte</item>
+        <item quantity="other">%1$d volte</item>
+    </plurals>
+    <string name="seek_duration_description">Secondi da saltare con i tasti freccia</string>
+    <string name="gradient">Gradiente</string>
 </resources>
