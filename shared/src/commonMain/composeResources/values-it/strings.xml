@@ -229,7 +229,7 @@
     <string name="animated_cover_resolution_original">Originale</string>
     <string name="enable_animated_covers">Abilita copertine animate</string>
     <string name="enable_animated_covers_desc">Visualizza la copertina dell\'album animata da Apple Music, quando disponibile. Utilizza più archiviazione e dati mobili.</string>
-    <string name="pause_listen_history">Sospendi la cronologia degli ascolti</string>
+    <string name="pause_listen_history">Sospendi cronologia ascolti</string>
     <string name="queue_youtube_history_when_offline">Metti in coda la cronologia di YouTube quando offline</string>
     <string name="queue_youtube_history_when_offline_desc">Quando abilitato, si riproverà a sincronizzare nella cronologia di ascolti i brani che soddisfano i requisiti. Sospendendo la cronologia ascolti, la durata della cronologia si applicherà comunque.</string>
     <string name="search_history">Cronologia ricerche</string>
