@@ -2354,12 +2354,12 @@
     <string name="import_error_file_read_failed">No s’ha pogut llegir el fitxer de la llista de reproducció. Torneu-lo a triar i concediu accés al fitxer.</string>
     <string name="device_connect_permission_needed">És necessari el permís per a dispositius propers per a la descoberta de LAN.</string>
     <string name="lyrics_offset">Desplaçament de lletres</string>
-    <string name="lyrics_upstream_providers_desc">Estableix la prioritat de les fonts amb els botons de fletxa. Activa o desactiva cada font. L\u0027aplicació prova les fonts activades en aquest ordre.</string>
+    <string name="lyrics_upstream_providers_desc">Estableix la prioritat de les fonts amb els botons de fletxa. Activa o desactiva cada font. L\'aplicació prova les fonts activades en aquest ordre.</string>
     <string name="downloading_percent">Descarregant… %1$d%2$s</string>
     <string name="device_connect_summary">Connecta dispositius de la teva xarxa que tinguin sessió iniciada al mateix compte. Xifrat (ECDH + AES-GCM).</string>
     <string name="lyrics_source_preference">Preferència de font de lletra</string>
     <string name="lastfm_scrobble_percentage">Percentatge: %1$d%2$s</string>
-    <string name="updates_download_progress">Baixant l\u0027actualització: %1$d%2$s</string>
+    <string name="updates_download_progress">Baixant l\'actualització: %1$d%2$s</string>
     <string name="brand_openai" translatable="false"></string>
     <string name="brand_unison" translatable="false"></string>
     <string name="google_cast" translatable="false"></string>
