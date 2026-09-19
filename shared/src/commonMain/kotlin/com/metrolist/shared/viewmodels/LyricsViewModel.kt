@@ -31,6 +31,8 @@ data class LyricsUiState(
     val songwriters: List<String> = emptyList(),
     val agents: Map<String, AgentInfo> = emptyMap(),
     val provider: String? = null,
+    val queryTitle: String? = null,
+    val queryArtist: String? = null,
     val timingOffsetMs: Int = 0,
     val isLoading: Boolean = false,
     val providerResults: List<LyricsProviderResult> = emptyList(),
@@ -84,6 +86,8 @@ class LyricsViewModel(
                 songwriters = if (isNewSong) emptyList() else current.songwriters,
                 agents = if (isNewSong) emptyMap() else current.agents,
                 provider = if (isNewSong) null else current.provider,
+                queryTitle = requestTitle,
+                queryArtist = requestArtist,
                 timingOffsetMs = if (isNewSong) 0 else current.timingOffsetMs,
                 isLoading = true,
                 providerResults = if (isNewSong) emptyList() else current.providerResults,
@@ -183,6 +187,8 @@ class LyricsViewModel(
 
         _uiState.update {
             it.copy(
+                queryTitle = customTitle ?: song.title,
+                queryArtist = customArtist ?: song.artists.joinToString { artist -> artist.name },
                 providerResults = emptyList(),
                 isProviderResultsLoading = true,
             )

@@ -96,6 +96,18 @@ class LyricsViewModelTest {
         }
 
     @Test
+    fun loadLyricsRemembersCustomQuery() =
+        runTest {
+            val viewModel = LyricsViewModel(createRepository(), backgroundScope, StandardTestDispatcher(testScheduler))
+
+            viewModel.loadLyrics(testSong, customTitle = "Custom title", customArtist = "Custom artist")
+            runCurrent()
+
+            assertEquals("Custom title", viewModel.uiState.value.queryTitle)
+            assertEquals("Custom artist", viewModel.uiState.value.queryArtist)
+        }
+
+    @Test
     fun loadLyricsKeepsLoadingWhenAnotherSongIsEdited() =
         runTest {
             val repository = createRepository()

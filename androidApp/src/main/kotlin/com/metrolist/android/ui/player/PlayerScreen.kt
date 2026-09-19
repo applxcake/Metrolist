@@ -1927,8 +1927,9 @@ fun PlayerScreen(
                     rawLyrics = uiState.rawLyrics,
                     songTitle = currentSong?.title ?: stringResource(R.string.unknown),
                     artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: stringResource(R.string.unknown),
+                    searchTitle = uiState.lyricsQueryTitle ?: currentSong?.title.orEmpty(),
+                    searchArtist = uiState.lyricsQueryArtist ?: currentSong?.artists?.joinToString(", ") { it.name }.orEmpty(),
                     artworkUrl = currentSong?.displayThumbnail,
-                    volume = volume,
                     lyricsOffsetMs = uiState.lyricsOffsetMs,
                     manualAiTranslationEnabled =
                         uiState.manualAiTranslationEnabled || uiState.lyrics.any { !it.translatedText.isNullOrBlank() },
@@ -1982,7 +1983,6 @@ fun PlayerScreen(
                         }
                         showLyricsMenu = false
                     },
-                    onVolumeChange = { newVolume -> playerConnection?.setVolume(newVolume) },
                     onNewAiTranslation = {
                         currentSong?.let { song ->
                             viewModel.loadLyrics(

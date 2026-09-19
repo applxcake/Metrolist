@@ -1,11 +1,88 @@
 package com.metrolist.shared.api.lyrics
 
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class PaxsenixLyricsProviderTest {
+    @Test
+    fun returnsBestFoundLyricsWithoutFetchingWorseMatch() =
+        runBlocking {
+            val fetchedLyricsIds = mutableListOf<String>()
+            val searchResponse =
+                """
+                {
+                  "results":{"songs":{"data":[{"id":"1"},{"id":"2"}]}},
+                  "resources":{"songs":{
+                    "1":{"attributes":{"name":"Yurail","artistName":"INABAKUMORI","albumName":"Yurail - Single","durationInMillis":201500}},
+                    "2":{"attributes":{"name":"Yurail (Instrumental)","artistName":"INABAKUMORI","albumName":"Yurail - Single","durationInMillis":201500}}
+                  }}
+                }
+                """.trimIndent()
+            val engine =
+                MockEngine { request ->
+                    when {
+                        request.url.host == "beta.music.apple.com" && request.url.encodedPath.contains("/assets/") -> {
+                            respond("eyJaaa.bbb.ccc")
+                        }
+
+                        request.url.host == "beta.music.apple.com" -> {
+                            respond("""<script src="/assets/index~test.js"></script>""")
+                        }
+
+                        request.url.host == "amp-api.music.apple.com" -> {
+                            respond(searchResponse, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                        }
+
+                        request.url.host == "lyrics.paxsenix.org" -> {
+                            val id = assertNotNull(request.url.parameters["id"])
+                            fetchedLyricsIds += id
+                            check(id == "1") { "lower-ranked candidate should not be fetched" }
+                            respond(
+                                """{"type":"None","ttmlContent":"<tt xmlns=\"http://www.w3.org/ns/ttml\" xmlns:itunes=\"http://music.apple.com/lyric-ttml-internal\" itunes:timing=\"None\"><body><div><p>First line</p></div></body></tt>","plain":"[Verse]\nFirst line"}""",
+                                HttpStatusCode.OK,
+                                headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                        }
+
+                        else -> {
+                            error("Unexpected request: ${request.url}")
+                        }
+                    }
+                }
+            val client = HttpClient(engine)
+
+            client.use {
+                val lyrics =
+                    assertNotNull(
+                        actual =
+                            PaxsenixLyricsProvider(client).getLyrics(
+                                title = "Yurail",
+                                artist = "INABAKUMORI",
+                                duration = 202_000,
+                                album = "Yurail",
+                            ),
+                        message = engine.requestHistory.joinToString("\n") { it.url.toString() },
+                    )
+                assertEquals(listOf("1"), fetchedLyricsIds)
+                assertEquals(
+                    listOf("[Verse]", "First line"),
+                    LyricsUtils
+                        .parseMlxDocument(lyrics)
+                        ?.lines
+                        ?.map { it.text },
+                )
+            }
+        }
+
     @Test
     fun enhancedLrcBackgroundFollowingALineStaysWithThatLine() {
         val mlx =

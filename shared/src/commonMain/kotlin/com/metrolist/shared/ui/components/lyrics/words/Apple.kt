@@ -863,14 +863,27 @@ internal fun AppleWordAnimation(
                     }.graphicsLayer {
                         clip = false
                         compositingStrategy =
-                            if ((isActiveLine || isFinishing) && anyGlowPossible) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                            if ((isActiveLine || isFinishing) &&
+                                anyGlowPossible
+                            ) {
+                                CompositingStrategy.Offscreen
+                            } else {
+                                CompositingStrategy.Auto
+                            }
                     },
         ) {
             val litAlpha = 1f
             val litColor = expressiveAccent.copy(alpha = litAlpha)
             val unlitColor = expressiveAccent.copy(alpha = focusedAlpha)
             val pastColor = if (curColorState <= 0f) litColor else lerp(litColor, unlitColor, curColorState)
-            val inactiveBrush = if (!isActiveLine && !isFinishing) SolidColor(lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))) else null
+            val inactiveBrush =
+                if (!isActiveLine &&
+                    !isFinishing
+                ) {
+                    SolidColor(lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f)))
+                } else {
+                    null
+                }
 
             val n = clusters.size
             var anyGlow = false
