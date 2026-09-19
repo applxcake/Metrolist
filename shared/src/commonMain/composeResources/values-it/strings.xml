@@ -233,10 +233,10 @@
     <string name="queue_youtube_history_when_offline">Metti in coda la cronologia di YouTube quando offline</string>
     <string name="queue_youtube_history_when_offline_desc">Quando abilitato, si riproverà a sincronizzare nella cronologia di ascolti i brani che soddisfano i requisiti. Sospendendo la cronologia ascolti, la durata della cronologia si applicherà comunque.</string>
     <string name="search_history">Cronologia ricerche</string>
-    <string name="pause_search_history">Sospendi la cronologia delle ricerche</string>
-    <string name="clear_search_history">Pulisci la cronologia delle ricerche</string>
-    <string name="settings_clear_search_history_description">Rimuovi le queries di ricerca salvate da questo dispositivo e da YouTube.</string>
-    <string name="settings_clear_search_history_confirm_message">Questo rimuoverà tutte le queries di ricerca salvate. Questa azione non può essere annullata.</string>
+    <string name="pause_search_history">Sospendi cronologia ricerche</string>
+    <string name="clear_search_history">Elimina cronologia ricerche</string>
+    <string name="settings_clear_search_history_description">Rimuovi le ricerche salvate da questo dispositivo e da YouTube.</string>
+    <string name="settings_clear_search_history_confirm_message">Questo rimuoverà tutte le ricerche salvate. Questa azione non può essere annullata.</string>
     <string name="settings_show_secret">Mostra segreto</string>
     <string name="settings_hide_secret">Nascondi segreto</string>
     <string name="block_screenshots">Impedisci screenshots</string>
@@ -459,7 +459,7 @@
     <string name="lyrics_show_on_player_desc">Mostra la linea di testo attiva sulla cover dell\'album.</string>
     <string name="lyrics_display">Visualizzazione</string>
     <string name="privacy_settings_title">Privacy</string>
-    <string name="history_duration_desc">Tempo di riproduzione minimo prima di salvare nella cronologia d\'ascolto</string>
+    <string name="history_duration_desc">Tempo di riproduzione minimo prima di salvare nella cronologia</string>
     <string name="privacy_blocklists">Liste bloccati</string>
     <string name="blocked_songs">Brani non piaciuti</string>
     <string name="blocked_songs_desc">Brani saltati e nascosti dalle code di riproduzione, raccomandazioni e statistiche</string>
@@ -558,7 +558,7 @@
     </plurals>
     <string name="playlist_import_no_new_songs">Nessun nuovo brano aggiunto.</string>
     <string name="playlist_import_no_matches">Non è stato trovato alcun brano corrispondente riproducibile su YouTube Music.</string>
-    <string name="backup_restore_export_desc">Esporta impostazioni, database della libreria, i tuoi \"mi piace\" e cronologia in un file zip.</string>
+    <string name="backup_restore_export_desc">Esporta impostazioni, database della libreria, \"Mi piace\" e cronologia in un file zip.</string>
     <string name="backup_restore_import_desc">Ripristina un backup di Metrolist. In seguito ad un ripristino andato a buon fine, l\'app si riavvierà.</string>
     <string name="backup_restore_busy">Elaborando…</string>
     <string name="backup_sensitive_title">Backup sensibile</string>
@@ -920,7 +920,7 @@
     <string name="device_connect_device_type_unknown">Dispositivo sconosciuto</string>
     <string name="device_connect_available">Disponibile</string>
     <string name="history_edit_metadata_title">Modifica metadati di scrobbling</string>
-    <string name="history_just_now">Appnea ascoltati</string>
+    <string name="history_just_now">Appena ascoltati</string>
     <string name="history_listening_title">Cronologia d\'ascolto</string>
     <string name="history_no_search_results">Nessun risultato</string>
     <string name="history_refresh">Aggiorna cronologia</string>
@@ -1265,9 +1265,9 @@
     <string name="history_empty">Cronologia d\'ascolto vuota</string>
     <string name="listen_together_log_suggestion_approved">Suggerimento brano approvato</string>
     <plurals name="history_hours_ago">
-        <item quantity="one">%1$dh fa</item>
-        <item quantity="many">%1$dh fa</item>
-        <item quantity="other">%1$dh fa</item>
+        <item quantity="one">%1$do fa</item>
+        <item quantity="many">%1$do fa</item>
+        <item quantity="other">%1$do fa</item>
     </plurals>
     <string name="music_video_not_found">Nessun video musicale disponibile per questa traccia.</string>
     <string name="share_export">Condividi esportazione</string>
@@ -1311,4 +1311,46 @@
     <string name="spotify_import_playlist_count">%1$d playlist / %2$d brani</string>
     <string name="spotify_import_playlist_count_plural">%1$d playlist / %2$d brani</string>
     <string name="playlist_reorder">Riordina</string>
+    <plurals name="history_days_ago">
+        <item quantity="one">%1$dg fa</item>
+        <item quantity="many">%1$dg fa</item>
+        <item quantity="other">%1$dg fa</item>
+    </plurals>
+    <plurals name="history_delete_items_title">
+        <item quantity="one">Eliminare %1$d elemento dalla cronologia?</item>
+        <item quantity="many">Eliminare %1$d elementi dalla cronologia?</item>
+        <item quantity="other">Eliminare %1$d elementi dalla cronologia?</item>
+    </plurals>
+    <plurals name="history_minutes_ago">
+        <item quantity="one">%1$dm fa</item>
+        <item quantity="many">%1$dm fa</item>
+        <item quantity="other">%1$dm fa</item>
+    </plurals>
+    <string name="history_duration">Durata cronologia</string>
+    <string name="recognition_history">Cronologia riconoscimento</string>
+    <string name="onboarding_migration_description">È stato trovato un database autonomo di Metrolist. Trasferisci playlist, cronologia, preferiti e dati della libreria direttamente qui. La copia originale rimarrà recuperabile in caso di errore.</string>
+    <string name="menu_history">Cronologia</string>
+    <string name="deleting_history_item">Eliminando l\'elemento dalla cronologia</string>
+    <string name="deleting_history_wait">Attendi mentre l\'elemento viene rimosso dalla cronologia.</string>
+    <plurals name="delete_history_items_confirm">
+        <item quantity="one">Eliminare %1$d elemento?</item>
+        <item quantity="many">Eliminare %1$d elementi?</item>
+        <item quantity="other">Eliminare %1$d elementi?</item>
+    </plurals>
+    <string name="delete_history_item_confirm">Eliminare l\'elemento dalla cronologia?</string>
+    <string name="remove_from_history_confirm">Rimuovi %1$s dalla cronologia d\'ascolto.</string>
+    <string name="remove_from_search_history">Rimuovi %1$s dalla cronologia ricerche</string>
+    <string name="refresh_history">Aggiorna cronologia</string>
+    <string name="no_play_history_yet">Nessuna cronologia d\'ascolto</string>
+    <string name="top_playlist_subtitle">In base alla tua cronologia di ascolto</string>
+    <plurals name="listening_times">
+        <item quantity="one">%1$s volta</item>
+        <item quantity="many">%1$s volte</item>
+        <item quantity="other">%1$s volte</item>
+    </plurals>
+    <plurals name="listen_together_add_tracks_to_queue">
+        <item quantity="one">Aggiungi %1$d traccia alla coda o sostituisci quella attuale.</item>
+        <item quantity="many">Aggiungi %1$d tracce alla coda o sostituisci quella attuale.</item>
+        <item quantity="other">Aggiungi %1$d tracce alla coda o sostituisci quella attuale.</item>
+    </plurals>
 </resources>
