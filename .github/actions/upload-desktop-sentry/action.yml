@@ -44,6 +44,7 @@ runs:
             ;;
         esac
         cli="${RUNNER_TEMP}/${asset}"
+        if command -v cygpath >/dev/null 2>&1; then cli="$(cygpath -u "$cli")"; fi
         curl --fail --location --silent --show-error --retry 3 \
           "https://downloads.sentry-cdn.com/sentry-cli/${version}/${asset}" \
           --output "$cli"
