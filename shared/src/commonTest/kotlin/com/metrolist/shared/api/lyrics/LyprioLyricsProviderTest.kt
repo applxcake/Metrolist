@@ -137,15 +137,24 @@ class LyprioLyricsProviderTest {
                             nowEpochSeconds = { TEST_TIMESTAMP },
                         ),
                     )
-                val lyrics = assertNotNull(provider.getLyrics("Song", "Artist", null))
+                val results = provider.getLyricsResults("Song", "Artist", null)
+                assertEquals(2, results.size)
                 assertTrue(
                     MlxParser
-                        .parse(lyrics)
+                        .parse(results.first())
                         .lines
                         .first()
                         .words
                         .orEmpty()
                         .isNotEmpty(),
+                )
+                assertEquals(
+                    "Plain lyrics",
+                    MlxParser
+                        .parse(results.last())
+                        .lines
+                        .first()
+                        .text,
                 )
             }
         }
