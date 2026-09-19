@@ -181,6 +181,7 @@ fun VideoRenderer(
                                                         skia.drawRect(Rect.makeWH(srcW, srcH), renderPaint)
                                                     } finally {
                                                         skia.restoreToCount(count)
+                                                        renderPaint.shader = null
                                                     }
                                                 }
                                             }
@@ -208,6 +209,7 @@ fun VideoRenderer(
                                                             skia.drawRect(Rect.makeWH(srcW, srcH), renderPaint)
                                                         } finally {
                                                             skia.restoreToCount(count)
+                                                            renderPaint.shader = null
                                                         }
                                                     }
                                                 }

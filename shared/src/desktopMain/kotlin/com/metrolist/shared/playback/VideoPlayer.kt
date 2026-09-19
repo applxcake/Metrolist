@@ -1,5 +1,6 @@
 package com.metrolist.shared.playback
 
+import androidx.compose.runtime.snapshots.Snapshot
 import com.metrolist.shared.playback.ffmpeg.FFmpegFrameGrabber
 import com.metrolist.shared.playback.ffmpeg.Frame
 import com.metrolist.shared.playback.ffmpeg.FrameGrabber
@@ -464,19 +465,6 @@ actual class VideoPlayer actual constructor(
             }
             val nativeWidth = g.imageWidth
             val nativeHeight = g.imageHeight
-            val (viewportWidth, viewportHeight, fillViewport) =
-                synchronized(lifecycleLock) {
-                    Triple(requestedTargetWidth, requestedTargetHeight, requestedFillViewport)
-                }
-            val (calcW, calcH) =
-                scaledVideoSize(
-                    nativeWidth = nativeWidth,
-                    nativeHeight = nativeHeight,
-                    viewportWidth = viewportWidth,
-                    viewportHeight = viewportHeight,
-                    maxDecodeHeight = MAX_DECODE_HEIGHT,
-                    fillViewport = fillViewport,
-                )
             val isHw = g.isHardwareAccelerated
             val hwName = g.hardwareDeviceName
             val hwStr =
@@ -492,12 +480,10 @@ actual class VideoPlayer actual constructor(
                     if (loadJobId != currentLoadJobId) {
                         false
                     } else {
-                        targetWidth = calcW
-                        targetHeight = calcH
+                        targetWidth = nativeWidth
+                        targetHeight = nativeHeight
                         nativeVideoWidth = nativeWidth
                         nativeVideoHeight = nativeHeight
-                        g.imageWidth = targetWidth
-                        g.imageHeight = targetHeight
                         cachedVideoCodec = (g.videoCodecName ?: "") + hwStr
                         cachedAudioCodec = g.audioCodecName ?: ""
                         cachedContainerFormat = g.formatName ?: ""
@@ -505,7 +491,7 @@ actual class VideoPlayer actual constructor(
                         cachedTargetFps = g.frameRate
                         cachedPixelFormat = g.rawPixelFormatName ?: ""
                         cachedColorSpace = g.colorSpaceName ?: ""
-                        prepareBitmapPool(targetWidth, targetHeight)
+                        prepareBitmapPool(nativeWidth, nativeHeight)
                         grabber = g
                         currentUrl = mediaUrl
                         true
@@ -513,14 +499,14 @@ actual class VideoPlayer actual constructor(
                 }
             if (!accepted) return false
             preparedGrabber = null
-            onVideoSizeChanged(calcW, calcH)
+            onVideoSizeChanged(nativeWidth, nativeHeight)
             if (synchronized(lifecycleLock) { loadJobId != currentLoadJobId || grabber !== g }) {
                 return false
             }
             Logger.i(
                 "VideoPlayer",
                 "prepare success: codec=$cachedVideoCodec res=$cachedNativeResolution" +
-                    " target=${calcW}x$calcH fps=$cachedTargetFps",
+                    " target=${nativeWidth}x$nativeHeight fps=$cachedTargetFps",
             )
             true
         } catch (e: Exception) {
@@ -749,34 +735,10 @@ actual class VideoPlayer actual constructor(
     ) {
         val viewportWidth = width.coerceAtLeast(0)
         val viewportHeight = height.coerceAtLeast(0)
-        val (nativeWidth, nativeHeight) =
-            synchronized(lifecycleLock) {
-                requestedTargetWidth = viewportWidth
-                requestedTargetHeight = viewportHeight
-                requestedFillViewport = fillViewport
-                nativeVideoWidth to nativeVideoHeight
-            }
-        if (nativeWidth > 0 && nativeHeight > 0) {
-            val (scaledWidth, scaledHeight) =
-                scaledVideoSize(
-                    nativeWidth = nativeWidth,
-                    nativeHeight = nativeHeight,
-                    viewportWidth = viewportWidth,
-                    viewportHeight = viewportHeight,
-                    maxDecodeHeight = MAX_DECODE_HEIGHT,
-                    fillViewport = fillViewport,
-                )
-            synchronized(lifecycleLock) {
-                if (nativeVideoWidth == nativeWidth &&
-                    nativeVideoHeight == nativeHeight &&
-                    requestedTargetWidth == viewportWidth &&
-                    requestedTargetHeight == viewportHeight &&
-                    requestedFillViewport == fillViewport
-                ) {
-                    targetWidth = scaledWidth
-                    targetHeight = scaledHeight
-                }
-            }
+        synchronized(lifecycleLock) {
+            requestedTargetWidth = viewportWidth
+            requestedTargetHeight = viewportHeight
+            requestedFillViewport = fillViewport
         }
     }
 
@@ -842,13 +804,13 @@ actual class VideoPlayer actual constructor(
         val clock = audioClock()
         if (!forceRender) {
             val diff = clock - frameMs
-            if (diff > 200L && !isInitialFrame) {
+            if (diff > DROP_THRESHOLD_MS && !isInitialFrame) {
                 droppedFramesCount++
                 if (droppedFramesCount <= 10L || droppedFramesCount % 60L == 0L) {
                     Logger.d(
                         "VideoPlayer",
                         "[DROP] Frame #$decodedFramesCount PTS=${frameMs}ms" +
-                            " AudioClock=${clock}ms Diff=${diff}ms > 200ms",
+                            " AudioClock=${clock}ms Diff=${diff}ms > ${DROP_THRESHOLD_MS}ms",
                     )
                 }
                 return false
@@ -856,19 +818,19 @@ actual class VideoPlayer actual constructor(
         }
 
         val g = grabber ?: return false
-        val (configuredTargetWidth, configuredTargetHeight) =
-            synchronized(lifecycleLock) { targetWidth to targetHeight }
+        val (nativeW, nativeH) =
+            synchronized(lifecycleLock) { nativeVideoWidth to nativeVideoHeight }
         val currentTargetW =
-            if (configuredTargetWidth > 0) {
-                configuredTargetWidth
+            if (nativeW > 0) {
+                nativeW
             } else if (frame.imageWidth > 0) {
                 frame.imageWidth
             } else {
                 g.imageWidth
             }
         val currentTargetH =
-            if (configuredTargetHeight > 0) {
-                configuredTargetHeight
+            if (nativeH > 0) {
+                nativeH
             } else if (frame.imageHeight > 0) {
                 frame.imageHeight
             } else {
@@ -979,7 +941,9 @@ actual class VideoPlayer actual constructor(
         val emitStartNanos = System.nanoTime()
         holder.currentFrame = videoFrame
         nextFrameHolderIndex = (nextFrameHolderIndex + 1) % frameHolders.size
-        onFrame(videoFrame)
+        Snapshot.withMutableSnapshot {
+            onFrame(videoFrame)
+        }
         val renderDuration = processDuration + (System.nanoTime() - emitStartNanos)
 
         lastRenderDurationNanos = renderDuration
@@ -1162,7 +1126,7 @@ actual class VideoPlayer actual constructor(
         }
     }
 
-    private val frameHolders = Array(4) { FrameBitmapHolder() }
+    private val frameHolders = Array(8) { FrameBitmapHolder() }
     private var nextFrameHolderIndex = 0
     private var cachedW = 0
     private var cachedH = 0
