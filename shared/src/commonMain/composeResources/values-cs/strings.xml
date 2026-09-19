@@ -2115,4 +2115,527 @@
     <string name="check_for_updates">Zkontrolovat aktualizace</string>
     <string name="show_artist_icons">Zobrazit ikonky umělců</string>
     <string name="user_token">Uživatelský token</string>
+    <string name="remote_deletion_unavailable"></string>
+    <string name="brand_google" translatable="false"></string>
+    <string name="settings_artist_source_itunes" translatable="false"></string>
+    <string name="settings_artist_source_lastfm" translatable="false"></string>
+    <string name="apple_music_style" translatable="false"></string>
+    <string name="error_playback_failed" translatable="false"></string>
+    <string name="crash_description" translatable="false"></string>
+    <string name="crash_share_logs" translatable="false"></string>
+    <string name="account_menu_title" translatable="false"></string>
+    <string name="cd_devtools" translatable="false"></string>
+    <string name="devtools_playback_client_diagnostics_description" translatable="false"></string>
+    <string name="crash_title" translatable="false"></string>
+    <string name="settings_artist_source_youtube" translatable="false"></string>
+    <string name="google_cast" translatable="false"></string>
+    <string name="updates"></string>
+    <string name="show_interval_indicator"></string>
+    <string name="show_lyrics"></string>
+    <string name="artist_photos_title"></string>
+    <string name="library_filter_playlists"></string>
+    <string name="playlist_rename_action"></string>
+    <string name="tray_tooltip_playing"></string>
+    <string name="channel_switch_unavailable"></string>
+    <string name="shortcut_toggle_device_connect"></string>
+    <string name="shortcut_seek_backward_forward"></string>
+    <string name="kick_user_confirm"></string>
+    <string name="kick_user_desc"></string>
+    <string name="onboarding_backup_picker_error"></string>
+    <string name="onboarding_backup_restart_failed"></string>
+    <string name="press_x_or_esc_to_dismiss"></string>
+    <string name="shortcut_toggle_shortcuts"></string>
+    <string name="shortcut_developer_log"></string>
+    <string name="reconnect"></string>
+    <string name="exit_focus_mode"></string>
+    <string name="search_for_music"></string>
+    <string name="privacy_policy"></string>
+    <string name="log_in"></string>
+    <string name="restore_from_backup"></string>
+    <string name="onboarding_backup_restore_failed"></string>
+    <string name="no_items_found"></string>
+    <string name="all"></string>
+    <string name="warnings"></string>
+    <string name="refresh_home"></string>
+    <string name="search_ellipsis"></string>
+    <string name="close_fullscreen_player"></string>
+    <string name="exit_expanded_mode"></string>
+    <string name="shortcut_jump_percent" formatted="false"></string>
+    <string name="shortcut_toggle_shuffle"></string>
+    <string name="shortcut_cycle_repeat"></string>
+    <string name="shortcut_volume_up_down"></string>
+    <string name="shortcut_volume_step"></string>
+    <string name="shortcut_mute_unmute"></string>
+    <string name="shortcut_toggle_captions"></string>
+    <string name="shortcut_toggle_lyrics"></string>
+    <string name="miniplayer"></string>
+    <string name="no_track_playing"></string>
+    <string name="enter_focus_mode"></string>
+    <string name="keyboard_shortcuts_sheet"></string>
+    <string name="shortcut_toggle_video"></string>
+    <string name="shortcut_toggle_fullscreen_video"></string>
+    <string name="cancel_editing_and_collapse"></string>
+    <string name="edit_sidebar"></string>
+    <string name="collapse_navigation_rail"></string>
+    <string name="edit_navigation_items"></string>
+    <string name="expand_navigation_rail"></string>
+    <string name="move_x_up"></string>
+    <string name="move_x_down"></string>
+    <string name="drag_to_reorder_x"></string>
+    <string name="join_paired_room"></string>
+    <string name="wants_to_join"></string>
+    <string name="track_title"></string>
+    <string name="album_optional"></string>
+    <string name="close_queue"></string>
+    <string name="no_recommendations"></string>
+    <string name="close_video_fullscreen"></string>
+    <string name="search_shortcuts"></string>
+    <string name="no_shortcuts_matching"></string>
+    <string name="shortcuts_playback"></string>
+    <string name="shortcuts_music_video"></string>
+    <string name="shortcuts_navigation_interface"></string>
+    <string name="select_download_directory"></string>
+    <string name="auto_playlist_liked_title"></string>
+    <string name="display_gaps_between_sections"></string>
+    <string name="show_queue"></string>
+    <string name="unsubscribe"></string>
+    <string name="create_playlist_dialog_title"></string>
+    <string name="rename_playlist_dialog_title"></string>
+    <string name="playlist_create_action"></string>
+    <string name="uploaded_songs_empty_hint"></string>
+    <string name="upload_action"></string>
+    <string name="podcast_actions"></string>
+    <string name="lastfm_changes_save_automatically"></string>
+    <string name="uploaded_songs_subtitle"></string>
+    <string name="import_paste_spotify_hint" translatable="false"></string>
+    <string name="import_notification_success"></string>
+    <string name="import_notification_partial"></string>
+    <string name="subscribe_with_count"></string>
+    <string name="lastfm_photo_source" translatable="false"></string>
+    <string name="searching_for"></string>
+    <string name="sign_in_youtube_music"></string>
+    <string name="suggested_by_user"></string>
+    <string name="downloads_storage"></string>
+    <string name="import_error_unsupported_link"></string>
+    <string name="import_error_empty_playlist"></string>
+    <string name="startup_error_message"></string>
+    <string name="listenbrainz_not_connected"></string>
+    <string name="hours_ago"></string>
+    <string name="remove_saved_episode_action"></string>
+    <string name="discord_account_section"></string>
+    <string name="add_romanization_below_lyrics"></string>
+    <string name="follow_agent_positioning_hints"></string>
+    <string name="stop_music_after_set_time"></string>
+    <string name="basic_information"></string>
+    <string name="offset"></string>
+    <string name="remove_from_saved_podcasts"></string>
+    <string name="no_media_information_available"></string>
+    <string name="romanize_track"></string>
+    <string name="save_podcast"></string>
+    <string name="select_to_cancel"></string>
+    <string name="sleep_label"></string>
+    <string name="lyrics_menu"></string>
+    <string name="allow_song_to_be_liked_again"></string>
+    <string name="discord_available_variables_body" translatable="false"></string>
+    <string name="top_tracks"></string>
+    <string name="lastfm_invalid_credentials"></string>
+    <string name="lastfm_login_session_invalid"></string>
+    <string name="lastfm_login_failed"></string>
+    <string name="lastfm_logging_in"></string>
+    <string name="lastfm_scrobbling_section"></string>
+    <string name="listenbrainz_description"></string>
+    <string name="listenbrainz_connected_as"></string>
+    <string name="group_yesterday"></string>
+    <string name="group_this_week"></string>
+    <string name="group_last_week"></string>
+    <string name="unknown_artist_fallback"></string>
+    <string name="subscribers_short"></string>
+    <string name="library_grid"></string>
+    <string name="library_list"></string>
+    <string name="auto_playlist_liked_subtitle"></string>
+    <string name="auto_playlist_downloaded_subtitle"></string>
+    <string name="auto_playlist_top_subtitle"></string>
+    <string name="auto_playlist_cached_title"></string>
+    <string name="auto_playlist_cached_subtitle"></string>
+    <string name="auto_playlist_uploaded_title"></string>
+    <string name="auto_playlist_uploaded_subtitle"></string>
+    <string name="liked_songs_title"></string>
+    <string name="liked_songs_subtitle"></string>
+    <string name="liked_songs_empty"></string>
+    <string name="liked_songs_empty_hint"></string>
+    <string name="top_playlist_title"></string>
+    <string name="top_playlist_subtitle"></string>
+    <string name="top_playlist_empty"></string>
+    <string name="downloaded_songs_empty_hint"></string>
+    <string name="cached_songs_title"></string>
+    <string name="cached_songs_subtitle"></string>
+    <string name="cached_songs_empty"></string>
+    <string name="remove_from_device_desc"></string>
+    <string name="episode_actions_cd"></string>
+    <string name="tray_pause"></string>
+    <string name="tray_play"></string>
+    <string name="tray_next_track"></string>
+    <string name="tray_previous_track"></string>
+    <string name="tray_hide_window"></string>
+    <string name="tray_show_window"></string>
+    <string name="tray_show_miniplayer"></string>
+    <string name="tray_settings"></string>
+    <string name="tray_quit_metrolist"></string>
+    <string name="sign_in_discord"></string>
+    <string name="login_window_closed_or_failed"></string>
+    <string name="login_helper_failed"></string>
+    <string name="saved_as_paired_room"></string>
+    <string name="pair_this_room"></string>
+    <string name="discord_not_logged_in"></string>
+    <string name="discord_app_id_help"></string>
+    <string name="discord_available_variables"></string>
+    <string name="basic_settings"></string>
+    <string name="lastfm_logged_in_as"></string>
+    <string name="saved_room_with_code"></string>
+    <string name="auto_join_enabled_for_device"></string>
+    <string name="auto_join_disabled_for_device"></string>
+    <string name="paired_room_saved_autojoin_on"></string>
+    <string name="paired_room_saved_autojoin_off"></string>
+    <string name="lastfm_not_logged_in"></string>
+    <string name="lastfm_scrobble_music"></string>
+    <string name="lastfm_scrobble_sensitivity_title"></string>
+    <string name="menu"></string>
+    <string name="login_helper_not_found"></string>
+    <string name="lastfm_description"></string>
+    <string name="library_filter_albums"></string>
+    <string name="detail_endpoint_params"></string>
+    <string name="apple_music_login_waiting"></string>
+    <string name="apple_music_artist_videos_description"></string>
+    <string name="current_usage_with_values"></string>
+    <string name="cached_images_count"></string>
+    <string name="total_size_label"></string>
+    <string name="cached_resolutions"></string>
+    <string name="pinned"></string>
+    <string name="apple_music_artist_images_title"></string>
+    <string name="import_paste_apple_music_hint" translatable="false"></string>
+    <string name="import_paste_youtube_hint" translatable="false"></string>
+    <string name="import_paste_deezer_hint" translatable="false"></string>
+    <string name="import_paste_tidal_hint" translatable="false"></string>
+    <string name="import_paste_amazon_hint" translatable="false"></string>
+    <string name="apple_music_sign_in"></string>
+    <string name="apple_music_login_failed"></string>
+    <string name="apple_music_login_ready"></string>
+    <string name="apple_music_login_button"></string>
+    <string name="apple_music_session_sign_in"></string>
+    <string name="apple_music_session_read_failed"></string>
+    <string name="import_connect_deezer_account"></string>
+    <string name="import_deezer_session_sign_in"></string>
+    <string name="import_deezer_picker_title"></string>
+    <string name="import_deezer_picker_description"></string>
+    <string name="import_deezer_selected_count"></string>
+    <string name="import_connect_tidal_account"></string>
+    <string name="import_tidal_account_playlists"></string>
+    <string name="import_tidal_session_sign_in"></string>
+    <string name="import_amazon_selected_count"></string>
+    <string name="import_notification_matching"></string>
+    <string name="import_error_load_failed"></string>
+    <string name="import_error_details_title"></string>
+    <string name="import_error_details_summary"></string>
+    <string name="import_large_playlist_notice"></string>
+    <string name="import_review_tracks_title"></string>
+    <string name="import_error_youtube_dedicated_flow"></string>
+    <string name="import_error_no_tracks_recognized"></string>
+    <string name="import_error_no_tracks_to_import"></string>
+    <string name="import_error_no_library_matches"></string>
+    <string name="video_viewer"></string>
+    <string name="video_stats_video_id_cpn"></string>
+    <string name="song_type"></string>
+    <string name="import_notifier_title"></string>
+    <string name="startup_error_title"></string>
+    <string name="playback_error_unknown_resolution"></string>
+    <string name="playback_error_track_not_found"></string>
+    <string name="playback_error_unable_to_play_link"></string>
+    <string name="liked_song_title"></string>
+    <string name="could_not_download_update_manager"></string>
+    <string name="update_not_published_stable"></string>
+    <string name="lastfm_scrobble_percentage"></string>
+    <string name="shortcut_dismiss_dialogs"></string>
+    <string name="manual_translate_this_track"></string>
+    <string name="make_available_offline"></string>
+    <string name="library_status"></string>
+    <string name="add_to_bottom_of_queue"></string>
+    <string name="could_not_open_file_picker"></string>
+    <string name="restore_replaces_data"></string>
+    <string name="lastfm_account_section"></string>
+    <string name="tray_unknown"></string>
+    <string name="update_version_available"></string>
+    <string name="change_folder"></string>
+    <string name="import_provider_spotify" translatable="false"></string>
+    <string name="import_deezer_account_playlists"></string>
+    <string name="import_error_empty_input"></string>
+    <string name="shortcut_toggle_queue"></string>
+    <string name="device_connect_sync_conflict"></string>
+    <string name="device_connect_sync_stale_queue"></string>
+    <string name="device_connect_sync_too_large"></string>
+    <string name="device_connect_audio_outputs_title"></string>
+    <string name="device_connect_this_device_label"></string>
+    <string name="device_connect_final_output_required"></string>
+    <string name="device_connect_split_conflict"></string>
+    <string name="device_connect_unshareable_queue"></string>
+    <string name="device_connect_handoff_pending"></string>
+    <string name="device_connect_handoff_failed"></string>
+    <string name="device_connect_sync_active"></string>
+    <string name="video_stats_container_format"></string>
+    <string name="video_stats_resolution"></string>
+    <string name="video_stats_current_fps"></string>
+    <string name="video_stats_position_vol"></string>
+    <string name="video_stats_mv_source"></string>
+    <string name="sentry_error_reporting" translatable="false"></string>
+    <string name="devtools_playback_sabr_clients_description" translatable="false"></string>
+    <string name="fcast" translatable="false"></string>
+    <string name="dlna" translatable="false"></string>
+    <string name="deezer_login_failed"></string>
+    <string name="devtools_playback_benchmark_title" translatable="false"></string>
+    <string name="devtools_playback_benchmark_results" translatable="false"></string>
+    <string name="privacy_diagnostics" translatable="false"></string>
+    <string name="queued"></string>
+    <string name="devtools_description" translatable="false"></string>
+    <string name="brand_anthropic" translatable="false"></string>
+    <string name="brand_gemini" translatable="false"></string>
+    <string name="crash_share_title" translatable="false"></string>
+    <string name="crash_report_subject" translatable="false"></string>
+    <string name="crash_no_log" translatable="false"></string>
+    <string name="close_cd"></string>
+    <string name="onboarding_backup_picker_title"></string>
+    <string name="stopping_after_current_song"></string>
+    <string name="no_provider_results_found"></string>
+    <string name="kick"></string>
+    <string name="done_editing_navigation"></string>
+    <string name="artist_actions"></string>
+    <string name="tray_by"></string>
+    <string name="export_format_m3u" translatable="false"></string>
+    <string name="discord_rpc_title" translatable="false"></string>
+    <string name="brand_discord" translatable="false"></string>
+    <string name="devtools_playback_client" translatable="false"></string>
+    <string name="devtools_playback_client_description" translatable="false"></string>
+    <string name="devtools_playback_client_automatic" translatable="false"></string>
+    <string name="devtools_playback_client_automatic_description" translatable="false"></string>
+    <string name="devtools_playback_client_sabr_first" translatable="false"></string>
+    <string name="devtools_playback_client_sabr_first_description" translatable="false"></string>
+    <string name="devtools_playback_log_description" translatable="false"></string>
+    <string name="devtools_playback_log_empty" translatable="false"></string>
+    <string name="device_connect_peer_status" translatable="false"></string>
+    <string name="hidden_item_fallback" translatable="false"></string>
+    <string name="brand_lrclib" translatable="false"></string>
+    <string name="crash_report_stacktrace" translatable="false"></string>
+    <string name="brand_openai" translatable="false"></string>
+    <string name="app_name" translatable="false"></string>
+    <string name="devtools_playback_benchmark_select_automatic" translatable="false"></string>
+    <string name="devtools_playback_benchmark_description" translatable="false"></string>
+    <string name="devtools_playback_benchmark_open" translatable="false"></string>
+    <string name="devtools_playback_benchmark_profiles" translatable="false"></string>
+    <string name="devtools_playback_benchmark_profiles_description" translatable="false"></string>
+    <string name="devtools_playback_benchmark_select_direct" translatable="false"></string>
+    <string name="devtools_playback_benchmark_select_all" translatable="false"></string>
+    <string name="devtools_playback_benchmark_clear_selection" translatable="false"></string>
+    <string name="devtools_playback_benchmark_select_sabr" translatable="false"></string>
+    <string name="devtools_playback_benchmark_profile_count" translatable="false"></string>
+    <string name="devtools_playback_benchmark_direct_profiles" translatable="false"></string>
+    <string name="devtools_playback_benchmark_profile_group_description" translatable="false"></string>
+    <string name="devtools_playback_benchmark_run" translatable="false"></string>
+    <string name="devtools_playback_benchmark_anonymous_session" translatable="false"></string>
+    <string name="devtools_playback_benchmark_anonymous_session_description" translatable="false"></string>
+    <string name="devtools_playback_benchmark_run_description" translatable="false"></string>
+    <string name="devtools_playback_benchmark_start" translatable="false"></string>
+    <string name="devtools_playback_benchmark_cancel" translatable="false"></string>
+    <string name="devtools_playback_benchmark_active" translatable="false"></string>
+    <string name="devtools_playback_benchmark_results_summary" translatable="false"></string>
+    <string name="devtools_playback_benchmark_results_summary_anonymous" translatable="false"></string>
+    <string name="devtools_playback_benchmark_metrics" translatable="false"></string>
+    <string name="devtools_playback_benchmark_failed_assertions" translatable="false"></string>
+    <string name="devtools_playback_benchmark_case_normal" translatable="false"></string>
+    <string name="devtools_playback_benchmark_case_explicit" translatable="false"></string>
+    <string name="devtools_playback_benchmark_case_kids" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_one_player" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_profile" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_usable" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_media" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_duration" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_advanced" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_seek" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_view_start" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_nonce" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_watchtime" translatable="false"></string>
+    <string name="devtools_playback_benchmark_assert_final" translatable="false"></string>
+    <string name="singles" translatable="false"></string>
+    <string name="devtools_playback_direct_clients_description" translatable="false"></string>
+    <string name="devtools_playback_direct_clients" translatable="false"></string>
+    <string name="devtools_playback_benchmark_passed" translatable="false"></string>
+    <string name="devtools_playback_log_filter_all" translatable="false"></string>
+    <string name="devtools_playback_sabr_clients" translatable="false"></string>
+    <string name="app_font_google_sans" translatable="false"></string>
+    <string name="app_font_roboto" translatable="false"></string>
+    <string name="app_font_comic_neue" translatable="false"></string>
+    <string name="brand_telegram" translatable="false"></string>
+    <string name="devtools_title" translatable="false"></string>
+    <string name="devtools_enabled" translatable="false"></string>
+    <string name="devtools_playback_log_filter_errors" translatable="false"></string>
+    <string name="devtools_playback_log_cleared" translatable="false"></string>
+    <string name="device_connect_reconnecting"></string>
+    <string name="devtools_playback_transport_direct" translatable="false"></string>
+    <string name="devtools_playback_transport_sabr" translatable="false"></string>
+    <string name="devtools_playback_client_legend" translatable="false"></string>
+    <string name="devtools_playback_client_legend_content" translatable="false"></string>
+    <string name="devtools_playback_client_legend_content_description" translatable="false"></string>
+    <string name="devtools_playback_client_legend_access" translatable="false"></string>
+    <string name="devtools_playback_client_legend_access_description" translatable="false"></string>
+    <string name="devtools_playback_log_count" translatable="false"></string>
+    <string name="devtools_playback_log_export" translatable="false"></string>
+    <string name="brand_lastfm" translatable="false"></string>
+    <string name="brand_listenbrainz" translatable="false"></string>
+    <string name="devtools_playback_log_export_failed" translatable="false"></string>
+    <string name="devtools_playback_log_share_title" translatable="false"></string>
+    <string name="app_font_lato" translatable="false"></string>
+    <string name="sentry_error_reporting_desc" translatable="false"></string>
+    <string name="devtools_playback_log_filter_warnings" translatable="false"></string>
+    <string name="brand_lyrics_plus" translatable="false"></string>
+    <string name="brand_better_lyrics" translatable="false"></string>
+    <string name="brand_kugou" translatable="false"></string>
+    <string name="brand_paxsenix" translatable="false"></string>
+    <string name="brand_zemer" translatable="false"></string>
+    <string name="crash_report_manufacturer" translatable="false"></string>
+    <string name="brand_perplexity" translatable="false"></string>
+    <string name="build_type_debug" translatable="false"></string>
+    <string name="crash_report_android_version" translatable="false"></string>
+    <string name="crash_uploaded" translatable="false"></string>
+    <string name="crash_upload_failed" translatable="false"></string>
+    <string name="crash_paste_id" translatable="false"></string>
+    <string name="crash_paste_url" translatable="false"></string>
+    <string name="crash_upload_disclosure" translatable="false"></string>
+    <string name="brand_deepl" translatable="false"></string>
+    <string name="brand_google_translate" translatable="false"></string>
+    <string name="brand_unison" translatable="false"></string>
+    <string name="brand_openrouter" translatable="false"></string>
+    <string name="app_font_maple_mono" translatable="false"></string>
+    <string name="android_auto_title" translatable="false"></string>
+    <string name="desktop_navigation_together" translatable="false"></string>
+    <string name="brand_lyprio" translatable="false"></string>
+    <string name="devtools_playback_log_title" translatable="false"></string>
+    <string name="crash_report_device" translatable="false"></string>
+    <string name="crash_uploading" translatable="false"></string>
+    <string name="brand_xai" translatable="false"></string>
+    <string name="app_font_inter" translatable="false"></string>
+    <string name="hours_and_minutes" translatable="false"></string>
+    <string name="youtube_music" translatable="false"></string>
+    <string name="toggle_sidebar"></string>
+    <string name="done_editing"></string>
+    <plurals name="n_song">
+    </plurals>
+    <string name="expand_sidebar"></string>
+    <string name="import_notification_failed"></string>
+    <string name="subscribed_with_count"></string>
+    <string name="update_settings"></string>
+    <string name="update_downloading_manager"></string>
+    <string name="update_failed"></string>
+    <string name="connect_to_listenbrainz_in_progress"></string>
+    <string name="listenbrainz_connect_failed"></string>
+    <string name="connect_listenbrainz_failed"></string>
+    <string name="refresh_history"></string>
+    <string name="no_play_history_yet"></string>
+    <string name="just_now"></string>
+    <string name="minutes_ago"></string>
+    <string name="days_ago"></string>
+    <string name="group_today"></string>
+    <string name="monthly_audience_short"></string>
+    <string name="recently_selected"></string>
+    <string name="library_filter_podcasts"></string>
+    <string name="library_sort_recently_added"></string>
+    <string name="library_empty_message"></string>
+    <string name="auto_playlist_downloaded_title"></string>
+    <string name="auto_playlist_top_title"></string>
+    <string name="top_playlist_empty_hint"></string>
+    <string name="downloaded_songs_title"></string>
+    <string name="downloaded_songs_subtitle"></string>
+    <string name="downloaded_songs_empty"></string>
+    <string name="cached_songs_empty_hint"></string>
+    <string name="uploaded_songs_title"></string>
+    <string name="uploaded_songs_empty"></string>
+    <string name="uploading_action"></string>
+    <string name="upload_failed_simple"></string>
+    <string name="save_episode_action"></string>
+    <string name="unable_to_load_podcast_default"></string>
+    <string name="back_to_categories_cd"></string>
+    <string name="tray_playing"></string>
+    <string name="tray_paused"></string>
+    <string name="tray_unknown_title"></string>
+    <string name="tray_tooltip_paused"></string>
+    <string name="discord_sign_in_unavailable"></string>
+    <string name="webview_cleanup_failed"></string>
+    <string name="clearing_signin_session"></string>
+    <string name="signin_cleanup_failed"></string>
+    <string name="youtube_signin_unavailable"></string>
+    <string name="ready_to_start_login"></string>
+    <string name="launching_external_login"></string>
+    <string name="login_successful_syncing"></string>
+    <string name="login_window_closed_unfinished"></string>
+    <string name="discord_logged_in"></string>
+    <string name="paired_room_save_hint"></string>
+    <string name="total_storage_used"></string>
+    <string name="custom_directory_audio_only"></string>
+    <string name="default_app_storage"></string>
+    <string name="limit_with_value"></string>
+    <string name="backup_filename" translatable="false"></string>
+    <string name="add_to_top_of_queue"></string>
+    <string name="apple_music_artist_videos_title"></string>
+    <string name="apple_music_artist_video_quality_title"></string>
+    <string name="apple_music_artist_video_quality_description"></string>
+    <string name="cache_fetching_stream"></string>
+    <string name="cache_downloading"></string>
+    <string name="cache_cached"></string>
+    <string name="error_with_message"></string>
+    <string name="failed_to_load_logs"></string>
+    <string name="logs_exported_to"></string>
+    <string name="failed_to_export_logs"></string>
+    <string name="collapse_sidebar"></string>
+    <string name="playlist_imports_title"></string>
+    <string name="playlist_imports_description"></string>
+    <string name="import_provider_spotify_desc"></string>
+    <string name="import_provider_apple_music" translatable="false"></string>
+    <string name="import_provider_apple_music_desc"></string>
+    <string name="import_provider_youtube" translatable="false"></string>
+    <string name="import_provider_youtube_desc"></string>
+    <string name="import_provider_deezer" translatable="false"></string>
+    <string name="import_provider_deezer_desc"></string>
+    <string name="import_provider_tidal" translatable="false"></string>
+    <string name="import_provider_tidal_desc"></string>
+    <string name="import_provider_amazon" translatable="false"></string>
+    <string name="import_provider_amazon_desc"></string>
+    <string name="import_provider_file"></string>
+    <string name="import_provider_file_desc"></string>
+    <string name="import_connect_spotify_account"></string>
+    <string name="amazon_music_login_failed"></string>
+    <string name="import_status_fetching_metadata"></string>
+    <string name="import_status_fetching_tracks"></string>
+    <string name="import_status_matching_tracks"></string>
+    <string name="import_status_matching_tracks_short"></string>
+    <string name="import_status_saving_tracks"></string>
+    <string name="import_status_completed"></string>
+    <string name="import_status_failed"></string>
+    <string name="import_notification_channel_name"></string>
+    <string name="import_notification_channel_desc"></string>
+    <string name="import_notification_in_progress"></string>
+    <string name="video_stats_na"></string>
+    <string name="video_stats_close"></string>
+    <string name="shortcut_reload_app"></string>
+    <string name="update_available"></string>
+    <string name="platform_ios" translatable="false"></string>
+    <string name="clear_search_cd"></string>
+    <string name="percent_symbol" translatable="false"></string>
+    <string name="crash_report_app_version" translatable="false"></string>
+    <string name="brand_mistral" translatable="false"></string>
+    <string name="lyrics_preview_line_one" translatable="false"></string>
+    <string name="lyrics_preview_line_two" translatable="false"></string>
+    <string name="playback_error_code" translatable="false"></string>
+    <string name="playback_error_message" translatable="false"></string>
+    <string name="playback_unable_to_play_queued_track" translatable="false"></string>
+    <string name="music_track_unavailable" translatable="false"></string>
+    <string name="lyrics_preview_line_three" translatable="false"></string>
+    <string name="media_details"></string>
+    <string name="dislike_this_song_on_youtube_music"></string>
+    <string name="library_sort_name"></string>
 </resources>
