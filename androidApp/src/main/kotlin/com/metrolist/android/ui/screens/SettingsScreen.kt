@@ -316,6 +316,7 @@ fun SettingsScreen(
             add(SettingsPageId.FONTS)
             add(SettingsPageId.PLAYER_STYLE)
             add(SettingsPageId.PLAYER_ARTWORK)
+            add(SettingsPageId.CANVAS_CONTENT_ORDER)
             add(SettingsPageId.MINI_PLAYER_STYLE)
             add(SettingsPageId.LYRICS_SOURCES)
             add(SettingsPageId.LYRICS_AI_TRANSLATION)
@@ -501,6 +502,7 @@ fun SettingsScreen(
                         SettingsPageId.FONTS,
                         SettingsPageId.PLAYER_STYLE,
                         SettingsPageId.PLAYER_ARTWORK,
+                        SettingsPageId.CANVAS_CONTENT_ORDER,
                         SettingsPageId.MINI_PLAYER_STYLE,
                         SettingsPageId.LYRICS_SOURCES,
                         SettingsPageId.LYRICS_AI_TRANSLATION,

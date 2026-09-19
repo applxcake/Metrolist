@@ -208,7 +208,7 @@ class Settings(
     var lyricsAutoScroll by preference(true)
     var lyricsProviderOrder by preference("LYPRIO,BETTERLYRICS,UNISON,LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS,ZEMER")
     var lyricsEnabledProviders by preference("")
-    var canvasContentOrder by preference("SPOTIFY_CANVAS,YOUTUBE_MUSIC_VIDEO,APPLE_MUSIC")
+    var canvasContentOrder by preference("YOUTUBE_MUSIC_VIDEO,SPOTIFY_CANVAS,APPLE_MUSIC")
     var lyricsShowTranslations by preference(false)
     var lyricsAiTranslationEnabled by preference(false)
     var lyricsAiProvider by preference("OpenRouter")

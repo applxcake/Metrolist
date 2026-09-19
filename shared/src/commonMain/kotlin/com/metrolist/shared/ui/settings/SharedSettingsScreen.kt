@@ -162,6 +162,7 @@ enum class SettingsPageId {
     FONTS,
     PLAYER_STYLE,
     PLAYER_ARTWORK,
+    CANVAS_CONTENT_ORDER,
     MINI_PLAYER_STYLE,
     LYRICS_SOURCES,
     LYRICS_AI_TRANSLATION,
@@ -1474,12 +1475,13 @@ fun rememberMetrolistSettingsRegistry(
                     choices = youtubeCanvasModeChoices,
                     selectedChoiceId = settings.youtubeCanvasMode.name,
                 ) { settings.youtubeCanvasMode = YouTubeCanvasMode.valueOf(it) }
-                custom(
-                    id = "canvasContentOrder",
-                    title = stringResource(Res.string.canvas_content_order),
-                    description = stringResource(Res.string.canvas_content_order_desc),
-                ) {
-                    CanvasContentOrderSetting()
+                if (SettingsPageId.CANVAS_CONTENT_ORDER in host.availablePages) {
+                    navigation(
+                        id = "canvasContentOrder",
+                        title = stringResource(Res.string.canvas_content_order),
+                        destination = SettingsPageId.CANVAS_CONTENT_ORDER,
+                        description = stringResource(Res.string.canvas_content_order_desc),
+                    )
                 }
                 switch(
                     id = "appleMusicArtistImages",
@@ -1501,6 +1503,29 @@ fun rememberMetrolistSettingsRegistry(
                     choices = resolutionChoices,
                     selectedChoiceId = settings.appleMusicArtistVideoResolution.name,
                 ) { settings.appleMusicArtistVideoResolution = AnimatedCoverResolution.valueOf(it) }
+            }
+        }
+    }
+
+    if (SettingsPageId.CANVAS_CONTENT_ORDER in host.availablePages) {
+        builder.page(
+            id = SettingsPageId.CANVAS_CONTENT_ORDER,
+            title = stringResource(Res.string.canvas_content_order),
+            subtitle = stringResource(Res.string.canvas_content_order_desc),
+            icon = MetrolistIcons.Outlined.Palette,
+            tone = SettingsTone.PURPLE,
+        ) {
+            group(
+                id = "sources",
+                title = stringResource(Res.string.canvas_content_order),
+                description = stringResource(Res.string.canvas_content_order_desc),
+            ) {
+                custom(
+                    id = "sourceOrder",
+                    title = stringResource(Res.string.canvas_content_order),
+                ) {
+                    CanvasContentOrderSetting()
+                }
             }
         }
     }

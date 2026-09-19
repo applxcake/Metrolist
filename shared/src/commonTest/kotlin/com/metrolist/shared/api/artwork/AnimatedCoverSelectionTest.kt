@@ -70,7 +70,7 @@ class AnimatedCoverSelectionTest {
             ),
         )
         assertEquals(
-            "canvas",
+            "mv",
             selectAnimatedCoverUrl("canvas", "mv", "apple", CanvasArtworkState.AVAILABLE, PlayerThumbnailStyle.CANVAS, true, false),
         )
     }
@@ -78,7 +78,7 @@ class AnimatedCoverSelectionTest {
     @Test
     fun `Canvas is Canvas-only and animation gates every source`() {
         assertEquals(
-            "canvas",
+            "mv",
             selectAnimatedCoverUrl("canvas", "mv", "apple", CanvasArtworkState.AVAILABLE, PlayerThumbnailStyle.CANVAS, true, false),
         )
         assertEquals(
@@ -110,6 +110,18 @@ class AnimatedCoverSelectionTest {
                 ),
             )
         }
+    }
+
+    @Test
+    fun `default Canvas order prefers YouTube then Spotify then Apple Music`() {
+        assertEquals(
+            listOf(
+                CanvasContentSource.YOUTUBE_MUSIC_VIDEO,
+                CanvasContentSource.SPOTIFY_CANVAS,
+                CanvasContentSource.APPLE_MUSIC,
+            ),
+            CanvasContentSource.parseOrder(""),
+        )
     }
 
     @Test

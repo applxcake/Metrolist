@@ -1420,6 +1420,7 @@ fun MobileApp(
                                                         SettingsPageId.FONTS,
                                                         SettingsPageId.PLAYER_STYLE,
                                                         SettingsPageId.PLAYER_ARTWORK,
+                                                        SettingsPageId.CANVAS_CONTENT_ORDER,
                                                         SettingsPageId.MINI_PLAYER_STYLE,
                                                         SettingsPageId.LYRICS_SOURCES,
                                                         SettingsPageId.LYRICS_AI_TRANSLATION,
