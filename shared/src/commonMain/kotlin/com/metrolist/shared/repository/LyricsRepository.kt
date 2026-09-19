@@ -296,7 +296,7 @@ class LyricsRepository(
         provider: LyricsProvider,
     ): ProviderLyricsFetch =
         try {
-            withTimeoutOrNull(PROVIDER_TIMEOUT_MS) {
+            withTimeoutOrNull(if (provider == LyricsProvider.LYPRIO) LYPRIO_PROVIDER_TIMEOUT_MS else PROVIDER_TIMEOUT_MS) {
                 ProviderLyricsFetch(
                     lyrics = lyricsClient.getLyrics(title, artist, duration, album, videoId, provider),
                 )
@@ -869,6 +869,7 @@ class LyricsRepository(
         const val LEGACY_AI_TRANSLATION_CACHE_VERSION = "v2"
         const val SYNCED_TRANSLATION_PREFIX = "METROLIST_TRANSLATION_V2:"
         const val PROVIDER_TIMEOUT_MS = 10_000L
+        const val LYPRIO_PROVIDER_TIMEOUT_MS = 30_000L
         const val QUALITY_SEARCH_TIMEOUT_MS = 10_000L
     }
 }

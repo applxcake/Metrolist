@@ -122,7 +122,7 @@ class LyprioLyricsProvider private constructor(
 
     companion object {
         private const val SEARCH_PATH = "/v1/lyrics/search"
-        private const val REQUEST_TIMEOUT_MS = 20_000L
+        private const val REQUEST_TIMEOUT_MS = 25_000L
         private const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 
         @OptIn(ExperimentalEncodingApi::class)

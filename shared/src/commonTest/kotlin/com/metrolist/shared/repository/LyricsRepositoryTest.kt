@@ -427,6 +427,41 @@ class LyricsRepositoryTest {
         }
 
     @Test
+    fun automaticDefaultAllowsLyprioToFinishAfterTenSeconds() =
+        runTest {
+            val lyrics = MlxBuilder().meta("Lyprio").line(1_000, "Line").build()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider? {
+                        assertEquals(LyricsProvider.LYPRIO, provider)
+                        delay(11_000)
+                        return LyricsWithProvider(lyrics, "Lyprio")
+                    }
+                }
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+
+            client.use {
+                val result =
+                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getLyrics(
+                        videoId = "video",
+                        title = "Title",
+                        artist = "Artist",
+                        duration = 180_000,
+                    )
+
+                assertEquals("Lyprio", result?.provider)
+                assertEquals(11_000L, testScheduler.currentTime)
+            }
+        }
+
+    @Test
     fun automaticDefaultUsesOnlyLrcLibZemerAndYouTubeAfterLyprioMiss() =
         runBlocking {
             val calls = mutableListOf<LyricsProvider>()
