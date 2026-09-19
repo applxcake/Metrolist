@@ -9,7 +9,6 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,7 +21,6 @@ import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.ui.components.ArtistProfileVideo
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.ArtistMenu
@@ -76,26 +74,9 @@ fun ArtistScreenHost(
                 .distinctBy { it.id }
         }
     val displayArtist =
-        info?.let { artist ->
-            val useAppleMusicImage = Settings.shared.enableAppleMusicArtistImages
-            val appleMusicImage = uiState.appleMusicArtworkUrl
-            val showYouTubeImage = !useAppleMusicImage || (uiState.isAppleMusicImageLookupComplete && appleMusicImage == null)
-            artist.copy(
-                banner = appleMusicImage ?: artist.banner.takeIf { showYouTubeImage },
-                thumbnail = appleMusicImage ?: artist.thumbnail.takeIf { showYouTubeImage },
-                monthlyListeners = artist.monthlyListeners?.takeIf(String::isNotBlank) ?: uiState.lastFmListeners,
-            )
-        }
-    LaunchedEffect(
-        info?.title,
-        Settings.shared.enableAppleMusicArtistImages,
-        Settings.shared.enableAppleMusicArtistVideos,
-        Settings.shared.appleMusicArtistVideoResolution,
-        Settings.shared.lastResolvedContentCountry,
-        Settings.shared.lastResolvedContentLanguage,
-    ) {
-        viewModel.refreshAppleMusicArtwork()
-    }
+        info?.copy(
+            monthlyListeners = info.monthlyListeners?.takeIf(String::isNotBlank) ?: uiState.lastFmListeners,
+        )
 
     fun refresh() = viewModel.refresh {}
 
@@ -181,10 +162,6 @@ fun ArtistScreenHost(
         showSubscriberCount = Settings.shared.showArtistSubscriberCount,
         description = displayArtist?.description?.takeIf(String::isNotBlank) ?: uiState.lastFmBio,
         contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
-        headerVideoLayer =
-            uiState.appleMusicVideoUrl?.let { url ->
-                { modifier -> ArtistProfileVideo(url, modifier) }
-            },
         overlay = {
             if (showArtistMenu && displayArtist != null) {
                 ArtistMenu(

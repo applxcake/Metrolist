@@ -223,13 +223,8 @@
     <string name="animated_cover_cache">Caché de portadas animadas</string>
     <string name="max_animated_cover_cache_size">Tamaño máximo de la caché de las portadas animadas</string>
     <string name="clear_animated_cover_cache">Borrar caché de las portadas animadas</string>
-    <string name="animated_cover_resolution">Calidad de las portadas animadas</string>
-    <string name="animated_cover_resolution_low">Baja (360p)</string>
-    <string name="animated_cover_resolution_medium">Medio (720p)</string>
-    <string name="animated_cover_resolution_high">Alto (1080p)</string>
-    <string name="animated_cover_resolution_original">Original</string>
     <string name="enable_animated_covers">Activar portadas animadas</string>
-    <string name="enable_animated_covers_desc">Mostrar arte animado del álbum por Apple Music cuando este disponible. Usa mucha memoria y datos móviles.</string>
+    <string name="enable_animated_covers_desc">Muestra portadas animadas de Spotify y Apple Music mediante Lyprio cuando estén disponibles. Usa más almacenamiento y datos móviles.</string>
     <string name="pause_listen_history">Pausar historial de reproducciones</string>
     <string name="queue_youtube_history_when_offline">Poner en cola el historial de YouTube cuando no haya conexión</string>
     <string name="queue_youtube_history_when_offline_desc">Si se activa, las canciones que cumplan los requisitos para la sincronización del historial se volverán a intentar una vez que recuperes la conexión. Pausar el historial de reproducción y su duración aún se aplican.</string>
@@ -397,7 +392,6 @@
     <string name="appearance_player">Reproductor</string>
     <string name="appearance_player_style">Estilo del reproductor</string>
     <string name="appearance_player_style_description">Reproductor, portada, fondos, deslizado, colores de los botones</string>
-    <string name="player_artwork_description">Ilustraciones de portada de alta calidad y animadas</string>
     <string name="miniplayer_style_description">Tipo y fondo</string>
     <string name="layout">Diseño</string>
     <string name="background">Fondo</string>
@@ -686,8 +680,6 @@
     <string name="lyrics_providers_loading">Buscando proveedores de letras…</string>
     <string name="use_rounded_rect_play_button">Usar botón de reproducción rectangular redondeado</string>
     <string name="artwork">Ilustración</string>
-    <string name="apple_music_artwork_title">Portada de Apple Music</string>
-    <string name="apple_music_artwork_description">Utiliza las portadas de alta resolución de Apple Music como fuente principal. Usa la portada predeterminada si no se encuentra ninguna coincidencia.</string>
     <string name="updates_title">Actualización de la aplicación</string>
     <string name="updates_check">Buscar actualizaciones</string>
     <string name="updates_checking">Buscando actualizaciones…</string>
@@ -2237,12 +2229,6 @@
     <string name="pinned">Fijado</string>
     <string name="link_copied_to_clipboard">Enlace copiado al portapapeles</string>
     <string name="downloaded">Descargado</string>
-    <string name="apple_music_artist_images_title">Imágenes de artistas de Apple Music</string>
-    <string name="apple_music_artist_images_description">Usa imágenes de perfil de alta resolución de Apple Music en las páginas de artistas.</string>
-    <string name="apple_music_artist_videos_title">Videos de perfil de artista de Apple Music</string>
-    <string name="apple_music_artist_videos_description">Reproducir videos de perfil animados de Apple Music en las páginas de artistas cuando estén disponibles.</string>
-    <string name="apple_music_artist_video_quality_title">Calidad del video del perfil de artista</string>
-    <string name="apple_music_artist_video_quality_description">Elige la resolución máxima para los videos animados del perfil de artista.</string>
     <string name="playback_error_sabr_attestation">YouTube rechazó la atestación del stream SABR.</string>
     <string name="playback_error_explicit_signed_in">Esta canción explícita no se puede reproducir con la sesión actual de YouTube.</string>
     <string name="playback_error_explicit_sign_in">Inicia sesión en YouTube Music para reproducir esta canción explícita.</string>

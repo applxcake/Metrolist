@@ -57,7 +57,6 @@ import com.metrolist.shared.generated.resources.app_language_system
 import com.metrolist.shared.generated.resources.device_language
 import com.metrolist.shared.generated.resources.open_website
 import com.metrolist.shared.generated.resources.settings_artist_source_custom
-import com.metrolist.shared.generated.resources.settings_artist_source_itunes
 import com.metrolist.shared.generated.resources.settings_artist_source_lastfm
 import com.metrolist.shared.generated.resources.settings_artist_source_youtube
 import com.metrolist.shared.generated.resources.settings_home_section_dynamic
@@ -138,7 +137,6 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                     stringResource(
                         when (source) {
                             ArtistSource.YOUTUBE -> Res.string.settings_artist_source_youtube
-                            ArtistSource.ITUNES -> Res.string.settings_artist_source_itunes
                             ArtistSource.LASTFM -> Res.string.settings_artist_source_lastfm
                             ArtistSource.CUSTOM -> Res.string.settings_artist_source_custom
                         },

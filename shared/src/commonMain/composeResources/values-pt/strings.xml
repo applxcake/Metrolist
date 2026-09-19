@@ -222,13 +222,8 @@
     <string name="animated_cover_cache">Cache de Capas Animadas</string>
     <string name="max_animated_cover_cache_size">Tamanho máximo de cache de capas animadas</string>
     <string name="clear_animated_cover_cache">Limpar cache de capas animadas</string>
-    <string name="animated_cover_resolution">Qualidade da capa animada</string>
-    <string name="animated_cover_resolution_low">Baixo (360p)</string>
-    <string name="animated_cover_resolution_medium">Médio (720p)</string>
-    <string name="animated_cover_resolution_high">Alto (1080p)</string>
-    <string name="animated_cover_resolution_original">Original</string>
     <string name="enable_animated_covers">Ativar capas animadas</string>
-    <string name="enable_animated_covers_desc">Mostrar capas de álbuns animadas do Apple Music quando disponível. Usa mais armazenamento e dados-móveis.</string>
+    <string name="enable_animated_covers_desc">Mostra capas animadas do Spotify e Apple Music através do Lyprio quando disponíveis. Usa mais armazenamento e dados móveis.</string>
     <string name="pause_listen_history">Pausar histórico de reprodução</string>
     <string name="queue_youtube_history_when_offline_desc">Quando ativada, a sincronização do histórico das músicas elegíveis será tentada novamente quando voltar a estar online. A pausa do histórico de reprodução e a duração do histórico continuam a ser aplicadas.</string>
     <string name="search_history">Histórico de pesquisas</string>
@@ -393,7 +388,6 @@
     <string name="appearance_player">Reprodutor</string>
     <string name="appearance_player_style">Estilo do reprodutor</string>
     <string name="appearance_player_style_description">Reprodutor, capas, fundos, slider, cores de botões</string>
-    <string name="player_artwork_description">Resolução alta e capas animadas</string>
     <string name="miniplayer_style_description">Tipo e fundo</string>
     <string name="background">Fundo</string>
     <string name="progress_bar">Barra de progresso</string>

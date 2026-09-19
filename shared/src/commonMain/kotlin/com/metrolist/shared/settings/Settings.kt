@@ -14,9 +14,6 @@ import com.metrolist.shared.constants.AndroidCustomFontFileKey
 import com.metrolist.shared.constants.AndroidCustomFontNameKey
 import com.metrolist.shared.constants.AndroidMiniPlayerVisibleKey
 import com.metrolist.shared.constants.AppIconKey
-import com.metrolist.shared.constants.AppleMusicArtistImagesKey
-import com.metrolist.shared.constants.AppleMusicArtistVideoResolutionKey
-import com.metrolist.shared.constants.AppleMusicArtistVideosKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
 import com.metrolist.shared.constants.DeletedPlaylistIdsJsonKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
@@ -62,7 +59,6 @@ import com.metrolist.shared.constants.SwipeToRemoveSongKey
 import com.metrolist.shared.constants.SwipeToSongKey
 import com.metrolist.shared.constants.VideoViewerVisibleKey
 import com.metrolist.shared.constants.VoiceSearchEnabledKey
-import com.metrolist.shared.constants.YouTubeCanvasModeKey
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SortDirection
 import kotlinx.serialization.Serializable
@@ -208,7 +204,6 @@ class Settings(
     var lyricsAutoScroll by preference(true)
     var lyricsProviderOrder by preference("LYPRIO,BETTERLYRICS,UNISON,LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS,ZEMER")
     var lyricsEnabledProviders by preference("")
-    var canvasContentOrder by preference("YOUTUBE_MUSIC_VIDEO,SPOTIFY_CANVAS,APPLE_MUSIC")
     var lyricsShowTranslations by preference(false)
     var lyricsAiTranslationEnabled by preference(false)
     var lyricsAiProvider by preference("OpenRouter")
@@ -388,21 +383,9 @@ class Settings(
     var devtoolsBenchmarkClients by preference(DevtoolsBenchmarkClientsKey.name, "")
     var playbackClientHealthJson by preference(PlaybackClientHealthJsonKey.name, "")
 
-    // --- Apple Music Artwork ---
-    var enableAppleMusicArtwork by preference(false)
-    var appleMusicArtworkCacheJson by preference("{}")
-
     // --- Animated Covers ---
     var enableAnimatedCovers by preference(false)
-    var enableAppleMusicArtistImages by preference(AppleMusicArtistImagesKey.name, false)
-    var enableAppleMusicArtistVideos by preference(AppleMusicArtistVideosKey.name, enableAppleMusicArtistImages)
-    var animatedCoverResolution by preference(AnimatedCoverResolution.MEDIUM_720)
-    var youtubeCanvasQuality by preference(MusicVideoQuality.P480)
-    var youtubeCanvasMode by preference(YouTubeCanvasModeKey.name, YouTubeCanvasMode.SHORT_CLIPS)
-    var appleMusicArtistVideoResolution by preference(AppleMusicArtistVideoResolutionKey.name, animatedCoverResolution)
     var animatedCoverCacheSize by preference(1024)
-    var animatedCoverCacheJson by preference("{}")
-    var appleMusicArtistCacheJson by preference("{}")
 
     // --- Music video lookup ---
     var musicVideoCacheJson by preference(MusicVideoCacheJsonKey.name, "{}")
@@ -662,7 +645,6 @@ class Settings(
                     DevtoolsPlaybackClientKey.name,
                     DevtoolsBenchmarkClientsKey.name,
                     "playbackClientHealthJson",
-                    "appleMusicArtistCacheJson",
                 )
         private val backupExcludedKeys = nonPortableKeys - backupCredentialKeys
         private const val PORTABLE_SETTINGS_VERSION = 1

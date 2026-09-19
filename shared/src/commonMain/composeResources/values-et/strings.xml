@@ -215,13 +215,8 @@
     <string name="animated_cover_cache">Animeeritud albumipildi vahemälu</string>
     <string name="max_animated_cover_cache_size">Maksimum animeeritud albumipildi vahemälu suurus</string>
     <string name="clear_animated_cover_cache">puhasta animeeritud albumipiltide vahemälu</string>
-    <string name="animated_cover_resolution">Animeeritud albumipildi kvaliteet</string>
-    <string name="animated_cover_resolution_low">Madal (360p)</string>
-    <string name="animated_cover_resolution_medium">Keskmine (720p)</string>
-    <string name="animated_cover_resolution_high">Kõrge (1080p)</string>
-    <string name="animated_cover_resolution_original">Orginaal</string>
     <string name="enable_animated_covers">Luba animeeritud albumikatted</string>
-    <string name="enable_animated_covers_desc">Kuva animeeritud albumi pilt Apple Music\u0027st kui saadaval. Kasutab rohkem mälu ning mobiilset andmesidet.</string>
+    <string name="enable_animated_covers_desc">Kuva Spotify ja Apple Musicu animeeritud kaanepilte Lyprio kaudu, kui need on saadaval. Kasutab rohkem salvestusruumi ja mobiilset andmesidet.</string>
     <string name="pause_listen_history">Peata kuulamiste ajaloo salvestamine</string>
     <string name="queue_youtube_history_when_offline">Rivista Youtube\u0027i ajalugu võrguühenduseta</string>
     <string name="queue_youtube_history_when_offline_desc">Kui lubatud, laulud mis taotlevad ajaloo sünkroonimiseks proovitakse uuesti kui sa oled tagasi võrgus. Paus\u0027i kuulamisajalugu ja ajaloo aeg ikkagi töötavad.</string>

@@ -1,8 +1,6 @@
 package com.metrolist.shared.spotifyimport
 
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -13,7 +11,6 @@ import meow.nyx.spotlib.SpotifyClient
 import meow.nyx.spotlib.SpotifySession
 import meow.nyx.spotlib.SpotifySessionExpiredException
 import meow.nyx.spotlib.TrackItem
-import meow.nyx.spotlib.fetchCanvasUrl
 import java.util.concurrent.atomic.AtomicBoolean
 
 class SpotifyImportManager(
@@ -26,9 +23,6 @@ class SpotifyImportManager(
 
     @Volatile
     private var closed = false
-
-    private val _authenticationGeneration = MutableStateFlow(0)
-    val authenticationGeneration = _authenticationGeneration.asStateFlow()
 
     val isAuthenticated: Boolean get() = client != null
 
@@ -45,26 +39,11 @@ class SpotifyImportManager(
                 }
             previous?.close()
             persistSession(candidate.session)
-            _authenticationGeneration.value++
         } catch (error: Exception) {
             candidate.close()
             throw error
         }
     }
-
-    suspend fun fetchCanvasUrl(
-        title: String,
-        artist: String,
-    ): String? =
-        try {
-            val active = authenticatedClient()
-            active.fetchCanvasUrl(title, artist).also { persistSession(active.session) }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            invalidateExpiredSession(error)
-            null
-        }
 
     suspend fun loadPlaylists(): List<PlaylistMeta> =
         try {
@@ -174,7 +153,6 @@ class SpotifyImportManager(
                 }
             previous?.close()
             persistSession(candidate.session)
-            _authenticationGeneration.value++
             return true
         } catch (error: CancellationException) {
             candidate.close()
@@ -193,7 +171,6 @@ class SpotifyImportManager(
         val previous = synchronized(this) { client.also { client = null } }
         previous?.close()
         saveStoredSession("")
-        _authenticationGeneration.value++
     }
 
     override fun close() {
@@ -213,7 +190,6 @@ class SpotifyImportManager(
             val expiredClient = synchronized(this) { client.also { client = null } }
             expiredClient?.close()
             saveStoredSession("")
-            _authenticationGeneration.value++
         }
     }
 

@@ -182,4 +182,5 @@
     <string name="import_error_unsupported_playlist_entries">Denne spillelisten inneholder lokale filer eller direktekoblinger som Android ikke har tilgang til. Importer en spilleliste med YouTube-koblinger, eller velg de lokale filene på en datamaskin.</string>
     <string name="import_error_local_files_require_local_playlist">Lokale lydfiler kan bare importeres til en lokal spilleliste.</string>
     <string name="import_error_file_read_failed">Kunne ikke lese spillelistefilen. Velg den på nytt og gi tilgang til filen.</string>
+    <string name="enable_animated_covers_desc">Vis animerte omslag fra Spotify og Apple Music via Lyprio når de er tilgjengelige. Bruker mer lagringsplass og mobildata.</string>
 </resources>

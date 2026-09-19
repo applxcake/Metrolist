@@ -223,13 +223,8 @@
     <string name="animated_cover_cache">Cache de Capa Animada</string>
     <string name="max_animated_cover_cache_size">Tamanho máximo do cache de capa animada</string>
     <string name="clear_animated_cover_cache">Limpar cache de capa animada</string>
-    <string name="animated_cover_resolution">Qualidade de capa animada</string>
-    <string name="animated_cover_resolution_low">Baixo (360p)</string>
-    <string name="animated_cover_resolution_medium">Médio (720p)</string>
-    <string name="animated_cover_resolution_high">Alto (1080p)</string>
-    <string name="animated_cover_resolution_original">Original</string>
     <string name="enable_animated_covers">Habilitar capas animadas</string>
-    <string name="enable_animated_covers_desc">Exibir arte animada de álbum do Apple Music quando disponível. Usa mais armazenamento e dados móveis.</string>
+    <string name="enable_animated_covers_desc">Exiba capas animadas do Spotify e Apple Music pelo Lyprio quando disponíveis. Usa mais armazenamento e dados móveis.</string>
     <string name="pause_listen_history">Pausar o histórico de reprodução</string>
     <string name="queue_youtube_history_when_offline">Salvar histórico do YouTube enquanto estiver offline</string>
     <string name="queue_youtube_history_when_offline_desc">Quando habilitado, músicas que qualificam para a sincronização do histórico são sincronizadas quando você fica online. A pausa do histórico de reprodução e a duração do histórico ainda se aplicam.</string>
@@ -397,7 +392,6 @@
     <string name="appearance_player">Player</string>
     <string name="appearance_player_style">Tipo do Player</string>
     <string name="appearance_player_style_description">Reprodutor, capa, imagens de fundo, slider, cores dos botões</string>
-    <string name="player_artwork_description">Capas de alta qualidade e animadas</string>
     <string name="miniplayer_style_description">Tipo e fundo</string>
     <string name="layout">Layout</string>
     <string name="background">Fundo</string>
@@ -685,8 +679,6 @@
     <string name="lyrics_providers_loading">Buscando por provedores de letras…</string>
     <string name="use_rounded_rect_play_button">Usar botão de play retangular arredondado</string>
     <string name="artwork">Arte</string>
-    <string name="apple_music_artwork_title">Arte do Apple Music</string>
-    <string name="apple_music_artwork_description">Use a arte de alta resolução do Apple Music como fonte principal. Retorna à arte padrão quando nenhum correspondente for encontrado.</string>
     <string name="updates_title">Atualização do app</string>
     <string name="updates_check">Buscar por atualizações</string>
     <string name="updates_checking">Buscando por atualizações…</string>
@@ -1684,10 +1676,6 @@
     <string name="paired_room_save_hint">Salve esta sala se quiser que seus outros dispositivos se reconectem à mesma sessão de reprodução compartilhada.</string>
     <string name="pinned">Fixado</string>
     <string name="downloaded">Baixado</string>
-    <string name="apple_music_artist_videos_title">Vídeos de perfil de artistas no Apple Music</string>
-    <string name="apple_music_artist_videos_description">Reproduz vídeos animados de perfil nas páginas dos artistas quando disponíveis.</string>
-    <string name="apple_music_artist_video_quality_title">Qualidade de vídeo de perfil de artistas</string>
-    <string name="apple_music_artist_video_quality_description">Escolha a resolução máxima para vídeos animados de perfil de artistas.</string>
     <string name="playback_error_no_music_video">Nenhum videoclipe correspondente foi encontrado.</string>
     <string name="imported_playlist">Playlist importada</string>
     <string name="song_type">Música</string>

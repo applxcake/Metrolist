@@ -222,13 +222,8 @@
     <string name="animated_cover_cache">Cache delle copertine animate</string>
     <string name="max_animated_cover_cache_size">Dimensione massima della cache delle copertine animate</string>
     <string name="clear_animated_cover_cache">Cancella la cache delle copertine animate</string>
-    <string name="animated_cover_resolution">Qualità delle copertine animate</string>
-    <string name="animated_cover_resolution_low">Bassa (360p)</string>
-    <string name="animated_cover_resolution_medium">Media (720p)</string>
-    <string name="animated_cover_resolution_high">Alta (1080p)</string>
-    <string name="animated_cover_resolution_original">Originale</string>
     <string name="enable_animated_covers">Abilita copertine animate</string>
-    <string name="enable_animated_covers_desc">Visualizza la copertina dell\u0027album animata da Apple Music, quando disponibile. Utilizza più archiviazione e dati mobili.</string>
+    <string name="enable_animated_covers_desc">Mostra le copertine animate di Spotify e Apple Music tramite Lyprio quando disponibili. Utilizza più spazio di archiviazione e dati mobili.</string>
     <string name="pause_listen_history">Sospendi la cronologia degli ascolti</string>
     <string name="queue_youtube_history_when_offline">Metti in coda la cronologia di YouTube quando offline</string>
     <string name="queue_youtube_history_when_offline_desc">Quando abilitato, si riproverà a sincronizzare nella cronologia di ascolti i brani che soddisfano i requisiti. Sospendendo la cronologia ascolti, la durata della cronologia si applicherà comunque.</string>
@@ -394,7 +389,6 @@
     <string name="appearance_player">Lettore</string>
     <string name="appearance_player_style">Stile del riproduttore</string>
     <string name="appearance_player_style_description">Riproduttore, copertina, sfondi, barra, colore dei pulsanti</string>
-    <string name="player_artwork_description">Copertina in alta risoluzione ed animata</string>
     <string name="miniplayer_style_description">Tipo e sfondo</string>
     <string name="layout">Disposizione</string>
     <string name="background">Sfondo</string>
@@ -679,8 +673,6 @@
     <string name="lyrics_providers_loading">Cerco i provider dei testi…</string>
     <string name="use_rounded_rect_play_button">Usa il pulsante Play rettangolare</string>
     <string name="artwork">Arte album</string>
-    <string name="apple_music_artwork_title">Arte album Apple Music</string>
-    <string name="apple_music_artwork_description">Usa l\u0027arte dell\u0027album proveniente da Apple Music come sorgente primaria. Usa quella di default se non viene trovato un abbinamento.</string>
     <string name="updates_title">Aggiornamento app</string>
     <string name="updates_check">Cerca aggiornamenti</string>
     <string name="updates_checking">Controllo gli aggiornamenti…</string>

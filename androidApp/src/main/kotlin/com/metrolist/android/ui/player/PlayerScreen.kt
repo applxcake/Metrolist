@@ -176,7 +176,7 @@ import com.metrolist.android.ui.component.BottomSheetState
 import com.metrolist.android.ui.component.COLLAPSED_ANCHOR
 import com.metrolist.android.ui.component.SleepTimerDialog
 import com.metrolist.android.ui.component.rememberBottomSheetState
-import com.metrolist.android.ui.components.ArtistProfileVideo
+import com.metrolist.android.ui.components.AnimatedCoverVideo
 import com.metrolist.android.ui.components.CrossfadeArtwork
 import com.metrolist.android.ui.menu.LyricsMenu
 import com.metrolist.android.ui.menu.PlayerMenu
@@ -190,9 +190,6 @@ import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.utils.shouldReduceVisualEffects
 import com.metrolist.android.viewmodels.PlayerViewModel
-import com.metrolist.shared.api.artwork.CanvasArtworkState
-import com.metrolist.shared.api.artwork.CanvasContentSource
-import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.api.artwork.selectAnimatedCoverUrl
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.cast.CastState
@@ -227,7 +224,6 @@ import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
-import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -453,20 +449,14 @@ fun PlayerScreen(
     val selectedAnimatedCover =
         currentSong?.let {
             selectAnimatedCoverUrl(
-                canvasUrl = it.canvasUrl,
-                musicVideoUrl = it.musicVideoCanvas?.url,
-                animatedCoverUrl = it.animatedCoverUrl,
-                canvasState = it.canvasState,
+                spotifyUrl = it.spotifyAnimatedCoverUrl,
+                appleMusicUrl = it.appleMusicAnimatedCoverUrl,
                 failedUrls = failedArtworkUrls,
-                contentOrder = CanvasContentSource.parseOrder(Settings.shared.canvasContentOrder),
-                thumbnailStyle = playerThumbnailStyle,
                 animatedCoversEnabled = Settings.shared.enableAnimatedCovers,
                 reduceVisualEffects = reduceVisualEffects,
             )
         }
-    val selectedMusicVideoCanvas = currentSong?.musicVideoCanvas?.takeIf { it.url == selectedAnimatedCover }
-    val fullscreenCanvasUrl =
-        selectedAnimatedCover.takeIf { usesCanvasThumbnail }
+    val fullscreenCanvasUrl = selectedAnimatedCover.takeIf { usesCanvasThumbnail }
     val selectedPlayerBackground = Settings.shared.playerBackgroundStyle
     val requestedPlayerBackground =
         if (usesFullscreenThumbnail && selectedPlayerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
@@ -779,12 +769,8 @@ fun PlayerScreen(
                         Box(
                             modifier = Modifier.fillMaxSize().alpha(backgroundAlphaImmediate * (1f - lyricsBackgroundAlpha)),
                         ) {
-                            ArtistProfileVideo(
+                            AnimatedCoverVideo(
                                 url = canvasBackgroundUrl,
-                                headers = selectedMusicVideoCanvas?.resource?.headers.orEmpty(),
-                                playbackResource = selectedMusicVideoCanvas?.resource,
-                                clips = selectedMusicVideoCanvas?.clips.orEmpty(),
-                                useActualDurationForClips = selectedMusicVideoCanvas?.needsActualDuration == true,
                                 onError = { failedArtworkUrls = failedArtworkUrls + canvasBackgroundUrl },
                                 modifier = Modifier.fillMaxSize(),
                             )
@@ -818,15 +804,7 @@ fun PlayerScreen(
                                 selectedAnimatedCover.takeUnless {
                                     bottomSheetState.isCollapsed || reduceVisualEffects
                                 },
-                            animatedCoverHeaders = selectedMusicVideoCanvas?.resource?.headers.orEmpty(),
-                            animatedCoverPlaybackResource = selectedMusicVideoCanvas?.resource,
-                            animatedCoverClips = selectedMusicVideoCanvas?.clips.orEmpty(),
-                            useActualDurationForAnimatedCoverClips = selectedMusicVideoCanvas?.needsActualDuration == true,
-                            onAnimatedCoverError = { url ->
-                                if (playerThumbnailStyle == PlayerThumbnailStyle.CANVAS) {
-                                    failedArtworkUrls = failedArtworkUrls + url
-                                }
-                            },
+                            onAnimatedCoverError = { url -> failedArtworkUrls = failedArtworkUrls + url },
                         )
                     }
                 } else if (
@@ -1391,18 +1369,9 @@ fun PlayerScreen(
                                                     selectedAnimatedCover
                                                         .takeUnless { bottomSheetState.isCollapsed }
                                                         ?.let { coverUrl ->
-                                                            ArtistProfileVideo(
+                                                            AnimatedCoverVideo(
                                                                 url = coverUrl,
-                                                                headers = selectedMusicVideoCanvas?.resource?.headers.orEmpty(),
-                                                                playbackResource = selectedMusicVideoCanvas?.resource,
-                                                                clips = selectedMusicVideoCanvas?.clips.orEmpty(),
-                                                                useActualDurationForClips =
-                                                                    selectedMusicVideoCanvas?.needsActualDuration == true,
-                                                                onError = {
-                                                                    if (playerThumbnailStyle == PlayerThumbnailStyle.CANVAS) {
-                                                                        failedArtworkUrls = failedArtworkUrls + coverUrl
-                                                                    }
-                                                                },
+                                                                onError = { failedArtworkUrls = failedArtworkUrls + coverUrl },
                                                                 modifier =
                                                                     Modifier
                                                                         .fillMaxWidth()
@@ -3378,10 +3347,6 @@ private fun FullscreenThumbnailBackground(
     reduceVisualEffects: Boolean,
     isLandscape: Boolean,
     animatedCoverUrl: String? = null,
-    animatedCoverHeaders: Map<String, String> = emptyMap(),
-    animatedCoverPlaybackResource: PlaybackResource? = null,
-    animatedCoverClips: List<YouTubeCanvasClip> = emptyList(),
-    useActualDurationForAnimatedCoverClips: Boolean = false,
     onAnimatedCoverError: (String) -> Unit = {},
 ) {
     if (isLandscape) {
@@ -3534,12 +3499,8 @@ private fun FullscreenThumbnailBackground(
         }
 
         if (animatedCoverUrl != null) {
-            ArtistProfileVideo(
+            AnimatedCoverVideo(
                 url = animatedCoverUrl,
-                headers = animatedCoverHeaders,
-                playbackResource = animatedCoverPlaybackResource,
-                clips = animatedCoverClips,
-                useActualDurationForClips = useActualDurationForAnimatedCoverClips,
                 onError = { onAnimatedCoverError(animatedCoverUrl) },
                 modifier =
                     Modifier

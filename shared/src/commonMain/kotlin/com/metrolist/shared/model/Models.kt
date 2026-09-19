@@ -513,7 +513,7 @@ enum class LyricsProvider {
     }
 }
 
-enum class ArtistSource { YOUTUBE, ITUNES, LASTFM, CUSTOM }
+enum class ArtistSource { YOUTUBE, LASTFM, CUSTOM }
 
 data class ArtistPhoto(
     val url: String,

@@ -93,24 +93,12 @@ enum class FontOption {
     MAPLE_MONO,
 }
 
-enum class AnimatedCoverResolution {
-    LOW_360,
-    MEDIUM_720,
-    HIGH_1080,
-    ORIGINAL,
-}
-
 enum class MusicVideoQuality {
     AUTO,
     P2160,
     P1080,
     P720,
     P480,
-}
-
-enum class YouTubeCanvasMode {
-    SHORT_CLIPS,
-    FULL_VIDEO,
 }
 
 val MusicVideoQuality.targetHeight: Int?

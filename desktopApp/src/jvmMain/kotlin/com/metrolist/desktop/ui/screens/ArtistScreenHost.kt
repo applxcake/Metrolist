@@ -14,7 +14,6 @@ import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PodcastState
 import com.metrolist.desktop.ui.components.AlbumContextMenu
 import com.metrolist.desktop.ui.components.ArtistContextMenu
-import com.metrolist.desktop.ui.components.ArtistHeaderAnimatedVideo
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -58,13 +57,6 @@ fun ArtistScreenHost() {
                         loadedArtist.banner ?: loadedArtist.thumbnail
                     }
 
-                    ArtistSource.ITUNES -> {
-                        ArtistState.appleMusicArtworkUrl
-                            ?: (loadedArtist.banner ?: loadedArtist.thumbnail).takeIf {
-                                !Settings.shared.enableAppleMusicArtistImages || ArtistState.isAppleMusicImageLookupComplete
-                            }
-                    }
-
                     ArtistSource.LASTFM -> {
                         ArtistState.selectedLastFmPhotoUrl ?: loadedArtist.banner ?: loadedArtist.thumbnail
                     }
@@ -77,29 +69,12 @@ fun ArtistScreenHost() {
     val displayArtist =
         artist?.copy(
             banner = banner,
-            thumbnail =
-                artist.thumbnail.takeUnless {
-                    ArtistState.artistBannerSource == ArtistSource.ITUNES &&
-                        Settings.shared.enableAppleMusicArtistImages &&
-                        (!ArtistState.isAppleMusicImageLookupComplete || ArtistState.appleMusicArtworkUrl != null)
-                },
             monthlyListeners = artist.monthlyListeners?.takeIf(String::isNotBlank) ?: ArtistState.artistLastFmListeners,
         )
     val listState = artist?.let { HomeState.rememberListState("artist_${it.id}") }
     LaunchedEffect(artist?.id) {
         artistMenu.dismiss()
     }
-    LaunchedEffect(
-        artist?.title,
-        Settings.shared.enableAppleMusicArtistImages,
-        Settings.shared.enableAppleMusicArtistVideos,
-        Settings.shared.appleMusicArtistVideoResolution,
-        Settings.shared.lastResolvedContentCountry,
-        Settings.shared.lastResolvedContentLanguage,
-    ) {
-        ArtistState.refreshAppleMusicArtwork()
-    }
-
     ArtistScreen(
         artist = displayArtist,
         sections = ArtistState.artistData,
@@ -145,10 +120,6 @@ fun ArtistScreenHost() {
         listState = listState,
         headerWindowInsets = WindowInsets(0),
         modifier = Modifier.cursorContextMenu(artistMenu, openOnSecondaryClick = false),
-        headerVideoLayer =
-            ArtistState.appleMusicVideoUrl?.let { url ->
-                { modifier -> ArtistHeaderAnimatedVideo(url, modifier) }
-            },
         overlay = {
             if (displayArtist != null) {
                 ArtistContextMenu(

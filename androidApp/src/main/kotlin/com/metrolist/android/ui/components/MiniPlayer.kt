@@ -139,7 +139,6 @@ fun MiniPlayer(
     val playerConnection = LocalPlayerConnection.current ?: return
 
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
-    val effectiveArtworkUrl by playerConnection.effectiveArtworkUrl.collectAsState(initial = null)
     val isPlaying by playerConnection.isPlaying.collectAsState(initial = false)
     val volume by playerConnection.volume.collectAsState(initial = 1f)
     val listenTogetherManager = LocalListenTogetherManager.current
@@ -218,7 +217,6 @@ fun MiniPlayer(
     ) {
         MiniPlayerCard(
             currentSong = song,
-            effectiveArtworkUrl = effectiveArtworkUrl,
             nextArtworkUrl = crossfadeState?.nextSong?.thumbnail,
             artworkCrossfadeProgress = crossfadeState?.progress ?: 0f,
             isPlaying = isPlaying,
@@ -343,7 +341,6 @@ private fun onHorizontalDragEnd(
 @Composable
 internal fun MiniPlayerCard(
     currentSong: SongItem,
-    effectiveArtworkUrl: String?,
     nextArtworkUrl: String? = null,
     artworkCrossfadeProgress: Float = 0f,
     isPlaying: Boolean,
@@ -363,7 +360,7 @@ internal fun MiniPlayerCard(
     showVideo: Boolean,
     focusRequester: FocusRequester?,
 ) {
-    val artworkUrl = effectiveArtworkUrl ?: currentSong.thumbnail
+    val artworkUrl = currentSong.thumbnail
     val useBlurMiniPlayer =
         !reduceVisualEffects && Settings.shared.miniPlayerBackgroundStyle == "BLURRED_ARTWORK" && artworkUrl != null
     val useGradientMiniPlayer =

@@ -32,8 +32,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -46,8 +44,6 @@ import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.spotifyimport.SpotifyLoginScreen
-import com.metrolist.android.spotifyimport.androidSpotifyImportManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.android.update.AppUpdateManager
@@ -71,9 +67,7 @@ import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.settings.SettingsPlatform
 import com.metrolist.shared.ui.settings.SharedSettingsHost
 import com.metrolist.shared.ui.settings.SharedSettingsScreen
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
@@ -102,24 +96,10 @@ fun SettingsScreen(
     val searchViewModel: SearchViewModel = koinViewModel()
     val scope = rememberCoroutineScope()
     val requireDownloadNotifications = rememberDownloadPermissionGate()
-    var showArtworkLogin by remember { mutableStateOf(false) }
-    var artworkLoginBusy by remember { mutableStateOf(false) }
-    var artworkLoginError by remember { mutableStateOf<String?>(null) }
-    var artworkLoginJob by remember { mutableStateOf<Job?>(null) }
-    val artworkLoginFailure = stringResource(R.string.scrobble_login_failed)
-
-    fun closeArtworkLogin() {
-        artworkLoginJob?.cancel()
-        artworkLoginBusy = false
-        artworkLoginError = null
-        showArtworkLogin = false
-    }
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val showIconContainers = LocalShowIconContainer.current
     val appUpdateState by AppUpdateManager.state.collectAsState()
-    val spotifyAuthenticationGeneration by androidSpotifyImportManager.authenticationGeneration.collectAsState()
-    val isSpotifyArtworkAuthenticated = remember(spotifyAuthenticationGeneration) { androidSpotifyImportManager.isAuthenticated }
     val hasAndroidAuto = remember(context) { context.isAndroidAutomotive() }
     val configuration = LocalConfiguration.current
     val systemLocale = remember(configuration) { AppLocale.systemLocale(context) }
@@ -316,7 +296,6 @@ fun SettingsScreen(
             add(SettingsPageId.FONTS)
             add(SettingsPageId.PLAYER_STYLE)
             add(SettingsPageId.PLAYER_ARTWORK)
-            add(SettingsPageId.CANVAS_CONTENT_ORDER)
             add(SettingsPageId.MINI_PLAYER_STYLE)
             add(SettingsPageId.LYRICS_SOURCES)
             add(SettingsPageId.LYRICS_AI_TRANSLATION)
@@ -385,24 +364,6 @@ fun SettingsScreen(
                     stringResource(R.string.theme_palette_style_system_description).takeUnless {
                         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !SharedPreferences.shared.materialYouEnabled ||
                             SharedPreferences.shared.dynamicTheme
-                    },
-                artworkLoginAction =
-                    if (isSpotifyArtworkAuthenticated) {
-                        SettingsHostAction(
-                            id = "artworkLogout",
-                            title = stringResource(R.string.artwork_sign_out),
-                            description = stringResource(R.string.artwork_sign_out_description),
-                            valueLabel = stringResource(R.string.logout),
-                            confirmationMessage = stringResource(R.string.account_logout_confirm),
-                            onClick = androidSpotifyImportManager::logout,
-                        )
-                    } else {
-                        SettingsHostAction(
-                            id = "artworkLogin",
-                            title = stringResource(R.string.artwork_sign_in),
-                            description = stringResource(R.string.artwork_sign_in_description),
-                            onClick = { showArtworkLogin = true },
-                        )
                     },
                 blockAiSlopSourceAction =
                     SettingsHostAction(
@@ -502,7 +463,6 @@ fun SettingsScreen(
                         SettingsPageId.FONTS,
                         SettingsPageId.PLAYER_STYLE,
                         SettingsPageId.PLAYER_ARTWORK,
-                        SettingsPageId.CANVAS_CONTENT_ORDER,
                         SettingsPageId.MINI_PLAYER_STYLE,
                         SettingsPageId.LYRICS_SOURCES,
                         SettingsPageId.LYRICS_AI_TRANSLATION,
@@ -549,38 +509,6 @@ fun SettingsScreen(
             ),
         modifier = Modifier.fillMaxSize(),
     )
-    if (showArtworkLogin) {
-        Dialog(
-            onDismissRequest = ::closeArtworkLogin,
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-        ) {
-            SpotifyLoginScreen(
-                isAuthenticating = artworkLoginBusy,
-                authenticationError = artworkLoginError,
-                onClearAuthenticationError = { artworkLoginError = null },
-                onSessionCookie = { cookie ->
-                    if (!artworkLoginBusy) {
-                        artworkLoginBusy = true
-                        artworkLoginError = null
-                        artworkLoginJob =
-                            scope.launch {
-                                try {
-                                    androidSpotifyImportManager.authenticate(cookie)
-                                    showArtworkLogin = false
-                                } catch (error: CancellationException) {
-                                    throw error
-                                } catch (error: Exception) {
-                                    artworkLoginError = artworkLoginFailure
-                                } finally {
-                                    artworkLoginBusy = false
-                                }
-                            }
-                    }
-                },
-                onNavigateBack = ::closeArtworkLogin,
-            )
-        }
-    }
 }
 
 private fun File.calculateDirectorySize(): Long {

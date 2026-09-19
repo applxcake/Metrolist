@@ -215,13 +215,8 @@
     <string name="animated_cover_cache">Animoitujen kansien välimuisti</string>
     <string name="max_animated_cover_cache_size">Animoitujen kansikuvien välimuistin maksimikoko</string>
     <string name="clear_animated_cover_cache">Tyhjennä animoitujen kansikuvien välimuisti</string>
-    <string name="animated_cover_resolution">Animoitujen kansikuvien laatu</string>
-    <string name="animated_cover_resolution_low">Matala (360p)</string>
-    <string name="animated_cover_resolution_medium">Keskitaso (720p)</string>
-    <string name="animated_cover_resolution_high">Korkea (1080p)</string>
-    <string name="animated_cover_resolution_original">Alkuperäinen</string>
     <string name="enable_animated_covers">Käytä animoituja kansikuvia</string>
-    <string name="enable_animated_covers_desc">Näytä Apple Musicin animoituja kansikuvia, kun saatavilla. Käyttää enemmän tallennustilaa ja mobiilidataa.</string>
+    <string name="enable_animated_covers_desc">Näytä Spotifyn ja Apple Musicin animoituja kansikuvia Lyprion kautta, kun niitä on saatavilla. Käyttää enemmän tallennustilaa ja mobiilidataa.</string>
     <string name="pause_listen_history">Keskeytä kuunteluhistoria</string>
     <string name="queue_youtube_history_when_offline">Tee Youtube-historiasta jono offline-tilassa</string>
     <string name="queue_youtube_history_when_offline_desc">Kun käytössä, kappaleet jotka sopivat historian synkronointiin yritetään ladata uudestaan, kun verkkoyhteys palautuu. Kuunteluhistorian poisto ja historian kesto vaikuttavat silti.</string>
@@ -388,7 +383,6 @@
     <string name="appearance_player">Soitin</string>
     <string name="appearance_player_style">Soittimen tyyli</string>
     <string name="appearance_player_style_description">Soitin, kansikuvat, taustat, säätimet, painikkeiden värit</string>
-    <string name="player_artwork_description">Korkealaatuiset ja animoidut kansikuvat</string>
     <string name="miniplayer_style_description">Tyyppi ja tausta</string>
     <string name="layout">Asettelu</string>
     <string name="background">Tausta</string>
@@ -669,8 +663,6 @@
     <string name="lyrics_providers_loading">Haetaan sanoituslähteistä…</string>
     <string name="use_rounded_rect_play_button">Käytä pyöristettyä suorakulmiota toistopainikkeena</string>
     <string name="artwork">Kansikuvat</string>
-    <string name="apple_music_artwork_title">Apple Musicin kansikuvat</string>
-    <string name="apple_music_artwork_description">Käyttää ensisijaisesti Apple Musicin korkealaatuisia kansikuvia. Mikäli kuvaa ei löydy, käytetään oletuskansikuvaa.</string>
     <string name="updates_title">Sovelluspäivitykset</string>
     <string name="updates_check">Tarkistetaan päivityksiä</string>
     <string name="updates_checking">Haetaan päivityksiä…</string>

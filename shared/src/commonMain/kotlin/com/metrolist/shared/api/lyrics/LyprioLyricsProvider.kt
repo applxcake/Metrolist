@@ -141,7 +141,6 @@ class LyprioLyricsProvider private constructor(
         private const val REQUEST_TIMEOUT_MS = 25_000L
         private const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 
-        @OptIn(ExperimentalEncodingApi::class)
         fun createOrNull(
             httpClient: HttpClient,
             baseUrl: String,
@@ -149,24 +148,39 @@ class LyprioLyricsProvider private constructor(
             allowInsecureHttp: Boolean = false,
             nowEpochSeconds: () -> Long = { Clock.System.now().toEpochMilliseconds() / 1_000 },
         ): LyprioLyricsProvider? {
-            val normalizedUrl = baseUrl.trimEnd('/')
-            val parsed = runCatching { Url(normalizedUrl) }.getOrNull() ?: return null
-            val validProtocol =
-                parsed.protocol == URLProtocol.HTTPS ||
-                    (allowInsecureHttp && parsed.protocol == URLProtocol.HTTP)
-            if (!validProtocol || parsed.host.isBlank() || parsed.user != null || parsed.password != null ||
-                (parsed.protocol == URLProtocol.HTTPS && parsed.port != 443)
-            ) {
-                return null
-            }
-            val key =
-                runCatching { Base64.decode(signingKeyBase64) }
-                    .getOrNull()
-                    ?.takeIf { it.size == 32 }
-                    ?: return null
-            return LyprioLyricsProvider(httpClient, normalizedUrl, key, nowEpochSeconds)
+            val endpoint = lyprioEndpointOrNull(baseUrl, signingKeyBase64, allowInsecureHttp) ?: return null
+            return LyprioLyricsProvider(httpClient, endpoint.baseUrl, endpoint.signingKey, nowEpochSeconds)
         }
     }
+}
+
+internal data class LyprioEndpoint(
+    val baseUrl: String,
+    val signingKey: ByteArray,
+)
+
+@OptIn(ExperimentalEncodingApi::class)
+internal fun lyprioEndpointOrNull(
+    baseUrl: String,
+    signingKeyBase64: String,
+    allowInsecureHttp: Boolean,
+): LyprioEndpoint? {
+    val normalizedUrl = baseUrl.trimEnd('/')
+    val parsed = runCatching { Url(normalizedUrl) }.getOrNull() ?: return null
+    val validProtocol =
+        parsed.protocol == URLProtocol.HTTPS ||
+            (allowInsecureHttp && parsed.protocol == URLProtocol.HTTP)
+    if (!validProtocol || parsed.host.isBlank() || parsed.user != null || parsed.password != null ||
+        (parsed.protocol == URLProtocol.HTTPS && parsed.port != 443)
+    ) {
+        return null
+    }
+    val key =
+        runCatching { Base64.decode(signingKeyBase64) }
+            .getOrNull()
+            ?.takeIf { it.size == 32 }
+            ?: return null
+    return LyprioEndpoint(normalizedUrl, key)
 }
 
 internal fun lyprioRequestSignature(

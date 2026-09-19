@@ -189,4 +189,5 @@
     <string name="import_error_unsupported_playlist_entries">Ova plejlista sadrži lokalne datoteke ili direktne veze kojima Android ne može pristupiti. Uvezite plejlistu s YouTube vezama ili odaberite lokalne datoteke na računaru.</string>
     <string name="import_error_local_files_require_local_playlist">Lokalne audio datoteke mogu se uvesti samo u lokalnu plejlistu.</string>
     <string name="import_error_file_read_failed">Datoteku plejliste nije moguće pročitati. Odaberite je ponovo i odobrite pristup datoteci.</string>
+    <string name="enable_animated_covers_desc">Prikaži animirane omote sa Spotifyja i Apple Musica putem Lyprija kada su dostupni. Koristi više prostora i mobilnih podataka.</string>
 </resources>

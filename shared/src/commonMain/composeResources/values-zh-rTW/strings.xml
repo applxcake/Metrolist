@@ -204,13 +204,8 @@
     <string name="animated_cover_cache">動畫封面快取</string>
     <string name="max_animated_cover_cache_size">最大動畫封面快取大小</string>
     <string name="clear_animated_cover_cache">清除動畫封面快取</string>
-    <string name="animated_cover_resolution">動畫封面品質</string>
-    <string name="animated_cover_resolution_low">低等（360p）</string>
-    <string name="animated_cover_resolution_medium">中等（720p）</string>
-    <string name="animated_cover_resolution_high">高等（1080p）</string>
-    <string name="animated_cover_resolution_original">原作</string>
     <string name="enable_animated_covers">啟用動畫封面</string>
-    <string name="enable_animated_covers_desc">當可用時，顯示 Apple Music 的動態專輯封面。會使用更多儲存空間及行動數據。</string>
+    <string name="enable_animated_covers_desc">可用時，透過 Lyprio 顯示 Spotify 和 Apple Music 的動態封面。會使用更多儲存空間及行動數據。</string>
     <string name="pause_listen_history">暫停觀看記錄</string>
     <string name="queue_youtube_history_when_offline">離線時佇列 YouTube 歷程記錄</string>
     <string name="queue_youtube_history_when_offline_desc">啟用後，符合歷史記錄同步條件的歌曲會在您重新上線時重試。暫停聽取歷史記錄與歷史記錄持續時間的設定仍會套用。</string>

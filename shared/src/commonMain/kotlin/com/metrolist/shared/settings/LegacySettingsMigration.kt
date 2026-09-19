@@ -6,13 +6,28 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 private const val LEGACY_MIGRATION_VERSION_KEY = "settingsMigrationVersion"
 private const val LEGACY_VALUE_MIGRATION_VERSION = 2
-private const val LEGACY_MIGRATION_VERSION = 3
+private const val LEGACY_MIGRATION_VERSION = 4
 
 private val removedPlayerSettingsKeys =
     setOf(
         "enableMusicVideos",
         "autoPlayMusicVideos",
         "resumeOnBluetoothConnect",
+    )
+
+private val removedArtworkSettingsKeys =
+    setOf(
+        "canvasContentOrder",
+        "enableAppleMusicArtwork",
+        "appleMusicArtworkCacheJson",
+        "enableAppleMusicArtistArtwork",
+        "enableAppleMusicArtistVideos",
+        "animatedCoverResolution",
+        "youtubeCanvasQuality",
+        "youtubeCanvasMode",
+        "appleMusicArtistVideoResolution",
+        "animatedCoverCacheJson",
+        "appleMusicArtistCacheJson",
     )
 
 internal val removedLegacyKeys =
@@ -38,7 +53,7 @@ internal val removedLegacyKeys =
         "listenTogetherPairedRoomCode",
         "listenTogetherAutoJoinPairedRoom",
         "deviceConnectRequireApproval",
-    ) + removedPlayerSettingsKeys
+    ) + removedPlayerSettingsKeys + removedArtworkSettingsKeys
 
 internal val legacyAliases =
     linkedMapOf(
@@ -104,7 +119,6 @@ private val enumTypes =
         "appFont" to FontOption.entries.map { it.name },
         "playerType" to PlayerType.entries.map { it.name },
         "miniPlayerType" to MiniPlayerType.entries.map { it.name },
-        "animatedCoverResolution" to AnimatedCoverResolution.entries.map { it.name },
         "androidAutoPinnedPlaylistPlaybackMode" to AutomotivePinnedPlaylistPlaybackMode.entries.map { it.name },
     )
 
@@ -211,7 +225,6 @@ private val booleanKeys =
         "shufflePlaylistFirst",
         "preventDuplicateTracksInQueue",
         "isQueueLocked",
-        "enableAppleMusicArtwork",
         "enableAnimatedCovers",
         "libraryGridView",
     )
@@ -257,7 +270,7 @@ internal fun migrateLegacySettings(settings: KmpSettings) {
     val migrationVersion = settings.readIntOrNull(LEGACY_MIGRATION_VERSION_KEY) ?: 0
     if (migrationVersion >= LEGACY_MIGRATION_VERSION) return
     if (migrationVersion >= LEGACY_VALUE_MIGRATION_VERSION) {
-        removedPlayerSettingsKeys.forEach(settings::remove)
+        (removedPlayerSettingsKeys + removedArtworkSettingsKeys).forEach(settings::remove)
         settings.putInt(LEGACY_MIGRATION_VERSION_KEY, LEGACY_MIGRATION_VERSION)
         return
     }

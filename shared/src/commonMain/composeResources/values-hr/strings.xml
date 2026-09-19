@@ -221,13 +221,8 @@
     <string name="animated_cover_cache">Predmemorija Animiranih Naslovnica</string>
     <string name="max_animated_cover_cache_size">Maksimalna veličina predmemorije animiranih naslovnica</string>
     <string name="clear_animated_cover_cache">Očisti predmemoriju animiranih naslovnica</string>
-    <string name="animated_cover_resolution">Kvaliteta animirane naslovnice</string>
-    <string name="animated_cover_resolution_low">Nisko (360p)</string>
-    <string name="animated_cover_resolution_medium">Srednje (720p)</string>
-    <string name="animated_cover_resolution_high">Visoko (1080p)</string>
-    <string name="animated_cover_resolution_original">Originalno</string>
     <string name="enable_animated_covers">Omogući animirane naslovnice</string>
-    <string name="enable_animated_covers_desc">Prikaži animirane naslovnice albuma s platforme Apple Music kada su dostupne. Koristi više prostora i mobilnih podataka.</string>
+    <string name="enable_animated_covers_desc">Prikaži animirane naslovnice sa Spotifyja i Apple Musica putem Lyprija kada su dostupne. Koristi više prostora i mobilnih podataka.</string>
     <string name="pause_listen_history">Pauziraj povijest slušanja</string>
     <string name="queue_youtube_history_when_offline">Stavi YouTube povijest u red čekanja dok ste offline</string>
     <string name="queue_youtube_history_when_offline_desc">Kada je ova značajka omogućena, ponovno se pokušava sinkronizirati povijest za pjesme koje ispunjavaju uvjete čim se ponovno povežete s internetom. I dalje se primjenjuju postavke za pauziranje povijesti slušanja i trajanje povijesti.</string>
@@ -301,7 +296,6 @@
     <string name="appearance_player">Plejer</string>
     <string name="appearance_player_style">Stil Player-a</string>
     <string name="appearance_player_style_description">Player, naslovnice, pozadine, klizač, boja gumba</string>
-    <string name="player_artwork_description">Visokorezolucijske i animirane naslovnice</string>
     <string name="miniplayer_style_description">Vrsta i pozadina</string>
     <string name="layout">Raspored</string>
     <string name="background">Pozadina</string>

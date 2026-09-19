@@ -10,4 +10,5 @@
     <string name="import_error_unsupported_playlist_entries">මෙම ධාවන ලැයිස්තුවේ Android හට ප්‍රවේශ විය නොහැකි දේශීය ගොනු හෝ සෘජු සබැඳි ඇත. YouTube සබැඳි සහිත ධාවන ලැයිස්තුවක් ආයාත කරන්න, නැතහොත් පරිගණකයේ දේශීය ගොනු තෝරන්න.</string>
     <string name="import_error_local_files_require_local_playlist">දේශීය ශ්‍රව්‍ය ගොනු ආයාත කළ හැක්කේ දේශීය ධාවන ලැයිස්තුවකට පමණි.</string>
     <string name="import_error_file_read_failed">ධාවන ලැයිස්තු ගොනුව කියවිය නොහැකි විය. එය නැවත තෝරා ගොනු ප්‍රවේශය ලබා දෙන්න.</string>
+    <string name="enable_animated_covers_desc">ලබා ගත හැකි විට Lyprio හරහා Spotify සහ Apple Music සජීවී කවර පෙන්වන්න. වැඩි ගබඩා ඉඩක් සහ ජංගම දත්ත භාවිත කරයි.</string>
 </resources>

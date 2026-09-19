@@ -138,7 +138,7 @@ fun PlayerCoreContent(
                 modifier =
                     run {
                         val ratio =
-                            if (PlayerState.appleMusicArtworkUrl != null || PlayerState.animatedCoverUrl != null) {
+                            if (PlayerState.animatedCoverUrl != null) {
                                 1f
                             } else {
                                 currentTrack?.previewAspectRatio ?: 1f

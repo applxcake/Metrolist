@@ -221,13 +221,8 @@
     <string name="animated_cover_cache">Memòria cau de portades animades</string>
     <string name="max_animated_cover_cache_size">Mida màxima de memòria cau de portades animades</string>
     <string name="clear_animated_cover_cache">Neteja la memòria cau de portades animades</string>
-    <string name="animated_cover_resolution">Qualitat de portada animada</string>
-    <string name="animated_cover_resolution_low">Baixa (360p)</string>
-    <string name="animated_cover_resolution_medium">Mitjana (720p)</string>
-    <string name="animated_cover_resolution_high">Alta (1080p)</string>
-    <string name="animated_cover_resolution_original">Original</string>
     <string name="enable_animated_covers">Activa portades animades</string>
-    <string name="enable_animated_covers_desc">Mostra portades d\u0027àlbum animades d\u0027Apple Music quan estiguin disponibles. Utilitza més espai d\u0027emmagatzematge i dades mòbils.</string>
+    <string name="enable_animated_covers_desc">Mostra portades animades de Spotify i Apple Music mitjançant Lyprio quan estiguin disponibles. Utilitza més emmagatzematge i dades mòbils.</string>
     <string name="pause_listen_history">Atura la recopliació del historial de reproducció</string>
     <string name="queue_youtube_history_when_offline">Empeu l\u0027historial de YouTube sense connexió</string>
     <string name="queue_youtube_history_when_offline_desc">Quan està activat, les cançons que es poden sincronitzar amb l\u0027historial es reintentaran quan tornis a estar connectat. La pausa de l\u0027historial de reproducció i la durada de l\u0027historial seguiran aplicant-se.</string>
@@ -394,7 +389,6 @@
     <string name="appearance_player">Reproductor</string>
     <string name="appearance_player_style">Estil del reproductor</string>
     <string name="appearance_player_style_description">Reproductor, coberta, fons, barra lliscant, colors dels botons</string>
-    <string name="player_artwork_description">Alta resolució i imatge animada</string>
     <string name="miniplayer_style_description">Tipus i fons</string>
     <string name="layout">Disseny</string>
     <string name="background">Fons</string>
@@ -679,8 +673,6 @@
     <string name="lyrics_providers_loading">Cercant proveïdors de lletres…</string>
     <string name="use_rounded_rect_play_button">Fes servir el botó de reproducció de rectangle arrodonit</string>
     <string name="artwork">Portada</string>
-    <string name="apple_music_artwork_title">Portada de Apple Music</string>
-    <string name="apple_music_artwork_description">Fes servir la portada d\u0027alta resolució d\u0027Apple Music com a font principal. Si no es troba cap coincidència, es torna a la portada per defecte.</string>
     <string name="updates_title">Actualització de l\u0027aplicació</string>
     <string name="updates_check">Comprova actualitzacions</string>
     <string name="updates_checking">Comprovant actualitzacions…</string>
@@ -2191,12 +2183,6 @@
     <string name="pinned">Fixat</string>
     <string name="link_copied_to_clipboard">Enllaç copiat al porta-retalls</string>
     <string name="downloaded">Descarregat</string>
-    <string name="apple_music_artist_images_title">Imatges d\u0027artistes d\u0027Apple Music</string>
-    <string name="apple_music_artist_images_description">Utilitza imatges de perfil d\u0027alta resolució d\u0027Apple Music a les pàgines d\u0027artistes.</string>
-    <string name="apple_music_artist_videos_title">Vídeos de perfil d\u0027artista d\u0027Apple Music</string>
-    <string name="apple_music_artist_videos_description">Reprodueix vídeos de perfil animats d\u0027Apple Music a les pàgines d\u0027artistes quan estiguin disponibles.</string>
-    <string name="apple_music_artist_video_quality_title">Qualitat del vídeo de perfil d\u0027artista</string>
-    <string name="apple_music_artist_video_quality_description">Tria la resolució màxima per als vídeos animats de perfil d\u0027artista.</string>
     <string name="playback_error_sabr_attestation">YouTube ha rebutjat l\u0027autenticació del flux SABR.</string>
     <string name="playback_error_explicit_signed_in">Aquesta pista explícita no es pot reproduir amb la sessió actual de YouTube.</string>
     <string name="playback_error_explicit_sign_in">Inicia sessió a YouTube Music per reproduir aquesta pista explícita.</string>

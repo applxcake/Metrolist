@@ -8,4 +8,5 @@
     <string name="import_error_unsupported_playlist_entries">Šiame grojaraštyje yra vietinių failų arba tiesioginių nuorodų, kurių „Android“ negali pasiekti. Importuokite grojaraštį su „YouTube“ nuorodomis arba pasirinkite vietinius failus kompiuteryje.</string>
     <string name="import_error_local_files_require_local_playlist">Vietinius garso failus galima importuoti tik į vietinį grojaraštį.</string>
     <string name="import_error_file_read_failed">Nepavyko perskaityti grojaraščio failo. Pasirinkite jį dar kartą ir suteikite prieigą prie failo.</string>
+    <string name="enable_animated_covers_desc">Rodyti animuotus viršelius iš „Spotify“ ir „Apple Music“ per „Lyprio“, kai jie pasiekiami. Naudojama daugiau saugyklos vietos ir mobiliųjų duomenų.</string>
 </resources>

@@ -223,13 +223,8 @@
     <string name="animated_cover_cache">Cache-ul pentru copertele animate</string>
     <string name="max_animated_cover_cache_size">Dimensiunea maximă a cache-ului pentru copertele animate</string>
     <string name="clear_animated_cover_cache">Elimină cache-ul pentru copertele animate</string>
-    <string name="animated_cover_resolution">Calitatea copertelor animate</string>
-    <string name="animated_cover_resolution_low">Scăzută (360p)</string>
-    <string name="animated_cover_resolution_medium">Medie (720p)</string>
-    <string name="animated_cover_resolution_high">Înaltă (1080p)</string>
-    <string name="animated_cover_resolution_original">Originală</string>
     <string name="enable_animated_covers">Activează copertele animate</string>
-    <string name="enable_animated_covers_desc">Afișează coperte de album animate de pe Apple Music atunci când sunt disponibile. Folosește mai multă stocare și date mobile.</string>
+    <string name="enable_animated_covers_desc">Afișează coperte animate de pe Spotify și Apple Music prin Lyprio atunci când sunt disponibile. Folosește mai mult spațiu de stocare și date mobile.</string>
     <string name="pause_listen_history">Întrerupe istoricul ascultărilor</string>
     <string name="queue_youtube_history_when_offline">Pune în coadă istoricul YouTube atunci când ești offline</string>
     <string name="queue_youtube_history_when_offline_desc">Atunci când această opțiune este activată, se va încerca din nou adăugarea melodiilor care se califică pentru sincronizarea istoricul în istoric odată ce revii online. Întreruperea istoricului ascultărilor și durata acestuia se aplică în continuare.</string>
@@ -392,7 +387,6 @@
     <string name="appearance_player">Player</string>
     <string name="appearance_player_style">Stilul playerului</string>
     <string name="appearance_player_style_description">Player, copertă, fundaluri, slider, culorile butoanelor</string>
-    <string name="player_artwork_description">Rezoluție înaltă și coperte de album animate</string>
     <string name="miniplayer_style_description">Tip și fundal</string>
     <string name="layout">Aranjament</string>
     <string name="background">Fundal</string>
@@ -681,8 +675,6 @@
     <string name="lyrics_providers_loading">Se caută furnizori de versuri…</string>
     <string name="use_rounded_rect_play_button">Folosește butonul de redare dreptunghiular cu colțuri rotunjite</string>
     <string name="artwork">Coperte de album</string>
-    <string name="apple_music_artwork_title">Coperte de album de pe Apple Music</string>
-    <string name="apple_music_artwork_description">Folosește imaginile de copertă de înaltă rezoluție de la Apple Music ca sursă principală. Revine la imaginea de copertă implicită dacă nu este găsită o potrivire.</string>
     <string name="updates_title">Actualizare aplicație</string>
     <string name="updates_check">Verifică pentru actualizări</string>
     <string name="updates_checking">Se verifică pentru actualizări…</string>
@@ -2233,12 +2225,6 @@
     <string name="pinned">Fixat</string>
     <string name="link_copied_to_clipboard">Link copiat în clipboard</string>
     <string name="downloaded">Descărcat</string>
-    <string name="apple_music_artist_images_title">Imaginile artiștilor de pe Apple Music</string>
-    <string name="apple_music_artist_images_description">Folosește imagini de profil de înaltă rezoluție de la Apple Music pe paginile artiștilor.</string>
-    <string name="apple_music_artist_videos_title">Videoclipurile de profil ale artiștilor de pe Apple Music</string>
-    <string name="apple_music_artist_videos_description">Redă videoclipurile de profil animate de la Apple Music pe paginile artiștilor, atunci când sunt disponibile.</string>
-    <string name="apple_music_artist_video_quality_title">Calitatea videoclipurilor de profil ale artiștilor</string>
-    <string name="apple_music_artist_video_quality_description">Alege rezoluția maximă pentru videoclipurile de profil animate ale artiștilor.</string>
     <string name="playback_error_sabr_attestation">YouTube a respins atestarea fluxului SABR.</string>
     <string name="playback_error_explicit_signed_in">Această piesă explicită nu poate fi redată cu sesiunea YouTube actuală.</string>
     <string name="playback_error_explicit_sign_in">Autentifică-te la YouTube Music pentru a reda această piesă explicită.</string>

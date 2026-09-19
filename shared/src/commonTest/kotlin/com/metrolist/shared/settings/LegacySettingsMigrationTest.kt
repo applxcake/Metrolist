@@ -22,7 +22,7 @@ class LegacySettingsMigrationTest {
         assertEquals(LibraryContentSort.MANUAL, settings.libraryContentSort)
         assertEquals(PlayerThumbnailStyle.COMPACT, settings.playerThumbnailStyle)
         assertEquals(PlayerBackgroundStyle.SOLID, settings.playerBackgroundStyle)
-        assertEquals(3, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(4, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -200,13 +200,16 @@ class LegacySettingsMigrationTest {
     }
 
     @Test
-    fun versionTwoMigrationRemovesOnlyNewRetiredPlayerSettings() {
+    fun versionTwoMigrationRemovesRetiredPlayerAndArtworkSettings() {
         val backing =
             MapSettings(
                 "settingsMigrationVersion" to 2,
                 "enableMusicVideos" to true,
                 "autoPlayMusicVideos" to false,
                 "resumeOnBluetoothConnect" to true,
+                "enableAppleMusicArtwork" to true,
+                "youtubeCanvasMode" to "FULL_VIDEO",
+                "appleMusicArtistCacheJson" to "{}",
                 "swipeSensitivity" to 0.5f,
                 "autoLoadMore" to true,
                 "lastFmSession" to "session-key",
@@ -216,10 +219,16 @@ class LegacySettingsMigrationTest {
 
         migrateLegacySettings(backing)
 
-        assertEquals(3, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(4, backing.getInt("settingsMigrationVersion", 0))
         assertTrue(
-            listOf("enableMusicVideos", "autoPlayMusicVideos", "resumeOnBluetoothConnect")
-                .none(backing::hasKey),
+            listOf(
+                "enableMusicVideos",
+                "autoPlayMusicVideos",
+                "resumeOnBluetoothConnect",
+                "enableAppleMusicArtwork",
+                "youtubeCanvasMode",
+                "appleMusicArtistCacheJson",
+            ).none(backing::hasKey),
         )
         assertEquals(0.5f, backing.getFloat("swipeSensitivity", 0f))
         assertTrue(backing.getBoolean("autoLoadMore", false))

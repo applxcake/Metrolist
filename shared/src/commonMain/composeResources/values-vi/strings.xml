@@ -177,4 +177,5 @@
     <string name="import_error_unsupported_playlist_entries">Danh sách phát này chứa tệp cục bộ hoặc liên kết trực tiếp mà Android không thể truy cập. Hãy nhập danh sách phát có liên kết YouTube hoặc chọn tệp cục bộ trên máy tính.</string>
     <string name="import_error_local_files_require_local_playlist">Chỉ có thể nhập tệp âm thanh cục bộ vào danh sách phát cục bộ.</string>
     <string name="import_error_file_read_failed">Không thể đọc tệp danh sách phát. Hãy chọn lại và cấp quyền truy cập tệp.</string>
+    <string name="enable_animated_covers_desc">Hiển thị ảnh bìa động từ Spotify và Apple Music qua Lyprio khi có sẵn. Sử dụng nhiều bộ nhớ và dữ liệu di động hơn.</string>
 </resources>

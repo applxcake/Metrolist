@@ -215,13 +215,8 @@
     <string name="animated_cover_cache">Animierter Cover-Cache</string>
     <string name="max_animated_cover_cache_size">Maximale Größe des animierten Cover-Cache</string>
     <string name="clear_animated_cover_cache">Animierten Cover-Cache löschen</string>
-    <string name="animated_cover_resolution">Qualität animierter Cover</string>
-    <string name="animated_cover_resolution_low">Niedrig (360p)</string>
-    <string name="animated_cover_resolution_medium">Mittel (720p)</string>
-    <string name="animated_cover_resolution_high">Hoch (1080p)</string>
-    <string name="animated_cover_resolution_original">Original</string>
     <string name="enable_animated_covers">Animierte Cover aktivieren</string>
-    <string name="enable_animated_covers_desc">Zeige animierte Album-Cover von Apple Music, wenn verfügbar. Höhere Speicher- und Datennutzung.</string>
+    <string name="enable_animated_covers_desc">Zeige animierte Cover von Spotify und Apple Music über Lyprio, wenn verfügbar. Benötigt mehr Speicherplatz und mobile Daten.</string>
     <string name="pause_listen_history">Hörverlauf pausieren</string>
     <string name="queue_youtube_history_when_offline">Speichern des Youtube-Verlaufs wenn Offline</string>
     <string name="queue_youtube_history_when_offline_desc">Wenn aktiviert, werden Songs, die mit dem Verlauf synchronisiert werden können, erneut versucht zu synchronisieren, sobald du wieder online bist. Pausierter Verlauf und die Mindestspieldauer gelten weiterhin.</string>
@@ -388,7 +383,6 @@
     <string name="appearance_player">Player</string>
     <string name="appearance_player_style">Player-Stil</string>
     <string name="appearance_player_style_description">Player, Cover, Hintergründe, Slider, Schaltflächen</string>
-    <string name="player_artwork_description">Hochauflösende und animierte Grafiken</string>
     <string name="miniplayer_style_description">Typ und Hintergrund</string>
     <string name="layout">Layout</string>
     <string name="background">Hintergrund</string>
@@ -670,8 +664,6 @@
     <string name="lyrics_providers_loading">Suche nach Lyrics-Anbietern…</string>
     <string name="use_rounded_rect_play_button">Rechteckige Play-Schaltfläche mit abgerundeten Ecken verwenden</string>
     <string name="artwork">Grafiken</string>
-    <string name="apple_music_artwork_title">Apple Music-Grafiken</string>
-    <string name="apple_music_artwork_description">Hochauflösende Grafiken von Apple Music als Hauptquelle verwenden. Fällt auf die Standardgrafiken zurück, wenn keine Übereinstimmung gefunden wurde.</string>
     <string name="updates_title">App-Update</string>
     <string name="updates_check">Nach Updates suchen</string>
     <string name="updates_checking">Suche nach Updates…</string>
@@ -2194,12 +2186,6 @@
     <string name="pinned">Angeheftet</string>
     <string name="link_copied_to_clipboard">Link in Zwischenablage kopiert</string>
     <string name="downloaded">Heruntergeladen</string>
-    <string name="apple_music_artist_images_title">Apple Music-Künstlerbilder</string>
-    <string name="apple_music_artist_images_description">Verwende hochauflösende Apple Music Profilbilder auf Künstlerseiten.</string>
-    <string name="apple_music_artist_videos_title">Apple Music-Künstlerprofilvideos</string>
-    <string name="apple_music_artist_videos_description">Spiele animierte Apple Music-Profilvideos auf Künstlerseiten ab, falls verfügbar.</string>
-    <string name="apple_music_artist_video_quality_title">Qualität der Künstlerprofilvideos</string>
-    <string name="apple_music_artist_video_quality_description">Wähle die maximale Auflösung für animierte Künstlerprofilvideos.</string>
     <string name="playback_error_sabr_attestation">YouTube lehnte die SABR-Stream-Attestierung ab.</string>
     <string name="playback_error_explicit_signed_in">Dieser explizite Song kann nicht mit der aktuellen YouTube-Sitzung wiedergeben werden.</string>
     <string name="playback_error_explicit_sign_in">Melde dich bei YouTube Music an, um diesen expliziten Song zu wiedergeben.</string>

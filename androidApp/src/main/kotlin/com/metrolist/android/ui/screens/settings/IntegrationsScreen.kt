@@ -63,7 +63,6 @@ fun IntegrationsScreen(
     val context = LocalContext.current
     val playerConnection = LocalPlayerConnection.current
     val currentSong by playerConnection?.currentSong?.collectAsState(initial = null) ?: remember { mutableStateOf(null) }
-    val artworkUrl by playerConnection?.effectiveArtworkUrl?.collectAsState(initial = null) ?: remember { mutableStateOf(null) }
     val position by playerConnection?.currentPosition?.collectAsState(initial = 0L) ?: remember { mutableLongStateOf(0L) }
     val duration by playerConnection?.duration?.collectAsState(initial = 0L) ?: remember { mutableLongStateOf(0L) }
     val isPlaying by playerConnection?.isPlaying?.collectAsState(initial = false) ?: remember { mutableStateOf(false) }
@@ -87,7 +86,7 @@ fun IntegrationsScreen(
                     currentSong?.let { song ->
                         IntegrationPlaybackState(
                             song = song,
-                            artworkUrl = artworkUrl,
+                            artworkUrl = song.thumbnail,
                             artistArtworkUrl = song.artists.firstOrNull()?.thumbnail,
                             positionMs = position,
                             durationMs = duration,

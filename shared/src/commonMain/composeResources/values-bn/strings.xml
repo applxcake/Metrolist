@@ -237,4 +237,5 @@
     <string name="import_error_unsupported_playlist_entries">এই প্লেলিস্টে এমন স্থানীয় ফাইল বা সরাসরি লিংক আছে যা Android ব্যবহার করতে পারে না। YouTube লিংকসহ একটি প্লেলিস্ট আমদানি করুন, অথবা ডেস্কটপে স্থানীয় ফাইলগুলো বেছে নিন।</string>
     <string name="import_error_local_files_require_local_playlist">স্থানীয় অডিও ফাইল শুধু স্থানীয় প্লেলিস্টে আমদানি করা যায়।</string>
     <string name="import_error_file_read_failed">প্লেলিস্ট ফাইলটি পড়া যায়নি। আবার ফাইলটি বেছে নিয়ে প্রবেশাধিকার দিন।</string>
+    <string name="enable_animated_covers_desc">উপলভ্য থাকলে Lyprio-এর মাধ্যমে Spotify এবং Apple Music-এর অ্যানিমেটেড কভার দেখান। এতে বেশি স্টোরেজ ও মোবাইল ডেটা ব্যবহৃত হয়।</string>
 </resources>

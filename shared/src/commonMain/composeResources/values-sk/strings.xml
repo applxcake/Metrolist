@@ -218,13 +218,8 @@
     <string name="animated_cover_cache">Medzipamäť animovaných obalov</string>
     <string name="max_animated_cover_cache_size">Maximalna velkosť Medzipamäťe pre animované obaly</string>
     <string name="clear_animated_cover_cache">Vyčisťi medzipamäť animovaních obalov</string>
-    <string name="animated_cover_resolution">Kvalita animovaních obalov</string>
-    <string name="animated_cover_resolution_low">Nízka (360p)</string>
-    <string name="animated_cover_resolution_medium">Stredná (720p)</string>
-    <string name="animated_cover_resolution_high">Vysoká (1080p)</string>
-    <string name="animated_cover_resolution_original">Originálna</string>
     <string name="enable_animated_covers">Zapnuť animované obaly</string>
-    <string name="enable_animated_covers_desc">Zobrazovať animované obaly albumov z Apple Music, ak sú k dispozícii. Vyžaduje viac úložného priestoru a mobilných dát.</string>
+    <string name="enable_animated_covers_desc">Zobrazovať animované obaly zo Spotify a Apple Music cez Lyprio, ak sú k dispozícii. Vyžaduje viac úložného priestoru a mobilných dát.</string>
     <string name="pause_listen_history">Pozastaviť históriu počúvania</string>
     <string name="queue_youtube_history_when_offline">Rada YouTube historie v režime offline</string>
     <string name="search_history">História vyhľadávania</string>
@@ -554,7 +549,6 @@
     <string name="android_auto_choose_pinned_playlists">Vyberte si autové playlisty</string>
     <string name="prompt_continue_playback_desc">Po otvorení aplikácie obnovte pozastavený predchádzajúci rad a pred pokračovaním v prehrávaní požiadajte o potvrdenie.</string>
     <string name="voice_search_setting_desc">Na hlasové vyhľadávanie použite tlačidlo mikrofónu. Podržaním rozpoznáte hudbu hrajúcu v okolí.</string>
-    <string name="player_artwork_description">Grafika vo vysokom rozlíšení a animovaná</string>
     <string name="android_auto_pinned_playlists_desc">Vyberte až šesť playlistov, ktoré sa majú ako prvé zobraziť na domovskej obrazovke v aute a umožniť tak prehrávanie jediným klepnutím. Ich poradie výberu zostane zachované.</string>
     <string name="scrobble_max_delay">Maximálne oneskorenie</string>
     <string name="appearance_show_top_playlist">Zobraziť najlepšie playlisty</string>

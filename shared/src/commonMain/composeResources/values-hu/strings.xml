@@ -183,4 +183,5 @@
     <string name="import_error_unsupported_playlist_entries">Ez a lejátszási lista olyan helyi fájlokat vagy közvetlen hivatkozásokat tartalmaz, amelyekhez az Android nem fér hozzá. Importálj YouTube-hivatkozásokat tartalmazó listát, vagy válaszd ki a helyi fájlokat asztali gépen.</string>
     <string name="import_error_local_files_require_local_playlist">Helyi hangfájlok csak helyi lejátszási listába importálhatók.</string>
     <string name="import_error_file_read_failed">A lejátszási lista fájlja nem olvasható. Válaszd ki újra, és engedélyezd a fájl elérését.</string>
+    <string name="enable_animated_covers_desc">Animált borítók megjelenítése a Spotifyból és az Apple Musicból a Lyprio használatával, ha elérhetők. Több tárhelyet és mobiladatot használ.</string>
 </resources>

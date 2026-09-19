@@ -16,8 +16,8 @@ import com.metrolist.android.viewmodels.PlaylistViewModel
 import com.metrolist.android.viewmodels.SearchViewModel
 import com.metrolist.android.viewmodels.SettingsViewModel
 import com.metrolist.android.viewmodels.StatsViewModel
-import com.metrolist.shared.api.artwork.AnimatedArtworkService
-import com.metrolist.shared.api.artwork.AppleMusicArtworkService
+import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.api.artwork.LyprioCanvasProvider
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
@@ -27,8 +27,6 @@ import org.koin.dsl.module
 val viewModelsModule =
     module {
         singleOf(::PlayHistoryRepository)
-        singleOf(::AnimatedArtworkService)
-        singleOf(::AppleMusicArtworkService)
 
         viewModelOf(::StatsViewModel)
 
@@ -43,10 +41,7 @@ val viewModelsModule =
         }
 
         viewModel { params ->
-            ArtistViewModel(
-                params.getOrNull(),
-                get(),
-            )
+            ArtistViewModel(params.getOrNull())
         }
 
         viewModel {
@@ -84,8 +79,12 @@ val viewModelsModule =
                 get(),
                 androidContext().applicationContext as Application,
                 get(),
-                get(),
-                get(),
+                LyprioCanvasProvider.createOrNull(
+                    httpClient = get(),
+                    baseUrl = BuildConfig.LYPRIO_BASE_URL,
+                    signingKeyBase64 = BuildConfig.LYPRIO_HMAC_KEY,
+                    allowInsecureHttp = BuildConfig.DEBUG,
+                ),
                 get(),
             )
         }

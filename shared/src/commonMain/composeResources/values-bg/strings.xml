@@ -183,4 +183,5 @@
     <string name="import_error_unsupported_playlist_entries">Този плейлист съдържа локални файлове или директни връзки, до които Android няма достъп. Импортирайте плейлист с връзки към YouTube или изберете локалните файлове на настолен компютър.</string>
     <string name="import_error_local_files_require_local_playlist">Локалните аудиофайлове могат да се импортират само в локален плейлист.</string>
     <string name="import_error_file_read_failed">Файлът на плейлиста не можа да бъде прочетен. Изберете го отново и разрешете достъп до файла.</string>
+    <string name="enable_animated_covers_desc">Показване на анимирани обложки от Spotify и Apple Music чрез Lyprio, когато са налични. Използва повече място за съхранение и мобилни данни.</string>
 </resources>

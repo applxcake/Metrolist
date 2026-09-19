@@ -213,13 +213,8 @@
     <string name="animated_cover_cache">యానిమేటెడ్ కవర్ క్యాష్</string>
     <string name="max_animated_cover_cache_size">గరిష్ట కవర్ క్యాష్ పరిమాణం</string>
     <string name="clear_animated_cover_cache">యానిమేటెడ్ కవర్ క్యాష్ తొలగించండి</string>
-    <string name="animated_cover_resolution">యానిమేటెడ్ కవర్ నాణ్యత</string>
-    <string name="animated_cover_resolution_low">తక్కువ (360p)</string>
-    <string name="animated_cover_resolution_medium">మధ్య (720p)</string>
-    <string name="animated_cover_resolution_high">ఎక్కువ (1080p)</string>
-    <string name="animated_cover_resolution_original">మొదలైన</string>
     <string name="enable_animated_covers">యానిమేటెడ్ కవర్లను వాడండి.</string>
-    <string name="enable_animated_covers_desc">Apple Music నుంచి యానిమేటెడ్ ఆల్బమ్ చిత్రాలు దొరికితే చూపించండి. ఎక్కువ నిల్వ మరియు మొబైల్ డేటాను వాడుతుంది.</string>
+    <string name="enable_animated_covers_desc">అందుబాటులో ఉన్నప్పుడు Lyprio ద్వారా Spotify మరియు Apple Music యానిమేటెడ్ కవర్‌లను చూపించండి. ఎక్కువ నిల్వ మరియు మొబైల్ డేటాను ఉపయోగిస్తుంది.</string>
     <string name="pause_listen_history">విన్న చరిత్రను పాజ్ చేయండి</string>
     <string name="queue_youtube_history_when_offline">YouTube చరిత్ర ఆఫ్లైన ఉన్నప్పుడు క్యు‌ చెయండి</string>
     <string name="queue_youtube_history_when_offline_desc">ఇది ఉపయోగిస్తే, చరిత్ర సమకాలీకరణ చేసే పాటలు మీరు ఆన్‌లైన్ వచ్చాక మళ్ళీ పెటడ్డానికి ప్రయత్నిస్తాము. \"విన్న చరిత్ర ఆగిపోతుంది\" గాని చరిత్ర కాలపరిమానం ఇంకా ఉంటుంది</string>
@@ -382,7 +377,6 @@
     <string name="appearance_player">ప్లేయర్</string>
     <string name="appearance_player_style">ప్లేయర్ శైలి</string>
     <string name="appearance_player_style_description">ప్లేయర్, కవర్, నేపథ్యం, స్లైడర్, బట్టను రంగులు</string>
-    <string name="player_artwork_description">అధిక-రిజల్యూషన్ మరియు యానిమేటెడ్ చిత్రాలు.</string>
     <string name="miniplayer_style_description">నేపథ్యం మరియు రకం</string>
     <string name="layout">అమరిక</string>
     <string name="background">నేపథ్యం</string>

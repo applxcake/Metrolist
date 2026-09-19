@@ -215,13 +215,8 @@
     <string name="animated_cover_cache">Cache för animerade omslag</string>
     <string name="max_animated_cover_cache_size">Maximal storlek för cache för animerade omslag</string>
     <string name="clear_animated_cover_cache">Rensa cache för animerade omslag</string>
-    <string name="animated_cover_resolution">Kvalitet på animerat omslag</string>
-    <string name="animated_cover_resolution_low">Låg (360p)</string>
-    <string name="animated_cover_resolution_medium">Medel (720p)</string>
-    <string name="animated_cover_resolution_high">Hög (1080p)</string>
-    <string name="animated_cover_resolution_original">Original</string>
     <string name="enable_animated_covers">Aktivera animerade omslag</string>
-    <string name="enable_animated_covers_desc">Visa animerade skivomslag från Apple Music när sådana finns tillgängliga. Kräver mer lagringsutrymme och mobildata.</string>
+    <string name="enable_animated_covers_desc">Visa animerade omslag från Spotify och Apple Music via Lyprio när de finns tillgängliga. Kräver mer lagringsutrymme och mobildata.</string>
     <string name="pause_listen_history">Pausa lyssningshistorik</string>
     <string name="queue_youtube_history_when_offline">Lägg till YouTube-historik i kön när du är offline</string>
     <string name="queue_youtube_history_when_offline_desc">När funktionen är aktiverad görs ett nytt försök att synkronisera historiken för låtar som uppfyller kraven för detta så snart du är online igen. Inställningarna för att pausa lyssningshistoriken och för historikens varaktighet gäller fortfarande.</string>
@@ -388,7 +383,6 @@
     <string name="appearance_player">Spelare</string>
     <string name="appearance_player_style">Spelarstil</string>
     <string name="appearance_player_style_description">Spelare, omslag, bakgrunder, reglage, knappfärger</string>
-    <string name="player_artwork_description">Högupplöst och animerad grafik</string>
     <string name="miniplayer_style_description">Typ och bakgrund</string>
     <string name="layout">Layout</string>
     <string name="background">Bakgrund</string>
@@ -670,8 +664,6 @@
     <string name="lyrics_providers_loading">Söker efter leverantörer av låttexter…</string>
     <string name="use_rounded_rect_play_button">Använd rundad rektangulär uppspelningsknapp</string>
     <string name="artwork">Omslagsbilder</string>
-    <string name="apple_music_artwork_title">Apple Music-omslagsbild</string>
-    <string name="apple_music_artwork_description">Använd Apple Musics högupplösta omslagsbild som primär källa. Återgår till standardomslaget om ingen matchning hittas.</string>
     <string name="updates_title">Appuppdatering</string>
     <string name="updates_check">Sök efter uppdateringar</string>
     <string name="updates_checking">Söker efter uppdateringar…</string>

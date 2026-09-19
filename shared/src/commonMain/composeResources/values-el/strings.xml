@@ -193,4 +193,5 @@
     <string name="import_error_unsupported_playlist_entries">Αυτή η λίστα αναπαραγωγής περιέχει τοπικά αρχεία ή άμεσους συνδέσμους στους οποίους δεν έχει πρόσβαση το Android. Εισαγάγετε μια λίστα με συνδέσμους YouTube ή επιλέξτε τα τοπικά αρχεία σε υπολογιστή.</string>
     <string name="import_error_local_files_require_local_playlist">Τα τοπικά αρχεία ήχου μπορούν να εισαχθούν μόνο σε τοπική λίστα αναπαραγωγής.</string>
     <string name="import_error_file_read_failed">Δεν ήταν δυνατή η ανάγνωση του αρχείου λίστας αναπαραγωγής. Επιλέξτε το ξανά και παραχωρήστε πρόσβαση στο αρχείο.</string>
+    <string name="enable_animated_covers_desc">Εμφάνιση κινούμενων εξωφύλλων από το Spotify και το Apple Music μέσω του Lyprio, όταν είναι διαθέσιμα. Χρησιμοποιεί περισσότερο χώρο αποθήκευσης και δεδομένα κινητής.</string>
 </resources>

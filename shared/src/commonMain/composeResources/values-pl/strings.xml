@@ -231,13 +231,8 @@
     <string name="animated_cover_cache">Pamięć podręczna animowanych okładek</string>
     <string name="max_animated_cover_cache_size">Maksymalna pojemność pamięci podręcznej animowanych okładek</string>
     <string name="clear_animated_cover_cache">Wyczyść pamięć podręczną animowanych okładek</string>
-    <string name="animated_cover_resolution">Jakość animowanych okładek</string>
-    <string name="animated_cover_resolution_low">Niska (360p)</string>
-    <string name="animated_cover_resolution_medium">Średnia (720p)</string>
-    <string name="animated_cover_resolution_high">Wysoka (1080p)</string>
-    <string name="animated_cover_resolution_original">Oryginalna</string>
     <string name="enable_animated_covers">Włącz animowane okładki</string>
-    <string name="enable_animated_covers_desc">Wyświetlaj animowaną grafikę albumu z Apple Music, gdy jest dostępna. Zużywa więcej pamięci i danych komórkowych.</string>
+    <string name="enable_animated_covers_desc">Wyświetlaj animowane okładki ze Spotify i Apple Music przez Lyprio, gdy są dostępne. Zużywa więcej pamięci i danych komórkowych.</string>
     <string name="pause_listen_history">Wstrzymaj historię odtwarzania</string>
     <string name="queue_youtube_history_when_offline">Dodaj historię z YouTube do kolejki w trybie offline</string>
     <string name="queue_youtube_history_when_offline_desc">Po włączeniu utwory kwalifikujące się do synchronizacji historii są wysyłane ponownie po odzyskaniu połączenia z internetem. Zasady wstrzymywania historii oraz jej długości nadal obowiązują.</string>
@@ -406,7 +401,6 @@
     <string name="appearance_player">Odtwarzacz</string>
     <string name="appearance_player_style">Rodzaj odtwarzacza</string>
     <string name="appearance_player_style_description">Odtwarzacz, okładki, tła, suwaki, kolory przycisków</string>
-    <string name="player_artwork_description">Animowane okładki wysokiej rozdzielczości</string>
     <string name="miniplayer_style_description">Rodzaj i tło</string>
     <string name="layout">Układ</string>
     <string name="background">Tło</string>
@@ -702,8 +696,6 @@
     <string name="lyrics_providers_loading">Wyszukiwanie dostawców tekstów…</string>
     <string name="use_rounded_rect_play_button">Użyj zaokrąglonego prostokąta jako przycisku odtwarzania</string>
     <string name="artwork">Okładka</string>
-    <string name="apple_music_artwork_title">Okładka (Apple Music)</string>
-    <string name="apple_music_artwork_description">Użyj grafiki w wysokiej rozdzielczości z Apple Music jako głównego źródła. W przypadku braku dopasowania zostanie użyta domyślna grafika.</string>
     <string name="updates_title">Aktualizacja</string>
     <string name="updates_check">Sprawdź dostępność aktualizacji</string>
     <string name="updates_checking">Sprawdzam aktualizacje…</string>
@@ -2278,12 +2270,6 @@
     <string name="pinned">Przypięte</string>
     <string name="link_copied_to_clipboard">Link skopiowany do schowka</string>
     <string name="downloaded">Pobrane</string>
-    <string name="apple_music_artist_images_title">Zdjęcia wykonawców (Apple Music)</string>
-    <string name="apple_music_artist_images_description">Używaj zdjęć profilowych z Apple Music w wysokiej rozdzielczości na stronach wykonawców.</string>
-    <string name="apple_music_artist_videos_title">Wideo profilowe wykonawców (Apple Music)</string>
-    <string name="apple_music_artist_videos_description">Odtwarzaj animowane wideo profilowe z Apple Music na stronach wykonawców, gdy dostępne.</string>
-    <string name="apple_music_artist_video_quality_title">Jakość wideo profilu wykonawców</string>
-    <string name="apple_music_artist_video_quality_description">Wybierz maksymalną rozdzielczość dla animowanych wideo profilu wykonawców.</string>
     <string name="playback_error_sabr_attestation">YouTube odrzucił poświadczenie strumienia SABR.</string>
     <string name="playback_error_explicit_signed_in">Nie można odtworzyć tego utworu zawierającego wulgaryzmy w bieżącej sesji YouTube.</string>
     <string name="playback_error_explicit_sign_in">Zaloguj się do YouTube Music, aby odtworzyć ten utwór posiadający wulgaryzmy.</string>

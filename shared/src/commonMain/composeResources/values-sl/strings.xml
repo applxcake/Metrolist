@@ -230,13 +230,8 @@
     <string name="animated_cover_cache">Predpomnilnik animiranih naslovnic</string>
     <string name="max_animated_cover_cache_size">Največja velikost predpomnilnika za animirane naslovnice</string>
     <string name="clear_animated_cover_cache">Počisti predpomnilnik animiranih naslovnic</string>
-    <string name="animated_cover_resolution">Kvaliteta animiranih naslovnic</string>
-    <string name="animated_cover_resolution_low">Nizka (360p)</string>
-    <string name="animated_cover_resolution_medium">Srednja (720p)</string>
-    <string name="animated_cover_resolution_high">Visoka (1080p)</string>
-    <string name="animated_cover_resolution_original">Original</string>
     <string name="enable_animated_covers">Omogoči animirane naslovnice</string>
-    <string name="enable_animated_covers_desc">Prikaži animirane slike albumov iz storitve Apple Music, ko so na voljo. Porabi več prostora za shranjevanje in mobilnih podatkov.</string>
+    <string name="enable_animated_covers_desc">Prikaži animirane naslovnice iz storitev Spotify in Apple Music prek Lypria, ko so na voljo. Porabi več prostora in mobilnih podatkov.</string>
     <string name="pause_listen_history">Začasno ustavi zgodovino poslušanja</string>
     <string name="queue_youtube_history_when_offline">Dodaj zgodovino YouTuba v čakalno vrsto, ko ste brez povezave</string>
     <string name="search_history">Zgodovina iskanja</string>

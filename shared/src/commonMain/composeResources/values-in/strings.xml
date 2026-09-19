@@ -200,13 +200,8 @@
     <string name="youtube_playlists">Playlist YouTube</string>
     <string name="podcasts">Podcast</string>
     <string name="download_location">Lokasi unduhan</string>
-    <string name="animated_cover_resolution">Kualitas sampul animasi</string>
-    <string name="animated_cover_resolution_low">Rendah (360p)</string>
-    <string name="animated_cover_resolution_medium">Sedang (720p)</string>
-    <string name="animated_cover_resolution_high">Tinggi (1080p)</string>
-    <string name="animated_cover_resolution_original">Asli</string>
     <string name="enable_animated_covers">Aktifkan sampul animasi</string>
-    <string name="enable_animated_covers_desc">Tampilkan sampul album animasi dari Apple Music jika tersedia. Menggunakan lebih banyak penyimpanan dan data seluler.</string>
+    <string name="enable_animated_covers_desc">Tampilkan sampul animasi dari Spotify dan Apple Music melalui Lyprio jika tersedia. Menggunakan lebih banyak penyimpanan dan data seluler.</string>
     <string name="pause_listen_history">Jeda riwayat mendengarkan</string>
     <string name="queue_youtube_history_when_offline">Antrekan riwayat YouTube saat offline</string>
     <string name="search_history">Riwayat pencarian</string>
@@ -348,7 +343,6 @@
     <string name="appearance_player">Pemutar</string>
     <string name="appearance_player_style">Gaya pemutar</string>
     <string name="appearance_player_style_description">Pemutar, sampul, latar belakang, slider, warna tombol</string>
-    <string name="player_artwork_description">Sampul beresolusi tinggi dan animasi</string>
     <string name="miniplayer_style_description">Tipe dan latar belakang</string>
     <string name="layout">Tata letak</string>
     <string name="background">Latar belakang</string>
@@ -575,8 +569,6 @@
     <string name="lyrics_timing_word_synced">Lirik tersinkron per kata</string>
     <string name="lyrics_providers_loading">Mencari penyedia lirik…</string>
     <string name="artwork">Sampul</string>
-    <string name="apple_music_artwork_title">Sampul Apple Music</string>
-    <string name="apple_music_artwork_description">Gunakan sampul beresolusi tinggi dari Apple Music sebagai sumber utama. Gunakan sampul default jika tidak ditemukan kecocokan.</string>
     <string name="updates_title">Pembaruan aplikasi</string>
     <string name="updates_check">Cek pembaruan</string>
     <string name="updates_checking">Memeriksa pembaruan…</string>

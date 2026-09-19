@@ -163,9 +163,6 @@ class PlayerConnection(
     private val _isVideoModeResolving = MutableStateFlow(false)
     val isVideoModeResolving: StateFlow<Boolean> = _isVideoModeResolving.asStateFlow()
 
-    private val _effectiveArtworkUrl = MutableStateFlow<String?>(null)
-    val effectiveArtworkUrl: StateFlow<String?> = _effectiveArtworkUrl.asStateFlow()
-
     private val _currentPlaybackResource = MutableStateFlow<PlaybackResource?>(null)
     val currentPlaybackResource: StateFlow<PlaybackResource?> = _currentPlaybackResource.asStateFlow()
 
@@ -248,7 +245,6 @@ class PlayerConnection(
         _repeatMode.value = service.repeatMode.value
         scope.launch {
             player.currentSong.collect { song ->
-                if (_currentSong.value?.id != song?.id) _effectiveArtworkUrl.value = null
                 _currentSong.value = song
             }
         }
@@ -799,18 +795,7 @@ class PlayerConnection(
     fun blockArtist(artistId: String) {
     }
 
-    fun setEffectiveArtworkUrl(
-        songId: String,
-        url: String,
-    ) {
-        if (_currentSong.value?.id == songId) _effectiveArtworkUrl.value = url
-    }
-
     fun getCurrentPlaybackResource(): PlaybackResource? = _currentPlaybackResource.value
-
-    fun clearEffectiveArtworkUrl(songId: String? = null) {
-        if (songId == null || _currentSong.value?.id == songId) _effectiveArtworkUrl.value = null
-    }
 
     fun changeMusicVideoResolution(quality: MusicVideoQuality) {
         musicService?.changeMusicVideoResolution(quality)

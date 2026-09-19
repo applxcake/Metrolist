@@ -246,13 +246,8 @@
     <string name="animated_cover_cache">ذاكرة التخزين المؤقتة الأغلفة المتحركة</string>
     <string name="max_animated_cover_cache_size">الحد الاقصى للذاكرة المؤقتة للاغلفة المتحركة</string>
     <string name="clear_animated_cover_cache">حذف الذاكرة المؤقتة الاغلفة المتحركة</string>
-    <string name="animated_cover_resolution">جودة الاغلفة المتحركة</string>
-    <string name="animated_cover_resolution_low">منخفضة (360p)</string>
-    <string name="animated_cover_resolution_medium">متوسطة (720p)</string>
-    <string name="animated_cover_resolution_high">عالية (1080p)</string>
-    <string name="animated_cover_resolution_original">اصلية</string>
     <string name="enable_animated_covers">تفعيل الأغلفة المتحركة</string>
-    <string name="enable_animated_covers_desc">عرض أغلفة الألبومات المتحركة من Apple Music عند توفرها. يستهلك ذلك سعة تخزين إضافية وبيانات هاتف اكثر .</string>
+    <string name="enable_animated_covers_desc">اعرض أغلفة متحركة من Spotify وApple Music عبر Lyprio عند توفرها. يستخدم مساحة تخزين وبيانات جوال إضافية.</string>
     <string name="pause_listen_history">اوقف تاريخ الاستماع</string>
     <string name="queue_youtube_history_when_offline">إدراج سجل YouTube في قائمة الاغاني التالية أثناء عدم وجود اتصال</string>
     <string name="queue_youtube_history_when_offline_desc">عند التفعيل، ستتم إعادة محاولة مزامنة الأغاني المؤهلة لسجل الاستماع بمجرد عودة الاتصال بالإنترنت. تظل إعدادات إيقاف سجل الاستماع مؤقتاً والمدة الزمنية للسجل سارية.</string>

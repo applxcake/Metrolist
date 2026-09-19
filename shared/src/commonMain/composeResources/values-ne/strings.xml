@@ -215,13 +215,8 @@
     <string name="animated_cover_cache">एनिमेटेड कभर क्याश</string>
     <string name="max_animated_cover_cache_size">अधिकतम एनिमेटेड कभर क्याश आकार</string>
     <string name="clear_animated_cover_cache">एनिमेटेड कभर क्यास मेटाउनुहोस्</string>
-    <string name="animated_cover_resolution">एनिमेटेड कभर गुणसतर</string>
-    <string name="animated_cover_resolution_low">कम (360p)</string>
-    <string name="animated_cover_resolution_medium">मध्यम (720p)</string>
-    <string name="animated_cover_resolution_high">उच्च (1080p)</string>
-    <string name="animated_cover_resolution_original">मूल</string>
     <string name="enable_animated_covers">एनिमेटेड कभरहरू अन गर्नुहोस्</string>
-    <string name="enable_animated_covers_desc">उपलब्ध हुँदा Apple Music बाट अनिमेटेड एल्बम आर्टवर्क देखाउनुहोस्। यसले बढी स्टोरेज र मोबाइल डेटा प्रयोग गर्छ।</string>
+    <string name="enable_animated_covers_desc">उपलब्ध हुँदा Lyprio मार्फत Spotify र Apple Music का एनिमेटेड कभरहरू देखाउनुहोस्। यसले बढी स्टोरेज र मोबाइल डेटा प्रयोग गर्छ।</string>
     <string name="pause_listen_history">सुन्ने इतिहास रोक्नुहोस्</string>
     <string name="queue_youtube_history_when_offline">अफलाइन हुँदा YouTube इतिहास क्युमा राख्नुहोस्</string>
     <string name="queue_youtube_history_when_offline_desc">अन हुँदा, इतिहास सिंक गर्न योग्य गीतहरू तपाईं पुनः अनलाइन भएपछि एकपटक पुनः प्रयास गरिनेछन्। सुन्ने इतिहास पज गर्ने सेटिङ र इतिहासको अवधि भने लागू भइरहनेछन्।</string>
@@ -387,7 +382,6 @@
     <string name="appearance_player">प्लेयर</string>
     <string name="appearance_player_style">प्लेयर शैली</string>
     <string name="appearance_player_style_description">प्लेयर, कभर, पृष्ठभूमिहरू, स्लाइडर, बटनका रङहरू</string>
-    <string name="player_artwork_description">उच्च रिजोलुशन र एनिमेटेड कलाकृति</string>
     <string name="miniplayer_style_description">प्रकार र पृष्ठभूमि</string>
     <string name="layout">लेआउट</string>
     <string name="background">पृष्ठभूमि</string>
@@ -668,8 +662,6 @@
     <string name="lyrics_providers_loading">लिरिक्स प्रदायकहरू खोज्दै…</string>
     <string name="use_rounded_rect_play_button">गोलाकार कुनासहितको प्ले बटन प्रयोग गर्नुहोस्</string>
     <string name="artwork">कलाकृति</string>
-    <string name="apple_music_artwork_title">Apple Music को कलाकृति</string>
-    <string name="apple_music_artwork_description">Apple Music को उच्च-रिजोल्युसन आर्टवर्कलाई प्राथमिक स्रोतको रूपमा प्रयोग गर्नुहोस्। मिल्दो आर्टवर्क फेला नपरेमा डिफल्ट आर्टवर्क प्रयोग गरिनेछ।</string>
     <string name="updates_title">एप अपडेट</string>
     <string name="updates_check">अपडेटहरू खोज्नुहोस्</string>
     <string name="updates_checking">अपडेटहरू खोज्दै…</string>

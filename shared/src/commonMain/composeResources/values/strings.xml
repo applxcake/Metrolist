@@ -545,29 +545,17 @@
     <!-- Translators: Imperative action label for clear animated cover cache in the settings. -->
     <string name="clear_animated_cover_cache">Clear animated cover cache</string>
     <!-- Translators: Option or section label for animated cover resolution in the settings. -->
-    <string name="animated_cover_resolution">Animated cover quality</string>
     <!-- Translators: Supporting text for animated cover quality. Single-resolution clips are not resized by this setting. -->
-    <string name="animated_cover_resolution_desc">Single-resolution clips use their original resolution.</string>
     <!-- Translators: Option or section label for animated cover resolution low in the settings. -->
-    <string name="animated_cover_resolution_low">Low (360p)</string>
     <!-- Translators: Option or section label for animated cover resolution medium in the settings. -->
-    <string name="animated_cover_resolution_medium">Medium (720p)</string>
     <!-- Translators: Option or section label for animated cover resolution high in the settings. -->
-    <string name="animated_cover_resolution_high">High (1080p)</string>
     <!-- Translators: Animated-cover resolution option that keeps the source resolution. -->
-    <string name="animated_cover_resolution_original">Original</string>
     <!-- Translators: Quality setting for YouTube music videos used as animated canvas backgrounds. -->
-    <string name="youtube_canvas_quality">YouTube canvas quality</string>
     <!-- Translators: Supporting text for YouTube canvas quality. This is independent from normal music video quality. -->
-    <string name="youtube_canvas_quality_desc">Resolution used for YouTube music videos shown as canvas backgrounds.</string>
-    <string name="youtube_canvas_mode">YouTube canvas playback</string>
-    <string name="youtube_canvas_mode_desc">Choose whether YouTube canvas backgrounds use short clips or the full music video.</string>
-    <string name="youtube_canvas_mode_short_clips">Short clips</string>
-    <string name="youtube_canvas_mode_full_video">Full music video</string>
     <!-- Translators: Imperative action label for enable animated covers in the settings. -->
     <string name="enable_animated_covers">Enable animated covers</string>
     <!-- Translators: Supporting text beneath the enable animated covers option in the settings. -->
-    <string name="enable_animated_covers_desc">Display animated album artwork from Apple Music when available. Uses more storage and mobile data.</string>
+    <string name="enable_animated_covers_desc">Display animated covers from Spotify and Apple Music through Lyprio when available. Uses more storage and mobile data.</string>
 
     <!-- Translators: Imperative action label for pause listen history in the settings. -->
     <string name="pause_listen_history">Pause listen history</string>
@@ -998,7 +986,6 @@
     <!-- Translators: Supporting text beneath the player style option in the Appearance settings. -->
     <string name="appearance_player_style_description">Player, cover, backgrounds, slider, button colors</string>
     <!-- Translators: Supporting text beneath the player artwork option in the settings. -->
-    <string name="player_artwork_description">High-resolution and animated artwork</string>
     <!-- Translators: Supporting text beneath the miniplayer style option in the settings. -->
     <string name="miniplayer_style_description">Type and background</string>
     <!-- Translators: Option or section label for layout in the settings. -->
@@ -1567,9 +1554,7 @@
     <!-- Translators: Option or section label for artwork in the settings. -->
     <string name="artwork">Artwork</string>
     <!-- Translators: Heading for artwork in the Apple Music playlist import. -->
-    <string name="apple_music_artwork_title">Apple Music artwork</string>
     <!-- Translators: Supporting text beneath the artwork option in the Apple Music playlist import. -->
-    <string name="apple_music_artwork_description">Use Apple Music\u0027s high-resolution artwork as the primary source. Falls back to default artwork when a match isn\u0027t found.</string>
 
     <!-- Settings: Updates -->
     <!-- Translators: Heading for updates in the update settings. -->
@@ -3631,7 +3616,6 @@
     <!-- Translators: Option or section label for artist source YouTube in the settings. -->
     <string name="settings_artist_source_youtube" translatable="false">YouTube</string>
     <!-- Translators: Option or section label for artist source itunes in the settings. -->
-    <string name="settings_artist_source_itunes" translatable="false">iTunes</string>
     <!-- Translators: Option or section label for artist source Last.fm in the settings. -->
     <string name="settings_artist_source_lastfm" translatable="false">Last.fm</string>
     <!-- Translators: Option or section label for artist source custom in the settings. -->
@@ -4818,17 +4802,11 @@
     <!-- Translators: Label for downloaded in the media badges and playlist screen. -->
     <string name="downloaded">Downloaded</string>
     <!-- Translators: Heading for artist images in the Apple Music playlist import. -->
-    <string name="apple_music_artist_images_title">Apple Music artist images</string>
     <!-- Translators: Supporting text beneath the artist images option in the Apple Music playlist import. -->
-    <string name="apple_music_artist_images_description">Use high-resolution Apple Music profile images on artist pages.</string>
     <!-- Translators: Heading for artist videos in the Apple Music playlist import. -->
-    <string name="apple_music_artist_videos_title">Apple Music artist profile videos</string>
     <!-- Translators: Supporting text beneath the artist videos option in the Apple Music playlist import. -->
-    <string name="apple_music_artist_videos_description">Play animated Apple Music profile videos on artist pages when available.</string>
     <!-- Translators: Heading for artist video quality in the Apple Music playlist import. -->
-    <string name="apple_music_artist_video_quality_title">Artist profile video quality</string>
     <!-- Translators: Supporting text beneath the artist video quality option in the Apple Music playlist import. -->
-    <string name="apple_music_artist_video_quality_description">Choose the maximum resolution for animated artist profile videos.</string>
 
     <!-- Playback errors -->
     <!-- Translators: Error message about sabr attestation in the playback. -->
@@ -5180,13 +5158,4 @@
     <string name="device_connect_handoff_pending">Listen Together handoff is pending.</string>
     <string name="device_connect_handoff_failed">Listen Together could not resume. Playback continues locally.</string>
     <string name="canvas">Canvas</string>
-    <string name="canvas_content_order">Canvas content order</string>
-    <string name="canvas_content_order_desc">Choose which animated artwork source is tried first.</string>
-    <string name="canvas_source_spotify" translatable="false">Spotify Canvas</string>
-    <string name="canvas_source_youtube_music_video">YouTube music video</string>
-    <string name="canvas_source_apple_music" translatable="false">Apple Music</string>
-    <string name="artwork_sign_in">Sign in for Canvas</string>
-    <string name="artwork_sign_in_description">Connect an account for animated clips. Sign-in is saved on this device.</string>
-    <string name="artwork_sign_out">Sign out of Canvas</string>
-    <string name="artwork_sign_out_description">Clear the saved Canvas sign-in from this device.</string>
 </resources>

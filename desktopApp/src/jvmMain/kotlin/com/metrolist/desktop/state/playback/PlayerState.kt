@@ -10,12 +10,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import coil3.PlatformContext
-import coil3.request.ImageRequest
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.playback.PlaybackErrorReporter
 import com.metrolist.desktop.utils.AppLogger
-import com.metrolist.desktop.utils.DesktopImageLoader
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.HistoryEntry
 import com.metrolist.desktop.utils.HistoryRepository
@@ -29,7 +26,6 @@ import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.sabr.SabrFailureKind
 import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.BuildConfig
-import com.metrolist.shared.api.artwork.AppleMusicArtworkService
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
@@ -72,7 +68,6 @@ import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_VIDEO
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.varyRadioRecommendations
@@ -91,7 +86,6 @@ import com.metrolist.shared.playback.VideoPlayer
 import com.metrolist.shared.playback.VideoPlayerStats
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.playback.playbackCrossfadeProgress
-import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
@@ -100,7 +94,6 @@ import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.ScrobbleManager
-import com.metrolist.shared.utils.canonicalArtworkUrl
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.JvmPlaybackNetworkMonitor
 import com.metrolist.shared.youtube.playback.PlaybackErrorMessages
@@ -279,50 +272,26 @@ internal fun selectFreshRecommendations(
     return (eligible.filterNot { it.id in previousIds } + eligible.filter { it.id in previousIds }).take(limit)
 }
 
-internal data class RetainedArtworkUrls(
-    val appleMusicArtworkUrl: String?,
-    val animatedCoverUrl: String?,
-)
-
-internal fun retainedArtworkUrls(
+internal fun retainedAnimatedCoverUrl(
     previousSongId: String?,
     nextSongId: String?,
     previousAlbumId: String?,
     nextAlbumId: String?,
-    appleMusicArtworkUrl: String?,
     animatedCoverUrl: String?,
-    appleMusicArtworkEnabled: Boolean,
     animatedCoversEnabled: Boolean,
-): RetainedArtworkUrls {
-    val sameSong = previousSongId != null && previousSongId == nextSongId
-    val sameAlbum = previousAlbumId != null && previousAlbumId == nextAlbumId
-    val sameRelease = sameSong && previousAlbumId == nextAlbumId
-    return RetainedArtworkUrls(
-        appleMusicArtworkUrl = appleMusicArtworkUrl.takeIf { appleMusicArtworkEnabled && sameRelease },
-        animatedCoverUrl = animatedCoverUrl.takeIf { animatedCoversEnabled && (sameRelease || sameAlbum) },
-    )
-}
-
-internal fun resolvedCurrentArtworkUrl(
-    currentTrack: SongItem?,
-    appleMusicArtworkUrl: String?,
-    appleMusicArtworkSongId: String?,
 ): String? =
-    appleMusicArtworkUrl.takeIf { currentTrack?.id != null && currentTrack.id == appleMusicArtworkSongId }
-        ?: currentTrack?.previewThumbnailUrl
+    animatedCoverUrl.takeIf {
+        animatedCoversEnabled &&
+            previousSongId != null &&
+            previousSongId == nextSongId &&
+            previousAlbumId == nextAlbumId
+    }
 
 internal fun resolvedAnimatedCoverUrl(
     currentTrack: SongItem?,
     animatedCoverUrl: String?,
     animatedCoverSongId: String?,
-    animatedCoverAlbumId: String?,
-): String? {
-    val track = currentTrack ?: return null
-    return animatedCoverUrl.takeIf {
-        track.id == animatedCoverSongId ||
-            (track.album?.id != null && track.album?.id == animatedCoverAlbumId)
-    }
-}
+): String? = animatedCoverUrl.takeIf { currentTrack?.id != null && currentTrack.id == animatedCoverSongId }
 
 data class ListenTogetherPlaybackRequest(
     val song: SongItem,
@@ -362,8 +331,7 @@ object PlayerState {
     val listenTogetherPlaybackRequests: SharedFlow<ListenTogetherPlaybackRequest> = _listenTogetherPlaybackRequests.asSharedFlow()
     private val database by lazy { GlobalContext.get().get<MusicDatabase>() }
     private val musicVideoResolver by lazy { GlobalContext.get().get<MusicVideoResolver>() }
-    private val appleMusicArtworkService by lazy { AppleMusicArtworkService(GlobalYouTube.client) }
-    private val animatedArtworkService get() = AppState.animatedArtworkService
+    private val lyprioCanvasProvider get() = AppState.lyprioCanvasProvider
     private val scope = CoroutineScope(Dispatchers.Main + Job())
     private val castNetworkAddresses = ::systemCastNetworkAddresses
     val castManager =
@@ -568,23 +536,14 @@ object PlayerState {
     internal val desiredPlayback = MutableStateFlow(false)
     var currentTrack: SongItem? by mutableStateOf(null)
         private set
-    private var _appleMusicArtworkUrl: String? by mutableStateOf(null)
-    var appleMusicArtworkSongId: String? by mutableStateOf(null)
-        private set
-    val appleMusicArtworkUrl: String?
-        get() = _appleMusicArtworkUrl.takeIf { currentTrack?.id != null && currentTrack?.id == appleMusicArtworkSongId }
-
     private var _animatedCoverUrl: String? by mutableStateOf(null)
     var animatedCoverSongId: String? by mutableStateOf(null)
         private set
-    var animatedCoverAlbumId: String? by mutableStateOf(null)
-        private set
     val animatedCoverUrl: String?
-        get() = resolvedAnimatedCoverUrl(currentTrack, _animatedCoverUrl, animatedCoverSongId, animatedCoverAlbumId)
+        get() = resolvedAnimatedCoverUrl(currentTrack, _animatedCoverUrl, animatedCoverSongId)
 
     val currentArtworkUrl: String?
-        get() = resolvedCurrentArtworkUrl(currentTrack, _appleMusicArtworkUrl, appleMusicArtworkSongId)
-    private var artworkFetchJob: Job? = null
+        get() = currentTrack?.previewThumbnailUrl
     private var animatedCoverFetchJob: Job? = null
     var isPlaying by mutableStateOf(false)
     var isPlaybackLoading by mutableStateOf(false)
@@ -1476,85 +1435,23 @@ object PlayerState {
         startArtworkFetch: Boolean = true,
     ) {
         val previousTrack = currentTrack
-        val retained =
-            retainedArtworkUrls(
+        val retainedCoverUrl =
+            retainedAnimatedCoverUrl(
                 previousSongId = previousTrack?.id,
                 nextSongId = newTrack?.id,
                 previousAlbumId = previousTrack?.album?.id,
                 nextAlbumId = newTrack?.album?.id,
-                appleMusicArtworkUrl = _appleMusicArtworkUrl,
                 animatedCoverUrl = _animatedCoverUrl,
-                appleMusicArtworkEnabled = Settings.shared.enableAppleMusicArtwork,
                 animatedCoversEnabled = Settings.shared.enableAnimatedCovers,
             )
 
-        artworkFetchJob?.cancel()
-        if (retained.animatedCoverUrl == null) {
-            animatedCoverFetchJob?.cancel()
-        }
+        if (retainedCoverUrl == null) animatedCoverFetchJob?.cancel()
 
         currentTrack = newTrack
-        _appleMusicArtworkUrl = retained.appleMusicArtworkUrl
-        appleMusicArtworkSongId = if (retained.appleMusicArtworkUrl != null) newTrack?.id else null
-        _animatedCoverUrl = retained.animatedCoverUrl
-        animatedCoverSongId = if (retained.animatedCoverUrl != null) newTrack?.id else null
-        animatedCoverAlbumId = if (retained.animatedCoverUrl != null) newTrack?.album?.id else null
+        _animatedCoverUrl = retainedCoverUrl
+        animatedCoverSongId = if (retainedCoverUrl != null) newTrack?.id else null
 
-        if (newTrack != null && startArtworkFetch) {
-            if (retained.appleMusicArtworkUrl == null) {
-                fetchAppleMusicArtwork(newTrack)
-            }
-            if (retained.animatedCoverUrl == null) {
-                fetchAnimatedCover(newTrack)
-            }
-        }
-    }
-
-    private fun fetchAppleMusicArtwork(song: SongItem) {
-        if (!Settings.shared.enableAppleMusicArtwork) return
-        val artist = song.artists.joinToString(", ") { it.name }
-        if (artist.isBlank()) return
-        val songId = song.id
-
-        artworkFetchJob?.cancel()
-        artworkFetchJob =
-            scope.launch {
-                val artworkUrl =
-                    withContext(Dispatchers.IO) {
-                        appleMusicArtworkService.fetchArtwork(
-                            title = song.title,
-                            artist = artist,
-                            album = song.album?.name,
-                            explicit = song.artworkExplicitness,
-                        )
-                    }
-                if (artworkUrl != null && Settings.shared.enableAppleMusicArtwork && currentTrack?.id == songId) {
-                    preloadAppleMusicArtwork(artworkUrl)
-                    if (Settings.shared.enableAppleMusicArtwork && currentTrack?.id == songId) {
-                        _appleMusicArtworkUrl = artworkUrl
-                        appleMusicArtworkSongId = songId
-                    }
-                }
-            }
-    }
-
-    private suspend fun preloadAppleMusicArtwork(url: String) {
-        try {
-            withContext(Dispatchers.IO) {
-                val context = PlatformContext.INSTANCE
-                val request =
-                    ImageRequest
-                        .Builder(context)
-                        .data(canonicalArtworkUrl(url))
-                        .size(720, 720)
-                        .build()
-                DesktopImageLoader.create(context).execute(request)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // Preloading is an optimization; the normal image request still handles failures.
-        }
+        if (newTrack != null && startArtworkFetch && retainedCoverUrl == null) fetchAnimatedCover(newTrack)
     }
 
     private fun fetchAnimatedCover(song: SongItem) {
@@ -1567,18 +1464,24 @@ object PlayerState {
         animatedCoverFetchJob =
             scope.launch {
                 val result =
-                    withContext(Dispatchers.IO) {
-                        animatedArtworkService.fetchAnimatedCover(
-                            title = song.title,
-                            artist = artist,
-                            album = song.album?.name,
-                            explicit = song.artworkExplicitness,
-                        )
+                    try {
+                        withContext(Dispatchers.IO) {
+                            lyprioCanvasProvider?.getCanvases(
+                                title = song.title,
+                                artist = artist,
+                                album = song.album?.name,
+                                duration = song.duration?.times(1_000),
+                                videoId = song.id,
+                            )
+                        }
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        null
                     }
                 if (Settings.shared.enableAnimatedCovers && currentTrack?.id == songId) {
-                    _animatedCoverUrl = result?.url
+                    _animatedCoverUrl = result?.spotify ?: result?.appleMusic
                     animatedCoverSongId = songId
-                    animatedCoverAlbumId = song.album?.id
                 }
             }
     }
@@ -1598,20 +1501,6 @@ object PlayerState {
         videoPlayer.setPlaybackSpeed(playbackSpeed)
 
         scope.launch {
-            snapshotFlow { Settings.shared.enableAppleMusicArtwork }
-                .distinctUntilChanged()
-                .collectLatest { enabled ->
-                    if (enabled) {
-                        currentTrack?.let(::fetchAppleMusicArtwork)
-                    } else {
-                        artworkFetchJob?.cancel()
-                        _appleMusicArtworkUrl = null
-                        appleMusicArtworkSongId = null
-                    }
-                }
-        }
-
-        scope.launch {
             snapshotFlow { Settings.shared.enableAnimatedCovers }
                 .distinctUntilChanged()
                 .collectLatest { enabled ->
@@ -1621,25 +1510,6 @@ object PlayerState {
                         animatedCoverFetchJob?.cancel()
                         _animatedCoverUrl = null
                         animatedCoverSongId = null
-                        animatedCoverAlbumId = null
-                    }
-                }
-        }
-
-        scope.launch {
-            var previousResolution: AnimatedCoverResolution? = null
-            snapshotFlow { Settings.shared.animatedCoverResolution }
-                .distinctUntilChanged()
-                .collectLatest { resolution ->
-                    val previous = previousResolution
-                    previousResolution = resolution
-                    if (previous != null && previous != resolution) {
-                        animatedCoverFetchJob?.cancel()
-                        _animatedCoverUrl = null
-                        animatedCoverSongId = null
-                        animatedCoverAlbumId = null
-                        animatedArtworkService.clearCache()
-                        currentTrack?.let(::fetchAnimatedCover)
                     }
                 }
         }
@@ -2070,12 +1940,6 @@ object PlayerState {
                                     ArtistSource.CUSTOM -> {
                                         ArtistState.getCustomArtistBanner(artistId ?: firstArtist.name)
                                             ?: ArtistState.fetchLastFmIcon(firstArtist.name)
-                                    }
-
-                                    // Fallback to Last.fm if no custom banner set
-
-                                    else -> {
-                                        null
                                     }
                                 }
 

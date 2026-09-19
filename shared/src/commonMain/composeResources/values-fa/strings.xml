@@ -226,4 +226,5 @@
     <string name="auto_load_more">ترانه‌های بیشتر رو به صورت خودکار بارگیری کن</string>
     <string name="auto_load_more_desc">درصف های مخلوطی و رادیو، به‌صورت خودکار ترانه‌های مشابه اضافه کن</string>
     <string name="auto_skip_next_on_error">بعد از خطاء پخش، به صورت خودکار به ترانه بعدی برو</string>
+    <string name="enable_animated_covers_desc">در صورت موجود بودن، جلدهای متحرک Spotify و Apple Music را از طریق Lyprio نمایش دهید. فضای ذخیره‌سازی و داده تلفن همراه بیشتری مصرف می‌کند.</string>
 </resources>

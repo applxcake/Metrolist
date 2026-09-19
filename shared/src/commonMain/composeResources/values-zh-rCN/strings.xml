@@ -200,10 +200,6 @@
     <string name="youtube_playlists">YouTube 播放列表</string>
     <string name="podcasts">播客</string>
     <string name="download_location">下载位置</string>
-    <string name="animated_cover_resolution_low">低 (360p)</string>
-    <string name="animated_cover_resolution_medium">中等 (720p)</string>
-    <string name="animated_cover_resolution_high">高 (1080p)</string>
-    <string name="animated_cover_resolution_original">原始</string>
     <string name="pause_listen_history">暂停听歌历史</string>
     <string name="queue_youtube_history_when_offline_desc">启用后，符合历史记录同步条件的歌曲将在您重新联网后重试。暂停收听历史记录和记录时长设置仍然有效。</string>
     <string name="search_history">搜索历史</string>
@@ -472,6 +468,6 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">音乐视频质量</string>
     <string name="max_animated_cover_cache_size">最大动态封面缓存大小</string>
     <string name="clear_animated_cover_cache">清除动态封面缓存</string>
-    <string name="animated_cover_resolution">动态封面质量</string>
     <string name="enable_animated_covers">启用动态封面</string>
+    <string name="enable_animated_covers_desc">可用时，通过 Lyprio 显示 Spotify 和 Apple Music 的动态封面。会使用更多存储空间和移动数据。</string>
 </resources>

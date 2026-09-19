@@ -67,12 +67,8 @@ val PendingRemoteLibraryRemovalKeysJsonKey = stringPreferencesKey("pendingRemote
 val DeletedPlaylistIdsJsonKey = stringPreferencesKey("deletedPlaylistIdsJson")
 
 // Cache settings
-val AppleMusicArtistImagesKey = booleanPreferencesKey("enableAppleMusicArtistArtwork")
-val AppleMusicArtistVideosKey = booleanPreferencesKey("enableAppleMusicArtistVideos")
-val AppleMusicArtistVideoResolutionKey = stringPreferencesKey("appleMusicArtistVideoResolution")
 val MusicVideoCacheJsonKey = stringPreferencesKey("musicVideoCacheJson")
 val MusicVideoQualityKey = stringPreferencesKey("musicVideoQuality")
-val YouTubeCanvasModeKey = stringPreferencesKey("youtubeCanvasMode")
 val SeekDurationSecondsKey = intPreferencesKey("seekDurationSeconds")
 
 enum class SongSortType {
