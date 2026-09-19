@@ -466,18 +466,18 @@
     <string name="privacy_settings_title">Privacidade</string>
     <string name="history_duration_desc">Tempo de reprodução mínima antes de salvar para o histórico</string>
     <string name="privacy_blocklists">Listas de bloqueio</string>
-    <string name="blocked_songs">Músicas marcadas como \u0027Não gostei\u0027</string>
+    <string name="blocked_songs">Músicas marcadas como \'Não gostei\'</string>
     <string name="blocked_songs_desc">Músicas puladas e ocultadas das filas, recomendações e estatísticas</string>
     <string name="blocked_artists">Artistas bloqueados</string>
     <string name="blocked_artists_desc">Artistas bloqueados das filas, recomendações e estatísticas</string>
-    <string name="blocked_songs_empty">Nenhuma música marcada como \u0027Não Gostei\u0027</string>
+    <string name="blocked_songs_empty">Nenhuma música marcada como \'Não Gostei\'</string>
     <string name="blocked_songs_empty_desc">Marcar uma música como \"Não Gostei\" para o manter fora da reprodução e recomendações.</string>
     <string name="blocked_artists_empty">Sem artistas bloqueados</string>
     <string name="blocked_artists_empty_desc">Bloquear um artista do menu do reprodutor para não os incluir na reprodução e recomendações.</string>
     <plurals name="blocked_songs_count">
-        <item quantity="one">%1$d música marcada como \u0027Não Gostei\u0027</item>
-        <item quantity="many">%1$d de músicas marcadas como \u0027Não Gostei\u0027</item>
-        <item quantity="other">%1$d músicas marcadas como \u0027Não Gostei\u0027</item>
+        <item quantity="one">%1$d música marcada como \'Não Gostei\'</item>
+        <item quantity="many">%1$d de músicas marcadas como \'Não Gostei\'</item>
+        <item quantity="other">%1$d músicas marcadas como \'Não Gostei\'</item>
     </plurals>
     <plurals name="blocked_artists_count">
         <item quantity="one">%1$d artista bloqueado</item>
@@ -569,7 +569,7 @@
     <string name="backup_restore_busy">Trabalhando…</string>
     <string name="backup_sensitive_title">Backup sensível</string>
     <string name="backup_sensitive_message">Backups contém suas chaves de API, credenciais de conta, cookies de autenticação, tokens de sessão, e outras informações sensíveis. Qualquer um com esse arquivo PODERÁ acessar suas contas. Guarde com segurança e NUNCA COMPARTILHE.</string>
-    <string name="restore_in_progress">Restaurando seu backup…\nO Metrolist irá reiniciar automaticamente.</string>
+    <string name="restore_in_progress">Restaurando seu backup...\nO Metrolist irá reiniciar automaticamente.</string>
     <string name="scrobble_section">Scrobbling</string>
     <string name="scrobble_not_connected">Não conectado</string>
     <string name="scrobble_signed_in_as">Entrou como %1$s</string>
@@ -847,8 +847,8 @@
     <string name="device_connect_logs_clip_label">Registros de Conexão do Dispositivo</string>
     <string name="device_has_no_microphone">Este dispositivo não possui um microfone.</string>
     <string name="discord_unknown_album">Álbum desconhecido</string>
-    <string name="disliked_song">Marcada como \u0027Não gostei\u0027</string>
-    <string name="dislike_song">Marcar como \u0027Não gostei\u0027</string>
+    <string name="disliked_song">Marcada como \'Não gostei\'</string>
+    <string name="dislike_song">Marcar como \'Não gostei\'</string>
     <string name="done">Feito</string>
     <string name="download_not_found">Download não encontrado</string>
     <string name="download_notifications_required">Notificações são necessárias para downloads</string>
@@ -1033,10 +1033,10 @@
     <string name="refreshing">Atualizando</string>
     <string name="remove">Excluir</string>
     <string name="remove_all">Remover tudo</string>
-    <string name="removed_dislike">\u0027Não gostei\u0027 removido</string>
+    <string name="removed_dislike">\'Não gostei\' removido</string>
     <string name="removed_download">Download removido</string>
     <string name="removed_from_library">Removido da biblioteca</string>
-    <string name="remove_dislike">Remover \u0027Não gostei\u0027</string>
+    <string name="remove_dislike">Remover \'Não gostei\'</string>
     <string name="remove_from_device">Removido do dispositivo</string>
     <string name="remove_from_favorites">Remover dos favoritos</string>
     <string name="remove_from_recent_question">Remover da aba recentes?</string>
@@ -1638,7 +1638,7 @@
     <string name="detail_explicit">Explícito</string>
     <string name="detail_none">Nenhum</string>
     <string name="detail_title">Título</string>
-    <string name="dislike_this_song_on_youtube_music">Marca essa música como \u0027Não gostei\u0027 no YouTube Music</string>
+    <string name="dislike_this_song_on_youtube_music">Marca essa música como \'Não gostei\' no YouTube Music</string>
     <string name="unknown_error">Desconhecido</string>
     <string name="listen_together_how_it_works_body">Ouvir em Conjunto permite que você ouça música em sincronia com seus amigos. O anfitrião controla a reprodução e os convidados seguem automaticamente.</string>
     <string name="listen_together_how_it_works_bullets">• Crie uma sala para se tornar o anfitrião\n• Compartilhe o código da sala com amigos\n• Convidados podem entrar usando o código da sala\n• Apenas o anfitrião pode controlar a reprodução</string>
