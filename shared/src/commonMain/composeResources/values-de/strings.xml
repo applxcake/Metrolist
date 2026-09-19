@@ -1924,12 +1924,12 @@
     <string name="shortcuts_navigation_interface">Navigation &amp; Oberfläche</string>
     <string name="shortcut_play_pause">Wiedergabe / Pause</string>
     <string name="shortcut_seek_backward_forward">5s vor / zurück springen</string>
-    <string name="shortcut_jump_percent" formatted="false">Zu 0\u0025 – 90\u0025 springen</string>
+    <string name="shortcut_jump_percent" formatted="false">Zu 0% – 90% springen</string>
     <string name="shortcut_next_track">Nächster Titel</string>
     <string name="shortcut_previous_track">Vorheriger Titel</string>
     <string name="shortcut_toggle_shuffle">Shuffle umschalten</string>
     <string name="shortcut_cycle_repeat">Wiederholmodus durchschalten</string>
-    <string name="shortcut_volume_up_down">Lautstärke um 10\u0025 erhöhen/verringern</string>
+    <string name="shortcut_volume_up_down">Lautstärke um 10% erhöhen/verringern</string>
     <string name="shortcut_volume_step">Lautstärke schrittweise erhöhen / verringern</string>
     <string name="shortcut_mute_unmute">Stummschalten / Stummschaltung aufheben</string>
     <string name="shortcut_toggle_video">Video-Modus / Ansicht umschalten</string>
