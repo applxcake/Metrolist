@@ -1436,4 +1436,16 @@
     </plurals>
     <string name="seek_duration_description">Secondi da saltare con i tasti freccia</string>
     <string name="gradient">Gradiente</string>
+    <string name="shuffle_playlist_first">Riproduci casualmente playlist/album prima</string>
+    <string name="shuffle_playlist_first_desc">In riproduzione casuale, riproduci prima tutti i brani dalla playlist o dall\'album originali, poi contenuti simili</string>
+    <string name="animated_cover_resolution_desc">Clips a risoluzione singola utilizzano la loro risoluzione originale.</string>
+    <string name="youtube_canvas_quality">Qualità dei canvas di YouTube</string>
+    <string name="youtube_canvas_quality_desc">Risoluzione utilizzata per i video musicali di YouTube, mostrati come canvas sullo sfondo.</string>
+    <string name="youtube_canvas_mode">Riproduzione dei canvas di YouTube</string>
+    <string name="youtube_canvas_mode_desc">Scegli se utilizzare brevi clip o l\'intero video musicale per gli sfondi canvas da YouTube.</string>
+    <string name="youtube_canvas_mode_short_clips">Brevi clips</string>
+    <string name="youtube_canvas_mode_full_video">Video musicale completo</string>
+    <string name="prevent_duplicate_tracks_in_queue">Previeni doppioni nella coda</string>
+    <string name="prevent_duplicate_tracks_in_queue_desc">Quando viene aggiunto un brano alla coda, rimuovilo dalla sua posizione precedente, qualora già presente</string>
+    <string name="skip_silence_instant">Salta subito il silenzio</string>
 </resources>
