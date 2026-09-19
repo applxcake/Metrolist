@@ -704,4 +704,6 @@
     <string name="lastfm_enable_description">Scroblar faixas reproduzidas para a tua conta do Last.fm</string>
     <string name="lastfm_home_title">Os teus scrobbles do Last.fm</string>
     <string name="lastfm_connect_description">Coloca as tuas credenciais do Last.fm para ativar o scrobbling</string>
+    <string name="lastfm_friends_title">Atividade de amigos</string>
+    <string name="lastfm_friends_description">Mostra o que os teus amigos estão a ouvir no menu lateral</string>
 </resources>
