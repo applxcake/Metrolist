@@ -1107,7 +1107,7 @@
     <string name="start_typing_to_search_music">Tippe, um Musik zu suchen</string>
     <string name="statistics_activity">Aktivität</string>
     <string name="statistics_detailed">Detailliert</string>
-    <string name="statistics_duration_hours_minutes">%1$dStd. %2$dMin.</string>
+    <string name="statistics_duration_hours_minutes">%1$d Std. %2$d Min.</string>
     <string name="statistics_duration_minutes">%1$dMin.</string>
     <string name="statistics_hour_track_count">%1$s · %2$s</string>
     <string name="statistics_lifetime">Lebenszeit</string>
