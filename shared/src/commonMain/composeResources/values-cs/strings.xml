@@ -1419,10 +1419,6 @@
     <string name="crossfade_gapless_desc">Nepřecházet pokud album je bez mezer</string>
     <string name="lyrics_romanize_title">Přepis do latinky</string>
     <string name="offline_content">Offline obsah</string>
-    <string name="romanizer_feature_name">Přepsat knihovny do latinky</string>
-    <string name="romanizer_download_description">Stáhni si lokální Japonštinu (15MB) a Čínskou knihovnu latinky, pro rychlejší zážitek v offline režimu.</string>
-    <string name="romanizer_installed">Nainstalováno</string>
-    <string name="romanizer_download_failed">Stahování selhalo</string>
     <string name="settings_ai_lyrics_translation">Překlad textů skladeb pomocí AI</string>
     <string name="update_available_title">Aktualizace je dostupná</string>
     <string name="cast">Odeslat</string>
@@ -1986,7 +1982,6 @@
     <string name="import_error_unsupported_playlist_entries">Tento playlist obsahuje místní soubory nebo přímé odkazy, ke kterým Android nemá přístup. Importujte playlist s odkazy na YouTube nebo vyberte místní soubory na počítači.</string>
     <string name="import_error_local_files_require_local_playlist">Místní zvukové soubory lze importovat pouze do místního playlistu.</string>
     <string name="import_error_file_read_failed">Soubor playlistu se nepodařilo přečíst. Vyberte jej znovu a povolte přístup k souboru.</string>
-    <string name="romanizer_downloading">Stahování (%1$d%2$s)…</string>
     <string name="lyrics_offset">Posun textu skladby</string>
     <string name="import_duplicate_playlist_title">Playlist již existuje</string>
     <string name="import_duplicate_playlist_message">Playlist s názvem \u0022%1$s\u0022 již existuje s %2$d skladbami. Přesto importovat?</string>

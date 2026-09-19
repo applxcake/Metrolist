@@ -21,15 +21,9 @@ fun rememberSmoothLyricsPosition(
     isPlaying: Boolean,
     songId: String? = null,
 ): Long {
-    var smoothPosition by remember { mutableStateOf(currentPosition) }
-    var lastSamplePosition by remember { mutableStateOf(currentPosition) }
-    var lastSampleTimeMs by remember { mutableStateOf(MetrolistClock.nowMs()) }
-
-    LaunchedEffect(songId) {
-        lastSamplePosition = currentPosition
-        lastSampleTimeMs = MetrolistClock.nowMs()
-        smoothPosition = currentPosition
-    }
+    var smoothPosition by remember(songId) { mutableStateOf(currentPosition) }
+    var lastSamplePosition by remember(songId) { mutableStateOf(currentPosition) }
+    var lastSampleTimeMs by remember(songId) { mutableStateOf(MetrolistClock.nowMs()) }
 
     LaunchedEffect(currentPosition) {
         val prevSample = lastSamplePosition
@@ -40,7 +34,7 @@ fun rememberSmoothLyricsPosition(
         }
     }
 
-    LaunchedEffect(isPlaying) {
+    LaunchedEffect(isPlaying, songId) {
         if (!isPlaying) {
             smoothPosition = lastSamplePosition
             return@LaunchedEffect

@@ -19,7 +19,6 @@ import coil3.SingletonImageLoader
 import com.chuckerteam.chucker.api.ChuckerCollector
 import com.chuckerteam.chucker.api.ChuckerInterceptor
 import com.chuckerteam.chucker.api.RetentionManager
-import com.google.android.play.core.splitcompat.SplitCompat
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.di.appModule
 import com.metrolist.android.locale.AppLocale
@@ -29,7 +28,6 @@ import com.metrolist.android.onboarding.shouldApplyTvContinuePlaybackDefault
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.DownloadService
 import com.metrolist.android.playback.MusicService
-import com.metrolist.android.playback.RomanizerDownloadManager
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.utils.AppIcon
@@ -93,7 +91,6 @@ class App :
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(AppLocale.wrap(base))
-        SplitCompat.install(this)
     }
 
     override fun onCreate() {
@@ -142,7 +139,6 @@ class App :
             modules(coreModule, sharedModule, appModule)
         }
         Timber.tag(TAG).d("Koin init complete elapsed=%dms", SystemClock.elapsedRealtime() - koinStart)
-        get<RomanizerDownloadManager>().initIfInstalled()
         get<CoroutineScope>().launch(start = CoroutineStart.UNDISPATCHED) {
             val cache = PreprocessedPlayerCache(cacheDir.resolve("ejs"))
             get<YouTubeCipherService>().setPreprocessedPlayerCache(cache::read, cache::write)

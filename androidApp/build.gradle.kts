@@ -168,8 +168,6 @@ android {
         getByName("main").res.directories.add(rootProject.file("shared/src/commonMain/composeResources").absolutePath)
     }
 
-    dynamicFeatures += ":romanizer"
-
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -273,7 +271,6 @@ dependencies {
     implementation(libs.markdown.renderer.m3)
     implementation(libs.markdown.renderer.coil3)
     implementation(libs.splashscreen)
-    implementation(libs.playDelivery)
 
     releaseImplementation(libs.sentry.android.ndk)
 

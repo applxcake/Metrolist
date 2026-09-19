@@ -1352,10 +1352,6 @@
     <string name="crossfade_gapless_desc">Övergång används inte om albumet är gaplöst</string>
     <string name="lyrics_romanize_title">Romanisering</string>
     <string name="offline_content">Offlineinnehåll</string>
-    <string name="romanizer_feature_name">Romaniseringsbibliotek</string>
-    <string name="romanizer_download_description">Ladda ner lokala japanska (15MB) och kinesiska romaniseringsbibliotek för bättre offlineprestanda.</string>
-    <string name="romanizer_installed">Installerad</string>
-    <string name="romanizer_download_failed">Nedladdning misslyckades</string>
     <string name="settings_ai_lyrics_translation">AI-översättning av låttexter</string>
     <string name="update_available_title">Uppdatering tillgänglig</string>
     <string name="cast">Sänd</string>
@@ -1835,6 +1831,5 @@
     <string name="import_error_local_files_require_local_playlist">Lokala ljudfiler kan bara importeras till en lokal spellista.</string>
     <string name="import_error_file_read_failed">Det gick inte att läsa spellistefilen. Välj den igen och ge åtkomst till filen.</string>
     <string name="lyrics_offset">Låttextförskjutning</string>
-    <string name="romanizer_downloading">Laddar ner (%1$d%2$s)…</string>
     <string name="downloading_percent">Ladda ner... %1$d%2$s</string>
 </resources>

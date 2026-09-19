@@ -267,7 +267,7 @@ fun MetrolistApp(
         }
     }
 
-    val systemJvmLocale = AppLocale.systemLocale()
+    val systemJvmLocale = AppLocale.systemLocale(context)
     val systemCountry = systemJvmLocale.country
     val systemLanguage = systemJvmLocale.language
 

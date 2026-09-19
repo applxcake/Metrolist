@@ -40,12 +40,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -70,7 +73,6 @@ import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.fadingEdge
 import com.metrolist.shared.ui.utils.modifier.springPlacement
-import com.metrolist.shared.utils.MetrolistClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -127,67 +129,12 @@ fun LyricsView(
     val secondaryTextColor = remember(textColor) { textColor.copy(alpha = 0.7f) }
     val textMeasurer = rememberTextMeasurer()
 
-    var smoothPosition by remember { mutableStateOf(currentPosition) }
+    val smoothPosition = rememberSmoothLyricsPosition(currentPosition, isPlaying, songId?.toString())
+    val latestSmoothPosition = rememberUpdatedState(smoothPosition)
     val lyricsPosition = lyricsPositionForOffset(smoothPosition, timingOffsetMs)
-
-    var lastSamplePosition by remember { mutableStateOf(currentPosition) }
-    var lastSampleTimeMs by remember { mutableStateOf(MetrolistClock.nowMs()) }
-
-    LaunchedEffect(songId) {
-        lastSamplePosition = currentPosition
-        lastSampleTimeMs = MetrolistClock.nowMs()
-        smoothPosition = currentPosition
-    }
-
-    LaunchedEffect(currentPosition) {
-        val prevSample = lastSamplePosition
-        lastSamplePosition = currentPosition
-        lastSampleTimeMs = MetrolistClock.nowMs()
-        if (!isPlaying || abs(currentPosition - prevSample) > 1000L) {
-            smoothPosition = currentPosition
-        }
-    }
 
     DisposableEffect(Unit) {
         onDispose(onLyricsClosed)
-    }
-
-    LaunchedEffect(isPlaying) {
-        if (!isPlaying) {
-            smoothPosition = lastSamplePosition
-            return@LaunchedEffect
-        }
-        lastSamplePosition = currentPosition
-        lastSampleTimeMs = MetrolistClock.nowMs()
-        smoothPosition = currentPosition
-
-        var lastFrameTime = -1L
-        var estimate = currentPosition.toDouble()
-        while (true) {
-            withFrameMillis { frameTime ->
-                if (lastFrameTime == -1L) lastFrameTime = frameTime
-                val dtMs = (frameTime - lastFrameTime).coerceIn(0L, 100L)
-                lastFrameTime = frameTime
-
-                estimate += dtMs
-
-                val now = MetrolistClock.nowMs()
-                val elapsedSinceSample = (now - lastSampleTimeMs).coerceIn(0L, 2000L)
-                val speed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
-                val extrapolatedReal = (lastSamplePosition + (elapsedSinceSample * speed)).toDouble()
-
-                val error = extrapolatedReal - estimate
-                val absError = abs(error)
-                estimate +=
-                    when {
-                        absError > 500.0 -> error
-                        absError > 100.0 -> error * 0.4
-                        else -> error * 0.15
-                    }
-
-                smoothPosition = estimate.toLong()
-            }
-        }
     }
 
     var isAutoScrollEnabled by rememberSaveable { mutableStateOf(true) }
@@ -346,7 +293,7 @@ fun LyricsView(
     val scrollTargetState =
         remember(lyricsItemIndex, retimedLyrics, adjustedEndMaxByIndex, isLrcSynced, shouldFollowPlayback, timingOffsetMs) {
             derivedStateOf {
-                val currentLyricsPos = lyricsPositionForOffset(smoothPosition, timingOffsetMs)
+                val currentLyricsPos = lyricsPositionForOffset(latestSmoothPosition.value, timingOffsetMs)
                 if (!isLrcSynced || retimedLyrics.isEmpty()) return@derivedStateOf LyricsScrollTarget(-1, emptyList())
                 val currentActiveIndices = findActiveRetimedLineIndices(retimedLyrics, adjustedEndMaxByIndex, currentLyricsPos)
                 val currentIdx =
@@ -404,9 +351,18 @@ fun LyricsView(
         derivedStateOf { lazyListState.isScrollInProgress && !scrollInCode.value }
     }
 
-    LaunchedEffect(isManualScrolling) {
-        if (isManualScrolling) isAutoScrollEnabled = false
-    }
+    val manualScrollConnection =
+        remember {
+            object : NestedScrollConnection {
+                override fun onPreScroll(
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    if (source == NestedScrollSource.UserInput) isAutoScrollEnabled = false
+                    return Offset.Zero
+                }
+            }
+        }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val viewportHeightPx = constraints.maxHeight.toFloat()
@@ -574,6 +530,7 @@ fun LyricsView(
                                 modifier =
                                     Modifier
                                         .fillMaxSize()
+                                        .nestedScroll(manualScrollConnection)
                                         .layout { measurable, constraints ->
                                             val extraHeightPx = keepAliveZonePx * 2
                                             val placeable =

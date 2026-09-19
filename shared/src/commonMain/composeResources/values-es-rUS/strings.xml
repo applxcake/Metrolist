@@ -1391,11 +1391,6 @@
     <string name="crossfade_gapless_desc">No aplicar desvanecimiento si el álbum es continuo (sin pausa entre canciones)</string>
     <string name="lyrics_romanize_title">Romanización</string>
     <string name="offline_content">Contenido sin conexión</string>
-    <string name="romanizer_feature_name">Librerías de Romanización</string>
-    <string name="romanizer_download_description">Descarga las librerías locales de romanización para japonés (15 MB) y chino para mejor rendimiento sin conexión.</string>
-    <string name="romanizer_downloading">Descargando (%1$d%2$s)…</string>
-    <string name="romanizer_installed">Instalada</string>
-    <string name="romanizer_download_failed">Error en la descarga</string>
     <string name="lyrics_offset">Ajuste de sincronía de letras</string>
     <string name="settings_ai_lyrics_translation">Traducción de letras con IA</string>
     <string name="update_available_title">Actualización disponible</string>

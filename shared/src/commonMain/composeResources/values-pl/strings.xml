@@ -1427,10 +1427,6 @@
     <string name="crossfade_gapless_desc">Nie stosuj płynnego przejścia między utworami, jeśli album jest bez przerw</string>
     <string name="lyrics_romanize_title">Romanizacja</string>
     <string name="offline_content">Treści offline</string>
-    <string name="romanizer_feature_name">Biblioteki romanizacji</string>
-    <string name="romanizer_download_description">Pobierz lokalne biblioteki romanizacji japońskie (15MB) i chińskie dla lepszej wydajności offline.</string>
-    <string name="romanizer_installed">Zainstalowane</string>
-    <string name="romanizer_download_failed">Pobieranie nieudane</string>
     <string name="settings_ai_lyrics_translation">Tłumaczenie tekstów AI</string>
     <string name="update_available_title">Dostępna aktualizacja</string>
     <string name="cast">Rzutowanie</string>
@@ -2449,5 +2445,4 @@
     <string name="downloading_percent">Pobieranie… %1$d%2$s</string>
     <string name="lastfm_scrobble_percentage">Procent: %1$d%2$s</string>
     <string name="lyrics_offset">Przesunięcie tekstu</string>
-    <string name="romanizer_downloading">Pobieranie (%1$d%2$s)…</string>
 </resources>

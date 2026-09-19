@@ -1386,11 +1386,6 @@
     <string name="crossfade_gapless_desc">Nu aplica tranziția dacă albumul nu are pauze</string>
     <string name="lyrics_romanize_title">Romanizare</string>
     <string name="offline_content">Conținut offline</string>
-    <string name="romanizer_feature_name">Biblioteci de romanizare</string>
-    <string name="romanizer_download_description">Descarcă local bibliotecile japoneze (15MB) și de romanizare chineze pentru o performanță offline mai bună.</string>
-    <string name="romanizer_downloading">Se descarcă (%1$d%2$s)…</string>
-    <string name="romanizer_installed">Instalat</string>
-    <string name="romanizer_download_failed">Descărcarea a eșuat</string>
     <string name="lyrics_offset">Decalaj versuri</string>
     <string name="settings_ai_lyrics_translation">Traducere versuri cu AI</string>
     <string name="update_available_title">Actualizare disponibilă</string>

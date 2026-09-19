@@ -983,8 +983,6 @@
     <string name="save_changes">परिवर्तनहरू संरक्षण गर्नुहोस्</string>
     <string name="crossfade_duration">क्रॉसफेड अवधि</string>
     <string name="offline_content">अफलाइन सामग्री</string>
-    <string name="romanizer_feature_name">रोमनीकरण लाइब्रेरीहरू</string>
-    <string name="romanizer_download_failed">डाउनलोड विफल भयो</string>
     <string name="update_available_title">अपडेट उपलब्ध छ</string>
     <string name="cache_size_warning_title">थोरै कुर्नुहोस्!</string>
     <string name="cache_size_warning_message">तपाईंले हाल प्रयोग भइरहेको क्यास (%1$s) भन्दा कम क्यास आकार सीमा रोज्नुभएको छ। जारी राख्नुभयो भने, नयाँ सीमाअनुसार केही क्यास गरिएका %2$s हटाइनेछन्। त्यहीँ पनि जारी राख्ने?</string>
@@ -1086,7 +1084,6 @@
     <string name="updates_download_progress">अपडेट डाउनलोड गरिँदै: %1$d%2$s</string>
     <string name="device_connect_summary">आफ्नो नेटवर्कमा उही खातामा साइन इन गरेका उपकरणहरू जोड्नुहोस्। एन्क्रिप्टेड (ECDH + AES-GCM)।</string>
     <string name="device_connect_permission_needed">LAN खोजका लागि नजिकका उपकरणहरूको अनुमति आवश्यक छ।</string>
-    <string name="romanizer_downloading">डाउनलोडिँदै (%1$d%2$s)…</string>
     <string name="downloading_percent">डाउनलोड गरिँदै…%1$d%2$s</string>
     <string name="lastfm_scrobble_percentage">प्रतिशत: %1$d%2$s</string>
 </resources>

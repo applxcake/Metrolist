@@ -6,9 +6,6 @@ import platform.Foundation.NSStringTransformStripDiacritics
 import platform.Foundation.stringByApplyingTransform
 
 internal actual fun romanizeMandarin(text: String): String {
-    val registered = RomanizerRegistry.mandarinRomanizer?.romanize(text)
-    if (registered != null) return registered
-
     if (text.isBlank()) return text
     return runCatching {
         val ns = text as Any as NSString

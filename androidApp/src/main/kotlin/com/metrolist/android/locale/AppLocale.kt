@@ -21,13 +21,26 @@ object AppLocale {
         return Locale.forLanguageTag(raw.replace('_', '-')).toLanguageTag().takeUnless { it == "und" } ?: SYSTEM
     }
 
-    fun systemLocale(): Locale =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            Resources.getSystem().configuration.locales[0]
-        } else {
-            @Suppress("DEPRECATION")
-            Resources.getSystem().configuration.locale
-        }
+    fun systemLocale(context: Context): Locale {
+        val resourceLocale =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                Resources.getSystem().configuration.locales[0]
+            } else {
+                @Suppress("DEPRECATION")
+                Resources.getSystem().configuration.locale
+            }
+        val managedLocale =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context
+                    .getSystemService(LocaleManager::class.java)
+                    .systemLocales
+                    .takeUnless(LocaleList::isEmpty)
+                    ?.get(0)
+            } else {
+                null
+            }
+        return selectSystemLocale(managedLocale, resourceLocale)
+    }
 
     fun applySelection(
         context: Context,
@@ -44,7 +57,7 @@ object AppLocale {
             context.getSystemService(LocaleManager::class.java).applicationLocales =
                 locale?.let(::LocaleList) ?: LocaleList.getEmptyLocaleList()
         }
-        Locale.setDefault(locale ?: systemLocale())
+        Locale.setDefault(locale ?: systemLocale(context))
     }
 
     fun sync(context: Context) = applySelection(context, Settings.shared.appLanguage)
@@ -62,6 +75,11 @@ object AppLocale {
         }
         return context.createConfigurationContext(configuration)
     }
+
+    internal fun selectSystemLocale(
+        managedLocale: Locale?,
+        resourceLocale: Locale,
+    ): Locale = managedLocale ?: resourceLocale
 
     internal fun resolveSelectedLocale(
         value: String?,

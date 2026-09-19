@@ -2965,15 +2965,10 @@
     <!-- Translators: Option or section label for offline content in the settings. -->
     <string name="offline_content">Offline content</string>
     <!-- Translators: Label for feature name in the lyrics romanization. -->
-    <string name="romanizer_feature_name">Romanization Libraries</string>
     <!-- Translators: Supporting text beneath the download option in the lyrics romanization. -->
-    <string name="romanizer_download_description">Download local Japanese (15MB) and Chinese romanization libraries for better offline performance.</string>
     <!-- Translators: Progress or status message for downloading in the lyrics romanization. %1$d is the percentage; %2$s is the percent symbol. -->
-    <string name="romanizer_downloading">Downloading (%1$d%2$s)…</string>
     <!-- Translators: Label for installed in the lyrics romanization. -->
-    <string name="romanizer_installed">Installed</string>
     <!-- Translators: Error message about download in the lyrics romanization. -->
-    <string name="romanizer_download_failed">Download failed</string>
 
     <!-- Lyrics Offset Settings -->
     <!-- Translators: Label for offset in the lyrics. -->

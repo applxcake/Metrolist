@@ -1379,10 +1379,6 @@
     <string name="crossfade_gapless_desc">Não fazer o crossfade se o álbum não tiver intervalos</string>
     <string name="lyrics_romanize_title">Romanização</string>
     <string name="offline_content">Conteúdo Offline</string>
-    <string name="romanizer_feature_name">Bibliotecas de Romanização</string>
-    <string name="romanizer_download_description">Baixar localmente romanizações Japonesas e Chinesas (15MB) para melhor desempenho offline.</string>
-    <string name="romanizer_installed">Instalado</string>
-    <string name="romanizer_download_failed">O download falhou</string>
     <string name="settings_ai_lyrics_translation">Traduções IA de letras</string>
     <string name="update_available_title">Atualização disponível</string>
     <string name="cast">Transmitir</string>
@@ -1726,6 +1722,5 @@
     <string name="updates_download_progress">Baixando a atualização: %1$d%2$s</string>
     <string name="device_connect_summary">Conectar dispositivos na sua rede que estejam conectados na mesma conta. Criptografado (ECDH + AES-GCM).</string>
     <string name="device_connect_permission_needed">A permissão de dispositivos próximos é necessária para descoberta em LAN.</string>
-    <string name="romanizer_downloading">Baixando (%1$d%2$s)…</string>
     <string name="lyrics_offset">Deslocamento das letras</string>
 </resources>

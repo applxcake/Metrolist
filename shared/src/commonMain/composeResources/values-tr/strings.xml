@@ -1352,11 +1352,6 @@
     <string name="crossfade_gapless_desc">Albüm kesintisizse çapraz geçiş yapma</string>
     <string name="lyrics_romanize_title">Latinize etme</string>
     <string name="offline_content">Çevrimdışı içerik</string>
-    <string name="romanizer_feature_name">Latinizasyon Kitaplıkları</string>
-    <string name="romanizer_download_description">Daha iyi çevrimdışı performans için yerel Japonca (15 MB) ve Çince latinizasyon kitaplıklarını indirin.</string>
-    <string name="romanizer_downloading">İndiriliyor (%2$s%1$d)…</string>
-    <string name="romanizer_installed">Yüklendi</string>
-    <string name="romanizer_download_failed">İndirme başarısız oldu</string>
     <string name="lyrics_offset">Şarkı Sözü Zaman Kayması</string>
     <string name="settings_ai_lyrics_translation">Yapay Zekâ Şarkı Sözü Çevirisi</string>
     <string name="update_available_title">Güncelleme mevcut</string>

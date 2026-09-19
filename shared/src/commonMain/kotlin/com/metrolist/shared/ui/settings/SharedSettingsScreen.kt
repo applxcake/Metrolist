@@ -234,9 +234,6 @@ data class SharedSettingsHost(
     val playbackSpeedDescription: String? = null,
     val homeSections: List<SettingsHomeSection> = emptyList(),
     val onHomeSectionVisibilityChanged: (String, Boolean) -> Unit = { _, _ -> },
-    val romanizerStatus: String? = null,
-    val romanizerDownloadEnabled: Boolean = false,
-    val onDownloadRomanizer: (() -> Unit)? = null,
     val fontPrimaryActions: List<SettingsHostAction> = emptyList(),
     val fontDownloadActions: List<SettingsHostAction> = emptyList(),
     val privacyDiagnosticActions: List<SettingsHostAction> = emptyList(),
@@ -2230,18 +2227,6 @@ fun rememberMetrolistSettingsRegistry(
                     description = stringResource(Res.string.lyrics_romanization_detect_cyrillic_per_line_description),
                     checked = settings.lyricsRomanizeCyrillicByLine,
                 ) { settings.lyricsRomanizeCyrillicByLine = it }
-            }
-            if (host.onDownloadRomanizer != null && host.romanizerStatus != null) {
-                group("offline", stringResource(Res.string.offline_content)) {
-                    action(
-                        id = "downloadRomanizer",
-                        title = stringResource(Res.string.romanizer_feature_name),
-                        description = stringResource(Res.string.romanizer_download_description),
-                        valueLabel = host.romanizerStatus,
-                        enabled = host.romanizerDownloadEnabled,
-                        onClick = host.onDownloadRomanizer,
-                    )
-                }
             }
             group(
                 id = "languages",

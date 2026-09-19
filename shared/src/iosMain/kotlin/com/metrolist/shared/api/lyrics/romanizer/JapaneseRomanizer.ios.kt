@@ -6,9 +6,6 @@ import platform.Foundation.NSStringTransformToLatin
 import platform.Foundation.stringByApplyingTransform
 
 internal actual fun romanizeJapanese(text: String): String {
-    val registered = RomanizerRegistry.japaneseRomanizer?.romanize(text)
-    if (registered != null) return registered
-
     val kanaRomanized = LyricsRomanizer.romanizeKana(text)
     if (text.none { it in '\u3400'..'\u9fff' || it in '\uf900'..'\ufaff' || it.isHighSurrogate() }) return kanaRomanized
 

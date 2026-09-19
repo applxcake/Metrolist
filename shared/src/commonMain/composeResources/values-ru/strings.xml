@@ -1430,10 +1430,6 @@
     <string name="crossfade_gapless_desc">Не применять кроссфейд, если альбом без пауз между треками</string>
     <string name="lyrics_romanize_title">Романизация</string>
     <string name="offline_content">Офлайн контент</string>
-    <string name="romanizer_feature_name">Библиотеки романизации</string>
-    <string name="romanizer_download_description">Скачайте локальные библиотеки романизации для японского (15МБ) и китайского языков для лучшей производительности в офлайн.</string>
-    <string name="romanizer_installed">Установлено</string>
-    <string name="romanizer_download_failed">Скачивание не удалось</string>
     <string name="settings_ai_lyrics_translation">AI перевод текста песен</string>
     <string name="update_available_title">Доступно обновление</string>
     <string name="cast">Трансляция</string>
@@ -2451,6 +2447,5 @@
     <string name="import_error_file_read_failed">Не удалось прочитать файл плейлиста. Выберите его снова и предоставьте доступ к файлу.</string>
     <string name="lastfm_scrobble_percentage">Процент: %1$d%2$s</string>
     <string name="downloading_percent">Скачивание… %1$d%2$s</string>
-    <string name="romanizer_downloading">Скачивание (%1$d%2$s)…</string>
     <string name="lyrics_offset">Смещение текста песен</string>
 </resources>

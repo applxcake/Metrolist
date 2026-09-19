@@ -33,7 +33,6 @@ COMPATIBLE_CHANGED_RESOURCES = {
 
 CROSS_PLATFORM_PERCENT_RESOURCES = {
     "updates_download_progress",
-    "romanizer_downloading",
     "downloading_percent",
     "lastfm_scrobble_percentage",
 }

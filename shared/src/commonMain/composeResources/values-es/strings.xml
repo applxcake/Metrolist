@@ -1391,10 +1391,6 @@
     <string name="crossfade_gapless_desc">No aplicar fundido cruzado si el álbum es sin espacios</string>
     <string name="lyrics_romanize_title">Romanización</string>
     <string name="offline_content">Contenido sin conexión</string>
-    <string name="romanizer_feature_name">Bibliotecas de Romanización</string>
-    <string name="romanizer_download_description">Descargue bibliotecas locales de romanización japonesa (15 MB) y china para obtener un mejor rendimiento sin conexión.</string>
-    <string name="romanizer_installed">Instalado</string>
-    <string name="romanizer_download_failed">Descarga fallida</string>
     <string name="settings_ai_lyrics_translation">Traducción de letras con IA</string>
     <string name="update_available_title">Actualización disponible</string>
     <string name="cast">Transmitir</string>
@@ -2405,7 +2401,6 @@
     <string name="import_error_unsupported_playlist_entries">Esta lista de reproducción contiene archivos locales o enlaces directos a los que Android no puede acceder. Importa una lista con enlaces de YouTube o elige los archivos locales en el equipo de escritorio.</string>
     <string name="import_error_local_files_require_local_playlist">Los archivos de audio locales solo se pueden importar en una lista de reproducción local.</string>
     <string name="import_error_file_read_failed">No se pudo leer el archivo de la lista de reproducción. Vuelve a elegirlo y concede acceso al archivo.</string>
-    <string name="romanizer_downloading">Descargando (%1$d%2$s)…</string>
     <string name="lyrics_offset">Offset de letras</string>
     <string name="downloading_percent">Descargando… %1$d%2$s</string>
     <string name="lastfm_scrobble_percentage">Porcentaje: %1$d%2$s</string>
