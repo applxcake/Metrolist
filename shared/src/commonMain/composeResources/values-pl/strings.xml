@@ -2006,12 +2006,12 @@
     <string name="shortcuts_navigation_interface">Nawigacja i Interfejs</string>
     <string name="shortcut_play_pause">Odtwarzaj / Pauza</string>
     <string name="shortcut_seek_backward_forward">Przewijaj wstecz / do przodu o 5s</string>
-    <string name="shortcut_jump_percent" formatted="false">Przeskocz do 0\u0025 – 90\u0025</string>
+    <string name="shortcut_jump_percent" formatted="false">Przeskocz do 0% – 90%</string>
     <string name="shortcut_next_track">Następny utwór</string>
     <string name="shortcut_previous_track">Poprzedni utwór</string>
     <string name="shortcut_toggle_shuffle">Przełącz losowanie</string>
     <string name="shortcut_cycle_repeat">Zmień tryb powtarzania</string>
-    <string name="shortcut_volume_up_down">Zwiększ / zmniejsz głośność o 10\u0025</string>
+    <string name="shortcut_volume_up_down">Zwiększ / zmniejsz głośność o 10%</string>
     <string name="shortcut_volume_step">Zwiększ / zmniejsz głośność o jeden poziom</string>
     <string name="shortcut_mute_unmute">Wycisz / Włącz dźwięk</string>
     <string name="shortcut_toggle_video">Przełącz tryb wideo</string>
