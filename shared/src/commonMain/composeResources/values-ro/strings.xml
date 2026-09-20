@@ -2455,4 +2455,19 @@
     <string name="device_connect_forget_title">Uiți de %1$s?</string>
     <string name="device_connect_sync_stale_queue">Coada s-a modificat. Încearcă din nou.</string>
     <string name="device_connect_handoff_failed">Funcția Ascultă împreună nu a putut fi reluată. Redarea va continua local.</string>
+    <string name="animated_cover_resolution_desc">Clipurile cu o singură rezoluție folosesc rezoluția originală.</string>
+    <string name="youtube_canvas_quality">Calitatea canvasului YouTube</string>
+    <string name="youtube_canvas_quality_desc">Rezoluția folosită pentru videoclipurile muzicale YouTube afișate ca fundale canvas.</string>
+    <string name="youtube_canvas_mode">Redare canvas YouTube</string>
+    <string name="youtube_canvas_mode_desc">Alege dacă fundalurile canvas YouTube folosesc clipuri scurte sau videoclipul muzical complet.</string>
+    <string name="youtube_canvas_mode_short_clips">Clipuri scurte</string>
+    <string name="youtube_canvas_mode_full_video">Videoclip muzical complet</string>
+    <string name="canvas">Canvas</string>
+    <string name="canvas_content_order">Ordinea conținutului Canvas</string>
+    <string name="canvas_content_order_desc">Alege ce sursă de imagini animate este încercată mai întâi.</string>
+    <string name="canvas_source_youtube_music_video">Videoclip muzical YouTube</string>
+    <string name="artwork_sign_in">Autentificare pentru Canvas</string>
+    <string name="artwork_sign_in_description">Conectează un cont pentru clipuri animate. Autentificarea este salvată pe acest dispozitiv.</string>
+    <string name="artwork_sign_out">Deconectează-te de la Canvas</string>
+    <string name="artwork_sign_out_description">Șterge autentificarea Canvas salvată de pe acest dispozitiv.</string>
 </resources>
