@@ -1703,7 +1703,7 @@
     <string name="settings_floating_search">Плавающий поиск</string>
     <string name="settings_floating_search_description">Открыть поиск во всплывающем окне</string>
     <string name="settings_system_window_frame">Системная рамка окна</string>
-    <string name="settings_system_window_frame_description">Использовать системную рамку окна вместо пользовательских декораций. Требуется перезапуск.</string>
+    <string name="settings_system_window_frame_description">Использует системную рамку окна вместо пользовательских декораций. Требуется перезапуск.</string>
     <string name="settings_crop_album_art">Обрезать обложку альбома</string>
     <string name="settings_crop_album_art_description">Обрезать обложку альбома под интерфейс плеера</string>
     <string name="settings_default">По умолчанию</string>
@@ -2484,4 +2484,6 @@
     <string name="device_connect_offline">Офлайн</string>
     <string name="lyrics_show_translations">Показать переводы</string>
     <string name="device_connect_sync_stale_queue">Очередь изменилась. Попробуйте снова.</string>
+    <string name="canvas">Холст</string>
+    <string name="youtube_canvas_mode_short_clips">Короткие клипы</string>
 </resources>
