@@ -2481,4 +2481,19 @@
     <string name="device_connect_split_conflict">Kolejki uległy zmianie po obu stronach. Połącz się ponownie, aby wybrać jedną.</string>
     <string name="device_connect_unshareable_queue">Ta kolejka zawiera pliki lokalne i nie może być udostępniana.</string>
     <string name="device_connect_handoff_pending">Oczekiwanie na przekazanie sesji Słuchaj Razem.</string>
+    <string name="animated_cover_resolution_desc">Klipy z pojedynczą rozdzielczością zachowują swoją oryginalną rozdzielczość.</string>
+    <string name="youtube_canvas_quality">Jakość animowanego tła YouTube</string>
+    <string name="youtube_canvas_quality_desc">Rozdzielczość używana dla teledysków z YouTube wyświetlanych jako animowane tła.</string>
+    <string name="youtube_canvas_mode">Odtwarzanie animowanego tła YouTube</string>
+    <string name="youtube_canvas_mode_desc">Wybierz, czy animowane tła YouTube używają krótkich klipów czy pełnego teledysku.</string>
+    <string name="youtube_canvas_mode_short_clips">Krótkie klipy</string>
+    <string name="youtube_canvas_mode_full_video">Pełny teledysk</string>
+    <string name="canvas">Animowane tło</string>
+    <string name="canvas_content_order">Kolejność treści animowanego tła</string>
+    <string name="canvas_content_order_desc">Wybierz, które źródło animowanego tła jest sprawdzane jako pierwsze.</string>
+    <string name="canvas_source_youtube_music_video">Teledysk z YouTube</string>
+    <string name="artwork_sign_in">Zaloguj się, aby korzystać z animowanego tła</string>
+    <string name="artwork_sign_in_description">Połącz konto, aby korzystać z animowanych klipów. Logowanie jest zapisywane na tym urządzeniu.</string>
+    <string name="artwork_sign_out">Wyloguj się i wyłącz animowane tła</string>
+    <string name="artwork_sign_out_description">Wyczyść zapisane dane logowania dla animowanych teł z tego urządzenia.</string>
 </resources>
