@@ -22,7 +22,7 @@ class LegacySettingsMigrationTest {
         assertEquals(LibraryContentSort.MANUAL, settings.libraryContentSort)
         assertEquals(PlayerThumbnailStyle.COMPACT, settings.playerThumbnailStyle)
         assertEquals(PlayerBackgroundStyle.SOLID, settings.playerBackgroundStyle)
-        assertEquals(4, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(5, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -41,6 +41,22 @@ class LegacySettingsMigrationTest {
         assertEquals(ThemeMode.DARK, settings.themeMode)
         assertEquals(42L, settings.selectedThemeColor)
         assertEquals(75f, settings.topListLength)
+    }
+
+    @Test
+    fun migratesPureBlackToggleToThemeMode() {
+        val backing =
+            MapSettings(
+                "settingsMigrationVersion" to 4,
+                "themeMode" to ThemeMode.AUTO.ordinal,
+                "pureBlack" to true,
+            )
+
+        val settings = Settings(backing)
+
+        assertEquals(ThemeMode.PURE_BLACK, settings.themeMode)
+        assertFalse(backing.hasKey("pureBlack"))
+        assertEquals(5, backing.getInt("settingsMigrationVersion", 0))
     }
 
     @Test
@@ -219,7 +235,7 @@ class LegacySettingsMigrationTest {
 
         migrateLegacySettings(backing)
 
-        assertEquals(4, backing.getInt("settingsMigrationVersion", 0))
+        assertEquals(5, backing.getInt("settingsMigrationVersion", 0))
         assertTrue(
             listOf(
                 "enableMusicVideos",
@@ -246,6 +262,7 @@ class LegacySettingsMigrationTest {
                     "lastFmUsername" to "canonical",
                     "lastfmUsername" to "alias",
                     "selectedThemeColor" to 7,
+                    "pureBlack" to true,
                     "similarContent" to false,
                     "autoLoadMore" to true,
                     "topListLength" to "80",
@@ -259,6 +276,7 @@ class LegacySettingsMigrationTest {
 
         assertEquals("canonical", portable.entries.single { it.key == "lastFmUsername" }.value)
         assertEquals("7", portable.entries.single { it.key == "selectedThemeColor" }.value)
+        assertEquals(ThemeMode.PURE_BLACK.ordinal.toString(), portable.entries.single { it.key == "themeMode" }.value)
         assertEquals("80.0", portable.entries.single { it.key == "topListLength" }.value)
         assertEquals("false", portable.entries.single { it.key == "autoLoadMore" }.value)
         assertEquals("LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS,UNISON", portable.entries.single { it.key == "lyricsEnabledProviders" }.value)

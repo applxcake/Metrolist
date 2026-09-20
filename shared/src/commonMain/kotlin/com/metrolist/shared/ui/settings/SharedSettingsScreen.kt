@@ -846,21 +846,7 @@ fun rememberMetrolistSettingsRegistry(
                 choices = themeChoices,
                 selectedChoiceId = selectedThemeMode.name,
             ) { id ->
-                val mode = ThemeMode.valueOf(id)
-                settings.themeMode = mode
-                when (mode) {
-                    ThemeMode.LIGHT, ThemeMode.DARK -> settings.pureBlack = false
-                    ThemeMode.PURE_BLACK -> settings.pureBlack = true
-                    ThemeMode.AUTO -> Unit
-                }
-            }
-            switch(
-                id = "pureBlackInDarkMode",
-                title = stringResource(Res.string.pure_black),
-                checked = settings.pureBlack,
-                enabled = settings.themeMode == ThemeMode.AUTO || settings.themeMode == ThemeMode.DARK,
-            ) {
-                settings.pureBlack = it
+                settings.themeMode = ThemeMode.valueOf(id)
             }
             val appIconChoices = host.hostChoices[SettingsHostChoice.APP_ICON].orEmpty()
             if (appIconChoices.isNotEmpty()) {
@@ -1188,14 +1174,6 @@ fun rememberMetrolistSettingsRegistry(
                     checked = settings.swipeToRemoveSong,
                 ) { settings.swipeToRemoveSong = it }
             }
-            group("misc", stringResource(Res.string.appearance_misc)) {
-                switch(
-                    id = "haptics",
-                    title = stringResource(Res.string.appearance_enable_haptic_feedback),
-                    description = stringResource(Res.string.appearance_enable_haptic_feedback_description),
-                    checked = settings.enableHapticFeedback,
-                ) { settings.enableHapticFeedback = it }
-            }
         }
         group("autoPlaylists", stringResource(Res.string.appearance_auto_playlists)) {
             switch("showLiked", stringResource(Res.string.appearance_show_liked_playlist), checked = settings.showLikedPlaylist) {
@@ -1220,6 +1198,16 @@ fun rememberMetrolistSettingsRegistry(
                 switch("showCached", stringResource(Res.string.appearance_show_cached_playlist), checked = settings.showCachedPlaylist) {
                     settings.showCachedPlaylist = it
                 }
+            }
+        }
+        if (host.platform == SettingsPlatform.ANDROID) {
+            group("misc", stringResource(Res.string.appearance_misc)) {
+                switch(
+                    id = "haptics",
+                    title = stringResource(Res.string.appearance_enable_haptic_feedback),
+                    description = stringResource(Res.string.appearance_enable_haptic_feedback_description),
+                    checked = settings.enableHapticFeedback,
+                ) { settings.enableHapticFeedback = it }
             }
         }
     }
@@ -1438,7 +1426,7 @@ fun rememberMetrolistSettingsRegistry(
         )
     val musicVideoQualityChoices =
         listOf(
-            SettingsChoice(MusicVideoQuality.AUTO.name, stringResource(Res.string.music_video_quality_auto)),
+            SettingsChoice(MusicVideoQuality.AUTO.name, stringResource(Res.string.audio_quality_auto)),
             SettingsChoice(MusicVideoQuality.P2160.name, "4K (2160p)"),
             SettingsChoice(MusicVideoQuality.P1080.name, "1080p"),
             SettingsChoice(MusicVideoQuality.P720.name, "720p"),

@@ -475,8 +475,8 @@
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Default resolution used for music videos</string>
     <!-- Translators: Label for quality smart; retained for translation compatibility but not currently referenced by app code. -->
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Smart</string>
-    <!-- Translators: Label for quality auto in the music video playback. -->
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Auto (Recommended)</string>
+    <!-- Translators: Label for automatic music video quality. -->
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Auto</string>
     <!-- Translators: Label for quality resolution in the music video playback. %1$s is the vertical video resolution. -->
     <string name="music_video_quality_resolution" translatable="false">%1$sp</string>
     <!-- Translators: Label for resolution in the music video playback. -->

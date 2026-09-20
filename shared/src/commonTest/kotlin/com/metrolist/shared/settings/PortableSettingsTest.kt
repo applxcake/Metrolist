@@ -300,6 +300,24 @@ class PortableSettingsTest {
     }
 
     @Test
+    fun legacyPureBlackBackupRestoresThemeMode() {
+        val backup =
+            PortableSettings(
+                entries =
+                    listOf(
+                        PortableSetting("themeMode", SettingType.INT, ThemeMode.AUTO.ordinal.toString()),
+                        PortableSetting("pureBlack", SettingType.BOOLEAN, "true"),
+                    ),
+            )
+        val backing = FakeSettings()
+
+        Settings(backing).importPortableSettings(backup)
+
+        assertEquals(ThemeMode.PURE_BLACK, Settings(backing).themeMode)
+        assertFalse(backing.hasKey("pureBlack"))
+    }
+
+    @Test
     fun retiredSettingTypesAndValuesRemainStrict() {
         val settings = Settings(FakeSettings())
 

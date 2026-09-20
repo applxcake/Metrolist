@@ -6,7 +6,7 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 private const val LEGACY_MIGRATION_VERSION_KEY = "settingsMigrationVersion"
 private const val LEGACY_VALUE_MIGRATION_VERSION = 2
-private const val LEGACY_MIGRATION_VERSION = 4
+private const val LEGACY_MIGRATION_VERSION = 5
 
 private val removedPlayerSettingsKeys =
     setOf(
@@ -53,6 +53,7 @@ internal val removedLegacyKeys =
         "listenTogetherPairedRoomCode",
         "listenTogetherAutoJoinPairedRoom",
         "deviceConnectRequireApproval",
+        "pureBlack",
     ) + removedPlayerSettingsKeys + removedArtworkSettingsKeys
 
 internal val legacyAliases =
@@ -133,7 +134,6 @@ private val booleanKeys =
         "blockAiSlopArtists",
         "materialYouEnabled",
         "dynamicTheme",
-        "pureBlack",
         "animatedGradient",
         "enableHapticFeedback",
         "sideMenuWelcomeSeen",
@@ -269,6 +269,10 @@ private val floatKeys =
 internal fun migrateLegacySettings(settings: KmpSettings) {
     val migrationVersion = settings.readIntOrNull(LEGACY_MIGRATION_VERSION_KEY) ?: 0
     if (migrationVersion >= LEGACY_MIGRATION_VERSION) return
+    if (settings.readBooleanOrNull("pureBlack") == true) {
+        settings.putInt("themeMode", ThemeMode.PURE_BLACK.ordinal)
+    }
+    settings.remove("pureBlack")
     if (migrationVersion >= LEGACY_VALUE_MIGRATION_VERSION) {
         (removedPlayerSettingsKeys + removedArtworkSettingsKeys).forEach(settings::remove)
         settings.putInt(LEGACY_MIGRATION_VERSION_KEY, LEGACY_MIGRATION_VERSION)

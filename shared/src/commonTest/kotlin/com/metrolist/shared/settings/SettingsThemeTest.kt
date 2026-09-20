@@ -8,24 +8,27 @@ import kotlin.test.assertTrue
 
 class SettingsThemeTest {
     @Test
-    fun autoModeFollowsSystemThemeWithoutChangingSelection() {
-        val settings =
-            Settings(
-                MapSettings(
-                    "themeMode" to ThemeMode.AUTO.name,
-                    "systemInDarkTheme" to true,
-                ),
-            )
+    fun pureBlackIsAThemeMode() {
+        val settings = Settings(MapSettings("systemInDarkTheme" to true))
 
-        settings.pureBlack = true
         assertTrue(settings.getCurrentThemeIsDark())
-        assertTrue(settings.isPureBlackTheme())
-        assertEquals(ThemeMode.AUTO, settings.themeMode)
+        assertFalse(settings.isPureBlackTheme())
 
         settings.systemInDarkTheme = false
 
         assertFalse(settings.getCurrentThemeIsDark())
         assertFalse(settings.isPureBlackTheme())
         assertEquals(ThemeMode.AUTO, settings.themeMode)
+
+        settings.themeMode = ThemeMode.PURE_BLACK
+
+        assertTrue(settings.getCurrentThemeIsDark())
+        assertTrue(settings.isPureBlackTheme())
+        assertEquals(ThemeMode.PURE_BLACK, settings.themeMode)
+
+        settings.themeMode = ThemeMode.DARK
+
+        assertTrue(settings.getCurrentThemeIsDark())
+        assertFalse(settings.isPureBlackTheme())
     }
 }

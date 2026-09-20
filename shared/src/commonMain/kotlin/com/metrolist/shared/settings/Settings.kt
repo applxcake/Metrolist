@@ -122,7 +122,6 @@ class Settings(
     var themeMode by preference(ThemeMode.AUTO)
     var selectedThemeColor by preference(0L)
     var themePaletteStyle by preference(ThemePaletteStyle.TONAL_SPOT)
-    var pureBlack by preference(false)
 
     var appFont by preference(FontOption.SYSTEM)
     var androidCustomFontFile by preference(AndroidCustomFontFileKey.name, "")
@@ -489,6 +488,9 @@ class Settings(
                 SettingType.FLOAT -> settings.putFloat(entry.key, entry.value.toFloat())
             }
         }
+        if (backup.entries.any { it.key == "pureBlack" && it.value == "true" }) {
+            settings.putInt("themeMode", ThemeMode.PURE_BLACK.ordinal)
+        }
     }
 
     fun validatePortableSettings(backup: PortableSettings) {
@@ -509,6 +511,9 @@ class Settings(
                 values
                     .toMutableMap()
                     .also { legacy ->
+                        if (legacy.remove("pureBlack")?.let(::legacyBoolean) == true) {
+                            legacy["themeMode"] = ThemeMode.PURE_BLACK.name
+                        }
                         if (!legacy.containsKey("sliderStyle")) {
                             legacy["squigglySlider"]?.let(::legacyBoolean)?.let { enabled ->
                                 legacy["sliderStyle"] = if (enabled) SliderStyle.SQUIGGLY.name else SliderStyle.DEFAULT.name
@@ -618,7 +623,7 @@ class Settings(
             ThemeMode.AUTO -> systemInDarkTheme
         }
 
-    fun isPureBlackTheme(): Boolean = getCurrentThemeIsDark() && (pureBlack || themeMode == ThemeMode.PURE_BLACK)
+    fun isPureBlackTheme(): Boolean = themeMode == ThemeMode.PURE_BLACK
 
     companion object {
         private val backupCredentialKeys =
@@ -690,6 +695,7 @@ internal val retiredPortableSettingTypes =
         "enableMusicVideos" to SettingType.BOOLEAN,
         "autoPlayMusicVideos" to SettingType.BOOLEAN,
         "resumeOnBluetoothConnect" to SettingType.BOOLEAN,
+        "pureBlack" to SettingType.BOOLEAN,
     )
 
 private fun PortableSetting.isValidValue(): Boolean =
