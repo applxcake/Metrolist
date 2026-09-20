@@ -1242,4 +1242,42 @@
         <item quantity="other">Sarankan %1$d lagu kepada host. Hanya host yang dapat mengganti antrean ruang.</item>
     </plurals>
     <string name="listen_together">Dengar Bersama</string>
+    <string name="listen_together_server_url">URL Server</string>
+    <string name="listen_together_custom_server">Server kustom</string>
+    <string name="listen_together_connected">Terhubung</string>
+    <string name="listen_together_reconnecting">Menghubungkan ulang…</string>
+    <string name="listen_together_disconnected">Terputus</string>
+    <string name="listen_together_error">Kesalahan koneksi</string>
+    <string name="listen_together_room_code">Kode ruangan</string>
+    <string name="listen_together_logs">Log koneksi</string>
+    <string name="listen_together_no_logs">Belum ada log</string>
+    <string name="listen_together_auto_approval_joins">Setujui otomatis permintaan bergabung</string>
+    <string name="listen_together_auto_approval_suggestions">Setujui otomatis saran lagu</string>
+    <string name="listen_together_auto_approval_suggestions_desc">Menyetujui dan memasukkan saran lagu dari tamu ke dalam antrean secara otomatis</string>
+    <string name="listen_together_auto_approval_joins_desc">Menyetujui permintaan bergabung secara otomatis, alih-alih meninjaunya secara manual</string>
+    <string name="listen_together_sync_volume">Sinkronkan volume host</string>
+    <string name="listen_together_sync_volume_desc">Tamu mengikuti volume host</string>
+    <string name="listen_together_not_configured">Dengar Bersama belum dikonfigurasi. Mohon atur URL server di Pengaturan → Integrasi → Dengar Bersama.</string>
+    <string name="listen_together_room_created">Ruangan dibuat: %1$s</string>
+    <string name="listen_together_blocked_users">Pengguna yang Diblokir</string>
+    <plurals name="listen_together_blocked_users_count">
+        <item quantity="other">%1$d pengguna diblokir</item>
+    </plurals>
+    <string name="listen_together_no_blocked_users">Tidak ada pengguna yang diblokir</string>
+    <string name="settings_playback_speed_locked_listen_together">Kecepatan pemutaran tetap saat menggunakan Dengar Bersama</string>
+    <string name="leave_room_confirm">Apakah Anda yakin untuk keluar sesi Dengar Bersama ini?</string>
+    <string name="listen_together_title">Dengar Bersama</string>
+    <string name="listen_together_log_title">log Dengar Bersama</string>
+    <string name="listen_together_how_it_works">Bagaimana ini bekerja</string>
+    <string name="listen_together_how_it_works_body">Dengar Bersama memungkinkan Anda mendengarkan musik secara sinkron bersama teman-teman. Host mengontrol pemutaran, dan tamu mengikutinya secara otomatis.</string>
+    <string name="listen_together_how_it_works_bullets">• Buat ruangan untuk menjadi host\n• Bagikan kode ruangan Anda ke teman-teman\n• Tamu dapat masuk menggunakan kode ruangan\n• Hanya host yang dapat mengontrol pemutaran</string>
+    <string name="device_connect_handoff_pending">Pengalihan Dengar Bersama sedang tertunda.</string>
+    <string name="device_connect_handoff_failed">Dengar Bersama tidak dapat dilanjutkan. Pemutaran dilanjutkan secara lokal.</string>
+    <string name="device_connect_sync_active">Sinkronisasi pemutaran aktif.</string>
+    <string name="device_connect_sync_conflict">Keluar sesi saat ini sebelum menyinkronkan.</string>
+    <string name="device_connect_sync_stale_queue">Antrean berubah. Coba lagi.</string>
+    <string name="device_connect_sync_too_large">Antrean ini terlalu besar untuk disinkronkan.</string>
+    <string name="device_connect_audio_outputs_title">Putar audio di</string>
+    <string name="device_connect_this_device_label">Perangkat ini</string>
+    <string name="canvas_source_youtube_music_video">video YouTube music</string>
 </resources>
