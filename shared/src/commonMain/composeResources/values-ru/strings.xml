@@ -751,7 +751,7 @@
     <string name="device_connect_name_hint">Как это устройство отображается для других в вашей сети</string>
     <string name="device_connect_no_devices">В сети пока не найдено устройств.</string>
     <string name="device_connect_disconnect">Отключить</string>
-    <string name="device_connect_loopback">Запустить loopback-самопроверку</string>
+    <string name="device_connect_loopback">Запустить самопроверку</string>
     <string name="device_connect_rescan">Сканировать повторно</string>
     <string name="device_connect_account_mismatch">Другой аккаунт</string>
     <string name="device_connect_permission_needed">Для поиска и подключения к устройствам требуется разрешение на локальную сеть.</string>
