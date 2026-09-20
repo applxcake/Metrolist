@@ -484,10 +484,10 @@
         <item quantity="many">%1$d de artistas bloqueados</item>
         <item quantity="other">%1$d artistas bloqueados</item>
     </plurals>
-    <string name="android_auto_pinned_playlists">Playlists de condução fixadas</string>
+    <string name="android_auto_pinned_playlists">Listas de reprodução para dirigir fixadas</string>
     <string name="android_auto_pinned_playlists_desc">Escolha até 6 playlists para mostrar primeiro na tela do carro para uma reprodução de apenas um toque. As ordens de seleção originais são preservadas.</string>
     <string name="android_auto_pinned_playlists_count">Fixado: %1$d de %2$d</string>
-    <string name="android_auto_choose_pinned_playlists">Escolher a playlist para conduzir</string>
+    <string name="android_auto_choose_pinned_playlists">Escolher listas de reprodução para dirigir</string>
     <string name="android_auto_pinned_playlist_mode">Reprodução da playlist</string>
     <string name="android_auto_pinned_playlist_mode_desc">Escolha como as playlists da conduta irão começar.</string>
     <string name="android_auto_play_in_order">Reproduzir na ordem</string>
@@ -848,7 +848,7 @@
     <string name="device_has_no_microphone">Este dispositivo não possui um microfone.</string>
     <string name="discord_unknown_album">Álbum desconhecido</string>
     <string name="disliked_song">Marcada como \'Não gostei\'</string>
-    <string name="dislike_song">Marcar como Não Gostei</string>
+    <string name="dislike_song">Não gostei</string>
     <string name="done">Feito</string>
     <string name="download_not_found">Download não encontrado</string>
     <string name="download_notifications_required">Notificações são necessárias para downloads</string>
@@ -990,7 +990,7 @@
     <string name="no_editable_playlists">Não há playlists editáveis</string>
     <string name="no_lyrics_provider_results">Nenhum resultado do provedor encontrado</string>
     <string name="no_match">Nenhuma correspondência</string>
-    <string name="no_matches">Nehuma correspondência</string>
+    <string name="no_matches">Nenhuma correspondência</string>
     <string name="no_newer_metadata">Nenhum metadado mais recente encontrado</string>
     <string name="no_playable_items">Nenhum item reproduzível encontrado</string>
     <string name="player_not_ready">Reprodutor não está pronto</string>
