@@ -493,7 +493,7 @@
     <string name="my_top_100">La mia top 100</string>
     <string name="uploaded_playlist_name">Caricato</string>
     <string name="prompt_continue_playback">Chiedi prima di proseguire con la riproduzione</string>
-    <string name="prompt_continue_playback_desc">All\'apertura dell\'app, ripristina la coda precedente mettendola in pausa; chiedi conferma prima di continuare con la riproduzione.</string>
+    <string name="prompt_continue_playback_desc">All\'apertura dell\'app, ripristina la coda precedente e chiedi conferma prima di continuare con la riproduzione.</string>
     <string name="continue_playback_title">Continuare riproduzione?</string>
     <string name="continue_playback_message">Continuare con la riproduzione di %1$s?</string>
     <string name="yes">Si</string>
@@ -1446,7 +1446,7 @@
     <string name="youtube_canvas_mode_short_clips">Brevi clips</string>
     <string name="youtube_canvas_mode_full_video">Video musicale completo</string>
     <string name="prevent_duplicate_tracks_in_queue">Previeni doppioni nella coda</string>
-    <string name="prevent_duplicate_tracks_in_queue_desc">Quando viene aggiunto un brano alla coda, rimuovilo dalla sua posizione precedente, qualora già presente</string>
+    <string name="prevent_duplicate_tracks_in_queue_desc">Quando viene aggiunto un brano alla coda, rimuovilo dalla sua posizione precedente se già presente</string>
     <string name="skip_silence_instant">Salta subito il silenzio</string>
     <string name="seek_duration">Intervallo di scorrimento</string>
     <string name="skip_silence_desc">Salta i silenzi dei brani</string>
@@ -1538,9 +1538,9 @@
     <string name="error_title">Errore</string>
     <string name="guest">Ospite</string>
     <string name="album_art">Copertina dell\'album</string>
-    <string name="previous">Precedente</string>
+    <string name="previous">Indietro</string>
     <string name="play_pause">Riproduci/Pausa</string>
-    <string name="next">Successivo</string>
+    <string name="next">Avanti</string>
     <string name="not_playing">Nessun brano in riproduzione</string>
     <string name="tap_to_play">Tocca per aprire Metrolist</string>
     <string name="widget_description">Lettore con controlli di riproduzione</string>
@@ -1809,8 +1809,10 @@
     <string name="menu_select_all">Seleziona tutto</string>
     <string name="menu_play">Riproduci</string>
     <string name="menu_pause">Pausa</string>
-    <string name="menu_next">Successivo</string>
+    <string name="menu_next">Avanti</string>
     <string name="menu_previous">Indietro</string>
     <string name="menu_seek_forward">Avanti veloce</string>
     <string name="menu_seek_backward">Indietro veloce</string>
+    <string name="menu_shuffle">Casuale</string>
+    <string name="menu_repeat">Ripeti</string>
 </resources>
