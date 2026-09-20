@@ -98,7 +98,7 @@
     <string name="unknown">Неизвестно</string>
     <string name="copied">Скопировано в буфер обмена</string>
     <string name="edit_lyrics">Редактировать текст песни</string>
-    <string name="search_lyrics">Поиск текста песни</string>
+    <string name="search_lyrics">Поиск по тексту песни</string>
     <string name="select_songs">Выбрать песни</string>
     <string name="edit_song">Редактировать трек</string>
     <string name="song_title">Название песни</string>
