@@ -2,14 +2,17 @@ package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.LongState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameMillis
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.withPlaybackAnimationFrame
 import com.metrolist.shared.utils.MetrolistClock
 import kotlin.math.abs
+import kotlin.time.Duration
 
 /**
  * A composable that provides a smooth, frame-synced lyrics position based on the
@@ -20,8 +23,16 @@ fun rememberSmoothLyricsPosition(
     currentPosition: Long,
     isPlaying: Boolean,
     songId: String? = null,
-): Long {
-    var smoothPosition by remember(songId) { mutableStateOf(currentPosition) }
+): Long = rememberSmoothLyricsPositionState(currentPosition, isPlaying, songId).longValue
+
+@Composable
+fun rememberSmoothLyricsPositionState(
+    currentPosition: Long,
+    isPlaying: Boolean,
+    songId: String? = null,
+    frameInterval: Duration = Duration.ZERO,
+): LongState {
+    val smoothPosition = remember(songId) { mutableLongStateOf(currentPosition) }
     var lastSamplePosition by remember(songId) { mutableStateOf(currentPosition) }
     var lastSampleTimeMs by remember(songId) { mutableStateOf(MetrolistClock.nowMs()) }
 
@@ -30,22 +41,22 @@ fun rememberSmoothLyricsPosition(
         lastSamplePosition = currentPosition
         lastSampleTimeMs = MetrolistClock.nowMs()
         if (!isPlaying || abs(currentPosition - prevSample) > 1000L) {
-            smoothPosition = currentPosition
+            smoothPosition.longValue = currentPosition
         }
     }
 
-    LaunchedEffect(isPlaying, songId) {
+    LaunchedEffect(isPlaying, songId, frameInterval) {
         if (!isPlaying) {
-            smoothPosition = lastSamplePosition
+            smoothPosition.longValue = lastSamplePosition
             return@LaunchedEffect
         }
-        smoothPosition = lastSamplePosition
+        smoothPosition.longValue = lastSamplePosition
 
         var lastFrameTime = -1L
         var estimate = lastSamplePosition.toDouble()
         var lastCorrectedSampleTimeMs = lastSampleTimeMs
         while (true) {
-            withFrameMillis { frameTime ->
+            withPlaybackAnimationFrame(frameInterval) { frameTime ->
                 if (lastFrameTime == -1L) lastFrameTime = frameTime
                 val dtMs = (frameTime - lastFrameTime).coerceIn(0L, 100L)
                 lastFrameTime = frameTime
@@ -65,7 +76,7 @@ fun rememberSmoothLyricsPosition(
                         }
                 }
 
-                smoothPosition = estimate.toLong()
+                smoothPosition.longValue = estimate.toLong()
             }
         }
     }

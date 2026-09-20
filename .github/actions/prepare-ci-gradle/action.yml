@@ -34,11 +34,11 @@ runs:
         CACHE_SCOPE: ${{ inputs.cache-scope }}
       run: test -n "$CACHE_SCOPE" || { echo "cache-scope is required" >&2; exit 1; }
 
-    - name: Set up JDK 21
+    - name: Set up Temurin JDK 25
       uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
       with:
         distribution: temurin
-        java-version: '21'
+        java-version: '25'
 
     # Gradle User Home (dependencies, the local build cache, and the wrapper distribution) is
     # cached by setup-gradle on every platform, backed by Blacksmith's colocated Actions cache.

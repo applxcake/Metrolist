@@ -1,6 +1,6 @@
 # Linux ARM64
 
-Linux ARM64 builds use an ARM64 JDK 21 and produce `metrolist-desktop-linux-arm64-<version>.AppImage`. Build on the target architecture; changing an artifact filename does not cross-compile the application.
+Linux ARM64 builds use an ARM64 Temurin JDK 25 and produce `metrolist-desktop-linux-arm64-<version>.AppImage`. Build on the target architecture; changing an artifact filename does not cross-compile the application.
 
 The pinned Compose WebView release does not bundle Linux ARM64 natives. Gradle builds its matching beta-02 Rust source with the upstream lockfile and packages the result at JNA's `linux-aarch64` resource path. The source archive is SHA-256 verified; Compose and the generated Kotlin bindings remain unchanged.
 

@@ -53,8 +53,10 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.ui.components.withPlaybackAnimationFrame
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -69,6 +71,8 @@ fun SquigglySlider(
     isPlaying: Boolean = true,
     strokeWidth: Dp = 5.dp,
     bufferedFraction: Float = 0f,
+    valueProvider: () -> Float = { value },
+    frameInterval: Duration = Duration.ZERO,
 ) {
     val hasValidRange =
         valueRange.start.isFinite() &&
@@ -82,6 +86,7 @@ fun SquigglySlider(
     var isDragging by remember { mutableStateOf(false) }
     var dragPosition by remember { mutableFloatStateOf(value) }
 
+    val currentValueProvider by rememberUpdatedState(valueProvider)
     val currentOnValueChange by rememberUpdatedState(onValueChange)
     val currentOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
 
@@ -92,8 +97,6 @@ fun SquigglySlider(
         } else {
             valueRange.start.takeIf { it.isFinite() } ?: 0f
         }
-    val currentValue = if (isDragging) dragPosition else safeValue
-    val position = currentValue - valueRange.start
 
     fun valueForX(
         x: Float,
@@ -152,12 +155,12 @@ fun SquigglySlider(
     }
 
     // Animate wave movement only while it is visible.
-    LaunchedEffect(isPlaying, isDragging) {
+    LaunchedEffect(isPlaying, isDragging, frameInterval) {
         if (!isPlaying || isDragging) return@LaunchedEffect
 
         var lastFrameTime = withFrameMillis { it }
         while (isActive) {
-            withFrameMillis { frameTimeMillis ->
+            withPlaybackAnimationFrame(frameInterval) { frameTimeMillis ->
                 val deltaTime = (frameTimeMillis - lastFrameTime) / 1000f
                 phaseOffset += deltaTime * phaseSpeed
                 phaseOffset %= waveLength
@@ -243,6 +246,8 @@ fun SquigglySlider(
                     },
         ) {
             val strokeWidth = strokeWidth.toPx()
+            val currentValue = if (isDragging) dragPosition else currentValueProvider().takeIf { it.isFinite() } ?: safeValue
+            val position = currentValue - valueRange.start
             val progress = if (duration > 0f) (position / duration).coerceIn(0f, 1f) else 0f
             val totalWidth = size.width
             val totalProgressPx = totalWidth * progress

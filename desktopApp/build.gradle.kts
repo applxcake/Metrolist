@@ -5,8 +5,12 @@ import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.WriteProperties
 import org.gradle.api.tasks.bundling.Jar
 import org.gradle.api.tasks.bundling.Zip
+import org.gradle.jvm.toolchain.JavaLanguageVersion
+import org.gradle.jvm.toolchain.JavaToolchainService
+import org.gradle.jvm.toolchain.JvmVendorSpec
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.io.File
 import java.io.OutputStream
 import java.nio.file.Files
@@ -107,7 +111,12 @@ val linuxArm64WebViewJar =
     }
 
 kotlin {
+    jvmToolchain {
+        languageVersion.set(JavaLanguageVersion.of(25))
+        vendor.set(JvmVendorSpec.ADOPTIUM)
+    }
     jvm {
+        compilerOptions.jvmTarget.set(JvmTarget.JVM_21)
     }
 
     sourceSets {
@@ -262,7 +271,14 @@ val syncExternalResources =
         from(sidecarChecksumResourcesDir)
     }
 
+val desktopJavaLauncher =
+    extensions.getByType<JavaToolchainService>().launcherFor {
+        languageVersion.set(JavaLanguageVersion.of(25))
+        vendor.set(JvmVendorSpec.ADOPTIUM)
+    }
+
 tasks.withType<JavaExec>().configureEach {
+    javaLauncher.set(desktopJavaLauncher)
     val rootProjectDir = layout.projectDirectory.asFile.parentFile ?: rootDir
     workingDir = rootProjectDir
     // Limit glibc malloc arenas to reduce memory fragmentation from multi-threaded Skia/GStreamer allocations
@@ -535,16 +551,61 @@ compose.resources {
 compose.desktop {
     application {
         buildTypes.release.proguard {
+            version.set("7.10.0")
             isEnabled.set(true)
             obfuscate.set(false)
             optimize.set(false)
             configurationFiles.from(project.file("proguard-rules.pro"))
+
+            // Temurin can link from lib/modules; Compose 1.11 only discovers JMOD libraries.
+            val jdkHome =
+                desktopJavaLauncher
+                    .get()
+                    .metadata.installationPath.asFile
+            if (!jdkHome.resolve("jmods").isDirectory) {
+                val moduleClasses =
+                    layout.buildDirectory
+                        .dir("proguard/jdk-classes")
+                        .get()
+                        .asFile
+                val libraryConfiguration =
+                    layout.buildDirectory
+                        .file("proguard/jdk-libraries.pro")
+                        .get()
+                        .asFile
+                val extractJdkClasses =
+                    tasks.register<Exec>("extractProguardJdkClasses") {
+                        inputs.file(jdkHome.resolve("lib/modules"))
+                        outputs.dir(moduleClasses)
+                        outputs.file(libraryConfiguration)
+                        commandLine(
+                            jdkHome.resolve("bin/jimage${if (platform == "win") ".exe" else ""}"),
+                            "extract",
+                            "--include=glob:**.class",
+                            "--dir=$moduleClasses",
+                            jdkHome.resolve("lib/modules"),
+                        )
+                        doFirst { moduleClasses.deleteRecursively() }
+                        doLast {
+                            check(moduleClasses.resolve("java.base/java/lang/Object.class").isFile) {
+                                "JDK runtime image extraction did not produce java.base classes"
+                            }
+                            libraryConfiguration.writeText(
+                                moduleClasses.listFiles().orEmpty().filter { it.isDirectory }.sortedBy { it.name }.joinToString("\n") {
+                                    "-libraryjars 'jdk-classes/${it.name}'(!module-info.class)"
+                                },
+                            )
+                        }
+                    }
+                configurationFiles.from(files(libraryConfiguration).builtBy(extractJdkClasses))
+            }
         }
 
         mainClass = "com.metrolist.desktop.MainKt"
-        localProperties.getProperty("compose.desktop.javaHome")?.let {
-            javaHome = it
-        }
+        javaHome =
+            desktopJavaLauncher
+                .get()
+                .metadata.installationPath.asFile.absolutePath
         jvmArgs +=
             listOf(
                 "--enable-native-access=ALL-UNNAMED",
@@ -818,7 +879,7 @@ tasks
 val verifyReleaseDistributableJars =
     tasks.register("verifyReleaseDistributableJars") {
         group = "verification"
-        description = "Reads every packaged JAR entry and verifies all compiled application classes are present."
+        description = "Verifies the Java 25 runtime, packaged JAR entries, and compiled application classes."
         dependsOn("createReleaseDistributable")
         val appDirectory = layout.buildDirectory.dir("compose/binaries/main-release/app")
         val desktopClasses = layout.buildDirectory.dir("classes/kotlin/jvm/main")
@@ -832,6 +893,12 @@ val verifyReleaseDistributableJars =
 
         doLast {
             val root = appDirectory.get().asFile
+            val runtimeRelease =
+                root.walkTopDown().single { it.name == "release" && it.parentFile.resolve("lib/modules").isFile }
+            val runtimeProperties = Properties().apply { runtimeRelease.inputStream().use(::load) }
+            check(Runtime.Version.parse(runtimeProperties.getProperty("JAVA_VERSION").trim('"')).feature() == 25) {
+                "Release distributable must bundle Java 25"
+            }
             val jars = root.walkTopDown().filter { it.isFile && it.extension.equals("jar", ignoreCase = true) }.toList()
             if (jars.isEmpty()) throw GradleException("Release distributable contains no JARs at ${root.absolutePath}")
 

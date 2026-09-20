@@ -73,7 +73,7 @@ import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
-import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
+import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPositionState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
@@ -412,8 +412,9 @@ fun PlayerProgressSection() {
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     val playbackPositionDescription = stringResource(Res.string.cd_playback_position)
 
-    val smoothPosition = rememberSmoothLyricsPosition(position, isPlaying, currentSongId)
-    val progress = if (duration > 0) smoothPosition.toFloat() / duration.toFloat() else 0f
+    val smoothPosition =
+        rememberSmoothLyricsPositionState(position, isPlaying, currentSongId, frameInterval = PlaybackAnimationFrameInterval)
+    val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
     val bufferedProgress = if (duration > 0) (bufferedPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
 
     var isDragging by remember { mutableStateOf(false) }
@@ -439,7 +440,7 @@ fun PlayerProgressSection() {
         }
     }
 
-    val displayPosition = if (isDragging || pendingSeekTargetMs != null) (sliderValue * duration).toLong() else smoothPosition
+    val displayPosition = if (isDragging || pendingSeekTargetMs != null) (sliderValue * duration).toLong() else position
 
     val isSolid = Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.SOLID
     val textSecondaryColor by animateColorAsState(
@@ -460,6 +461,13 @@ fun PlayerProgressSection() {
 
         PlayerSlider(
             value = if (isDragging || pendingSeekTargetMs != null) sliderValue else progress,
+            valueProvider = {
+                when {
+                    isDragging || pendingSeekTargetMs != null -> sliderValue
+                    duration > 0L -> smoothPosition.longValue.toFloat() / duration.toFloat()
+                    else -> 0f
+                }
+            },
             onValueChange = {
                 if (!isDragging) {
                     isDragging = true

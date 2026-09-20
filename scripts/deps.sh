@@ -12,7 +12,7 @@ case "$(uname -s)" in
     *)                     printf '%s\n' "Unsupported OS: $(uname -s)" >&2; exit 1 ;;
 esac
 
-if ! command -v java &>/dev/null || ! java -version 2>&1 | head -n1 | grep -qE '21'; then
+if ! command -v java &>/dev/null || ! java -version 2>&1 | head -n1 | grep -qE 'version "25[."]'; then
     if [ ! -f "$HOME/.sdkman/bin/sdkman-init.sh" ]; then
         printf '%s\n' "Installing SDKMAN..."
         curl -s "https://get.sdkman.io" | bash
@@ -21,9 +21,9 @@ if ! command -v java &>/dev/null || ! java -version 2>&1 | head -n1 | grep -qE '
     export SDKMAN_DIR="${SDKMAN_DIR:-$HOME/.sdkman}"
     # shellcheck source=/dev/null
     source "$HOME/.sdkman/bin/sdkman-init.sh"
-    sdk install java 21-tem
-    sdk use java 21-tem
-    sdk default java 21-tem
+    sdk install java 25.0.4-tem
+    sdk use java 25.0.4-tem
+    sdk default java 25.0.4-tem
 fi
 
 ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"

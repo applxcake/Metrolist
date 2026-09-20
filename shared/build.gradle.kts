@@ -5,6 +5,8 @@ import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.jvm.tasks.Jar
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JavaToolchainService
+import org.gradle.jvm.toolchain.JvmVendorSpec
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 import java.io.OutputStream
 import java.net.URI
@@ -52,9 +54,12 @@ kotlin {
         minSdk = 28
         androidResources.enable = true
         withHostTest {}
+        compilerOptions.jvmTarget.set(JvmTarget.JVM_21)
     }
 
-    jvm("desktop")
+    jvm("desktop") {
+        compilerOptions.jvmTarget.set(JvmTarget.JVM_21)
+    }
 
     listOf(
         iosArm64(),
@@ -66,7 +71,10 @@ kotlin {
         }
     }
 
-    jvmToolchain(21)
+    jvmToolchain {
+        languageVersion.set(JavaLanguageVersion.of(25))
+        vendor.set(JvmVendorSpec.ADOPTIUM)
+    }
     applyDefaultHierarchyTemplate()
 
     sourceSets {
@@ -567,7 +575,8 @@ tasks.withType<KotlinNativeSimulatorTest>().configureEach {
 tasks.withType<Test>().configureEach {
     javaLauncher.set(
         javaToolchainService.launcherFor {
-            languageVersion.set(JavaLanguageVersion.of(21))
+            languageVersion.set(JavaLanguageVersion.of(25))
+            vendor.set(JvmVendorSpec.ADOPTIUM)
         },
     )
     inputs.property("runLiveLyricsTests", runLiveLyricsTests)

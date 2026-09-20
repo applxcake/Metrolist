@@ -166,7 +166,7 @@ import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
-import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
+import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPositionState
 import com.metrolist.shared.ui.components.sliders.LinearSlider
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import com.metrolist.shared.ui.components.sliders.WavySlider
@@ -174,9 +174,14 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.utils.formatFileSize
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
+
+// Bound decorative playback redraws without limiting scrolling or input animations.
+internal val PlaybackAnimationFrameInterval = 16.milliseconds
 
 @Composable
 fun PersistentPlayerDrawer(
@@ -469,6 +474,7 @@ fun PlayerSlider(
     isFocused: Boolean = false,
     bufferedValue: Float = 0f,
     enabled: Boolean = true,
+    valueProvider: () -> Float = { value },
 ) {
     val trackThickness =
         Settings.shared.sliderTrackThicknessDp
@@ -485,7 +491,7 @@ fun PlayerSlider(
         SliderStyle.LINEAR_WAVY,
         -> {
             WavySlider(
-                value = value,
+                value = valueProvider(),
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 isPlaying = isPlaying,
@@ -501,6 +507,8 @@ fun PlayerSlider(
         SliderStyle.SQUIGGLY -> {
             SquigglySlider(
                 value = value,
+                valueProvider = valueProvider,
+                frameInterval = PlaybackAnimationFrameInterval,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 isPlaying = isPlaying,
@@ -516,7 +524,7 @@ fun PlayerSlider(
         SliderStyle.LINEAR,
         -> {
             LinearSlider(
-                value = value,
+                value = valueProvider(),
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 enabled = enabled,
@@ -529,7 +537,7 @@ fun PlayerSlider(
 
         SliderStyle.DEFAULT -> {
             Slider(
-                value = value,
+                value = valueProvider(),
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 enabled = enabled,
@@ -559,36 +567,26 @@ private fun formatTime(ms: Long): String {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun StandardBottomPlayer(
-    colorScheme: ColorScheme,
-    toggleWindowFullscreen: () -> Unit,
-) {
+private fun StandardPlayerProgress(colorScheme: ColorScheme) {
     val playerPosition by PlayerState.playbackPosition.collectAsState()
     val playerBufferedPosition by PlayerState.playbackBufferedPosition.collectAsState()
     val playerDuration by PlayerState.playbackDuration.collectAsState()
-    val castState by PlayerState.castManager.state.collectAsState()
-    val deviceConnectState by DesktopDeviceConnect.manager.playbackSync.state
-        .collectAsState()
     val isPlaying = PlayerState.isPlaying
     val currentSongId = PlayerState.currentTrack?.id
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
 
-    val smoothPosition = rememberSmoothLyricsPosition(playerPosition, isPlaying, currentSongId)
-    val progress = if (playerDuration > 0L) smoothPosition.toFloat() / playerDuration.toFloat() else 0f
+    val smoothPosition =
+        rememberSmoothLyricsPositionState(playerPosition, isPlaying, currentSongId, frameInterval = PlaybackAnimationFrameInterval)
+    val progress = if (playerDuration > 0L) playerPosition.toFloat() / playerDuration.toFloat() else 0f
     val bufferedProgress = if (playerDuration > 0L) (playerBufferedPosition.toFloat() / playerDuration.toFloat()).coerceIn(0f, 1f) else 0f
 
     var isDragging by remember { mutableStateOf(false) }
     var pendingSeekTargetMs by remember { mutableStateOf<Long?>(null) }
     var dragStartPosMs by remember { mutableLongStateOf(-1L) }
     var sliderValue by remember { mutableFloatStateOf(0f) }
-    val playerMenu = rememberCursorContextMenuState()
-    var showSleepDialog by remember { mutableStateOf(false) }
-    var showDetailsDialog by remember { mutableStateOf(false) }
-    var showCastDialog by remember { mutableStateOf(false) }
-
     LaunchedEffect(pendingSeekTargetMs) {
         if (pendingSeekTargetMs != null) {
-            kotlinx.coroutines.delay(1200.milliseconds)
+            delay(1200.milliseconds)
             pendingSeekTargetMs = null
         }
     }
@@ -597,11 +595,86 @@ fun StandardBottomPlayer(
         if (isDragging) return@LaunchedEffect
         val targetMs = pendingSeekTargetMs
         if (targetMs != null) {
-            if (playerPosition != dragStartPosMs && kotlin.math.abs(playerPosition - targetMs) < 2000L) {
+            if (playerPosition != dragStartPosMs && abs(playerPosition - targetMs) < 2000L) {
                 pendingSeekTargetMs = null
             }
         }
     }
+
+    val displayPosition =
+        if (isDragging || pendingSeekTargetMs != null) {
+            (sliderValue * playerDuration).toLong()
+        } else {
+            playerPosition
+        }
+
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(
+            text = formatTime(displayPosition),
+            style = MaterialTheme.typography.labelMedium,
+            color = colorScheme.onSurfaceVariant,
+            modifier = Modifier.widthIn(min = 52.dp),
+            textAlign = TextAlign.Center,
+        )
+        PlayerSlider(
+            value = if (isDragging || pendingSeekTargetMs != null) sliderValue else progress,
+            valueProvider = {
+                when {
+                    isDragging || pendingSeekTargetMs != null -> sliderValue
+                    playerDuration > 0L -> smoothPosition.longValue.toFloat() / playerDuration.toFloat()
+                    else -> 0f
+                }
+            },
+            onValueChange = {
+                if (!isDragging) {
+                    isDragging = true
+                    dragStartPosMs = playerPosition
+                }
+                pendingSeekTargetMs = null
+                sliderValue = it
+            },
+            onValueChangeFinished = {
+                val targetMs = (sliderValue * playerDuration).toLong()
+                PlayerState.seekTo(sliderValue)
+                isDragging = false
+                pendingSeekTargetMs = targetMs
+            },
+            style = Settings.shared.sliderStyle,
+            isPlaying = PlayerState.isPlaying,
+            color = colorScheme.primary,
+            modifier = Modifier.weight(1f),
+            isFocused = false,
+            bufferedValue = bufferedProgress,
+            enabled = !isListenTogetherGuest,
+        )
+        Text(
+            text = formatTime(playerDuration),
+            style = MaterialTheme.typography.labelMedium,
+            color = colorScheme.onSurfaceVariant,
+            modifier = Modifier.widthIn(min = 52.dp),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun StandardBottomPlayer(
+    colorScheme: ColorScheme,
+    toggleWindowFullscreen: () -> Unit,
+) {
+    val castState by PlayerState.castManager.state.collectAsState()
+    val deviceConnectState by DesktopDeviceConnect.manager.playbackSync.state
+        .collectAsState()
+    val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
+    val playerMenu = rememberCursorContextMenuState()
+    var showSleepDialog by remember { mutableStateOf(false) }
+    var showDetailsDialog by remember { mutableStateOf(false) }
+    var showCastDialog by remember { mutableStateOf(false) }
 
     BoxWithConstraints(
         modifier =
@@ -613,57 +686,7 @@ fun StandardBottomPlayer(
         val width = maxWidth
 
         Column(modifier = Modifier.fillMaxWidth()) {
-            val displayPosition =
-                if (isDragging || pendingSeekTargetMs != null) {
-                    (sliderValue * playerDuration).toLong()
-                } else {
-                    smoothPosition
-                }
-
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Text(
-                    text = formatTime(displayPosition),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.widthIn(min = 52.dp),
-                    textAlign = TextAlign.Center,
-                )
-                PlayerSlider(
-                    value = if (isDragging || pendingSeekTargetMs != null) sliderValue else progress,
-                    onValueChange = {
-                        if (!isDragging) {
-                            isDragging = true
-                            dragStartPosMs = playerPosition
-                        }
-                        pendingSeekTargetMs = null
-                        sliderValue = it
-                    },
-                    onValueChangeFinished = {
-                        val targetMs = (sliderValue * playerDuration).toLong()
-                        PlayerState.seekTo(sliderValue)
-                        isDragging = false
-                        pendingSeekTargetMs = targetMs
-                    },
-                    style = Settings.shared.sliderStyle,
-                    isPlaying = PlayerState.isPlaying,
-                    color = colorScheme.primary,
-                    modifier = Modifier.weight(1f),
-                    isFocused = false,
-                    bufferedValue = bufferedProgress,
-                    enabled = !isListenTogetherGuest,
-                )
-                Text(
-                    text = formatTime(playerDuration),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.widthIn(min = 52.dp),
-                    textAlign = TextAlign.Center,
-                )
-            }
+            StandardPlayerProgress(colorScheme)
 
             // Build artists list
             val artists = PlayerState.currentTrack?.artists ?: emptyList()

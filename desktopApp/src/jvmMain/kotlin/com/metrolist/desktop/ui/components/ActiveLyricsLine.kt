@@ -44,12 +44,11 @@ fun ActiveLyricsLine(
     val showLyricsOnPlayer = Settings.shared.showLyricsOnPlayer
     val lyricsDrawerOpen = UiState.showLyricsDrawer
     val lyrics = LyricsState.currentLyricsEntries
+    if (!showLyricsOnPlayer || lyricsDrawerOpen || lyrics.isEmpty()) return
+
     val currentPosition by PlayerState.playbackPosition.collectAsState(0L)
     val isPlaying = PlayerState.isPlaying
     val timingOffsetMs = LyricsState.currentLyricsOffsetMs
-
-    // Only show if setting is enabled and full lyrics drawer is closed
-    val isVisible = showLyricsOnPlayer && !lyricsDrawerOpen && lyrics.isNotEmpty()
 
     val smoothPosition = rememberSmoothLyricsPosition(currentPosition, isPlaying, PlayerState.currentTrack?.id)
     val lyricsPosition = smoothPosition - timingOffsetMs
@@ -78,7 +77,7 @@ fun ActiveLyricsLine(
     val isBeforeFirstLine =
         currentLineIndex == -1 && (lyrics.firstOrNull()?.time ?: 0L) > 5000L && lyricsPosition < (lyrics.firstOrNull()?.time ?: 0L)
 
-    val isLineVisible = isVisible && currentLine != null && !inSignificantGap && !afterLastLine && !isBeforeFirstLine
+    val isLineVisible = currentLine != null && !inSignificantGap && !afterLastLine && !isBeforeFirstLine
 
     AnimatedVisibility(
         visible = isLineVisible,

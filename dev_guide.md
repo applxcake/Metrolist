@@ -64,12 +64,26 @@ Metrolist-KMP/
 
 ### Prerequisites
 
-- **JDK**: Version 21
+- **JDK**: Eclipse Temurin 25
 - **Android SDK**: For Android development (if building Android); runtime requires Android 9 (API 28) or newer
 - **GStreamer**: For desktop audio playback. Linux development runs and distro packages use the
   system runtime; only AppImage builds bundle it. macOS package builds use the official universal
   runtime installed at `/Library/Frameworks/GStreamer.framework`; Homebrew remains supported for
   local runs.
+
+Gradle's daemon criteria and module toolchains select Temurin 25, including test
+launchers and the JDK used to run and package desktop. Set the IDE Gradle JVM to
+Temurin 25 as well. For a custom installation location, use Gradle's
+`org.gradle.java.installations.paths`; `compose.desktop.javaHome` is no longer used.
+Java/Kotlin bytecode targets remain 21 for Android/shared compatibility. Compact
+object headers are not enabled by default.
+
+Release packaging uses ProGuard 7.10.0 for Java 25 and Kotlin 2.4 support. When the
+selected JDK has no `jmods` directory, `:desktopApp:extractProguardJdkClasses` uses
+that JDK's `jimage` tool to prepare shrinker library inputs under
+`desktopApp/build/proguard/`; these are not bundled with the app. The existing
+`:desktopApp:verifyReleaseDistributableJars` gate also verifies that the packaged
+runtime is Java 25; the toolchain selection enforces Eclipse Temurin.
 
 ### IDE Configuration
 
