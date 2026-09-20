@@ -1934,4 +1934,5 @@
     <string name="auto_join_paired_desc">Accedi al codice stanza salvato, all\'avvio, quando è impostato un nome utente.</string>
     <string name="server_logs">Registri dei server</string>
     <string name="server_logs_desc">Logs di debug e connessione</string>
+    <string name="username_to_block">Username da bloccare</string>
 </resources>
