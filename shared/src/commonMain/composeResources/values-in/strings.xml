@@ -549,7 +549,7 @@
     <string name="listen_together_pending_suggestions">Saran yang menunggu persetujuan</string>
     <string name="listen_together_end_session">Akhiri sesi</string>
     <string name="listen_together_leave">Keluar</string>
-    <string name="listen_together_guest_choice_title">Dengar bersama</string>
+    <string name="listen_together_guest_choice_title">Dengar Bersama</string>
     <string name="listen_together_guest_choice_message">Tambahkan musik ini ke antrean ruang atau keluar dari Dengar Bersama dan dengarkan sendiri?</string>
     <string name="listen_together_guest_queue">Tambah ke antrean ruang</string>
     <string name="listen_together_guest_solo">Keluar dan dengarkan sendiri</string>
@@ -796,7 +796,7 @@
     <string name="listen_together_android_user">Pengguna Android</string>
     <string name="listen_together_blocked_by_host">Diblokir oleh host</string>
     <string name="listen_together_custom">Kustom</string>
-    <string name="listen_together_log_host_changed">Host diganti</string>
+    <string name="listen_together_log_host_changed">Host telah berubah</string>
     <string name="listen_together_log_join_rejected">Permintaan gabung ditolak</string>
     <string name="listen_together_log_join_request_received">Permintaan gabung diterima</string>
     <string name="listen_together_log_kicked_from_room">Dikeluarkan dari ruang</string>
@@ -1223,4 +1223,23 @@
     <string name="app_font_downloads">Unduhan font cepat</string>
     <string name="android_auto_pinned_playlist_mode">Pemutar playlist</string>
     <string name="animated_cover_cache">Cache Animasi Sampul</string>
+    <string name="device_connect_reconnecting">Menghubungkan ulang…</string>
+    <string name="device_connect_final_output_required">Setidaknya satu perangkan harus memutar audio.</string>
+    <string name="device_connect_split_conflict">Antrean di kedua sisi telah berubah. Hubungkan kembali untuk memilih salah satu.</string>
+    <string name="device_connect_unshareable_queue">Antrean ini mengandung file lokal dan tidak dapat dibagikan.</string>
+    <string name="listen_together_auto_join_paired_room">Gabung otomatis ke ruangan yang telah dipasangkan</string>
+    <string name="listen_together_server">Server</string>
+    <string name="listen_together_servers">Servers</string>
+    <string name="listen_together_log_joined_room">Ruang yang dimasuki</string>
+    <string name="listen_together_log_rejected_blocked_join">Menolak permintaan bergabung yang diblokir</string>
+    <string name="listen_together_log_server_error">Kesalahan server</string>
+    <string name="listen_together_log_suggestion_approved">Saran lagu disetujui</string>
+    <string name="listen_together_log_suggestion_received">Saran lagu diterima</string>
+    <string name="listen_together_log_suggestion_rejected">Saran lagu ditolak</string>
+    <string name="listen_together_log_user_joined">Pengguna telah bergabung</string>
+    <string name="listen_together_log_waiting_for_buffers">Menunggu buffer pemutaran</string>
+    <plurals name="listen_together_suggest_tracks_to_host">
+        <item quantity="other">Sarankan %1$d lagu kepada host. Hanya host yang dapat mengganti antrean ruang.</item>
+    </plurals>
+    <string name="listen_together">Dengar Bersama</string>
 </resources>
