@@ -240,7 +240,7 @@
     <string name="settings_show_secret">Mostra segreto</string>
     <string name="settings_hide_secret">Nascondi segreto</string>
     <string name="block_screenshots">Impedisci screenshots</string>
-    <string name="block_screenshots_desc">Impedisci screenshots e registrazione dello schermo. Il contenuto dell\'app è inoltre nascosto dalla schermata Recenti e altre schermate non sicure.</string>
+    <string name="block_screenshots_desc">Impedisce screenshot e registrazioni dello schermo. Il contenuto dell\'app è inoltre nascosto dalla schermata Recenti e altre schermate non sicure.</string>
     <string name="hidden_playlists">Contenuti della libreria nascosti</string>
     <string name="hidden_playlists_desc">Ripristina contenuti che hai nascosto dalla tua libreria</string>
     <string name="hidden_playlists_count">Nascosti:%1$d</string>
@@ -320,7 +320,7 @@
     <string name="discord_refresh_rate_limited">Aspetta un attimo prima di aggiornare ancora</string>
     <string name="discord_refresh_error">Impossibile aggiornare l\'attività</string>
     <string name="integrations">Integrazioni</string>
-    <string name="discord_integration_description">Mostra il brano attuale sul tuo profilo Discord</string>
+    <string name="discord_integration_description">Mostra la traccia in riproduzione sul tuo profilo Discord</string>
     <string name="lastfm_integration_description">Collega Last.fm e invia i brani ascoltati</string>
     <string name="listenbrainz_integration_description">Collega ListenBrainz e invia i brani ascoltati</string>
     <string name="listen_together_integration_description">Ascolta musica con gli amici in contemporanea</string>
@@ -592,7 +592,7 @@
     <string name="lastfm_obsession_title">Al momento in fissa con</string>
     <string name="lastfm_play_count">%1$s riproduzioni</string>
     <string name="lastfm_show_on_home">Mostra sulla Home</string>
-    <string name="lastfm_show_on_home_description">Mostra i tuoi artisti più ascoltati e quelli più riprodotti di recente nella schermata Home</string>
+    <string name="lastfm_show_on_home_description">Mostra i tuoi artisti più ascoltati e più riprodotti di recente nella schermata Home</string>
     <string name="lastfm_friends_title">Attività degli amici</string>
     <string name="lastfm_friends_description">Mostra cosa stanno ascoltando gli amici nel menù laterale</string>
     <string name="listenbrainz_connect_token">Connettiti con un token utente di ListenBrainz</string>
@@ -1652,4 +1652,27 @@
     <string name="lastfm_activity_hide_from_others_desc">Nascondi le informazioni d\'ascolto più recenti su Last.fm</string>
     <string name="lastfm_activity_manage_on_lastfm">Gestisci</string>
     <string name="lastfm_activity_discord_integration">Integrazione Discord</string>
+    <string name="lastfm_activity_discord_integration_desc">Mostra la tua attività su Discord</string>
+    <string name="lastfm_friend_activity_title">Attività di %1$s</string>
+    <string name="lastfm_friend_go_to_profile">Vai al profilo</string>
+    <string name="lastfm_friend_you_follow">Stai seguendo %1$s</string>
+    <string name="lastfm_friend_listening_now">In riproduzione</string>
+    <string name="lastfm_friend_last_listened">%1$s fa</string>
+    <string name="lastfm_friend_play_on_ytm">Riproduci su YouTube Music</string>
+    <string name="lastfm_friend_resolving">Reindirizzamento su YouTube Music…</string>
+    <string name="lastfm_friend_not_found">Impossibile trovare questa traccia su YouTube Music</string>
+    <string name="new_episodes">Nuovi episodi</string>
+    <string name="episodes_for_later">Episodi per dopo</string>
+    <string name="downloaded_episodes">Episodi scaricati</string>
+    <string name="no_subscribed_channels">Nessun canale a cui sei iscritto</string>
+    <string name="no_downloaded_episodes">Nessun episodio scaricato</string>
+    <string name="filter_episodes">Episodi</string>
+    <string name="filter_channels">Canali</string>
+    <string name="settings_content_artist_display">Visuale pagina artista</string>
+    <string name="app_language">Lingua dell\'app</string>
+    <string name="app_language_group">Lingua</string>
+    <string name="app_language_system">Predefinita del sistema</string>
+    <string name="settings_show_artist_photos_description">Mostra le foto degli artisti nell\'app</string>
+    <string name="show_artist_icons_desc">Mostra le foto profilo degli artisti nello stato di Discord</string>
+    <string name="display_name">Nome visualizzato</string>
 </resources>
