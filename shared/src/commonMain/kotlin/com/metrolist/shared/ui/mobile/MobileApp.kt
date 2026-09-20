@@ -1384,7 +1384,6 @@ fun MobileApp(
                                                 openUrl(session.authorizeUrl)
                                             },
                                             onOpenUrl = ::openUrl,
-                                            backHandler = { enabled, onBack -> NavigationBackHandler(enabled, onBack) },
                                         ),
                                     modifier = Modifier.fillMaxSize(),
                                 )
@@ -1494,7 +1493,6 @@ fun MobileApp(
                                             appRevision++
                                             if (effect == SettingsChangeEffect.PLAYBACK_SPEED) playbackController.setPlaybackSpeed(value)
                                         },
-                                        backHandler = { enabled, onBack -> NavigationBackHandler(enabled, onBack) },
                                     ),
                                     Modifier.fillMaxSize().padding(padding),
                                 )

@@ -2,10 +2,13 @@ package com.metrolist.shared.ui.navigation
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -291,7 +294,9 @@ fun <T> AdaptiveNavigationScaffold(
             if (navigationVisible) NavigationSuiteScaffoldValue.Visible else NavigationSuiteScaffoldValue.Hidden,
         )
     LaunchedEffect(navigationVisible) {
-        if (navigationVisible) state.show() else state.hide()
+        state.snapTo(
+            if (navigationVisible) NavigationSuiteScaffoldValue.Visible else NavigationSuiteScaffoldValue.Hidden,
+        )
     }
 
     if (layout.formFactor == AdaptiveFormFactor.DESKTOP &&
@@ -514,8 +519,16 @@ private fun <T> SlimNavigationBar(
         }
         AnimatedVisibility(
             visible = navigationVisible,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter =
+                expandVertically(
+                    animationSpec = spring(dampingRatio = 0.9f, stiffness = 700f),
+                    expandFrom = Alignment.Bottom,
+                ),
+            exit =
+                shrinkVertically(
+                    animationSpec = spring(dampingRatio = 0.9f, stiffness = 700f),
+                    shrinkTowards = Alignment.Bottom,
+                ),
         ) {
             SlimNavigationBarContent(
                 items = items,

@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -576,20 +577,25 @@ fun MetrolistApp(
                 WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding(),
                 WindowInsets.mandatorySystemGestures.asPaddingValues().calculateBottomPadding(),
             )
-        val isMiniPlayerAnchored = shouldShowNavigationBar && navigationSuiteType.isNavigationBar
-        val navigationBarContentInset =
-            if (isMiniPlayerAnchored) {
-                navigationBarBottomPadding + navigationBarContentHeight
-            } else {
-                0.dp
-            }
-        val miniPlayerBottomOffset =
-            if (isMiniPlayerAnchored) {
-                navigationBarContentInset
-            } else if (isLandscape) {
+        val navigationVisibilityProgress by
+            animateFloatAsState(
+                targetValue = if (shouldShowNavigationBar) 1f else 0f,
+                animationSpec = spring(dampingRatio = 0.9f, stiffness = 700f),
+                label = "navigationVisibility",
+            )
+        val hasBottomNavigation = navigationSuiteType.isNavigationBar
+        val navigationBarContentInset = navigationBarBottomPadding + navigationBarContentHeight
+        val hiddenMiniPlayerBottomOffset =
+            if (isLandscape) {
                 16.dp
             } else {
                 safeBottomPadding + 12.dp
+            }
+        val miniPlayerBottomOffset =
+            if (hasBottomNavigation && shouldShowNavigationBar) {
+                navigationBarContentInset
+            } else {
+                hiddenMiniPlayerBottomOffset
             }
         val miniPlayerHeight = MiniPlayerHeight
         val miniPlayerCollapsedBound =
@@ -599,20 +605,27 @@ fun MetrolistApp(
                 miniPlayerHeight + miniPlayerBottomOffset
             }
 
+        val hiddenMiniPlayerContentInset =
+            if (shouldShowMiniPlayer) {
+                miniPlayerHeight + hiddenMiniPlayerBottomOffset
+            } else {
+                navigationBarBottomPadding
+            }
+        val visibleMiniPlayerContentInset = if (shouldShowMiniPlayer) miniPlayerHeight + 8.dp else 0.dp
         val miniPlayerContentInset =
-            when {
-                !shouldShowMiniPlayer -> if (isMiniPlayerAnchored) 0.dp else navigationBarBottomPadding
-                isMiniPlayerAnchored -> miniPlayerHeight + 8.dp
-                else -> miniPlayerHeight + miniPlayerBottomOffset
+            if (hasBottomNavigation) {
+                hiddenMiniPlayerContentInset +
+                    (visibleMiniPlayerContentInset - hiddenMiniPlayerContentInset) * navigationVisibilityProgress
+            } else {
+                hiddenMiniPlayerContentInset
             }
         val miniPlayerRailPadding =
             if (
                 adaptiveFormFactor == AdaptiveFormFactor.TOUCH &&
                 isLandscape &&
-                shouldShowNavigationBar &&
                 useNavigationRail
             ) {
-                WideNavigationRailCollapsedWidth
+                WideNavigationRailCollapsedWidth * navigationVisibilityProgress
             } else {
                 0.dp
             }
@@ -797,13 +810,11 @@ fun MetrolistApp(
                         }
                     }
 
-                    // When the collapsed bound changes (e.g. rotation changes insets),
-                    // snap to the new bound immediately to avoid a frame where
-                    // isCollapsed is false (old value ≠ new bound), which would
-                    // briefly reveal the player screen.
                     LaunchedEffect(miniPlayerCollapsedBound) {
                         if (shouldShowMiniPlayer && !playerBottomSheetState.isExpanded) {
-                            playerBottomSheetState.snapTo(miniPlayerCollapsedBound)
+                            playerBottomSheetState.collapse(
+                                spring(dampingRatio = 0.9f, stiffness = 700f),
+                            )
                         }
                     }
 

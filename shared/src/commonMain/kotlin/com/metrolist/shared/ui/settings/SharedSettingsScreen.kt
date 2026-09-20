@@ -12,7 +12,11 @@
 package com.metrolist.shared.ui.settings
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -66,13 +70,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +87,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -130,12 +138,14 @@ import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import com.metrolist.shared.ui.components.sliders.WavySlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.navigationEnterTransition
 import com.metrolist.shared.ui.navigation.navigationExitTransition
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.utils.formatPlaybackSpeed
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -238,7 +248,6 @@ data class SharedSettingsHost(
     val onClearSearchHistory: (() -> Unit)? = null,
     val customPageIcons: Map<SettingsPageId, @Composable (Color) -> Unit> = emptyMap(),
     val showIconContainers: Boolean = true,
-    val backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> },
     val pageContent: @Composable (SettingsPageId) -> Unit = {},
 )
 
@@ -621,6 +630,12 @@ internal fun SharedSettingsRegistryScreen(
     val selectedPageId = selectedPageName?.let { runCatching { SettingsPageId.valueOf(it) }.getOrNull() }
     val navigationEnter = navigationEnterTransition()
     val navigationExit = navigationExitTransition()
+    val compactStateHolder = rememberSaveableStateHolder()
+    val backSettleAnimation = remember { Animatable(0f) }
+    val backSettleScope = rememberCoroutineScope()
+    var latestBackProgress by remember { mutableFloatStateOf(0f) }
+    var isBackSettling by remember { mutableStateOf(false) }
+    var suppressNextTransition by remember { mutableStateOf(false) }
 
     fun openPage(
         pageId: SettingsPageId,
@@ -640,9 +655,53 @@ internal fun SharedSettingsRegistryScreen(
         pageStack = pageStack.dropLast(1)
     }
 
+    fun settleBack(
+        target: Float,
+        onFinished: () -> Unit = {},
+    ) {
+        val start = latestBackProgress.coerceIn(0f, 1f)
+        isBackSettling = true
+        backSettleScope.launch {
+            backSettleAnimation.snapTo(start)
+            backSettleAnimation.animateTo(
+                targetValue = target,
+                animationSpec =
+                    tween(
+                        durationMillis =
+                            (200 * (target - start).absoluteValue)
+                                .roundToInt()
+                                .coerceAtLeast(1),
+                    ),
+            )
+            onFinished()
+            isBackSettling = false
+            backSettleAnimation.snapTo(0f)
+        }
+    }
+
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val expanded = host.platform == SettingsPlatform.DESKTOP && maxWidth >= 840.dp
-        host.backHandler(!expanded && selectedPageName != null, ::closePage)
+        val gestureBackProgress =
+            NavigationBackHandler(
+                enabled = !expanded && selectedPageName != null && !isBackSettling,
+                onBackCancelled = {
+                    if (latestBackProgress > 0f) settleBack(0f)
+                },
+            ) {
+                if (latestBackProgress > 0f) {
+                    settleBack(1f) {
+                        suppressNextTransition = true
+                        closePage()
+                    }
+                } else {
+                    closePage()
+                }
+            }
+        SideEffect { latestBackProgress = gestureBackProgress }
+        val backProgress = if (isBackSettling) backSettleAnimation.value else gestureBackProgress
+        LaunchedEffect(selectedPageId) {
+            if (suppressNextTransition) suppressNextTransition = false
+        }
         if (expanded) {
             val detailPageId = selectedPageId ?: registry.pages.firstOrNull { !it.custom }?.id
             Row(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
@@ -711,73 +770,95 @@ internal fun SharedSettingsRegistryScreen(
                 }
             }
         } else {
-            AnimatedContent(
-                targetState = selectedPageId,
-                transitionSpec = { navigationEnter togetherWith navigationExit },
-                label = "settingsPage",
-                modifier = Modifier.fillMaxSize(),
-            ) { pageId ->
+            val compactContent: @Composable (SettingsPageId?, String?) -> Unit = { pageId, itemId ->
                 if (pageId == null) {
                     CompactSettingsHome(
                         registry = registry,
                         host = host,
                         onPageSelected = ::openPage,
-                        onSearchResultSelected = { resultPageId, itemId ->
+                        onSearchResultSelected = { resultPageId, resultItemId ->
                             if (registry[resultPageId]?.custom == true && resultPageId !in host.inlinePages) {
                                 host.onOpenPage(resultPageId)
                             } else {
                                 pageStack = listOf(resultPageId.name)
-                                highlightedItemId = itemId
+                                highlightedItemId = resultItemId
                             }
                         },
                     )
                 } else {
-                    SwipeBackLayout(
-                        enabled = host.platform == SettingsPlatform.IOS,
-                        onBack = ::closePage,
-                        previousContent = {
-                            val prevPageId =
-                                if (pageStack.size > 1) {
-                                    runCatching { SettingsPageId.valueOf(pageStack[pageStack.size - 2]) }.getOrNull()
-                                } else {
-                                    null
-                                }
-                            if (prevPageId == null) {
-                                CompactSettingsHome(
-                                    registry = registry,
-                                    host = host,
-                                    onPageSelected = ::openPage,
-                                    onSearchResultSelected = { resultPageId, itemId ->
-                                        if (registry[resultPageId]?.custom == true && resultPageId !in host.inlinePages) {
-                                            host.onOpenPage(resultPageId)
-                                        } else {
-                                            pageStack = listOf(resultPageId.name)
-                                            highlightedItemId = itemId
-                                        }
-                                    },
-                                )
-                            } else {
-                                registry[prevPageId]?.let { prevPage ->
-                                    CompactSettingsDetail(
-                                        page = prevPage,
-                                        host = host,
-                                        highlightedItemId = null,
-                                        onBack = ::closePage,
-                                        onNavigate = { openPage(it, push = true) },
-                                        onSettingValueChanged = { settingsRevision++ },
-                                    )
-                                }
-                            }
-                        },
-                    ) {
+                    registry[pageId]?.let { page ->
                         CompactSettingsDetail(
-                            page = registry[pageId] ?: return@SwipeBackLayout,
+                            page = page,
                             host = host,
-                            highlightedItemId = highlightedItemId,
+                            highlightedItemId = itemId,
                             onBack = ::closePage,
                             onNavigate = { openPage(it, push = true) },
                             onSettingValueChanged = { settingsRevision++ },
                         )
+                    }
+                }
+            }
+            val previousPageId =
+                if (pageStack.size > 1) {
+                    runCatching { SettingsPageId.valueOf(pageStack[pageStack.size - 2]) }.getOrNull()
+                } else {
+                    null
+                }
+            val previousContent: @Composable () -> Unit = {
+                compactStateHolder.SaveableStateProvider(previousPageId?.name ?: "settingsRoot") {
+                    compactContent(previousPageId, null)
+                }
+            }
+            Box(Modifier.fillMaxSize()) {
+                if (backProgress > 0f && selectedPageId != null) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    alpha = backProgress
+                                    val scale = 0.9f + (0.1f * backProgress)
+                                    scaleX = scale
+                                    scaleY = scale
+                                },
+                    ) {
+                        previousContent()
+                    }
+                }
+                AnimatedContent(
+                    targetState = selectedPageId,
+                    transitionSpec = {
+                        if (suppressNextTransition) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            navigationEnter togetherWith navigationExit
+                        }
+                    },
+                    label = "settingsPage",
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                if (backProgress > 0f) {
+                                    alpha = 1f - backProgress
+                                    val scale = 1f - (0.1f * backProgress)
+                                    scaleX = scale
+                                    scaleY = scale
+                                }
+                            },
+                ) { pageId ->
+                    compactStateHolder.SaveableStateProvider(pageId?.name ?: "settingsRoot") {
+                        if (pageId == null) {
+                            compactContent(null, highlightedItemId)
+                        } else {
+                            SwipeBackLayout(
+                                enabled = host.platform == SettingsPlatform.IOS,
+                                onBack = ::closePage,
+                                previousContent = previousContent,
+                            ) {
+                                compactContent(pageId, highlightedItemId)
+                            }
+                        }
                     }
                 }
             }

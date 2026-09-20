@@ -10,7 +10,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -110,7 +109,6 @@ fun IntegrationsScreen(
                 onOpenUrl = { url -> runCatching { context.openDiscordUrl(url) } },
                 onCopyText = context::copyToClipboard,
                 onMessage = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() },
-                backHandler = { enabled, onBack -> BackHandler(enabled, onBack) },
             ),
     )
 

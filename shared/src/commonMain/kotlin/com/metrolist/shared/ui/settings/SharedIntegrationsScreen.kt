@@ -87,7 +87,6 @@ data class SharedIntegrationsHost(
     val onOpenUrl: (String) -> Unit = {},
     val onCopyText: (String, String) -> Unit = { _, _ -> },
     val onMessage: (String) -> Unit = {},
-    val backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> },
 )
 
 data class IntegrationPlaybackState(
@@ -136,7 +135,6 @@ fun SharedIntegrationsScreen(
                 if (page == SettingsPageId.DEVICE_CONNECT) host.onOpenDeviceConnect?.invoke()
             },
             showIconContainers = false,
-            backHandler = host.backHandler,
         )
 
     SharedSettingsRegistryScreen(
