@@ -2202,4 +2202,5 @@
     <string name="top_playlist_empty">Zatím žádné skladby</string>
     <string name="top_playlist_empty_hint">Přehraj hudbu a sestav si své top 100.</string>
     <string name="downloaded_songs_title">Stažené skladby</string>
+    <string name="downloaded_songs_subtitle">Dostupné offline</string>
 </resources>
