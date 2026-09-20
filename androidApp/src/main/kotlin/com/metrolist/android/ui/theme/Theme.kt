@@ -15,13 +15,16 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.palette.graphics.Palette
 import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
-import com.materialkolor.rememberDynamicColorScheme
 import com.materialkolor.score.Score
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.utils.isAndroidTv
@@ -31,6 +34,8 @@ import com.metrolist.shared.ui.components.FocusOutlineProvider
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.ui.theme.MetrolistShapes
 import com.metrolist.shared.ui.theme.pureBlack
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -54,13 +59,25 @@ fun MetrolistTheme(
             // Use standard Material 3 dynamic color functions for system wallpaper colors
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         } else {
-            // Use materialKolor only when a specific seed color is provided or dynamic is disabled
-            rememberDynamicColorScheme(
-                seedColor = themeColor,
-                isDark = darkTheme,
-                specVersion = ColorSpec.SpecVersion.SPEC_2025,
-                style = paletteStyle,
-            )
+            val generateScheme = {
+                dynamicColorScheme(
+                    seedColor = themeColor,
+                    isDark = darkTheme,
+                    specVersion = ColorSpec.SpecVersion.SPEC_2025,
+                    style = paletteStyle,
+                )
+            }
+            // Keep the current palette during artwork changes, but never mix light and dark roles.
+            key(darkTheme) {
+                val scheme by produceState(
+                    initialValue = remember { generateScheme() },
+                    key1 = themeColor,
+                    key2 = paletteStyle,
+                ) {
+                    value = withContext(Dispatchers.Default) { generateScheme() }
+                }
+                scheme
+            }
         }
 
     // Apply pureBlack modification if needed

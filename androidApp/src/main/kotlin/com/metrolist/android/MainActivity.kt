@@ -55,9 +55,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         (application as App).restoreDeviceConnectIfEnabled()
         incomingIntentState.value = intent
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            isInPipModeState.value = isInPictureInPictureMode
-        }
+        isInPipModeState.value = isInPictureInPictureMode
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),

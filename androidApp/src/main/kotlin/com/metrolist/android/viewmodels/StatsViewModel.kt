@@ -1,7 +1,5 @@
 package com.metrolist.android.viewmodels
 
-import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.metrolist.android.data.HistoryAlbumStat
@@ -24,7 +22,6 @@ enum class StatsPeriod {
     ALL,
     ;
 
-    @RequiresApi(Build.VERSION_CODES.O)
     fun getRange(): Pair<Long, Long> {
         val now = ZonedDateTime.now()
         return when (this) {

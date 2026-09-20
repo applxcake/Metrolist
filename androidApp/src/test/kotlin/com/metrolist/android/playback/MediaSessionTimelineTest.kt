@@ -7,6 +7,8 @@ import com.metrolist.shared.playback.MusicQueueEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -80,6 +82,56 @@ class MediaSessionTimelineTest {
         assertNotEquals(first, second)
         assertEquals(AutomotiveMediaIds.QueueSong(4, song.id), AutomotiveMediaIds.queueSong(first))
         assertEquals(AutomotiveMediaIds.QueueSong(9, song.id), AutomotiveMediaIds.queueSong(second))
+    }
+
+    @Test
+    fun `timeline reuses occurrence metadata across repeated window reads`() {
+        val song = SongItem(id = "duplicate", title = "Duplicate", artists = emptyList(), album = null, thumbnail = null)
+        val timeline = mediaSessionTimeline(listOf(MusicQueueEntry(4, song), MusicQueueEntry(9, song)), 0, 10_000)
+        val first = timeline.getWindow(0, Timeline.Window()).mediaItem
+
+        assertSame(first, timeline.getWindow(0, Timeline.Window()).mediaItem)
+        assertNotEquals(first.mediaId, timeline.getWindow(1, Timeline.Window()).mediaItem.mediaId)
+    }
+
+    @Test
+    fun `timeline cache invalidates every published property and preserves previous snapshots`() {
+        val song = SongItem(id = "song", title = "Original", artists = emptyList(), album = null, thumbnail = null)
+        val entries = listOf(MusicQueueEntry(4, song), MusicQueueEntry(9, song))
+        val cache = MediaSessionTimelineCache()
+        val original = cache.get(entries, 0, 10_000, true)
+
+        assertSame(original, cache.get(entries.toList(), 0, 10_000, true))
+        val moved = cache.get(entries, 1, 10_000, true)
+        assertNotSame(original, moved)
+        assertEquals(10_000, moved.getWindow(1, Timeline.Window()).durationMs)
+        val resized = cache.get(entries, 1, 20_000, true)
+        assertNotSame(moved, resized)
+        assertEquals(20_000, resized.getWindow(1, Timeline.Window()).durationMs)
+        val locked = cache.get(entries, 1, 20_000, false)
+        assertNotSame(resized, locked)
+        assertFalse(locked.getWindow(1, Timeline.Window()).isSeekable)
+        val reordered = cache.get(entries.reversed(), 1, 20_000, false)
+        assertNotSame(locked, reordered)
+        assertNotEquals(locked.getUidOfPeriod(0), reordered.getUidOfPeriod(0))
+        val updated = cache.get(entries.reversed().map { it.copy(song = song.copy(title = "Updated")) }, 1, 20_000, false)
+        assertNotSame(reordered, updated)
+        assertEquals(2, updated.windowCount)
+        assertEquals(
+            "Updated",
+            updated
+                .getWindow(0, Timeline.Window())
+                .mediaItem.mediaMetadata.title,
+        )
+        assertEquals(
+            "Original",
+            original
+                .getWindow(0, Timeline.Window())
+                .mediaItem.mediaMetadata.title,
+        )
+        assertEquals(10_000, original.getWindow(0, Timeline.Window()).durationMs)
+        assertTrue(original.getWindow(0, Timeline.Window()).isSeekable)
+        assertEquals(0, cache.get(emptyList(), 0, 0, false).windowCount)
     }
 
     @Test

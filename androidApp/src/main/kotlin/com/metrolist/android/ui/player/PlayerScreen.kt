@@ -98,6 +98,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -227,6 +228,9 @@ import com.metrolist.shared.ui.theme.ComponentShapes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.viewmodel.koinViewModel
@@ -282,7 +286,6 @@ fun PlayerScreen(
     val isShuffleOn = uiState.isShuffleOn
     val queueItems = uiState.queueItems
     val currentQueueIndex = uiState.currentQueueIndex
-    val currentPosition by viewModel.currentPosition.collectAsState()
     val isLiked = uiState.isLiked
 
     val playerConnection = LocalPlayerConnection.current
@@ -371,7 +374,12 @@ fun PlayerScreen(
     var showLyricsMenu by remember { mutableStateOf(false) }
     var showLyricsOffsetEditor by rememberSaveable(currentSong?.id) { mutableStateOf(false) }
     val hapticManager = rememberHapticManager()
-    val isPlayerBackHandlerEnabled = bottomSheetState.progress > 0.2f && !bottomSheetState.isDismissed
+    val isPlayerContentVisible by remember(bottomSheetState) {
+        derivedStateOf { bottomSheetState.value > bottomSheetState.collapsedBound && !bottomSheetState.isCollapsed }
+    }
+    val isPlayerBackHandlerEnabled by remember(bottomSheetState) {
+        derivedStateOf { bottomSheetState.progress > 0.2f && !bottomSheetState.isDismissed }
+    }
 
     if (isPlayerBackHandlerEnabled) {
         BackHandler {
@@ -438,6 +446,9 @@ fun PlayerScreen(
             if (shouldHideSystemBars && !isLandscape) insetsController.show(WindowInsetsCompat.Type.systemBars())
         }
     }
+
+    // Preserve sheet state without running off-screen artwork, lyrics, and slider animations.
+    if (!isPlayerContentVisible || isInPipMode) return
 
     val playerThumbnailStyle = Settings.shared.playerThumbnailStyle
     val playerType = Settings.shared.playerType
@@ -573,11 +584,17 @@ fun PlayerScreen(
     }
 
     val nextSong = queueItems.getOrNull(currentQueueIndex + 1)
-    val shouldPrefetchLyrics = uiState.isLyricsVisible && currentPosition >= 30_000L
-    LaunchedEffect(currentSong?.id, nextSong?.id, shouldPrefetchLyrics) {
-        if (shouldPrefetchLyrics && nextSong != null) {
-            delay(1_000L.milliseconds)
-            viewModel.prefetchLyrics(nextSong)
+    LaunchedEffect(currentSong?.id, nextSong?.id, uiState.isLyricsVisible) {
+        if (uiState.isLyricsVisible && nextSong != null) {
+            viewModel.currentPosition
+                .map { it >= 30_000L }
+                .distinctUntilChanged()
+                .collectLatest { shouldPrefetch ->
+                    if (shouldPrefetch) {
+                        delay(1_000L.milliseconds)
+                        viewModel.prefetchLyrics(nextSong)
+                    }
+                }
         }
     }
 
@@ -626,14 +643,6 @@ fun PlayerScreen(
             }
         }
 
-    // Keep an animated alpha for gradient/overlays, but use an immediate progress value
-    // for the blurred artwork so it appears immediately when opening the player.
-    val backgroundAlphaAnimated by animateFloatAsState(
-        targetValue = bottomSheetState.progress.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 800),
-        label = "backgroundAlphaAnimated",
-    )
-    val backgroundAlphaImmediate = bottomSheetState.progress.coerceIn(0f, 1f)
     val lyricsBackgroundAlpha by animateFloatAsState(
         targetValue = if (uiState.isLyricsVisible) 1f else 0f,
         animationSpec = tween(durationMillis = if (uiState.isLyricsVisible) 400 else 300),
@@ -761,13 +770,13 @@ fun PlayerScreen(
                         .background(backgroundColor),
             )
 
-            val isPlayerVisible = !bottomSheetState.isCollapsed && backgroundAlphaImmediate > 0f
-            if (isPlayerVisible) {
+            // Sheet motion is already animated; read it in the layer, not the player composition.
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = bottomSheetState.progress.coerceIn(0f, 1f) }) {
                 if (showFullscreenThumbnailBackground && currentSong?.displayThumbnail != null && !showVideoSurface) {
                     val canvasBackgroundUrl = fullscreenCanvasUrl.takeUnless { bottomSheetState.isCollapsed || reduceVisualEffects }
                     if (canvasBackgroundUrl != null) {
                         Box(
-                            modifier = Modifier.fillMaxSize().alpha(backgroundAlphaImmediate * (1f - lyricsBackgroundAlpha)),
+                            modifier = Modifier.fillMaxSize().alpha(1f - lyricsBackgroundAlpha),
                         ) {
                             AnimatedCoverVideo(
                                 url = canvasBackgroundUrl,
@@ -796,7 +805,7 @@ fun PlayerScreen(
                             playerBackground = playerBackground,
                             backgroundColor = backgroundColor,
                             gradientColorStops = gradientColorStops,
-                            alpha = backgroundAlphaImmediate * (1f - lyricsBackgroundAlpha),
+                            alpha = 1f - lyricsBackgroundAlpha,
                             transitionBounds = fullscreenTransitionBounds,
                             reduceVisualEffects = reduceVisualEffects,
                             isLandscape = useLandscapeLayout,
@@ -820,7 +829,7 @@ fun PlayerScreen(
                         modifier =
                             Modifier
                                 .fillMaxSize()
-                                .alpha(backgroundAlphaImmediate * if (nativeBlur) 0.6f else 0.22f)
+                                .alpha(if (nativeBlur) 0.6f else 0.22f)
                                 .nativeBlurCompat(blurRadiusPx, enabled = nativeBlur),
                         contentScale = ContentScale.Crop,
                     )
@@ -828,7 +837,6 @@ fun PlayerScreen(
                         modifier =
                             Modifier
                                 .fillMaxSize()
-                                .alpha(backgroundAlphaImmediate)
                                 .background(
                                     Color.Black.copy(
                                         alpha = if (nativeBlur) BLURRED_ARTWORK_FULL_SCRIM_ALPHA else LEGACY_BLUR_FALLBACK_SCRIM_ALPHA,
@@ -838,7 +846,7 @@ fun PlayerScreen(
                 } else if (playerBackground == PlayerBackgroundStyle.LIQUID && currentSong?.displayThumbnail != null) {
                     LiquidBackground(
                         artworkUrl = currentSong.displayThumbnail,
-                        modifier = Modifier.fillMaxSize().alpha(backgroundAlphaImmediate),
+                        modifier = Modifier.fillMaxSize(),
                         reduceVisualEffects = reduceVisualEffects,
                         isLyricsVisible = uiState.isLyricsVisible,
                     )
@@ -857,7 +865,6 @@ fun PlayerScreen(
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .alpha(backgroundAlphaAnimated)
                             .background(Brush.verticalGradient(colorStops = stops))
                             .background(Color.Black.copy(alpha = 0.2f)),
                     )
@@ -868,7 +875,7 @@ fun PlayerScreen(
                     thumbnailUrl = currentSong?.displayThumbnail,
                     backgroundColor = backgroundColor,
                     gradientColorStops = gradientColorStops,
-                    alpha = backgroundAlphaImmediate * lyricsBackgroundAlpha,
+                    alpha = lyricsBackgroundAlpha,
                     reduceVisualEffects = reduceVisualEffects,
                 )
             }

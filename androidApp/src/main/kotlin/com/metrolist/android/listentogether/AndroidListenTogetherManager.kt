@@ -1,9 +1,7 @@
 package com.metrolist.android.listentogether
 
 import android.content.Context
-import android.os.Build
 import android.os.SystemClock
-import androidx.annotation.RequiresApi
 import com.metrolist.android.R
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.playback.PlayerConnection
@@ -131,7 +129,6 @@ object AndroidListenTogetherManager {
         return manager
     }
 
-    @RequiresApi(Build.VERSION_CODES.O)
     private fun createManager(context: Context): ListenTogetherManager {
         if (Settings.shared.listenTogetherUsername.isBlank()) {
             Settings.shared.listenTogetherUsername =

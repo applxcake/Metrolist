@@ -9,7 +9,6 @@ import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.util.Rational
-import androidx.annotation.RequiresApi
 import androidx.media3.common.VideoSize
 import com.metrolist.android.R
 import com.metrolist.android.widget.EXTRA_WIDGET_COMMAND_TOKEN
@@ -28,13 +27,11 @@ object PictureInPictureHelper {
         videoSize: VideoSize?,
         hasVideo: Boolean = true,
     ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            try {
-                val params = buildPipParams(activity, isPlaying, videoSize, hasVideo = hasVideo, canAutoEnter = false)
-                activity.enterPictureInPictureMode(params)
-            } catch (e: Exception) {
-                Timber.tag("PictureInPictureHelper").e(e, "Failed to enter PiP mode")
-            }
+        try {
+            val params = buildPipParams(activity, isPlaying, videoSize, hasVideo = hasVideo, canAutoEnter = false)
+            activity.enterPictureInPictureMode(params)
+        } catch (e: Exception) {
+            Timber.tag("PictureInPictureHelper").e(e, "Failed to enter PiP mode")
         }
     }
 
@@ -44,20 +41,17 @@ object PictureInPictureHelper {
         videoSize: VideoSize?,
         hasVideo: Boolean = true,
     ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            try {
-                val inPip = activity.isInPictureInPictureMode
-                if (inPip || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val params = buildPipParams(activity, isPlaying, videoSize, hasVideo = hasVideo, canAutoEnter = hasVideo && isPlaying)
-                    activity.setPictureInPictureParams(params)
-                }
-            } catch (e: Exception) {
-                Timber.tag("PictureInPictureHelper").e(e, "Failed to update PiP params")
+        try {
+            val inPip = activity.isInPictureInPictureMode
+            if (inPip || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val params = buildPipParams(activity, isPlaying, videoSize, hasVideo = hasVideo, canAutoEnter = hasVideo && isPlaying)
+                activity.setPictureInPictureParams(params)
             }
+        } catch (e: Exception) {
+            Timber.tag("PictureInPictureHelper").e(e, "Failed to update PiP params")
         }
     }
 
-    @RequiresApi(Build.VERSION_CODES.O)
     fun buildPipParams(
         context: Context,
         isPlaying: Boolean,

@@ -10,8 +10,6 @@ import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkRequest
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
@@ -371,17 +369,7 @@ fun LibraryScreen(
 
                 override fun onLost(network: Network) = publishCurrentState()
             }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            connectivityManager.registerDefaultNetworkCallback(callback)
-        } else {
-            connectivityManager.registerNetworkCallback(
-                NetworkRequest
-                    .Builder()
-                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                    .build(),
-                callback,
-            )
-        }
+        connectivityManager.registerDefaultNetworkCallback(callback)
         onDispose {
             connectivityManager.unregisterNetworkCallback(callback)
             mainHandler.removeCallbacksAndMessages(null)

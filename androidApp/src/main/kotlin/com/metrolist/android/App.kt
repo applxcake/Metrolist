@@ -11,7 +11,6 @@ import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.SystemClock
 import androidx.core.content.edit
 import coil3.ImageLoader
@@ -29,6 +28,7 @@ import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.DownloadService
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.playlistimport.AndroidPlaylistImportNotifier
 import com.metrolist.android.spotifyimport.androidSpotifyImportManager
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.utils.AppIcon
@@ -156,43 +156,41 @@ class App :
         }
         if (onboardingManager.isComplete) startDatabaseDependentServices()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel =
-                NotificationChannel(
-                    AppUpdateManager.CHANNEL_ID,
-                    getString(R.string.updates_channel_name),
-                    NotificationManager.IMPORTANCE_DEFAULT,
-                ).apply {
-                    description = getString(R.string.updates_channel_description)
-                }
-            val downloadChannel =
-                NotificationChannel(
-                    SongDownloadManager.CHANNEL_ID,
-                    getString(R.string.downloads),
-                    NotificationManager.IMPORTANCE_LOW,
-                )
-            val downloadCompletionChannel =
-                NotificationChannel(
-                    SongDownloadManager.COMPLETION_CHANNEL_ID,
-                    getString(R.string.completed_downloads),
-                    NotificationManager.IMPORTANCE_DEFAULT,
-                )
+        val channel =
+            NotificationChannel(
+                AppUpdateManager.CHANNEL_ID,
+                getString(R.string.updates_channel_name),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = getString(R.string.updates_channel_description)
+            }
+        val downloadChannel =
+            NotificationChannel(
+                SongDownloadManager.CHANNEL_ID,
+                getString(R.string.downloads),
+                NotificationManager.IMPORTANCE_LOW,
+            )
+        val downloadCompletionChannel =
+            NotificationChannel(
+                SongDownloadManager.COMPLETION_CHANNEL_ID,
+                getString(R.string.completed_downloads),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            )
 
-            val importChannel =
-                NotificationChannel(
-                    com.metrolist.android.playlistimport.AndroidPlaylistImportNotifier.CHANNEL_ID,
-                    getString(R.string.import_notification_channel_name),
-                    NotificationManager.IMPORTANCE_DEFAULT,
-                ).apply {
-                    description = getString(R.string.import_notification_channel_desc)
-                }
+        val importChannel =
+            NotificationChannel(
+                AndroidPlaylistImportNotifier.CHANNEL_ID,
+                getString(R.string.import_notification_channel_name),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = getString(R.string.import_notification_channel_desc)
+            }
 
-            val nm = getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(channel)
-            nm.createNotificationChannel(downloadChannel)
-            nm.createNotificationChannel(downloadCompletionChannel)
-            nm.createNotificationChannel(importChannel)
-        }
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(channel)
+        nm.createNotificationChannel(downloadChannel)
+        nm.createNotificationChannel(downloadCompletionChannel)
+        nm.createNotificationChannel(importChannel)
 
         Timber.tag(TAG).d("App onCreate complete elapsed=%dms", SystemClock.elapsedRealtime() - appStart)
     }

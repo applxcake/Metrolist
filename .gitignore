@@ -64,6 +64,7 @@ stuff
 *.log
 *.har
 *.txt
+!androidApp/src/main/baseline-prof.txt
 skills
 stuff/*
 dist/

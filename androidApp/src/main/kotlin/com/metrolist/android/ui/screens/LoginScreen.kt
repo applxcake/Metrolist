@@ -455,12 +455,6 @@ fun LoginScreen(
                                         return handleNavigation(request.url)
                                     }
 
-                                    @Deprecated("Used for Android 6 WebView")
-                                    override fun shouldOverrideUrlLoading(
-                                        view: WebView,
-                                        url: String,
-                                    ): Boolean = handleNavigation(url.toUri())
-
                                     private fun handleNavigation(uri: Uri): Boolean =
                                         loginNavigationAction(uri.toString(), uri.scheme, isPopup = false) == LoginNavigationAction.BLOCK
                                 }
@@ -507,18 +501,6 @@ fun LoginScreen(
                                                                 scheme = request.url.scheme,
                                                             )
                                                         }
-
-                                                        @Deprecated("Used for Android 6 WebView")
-                                                        override fun shouldOverrideUrlLoading(
-                                                            popupView: WebView,
-                                                            url: String,
-                                                        ): Boolean =
-                                                            handlePopupNavigation(
-                                                                parent = view,
-                                                                popup = popupView,
-                                                                url = url,
-                                                                scheme = url.toUri().scheme,
-                                                            )
                                                     }
                                             }
                                         popupWebViews += popup

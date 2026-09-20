@@ -49,7 +49,7 @@ kotlin {
     android {
         namespace = "com.metrolist.shared"
         compileSdk = 37
-        minSdk = 23
+        minSdk = 28
         androidResources.enable = true
         withHostTest {}
     }
@@ -270,6 +270,7 @@ val generateBuildConfig =
         val isReleaseTask =
             gradle.startParameter.taskNames.any { name ->
                 name.contains("Release", ignoreCase = true) ||
+                    name.contains("Benchmark", ignoreCase = true) ||
                     (name.contains("package", ignoreCase = true) && !name.contains("Debug", ignoreCase = true)) ||
                     name.contains("Distributable", ignoreCase = true)
             }

@@ -13,7 +13,6 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -88,15 +87,9 @@ class HapticFeedbackManager(
                 -> longArrayOf(0L, 20L, 12L, 28L) to intArrayOf(0, 180, 0, 220)
             }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrateWithEffect(activeVibrator, timings, amplitudes)
-        } else {
-            @Suppress("DEPRECATION")
-            activeVibrator.vibrate(timings, -1)
-        }
+        vibrateWithEffect(activeVibrator, timings, amplitudes)
     }
 
-    @RequiresApi(Build.VERSION_CODES.O)
     private fun vibrateWithEffect(
         vibrator: Vibrator,
         timings: LongArray,

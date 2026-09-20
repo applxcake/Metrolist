@@ -76,6 +76,8 @@ internal fun mediaSessionTimeline(
     isSeekable: Boolean = true,
 ): Timeline =
     object : Timeline() {
+        private val mediaItems = entries.map { entry -> lazy { entry.song.toMediaItem(entry.key) } }
+
         override fun getWindowCount(): Int = entries.size
 
         override fun getWindow(
@@ -93,7 +95,7 @@ internal fun mediaSessionTimeline(
                 }
             return window.set(
                 QueuePeriodUid(entry.key, song.id),
-                song.toMediaItem(entry.key),
+                mediaItems[windowIndex].value,
                 null,
                 C.TIME_UNSET,
                 C.TIME_UNSET,
@@ -143,6 +145,32 @@ internal fun mediaSessionTimeline(
 
         override fun getUidOfPeriod(periodIndex: Int): Any = entries[periodIndex].let { QueuePeriodUid(it.key, it.song.id) }
     }
+
+internal class MediaSessionTimelineCache {
+    private data class Key(
+        val entries: List<MusicQueueEntry>,
+        val currentIndex: Int,
+        val currentDurationMs: Long,
+        val isSeekable: Boolean,
+    )
+
+    private var key: Key? = null
+    private var timeline: Timeline = Timeline.EMPTY
+
+    fun get(
+        entries: List<MusicQueueEntry>,
+        currentIndex: Int,
+        currentDurationMs: Long,
+        isSeekable: Boolean,
+    ): Timeline {
+        val nextKey = Key(entries, currentIndex, currentDurationMs, isSeekable)
+        if (nextKey != key) {
+            timeline = mediaSessionTimeline(entries, currentIndex, currentDurationMs, isSeekable)
+            key = nextKey
+        }
+        return timeline
+    }
+}
 
 internal class TimelineDurationPublicationTracker {
     private var songId: String? = null
@@ -241,6 +269,7 @@ class MediaSessionPlayer(
 
     private val listeners = CopyOnWriteArraySet<Player.Listener>()
     private val remoteVolumeTracker = RemoteVolumeTracker(remotePlaybackState?.value?.volume)
+    private val timelineCache = MediaSessionTimelineCache()
     private val timelineDurationPublicationTracker = TimelineDurationPublicationTracker()
     private val castTimelineDurationPublicationTracker = CastTimelineDurationPublicationTracker()
 
@@ -493,7 +522,7 @@ class MediaSessionPlayer(
                     .orEmpty()
             }
         val currentIndex = queueState.currentIndex.takeIf { it in entries.indices } ?: 0
-        return mediaSessionTimeline(
+        return timelineCache.get(
             entries = entries,
             currentIndex = currentIndex,
             currentDurationMs = duration,

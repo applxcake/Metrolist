@@ -58,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -91,9 +92,11 @@ import androidx.media3.common.util.UnstableApi
 import androidx.palette.graphics.Palette
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
+import coil3.compose.rememberConstraintsSizeResolver
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import coil3.size.Scale
 import coil3.toBitmap
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.R
@@ -149,8 +152,8 @@ fun MiniPlayer(
     val isListenTogetherGuest = isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
     val isMuted = volume <= 0.01f
     val isPlaybackLoading by playerConnection.isPlaybackLoading.collectAsState(initial = false)
-    val progress by playerConnection.progress.collectAsState(initial = 0f)
-    val bufferedProgress by playerConnection.bufferedProgress.collectAsState(initial = 0f)
+    val progress = playerConnection.progress.collectAsState(initial = 0f)
+    val bufferedProgress = playerConnection.bufferedProgress.collectAsState(initial = 0f)
     val canSkipNext by playerConnection.canSkipNext.collectAsState(initial = true)
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState(initial = false)
     val playbackResource by playerConnection.currentPlaybackResource.collectAsState(initial = null)
@@ -221,8 +224,8 @@ fun MiniPlayer(
             artworkCrossfadeProgress = crossfadeState?.progress ?: 0f,
             isPlaying = isPlaying,
             isPlaybackLoading = isPlaybackLoading,
-            progress = progress,
-            bufferedProgress = bufferedProgress,
+            progress = { progress.value },
+            bufferedProgress = { bufferedProgress.value },
             arcAlpha = arcAlpha,
             dragOffset = dragOffset,
             reduceVisualEffects = reduceVisualEffects,
@@ -345,8 +348,8 @@ internal fun MiniPlayerCard(
     artworkCrossfadeProgress: Float = 0f,
     isPlaying: Boolean,
     isPlaybackLoading: Boolean,
-    progress: Float,
-    bufferedProgress: Float = 0f,
+    progress: () -> Float,
+    bufferedProgress: () -> Float = { 0f },
     arcAlpha: Float,
     dragOffset: State<Offset>,
     reduceVisualEffects: Boolean,
@@ -423,11 +426,12 @@ internal fun MiniPlayerCard(
     val miniPlayerType = Settings.shared.miniPlayerType
     val isModern = miniPlayerType == MiniPlayerType.MODERN
 
-    val animatedScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.98f else 1f,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-        label = "miniPlayerScale",
-    )
+    val animatedScale =
+        animateFloatAsState(
+            targetValue = if (isPressed) 0.98f else 1f,
+            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+            label = "miniPlayerScale",
+        )
 
     val cornerRadius = if (isModern) 32.dp else 16.dp
 
@@ -438,8 +442,8 @@ internal fun MiniPlayerCard(
                 .height(64.dp)
                 .graphicsLayer {
                     translationX = dragOffset.value.x
-                    scaleX = animatedScale
-                    scaleY = animatedScale
+                    scaleX = animatedScale.value
+                    scaleY = animatedScale.value
                 }.clip(RoundedCornerShape(cornerRadius))
                 .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .testTag("mini_player_card")
@@ -538,32 +542,30 @@ internal fun MiniPlayerCard(
             )
 
             if (!isModern) {
-                // Vintage Linear Progress
+                val progressColor = MaterialTheme.colorScheme.primary
                 Box(
                     modifier =
                         Modifier
                             .align(Alignment.BottomStart)
                             .fillMaxWidth()
                             .height(3.dp)
-                            .background(contentColor.copy(alpha = 0.08f)),
-                ) {
-                    if (bufferedProgress > 0f) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth(bufferedProgress.coerceIn(0f, 1f))
-                                    .fillMaxHeight()
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)),
-                        )
-                    }
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth(progress.coerceIn(0f, 1f))
-                                .fillMaxHeight()
-                                .background(MaterialTheme.colorScheme.primary),
-                    )
-                }
+                            .background(contentColor.copy(alpha = 0.08f))
+                            .drawBehind {
+                                fun drawProgress(
+                                    fraction: Float,
+                                    color: Color,
+                                ) {
+                                    val width = size.width * fraction.coerceIn(0f, 1f)
+                                    drawRect(
+                                        color = color,
+                                        topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f, 0f),
+                                        size = Size(width, size.height),
+                                    )
+                                }
+                                drawProgress(bufferedProgress(), progressColor.copy(alpha = 0.38f))
+                                drawProgress(progress(), progressColor)
+                            },
+                )
             }
         }
     }
@@ -577,7 +579,7 @@ private fun MiniPlayerContent(
     artworkCrossfadeProgress: Float,
     isPlaying: Boolean,
     isPlaybackLoading: Boolean,
-    progress: Float,
+    progress: () -> Float,
     arcAlpha: Float,
     contentColor: Color,
     secondaryContentColor: Color,
@@ -639,7 +641,7 @@ private fun ModernMiniPlayerContent(
     artworkCrossfadeProgress: Float,
     isPlaying: Boolean,
     isPlaybackLoading: Boolean,
-    progress: Float,
+    progress: () -> Float,
     arcAlpha: Float,
     contentColor: Color,
     secondaryContentColor: Color,
@@ -863,7 +865,7 @@ private fun PlayButtonWithProgress(
     isListenTogetherGuest: Boolean,
     isMuted: Boolean,
     isLoading: Boolean,
-    progress: Float,
+    progress: () -> Float,
     thumbnailUrl: String?,
     nextThumbnailUrl: String?,
     artworkCrossfadeProgress: Float,
@@ -900,7 +902,7 @@ private fun PlayButtonWithProgress(
                     drawArc(
                         color = primaryColor.copy(alpha = primaryColor.alpha * arcAlpha),
                         startAngle = -90f,
-                        sweepAngle = 360f * progress.coerceIn(0f, 1f),
+                        sweepAngle = 360f * progress().coerceIn(0f, 1f),
                         useCenter = false,
                         topLeft = topLeft,
                         size = Size(diameter, diameter),
@@ -1008,7 +1010,19 @@ internal fun LoadingArtwork(
     contentScale: ContentScale,
     modifier: Modifier,
 ) {
-    val painter = rememberAsyncImagePainter(model = url)
+    val context = LocalContext.current
+    val sizeResolver = rememberConstraintsSizeResolver()
+    val decodeScale = if (contentScale == ContentScale.Fit || contentScale == ContentScale.Inside) Scale.FIT else Scale.FILL
+    val request =
+        remember(url, context, sizeResolver, decodeScale) {
+            ImageRequest
+                .Builder(context)
+                .data(url)
+                .size(sizeResolver)
+                .scale(decodeScale)
+                .build()
+        }
+    val painter = rememberAsyncImagePainter(model = request)
     val state by painter.state.collectAsState()
     val loaded = state is AsyncImagePainter.State.Success || state is AsyncImagePainter.State.Error || url.isNullOrBlank()
     val imageAlpha by animateFloatAsState(
@@ -1016,7 +1030,7 @@ internal fun LoadingArtwork(
         animationSpec = tween(220),
         label = "miniPlayerArtworkFade",
     )
-    Box(modifier, contentAlignment = Alignment.Center) {
+    Box(modifier.then(sizeResolver), contentAlignment = Alignment.Center) {
         Image(
             painter = painter,
             contentDescription = contentDescription,

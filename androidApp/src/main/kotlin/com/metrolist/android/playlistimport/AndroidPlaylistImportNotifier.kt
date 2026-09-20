@@ -6,7 +6,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
@@ -21,18 +20,16 @@ object AndroidPlaylistImportNotifier {
     private const val NOTIFICATION_THROTTLE_MS = 300L
 
     fun ensureChannel(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val nm = context.getSystemService(NotificationManager::class.java) ?: return
-            val channel =
-                NotificationChannel(
-                    CHANNEL_ID,
-                    context.getString(R.string.import_notification_channel_name),
-                    NotificationManager.IMPORTANCE_LOW,
-                ).apply {
-                    description = context.getString(R.string.import_notification_channel_desc)
-                }
-            nm.createNotificationChannel(channel)
-        }
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        val channel =
+            NotificationChannel(
+                CHANNEL_ID,
+                context.getString(R.string.import_notification_channel_name),
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = context.getString(R.string.import_notification_channel_desc)
+            }
+        nm.createNotificationChannel(channel)
     }
 
     fun showProgress(

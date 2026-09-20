@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -223,37 +224,36 @@ fun SpeedDialGrid(
 
             if (pagerState.pageCount > 1) {
                 Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier =
-                        Modifier
-                            .height(22.dp)
-                            .fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val selectedPage = pagerState.currentPage + pagerState.currentPageOffsetFraction
-                    repeat(pagerState.pageCount) { iteration ->
-                        val selection = (1f - abs(selectedPage - iteration)).coerceIn(0f, 1f)
-                        val color =
-                            if (selection > 0f) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                            }
-                        Box(
-                            modifier =
-                                Modifier
-                                    .padding(horizontal = 3.dp)
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(color)
-                                    .size(
-                                        width = 6.dp + 12.dp * selection,
-                                        height = 6.dp,
-                                    ),
-                        )
-                    }
-                }
+                SpeedDialPageIndicator(pagerState)
             }
+        }
+    }
+}
+
+@Composable
+private fun SpeedDialPageIndicator(pagerState: PagerState) {
+    Row(
+        modifier = Modifier.height(22.dp).fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val selectedPage = pagerState.currentPage + pagerState.currentPageOffsetFraction
+        repeat(pagerState.pageCount) { iteration ->
+            val selection = (1f - abs(selectedPage - iteration)).coerceIn(0f, 1f)
+            val color =
+                if (selection > 0f) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                }
+            Box(
+                modifier =
+                    Modifier
+                        .padding(horizontal = 3.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(color)
+                        .size(width = 6.dp + 12.dp * selection, height = 6.dp),
+            )
         }
     }
 }

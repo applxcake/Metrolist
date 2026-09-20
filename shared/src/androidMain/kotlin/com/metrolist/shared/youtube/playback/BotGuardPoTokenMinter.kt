@@ -2,7 +2,6 @@ package com.metrolist.shared.youtube.playback
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.os.Build
 import android.os.Looper
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
@@ -11,7 +10,6 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.annotation.MainThread
-import androidx.annotation.RequiresApi
 import com.metrolist.innertubex.extraction.potoken.PoTokenException
 import com.metrolist.innertubex.extraction.potoken.WebPageAttestationContext
 import com.metrolist.innertubex.extraction.potoken.parseAttestationChallengeData
@@ -264,7 +262,6 @@ internal class BotGuardPoTokenMinter private constructor(
         pendingTokens.remove(requestKey)?.resumeWithException(PoTokenException(error))
     }
 
-    @RequiresApi(Build.VERSION_CODES.N)
     private fun requestBotGuard(
         url: String,
         data: String,

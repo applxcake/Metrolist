@@ -24,13 +24,7 @@ object AppLocale {
     }
 
     fun systemLocale(context: Context): Locale {
-        val resourceLocale =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                Resources.getSystem().configuration.locales[0]
-            } else {
-                @Suppress("DEPRECATION")
-                Resources.getSystem().configuration.locale
-            }
+        val resourceLocale = Resources.getSystem().configuration.locales[0]
         val managedLocale =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 context
@@ -70,12 +64,7 @@ object AppLocale {
         val locale = resolveSelectedLocale(saved, BuildConfig.BUNDLED_LANGUAGE_TAGS) ?: return context
         Locale.setDefault(locale)
         val configuration = Configuration(context.resources.configuration)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            configuration.setLocales(LocaleList(locale))
-        } else {
-            @Suppress("DEPRECATION")
-            configuration.locale = locale
-        }
+        configuration.setLocales(LocaleList(locale))
         return context.createConfigurationContext(configuration)
     }
 

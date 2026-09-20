@@ -65,7 +65,7 @@ Metrolist-KMP/
 ### Prerequisites
 
 - **JDK**: Version 21
-- **Android SDK**: For Android development (if building Android)
+- **Android SDK**: For Android development (if building Android); runtime requires Android 9 (API 28) or newer
 - **GStreamer**: For desktop audio playback. Linux development runs and distro packages use the
   system runtime; only AppImage builds bundle it. macOS package builds use the official universal
   runtime installed at `/Library/Frameworks/GStreamer.framework`; Homebrew remains supported for
@@ -95,6 +95,49 @@ Recommended IDEs:
 # Build an unsigned, self-contained macOS DMG (run on macOS)
 ./gradlew :desktopApp:packageReleaseDmg
 ```
+
+### Android performance profiling
+
+The `benchmark` build uses release R8/resource shrinking and the local debug signing
+key. It is **not debuggable**, but allows shell profiling on Android 10+. Its package
+ID is `com.metrolist.music.benchmark`, so it does not replace debug or release installs.
+It uses the release no-op network inspector and skips Sentry build-time uploads.
+As with release builds, configured Lyprio URLs must use HTTPS; use
+`-PLYPRIO_BASE_URL=<https-endpoint>` to override a local development URL without editing settings.
+
+```bash
+./gradlew :androidApp:assembleBenchmark
+adb -s <device-serial> install -r androidApp/build/outputs/apk/benchmark/androidApp-benchmark.apk
+adb -s <device-serial> shell am start -n com.metrolist.music.benchmark/com.metrolist.android.MainActivity
+adb -s <device-serial> shell dumpsys meminfo com.metrolist.music.benchmark
+```
+
+Complete onboarding on the device before measuring. Compare cold home, audio playback,
+repeated track changes, and background idle using the same content and settings.
+Include app-owned WebView renderer processes in the memory totals. Record PSS, RSS,
+swap, and Java/native/graphics categories separately; do not compare Java heap alone
+with another app's total memory. Disable active allocation recording for baseline
+measurements, and record whether a profiler was attached. Keep recordings local and
+uncommitted because heap dumps and traces can contain account or media data.
+
+Device measurements and optimization comparisons live in
+[`stuff/android-performance.md`](stuff/android-performance.md).
+
+Record the installed app's ART compilation state alongside frame measurements.
+A raw `adb install` can leave the package in `verify` mode even when R8 is enabled;
+this is not equivalent to a profile-compiled installation. App-specific Home/player
+rules are bundled in `androidApp/src/main/baseline-prof.txt`, alongside library profiles.
+For a separate profile-compiled run, install the bundled profile and compile it:
+
+```bash
+adb shell am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE \
+  -n com.metrolist.music.benchmark/androidx.profileinstaller.ProfileInstallReceiver
+adb shell am force-stop com.metrolist.music.benchmark
+adb shell cmd package compile -f -m speed-profile com.metrolist.music.benchmark
+```
+
+Do not attribute the difference between `verify` and `speed-profile` runs solely to
+source changes. See [Android's Baseline Profile guide](https://developer.android.com/topic/performance/baselineprofiles/manually-create-measure).
 
 ### Build AppImage
 

@@ -22,7 +22,6 @@ import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -129,8 +128,10 @@ fun BottomSheet(
     val mandatoryGestureBottom = WindowInsets.mandatorySystemGestures.getBottom(density)
     val currentPrepareDismissal by rememberUpdatedState(prepareDismissal)
 
-    LaunchedEffect(state.progress > 0f) {
-        if (state.progress > 0f) {
+    val isOpening by remember(state) { derivedStateOf { state.progress > 0f } }
+    val handlesBack by remember(state) { derivedStateOf { state.progress > 0.2f && !state.isDismissed } }
+    LaunchedEffect(isOpening) {
+        if (isOpening) {
             focusManager.clearFocus(force = true)
             keyboardController?.hide()
         }
@@ -209,7 +210,7 @@ fun BottomSheet(
                     clip = true
                 }.then(if (state.isCollapsed && !isDraggableWhenCollapsed) Modifier else dragGestureModifier),
     ) {
-        if (state.progress > 0.2f && !state.isDismissed) {
+        if (handlesBack) {
             BackHandler(onBack = state::collapseSoft)
         }
 
@@ -217,9 +218,9 @@ fun BottomSheet(
         // When preserveContentWhenCollapsed is true, always compose the content
         // to preserve remember state across collapse/expand cycles (e.g., for
         // animated covers that need to keep ExoPlayer instances alive).
-        // Otherwise, only compose when not collapsed to save memory.
-        if (!state.isDismissed && (preserveContentWhenCollapsed || !state.isCollapsed)) {
-            BoxWithConstraints(
+        // Do not mount expanded content while sliding between dismissed and collapsed.
+        if (!state.isDismissed && (preserveContentWhenCollapsed || (isOpening && !state.isCollapsed))) {
+            Box(
                 modifier =
                     Modifier
                         .layout { measurable, constraints ->

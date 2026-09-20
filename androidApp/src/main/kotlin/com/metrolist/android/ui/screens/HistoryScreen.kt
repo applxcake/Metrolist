@@ -1,7 +1,5 @@
 package com.metrolist.android.ui.screens
 
-import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -84,7 +82,6 @@ private fun HistoryEntry.toUi() =
         remoteFeedbackToken = remoteFeedbackToken,
     )
 
-@RequiresApi(Build.VERSION_CODES.O)
 private fun formatHistoryMonth(playedAt: Long): String =
     DateTimeFormatter
         .ofPattern("MMMM yyyy", Locale.getDefault())

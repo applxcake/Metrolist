@@ -38,7 +38,6 @@ actual class DeviceDiscoveryController actual constructor(
     private val serviceInfoCallbacks = mutableMapOf<String, Any>()
     private var discovering = false
 
-    @RequiresApi(Build.VERSION_CODES.N)
     actual fun registerService(
         deviceId: String,
         port: Int,

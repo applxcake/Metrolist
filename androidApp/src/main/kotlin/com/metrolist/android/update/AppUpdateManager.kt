@@ -268,8 +268,7 @@ object AppUpdateManager {
         }
     }
 
-    fun canInstallPackages(context: Context): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+    fun canInstallPackages(context: Context): Boolean = context.packageManager.canRequestPackageInstalls()
 
     fun install(
         context: Context,
@@ -372,12 +371,7 @@ object AppUpdateManager {
     ): Boolean =
         runCatching {
             val packageManager = context.packageManager
-            val flags =
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    PackageManager.GET_SIGNING_CERTIFICATES
-                } else {
-                    PackageManager.GET_SIGNATURES
-                }
+            val flags = PackageManager.GET_SIGNING_CERTIFICATES
             val archive = packageManager.getPackageArchiveInfo(file.absolutePath, flags) ?: return false
             if (archive.packageName != context.packageName) return false
             val installed = packageManager.getPackageInfo(context.packageName, flags)
@@ -388,21 +382,10 @@ object AppUpdateManager {
             )
         }.getOrDefault(false)
 
-    @Suppress("DEPRECATION")
-    private fun PackageInfo.currentSignerBytes(): List<ByteArray> =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            signingInfo?.apkContentsSigners.orEmpty().map { it.toByteArray() }
-        } else {
-            signatures.orEmpty().map { it.toByteArray() }
-        }
+    private fun PackageInfo.currentSignerBytes(): List<ByteArray> = signingInfo?.apkContentsSigners.orEmpty().map { it.toByteArray() }
 
-    @Suppress("DEPRECATION")
     private fun PackageInfo.signerHistoryBytes(): List<ByteArray> =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            signingInfo?.signingCertificateHistory.orEmpty().map { it.toByteArray() }
-        } else {
-            signatures.orEmpty().map { it.toByteArray() }
-        }
+        signingInfo?.signingCertificateHistory.orEmpty().map { it.toByteArray() }
 
     internal fun signerDigestsMatch(
         installedCurrentSigners: List<ByteArray>,

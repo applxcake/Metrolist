@@ -149,12 +149,6 @@ fun SpotifyLoginScreen(
                                     view: WebView,
                                     request: WebResourceRequest,
                                 ): Boolean = request.isForMainFrame && request.url.scheme !in setOf("http", "https")
-
-                                @Deprecated("Used for Android 6 WebView")
-                                override fun shouldOverrideUrlLoading(
-                                    view: WebView,
-                                    url: String,
-                                ): Boolean = url.toUri().scheme !in setOf("http", "https")
                             }
                         settings.apply {
                             javaScriptEnabled = true

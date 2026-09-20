@@ -81,7 +81,7 @@ sentry {
     autoInstallation {
         enabled.set(false)
     }
-    ignoredBuildTypes.set(setOf("debug"))
+    ignoredBuildTypes.set(setOf("debug", "benchmark"))
     tracingInstrumentation.enabled.set(false)
     org.set("metrolistgroup")
     projectName.set("metrolist-kmp")
@@ -100,7 +100,7 @@ android {
 
     defaultConfig {
         applicationId = "com.metrolist.music"
-        minSdk = 23
+        minSdk = 28
         targetSdk = 37
         versionCode = 200 // high version code, since legacy android operates on <200 version codes
         versionName = appVersion
@@ -146,6 +146,14 @@ android {
             )
             signingConfig = if (hasReleaseSigning) signingConfigs["release"] else null
         }
+        create("benchmark") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".benchmark"
+            isDebuggable = false
+            isProfileable = true
+            matchingFallbacks += "release"
+        }
         debug {
             // required for debugging, DO NOT CHANGE
             applicationIdSuffix = ".debug"
@@ -166,6 +174,10 @@ android {
 
     sourceSets {
         getByName("main").res.directories.add(rootProject.file("shared/src/commonMain/composeResources").absolutePath)
+        getByName("benchmark") {
+            kotlin.srcDir("src/release/kotlin")
+            manifest.srcFile("src/release/AndroidManifest.xml")
+        }
     }
 
     packaging {
@@ -206,7 +218,7 @@ android {
 val composeStringsResource =
     "assets/composeResources/com.metrolist.shared.generated.resources/values/strings.commonMain.cvr"
 
-listOf("debug", "release").forEach { variant ->
+listOf("debug", "release", "benchmark").forEach { variant ->
     val verification =
         tasks.register<VerifyComposeResourcesTask>("verify${variant.replaceFirstChar(Char::uppercaseChar)}ComposeResources") {
             apkDirectory.set(layout.buildDirectory.dir("outputs/apk/$variant"))
@@ -216,6 +228,9 @@ listOf("debug", "release").forEach { variant ->
         if (name == "assemble${variant.replaceFirstChar(Char::uppercaseChar)}") finalizedBy(verification)
     }
 }
+
+// BuildType.initWith does not inherit variant-specific dependencies.
+configurations["benchmarkImplementation"].extendsFrom(configurations["releaseImplementation"])
 
 dependencies {
     implementation(project(":shared"))
@@ -277,6 +292,7 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.junit4)
     testImplementation(libs.junit4)
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinxCoroutines.get()}")
     debugImplementation(libs.chucker)
     releaseImplementation(libs.chucker.no.op)
 

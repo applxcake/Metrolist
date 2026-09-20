@@ -1,11 +1,12 @@
 package com.metrolist.android.playback
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.os.Binder
-import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.os.SystemClock
@@ -51,6 +52,7 @@ import com.metrolist.android.widget.MusicWidgetReceiver
 import com.metrolist.android.widget.WIDGET_COMMAND_TOKEN
 import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
@@ -113,10 +115,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -138,6 +142,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import com.metrolist.shared.generated.resources.Res as SharedRes
 import com.metrolist.shared.generated.resources.shuffle as sharedShuffle
 import com.metrolist.shared.generated.resources.start_radio as sharedStartRadio
@@ -156,6 +161,26 @@ internal const val QUEUE_PRE_CACHE_LIMIT = 2
 private const val PLAYBACK_PERSISTENCE_INTERVAL_MS = 30_000L
 private const val REPORTING_TAG = "DeviceConnectReporting"
 private const val ANDROID_AUTO_VIDEO_MAX_HEIGHT = 720
+
+// AndroidTokenProvider.close() releases its minter; later requests can create a fresh one.
+internal suspend fun releaseIdleTokenProvider(
+    playbackRequested: Flow<Boolean>,
+    playbackLoading: Flow<Boolean>,
+    tokenProvider: TokenProvider,
+) {
+    try {
+        combine(playbackRequested, playbackLoading) { requested, loading -> requested || loading }
+            .distinctUntilChanged()
+            .collectLatest { active ->
+                if (!active) {
+                    delay(60.seconds)
+                    tokenProvider.close()
+                }
+            }
+    } finally {
+        withContext(NonCancellable) { tokenProvider.close() }
+    }
+}
 
 internal fun upcomingPreCacheTracks(
     queue: List<SongItem>,
@@ -622,6 +647,7 @@ class MusicService :
     private val binder = MusicBinder()
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val streamResolver: StreamResolver by inject()
+    private val tokenProvider: TokenProvider by inject()
     private val audioCacheManager: AudioCacheManager by inject()
     private val musicVideoResolver: MusicVideoResolver by inject()
     private val database: MusicDatabase by inject()
@@ -1180,16 +1206,14 @@ class MusicService :
     }
 
     private fun setupNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val notificationManager = getSystemService(android.app.NotificationManager::class.java)
-            notificationManager.createNotificationChannel(
-                android.app.NotificationChannel(
-                    "playback",
-                    getString(R.string.playback_notification_channel_name),
-                    android.app.NotificationManager.IMPORTANCE_LOW,
-                ),
-            )
-        }
+        val notificationManager = getSystemService(NotificationManager::class.java)
+        notificationManager.createNotificationChannel(
+            NotificationChannel(
+                "playback",
+                getString(R.string.playback_notification_channel_name),
+                NotificationManager.IMPORTANCE_LOW,
+            ),
+        )
     }
 
     private fun setupMediaSession() {
@@ -1237,6 +1261,9 @@ class MusicService :
     }
 
     private fun observePlaybackEvents() {
+        serviceScope.launch {
+            releaseIdleTokenProvider(player.wantsPlaybackState, isPlaybackLoading, tokenProvider)
+        }
         serviceScope.launch {
             player.isPlaying.collectLatest { isPlaying ->
                 if (isPlaying) {

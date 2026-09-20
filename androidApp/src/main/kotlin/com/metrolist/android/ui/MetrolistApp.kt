@@ -303,8 +303,6 @@ fun MetrolistApp(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val extractedSeedColor by playbackViewModel.seedColor.collectAsState()
-
     if (Settings.shared.blockScreenshots) {
         BlockScreenshots()
     }
@@ -314,7 +312,7 @@ fun MetrolistApp(
         dynamicColor = themeColorPolicy.useSystemDynamicColors,
         themeColor =
             if (themeColorPolicy.useSongArtworkColors) {
-                extractedSeedColor
+                playbackViewModel.seedColor.collectAsState().value
             } else {
                 parseThemeSeedColor(Settings.shared.selectedThemeColor)
             },

@@ -14,6 +14,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.palette.graphics.Palette
 import coil3.ImageLoader
+import coil3.annotation.ExperimentalCoilApi
+import coil3.decode.BlackholeDecoder
+import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.toBitmap
@@ -430,12 +433,11 @@ class PlayerViewModel(
             }
     }
 
-    /**
-     * Preload YouTube thumbnails for the upcoming songs in the queue into Coil's
-     * memory cache so they appear instantly when the user skips forward.
-     */
+    // Warm the disk cache without retaining full-size bitmaps for unseen queue entries.
+    @OptIn(ExperimentalCoilApi::class)
     private fun preloadUpcomingThumbnails() {
         preloadJob?.cancel()
+        if (Settings.shared.maxImageCacheSize == 0) return
         val songs = playerConnection.queueSongs.value
         val currentIndex = playerConnection.currentMediaItemIndex.value
         if (songs.isEmpty() || currentIndex < 0) return
@@ -454,7 +456,8 @@ class PlayerViewModel(
                                 ImageRequest
                                     .Builder(context)
                                     .data(url)
-                                    .size(720, 720)
+                                    .memoryCachePolicy(CachePolicy.DISABLED)
+                                    .decoderFactory(BlackholeDecoder.Factory())
                                     .build()
                             imageLoader.execute(request)
                         }

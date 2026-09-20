@@ -1,0 +1,10 @@
+# Home scrolling and player gestures, exercised on the low-end benchmark device.
+# AGP expands these source-level rules and R8 rewrites them for the release DEX.
+HSPLcom/metrolist/android/ui/MetrolistAppKt**->**(**)**
+HSPLcom/metrolist/android/ui/screens/HomeScreenKt**->**(**)**
+HSPLcom/metrolist/shared/ui/screens/HomeContentKt**->**(**)**
+HSPLcom/metrolist/shared/ui/components/SpeedDialGridKt**->**(**)**
+HSPLcom/metrolist/android/ui/components/MiniPlayerKt**->**(**)**
+HPLcom/metrolist/android/ui/component/BottomSheetKt**->**(**)**
+HPLcom/metrolist/android/ui/component/BottomSheetState**->**(**)**
+HPLcom/metrolist/android/ui/player/PlayerScreenKt**->**(**)**

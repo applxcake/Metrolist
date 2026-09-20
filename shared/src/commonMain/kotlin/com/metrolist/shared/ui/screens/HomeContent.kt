@@ -181,7 +181,7 @@ fun LazyListScope.renderHomeShelves(
     speedDialSurpriseAtEndOfFirstPage: Boolean = false,
     isWide: Boolean = false,
 ) {
-    items(shelves, key = { it.key }) { shelf ->
+    items(shelves, key = { it.key }, contentType = { it.style }) { shelf ->
         Box(
             modifier = Modifier.fillMaxWidth().padding(bottom = if (isWide) 24.dp else 16.dp),
             contentAlignment = Alignment.TopCenter,
@@ -310,7 +310,11 @@ private fun HomeCarouselShelf(
         contentPadding = PaddingValues(horizontal = if (isWide) 24.dp else 12.dp),
         horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 12.dp),
     ) {
-        itemsIndexed(shelf.items, key = { index: Int, item: YTItem -> item.homeKey(shelf.key, index) }) { _, item: YTItem ->
+        itemsIndexed(
+            items = shelf.items,
+            key = { index, item -> item.homeKey(shelf.key, index) },
+            contentType = { _, item -> item::class },
+        ) { _, item ->
             CarouselItem(
                 item,
                 itemWidth,
