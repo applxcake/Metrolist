@@ -202,7 +202,7 @@
     <string name="song_cache_location_internal">Interner App-Speicher</string>
     <string name="song_cache_location_internal_desc">Im App-Speicher versteckt</string>
     <string name="song_cache_location_shared_media">Geteilter Medienordner</string>
-    <string name="song_cache_location_shared_media_desc">Sichtbar unter Android/media in Dateimanagern und Medienscannern</string>
+    <string name="song_cache_location_shared_media_desc">Sichtbar unter „Android/media“ in Dateimanagern und Medienscannern</string>
     <string name="song_cache_location_custom">Benutzerdefinierter Ordner</string>
     <string name="song_cache_location_custom_desc">Benutzerdefinierter Ordner, ausgewählt über das Storage Access Framework</string>
     <string name="song_cache_directory">Song-Cache-Verzeichnis</string>
