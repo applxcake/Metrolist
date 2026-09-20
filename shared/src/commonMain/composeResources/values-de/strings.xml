@@ -162,7 +162,7 @@
     <string name="action_not_now">Nicht jetzt</string>
     <string name="login">Anmeldung</string>
     <string name="youtube_session_expired_title">Du wurdest möglicherweise abgemeldet</string>
-    <string name="youtube_session_expired_message">Melde dich erneut an, um YouTube-Konto-Funktionen wiederherzustellen. Du kannst weiterhin heruntergeladene Inhalte und Inhalte im Cache offline nutzen.</string>
+    <string name="youtube_session_expired_message">Melde dich erneut an, um YouTube-Konto-Funktionen wiederherzustellen. Du kannst weiterhin heruntergeladene und gecachte Inhalte offline nutzen.</string>
     <string name="audio_quality">Audioqualität</string>
     <string name="audio_quality_auto">Automatisch</string>
     <string name="audio_quality_high">Hoch</string>
@@ -188,7 +188,7 @@
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Gerade abgespielt</string>
     <string name="music_video_cache" tools:ignore="MissingTranslation">Musikvideo-Cache</string>
     <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Musikvideo-Cache leeren</string>
-    <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">Song-zu-Video-Auflösungszuordnungen im Cache entfernen</string>
+    <string name="clear_music_video_cache_desc" tools:ignore="MissingTranslation">Gecachte Song-zu-Video-Auflösungszuordnungen entfernen</string>
     <string name="image_cache">Bild-Cache</string>
     <string name="song_cache">Song-Cache</string>
     <string name="unlimited">Unbegrenzt</string>
@@ -205,7 +205,7 @@
     <string name="song_cache_location_shared_media_desc">Sichtbar unter Android/media in Dateimanagern und Medienscannern</string>
     <string name="song_cache_location_custom">Benutzerdefinierter Ordner</string>
     <string name="song_cache_location_custom_desc">Benutzerdefinierter Ordner, ausgewählt über das Storage Access Framework</string>
-    <string name="song_cache_directory">Song-Cache Verzeichnis</string>
+    <string name="song_cache_directory">Song-Cache-Verzeichnis</string>
     <string name="size_used">%1$s verwendet</string>
     <string name="storage_in_total">Insgesamt %1$s</string>
     <string name="downloads">Downloads</string>
@@ -423,7 +423,7 @@
     <string name="appearance_show_downloaded_playlist">\"Downloads\"-Playlist anzeigen</string>
     <string name="appearance_show_top_playlist">Top-Playlist anzeigen</string>
     <string name="appearance_show_uploaded_playlist">\"Hochgeladen\"-Playlist anzeigen</string>
-    <string name="appearance_show_cached_playlist">\"Im Cache\"-Playlist anzeigen</string>
+    <string name="appearance_show_cached_playlist">\"Gecacht\"-Playlist anzeigen</string>
     <string name="player_settings_title">Player und Audio</string>
     <string name="lyrics_settings_title">Lyrics</string>
     <string name="lyrics_upstream_providers">Lyrics Quellen</string>
@@ -1265,7 +1265,7 @@
     <string name="fonts">Schriftarten</string>
     <string name="liked">Gelikte Songs</string>
     <string name="my_top">Meine Top</string>
-    <string name="cached_playlist">Im Cache</string>
+    <string name="cached_playlist">Gecacht</string>
     <string name="cancel">Abbrechen</string>
     <string name="show_more">Mehr anzeigen</string>
     <string name="show_less">Weniger anzeigen</string>
@@ -2098,7 +2098,7 @@
     <string name="auto_playlist_downloaded_subtitle">Offline-Songs</string>
     <string name="auto_playlist_top_title">Meine Top 100</string>
     <string name="auto_playlist_top_subtitle">Deine Top Songs</string>
-    <string name="auto_playlist_cached_title">Im Cache</string>
+    <string name="auto_playlist_cached_title">Gecacht</string>
     <string name="auto_playlist_cached_subtitle">Gecachte Songs</string>
     <string name="auto_playlist_uploaded_title">Hochgeladen</string>
     <string name="auto_playlist_uploaded_subtitle">Deine hochgeladenen Songs</string>
