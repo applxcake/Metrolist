@@ -20,8 +20,8 @@ class AlbumViewModel(
     albumId: String? = null,
     private val scope: CoroutineScope,
 ) {
-    private val _albumId = mutableStateOf(albumId)
-    val selectedAlbumId: State<String?> = _albumId
+    private val _selectedAlbumId = mutableStateOf(albumId)
+    val selectedAlbumId: State<String?> = _selectedAlbumId
 
     private val _albumPage = mutableStateOf<AlbumPage?>(null)
     val albumPage: State<AlbumPage?> = _albumPage
@@ -54,10 +54,10 @@ class AlbumViewModel(
         loadAlbum()
     }
 
-    fun loadAlbum(albumId: String? = _albumId.value) {
+    fun loadAlbum(albumId: String? = _selectedAlbumId.value) {
         if (albumId == null) return
         val generation = ++loadGeneration
-        _albumId.value = albumId
+        _selectedAlbumId.value = albumId
         loadJob?.cancel()
         pageJob?.cancel()
         loadJob =

@@ -38,7 +38,16 @@ class ArtistDetailsTest {
     fun artistPortraitNeverComesFromRelatedArtists() =
         runBlocking {
             for (hasPortrait in listOf(true, false)) {
-                val portrait = if (hasPortrait) """, "thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://example.com/50-cent.jpg"}]}}}""" else ""
+                val portrait =
+                    if (hasPortrait) {
+                        """
+                        , "thumbnail":{
+                          "musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://example.com/50-cent.jpg"}]}}
+                        }
+                        """.trimIndent()
+                    } else {
+                        ""
+                    }
                 val body = """{
                 "header":{"musicImmersiveHeaderRenderer":{"title":{"runs":[{"text":"50 Cent"}]}$portrait}},
                 "contents":{"singleColumnBrowseResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[{
