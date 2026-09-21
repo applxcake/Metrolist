@@ -197,7 +197,7 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">Jakość teledysków</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Domyślna rozdzielczość teledysków</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Automatyczna</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatyczna (Rekomendowana)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatyczna</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Jakość wideo</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Zmień rozdzielczość tego teledysku</string>
