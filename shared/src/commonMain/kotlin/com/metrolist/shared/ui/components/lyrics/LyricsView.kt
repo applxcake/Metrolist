@@ -33,6 +33,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -125,8 +126,10 @@ fun LyricsView(
     songId: Any? = null,
     isCasting: Boolean = false,
 ) {
+    val currentSongKey = songId?.toString()
     val isLrcSynced = remember(lyrics) { lyrics.any { it.time > 0 } }
-    val shouldFollowPlayback = Settings.shared.lyricsAutoScroll && isLrcSynced
+    var isAutoScrollEnabled by rememberSaveable(currentSongKey) { mutableStateOf(Settings.shared.lyricsAutoScroll) }
+    val shouldFollowPlayback = isAutoScrollEnabled && isLrcSynced
     val secondaryTextColor = remember(textColor) { textColor.copy(alpha = 0.7f) }
     val textMeasurer = rememberTextMeasurer()
 
@@ -143,8 +146,6 @@ fun LyricsView(
     DisposableEffect(Unit) {
         onDispose(onLyricsClosed)
     }
-
-    var isAutoScrollEnabled by rememberSaveable { mutableStateOf(true) }
 
     val retimedLyrics =
         remember(lyrics) {
@@ -327,11 +328,8 @@ fun LyricsView(
             }
         }
 
-    val currentSongKey = songId?.toString()
-    var lastHandledSongKey by rememberSaveable { mutableStateOf<String?>(null) }
-
     val initialPlaybackListIndex =
-        remember(songId, lyrics, timingOffsetMs) {
+        remember(songId, lyrics, timingOffsetMs, shouldFollowPlayback) {
             val currentLyricsPos = lyricsPositionForOffset(smoothPosition, timingOffsetMs)
             if (!isLrcSynced || retimedLyrics.isEmpty()) {
                 0
@@ -342,22 +340,15 @@ fun LyricsView(
                 playbackIdx.coerceAtLeast(0)
             }
         }
-    val lazyListState = rememberLazyListState(initialFirstVisibleItemIndex = initialPlaybackListIndex)
+    val lazyListState = key(currentSongKey) { rememberLazyListState(initialFirstVisibleItemIndex = initialPlaybackListIndex) }
 
-    LaunchedEffect(currentSongKey) {
-        if (currentSongKey != null && lastHandledSongKey != currentSongKey) {
-            if (Settings.shared.lyricsAutoScroll) isAutoScrollEnabled = true
-            lastHandledSongKey = currentSongKey
-        }
-    }
-
-    val scrollInCode = remember { mutableStateOf(false) }
+    val scrollInCode = remember(currentSongKey) { mutableStateOf(false) }
     val isManualScrolling by remember {
         derivedStateOf { lazyListState.isScrollInProgress && !scrollInCode.value }
     }
 
     val manualScrollConnection =
-        remember {
+        remember(currentSongKey) {
             object : NestedScrollConnection {
                 override fun onPreScroll(
                     available: Offset,
@@ -726,7 +717,7 @@ fun LyricsView(
         }
 
         AnimatedVisibility(
-            visible = Settings.shared.lyricsAutoScroll && !isAutoScrollEnabled && isLrcSynced,
+            visible = !isAutoScrollEnabled && isLrcSynced,
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
             modifier =
