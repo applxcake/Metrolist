@@ -70,6 +70,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.viewmodels.shouldShowSpeedDialSurprise
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -115,7 +116,8 @@ fun SpeedDialGrid(
                 modifier
                     .fillMaxWidth()
                     .height(gridHeight)
-                    .focusGroup(),
+                    .focusGroup()
+                    .carouselScroll(gridState),
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(itemGap),
             verticalArrangement = Arrangement.spacedBy(itemGap),

@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.carouselScroll
 
 data class CollectionFilterBarText(
     val searchLabel: String,
@@ -96,6 +97,7 @@ fun CollectionFilterBar(
         SearchBarDefaults.colors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
+    val filterScrollState = rememberScrollState()
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -139,7 +141,11 @@ fun CollectionFilterBar(
             content = {},
         )
         Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .carouselScroll(filterScrollState)
+                    .horizontalScroll(filterScrollState),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

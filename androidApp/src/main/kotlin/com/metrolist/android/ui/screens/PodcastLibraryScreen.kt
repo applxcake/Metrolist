@@ -6,6 +6,7 @@ package com.metrolist.android.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -269,7 +271,11 @@ private fun PodcastFilterChips(
     onSelected: (PodcastLibraryTab) -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         PodcastLibraryTab.entries.forEach { tab ->
@@ -283,6 +289,7 @@ private fun PodcastFilterChips(
                             PodcastLibraryTab.CHANNELS -> stringResource(R.string.filter_channels)
                             PodcastLibraryTab.DOWNLOADED -> stringResource(R.string.filter_downloaded)
                         },
+                        maxLines = 1,
                     )
                 },
                 leadingIcon = {

@@ -148,9 +148,10 @@ object ArtistState {
         id: String,
         addToHistory: Boolean = true,
     ) {
+        PlayerState.exitExpanded()
+        if (addToHistory && selectedArtistId == id && DesktopNavigation.navigator.state.currentRoute == Screen.Artist(id)) return
         PodcastState.clear()
         if (addToHistory) DesktopNavigation.navigate(Screen.Artist(id))
-        PlayerState.exitExpanded()
         val artistChanged = selectedArtistId != id
         selectedArtistId = id
         PlaylistAlbumState.selectedPlaylistId = null

@@ -44,6 +44,7 @@ import com.metrolist.shared.model.SearchSummary
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.filterEpisodeSearchResults
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
@@ -3680,7 +3681,10 @@ class YouTubeRepository(
                         ?.jsonPrimitive
                         ?.contentOrNull
 
-            SearchResultPage(BlockedContent.filterItems(items.distinctBy { it.id }), nextContinuation)
+            SearchResultPage(
+                BlockedContent.filterItems(items.distinctBy { it.id }.filterEpisodeSearchResults(filter)),
+                nextContinuation,
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

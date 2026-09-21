@@ -104,6 +104,24 @@ class SearchPresentationTest {
     }
 
     @Test
+    fun hidingPodcastsClearsAnActiveEpisodeFilter() {
+        val filtered = SearchResultPage(listOf(BrowseItem("episode", "Episode")), "next")
+        val state =
+            SearchViewModel.SearchUiState(
+                selectedFilter = SearchFilter.EPISODE,
+                unfilteredResults = filtered,
+                filteredResults = filtered,
+            )
+
+        val updated = state.clearUnavailableSearchFilter(hideVideoSongs = false, hidePodcasts = true)
+
+        assertEquals(null, updated.selectedFilter)
+        assertEquals(null, updated.unfilteredResults)
+        assertEquals(null, updated.filteredResults)
+        assertEquals(state, state.clearUnavailableSearchFilter(hideVideoSongs = false, hidePodcasts = false))
+    }
+
+    @Test
     fun paginationRequiresIdleFilteredStateWithContinuation() {
         val ready =
             SearchViewModel.SearchUiState(

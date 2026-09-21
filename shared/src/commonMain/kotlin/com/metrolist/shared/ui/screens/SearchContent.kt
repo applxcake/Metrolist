@@ -94,6 +94,7 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.filterAvailableSearchFilters
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ArtistSubtitle
 import com.metrolist.shared.ui.components.ChipShelf
@@ -105,6 +106,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.artistArtworkShape
+import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.utils.monthlyAudienceText
 import com.metrolist.shared.viewmodels.SearchPresentation
 import com.metrolist.shared.viewmodels.SearchViewModel.SearchUiState
@@ -131,6 +133,7 @@ data class SearchContentText(
     val filterPlaylists: String,
     val filterVideos: String,
     val filterPodcasts: String,
+    val filterEpisodes: String,
     val filterFeaturedPlaylists: String,
     val filterCommunityPlaylists: String,
     val filterProfiles: String,
@@ -389,8 +392,10 @@ private fun SearchEmptyState(
                             text = text,
                         )
                         Spacer(Modifier.height(12.dp))
+                        val recentSearchState = rememberLazyListState()
                         LazyRow(
-                            modifier = Modifier.focusGroup().focusRestorer(),
+                            state = recentSearchState,
+                            modifier = Modifier.focusGroup().focusRestorer().carouselScroll(recentSearchState),
                             horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 12.dp),
                             contentPadding = PaddingValues(horizontal = 16.dp),
                         ) {
@@ -928,7 +933,11 @@ private fun SearchResultsList(
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 Box(Modifier.widthIn(max = 1400.dp).fillMaxWidth()) {
                     ChipShelf(
-                        options = SearchFilter.entries.toList().filterNot { it == SearchFilter.VIDEO && Settings.shared.hideVideoSongs },
+                        options =
+                            SearchFilter.entries.toList().filterAvailableSearchFilters(
+                                hideVideoSongs = Settings.shared.hideVideoSongs,
+                                hidePodcasts = Settings.shared.hidePodcasts,
+                            ),
                         selectedOption = selectedFilter,
                         onSelectionChange = onFilterSelected,
                         label = { filter ->
@@ -940,8 +949,8 @@ private fun SearchResultsList(
                                 SearchFilter.COMMUNITY_PLAYLIST -> text.filterCommunityPlaylists
                                 SearchFilter.VIDEO -> text.filterVideos
                                 SearchFilter.PODCAST -> text.filterPodcasts
+                                SearchFilter.EPISODE -> text.filterEpisodes
                                 SearchFilter.PROFILE -> text.filterProfiles
-                                else -> filter.name
                             }
                         },
                         allLabel = text.filterAll,
@@ -1250,7 +1259,7 @@ private fun TopResultCard(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 16.dp),
+                                .padding(8.dp),
                     ) {
                         if (mainItem is ArtistItem) {
                             Row(
@@ -1258,7 +1267,7 @@ private fun TopResultCard(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 8.dp)
+                                        .clip(RoundedCornerShape(12.dp))
                                         .clickable { onItemClick(mainItem) }
                                         .padding(horizontal = 8.dp),
                             ) {
@@ -1308,10 +1317,7 @@ private fun TopResultCard(
                                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                                 )
                                 Column(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 8.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
                                     relatedItems.forEach { song ->
@@ -1337,7 +1343,7 @@ private fun TopResultCard(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 8.dp)
+                                        .clip(RoundedCornerShape(12.dp))
                                         .clickable { onItemClick(mainItem) }
                                         .padding(horizontal = 8.dp, vertical = 16.dp),
                             ) {

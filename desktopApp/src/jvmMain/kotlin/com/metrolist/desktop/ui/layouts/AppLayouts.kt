@@ -49,6 +49,7 @@ import com.metrolist.desktop.state.DesktopNavigation
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.SearchState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.ui.components.AddToPlaylistDialog
@@ -74,6 +75,7 @@ import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.settings.NavItem
 import com.metrolist.shared.settings.NavigationId
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AdaptiveLayout
@@ -99,7 +101,10 @@ data class LayoutState(
 
 private var searchText by mutableStateOf("")
 private var isSearchFocused by mutableStateOf(false)
-private var selectedNavId by mutableStateOf(Settings.shared.defaultOpenTab)
+private var selectedNavId by
+    mutableStateOf(
+        if (defaultOpenTabRoot(Settings.shared.defaultOpenTab) == "LIBRARY") NavigationId.LIBRARY else NavigationId.HOME,
+    )
 
 private fun currentSelectedNavIndex(
     visibleItems: List<NavItem>,
@@ -309,6 +314,7 @@ private fun WindowScope.AdaptiveDesktopLayout(
             searchText = searchText,
             onSearchChange = { value ->
                 searchText = value
+                SearchState.onQueryChange(value)
                 if (value.isNotEmpty() && navigator.state.currentRoute != Screen.Search) {
                     navigator.navigate(Screen.Search)
                 }

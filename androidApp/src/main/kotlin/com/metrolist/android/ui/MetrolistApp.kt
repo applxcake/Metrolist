@@ -182,6 +182,7 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemeMode
+import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.UploadNotificationState
@@ -1640,8 +1641,7 @@ private fun String.startsValue(prefix: String): Boolean = startsWith(prefix)
 
 fun resolveAndPersistStartupScreen(): Screen {
     val default =
-        when (Settings.shared.defaultOpenTab) {
-            "HOME" -> Screen.Home
+        when (defaultOpenTabRoot(Settings.shared.defaultOpenTab)) {
             "SEARCH" -> Screen.Search
             "LIBRARY" -> Screen.Library
             else -> Screen.Home

@@ -2,6 +2,13 @@ package com.metrolist.shared.settings
 
 private val libraryStartupTabs = setOf("SONGS", "ARTISTS", "ALBUMS", "PLAYLISTS")
 
+fun defaultOpenTabRoot(current: String): String =
+    when (current) {
+        "SEARCH" -> "SEARCH"
+        "LIBRARY", in libraryStartupTabs -> "LIBRARY"
+        else -> "HOME"
+    }
+
 fun normalizeDefaultOpenTab(
     current: String,
     showHome: Boolean,

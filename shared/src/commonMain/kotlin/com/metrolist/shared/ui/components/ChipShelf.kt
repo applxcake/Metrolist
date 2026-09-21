@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.ui.utils.carouselScroll
 
 /** M3 XSmall chips with 8.dp breathing room above and below the visible pill. */
 private val ChipShelfHeight = 56.dp
@@ -46,6 +47,7 @@ fun <T> ChipShelf(
                 .clipToBounds()
                 .focusGroup()
                 .selectableGroup()
+                .carouselScroll(scrollState)
                 .horizontalScroll(scrollState)
                 .padding(contentPadding),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -136,6 +136,24 @@ class ContentFiltersTest {
     }
 
     @Test
+    fun hiddenContentRemovesMatchingSearchFilters() {
+        val filters = SearchFilter.entries.toList()
+
+        assertFalse(SearchFilter.VIDEO in filters.filterAvailableSearchFilters(hideVideoSongs = true, hidePodcasts = false))
+        assertFalse(SearchFilter.PODCAST in filters.filterAvailableSearchFilters(hideVideoSongs = false, hidePodcasts = true))
+        assertFalse(SearchFilter.EPISODE in filters.filterAvailableSearchFilters(hideVideoSongs = false, hidePodcasts = true))
+        assertTrue(SearchFilter.SONG in filters.filterAvailableSearchFilters(hideVideoSongs = true, hidePodcasts = true))
+    }
+
+    @Test
+    fun episodeSearchFilterDropsUnrelatedNestedRenderers() {
+        val items: List<YTItem> = listOf(episode, podcastEpisode, podcast, explicitAlbum)
+
+        assertEquals(listOf(episode, podcastEpisode), items.filterEpisodeSearchResults(SearchFilter.EPISODE))
+        assertEquals(items, items.filterEpisodeSearchResults(SearchFilter.PODCAST))
+    }
+
+    @Test
     fun podcastChipFilterUsesBrowseIdentityInsteadOfLocalizedTitle() {
         val podcastChip = Chip("Localized podcast title", browseId = "FEmusic_podcasts")
         val episodeChip = Chip("Localized episode title", browseId = "FEmusic_episodes_latest")

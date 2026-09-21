@@ -114,6 +114,7 @@ import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.utils.highResolutionArtworkUrl
 import com.metrolist.shared.utils.isPullToRefreshSupported
 import com.metrolist.shared.utils.monthlyAudienceText
@@ -837,8 +838,10 @@ private fun ArtistSectionContent(
             } else {
                 130.dp
             }
+        val rowState = rememberLazyListState()
         LazyRow(
-            modifier = Modifier.fillMaxWidth(),
+            state = rowState,
+            modifier = Modifier.fillMaxWidth().carouselScroll(rowState),
             contentPadding = PaddingValues(horizontal = horizontalPadding),
             horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 12.dp),
         ) {
@@ -848,6 +851,7 @@ private fun ArtistSectionContent(
                         item = item,
                         onClick = { onItemClick(item) },
                         onLongClick = { onItemLongClick(item) },
+                        onShowMenu = onItemLongClick,
                         imageSize = imageSize,
                         clickableMetadata = isSpacious,
                     )
@@ -946,7 +950,13 @@ private fun ArtistPhotoRow(
             title = stringResource(Res.string.artist_photos_title),
             modifier = Modifier.padding(horizontal = 16.dp),
         )
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        val photoRowState = rememberLazyListState()
+        LazyRow(
+            state = photoRowState,
+            modifier = Modifier.fillMaxWidth().carouselScroll(photoRowState),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             items(photos, key = { it.url }) { photo ->
                 val selected = photo.url == selectedPhotoUrl
                 Card(

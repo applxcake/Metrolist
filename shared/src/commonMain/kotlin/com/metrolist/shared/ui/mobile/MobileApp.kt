@@ -242,6 +242,7 @@ import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
+import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
@@ -439,9 +440,9 @@ fun MobileApp(
             if (isEmpty()) add(MobileRoute.EasterEgg)
         }
     val defaultTab =
-        when (Settings.shared.defaultOpenTab) {
+        when (defaultOpenTabRoot(Settings.shared.defaultOpenTab)) {
             "SEARCH" -> MobileRoute.Search
-            "LIBRARY", "SONGS", "ARTISTS", "ALBUMS", "PLAYLISTS" -> MobileRoute.Library
+            "LIBRARY" -> MobileRoute.Library
             else -> MobileRoute.Home
         }.takeIf { it in visibleTabRoutes } ?: visibleTabRoutes.first()
     var selectedTab by remember { mutableStateOf(defaultTab) }

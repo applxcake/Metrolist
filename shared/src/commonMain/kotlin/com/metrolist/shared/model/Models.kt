@@ -253,9 +253,25 @@ enum class SearchFilter(
     FEATURED_PLAYLIST("EgeKAQQoADgBagwQDhAKEAMQBRAJEAQ%3D", "Playlists"),
     COMMUNITY_PLAYLIST("EgeKAQQoAEABagoQAxAEEAoQCRAF", "Community Playlists"),
     PODCAST("EgWKAQJQAWoKEAkQChAFEAMQBA%3D%3D", "Podcasts"),
-    EPISODE("EgWKAQJYAWoKEAkQChAFEAMQBA%3D%3D", "Episodes"),
+    EPISODE("EgWKAQJIAWoKEAkQChAFEAMQBA%3D%3D", "Episodes"),
     PROFILE("EgWKAQJYAWoSEAUQCRADEAQQEBAVEAoQDhAR", "Profiles"),
 }
+
+fun List<SearchFilter>.filterAvailableSearchFilters(
+    hideVideoSongs: Boolean,
+    hidePodcasts: Boolean,
+): List<SearchFilter> =
+    filterNot {
+        (hideVideoSongs && it == SearchFilter.VIDEO) ||
+            (hidePodcasts && (it == SearchFilter.PODCAST || it == SearchFilter.EPISODE))
+    }
+
+fun List<YTItem>.filterEpisodeSearchResults(filter: SearchFilter): List<YTItem> =
+    if (filter == SearchFilter.EPISODE) {
+        filter { it is EpisodeItem || (it is SongItem && it.isPodcast) }
+    } else {
+        this
+    }
 
 @Serializable
 data class SearchResultPage(

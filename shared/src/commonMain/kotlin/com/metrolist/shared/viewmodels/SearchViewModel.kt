@@ -7,6 +7,7 @@ import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.filterAvailableSearchFilters
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -47,11 +48,24 @@ class SearchViewModel(
     init {
         scope.launch {
             BlockedContent.version.drop(1).collect {
-                _uiState.update { state ->
-                    state.copy(
-                        searchSummary = state.unfilteredSearchSummary?.withoutBlockedSongs(),
-                        filteredResults = state.unfilteredResults?.withoutBlockedItems(),
+                val state = _uiState.value
+                val updatedState =
+                    state.clearUnavailableSearchFilter(
+                        hideVideoSongs = Settings.shared.hideVideoSongs,
+                        hidePodcasts = Settings.shared.hidePodcasts,
                     )
+                if (updatedState.selectedFilter != state.selectedFilter) {
+                    filterJob?.cancel()
+                    cancelLoadMore()
+                    _uiState.value = updatedState
+                    search(recordSearchHistory = false)
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            searchSummary = it.unfilteredSearchSummary?.withoutBlockedSongs(),
+                            filteredResults = it.unfilteredResults?.withoutBlockedItems(),
+                        )
+                    }
                 }
             }
         }
@@ -590,6 +604,20 @@ internal fun shouldPreviewSearch(
     state: SearchViewModel.SearchUiState,
     query: String,
 ): Boolean = query.isNotBlank() && (!state.isQuerySubmitted || state.query != query)
+
+internal fun SearchViewModel.SearchUiState.clearUnavailableSearchFilter(
+    hideVideoSongs: Boolean,
+    hidePodcasts: Boolean,
+): SearchViewModel.SearchUiState =
+    if (
+        selectedFilter != null &&
+        selectedFilter !in
+        SearchFilter.entries.toList().filterAvailableSearchFilters(hideVideoSongs, hidePodcasts)
+    ) {
+        copy(selectedFilter = null, unfilteredResults = null, filteredResults = null)
+    } else {
+        this
+    }
 
 internal fun appendSearchResultPage(
     current: SearchResultPage?,

@@ -148,6 +148,7 @@ import com.metrolist.shared.generated.resources.youtube_session_expired_title
 import com.metrolist.shared.model.HomePageData
 import com.metrolist.shared.settings.AppLayout
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.SongMetadataState
@@ -157,7 +158,6 @@ import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.rememberNavigationState
-import com.metrolist.shared.ui.navigation.screenForNavigationId
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.ScrobbleSessions
@@ -912,7 +912,14 @@ private fun runDesktopApp() {
                 }
             }
 
-        val startRoute = remember { screenForNavigationId(Settings.shared.defaultOpenTab) ?: Screen.Home }
+        val startRoute =
+            remember {
+                when (defaultOpenTabRoot(Settings.shared.defaultOpenTab)) {
+                    "SEARCH" -> Screen.Search
+                    "LIBRARY" -> Screen.Library
+                    else -> Screen.Home
+                }
+            }
         val topLevelRoutes = remember(startRoute) { setOf(startRoute) }
         val navigationState = rememberNavigationState(startRoute, topLevelRoutes)
         val navigator = remember(navigationState) { Navigator(navigationState) }

@@ -27,6 +27,7 @@ import com.metrolist.shared.generated.resources.file_size
 import com.metrolist.shared.generated.resources.filter_all
 import com.metrolist.shared.generated.resources.filter_community_playlists
 import com.metrolist.shared.generated.resources.filter_downloaded
+import com.metrolist.shared.generated.resources.filter_episodes
 import com.metrolist.shared.generated.resources.filter_featured_playlists
 import com.metrolist.shared.generated.resources.filter_videos
 import com.metrolist.shared.generated.resources.forgotten_favorites
@@ -318,6 +319,7 @@ fun searchContentText() =
         filterPlaylists = stringResource(Res.string.playlists),
         filterVideos = stringResource(Res.string.filter_videos),
         filterPodcasts = stringResource(Res.string.podcasts),
+        filterEpisodes = stringResource(Res.string.filter_episodes),
         filterFeaturedPlaylists = stringResource(Res.string.filter_featured_playlists),
         filterCommunityPlaylists = stringResource(Res.string.filter_community_playlists),
         filterProfiles = stringResource(Res.string.profiles),

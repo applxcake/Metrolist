@@ -3155,7 +3155,7 @@ private fun SettingsItemRow(
                         TextButton(
                             onClick = action.onClick,
                             enabled = action.enabled,
-                            contentPadding = PaddingValues(0.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         ) {
                             Text(action.title)
                         }

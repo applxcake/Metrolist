@@ -48,6 +48,7 @@ import com.metrolist.shared.ui.components.LazyListScrollbar
 import com.metrolist.shared.ui.components.OtherVersionItem
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.carouselScroll
 import org.jetbrains.compose.resources.stringResource
 
 data class AlbumContentText(
@@ -261,10 +262,12 @@ fun AlbumContent(
                                     }
 
                                     item(key = "other_versions_list") {
+                                        val otherRowState = rememberLazyListState()
                                         LazyRow(
+                                            state = otherRowState,
                                             contentPadding = PaddingValues(horizontal = 16.dp),
                                             horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier.fillMaxWidth().carouselScroll(otherRowState),
                                         ) {
                                             items(otherVersions, key = { it.id }) { other ->
                                                 OtherVersionItem(
@@ -414,10 +417,12 @@ fun AlbumContent(
 
                         item(key = "other_versions_list") {
                             Box(itemModifier) {
+                                val otherRowState = rememberLazyListState()
                                 LazyRow(
+                                    state = otherRowState,
                                     contentPadding = PaddingValues(horizontal = 16.dp),
                                     horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().carouselScroll(otherRowState),
                                 ) {
                                     items(otherVersions, key = { it.id }) { other ->
                                         OtherVersionItem(

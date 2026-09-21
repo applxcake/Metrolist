@@ -43,6 +43,7 @@ import com.metrolist.shared.ui.components.SectionTitle
 import com.metrolist.shared.ui.components.SpeedDialGrid
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
+import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
 import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 
@@ -302,11 +303,13 @@ private fun HomeCarouselShelf(
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean = false,
 ) {
+    val rowState = rememberLazyListState()
     val itemWidth = if (isWide) 240.dp else 150.dp
     val imageSize = if (isWide) 230.dp else 140.dp
 
     LazyRow(
-        modifier = Modifier.fillMaxWidth(),
+        state = rowState,
+        modifier = Modifier.fillMaxWidth().carouselScroll(rowState),
         contentPadding = PaddingValues(horizontal = if (isWide) 24.dp else 12.dp),
         horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 12.dp),
     ) {
@@ -370,6 +373,7 @@ private fun HomeGridShelf(
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean = false,
 ) {
+    val gridState = rememberLazyGridState()
     val rows = shelf.rows ?: 2
     val useWideSizing = isWide && shelf.key != "keep_listening"
     val itemWidth = if (useWideSizing) 460.dp else 300.dp
@@ -385,10 +389,12 @@ private fun HomeGridShelf(
 
     LazyHorizontalGrid(
         rows = GridCells.Fixed(rows),
+        state = gridState,
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(gridHeight),
+                .height(gridHeight)
+                .carouselScroll(gridState),
         contentPadding = PaddingValues(horizontal = if (isWide) 16.dp else 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(if (useWideSizing) 10.dp else 12.dp),
@@ -465,15 +471,18 @@ private fun HomeMoodsShelf(
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean = false,
 ) {
+    val gridState = rememberLazyGridState()
     val cardWidth = if (isWide) 300.dp else 180.dp
     val verticalSpacing = if (isWide) 10.dp else 8.dp
 
     LazyHorizontalGrid(
         rows = GridCells.Fixed(3),
+        state = gridState,
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(52.dp * 3 + verticalSpacing * 2),
+                .height(52.dp * 3 + verticalSpacing * 2)
+                .carouselScroll(gridState),
         contentPadding = PaddingValues(horizontal = if (isWide) 24.dp else 16.dp),
         horizontalArrangement = Arrangement.spacedBy(if (isWide) 12.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(verticalSpacing),

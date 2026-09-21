@@ -151,83 +151,87 @@ fun PlaylistHeaderMedium(
     isSearchAvailable: Boolean = true,
     onMoreOptions: (() -> Unit)? = null,
 ) {
-    Row(
+    Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
-            Surface(
-                modifier = Modifier.size(160.dp),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
+                Surface(
+                    modifier = Modifier.size(160.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            fallbackIcon,
+                            contentDescription = null,
+                            modifier = Modifier.size(64.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else {
+                AsyncImage(
+                    url = playlist?.thumbnail,
+                    modifier = Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        fallbackIcon,
-                        contentDescription = null,
-                        modifier = Modifier.size(64.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                ExpandablePlaylistTitle(
+                    title = playlist?.title ?: "",
+                    style = MaterialTheme.typography.headlineSmall,
+                    playlistId = playlist?.id,
+                )
+
+                playlist?.author?.let { author ->
+                    Text(
+                        text = author,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                if (songCountLabel.isNotBlank()) {
+                    Text(
+                        text = songCountLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-        } else {
-            AsyncImage(
-                url = playlist?.thumbnail,
-                modifier = Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)),
-                contentScale = ContentScale.Crop,
-            )
         }
 
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            ExpandablePlaylistTitle(
-                title = playlist?.title ?: "",
-                style = MaterialTheme.typography.headlineSmall,
-                playlistId = playlist?.id,
-            )
+        Spacer(Modifier.height(16.dp))
 
-            playlist?.author?.let { author ->
-                Text(
-                    text = author,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            if (songCountLabel.isNotBlank()) {
-                Text(
-                    text = songCountLabel,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            MediaHeaderActions(
-                onPlayAll = onPlayAll,
-                onShuffle = onShuffle,
-                playLabel = playLabel,
-                shuffleLabel = shuffleLabel,
-                buttonHeight = 40.dp,
-                wrapContent = true,
-                isFavorite = isFavorite,
-                onFavorite = onFavorite,
-                isSearchOpen = isSearchOpen,
-                onToggleSearch = onToggleSearch,
-                searchQuery = searchQuery,
-                onSearchQueryChange = onSearchQueryChange,
-                isSearchAvailable = isSearchAvailable,
-                onMoreOptions = onMoreOptions,
-            )
-        }
+        MediaHeaderActions(
+            onPlayAll = onPlayAll,
+            onShuffle = onShuffle,
+            playLabel = playLabel,
+            shuffleLabel = shuffleLabel,
+            buttonHeight = 40.dp,
+            wrapContent = true,
+            isFavorite = isFavorite,
+            onFavorite = onFavorite,
+            isSearchOpen = isSearchOpen,
+            onToggleSearch = onToggleSearch,
+            searchQuery = searchQuery,
+            onSearchQueryChange = onSearchQueryChange,
+            isSearchAvailable = isSearchAvailable,
+            onMoreOptions = onMoreOptions,
+        )
     }
 }
 
