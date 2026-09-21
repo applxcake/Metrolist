@@ -241,7 +241,6 @@ jobs:
       - linux
       - macos
       - ios
-      - finalize-sentry
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 15
     permissions:
@@ -343,11 +342,7 @@ jobs:
     name: Finalize Sentry releases
     needs:
       - prepare
-      - android
-      - windows
-      - linux
-      - macos
-      - ios
+      - publish
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 5
     permissions:
