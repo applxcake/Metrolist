@@ -1517,7 +1517,7 @@
     <string name="onboarding_begin_setup">Comenzar la configuración</string>
     <string name="onboarding_migrate_library">Migrar mi biblioteca</string>
     <string name="onboarding_finish_setup">Finalizar la configuración</string>
-    <string name="onboarding_notification_denied">No se concedió el permiso de notificaciones. Elija \u0027Sí\u0027 para reintentar o \u0027No\u0027 para finalizar sin notificaciones.</string>
+    <string name="onboarding_notification_denied">No se concedió el permiso de notificaciones. Elija \'Sí\' para reintentar o \'No\' para finalizar sin notificaciones.</string>
     <string name="onboarding_sentry_opt_in">El informe de Sentry es opcional y solo se activa cuando elija Sí.</string>
     <string name="onboarding_sentry_diagnostics">Los informes nos ayudan a diagnosticar fallas, errores de aplicaciones y fallas de reproducción.</string>
     <string name="onboarding_sentry_private">Las credenciales, los tokens, las cookies y las URL firmadas se excluyen de los informes.</string>
@@ -1958,12 +1958,12 @@
     <string name="shortcuts_navigation_interface">Navegación e interfaz</string>
     <string name="shortcut_play_pause">Reproducir/Pausar</string>
     <string name="shortcut_seek_backward_forward">Buscar 5s hacia atrás/adelante</string>
-    <string name="shortcut_jump_percent" formatted="false">Saltar al 0\u0025 – 90\u0025</string>
+    <string name="shortcut_jump_percent" formatted="false">Saltar al 0% – 90%</string>
     <string name="shortcut_next_track">Siguiente canción</string>
     <string name="shortcut_previous_track">Canción anterior</string>
     <string name="shortcut_toggle_shuffle">Alternar reproducción aleatoria</string>
     <string name="shortcut_cycle_repeat">Cambiar modo de repetición</string>
-    <string name="shortcut_volume_up_down">Subir/bajar volumen 10\u0025</string>
+    <string name="shortcut_volume_up_down">Subir/bajar volumen 10%</string>
     <string name="shortcut_volume_step">Subir/bajar volumen</string>
     <string name="shortcut_mute_unmute">Silenciar/Activar silencio</string>
     <string name="shortcut_toggle_video">Alternar modo de vídeo/visor</string>
@@ -2389,4 +2389,41 @@
     <string name="lastfm_scrobble_percentage">Porcentaje: %1$d%2$s</string>
     <string name="device_connect_signed_out_pairing">Sesión cerrada: compare el código de emparejamiento en ambos dispositivos antes de aprobar.</string>
     <string name="lyrics_show_translations">Mostrar traducciones</string>
+    <string name="device_connect_pair_code_message">Confirma que el código coincide en %1$s, luego apruébalo en ambos dispositivos.</string>
+    <string name="device_connect_pair_code_accessibility">Código de emparejamiento:%1$s</string>
+    <string name="device_connect_waiting_peer">Esperando al otro dispositivo…</string>
+    <string name="device_connect_forget">Olvidar</string>
+    <string name="device_connect_forget_title">¿Olvidar %1$s?</string>
+    <string name="device_connect_forget_message">Este dispositivo debe volver a emparejarse antes de que pueda volver a conectarse.</string>
+    <string name="device_connect_offline">Sin conexión</string>
+    <string name="device_connect_device_type_android_phone">Teléfono Android</string>
+    <string name="device_connect_device_type_desktop">Escritorio</string>
+    <string name="device_connect_device_type_android_auto">Android Auto</string>
+    <string name="device_connect_device_type_wear_os">Wear OS</string>
+    <string name="device_connect_device_type_ios">iOS</string>
+    <string name="device_connect_device_type_unknown">Dispositivo desconocido</string>
+    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
+    <string name="device_connect_picker_title">Conectar a un dispositivo</string>
+    <string name="device_connect_available">Disponible</string>
+    <string name="settings_disable_wayland_fix">Deshabilitar corrección de escala de Wayland</string>
+    <string name="settings_disable_wayland_fix_description">Desactivar la detección de escalado automático para sesiones de Wayland. Requiere un reinicio.</string>
+    <string name="shortcut_toggle_device_connect">Alternar panel de Conexión de Dispositivos</string>
+    <string name="device_connect_sync_active">La sincronización de reproducción está activa.</string>
+    <string name="device_connect_sync_conflict">Sal de la sesión actual antes de sincronizar.</string>
+    <string name="device_connect_sync_stale_queue">La cola cambió. Inténtalo de nuevo.</string>
+    <string name="device_connect_sync_too_large">Esta cola es demasiado grande para sincronizar.</string>
+    <string name="device_connect_audio_outputs_title">Reproducir audio en</string>
+    <string name="device_connect_this_device_label">Este dispositivo</string>
+    <string name="device_connect_final_output_required">Al menos un dispositivo debe reproducir audio.</string>
+    <string name="device_connect_reconnecting">Reconectando…</string>
+    <string name="device_connect_split_conflict">Las colas cambiaron en ambos lados. Conéctese nuevamente para elegir una.</string>
+    <string name="device_connect_unshareable_queue">Esta cola contiene archivos locales y no se puede compartir.</string>
+    <string name="device_connect_handoff_pending">La transferencia de Escuchar juntos está pendiente.</string>
+    <string name="device_connect_handoff_failed">No se pudo reanudar Escuchar juntos. La reproducción continúa localmente.</string>
+    <string name="device_connect_pair">Emparejar</string>
+    <string name="device_connect_paired">Emparejado</string>
+    <string name="device_connect_pairing">Emparejando…</string>
+    <string name="device_connect_waiting_approval">Esperando aprobación…</string>
+    <string name="device_connect_pair_title">¿Emparejar con %1$s?</string>
+    <string name="device_connect_pair_same_account_message">%1$s utiliza la misma cuenta. ¿Aprobar este dispositivo?</string>
 </resources>

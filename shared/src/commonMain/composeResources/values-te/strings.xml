@@ -438,4 +438,22 @@
         <item quantity="one">%1$d పాట</item>
         <item quantity="other">%1$d పాటలు</item>
     </plurals>
+    <string name="appearance_slim_bottom_nav">కింద ఉన్న సన్నని న్యావిగేషన్ బార్</string>
+    <string name="appearance_slim_bottom_nav_description">నావిగేషన్ బార్ నుండి లేబలలు తొలగించండి</string>
+    <string name="appearance_swipe_song_gesture_description">పాటను ఎడమ వైపుకు స్వైప్ చేసి క్యూలో జోడించండి, లేదా వింటున్న పాట తర్వాత వినడానికి కుడి వైపుకు స్వైప్ చేయండి</string>
+    <string name="appearance_swipe_song_gesture_playlists">ప్లేలిస్ట్‌లలో పాట స్వైప్ జెస్చర్</string>
+    <string name="appearance_swipe_song_gesture_playlists_description">ప్లేలిస్ట్ నుండి పాటను తొలగించడానికి దానిని స్వైప్ చేయండి</string>
+    <string name="appearance_enable_haptic_feedback">స్పర్శాత్మక స్పందన</string>
+    <string name="appearance_enable_haptic_feedback_description">బొట్టు నొక్కితె మరియు వాడితే కంపనం అవ్వుతుంది</string>
+    <string name="appearance_auto_playlists">స్వయంగా చేసిన్న ప్లేలిస్టలు</string>
+    <string name="appearance_show_liked_playlist">నచ్చిన ప్లేలిస్టను చూపించు</string>
+    <string name="appearance_swipe_song_gesture">పాట స్వైప్ జెస్చర్</string>
+    <string name="appearance_show_downloaded_playlist">డౌన్‌లోడ్ చేసిన ప్లేలిస్ట్‌ను చూపించండి</string>
+    <string name="appearance_show_top_playlist">పైన ఉన్న ప్లేలిస్ట చూపించండి</string>
+    <string name="appearance_show_uploaded_playlist">అప్‌లోడ్ చేసిన ప్లేలిస్ట చూపించండి</string>
+    <string name="appearance_show_cached_playlist">క్యాష్ చేసిన ప్లేలిస్ట్ చూపించండి</string>
+    <string name="lyrics_settings_title">పాట సాహిత్యాం</string>
+    <string name="lyrics_upstream_providers">పాట సాహిత్య వనరులు</string>
+    <string name="sources">వనరులు</string>
+    <string name="lyrics_upstream_providers_desc">వనరులను మీరు ఎంచుకోండి మరియు క్రమం పెట్టండి. సహజంగా ఇది Lyprio, లేదా LRCLIB లేదా Zemer నుండి తెస్తుంది; గాని మొదటి వనరులు Lyprio లేకపోతేనే వాడుతుంది.</string>
 </resources>

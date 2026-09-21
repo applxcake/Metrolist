@@ -1769,7 +1769,7 @@
     <string name="shortcut_seek_backward_forward">Sök bakåt / framåt 5a</string>
     <string name="shortcut_next_track">Nästa låt</string>
     <string name="shortcut_previous_track">Föregående låt</string>
-    <string name="shortcut_volume_up_down">Volym upp / ner 10\u0025</string>
+    <string name="shortcut_volume_up_down">Volym upp / ner 10%</string>
     <string name="shortcut_open_search">Öppna sök</string>
     <string name="shortcut_open_settings">Öppna inställningar</string>
     <string name="shortcut_reload_app">Ladda om appen</string>
@@ -1820,7 +1820,7 @@
     <string name="import_error_local_files_require_local_playlist">Lokala ljudfiler kan bara importeras till en lokal spellista.</string>
     <string name="import_error_file_read_failed">Det gick inte att läsa spellistefilen. Välj den igen och ge åtkomst till filen.</string>
     <string name="lyrics_offset">Låttextförskjutning</string>
-    <string name="downloading_percent">Ladda ner… %1$d%2$s</string>
+    <string name="downloading_percent">Ladda ner... %1$d%2$s</string>
     <string name="startup_error_title">Fel vid start av Metrolist</string>
     <string name="lyrics_show_translations">Visa översättningar</string>
     <string name="top_tracks">Topplåtar</string>

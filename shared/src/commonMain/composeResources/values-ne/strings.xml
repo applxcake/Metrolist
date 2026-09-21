@@ -546,7 +546,7 @@
     <string name="backup_restore_busy">काम भइरहेको छ…</string>
     <string name="backup_sensitive_title">संवेदनशील ब्याकअप</string>
     <string name="backup_sensitive_message">ब्याकअपमा तपाईंका API कुञ्जीहरू, खाता प्रमाणहरू, प्रमाणीकरण कुकीहरू, सेसन टोकनहरू र अन्य संवेदनशील जानकारीहरू समावेश हुन्छन्। यो फाइल भएको जोसुकैले पनि तपाईंका खाताहरूमा पहुँच गर्न सक्नेछ। यसलाई सुरक्षित रूपमा भण्डारण गर्नुहोस् र यसलाई कहिल्यै पनि शेयर नगर्नुहोस्।</string>
-    <string name="restore_in_progress">तपाईंको ब्याकअप पुनर्स्थापन भइरहेको छ…\nमेट्रोलिस्ट स्वतः पुनः सुरु हुनेछ।</string>
+    <string name="restore_in_progress">तपाईंको ब्याकअप पुनर्स्थापन भइरहेको छ...\nमेट्रोलिस्ट स्वतः पुनः सुरु हुनेछ।</string>
     <string name="scrobble_section">स्क्रब्लिङ</string>
     <string name="scrobble_not_connected">जडान भएको छैन</string>
     <string name="scrobble_signed_in_as">%1$s को रूपमा लग इन गरिएको छ</string>
