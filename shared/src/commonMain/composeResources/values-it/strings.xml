@@ -2375,4 +2375,5 @@
     <string name="import_notification_channel_desc">Mostra l\'avanzamento e i risultati dell\'importazione delle playlist</string>
     <string name="import_notification_in_progress">Sto importando \"%1$s\"</string>
     <string name="import_notification_matching">Sto abbinando i brani: %1$d / %2$d</string>
+    <string name="import_notification_success">Importato con successo %1$d brani in \"%2$s\"</string>
 </resources>
