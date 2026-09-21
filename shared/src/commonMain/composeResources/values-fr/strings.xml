@@ -871,4 +871,5 @@
     <string name="delete_all_recent_from_searches_question">Effacer tous les titres recherchés récemment ?</string>
     <string name="delete_all_recent_searches_question">Effacer toutes les recherches récentes ?</string>
     <string name="delete_downloaded_audio">Supprime le fichier audio téléchargé</string>
+    <string name="delete_downloaded_episodes">Supprimer les épisodes téléchargés</string>
 </resources>
