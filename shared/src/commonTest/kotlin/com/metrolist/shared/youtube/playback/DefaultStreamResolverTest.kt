@@ -153,29 +153,40 @@ class DefaultStreamResolverTest {
         }
 
     @Test
-    fun sabrAttestationAdvancesFromUntokenizedToTokenizedThenToNextManifest() =
+    fun sabrAttestationExclusionsAdvanceFromUntokenizedToTokenizedThenToNextManifest() =
         runBlocking {
-            val extractor = RecordingStreamExtractor()
+            val extractor =
+                RecordingStreamExtractor(
+                    listOf(
+                        "WEB_REMIX" to "WEB_REMIX_SABR__nopo",
+                        "WEB_REMIX" to "WEB_REMIX_SABR__po",
+                        "ANDROID_VR" to "ANDROID_VR_SABR__po",
+                    ),
+                )
             val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), networkStateFlow = null)
 
+            val untokenized = resolver.resolve("video")
+            assertEquals("WEB_REMIX_SABR__nopo", untokenized.profileId)
             resolver.reportPlaybackFailure(
                 videoId = "video",
-                clientName = "WEB_REMIX",
+                clientName = untokenized.clientName,
                 responseCode = null,
-                profileId = "WEB_REMIX_SABR__nopo",
+                profileId = untokenized.profileId,
                 category = PlaybackFailureCategory.SABR_ATTESTATION,
             )
-            resolver.resolve("video")
-            assertEquals(setOf("WEB_REMIX_SABR__nopo"), extractor.lastExcludedClients)
 
+            val tokenized = resolver.resolve("video")
+            assertEquals("WEB_REMIX_SABR__po", tokenized.profileId)
             resolver.reportPlaybackFailure(
                 videoId = "video",
-                clientName = "WEB_REMIX",
+                clientName = tokenized.clientName,
                 responseCode = null,
-                profileId = "WEB_REMIX_SABR__po",
+                profileId = tokenized.profileId,
                 category = PlaybackFailureCategory.SABR_ATTESTATION,
             )
-            resolver.resolve("video")
+
+            val fallback = resolver.resolve("video")
+            assertEquals("ANDROID_VR_SABR__po", fallback.profileId)
             assertEquals(
                 setOf("WEB_REMIX_SABR__nopo", "WEB_REMIX_SABR__po"),
                 extractor.lastExcludedClients,
@@ -532,7 +543,9 @@ class DefaultStreamResolverTest {
             resolver.close()
         }
 
-    private class RecordingStreamExtractor : StreamExtractor {
+    private class RecordingStreamExtractor(
+        private val profiles: List<Pair<String, String>> = listOf("client" to "profile"),
+    ) : StreamExtractor {
         var lastExcludedClients: Set<String>? = null
         var lastVideoId: String? = null
         var lastHints: ContentHints? = null
@@ -549,9 +562,11 @@ class DefaultStreamResolverTest {
             lastVideoId = videoId
             lastExcludedClients = excludedClients
             lastHints = hints
+            val (clientName, profileId) =
+                profiles.firstOrNull { (_, profileId) -> profileId !in excludedClients } ?: profiles.last()
             return ExtractedStream(
                 videoId = videoId,
-                audioUrl = "https://example.test/$videoId/${audioQuality.name}/$excludedClients",
+                audioUrl = "https://example.test/$videoId/${audioQuality.name}/$profileId",
                 headers = emptyMap(),
                 loudnessDb = null,
                 expiresAt = null,
@@ -561,8 +576,8 @@ class DefaultStreamResolverTest {
                 codecs = "opus",
                 bitrate = null,
                 sampleRate = null,
-                clientName = "client",
-                profileId = "profile",
+                clientName = clientName,
+                profileId = profileId,
                 requireBoundedRange = false,
                 rangeChunkSizeBytes = 0L,
                 streamDiagnostics = null,

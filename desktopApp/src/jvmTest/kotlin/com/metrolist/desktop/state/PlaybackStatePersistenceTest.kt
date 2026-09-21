@@ -11,12 +11,23 @@ import com.metrolist.shared.playlistimport.UniversalPlaylistParser
 import com.metrolist.shared.viewmodels.toSongItem
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.nio.file.Files
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -98,6 +109,97 @@ class PlaybackStatePersistenceTest {
             directory.toFile().deleteRecursively()
         }
     }
+
+    @Test
+    fun finalPlaybackStateCannotBeOverwrittenByPendingOrConcurrentSubmissions() =
+        runBlocking {
+            val scope = CoroutineScope(SupervisorJob())
+            val firstWriteStarted = CountDownLatch(1)
+            val allowFirstWrite = CountDownLatch(1)
+            val writtenPositions = Collections.synchronizedList(mutableListOf<Long>())
+            val writes =
+                PlaybackStateWriteQueue(scope, dispatcher = Dispatchers.Default, persist = { write ->
+                    writtenPositions += write.positionMs
+                    if (write.positionMs == 1L) {
+                        firstWriteStarted.countDown()
+                        allowFirstWrite.await(5, TimeUnit.SECONDS)
+                    }
+                })
+            try {
+                val submitStarted = System.nanoTime()
+                writes.submit(PlaybackStateWrite(snapshot(), 1L, RepeatMode.OFF))
+                val submitElapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - submitStarted)
+                assertTrue(submitElapsedMs < 500L, "Playback-state write blocked the caller for ${submitElapsedMs}ms")
+                assertTrue(firstWriteStarted.await(5, TimeUnit.SECONDS))
+                writes.submit(PlaybackStateWrite(snapshot(), 2L, RepeatMode.OFF))
+                writes.submit(PlaybackStateWrite(snapshot(), 3L, RepeatMode.OFF))
+                val flush =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        writes.flush(PlaybackStateWrite(snapshot(), 4L, RepeatMode.OFF))
+                    }
+                writes.submit(PlaybackStateWrite(snapshot(), 5L, RepeatMode.OFF))
+                val repeatedFlush =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        writes.flush(PlaybackStateWrite(snapshot(), 6L, RepeatMode.OFF))
+                    }
+
+                allowFirstWrite.countDown()
+                flush.await()
+                repeatedFlush.await()
+
+                assertEquals(listOf(1L, 3L, 4L), writtenPositions)
+            } finally {
+                allowFirstWrite.countDown()
+                scope.cancel()
+            }
+        }
+
+    @Test
+    fun finalPlaybackStatePersistsAfterWorkerScopeCancellation() =
+        runBlocking {
+            val scope = CoroutineScope(SupervisorJob())
+            scope.cancel()
+            val writtenPositions = mutableListOf<Long>()
+            val writes =
+                PlaybackStateWriteQueue(scope, dispatcher = Dispatchers.Default, persist = { write ->
+                    writtenPositions += write.positionMs
+                })
+            writes.submit(PlaybackStateWrite(snapshot(), 1L, RepeatMode.OFF))
+
+            withTimeout(5_000L) {
+                writes.flush(PlaybackStateWrite(snapshot(), 2L, RepeatMode.OFF))
+            }
+
+            assertEquals(listOf(2L), writtenPositions)
+        }
+
+    @Test
+    fun asynchronousPersistenceFailureIsReportedAfterFinalStateIsWritten() =
+        runBlocking {
+            val scope = CoroutineScope(SupervisorJob())
+            val failedWriteStarted = CountDownLatch(1)
+            val writtenPositions = Collections.synchronizedList(mutableListOf<Long>())
+            val writes =
+                PlaybackStateWriteQueue(scope, dispatcher = Dispatchers.Default, persist = { write ->
+                    writtenPositions += write.positionMs
+                    if (write.positionMs == 1L) {
+                        failedWriteStarted.countDown()
+                        throw IllegalStateException("write failed")
+                    }
+                })
+            try {
+                writes.submit(PlaybackStateWrite(snapshot(), 1L, RepeatMode.OFF))
+                assertTrue(failedWriteStarted.await(5, TimeUnit.SECONDS))
+
+                assertFailsWith<IllegalStateException> {
+                    writes.flush(PlaybackStateWrite(snapshot(), 2L, RepeatMode.OFF))
+                }
+
+                assertEquals(listOf(1L, 2L), writtenPositions)
+            } finally {
+                scope.cancel()
+            }
+        }
 
     @Test
     fun unchangedStateIsWrittenOnlyOnce() {

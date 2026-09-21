@@ -7,10 +7,16 @@ import javax.sound.sampled.FloatControl
 import javax.sound.sampled.SourceDataLine
 import kotlin.math.log10
 
-actual class AudioRenderer actual constructor(
+actual class AudioRenderer private constructor(
     private val sampleRate: Int,
     private val channelCount: Int,
+    lineFactory: (AudioFormat, Int) -> SourceDataLine,
 ) {
+    actual constructor(sampleRate: Int, channelCount: Int) : this(sampleRate, channelCount, ::openAudioLine)
+
+    internal constructor(sampleRate: Int, channelCount: Int, line: SourceDataLine) :
+        this(sampleRate, channelCount, { _, _ -> line })
+
     private val audioFormat = AudioFormat(sampleRate.toFloat(), 16, channelCount, true, false)
     private val line: SourceDataLine
     private val masterGainControl: FloatControl?
@@ -25,7 +31,11 @@ actual class AudioRenderer actual constructor(
     private var hasWrittenAudio = false
 
     private var playbackSpeed = 1f
+    private var positionSpeed = 1f
     private var writtenFrameCount = 0L
+
+    @Volatile
+    private var outputGeneration = 0L
     private var tempoProcessor: AudioTempoProcessor? = null
     private val positionClock = AudioPositionClock(audioFormat.sampleRate)
 
@@ -33,12 +43,11 @@ actual class AudioRenderer actual constructor(
     private val safeLock = Object()
 
     init {
-        val info = DataLine.Info(SourceDataLine::class.java, audioFormat)
+        val latency = 0.15 // 150ms buffer for OS/GC protection
+        val bufferSize = (latency * audioFormat.sampleRate * audioFormat.frameSize).toInt()
         line =
-            (AudioSystem.getLine(info) as SourceDataLine).apply {
-                val latency = 0.15 // 150ms buffer for OS/GC protection
-                val bufferSize = (latency * audioFormat.sampleRate * audioFormat.frameSize).toInt()
-                open(audioFormat, bufferSize)
+            lineFactory(audioFormat, bufferSize).apply {
+                if (!isOpen) open(audioFormat, bufferSize)
                 start()
                 isPlaying = true
             }
@@ -53,21 +62,25 @@ actual class AudioRenderer actual constructor(
 
     actual fun writePcmData(data: ByteArray?) {
         if (data == null || data.isEmpty()) return
-        synchronized(safeLock) {
-            if (!line.isOpen || !isPlaying) return
-            if (playbackSpeed != 1f && tempoProcessor == null) {
-                tempoProcessor = AudioTempoProcessor(sampleRate, channelCount, playbackSpeed)
+        val (output, generation, outputSpeed) =
+            synchronized(safeLock) {
+                if (!line.isOpen) return
+                if (playbackSpeed != 1f && tempoProcessor == null) {
+                    tempoProcessor = AudioTempoProcessor(sampleRate, channelCount, playbackSpeed)
+                }
+                val chunks = tempoProcessor?.let { processor -> buildList { processor.process(data, ::add) } } ?: listOf(data)
+                Triple(chunks, outputGeneration, playbackSpeed)
             }
-            val processor = tempoProcessor
-            if (processor == null) {
-                writeOutput(data)
-            } else {
-                buildList { processor.process(data, ::add) }.forEach(::writeOutput)
-            }
+        for (chunk in output) {
+            if (!writeOutput(chunk, generation, outputSpeed)) return
         }
     }
 
-    private fun writeOutput(data: ByteArray) {
+    private fun writeOutput(
+        data: ByteArray,
+        generation: Long,
+        outputSpeed: Float,
+    ): Boolean {
         val currentVol = volume
         val processedData =
             if (masterGainControl == null && currentVol != 1.0f) {
@@ -75,18 +88,52 @@ actual class AudioRenderer actual constructor(
             } else {
                 data
             }
-
-        try {
-            if (line.isOpen && isPlaying) {
-                val writtenBytes = line.write(processedData, 0, processedData.size)
-                if (writtenBytes > 0) {
-                    writtenFrameCount += writtenBytes / audioFormat.frameSize
-                    hasWrittenAudio = true
+        var offset = 0
+        while (offset < processedData.size) {
+            val writtenBytes =
+                synchronized(safeLock) {
+                    while (generation == outputGeneration && line.isOpen && !isPlaying) {
+                        try {
+                            safeLock.wait()
+                        } catch (_: InterruptedException) {
+                            Thread.currentThread().interrupt()
+                            return false
+                        }
+                    }
+                    if (generation != outputGeneration || !line.isOpen) return false
+                    val writableBytes =
+                        minOf(processedData.size - offset, line.available()) / audioFormat.frameSize * audioFormat.frameSize
+                    if (writableBytes == 0) {
+                        0
+                    } else {
+                        try {
+                            if (outputSpeed != positionSpeed) {
+                                positionClock.changeSpeed(writtenFrameCount, outputSpeed)
+                                positionSpeed = outputSpeed
+                            }
+                            line.write(processedData, offset, writableBytes).also { writtenBytes ->
+                                if (writtenBytes > 0) {
+                                    writtenFrameCount += writtenBytes / audioFormat.frameSize
+                                    hasWrittenAudio = true
+                                }
+                            }
+                        } catch (_: Exception) {
+                            return false
+                        }
+                    }
+                }
+            if (writtenBytes > 0) {
+                offset += writtenBytes
+            } else {
+                try {
+                    Thread.sleep(2)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return false
                 }
             }
-        } catch (_: Exception) {
-            // Line closed or interrupted
         }
+        return true
     }
 
     private var volumeBuffer = ByteArray(0)
@@ -115,8 +162,11 @@ actual class AudioRenderer actual constructor(
 
     actual fun resetPosition(mediaMs: Long) {
         synchronized(safeLock) {
+            outputGeneration++
+            safeLock.notifyAll()
             val lineFrame = line.longFramePosition
             writtenFrameCount = lineFrame
+            positionSpeed = playbackSpeed
             positionClock.reset(mediaMs, lineFrame, playbackSpeed)
             hasWrittenAudio = false
         }
@@ -154,11 +204,14 @@ actual class AudioRenderer actual constructor(
                 } catch (_: Exception) {
                 }
             }
+            safeLock.notifyAll()
         }
     }
 
     actual fun flush() {
         synchronized(safeLock) {
+            outputGeneration++
+            safeLock.notifyAll()
             tempoProcessor?.close()
             tempoProcessor = null
             if (line.isOpen) {
@@ -171,7 +224,6 @@ actual class AudioRenderer actual constructor(
         require(speed.isFinite() && speed in 0.5f..2f)
         synchronized(safeLock) {
             if (speed != playbackSpeed) {
-                positionClock.changeSpeed(writtenFrameCount, speed)
                 tempoProcessor?.setSpeed(speed)
                 playbackSpeed = speed
             }
@@ -179,15 +231,19 @@ actual class AudioRenderer actual constructor(
     }
 
     actual fun drain(shouldContinue: () -> Boolean): Boolean {
-        synchronized(safeLock) {
-            if (!shouldContinue()) return false
-            buildList { tempoProcessor?.process(null, ::add) }.forEach {
+        val (pending, generation, outputSpeed) =
+            synchronized(safeLock) {
                 if (!shouldContinue()) return false
-                writeOutput(it)
+                Triple(buildList { tempoProcessor?.process(null, ::add) }, outputGeneration, playbackSpeed)
             }
+        for (data in pending) {
+            if (!shouldContinue() || !writeOutput(data, generation, outputSpeed)) return false
         }
         // SourceDataLine.drain() cannot be interrupted reliably on every mixer.
-        return awaitAudioDrain(shouldContinue) { line.isOpen && line.available() < line.bufferSize }
+        return awaitAudioDrain(
+            shouldContinue = { generation == outputGeneration && shouldContinue() },
+            hasPendingAudio = { line.isOpen && line.available() < line.bufferSize },
+        )
     }
 
     actual fun setVolume(volume: Float) {
@@ -219,6 +275,8 @@ actual class AudioRenderer actual constructor(
 
     actual fun close() {
         synchronized(safeLock) {
+            outputGeneration++
+            safeLock.notifyAll()
             isPlaying = false
             hasWrittenAudio = false
             tempoProcessor?.close()
@@ -231,6 +289,14 @@ actual class AudioRenderer actual constructor(
         }
     }
 }
+
+private fun openAudioLine(
+    format: AudioFormat,
+    bufferSize: Int,
+): SourceDataLine =
+    (AudioSystem.getLine(DataLine.Info(SourceDataLine::class.java, format)) as SourceDataLine).apply {
+        open(format, bufferSize)
+    }
 
 internal class AudioPositionClock(
     private val sampleRate: Float,

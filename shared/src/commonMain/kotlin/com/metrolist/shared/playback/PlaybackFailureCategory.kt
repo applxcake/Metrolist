@@ -73,6 +73,7 @@ object PlaybackFailureClassifier {
 
                 current is SabrProtocolException -> {
                     current.httpStatusCode?.let { return fromHttpStatus(it) }
+                    return playbackFailureCategoryFromSabr(current.kind)
                 }
 
                 name.contains("Sabr", ignoreCase = true) -> {

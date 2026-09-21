@@ -1,10 +1,20 @@
 package com.metrolist.shared.playback.ffmpeg
 
 import com.metrolist.shared.playback.assumeAudioOutputAvailable
+import java.lang.reflect.Proxy
+import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import javax.sound.sampled.AudioFormat
+import javax.sound.sampled.Control
+import javax.sound.sampled.DataLine
+import javax.sound.sampled.SourceDataLine
 import kotlin.concurrent.thread
+import kotlin.system.measureTimeMillis
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AudioRendererTest {
@@ -33,4 +43,245 @@ class AudioRendererTest {
             renderer.close()
         }
     }
+
+    @Test
+    fun controlsDoNotWaitForBlockingDeviceWrites() {
+        assumeAudioOutputAvailable()
+        val renderer = AudioRenderer(sampleRate = 48_000, channelCount = 2)
+        val writing = CountDownLatch(1)
+        val paused = CountDownLatch(1)
+        val writer =
+            thread(isDaemon = true) {
+                writing.countDown()
+                renderer.writePcmData(ByteArray(48_000 * 2 * 2 * 2))
+            }
+        try {
+            assertTrue(writing.await(5, TimeUnit.SECONDS))
+            Thread.sleep(100)
+            assertTrue(writer.isAlive, "Write should still be waiting for the two seconds of PCM to drain")
+            thread(isDaemon = true) {
+                renderer.pause()
+                paused.countDown()
+            }
+            assertTrue(paused.await(500, TimeUnit.MILLISECONDS), "Pause blocked behind PCM output")
+            renderer.flush()
+            renderer.resume()
+        } finally {
+            writer.join(5_000)
+            renderer.close()
+        }
+    }
+
+    @Test
+    fun pauseResumePreservesBlockedPcmAtFullAndPartialCapacity() {
+        val data = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8)
+        for (initialCapacity in listOf(0, data.size / 2)) {
+            val audioLine = TestSourceDataLine().apply { availableBytes = initialCapacity }
+            val renderer = AudioRenderer(sampleRate = 1_000, channelCount = 1, line = audioLine.line)
+            val writer = thread(isDaemon = true) { renderer.writePcmData(data) }
+            try {
+                assertTrue(audioLine.outputBlocked.await(5, TimeUnit.SECONDS))
+                val writtenBeforePause = audioLine.writtenBytes()
+
+                val pauseTimeMs = measureTimeMillis(renderer::pause)
+                assertTrue(pauseTimeMs < 500, "Pause took ${pauseTimeMs}ms with blocked output")
+                audioLine.availableBytes = data.size
+                writer.join(100)
+
+                assertTrue(writer.isAlive, "Paused PCM writer discarded its remaining output")
+                assertContentEquals(writtenBeforePause, audioLine.writtenBytes())
+                renderer.resume()
+                writer.join(5_000)
+
+                assertFalse(writer.isAlive, "PCM writer did not resume")
+                assertContentEquals(data, audioLine.writtenBytes())
+            } finally {
+                renderer.close()
+                writer.join(5_000)
+            }
+        }
+    }
+
+    @Test
+    fun speedChangePreservesBlockedPcmAndItsPositionMapping() {
+        val data = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8)
+        for (initialCapacity in listOf(0, data.size / 2)) {
+            val audioLine = TestSourceDataLine().apply { availableBytes = initialCapacity }
+            val renderer = AudioRenderer(sampleRate = 1_000, channelCount = 1, line = audioLine.line)
+            val writer = thread(isDaemon = true) { renderer.writePcmData(data) }
+            try {
+                assertTrue(audioLine.outputBlocked.await(5, TimeUnit.SECONDS))
+
+                val speedChangeTimeMs = measureTimeMillis { renderer.setPlaybackSpeed(2f) }
+                assertTrue(speedChangeTimeMs < 500, "Speed change took ${speedChangeTimeMs}ms with blocked output")
+                audioLine.availableBytes = data.size
+                writer.join(5_000)
+
+                assertFalse(writer.isAlive, "Speed change discarded or blocked PCM output")
+                assertContentEquals(data, audioLine.writtenBytes())
+                assertEquals(4L, renderer.getPlayedPositionMs())
+            } finally {
+                renderer.close()
+                writer.join(5_000)
+            }
+        }
+    }
+
+    @Test
+    fun flushAbortsBlockedPcmBeforeReplacementWrite() {
+        val audioLine = TestSourceDataLine()
+        val renderer = AudioRenderer(sampleRate = 48_000, channelCount = 2, line = audioLine.line)
+        val stale = byteArrayOf(1, 2, 3, 4)
+        val replacement = byteArrayOf(5, 6, 7, 8)
+        val writer = thread(isDaemon = true) { renderer.writePcmData(stale) }
+        try {
+            assertTrue(audioLine.availabilityChecked.await(5, TimeUnit.SECONDS))
+
+            renderer.flush()
+            audioLine.availableBytes = replacement.size
+            writer.join(5_000)
+
+            assertFalse(writer.isAlive, "Flushed PCM writer did not stop")
+            renderer.writePcmData(replacement)
+            assertContentEquals(replacement, audioLine.writes.single())
+        } finally {
+            renderer.close()
+        }
+    }
+}
+
+private class TestSourceDataLine {
+    val availabilityChecked = CountDownLatch(1)
+    val outputBlocked = CountDownLatch(1)
+    val writes = Collections.synchronizedList(mutableListOf<ByteArray>())
+
+    @Volatile
+    var availableBytes = 0
+
+    private var open = false
+    private var active = false
+    private var bufferSize = 0
+    private var format = AudioFormat(48_000f, 16, 2, true, false)
+    private var framePosition = 0L
+
+    fun writtenBytes(): ByteArray =
+        synchronized(writes) {
+            ByteArray(writes.sumOf { it.size }).also { output ->
+                var offset = 0
+                writes.forEach { bytes ->
+                    bytes.copyInto(output, offset)
+                    offset += bytes.size
+                }
+            }
+        }
+
+    val line =
+        Proxy.newProxyInstance(
+            SourceDataLine::class.java.classLoader,
+            arrayOf(SourceDataLine::class.java),
+        ) { _, method, arguments ->
+            when (method.name) {
+                "open" -> {
+                    arguments?.filterIsInstance<AudioFormat>()?.firstOrNull()?.let { format = it }
+                    arguments?.filterIsInstance<Int>()?.firstOrNull()?.let { bufferSize = it }
+                    open = true
+                    null
+                }
+
+                "close" -> {
+                    open = false
+                    active = false
+                    null
+                }
+
+                "start" -> {
+                    active = true
+                    null
+                }
+
+                "stop" -> {
+                    active = false
+                    null
+                }
+
+                "isOpen" -> {
+                    open
+                }
+
+                "isActive", "isRunning" -> {
+                    active
+                }
+
+                "getFormat" -> {
+                    format
+                }
+
+                "getBufferSize" -> {
+                    bufferSize
+                }
+
+                "available" -> {
+                    availabilityChecked.countDown()
+                    availableBytes.also { if (it == 0) outputBlocked.countDown() }
+                }
+
+                "write" -> {
+                    val data = arguments!![0] as ByteArray
+                    val offset = arguments[1] as Int
+                    val length = arguments[2] as Int
+                    writes += data.copyOfRange(offset, offset + length)
+                    availableBytes = (availableBytes - length).coerceAtLeast(0)
+                    framePosition += length / format.frameSize
+                    length
+                }
+
+                "getFramePosition" -> {
+                    framePosition.toInt()
+                }
+
+                "getLongFramePosition" -> {
+                    framePosition
+                }
+
+                "getMicrosecondPosition" -> {
+                    0L
+                }
+
+                "getLevel" -> {
+                    0f
+                }
+
+                "isControlSupported" -> {
+                    false
+                }
+
+                "getControls" -> {
+                    emptyArray<Control>()
+                }
+
+                "getLineInfo" -> {
+                    DataLine.Info(SourceDataLine::class.java, format)
+                }
+
+                "flush", "drain", "addLineListener", "removeLineListener" -> {
+                    null
+                }
+
+                "toString" -> {
+                    "TestSourceDataLine"
+                }
+
+                "hashCode" -> {
+                    System.identityHashCode(this)
+                }
+
+                "equals" -> {
+                    false
+                }
+
+                else -> {
+                    error("Unexpected SourceDataLine call: ${method.name}")
+                }
+            }
+        } as SourceDataLine
 }

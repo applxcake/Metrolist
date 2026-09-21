@@ -223,6 +223,58 @@ internal fun shouldResolveOriginalAudio(
     retainedSongId: String?,
 ): Boolean = shouldSwitchToCounterpartAudio(songId, resource) && retainedSongId != songId
 
+internal data class AttestationRecoveryScope(
+    val playbackGeneration: Long,
+    val sessionGeneration: Long,
+    val videoId: String,
+    val profileId: String,
+)
+
+internal class DesktopAttestationRecoveryTracker(
+    private val retryWindowMs: Long = 120_000L,
+) {
+    private val refreshTimes = mutableMapOf<AttestationRecoveryScope, Long>()
+
+    internal val trackedRefreshCount: Int
+        get() = refreshTimes.size
+
+    fun action(
+        category: PlaybackFailureCategory,
+        scope: AttestationRecoveryScope?,
+        nowMs: Long,
+        defaultAction: PlaybackRecoveryAction,
+    ): PlaybackRecoveryAction {
+        refreshTimes.entries.removeAll { (key, refreshedAtMs) ->
+            nowMs - refreshedAtMs !in 0 until retryWindowMs ||
+                (
+                    scope != null &&
+                        (key.playbackGeneration != scope.playbackGeneration || key.sessionGeneration != scope.sessionGeneration)
+                )
+        }
+        return if (
+            category == PlaybackFailureCategory.SABR_ATTESTATION &&
+            scope != null &&
+            refreshTimes.containsKey(scope) &&
+            defaultAction == PlaybackRecoveryAction.REFRESH_TOKEN
+        ) {
+            PlaybackRecoveryAction.RETRY_CLIENT
+        } else {
+            defaultAction
+        }
+    }
+
+    fun recordRefresh(
+        scope: AttestationRecoveryScope,
+        nowMs: Long,
+    ) {
+        refreshTimes[scope] = nowMs
+    }
+
+    fun clear() {
+        refreshTimes.clear()
+    }
+}
+
 internal fun nextDesktopCrossfadeProgress(
     previousProgress: Float,
     mediaProgress: Float,
@@ -344,6 +396,7 @@ object PlayerState {
     private val playbackNetworkMonitor = JvmPlaybackNetworkMonitor(scope) { player.invalidateActiveStreamForNetworkChange() }
     private var lastBlockedAutoSkipSongId: String? = null
     private val streamRecoveryBudgets = mutableMapOf<String, PlaybackRecoveryBudget>()
+    private val attestationRecovery = DesktopAttestationRecoveryTracker()
     private const val REPORTING_TAG = "DeviceConnectReporting"
     private const val VIDEO_FIRST_FRAME_WAIT_MS = 6_000L
     private const val GAPLESS_PRELOAD_WINDOW_MS = 5_000L
@@ -372,6 +425,10 @@ object PlayerState {
     private const val PERSISTENCE_INTERVAL_MS = 5000L
     private var restoringPersistedPlayback = false
     private val playbackStatePersistence = PlaybackStatePersistence()
+    private val playbackStateWrites =
+        PlaybackStateWriteQueue(scope, persist = { write ->
+            playbackStatePersistence.persist(write.snapshot, write.positionMs, write.repeatMode, write.force)
+        })
     private val deviceConnect get() = DesktopDeviceConnect.manager.playbackSync
 
     @Volatile
@@ -480,7 +537,9 @@ object PlayerState {
         }
 
     suspend fun release() {
-        persistPlaybackState(force = true)
+        runCatching { flushPlaybackState() }.exceptionOrNull()?.let {
+            Logger.e("PlayerState", "Failed to persist final playback state", it)
+        }
         deviceConnect.detach(deviceConnectPlayback)
         ListenTogetherState.close()
         playbackTransitionJob?.cancel()
@@ -505,6 +564,7 @@ object PlayerState {
         cancelCrossfadeForManualAction()
         consumeStaleEof = false
         streamRecoveryBudgets.clear()
+        attestationRecovery.clear()
         videoCrashRecoveryAttempts = 0
         videoPlaybackResource = null
         originalAudioPlayback = null
@@ -1621,14 +1681,35 @@ object PlayerState {
                     player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
                     currentTrack?.id == videoId
                 ) {
+                    val recoveryNowMs = System.nanoTime() / 1_000_000L
                     val decision =
                         PlaybackRecoveryPolicy.decide(
                             category = category,
                             budget = budget,
-                            nowMs = System.nanoTime() / 1_000_000L,
+                            nowMs = recoveryNowMs,
                         )
                     budget = decision.budget
-                    if (decision.action == PlaybackRecoveryAction.NONE) break
+                    val attestationScope =
+                        if (category == PlaybackFailureCategory.SABR_ATTESTATION) {
+                            resource?.profileId?.let {
+                                AttestationRecoveryScope(
+                                    playbackGeneration = generation,
+                                    sessionGeneration = GlobalYouTube.playbackSessionGeneration,
+                                    videoId = videoId,
+                                    profileId = it,
+                                )
+                            }
+                        } else {
+                            null
+                        }
+                    val action =
+                        attestationRecovery.action(
+                            category = category,
+                            scope = attestationScope,
+                            nowMs = recoveryNowMs,
+                            defaultAction = decision.action,
+                        )
+                    if (action == PlaybackRecoveryAction.NONE) break
                     attempts++
 
                     if (
@@ -1636,7 +1717,7 @@ object PlayerState {
                         (
                             category == PlaybackFailureCategory.CDN_FORBIDDEN ||
                                 category == PlaybackFailureCategory.SABR_PROTOCOL ||
-                                decision.action == PlaybackRecoveryAction.RETRY_CLIENT
+                                action == PlaybackRecoveryAction.RETRY_CLIENT
                         )
                     ) {
                         resolver.reportPlaybackFailure(
@@ -1651,16 +1732,17 @@ object PlayerState {
 
                     val nextResource =
                         if (
-                            decision.action == PlaybackRecoveryAction.RETRY_SAME_URL ||
-                            decision.action == PlaybackRecoveryAction.REBUILD_RENDERER
+                            action == PlaybackRecoveryAction.RETRY_SAME_URL ||
+                            action == PlaybackRecoveryAction.REBUILD_RENDERER
                         ) {
                             resource
                         } else if (budget.requestsRemaining <= 0) {
                             null
                         } else {
-                            when (decision.action) {
+                            when (action) {
                                 PlaybackRecoveryAction.REFRESH_TOKEN -> {
                                     resolver.invalidateAttestation()
+                                    attestationScope?.let { attestationRecovery.recordRefresh(it, recoveryNowMs) }
                                 }
 
                                 PlaybackRecoveryAction.RELOAD_PLAYER_CONFIG -> {
@@ -1680,7 +1762,7 @@ object PlayerState {
                                         resource
                                             ?.profileId
                                             ?.let(PlaybackClientCatalog::manifestIdFromProfileId)
-                                            ?.takeIf { decision.action == PlaybackRecoveryAction.REFRESH_TOKEN },
+                                            ?.takeIf { action == PlaybackRecoveryAction.REFRESH_TOKEN },
                                 )
                             try {
                                 withContext(Dispatchers.IO) {
@@ -2241,9 +2323,17 @@ object PlayerState {
         )
     }
 
-    private fun persistPlaybackState(force: Boolean = false) {
-        if (restoringPersistedPlayback && !force) return
-        playbackStatePersistence.persist(queue.snapshot(), player.currentPosition.value, repeatMode, force)
+    private fun persistPlaybackState() {
+        if (restoringPersistedPlayback) return
+        playbackStateWrites.submit(
+            PlaybackStateWrite(queue.snapshot(), player.currentPosition.value, repeatMode),
+        )
+    }
+
+    private suspend fun flushPlaybackState() {
+        playbackStateWrites.flush(
+            PlaybackStateWrite(queue.snapshot(), player.currentPosition.value, repeatMode, force = true),
+        )
     }
 
     private suspend fun restorePersistedPlayback() {

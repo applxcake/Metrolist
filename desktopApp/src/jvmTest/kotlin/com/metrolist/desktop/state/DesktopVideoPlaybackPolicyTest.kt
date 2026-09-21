@@ -4,6 +4,8 @@ import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.CounterpartSegment
 import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_VIDEO
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.PlaybackFailureCategory
+import com.metrolist.shared.playback.PlaybackRecoveryAction
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -74,6 +76,78 @@ class DesktopVideoPlaybackPolicyTest {
         assertTrue(shouldResolveOriginalAudio("song", resource("video"), retainedSongId = null))
         assertTrue(shouldResolveOriginalAudio("song", resource("video"), retainedSongId = "previous"))
         assertFalse(shouldResolveOriginalAudio("song", resource("video"), retainedSongId = "song"))
+    }
+
+    @Test
+    fun attestationRefreshFallsBackOnlyWithinTheSamePlaybackSessionAndWindow() {
+        val tracker = DesktopAttestationRecoveryTracker(retryWindowMs = 100L)
+        val scope = AttestationRecoveryScope(1L, 2L, "video", "WEB_SABR__po")
+
+        assertEquals(
+            PlaybackRecoveryAction.REFRESH_TOKEN,
+            tracker.action(
+                PlaybackFailureCategory.SABR_ATTESTATION,
+                scope,
+                nowMs = 0L,
+                defaultAction = PlaybackRecoveryAction.REFRESH_TOKEN,
+            ),
+        )
+        tracker.recordRefresh(scope, nowMs = 0L)
+        assertEquals(
+            PlaybackRecoveryAction.RETRY_CLIENT,
+            tracker.action(
+                PlaybackFailureCategory.SABR_ATTESTATION,
+                scope,
+                nowMs = 99L,
+                defaultAction = PlaybackRecoveryAction.REFRESH_TOKEN,
+            ),
+        )
+        val nextPlayback = scope.copy(playbackGeneration = 2L)
+        assertEquals(
+            PlaybackRecoveryAction.REFRESH_TOKEN,
+            tracker.action(
+                PlaybackFailureCategory.SABR_ATTESTATION,
+                nextPlayback,
+                nowMs = 99L,
+                defaultAction = PlaybackRecoveryAction.REFRESH_TOKEN,
+            ),
+        )
+        assertEquals(0, tracker.trackedRefreshCount)
+        tracker.recordRefresh(nextPlayback, nowMs = 99L)
+
+        val nextSession = nextPlayback.copy(sessionGeneration = 3L)
+        assertEquals(
+            PlaybackRecoveryAction.REFRESH_TOKEN,
+            tracker.action(
+                PlaybackFailureCategory.SABR_ATTESTATION,
+                nextSession,
+                nowMs = 99L,
+                defaultAction = PlaybackRecoveryAction.REFRESH_TOKEN,
+            ),
+        )
+        assertEquals(0, tracker.trackedRefreshCount)
+        tracker.recordRefresh(nextSession, nowMs = 99L)
+
+        assertEquals(
+            PlaybackRecoveryAction.REFRESH_TOKEN,
+            tracker.action(
+                PlaybackFailureCategory.SABR_ATTESTATION,
+                nextSession.copy(profileId = "ANDROID_VR_SABR__po"),
+                nowMs = 99L,
+                defaultAction = PlaybackRecoveryAction.REFRESH_TOKEN,
+            ),
+        )
+        assertEquals(1, tracker.trackedRefreshCount)
+        assertEquals(
+            PlaybackRecoveryAction.REFRESH_TOKEN,
+            tracker.action(
+                PlaybackFailureCategory.SABR_ATTESTATION,
+                nextSession,
+                nowMs = 199L,
+                defaultAction = PlaybackRecoveryAction.REFRESH_TOKEN,
+            ),
+        )
+        assertEquals(0, tracker.trackedRefreshCount)
     }
 
     @Test

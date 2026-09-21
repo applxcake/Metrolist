@@ -10,6 +10,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import com.metrolist.shared.youtube.playback.StreamResolver
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -27,6 +28,8 @@ object GlobalYouTube {
     val client = createHttpClient()
     val innerTube: InnerTube = InnerTube(client, logger = MetrolistInnerTubeLogger)
     val repository: YouTubeRepository = YouTubeRepository(innerTube, ::currentStreamResolver)
+    private val playbackSessionGenerationCounter = atomic(0L)
+    val playbackSessionGeneration: Long get() = playbackSessionGenerationCounter.value
 
     private val _regionApplied =
         MutableSharedFlow<YouTubeLocale>(
@@ -38,10 +41,12 @@ object GlobalYouTube {
 
     fun updateCookie(cookie: String?) {
         innerTube.cookie = cookie
+        playbackSessionGenerationCounter.incrementAndGet()
     }
 
     fun updateLocale(locale: YouTubeLocale) {
         innerTube.locale = locale
+        playbackSessionGenerationCounter.incrementAndGet()
     }
 
     fun updateRegionOverride(active: Boolean) {
@@ -56,6 +61,7 @@ object GlobalYouTube {
         useLoginForBrowse: Boolean,
     ) {
         innerTube.replaceSession(cookie, visitorData, dataSyncId, authUser, useLoginForBrowse)
+        playbackSessionGenerationCounter.incrementAndGet()
     }
 
     fun applyContentRegion(
@@ -81,6 +87,7 @@ object GlobalYouTube {
 
         innerTube.locale = YouTubeLocale(gl = resolvedGl, hl = resolvedHl)
         innerTube.regionOverrideActive = true
+        playbackSessionGenerationCounter.incrementAndGet()
 
         Logger.i(
             "ContentRegion",

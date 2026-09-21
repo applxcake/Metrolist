@@ -1,5 +1,7 @@
 package com.metrolist.shared.playback
 
+import com.metrolist.innertubex.sabr.SabrFailureKind
+import com.metrolist.innertubex.sabr.SabrProtocolException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -48,6 +50,13 @@ class PlaybackRecoveryPolicyTest {
 
         assertEquals(403, error.findPlaybackHttpStatusCode())
         assertEquals(PlaybackFailureCategory.CDN_FORBIDDEN, PlaybackFailureClassifier.fromThrowable(error))
+    }
+
+    @Test
+    fun sabrAttestationExceptionKeepsItsSpecificRecoveryCategory() {
+        val error = SabrProtocolException("attestation rejected", SabrFailureKind.ATTESTATION_REQUIRED)
+
+        assertEquals(PlaybackFailureCategory.SABR_ATTESTATION, PlaybackFailureClassifier.fromThrowable(error))
     }
 
     @Test

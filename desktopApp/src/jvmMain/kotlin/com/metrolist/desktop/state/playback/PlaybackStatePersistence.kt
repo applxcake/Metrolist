@@ -3,7 +3,16 @@ package com.metrolist.desktop.state
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.settings.Settings
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import java.util.concurrent.atomic.AtomicReference
 
 internal interface PlaybackStateStore {
     var persistentQueue: Boolean
@@ -27,6 +36,63 @@ private object SettingsPlaybackStateStore : PlaybackStateStore {
         set(value) {
             Settings.shared.rememberShuffleAndRepeat = value
         }
+}
+
+internal data class PlaybackStateWrite(
+    val snapshot: MusicQueueSnapshot,
+    val positionMs: Long,
+    val repeatMode: RepeatMode,
+    val force: Boolean = false,
+)
+
+internal class PlaybackStateWriteQueue(
+    scope: CoroutineScope,
+    private val persist: (PlaybackStateWrite) -> Unit,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
+    private val requests = Channel<PlaybackStateWrite>(Channel.CONFLATED)
+    private val workerFailure = AtomicReference<Throwable?>()
+    private val flushCompletion = CompletableDeferred<Unit>()
+    private val stateLock = Any()
+    private var flushStarted = false
+    private val worker =
+        scope.launch(dispatcher) {
+            for (write in requests) {
+                runCatching { persist(write) }.exceptionOrNull()?.let { workerFailure.compareAndSet(null, it) }
+            }
+        }
+
+    fun submit(write: PlaybackStateWrite) {
+        synchronized(stateLock) {
+            if (!flushStarted) requests.trySend(write)
+        }
+    }
+
+    suspend fun flush(write: PlaybackStateWrite) {
+        val ownsFlush =
+            synchronized(stateLock) {
+                if (flushStarted) {
+                    false
+                } else {
+                    flushStarted = true
+                    requests.close()
+                    true
+                }
+            }
+        if (ownsFlush) {
+            withContext(NonCancellable) {
+                worker.join()
+                val finalFailure =
+                    runCatching {
+                        withContext(dispatcher) { persist(write.copy(force = true)) }
+                    }.exceptionOrNull()
+                val failure = finalFailure ?: workerFailure.get()
+                if (finalFailure != null) workerFailure.get()?.let(finalFailure::addSuppressed)
+                if (failure == null) flushCompletion.complete(Unit) else flushCompletion.completeExceptionally(failure)
+            }
+        }
+        flushCompletion.await()
+    }
 }
 
 internal class PlaybackStatePersistence(
@@ -54,12 +120,10 @@ internal class PlaybackStatePersistence(
             return
         }
         val encoded =
-            runCatching {
-                json.encodeToString(
-                    PersistedPlaybackState.serializer(),
-                    PersistedPlaybackState(snapshot, positionMs, repeatMode),
-                )
-            }.getOrNull() ?: return
+            json.encodeToString(
+                PersistedPlaybackState.serializer(),
+                PersistedPlaybackState(snapshot, positionMs, repeatMode),
+            )
         if (force || encoded != lastEncodedState) {
             store.persistentPlaybackState = encoded
             lastEncodedState = encoded
