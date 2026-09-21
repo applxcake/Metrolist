@@ -71,7 +71,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.CollectionMeta
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.shared.state.reconcileLikedSongsAfterRefresh
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
@@ -112,20 +112,12 @@ private fun LikedPlaylistScreen() {
     LaunchedEffect(Unit) {
         if (runCatching { GlobalYouTubeRepository.instance.canManagePlaylists() }.getOrDefault(false)) {
             isLoading = true
-            val localSnapshot = PlayerState.likedSongs
-            runCatching {
-                GlobalYouTubeRepository.instance
-                    .getPlaylist("VLLM")
-                    .playlistSongs()
-                    .distinctBy { it.id }
-            }.getOrNull()
-                ?.takeIf { it.isNotEmpty() }
-                ?.let { remote ->
-                    songs = reconcileLikedSongsAfterRefresh(localSnapshot, PlayerState.likedSongs, remote)
-                    PlayerState.likedSongs = songs
-                    PlayerState.saveLikedSongs()
-                }
-            isLoading = false
+            try {
+                SongLikeState.refreshLikesFromRemote()
+                songs = SongLikeState.likedSongs
+            } finally {
+                isLoading = false
+            }
         }
     }
 
@@ -143,8 +135,7 @@ private fun LikedPlaylistScreen() {
             onArtistClick = ArtistState::fetchArtistData,
             onReorderSongs = { reordered ->
                 songs = reordered
-                PlayerState.likedSongs = reordered
-                PlayerState.saveLikedSongs()
+                SongLikeState.replaceLikesLocally(reordered, orderCustomized = true)
             },
         )
     }

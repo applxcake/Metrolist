@@ -133,6 +133,11 @@ data class YouTubeHistoryEntry(
     val feedbackToken: String?,
 )
 
+data class YouTubeHistoryResult(
+    val entries: List<YouTubeHistoryEntry>,
+    val complete: Boolean,
+)
+
 data class YouTubeSearchHistoryEntry(
     val query: String,
     val feedbackToken: String?,
@@ -174,6 +179,7 @@ data class UploadSongResult(
 data class LibraryItemsResult(
     val items: List<YTItem>,
     val complete: Boolean,
+    val unresolvedPlaylistEditabilityIds: Set<String> = emptySet(),
 )
 
 fun Map<String, List<YTItem>>.playlistSongs(): List<SongItem> {
@@ -898,6 +904,10 @@ class YouTubeRepository(
             emptyList()
         }
 
+    private fun requireCurrentSession(requestSession: InnerTube.SessionSnapshot) {
+        if (innerTube.sessionSnapshot() != requestSession) throw CancellationException("YouTube session changed")
+    }
+
     private fun invalidateExpiredSession(expectedSession: InnerTube.SessionSnapshot? = null) {
         YtLogger.w(TAG, "YouTube session appears expired (401/403 received). Invalidating...")
         val invalidated =
@@ -1315,7 +1325,8 @@ class YouTubeRepository(
         }
 
     suspend fun getCompleteLibraryItemsResult(): LibraryItemsResult {
-        if (!innerTube.hasSapCookieAuth()) return LibraryItemsResult(getLibrary().items, complete = true)
+        val requestSession = innerTube.sessionSnapshot()
+        if (!innerTube.hasSapCookieAuth(requestSession)) return LibraryItemsResult(getLibrary().items, complete = true)
         val results =
             listOf(
                 "FEmusic_liked_videos",
@@ -1324,16 +1335,32 @@ class YouTubeRepository(
                 "FEmusic_liked_playlists",
             ).map { browseId ->
                 try {
-                    Result.success(getAllBrowseItems(browseId))
+                    Result.success(getAllBrowseItems(browseId, requestSession = requestSession))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     Result.failure(e)
                 }
             }
+        requireCurrentSession(requestSession)
+        val unresolvedPlaylistEditabilityIds = mutableSetOf<String>()
+        val items =
+            results.flatMap { it.getOrNull()?.items.orEmpty() }.distinctBy { it.id }.map { item ->
+                if (item is PlaylistItem && item.isUserPlaylist()) {
+                    item
+                        .withResolvedEditability(requestSession)
+                        .also { resolution ->
+                            if (!resolution.resolved) unresolvedPlaylistEditabilityIds += item.id
+                        }.playlist
+                } else {
+                    item
+                }
+            }
+        requireCurrentSession(requestSession)
         return LibraryItemsResult(
-            items = results.flatMap { it.getOrNull()?.items.orEmpty() }.distinctBy { it.id },
-            complete = results.all { it.getOrNull()?.complete == true },
+            items = items,
+            complete = results.all { it.getOrNull()?.complete == true } && unresolvedPlaylistEditabilityIds.isEmpty(),
+            unresolvedPlaylistEditabilityIds = unresolvedPlaylistEditabilityIds,
         )
     }
 
@@ -1342,21 +1369,28 @@ class YouTubeRepository(
     private suspend fun getAllBrowseItems(
         browseId: String,
         params: String? = null,
+        requestSession: InnerTube.SessionSnapshot = innerTube.sessionSnapshot(),
     ): PaginationResult<YTItem> {
+        requireCurrentSession(requestSession)
         val httpResponse =
             innerTube
                 .browse(YouTubeClient.WEB_REMIX, browseId = browseId, params = params, setLogin = true)
+        requireCurrentSession(requestSession)
         check(httpResponse.status.isSuccess()) { "Library browse failed with HTTP ${httpResponse.status.value}" }
         val first = parseBrowseResponse(httpResponse.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT))
+        requireCurrentSession(requestSession)
         return collectPages(
             initial = ParsedPage(first.sections.values.flatten(), first.continuation, first.continuationAmbiguous),
             maxRequests = Int.MAX_VALUE,
         ) { continuation ->
+            requireCurrentSession(requestSession)
             val nextResponse =
                 innerTube
                     .browse(YouTubeClient.WEB_REMIX, continuation = continuation, setLogin = true)
+            requireCurrentSession(requestSession)
             check(nextResponse.status.isSuccess()) { "Library continuation failed with HTTP ${nextResponse.status.value}" }
             val next = parseBrowseResponse(nextResponse.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT))
+            requireCurrentSession(requestSession)
             ParsedPage(next.sections.values.flatten(), next.continuation, next.continuationAmbiguous)
         }
     }
@@ -1784,7 +1818,9 @@ class YouTubeRepository(
         applyContentFilters: Boolean = true,
     ): Map<String, List<YTItem>> {
         val id = playlistId.toPlaylistBrowseId()
+        val requestSession = innerTube.sessionSnapshot()
         return try {
+            requireCurrentSession(requestSession)
             val httpResponse =
                 innerTube
                     .browse(
@@ -1792,8 +1828,10 @@ class YouTubeRepository(
                         browseId = id,
                         setLogin = true,
                     )
+            requireCurrentSession(requestSession)
             check(httpResponse.status.isSuccess()) { "Playlist browse failed with HTTP ${httpResponse.status.value}" }
             val response = httpResponse.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
+            requireCurrentSession(requestSession)
             val parsed = parseBrowseResponse(response)
 
             val header = response.header
@@ -2047,16 +2085,19 @@ class YouTubeRepository(
                 collectPageBranches(
                     initial = BranchingParsedPage(emptyList(), parsed.continuationBranches),
                 ) { branch ->
+                    requireCurrentSession(requestSession)
                     val contResponse =
                         innerTube.browse(
                             YouTubeClient.WEB_REMIX,
                             continuation = branch.token,
                             setLogin = true,
                         )
+                    requireCurrentSession(requestSession)
                     check(contResponse.status.isSuccess()) {
                         "Playlist continuation failed with HTTP ${contResponse.status.value}"
                     }
                     val contParsed = parseBrowseResponse(contResponse.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT))
+                    requireCurrentSession(requestSession)
                     val inheritedTitle = branch.sectionTitle
                     val normalizedSections =
                         if (inheritedTitle != null && "Continuation" in contParsed.sections) {
@@ -2089,6 +2130,7 @@ class YouTubeRepository(
                 }
             }
 
+            requireCurrentSession(requestSession)
             if (applyContentFilters) BlockedContent.filterItemSections(sections) else sections
         } catch (e: CancellationException) {
             throw e
@@ -4140,21 +4182,43 @@ class YouTubeRepository(
 
     fun isHistorySyncEnabled(): Boolean = isYouTubeHistoryAvailable() && Settings.shared.ytmSync && !Settings.shared.pauseListenHistory
 
-    suspend fun getHistory(): List<YouTubeHistoryEntry> =
+    suspend fun getHistory(): List<YouTubeHistoryEntry> = getHistoryResult().entries
+
+    suspend fun getHistoryResult(): YouTubeHistoryResult =
         try {
-            if (!isHistorySyncEnabled()) return emptyList()
-            val response =
-                innerTube
-                    .browse(
+            val requestSession = innerTube.sessionSnapshot()
+            if (!Settings.shared.ytmSync || Settings.shared.pauseListenHistory || !innerTube.hasSapCookieAuth(requestSession)) {
+                return YouTubeHistoryResult(emptyList(), complete = true)
+            }
+
+            suspend fun loadPage(
+                browseId: String? = null,
+                continuation: String? = null,
+            ): BrowseResponse {
+                requireCurrentSession(requestSession)
+                val response =
+                    innerTube.browse(
                         YouTubeClient.WEB_REMIX,
-                        browseId = "FEmusic_history",
+                        browseId = browseId,
+                        continuation = continuation,
                         setLogin = true,
-                    ).bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
-            parseHistoryResponse(response)
+                    )
+                requireCurrentSession(requestSession)
+                check(response.status.isSuccess()) { "History browse failed with HTTP ${response.status.value}" }
+                return response.bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT).also { requireCurrentSession(requestSession) }
+            }
+
+            val first = parseHistoryResponse(loadPage(browseId = "FEmusic_history"))
+            val result =
+                collectPageBranches(first, maxRequests = Int.MAX_VALUE) { branch ->
+                    parseHistoryResponse(loadPage(continuation = branch.token), branch.sectionTitle)
+                }
+            requireCurrentSession(requestSession)
+            YouTubeHistoryResult(result.items, result.complete)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            emptyList()
+            YouTubeHistoryResult(emptyList(), complete = false)
         }
 
     suspend fun removeHistoryItems(feedbackTokens: List<String>) {
@@ -4301,36 +4365,66 @@ class YouTubeRepository(
         }
     }
 
-    suspend fun getUserPlaylists(): List<PlaylistItem> =
+    suspend fun getUserPlaylists(): List<PlaylistItem> = getUserPlaylistsResult().items.filterIsInstance<PlaylistItem>()
+
+    suspend fun getUserPlaylistsResult(): LibraryItemsResult =
         try {
-            val result = getAllBrowseItems("FEmusic_liked_playlists")
+            val requestSession = innerTube.sessionSnapshot()
+            val result = getAllBrowseItems("FEmusic_liked_playlists", requestSession = requestSession)
             check(result.complete) { "Playlist library pagination ended before the final page" }
-            result.items
-                .filterIsInstance<PlaylistItem>()
-                .filter(PlaylistItem::isUserPlaylist)
-                .map { playlist ->
-                    if (playlist.isEditable) {
+            val unresolvedPlaylistEditabilityIds = mutableSetOf<String>()
+            val playlists =
+                result.items
+                    .filterIsInstance<PlaylistItem>()
+                    .filter(PlaylistItem::isUserPlaylist)
+                    .map { playlist ->
                         playlist
-                    } else {
-                        try {
-                            playlist.copy(isEditable = resolvePlaylistEditability(playlist.id))
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            playlist
-                        }
-                    }
-                }
+                            .withResolvedEditability(requestSession)
+                            .also { resolution ->
+                                if (!resolution.resolved) unresolvedPlaylistEditabilityIds += playlist.id
+                            }.playlist
+                    }.also { requireCurrentSession(requestSession) }
+            LibraryItemsResult(
+                items = playlists,
+                complete = unresolvedPlaylistEditabilityIds.isEmpty(),
+                unresolvedPlaylistEditabilityIds = unresolvedPlaylistEditabilityIds,
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            emptyList()
+            LibraryItemsResult(emptyList(), complete = false)
+        }
+
+    private data class PlaylistEditabilityResolution(
+        val playlist: PlaylistItem,
+        val resolved: Boolean,
+    )
+
+    private suspend fun PlaylistItem.withResolvedEditability(requestSession: InnerTube.SessionSnapshot): PlaylistEditabilityResolution =
+        if (isEditable) {
+            PlaylistEditabilityResolution(this, resolved = true)
+        } else {
+            try {
+                val isEditable = resolvePlaylistEditability(id, requestSession)
+                PlaylistEditabilityResolution(
+                    playlist = if (isEditable == null) this else copy(isEditable = isEditable),
+                    resolved = isEditable != null,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                requireCurrentSession(requestSession)
+                PlaylistEditabilityResolution(this, resolved = false)
+            }
         }
 
     fun canManagePlaylists(): Boolean = innerTube.hasSapCookieAuth()
 
-    internal suspend fun resolvePlaylistEditability(playlistId: String): Boolean {
-        val requestSession = innerTube.sessionSnapshot()
+    private suspend fun resolvePlaylistEditability(
+        playlistId: String,
+        requestSession: InnerTube.SessionSnapshot,
+    ): Boolean? {
+        requireCurrentSession(requestSession)
         val response =
             try {
                 innerTube.browse(
@@ -4348,8 +4442,10 @@ class YouTubeRepository(
                     invalidateExpiredSession(requestSession)
                     throw YouTubeSessionExpiredException()
                 }
-                return false
+                requireCurrentSession(requestSession)
+                return null
             }
+        requireCurrentSession(requestSession)
         if (
             isExpiredYouTubeSessionResponse(
                 response.status.value,
@@ -4359,11 +4455,12 @@ class YouTubeRepository(
             invalidateExpiredSession(requestSession)
             throw YouTubeSessionExpiredException()
         }
-        if (!response.status.isSuccess()) return false
+        if (!response.status.isSuccess()) return null
         return response
             .bodyLimited<BrowseResponse>(FEED_RESPONSE_LIMIT)
             .toString()
             .hasPlaylistEditControls()
+            .also { requireCurrentSession(requestSession) }
     }
 
     suspend fun createPlaylist(title: String): Result<String> =
@@ -4557,6 +4654,7 @@ class YouTubeRepository(
                 if (alreadyPresent) throw PlaylistSongAlreadyPresentException()
                 val response = innerTube.addToPlaylist(YouTubeClient.WEB_REMIX, playlistId, videoId)
                 check(response.status.isSuccess()) { "Add song failed with HTTP ${response.status.value}" }
+                check(response.bodyLimited<JsonObject>(SMALL_RESPONSE_LIMIT)["status"]?.jsonPrimitive?.contentOrNull == "STATUS_SUCCEEDED")
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -5264,30 +5362,91 @@ class YouTubeRepository(
         )
     }
 
-    private fun parseHistoryResponse(response: BrowseResponse): List<YouTubeHistoryEntry> {
-        val sectionContents = response.sectionListRenderer()?.get("contents")?.jsonArray ?: return emptyList()
-        return buildList {
-            for (section in sectionContents) {
-                val shelf = section.jsonObject["musicShelfRenderer"]?.jsonObject ?: continue
-                val playedText = shelf.historyShelfTitle().orEmpty()
-                val items = shelf["contents"]?.jsonArray ?: continue
-                for (item in items) {
-                    val renderer =
-                        item.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject
-                            ?: item.jsonObject["musicTwoRowItemRenderer"]?.jsonObject
-                            ?: item.jsonObject
-                    val song = parseItem(renderer) as? SongItem ?: continue
-                    add(
-                        YouTubeHistoryEntry(
-                            song = song,
-                            playedText = playedText,
-                            feedbackToken = renderer.historyFeedbackToken(),
-                        ),
-                    )
+    private fun parseHistoryResponse(
+        response: BrowseResponse,
+        inheritedPlayedText: String? = null,
+    ): BranchingParsedPage<YouTubeHistoryEntry> {
+        val sectionList = response.sectionListRenderer()
+        val shelfContinuation = response.continuationContents?.musicShelfContinuation
+        val continuations = linkedSetOf<ContinuationBranch>()
+        val items = mutableListOf<YouTubeHistoryEntry>()
+
+        fun addItem(
+            item: JsonObject,
+            playedText: String?,
+        ) {
+            val renderer =
+                item["musicResponsiveListItemRenderer"].asObject()
+                    ?: item["musicTwoRowItemRenderer"].asObject()
+                    ?: item
+            val song = parseItem(renderer) as? SongItem ?: return
+            items +=
+                YouTubeHistoryEntry(
+                    song = song,
+                    playedText = playedText.orEmpty(),
+                    feedbackToken = renderer.historyFeedbackToken(),
+                )
+        }
+
+        fun addShelf(
+            shelf: JsonObject,
+            fallbackPlayedText: String?,
+        ): String? {
+            val playedText = shelf.historyShelfTitle() ?: fallbackPlayedText
+            shelf.directHistoryContinuationTokens().forEach { token ->
+                continuations += ContinuationBranch(token, playedText)
+            }
+            shelf["contents"].asArray().orEmpty().forEach { item ->
+                item.asObject()?.let { addItem(it, playedText) }
+            }
+            return playedText
+        }
+
+        sectionList?.directHistoryContinuationTokens()?.forEach { continuations += ContinuationBranch(it) }
+        sectionList?.findAllObjects("musicShelfRenderer").orEmpty().forEach { addShelf(it, null) }
+        shelfContinuation?.let { addShelf(it, inheritedPlayedText) }
+
+        listOfNotNull(
+            response.onResponseReceivedActions,
+            response.onResponseReceivedCommands,
+            response.onResponseReceivedEndpoints,
+        ).forEach { actions ->
+            actions.forEach { element ->
+                val action = element.asObject() ?: return@forEach
+                val continuationItems =
+                    action["appendContinuationItemsAction"].asObject()?.get("continuationItems").asArray()
+                        ?: action["reloadContinuationItemsCommand"].asObject()?.get("continuationItems").asArray()
+                        ?: action["appendContinuationItemsCommand"].asObject()?.get("continuationItems").asArray()
+                        ?: return@forEach
+                var playedText = inheritedPlayedText
+                continuationItems.forEach { item ->
+                    val itemObject = item.asObject() ?: return@forEach
+                    itemObject["musicShelfRenderer"].asObject()?.let { shelf ->
+                        playedText = addShelf(shelf, playedText)
+                    } ?: run {
+                        itemObject.directHistoryContinuationTokens().forEach { token ->
+                            continuations += ContinuationBranch(token, playedText)
+                        }
+                        addItem(itemObject, playedText)
+                    }
                 }
             }
         }
+
+        return BranchingParsedPage(items, continuations)
     }
+
+    private fun JsonObject.directHistoryContinuationTokens(): Set<String> =
+        buildSet {
+            this@directHistoryContinuationTokens["continuations"].findContinuationTokens().forEach(::add)
+            this@directHistoryContinuationTokens["continuationItemRenderer"].findContinuationTokens().forEach(::add)
+            this@directHistoryContinuationTokens["contents"]
+                .asArray()
+                .orEmpty()
+                .mapNotNull { it.asObject() }
+                .mapNotNull { it["continuationItemRenderer"] }
+                .flatMapTo(this) { it.findContinuationTokens() }
+        }
 
     private fun processShelf(
         shelfObj: JsonObject,

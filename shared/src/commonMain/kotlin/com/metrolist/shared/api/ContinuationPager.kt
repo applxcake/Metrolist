@@ -120,19 +120,23 @@ internal suspend fun <T> collectPageBranches(
         }
     }
 
-    val visited = mutableSetOf<String>()
-    val visiting = mutableSetOf<String>()
+    if (pending.isNotEmpty()) return PaginationResult(items, complete = false)
 
-    fun hasCycle(token: String): Boolean {
-        if (token in visiting) return true
-        if (!visited.add(token)) return false
-        visiting += token
-        val cycleFound = edges[token].orEmpty().any(::hasCycle)
-        visiting -= token
-        return cycleFound
+    // Iterative cycle detection keeps long history chains off the call stack.
+    val incoming = scheduled.associateWith { 0 }.toMutableMap()
+    edges.values.forEach { targets -> targets.forEach { incoming[it] = incoming.getValue(it) + 1 } }
+    val roots = ArrayDeque(incoming.filterValues { it == 0 }.keys)
+    var visited = 0
+    while (roots.isNotEmpty()) {
+        val token = roots.removeFirst()
+        visited++
+        edges[token].orEmpty().forEach { next ->
+            val remaining = incoming.getValue(next) - 1
+            incoming[next] = remaining
+            if (remaining == 0) roots.addLast(next)
+        }
     }
-
-    return PaginationResult(items, complete = scheduled.none(::hasCycle))
+    return PaginationResult(items, complete = visited == scheduled.size)
 }
 
 internal fun JsonElement?.findContinuationToken(): String? = findContinuationTokens().singleOrNull()

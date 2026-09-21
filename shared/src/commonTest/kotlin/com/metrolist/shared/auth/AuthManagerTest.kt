@@ -1,8 +1,11 @@
 package com.metrolist.shared.auth
 
 import com.metrolist.innertubex.models.AccountInfo
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
+import com.metrolist.shared.state.SongLikeState
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -57,6 +60,86 @@ class AuthManagerTest {
                 Settings.replaceSharedForTest(null)
             }
         }
+
+    @Test
+    fun savingAnotherAccountClearsThePreviousAccountsLikes() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+        val previous = GlobalInnerTube.instance.sessionSnapshot()
+        val auth = AuthManager()
+        try {
+            auth.saveCredentials(
+                "SAPISID=account-a",
+                "visitor-a",
+                "account-a-sync",
+                AccountInfo("Account A", null, null, null),
+            )
+            val song =
+                SongItem(
+                    id = "liked",
+                    title = "Liked",
+                    thumbnail = null,
+                    artists = listOf(ArtistTiny(id = null, name = "Artist")),
+                    album = null,
+                )
+            SongLikeState.replaceLikesFromRemote(listOf(song))
+
+            auth.saveCredentials(
+                "SAPISID=account-b",
+                "visitor-b",
+                "account-b-sync",
+                AccountInfo("Account B", null, null, null),
+            )
+
+            assertFalse(SongLikeState.isLiked(song.id))
+            assertEquals("[]", Settings.shared.likedSongsJson)
+        } finally {
+            GlobalInnerTube.instance.replaceSession(
+                previous.cookie,
+                previous.visitorData,
+                previous.dataSyncId,
+                previous.authUser,
+                previous.useLoginForBrowse,
+            )
+            Settings.replaceSharedForTest(null)
+        }
+    }
+
+    @Test
+    fun persistentCredentialResetClearsThePreviousAccountsLikes() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+        val previous = GlobalInnerTube.instance.sessionSnapshot()
+        try {
+            AuthManager().saveCredentials(
+                "SAPISID=account",
+                "visitor",
+                "account-sync",
+                AccountInfo("Account", null, null, null),
+            )
+            val song =
+                SongItem(
+                    id = "liked",
+                    title = "Liked",
+                    thumbnail = null,
+                    artists = listOf(ArtistTiny(id = null, name = "Artist")),
+                    album = null,
+                )
+            SongLikeState.replaceLikesFromRemote(listOf(song))
+
+            invalidateYouTubeSession(GlobalInnerTube.instance)
+
+            assertFalse(SongLikeState.isLiked(song.id))
+            assertEquals("[]", Settings.shared.likedSongsJson)
+        } finally {
+            GlobalInnerTube.instance.replaceSession(
+                previous.cookie,
+                previous.visitorData,
+                previous.dataSyncId,
+                previous.authUser,
+                previous.useLoginForBrowse,
+            )
+            Settings.replaceSharedForTest(null)
+        }
+    }
 
     @Test
     fun cancelledAccountDiscoveryRestoresTheSessionAndCannotCompleteLogin() =

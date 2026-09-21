@@ -81,6 +81,7 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isOfficialMusicVideo
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewAspectRatio
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.monthlyAudienceText
@@ -189,6 +190,7 @@ fun SongListItem(
     showThumbnail: Boolean = false,
     showAlbum: Boolean = true,
 ) {
+    val effectiveSong = SongMetadataState.apply(song)
     Row(
         modifier =
             modifier
@@ -246,7 +248,7 @@ fun SongListItem(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = song.title,
+                text = effectiveSong.title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
@@ -255,28 +257,28 @@ fun SongListItem(
             )
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ItemStatusBadges(song)
+                ItemStatusBadges(effectiveSong)
 
                 ArtistSubtitle(
-                    artists = song.artists,
+                    artists = effectiveSong.artists,
                     onArtistClick = onArtistClick,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(1f, fill = false),
                     clickable = clickableMetadata,
                 )
 
-                if (showAlbum && song.album != null) {
+                if (showAlbum && effectiveSong.album != null) {
                     Text(text = " • ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     MetadataLink(
-                        text = song.album.name,
-                        id = song.album.id,
+                        text = effectiveSong.album.name,
+                        id = effectiveSong.album.id,
                         onClick = onAlbumClick,
                         style = MaterialTheme.typography.bodySmall,
                         enabled = clickableMetadata,
                     )
                 }
 
-                song.duration?.let {
+                effectiveSong.duration?.let {
                     val mins = it / 60
                     val secs = it % 60
                     Text(
@@ -417,7 +419,7 @@ fun YTGridItem(
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = item.title,
+            text = (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.title,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -429,7 +431,7 @@ fun YTGridItem(
 
         val subtitle =
             subtitleOverride ?: when (item) {
-                is SongItem -> item.artists.joinToString { it.name }
+                is SongItem -> SongMetadataState.apply(item).artists.joinToString { it.name }
                 is AlbumItem -> item.artists.joinToString { it.name }
                 is ArtistItem -> stringResource(Res.string.artist)
                 is PlaylistItem -> item.author ?: stringResource(Res.string.playlist)
@@ -444,14 +446,15 @@ fun YTGridItem(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = if (item is ArtistItem) Arrangement.Center else Arrangement.spacedBy(8.dp),
             ) {
-                ItemStatusBadges(item)
+                ItemStatusBadges((item as? SongItem)?.let(SongMetadataState::apply) ?: item)
                 if (item is SongItem || item is AlbumItem) {
                     val subtitleStyle = MaterialTheme.typography.labelSmall
                     val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
 
                     if (item is SongItem) {
+                        val effectiveSong = SongMetadataState.apply(item)
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            val artists = item.artists
+                            val artists = effectiveSong.artists
                             if (artists.isNotEmpty()) {
                                 ArtistSubtitle(
                                     artists = artists,
@@ -608,7 +611,7 @@ fun YTListItem(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = item.title,
+                text = (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.title,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
@@ -620,16 +623,17 @@ fun YTListItem(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ItemStatusBadges(item)
+                ItemStatusBadges((item as? SongItem)?.let(SongMetadataState::apply) ?: item)
 
                 if (item is SongItem || item is AlbumItem) {
                     val subtitleStyle = MaterialTheme.typography.labelSmall
                     val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
 
                     if (item is SongItem) {
+                        val effectiveSong = SongMetadataState.apply(item)
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                             ArtistSubtitle(
-                                artists = item.artists,
+                                artists = effectiveSong.artists,
                                 onArtistClick = onArtistClick,
                                 style = subtitleStyle,
                                 color = subtitleColor,

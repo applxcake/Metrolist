@@ -14,6 +14,8 @@ import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.editSongMetadata
 import com.metrolist.shared.model.refetchSongMetadata
 import com.metrolist.shared.model.toEntity
+import com.metrolist.shared.state.SongDisplayMetadata
+import com.metrolist.shared.state.withCustomMetadata
 import com.metrolist.shared.viewmodels.toSongItem
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -141,11 +143,60 @@ class HistorySongPersistenceTest {
                 editSongMetadata(database, song, "Edited title", "Edited artist")
 
                 val stored = dao.getSongById("song")
-                assertEquals("Remote title", stored?.song?.title)
-                assertEquals("Edited title", stored?.song?.customTitle)
-                assertEquals("Edited artist", stored?.song?.customArtist)
+                val displayed = requireNotNull(stored).toSongItem()
+                assertEquals("Remote title", stored.song.title)
+                assertEquals("Edited title", stored.song.customTitle)
+                assertEquals("Edited artist", stored.song.customArtist)
+                assertEquals("Remote title", displayed.canonicalTitle)
+                assertEquals("Remote artist", displayed.canonicalArtists?.single()?.name)
+                assertEquals("Edited title", displayed.title)
+                assertEquals("Edited artist", displayed.artists.single().name)
+                assertEquals("artist", displayed.artists.single().id)
                 assertEquals(listOf(SongArtistMap("song", "artist", 0)), dao.songArtistMap("song"))
                 assertEquals("Remote artist", dao.getArtistById("artist")?.name)
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun metadataRefetchClearsThePreviousEditAndRestoresCanonicalDisplay() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-song-refetch-reset", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val dao = database.dao()
+                val song = SongItem("song", "Old remote title", null, listOf(ArtistTiny("old-artist", "Old artist")), null)
+                dao.upsert(SongEntity("song", "Old remote title", customTitle = "Edited title", customArtist = "Edited artist"))
+                dao.upsert(ArtistEntity("old-artist", "Old artist"))
+                dao.upsert(SongArtistMap("song", "old-artist", 0))
+                val stale = requireNotNull(dao.getSongById("song")).toSongItem()
+
+                val result =
+                    refetchSongMetadata(database, MusicVideoResolver(), stale) {
+                        SongItem("song", "Fresh remote title", null, listOf(ArtistTiny("fresh-artist", "Fresh artist")), null)
+                    }
+
+                val stored = requireNotNull(dao.getSongById("song"))
+                assertNull(stored.song.customTitle)
+                assertNull(stored.song.customArtist)
+                assertEquals("Fresh remote title", result?.title)
+                assertEquals("Fresh artist", result?.artists?.single()?.name)
+                assertEquals("Fresh remote title", result?.canonicalTitle)
+                assertEquals("Fresh artist", result?.canonicalArtists?.single()?.name)
+                val resetDisplay =
+                    stale.withCustomMetadata(
+                        SongDisplayMetadata(
+                            canonicalTitle = "Fresh remote title",
+                            canonicalArtists = listOf(ArtistTiny("fresh-artist", "Fresh artist")),
+                            customTitle = null,
+                            customArtist = null,
+                        ),
+                    )
+                assertEquals("Fresh remote title", resetDisplay.title)
+                assertEquals("Fresh artist", resetDisplay.artists.single().name)
             } finally {
                 database.close()
                 Files.deleteIfExists(path)
@@ -182,6 +233,8 @@ class HistorySongPersistenceTest {
                 assertEquals("Concurrent artist", stored.song.customArtist)
                 assertEquals("Concurrent edit", result?.title)
                 assertEquals("Concurrent artist", result?.artists?.single()?.name)
+                assertEquals("Fresh remote title", result?.canonicalTitle)
+                assertEquals("Fresh artist", result?.canonicalArtists?.single()?.name)
                 assertEquals(listOf("fresh-artist"), dao.songArtistMap("song").map(SongArtistMap::artistId))
             } finally {
                 database.close()

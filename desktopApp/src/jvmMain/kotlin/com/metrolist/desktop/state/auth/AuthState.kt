@@ -14,6 +14,7 @@ import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.sanitizeAuthUser
 import com.metrolist.shared.viewmodels.LibraryDeletionTracker
 import kotlinx.coroutines.CoroutineScope
@@ -53,6 +54,8 @@ object AuthState {
         Settings.shared.visitorData = visitorData
         Settings.shared.dataSyncId = dataSyncId
         Settings.shared.innerTubeAuthUser = sanitizedAuthUser
+        SongLikeState.activateCurrentAccount()
+        SongLikeState.refreshLikesFromRemoteAsync()
         (accountInfo ?: AccountInfo("", null, null, null).takeIf { accountChanged })?.let { info ->
             Settings.shared.accountName = info.name
             Settings.shared.accountEmail = info.email.orEmpty()

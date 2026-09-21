@@ -5,11 +5,14 @@ import com.metrolist.shared.api.PlaylistRemovalFailedException
 import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
+import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.db.getDesktopDatabaseBuilder
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.viewmodels.LibraryDeletionTracker
 import io.ktor.client.HttpClient
@@ -19,6 +22,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
@@ -29,6 +33,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -711,10 +718,7 @@ class PlaylistMutationsTest {
             val storedSong = database.dao().getSongById(song.id)?.song
             val engine =
                 MockEngine { request ->
-                    respondJson(
-                        "{}",
-                        if (request.url.encodedPath.endsWith("/browse")) HttpStatusCode.OK else HttpStatusCode.InternalServerError,
-                    )
+                    respondJson(if (request.url.encodedPath.endsWith("/browse")) "{}" else PLAYLIST_EDIT_FAILED)
                 }
 
             val result =
@@ -753,7 +757,16 @@ class PlaylistMutationsTest {
                             .isEmpty(),
                     )
                     assertNull(database.dao().getSongById("add-song"))
-                    respondJson("{}")
+                    if (request.url.encodedPath.endsWith("/browse/edit_playlist")) {
+                        val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                        val action = body["actions"]!!.jsonArray.single().jsonObject
+                        assertEquals("PLadd", body["playlistId"]?.jsonPrimitive?.content)
+                        assertEquals("ACTION_ADD_VIDEO", action["action"]?.jsonPrimitive?.content)
+                        assertEquals("add-song", action["addedVideoId"]?.jsonPrimitive?.content)
+                        respondJson(PLAYLIST_EDIT_SUCCEEDED)
+                    } else {
+                        respondJson("{}")
+                    }
                 }
 
             assertTrue(
@@ -774,6 +787,45 @@ class PlaylistMutationsTest {
                     .map { it.song.id },
             )
             assertEquals(1, database.dao().findPlaylistEntity(playlist.id)?.remoteSongCount)
+        }
+
+    @Test
+    fun addingDisplayedCustomMetadataKeepsCanonicalPlaylistMetadata() =
+        withDatabase { database ->
+            val dao = database.dao()
+            val playlist = PlaylistEntity(id = "LPcustom", name = "Custom", isLocal = true)
+            dao.insert(playlist)
+            dao.upsert(SongEntity(id = "other-song", title = "Other song"))
+            dao.upsert(ArtistEntity(id = "shared-artist", name = "Canonical artist"))
+            dao.upsert(SongArtistMap(songId = "other-song", artistId = "shared-artist", position = 0))
+            val displayed =
+                SongItem(
+                    id = "custom-song",
+                    title = "Custom title",
+                    thumbnail = null,
+                    artists = listOf(ArtistTiny("shared-artist", "Custom artist")),
+                    album = null,
+                    customTitle = "Custom title",
+                    customArtist = "Custom artist",
+                    canonicalTitle = "Canonical title",
+                    canonicalArtists = listOf(ArtistTiny("shared-artist", "Canonical artist")),
+                )
+
+            val result =
+                addSongToStoredPlaylist(
+                    database,
+                    YouTubeRepository(InnerTube(HttpClient(MockEngine { error("Local add must not use network") }))),
+                    playlist.id,
+                    displayed,
+                )
+
+            assertTrue(result.isSuccess)
+            val stored = requireNotNull(dao.getSongById(displayed.id))
+            assertEquals("Canonical title", stored.song.title)
+            assertEquals("Custom title", stored.song.customTitle)
+            assertEquals("Custom artist", stored.song.customArtist)
+            assertEquals("Canonical artist", dao.getArtistById("shared-artist")?.name)
+            assertEquals(listOf("shared-artist"), stored.artistMaps.map(SongArtistMap::artistId))
         }
 
     @Test
@@ -848,7 +900,11 @@ class PlaylistMutationsTest {
             val song = createSongItem("target", "Song", null)
             val engine =
                 MockEngine { request ->
-                    if (request.url.encodedPath.endsWith("/browse")) respondJson(PLAYLIST_WITH_TARGET) else respondJson("{}")
+                    if (request.url.encodedPath.endsWith("/browse")) {
+                        respondJson(PLAYLIST_WITH_TARGET)
+                    } else {
+                        respondJson(PLAYLIST_EDIT_SUCCEEDED)
+                    }
                 }
             val repository = authenticatedRepository(engine)
 
@@ -973,6 +1029,8 @@ class PlaylistMutationsTest {
         }
 
     companion object {
+        private const val PLAYLIST_EDIT_FAILED = """{"status":"STATUS_FAILED"}"""
+        private const val PLAYLIST_EDIT_SUCCEEDED = """{"status":"STATUS_SUCCEEDED"}"""
         private const val PLAYLIST_WITH_TARGET =
             """{"contents":{"twoColumnBrowseResultsRenderer":{"secondaryContents":{"sectionListRenderer":{"contents":[{"musicPlaylistShelfRenderer":{"contents":[{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Song"}]}}}],"playlistItemData":{"videoId":"target"}}}]}}]}}}}}"""
     }

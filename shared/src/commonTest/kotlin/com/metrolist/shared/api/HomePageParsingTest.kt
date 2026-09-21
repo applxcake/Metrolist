@@ -2,6 +2,7 @@ package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.model.BrowseItem
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
@@ -11,15 +12,20 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -148,6 +154,50 @@ class HomePageParsingTest {
         }
 
     @Test
+    fun completeLibraryResolvesPlaylistEditability() =
+        runBlocking {
+            val result = repository(PLAYLIST_LIBRARY_RESPONSE, authenticated = true).getCompleteLibraryItemsResult()
+
+            assertTrue(result.complete)
+            val playlist = result.items.single { it.id == "VLPL_user" }
+            assertTrue(assertIs<PlaylistItem>(playlist).isEditable)
+        }
+
+    @Test
+    fun libraryOwnershipLookupRejectsAccountChanges() =
+        runBlocking {
+            for (completeLibrary in listOf(false, true)) {
+                lateinit var innerTube: InnerTube
+                val client =
+                    HttpClient(
+                        MockEngine { request ->
+                            val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                            if (body["browseId"]?.jsonPrimitive?.content == "VLPL_user") {
+                                innerTube.cookie = "SAPISID=next-session"
+                            }
+                            respond(
+                                content = PLAYLIST_LIBRARY_RESPONSE,
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                        },
+                    ) {
+                        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                    }
+                try {
+                    innerTube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=first-session" }
+                    val repository = YouTubeRepository(innerTube)
+                    assertFailsWith<CancellationException> {
+                        if (completeLibrary) repository.getCompleteLibraryItemsResult() else repository.getUserPlaylists()
+                    }
+                    assertEquals("SAPISID=next-session", innerTube.cookie)
+                } finally {
+                    client.close()
+                }
+            }
+        }
+
+    @Test
     fun homeMarksPlaylistShelvesAsPersonalWithoutDependingOnLocalizedTitle() =
         runBlocking {
             val page = repository(HOME_PLAYLIST_SHELF_RESPONSE).getHomePageData()
@@ -161,6 +211,7 @@ class HomePageParsingTest {
     private fun repository(
         response: String,
         status: HttpStatusCode = HttpStatusCode.OK,
+        authenticated: Boolean = false,
     ): YouTubeRepository {
         val client =
             HttpClient(
@@ -174,7 +225,9 @@ class HomePageParsingTest {
             ) {
                 install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
             }
-        return YouTubeRepository(InnerTube(client, retryDelay = {}))
+        val innerTube = InnerTube(client, retryDelay = {})
+        if (authenticated) innerTube.cookie = "SAPISID=test"
+        return YouTubeRepository(innerTube)
     }
 
     private companion object {

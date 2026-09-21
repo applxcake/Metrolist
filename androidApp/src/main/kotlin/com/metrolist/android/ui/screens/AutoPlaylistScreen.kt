@@ -132,6 +132,7 @@ import org.koin.compose.koinInject
 fun AutoPlaylistScreen(
     type: String,
     onBackClick: () -> Unit = {},
+    onArtistClick: ((String) -> Unit)? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current
     val database: MusicDatabase = koinInject()
@@ -199,6 +200,14 @@ fun AutoPlaylistScreen(
     var selectedSongIds by remember { mutableStateOf(emptySet<String>()) }
     var showSelectedRemovalConfirmation by remember { mutableStateOf(false) }
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
+
+    LaunchedEffect(currentType) {
+        if (currentType == "liked") {
+            SongLikeState.likedSongsFlow.collect { likes ->
+                songs = BlockedContent.filterSongs(likes)
+            }
+        }
+    }
 
     val collectionEntryMap = remember(collectionEntries) { collectionEntries.associateBy(CachedAudioEntity::songId) }
     val isStoredCollection = currentType == "downloaded" || currentType == "cached"
@@ -307,18 +316,10 @@ fun AutoPlaylistScreen(
         likedReorderMode = false
         when (currentType) {
             "liked" -> {
-                songs =
-                    SongLikeState.likedSongs.ifEmpty {
-                        database
-                            .dao()
-                            .likedSongsByCreateDateAsc()
-                            .first()
-                            .map { it.toSongItem() }
-                    }
+                songs = BlockedContent.filterSongs(SongLikeState.likedSongs)
 
                 if (GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()) {
-                    val localSnapshot = SongLikeState.likedSongs
-                    try {
+                    SongLikeState.refreshLikesFromRemote {
                         val remoteSongs = mutableListOf<SongItem>()
                         val seenContinuations = mutableSetOf<String>()
                         var continuation: String? = null
@@ -340,14 +341,7 @@ fun AutoPlaylistScreen(
                                 pageCount >= MAX_LIKED_PLAYLIST_PAGES
                         } while (!complete)
 
-                        if (continuation == null) {
-                            SongLikeState.replaceLikesFromRemote(remoteSongs, localSnapshot)
-                            songs = BlockedContent.filterSongs(SongLikeState.likedSongs)
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        // Keep locally cached likes when the remote playlist cannot be refreshed.
+                        remoteSongs.takeIf { continuation == null }
                     }
                 }
             }
@@ -559,6 +553,7 @@ fun AutoPlaylistScreen(
                 contentPadding = paddingValues,
                 currentSongId = currentSong?.id,
                 isPlaying = playerConnection?.isPlaying?.value ?: false,
+                onArtistClick = onArtistClick,
                 reorderMode = likedReorderMode,
                 onReorder = { fromIndex, toIndex ->
                     val from = displayedSongs.getOrNull(fromIndex)

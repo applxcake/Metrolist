@@ -720,7 +720,7 @@ private fun ManualOrderControls(
     }
 }
 
-private fun List<YTItem>.filterForLibrary(
+internal fun List<YTItem>.filterForLibrary(
     filter: LibraryFilter?,
     hiddenItemKeys: Set<HiddenLibraryItemKey>,
 ): List<YTItem> =
@@ -732,10 +732,7 @@ private fun List<YTItem>.filterForLibrary(
                 }
 
                 LibraryFilter.OWNED -> {
-                    visible.filterIsInstance<PlaylistItem>().filter {
-                        it.id.startsWith("VL") || it.author.isNullOrBlank() ||
-                            it.author == "You"
-                    }
+                    visible.filterIsInstance<PlaylistItem>().filter { it.isEditable || it.isLocal }
                 }
 
                 LibraryFilter.ARTISTS -> {

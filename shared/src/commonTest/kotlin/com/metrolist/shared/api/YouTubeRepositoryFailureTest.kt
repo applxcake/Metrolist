@@ -1,6 +1,8 @@
 package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -10,8 +12,12 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -20,6 +26,16 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class YouTubeRepositoryFailureTest {
+    @BeforeTest
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Settings.replaceSharedForTest(null)
+    }
+
     @Test
     fun homeBrowseRejectsHttpFailure() =
         runBlocking {
@@ -129,6 +145,242 @@ class YouTubeRepositoryFailureTest {
         }
 
     @Test
+    fun historyLoadsContinuationRowsAndKeepsTheirSectionLabel() =
+        runBlocking {
+            var requestCount = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            if (requestCount++ == 0) HISTORY_FIRST_PAGE else HISTORY_CONTINUATION,
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val innerTube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" }
+            val previousSync = Settings.shared.ytmSync
+            val previousPaused = Settings.shared.pauseListenHistory
+            try {
+                Settings.shared.ytmSync = true
+                Settings.shared.pauseListenHistory = false
+                val history = YouTubeRepository(innerTube).getHistory()
+                assertEquals(listOf("first", "second"), history.map { it.song.id })
+                assertEquals(listOf("Today", "Today"), history.map(YouTubeHistoryEntry::playedText))
+                assertEquals(2, requestCount)
+            } finally {
+                Settings.shared.ytmSync = previousSync
+                Settings.shared.pauseListenHistory = previousPaused
+                client.close()
+            }
+        }
+
+    @Test
+    fun historyLoadsActionContinuationRowsAndKeepsTheirSectionLabel() =
+        runBlocking {
+            var requestCount = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            if (requestCount++ == 0) HISTORY_FIRST_PAGE else HISTORY_ACTION_CONTINUATION,
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val innerTube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" }
+            val previousSync = Settings.shared.ytmSync
+            val previousPaused = Settings.shared.pauseListenHistory
+            try {
+                Settings.shared.ytmSync = true
+                Settings.shared.pauseListenHistory = false
+                val history = YouTubeRepository(innerTube).getHistory()
+                assertEquals(listOf("first", "action", "command", "endpoint"), history.map { it.song.id })
+                assertEquals(List(4) { "Today" }, history.map(YouTubeHistoryEntry::playedText))
+                assertEquals(2, requestCount)
+            } finally {
+                Settings.shared.ytmSync = previousSync
+                Settings.shared.pauseListenHistory = previousPaused
+                client.close()
+            }
+        }
+
+    @Test
+    fun historyLoadsSectionListContinuationWithoutReusingLabelsAcrossShelves() =
+        runBlocking {
+            var requestCount = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            if (requestCount++ == 0) HISTORY_SECTION_FIRST_PAGE else HISTORY_SECTION_CONTINUATION,
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val innerTube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" }
+            val previousSync = Settings.shared.ytmSync
+            val previousPaused = Settings.shared.pauseListenHistory
+            try {
+                Settings.shared.ytmSync = true
+                Settings.shared.pauseListenHistory = false
+                val history = YouTubeRepository(innerTube).getHistory()
+                assertEquals(listOf("first", "second", "third"), history.map { it.song.id })
+                assertEquals(listOf("Today", "Yesterday", ""), history.map(YouTubeHistoryEntry::playedText))
+                assertEquals(2, requestCount)
+            } finally {
+                Settings.shared.ytmSync = previousSync
+                Settings.shared.pauseListenHistory = previousPaused
+                client.close()
+            }
+        }
+
+    @Test
+    fun historyLoadsBeyondFiftyContinuations() =
+        runBlocking {
+            var requestCount = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        val page = requestCount++
+                        respond(
+                            if (page < 60) {
+                                HISTORY_FIRST_PAGE
+                                    .replace("\"first\"", "\"song-$page\"")
+                                    .replace("\"next\"", "\"next-$page\"")
+                            } else {
+                                HISTORY_CONTINUATION
+                            },
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            try {
+                Settings.shared.ytmSync = true
+                Settings.shared.pauseListenHistory = false
+                val innerTube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" }
+                val result = YouTubeRepository(innerTube).getHistoryResult()
+                assertTrue(result.complete)
+                assertEquals(61, requestCount)
+                assertEquals((0 until 60).map { "song-$it" } + "second", result.entries.map { it.song.id })
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun historyKeepsSettledRowsWhenAContinuationFails() =
+        runBlocking {
+            var requestCount = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requestCount++
+                        respond(
+                            if (requestCount == 1) HISTORY_FIRST_PAGE else "{}",
+                            if (requestCount == 1) HttpStatusCode.OK else HttpStatusCode.ServiceUnavailable,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val innerTube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" }
+            val previousSync = Settings.shared.ytmSync
+            val previousPaused = Settings.shared.pauseListenHistory
+            try {
+                Settings.shared.ytmSync = true
+                Settings.shared.pauseListenHistory = false
+                val result = YouTubeRepository(innerTube).getHistoryResult()
+                assertEquals(listOf("first"), result.entries.map { it.song.id })
+                assertFalse(result.complete)
+            } finally {
+                Settings.shared.ytmSync = previousSync
+                Settings.shared.pauseListenHistory = previousPaused
+                client.close()
+            }
+        }
+
+    @Test
+    fun historyRejectsRowsWhenTheAccountChangesDuringContinuation() =
+        runBlocking<Unit> {
+            var requestCount = 0
+            val continuationStarted = CompletableDeferred<Unit>()
+            val respondToContinuation = CompletableDeferred<Unit>()
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requestCount++
+                        if (requestCount > 1) {
+                            continuationStarted.complete(Unit)
+                            respondToContinuation.await()
+                        }
+                        respond(
+                            if (requestCount == 1) HISTORY_FIRST_PAGE else HISTORY_CONTINUATION,
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val innerTube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=old" }
+            val previousSync = Settings.shared.ytmSync
+            val previousPaused = Settings.shared.pauseListenHistory
+            try {
+                Settings.shared.ytmSync = true
+                Settings.shared.pauseListenHistory = false
+                val history = async { YouTubeRepository(innerTube).getHistory() }
+                continuationStarted.await()
+                innerTube.cookie = "SAPISID=new"
+                respondToContinuation.complete(Unit)
+                assertFailsWith<CancellationException> { history.await() }
+            } finally {
+                Settings.shared.ytmSync = previousSync
+                Settings.shared.pauseListenHistory = previousPaused
+                client.close()
+            }
+        }
+
+    @Test
+    fun completeLibraryRejectsRowsWhenTheAccountChangesDuringBrowse() =
+        runBlocking<Unit> {
+            val browseStarted = CompletableDeferred<Unit>()
+            val respondToBrowse = CompletableDeferred<Unit>()
+            val client =
+                HttpClient(
+                    MockEngine {
+                        browseStarted.complete(Unit)
+                        respondToBrowse.await()
+                        respond("{}", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val innerTube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=old" }
+            try {
+                val library = async { YouTubeRepository(innerTube).getCompleteLibraryItemsResult() }
+                browseStarted.await()
+                innerTube.cookie = "SAPISID=new"
+                respondToBrowse.complete(Unit)
+                assertFailsWith<CancellationException> { library.await() }
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
     fun episodeSaveRejectsHttpFailure() =
         runBlocking {
             val client =
@@ -172,6 +424,16 @@ class YouTubeRepositoryFailureTest {
     }
 
     companion object {
+        private const val HISTORY_FIRST_PAGE =
+            """{"contents":{"singleColumnBrowseResultsRenderer":{"tabs":[{"tabRenderer":{"selected":true,"content":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":{"title":{"runs":[{"text":"Today"}]},"contents":[{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"first"},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"First","navigationEndpoint":{"watchEndpoint":{"videoId":"first"}}}]}}},{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Artist"}]}}}]} }],"continuations":[{"nextContinuationData":{"continuation":"next"}}]}}]}}}}]}}}"""
+        private const val HISTORY_CONTINUATION =
+            """{"continuationContents":{"musicShelfContinuation":{"contents":[{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"second"},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Second","navigationEndpoint":{"watchEndpoint":{"videoId":"second"}}}]}}},{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Artist"}]}}}]}}]}}}"""
+        private const val HISTORY_ACTION_CONTINUATION =
+            """{"onResponseReceivedActions":[{"appendContinuationItemsAction":{"continuationItems":[{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"action"},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Action","navigationEndpoint":{"watchEndpoint":{"videoId":"action"}}}]}}}]}}]}}],"onResponseReceivedCommands":[{"reloadContinuationItemsCommand":{"continuationItems":[{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"command"},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Command","navigationEndpoint":{"watchEndpoint":{"videoId":"command"}}}]}}}]}}]}}],"onResponseReceivedEndpoints":[{"appendContinuationItemsCommand":{"continuationItems":[{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"endpoint"},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Endpoint","navigationEndpoint":{"watchEndpoint":{"videoId":"endpoint"}}}]}}}]}}]}}]}"""
+        private const val HISTORY_SECTION_FIRST_PAGE =
+            """{"contents":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":{"title":{"runs":[{"text":"Today"}]},"contents":[{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"first"},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"First","navigationEndpoint":{"watchEndpoint":{"videoId":"first"}}}]}}}]}}]}}],"continuations":[{"nextContinuationData":{"continuation":"section-next"}}]}}}"""
+        private const val HISTORY_SECTION_CONTINUATION =
+            """{"continuationContents":{"sectionListContinuation":{"contents":[{"musicShelfRenderer":{"title":{"runs":[{"text":"Yesterday"}]},"contents":[{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"second"},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Second","navigationEndpoint":{"watchEndpoint":{"videoId":"second"}}}]}}}]}}]}},{"musicShelfRenderer":{"contents":[{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"third"},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Third","navigationEndpoint":{"watchEndpoint":{"videoId":"third"}}}]}}}]}}]}}]}}}"""
         private const val SONG_METADATA_UNLINKED_ARTIST =
             """{"queueDatas":[{"content":{"playlistPanelVideoRenderer":{"videoId":"UNLINKED","title":{"runs":[{"text":"Title"}]},"longBylineText":{"runs":[{"text":"Maroon 5"},{"text":" • "},{"text":"Songs About Jane","navigationEndpoint":{"browseEndpoint":{"browseId":"MPREb_album"}}}]},"lengthText":{"runs":[{"text":"3:20"}]}}}}]}"""
         private const val SONG_METADATA_COMBINED_BYLINE =

@@ -5,10 +5,37 @@ import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.settings.HiddenLibraryItemKey
+import com.metrolist.shared.viewmodels.libraryAccountKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 
 class LibrarySortingTest {
+    @Test
+    fun accountCacheKeyIncludesTheSelectedYouTubeProfile() {
+        assertNotEquals(
+            libraryAccountKey("account", "", "0"),
+            libraryAccountKey("account", "", "1"),
+        )
+    }
+
+    @Test
+    fun ownedFilterUsesEditabilityInsteadOfLocalizedAuthorTextOrIdShape() {
+        val items =
+            listOf(
+                playlist("VLforeign", "Foreign", author = "Someone else"),
+                playlist("owned", "Owned", author = "Current account", isEditable = true),
+                playlist("local", "Local", isLocal = true),
+                playlist("translated", "Translated", author = "Tu"),
+            )
+
+        assertEquals(
+            listOf("owned", "local"),
+            items.filterForLibrary(LibraryFilter.OWNED, emptySet<HiddenLibraryItemKey>()).ids(),
+        )
+    }
+
     @Test
     fun sortingDoesNotReorderTheSourceSnapshot() {
         val source = listOf(playlist("z", "Zulu"), playlist("a", "Alpha"))
@@ -81,7 +108,18 @@ class LibrarySortingTest {
         id: String,
         title: String,
         songCount: String? = null,
-    ) = PlaylistItem(id = id, title = title, thumbnail = null, songCount = songCount)
+        author: String? = null,
+        isEditable: Boolean = false,
+        isLocal: Boolean = false,
+    ) = PlaylistItem(
+        id = id,
+        title = title,
+        thumbnail = null,
+        songCount = songCount,
+        author = author,
+        isEditable = isEditable,
+        isLocal = isLocal,
+    )
 
     private fun artist(
         id: String,

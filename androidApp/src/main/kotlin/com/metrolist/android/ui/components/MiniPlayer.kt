@@ -117,6 +117,7 @@ import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -162,7 +163,7 @@ fun MiniPlayer(
     val isVideoViewerVisible by playerConnection.isVideoViewerVisible.collectAsState()
 
     if (currentSong == null) return
-    val song = currentSong!!
+    val song = SongMetadataState.apply(currentSong!!)
 
     val coroutineScope = rememberCoroutineScope()
     val hapticManager = rememberHapticManager()

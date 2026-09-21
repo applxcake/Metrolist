@@ -74,9 +74,16 @@ internal fun mergeHistorySong(
     existing: SongEntity?,
     played: SongItem,
 ): SongEntity {
-    val base = existing ?: SongEntity(id = played.id, title = played.title)
+    val canonicalTitle = played.canonicalTitle ?: played.title
+    val base =
+        existing ?: SongEntity(
+            id = played.id,
+            title = canonicalTitle,
+            customTitle = played.customTitle,
+            customArtist = played.customArtist,
+        )
     return base.copy(
-        title = base.title.ifBlank { played.title },
+        title = base.title.ifBlank { canonicalTitle },
         duration = base.duration.takeIf { it > 0 } ?: played.duration?.toInt()?.takeIf { it > 0 } ?: -1,
         thumbnailUrl = base.thumbnailUrl?.takeIf { it.isNotBlank() } ?: played.thumbnail,
         albumId = base.albumId ?: played.album?.id,
@@ -157,8 +164,9 @@ suspend fun DatabaseDao.upsertHistorySong(song: SongItem) {
     upsert(mergeHistorySong(existing?.song, song))
     val existingMaps = existing?.artistMaps.orEmpty()
     val existingArtists = existing?.artists.orEmpty().associateBy { it.id }
+    val canonicalArtists = song.canonicalArtists ?: song.artists
     val resolvedArtistIds =
-        song.artists.mapIndexed { index, artist ->
+        canonicalArtists.mapIndexed { index, artist ->
             resolveHistoryArtistId(
                 songId = song.id,
                 position = index,
@@ -173,7 +181,7 @@ suspend fun DatabaseDao.upsertHistorySong(song: SongItem) {
         replacementIds = resolvedArtistIds.toSet(),
         existingMaps = existingMaps,
     ).forEach { delete(it) }
-    song.artists.forEachIndexed { artistIndex, artist ->
+    canonicalArtists.forEachIndexed { artistIndex, artist ->
         val artistId = resolvedArtistIds[artistIndex]
         val stored = getArtistById(artistId)
         upsert(

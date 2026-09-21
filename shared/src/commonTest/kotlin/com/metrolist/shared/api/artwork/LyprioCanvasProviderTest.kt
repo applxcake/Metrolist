@@ -19,7 +19,7 @@ import kotlin.test.assertNull
 
 class LyprioCanvasProviderTest {
     @Test
-    fun `signs search and returns trusted Spotify and Apple Music canvases`() =
+    fun signsSearchAndReturnsTrustedSpotifyAndAppleMusicCanvases() =
         runBlocking {
             val client =
                 HttpClient(
@@ -65,7 +65,7 @@ class LyprioCanvasProviderTest {
         }
 
     @Test
-    fun `rejects untrusted canvas URLs and treats not found as empty`() =
+    fun rejectsUntrustedCanvasUrlsAndTreatsNotFoundAsEmpty() =
         runBlocking {
             suspend fun request(
                 status: HttpStatusCode,
@@ -100,7 +100,7 @@ class LyprioCanvasProviderTest {
         }
 
     @Test
-    fun `rejects cleartext outside debug configuration`() {
+    fun rejectsCleartextOutsideDebugConfiguration() {
         val client = HttpClient(MockEngine { error("network must not be called") })
         client.use {
             assertNull(

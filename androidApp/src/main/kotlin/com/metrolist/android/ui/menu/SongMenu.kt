@@ -33,6 +33,7 @@ import com.metrolist.shared.model.editSongMetadata
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.EditSongDialog
@@ -132,10 +133,11 @@ fun SongMenu(
     }
 
     if (showEditDialog) {
+        val effectiveSong = SongMetadataState.apply(song)
         EditSongDialog(
-            title = song.title,
+            title = effectiveSong.title,
             artist =
-                song.artists
+                effectiveSong.artists
                     .firstOrNull()
                     ?.name
                     .orEmpty(),

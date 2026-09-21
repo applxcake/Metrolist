@@ -210,7 +210,7 @@ object LibraryContentState {
     private fun currentPlaylistAccountKey(): String =
         Settings.shared.dataSyncId.ifBlank {
             Settings.shared.accountEmail.ifBlank { "signed-out" }
-        }
+        } + "|${Settings.shared.innerTubeAuthUser}"
 
     private fun PlaylistItem.isLikedMusicPlaylist(): Boolean =
         id.equals("LM", ignoreCase = true) ||

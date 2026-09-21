@@ -54,6 +54,11 @@ kotlin {
         minSdk = 28
         androidResources.enable = true
         withHostTest {}
+        withDeviceTestBuilder {
+            sourceSetTreeName = "test"
+        }.configure {
+            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        }
         compilerOptions.jvmTarget.set(JvmTarget.JVM_21)
     }
 
@@ -137,6 +142,11 @@ kotlin {
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinxCoroutines.get()}")
                 implementation(libs.ktor.client.mock)
                 implementation(libs.multiplatform.settings.test)
+            }
+        }
+        getByName("androidDeviceTest") {
+            dependencies {
+                implementation(libs.androidx.test.runner)
             }
         }
         val jvmSharedMain =

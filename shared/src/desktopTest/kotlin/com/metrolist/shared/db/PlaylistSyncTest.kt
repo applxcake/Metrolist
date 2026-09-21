@@ -1,11 +1,28 @@
 package com.metrolist.shared.db
 
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.shared.api.LibraryItemsResult
+import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.PlaylistItem
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
+import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PlaylistSyncTest {
@@ -37,4 +54,181 @@ class PlaylistSyncTest {
                 Files.deleteIfExists(path)
             }
         }
+
+    @Test
+    fun completeLibraryRefreshRepairsStalePlaylistEditability() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-playlist-sync", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            content = PLAYLIST_LIBRARY_RESPONSE,
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            try {
+                val stale = PlaylistEntity(id = "cached", name = "Cached", browseId = "PLremote", isEditable = false)
+                database.dao().insert(stale)
+                assertTrue(
+                    database
+                        .dao()
+                        .editablePlaylistsByCreateDateAsc()
+                        .first()
+                        .isEmpty(),
+                )
+
+                val innerTube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" }
+                val result = YouTubeRepository(innerTube).getCompleteLibraryItemsResult()
+                val remotePlaylists = result.items.filterIsInstance<PlaylistItem>()
+                database.syncRemotePlaylists(remotePlaylists)
+
+                assertTrue(result.complete)
+                assertTrue(remotePlaylists.single().isEditable)
+                assertEquals(
+                    stale.id,
+                    database
+                        .dao()
+                        .editablePlaylistsByCreateDateAsc()
+                        .first()
+                        .single()
+                        .id,
+                )
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun failedOwnershipLookupPreservesKnownEditablePlaylistUntilConfirmedNonOwned() =
+        runBlocking {
+            for (completeLibrary in listOf(false, true)) {
+                val path = Files.createTempFile("metrolist-playlist-ownership", ".db")
+                Files.deleteIfExists(path)
+                val database = getDesktopDatabaseBuilder(path.toFile()).build()
+                var failDetailLookup = true
+                val client =
+                    HttpClient(
+                        MockEngine { request ->
+                            val browseId =
+                                Json
+                                    .parseToJsonElement((request.body as TextContent).text)
+                                    .jsonObject["browseId"]
+                                    ?.jsonPrimitive
+                                    ?.content
+                            val detailLookup = browseId == "VLPLremote"
+                            respond(
+                                content = if (detailLookup) "{}" else PLAYLIST_LIBRARY_ROW_RESPONSE,
+                                status =
+                                    if (detailLookup && failDetailLookup) {
+                                        HttpStatusCode.ServiceUnavailable
+                                    } else {
+                                        HttpStatusCode.OK
+                                    },
+                                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                        },
+                    ) {
+                        install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                    }
+                try {
+                    val stored = PlaylistEntity(id = "known-owned", name = "Known owned", browseId = "PLremote", isEditable = true)
+                    database.dao().insert(stored)
+                    val innerTube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" }
+                    val authenticatedRepository = YouTubeRepository(innerTube)
+
+                    suspend fun load(): LibraryItemsResult =
+                        if (completeLibrary) {
+                            authenticatedRepository.getCompleteLibraryItemsResult()
+                        } else {
+                            authenticatedRepository.getUserPlaylistsResult()
+                        }
+
+                    val unresolved = load()
+                    val preserved =
+                        database
+                            .preserveKnownPlaylistEditability(
+                                unresolved.items,
+                                unresolved.unresolvedPlaylistEditabilityIds,
+                            ).filterIsInstance<PlaylistItem>()
+                    database.syncRemotePlaylists(preserved)
+
+                    assertFalse(unresolved.complete)
+                    assertEquals(setOf("VLPLremote"), unresolved.unresolvedPlaylistEditabilityIds)
+                    assertTrue(preserved.single().isEditable)
+                    assertEquals(
+                        stored.id,
+                        database
+                            .dao()
+                            .editablePlaylistsByCreateDateAsc()
+                            .first()
+                            .single()
+                            .id,
+                    )
+
+                    failDetailLookup = false
+                    val confirmedNonOwned = load()
+                    val confirmed =
+                        database
+                            .preserveKnownPlaylistEditability(
+                                confirmedNonOwned.items,
+                                confirmedNonOwned.unresolvedPlaylistEditabilityIds,
+                            ).filterIsInstance<PlaylistItem>()
+                    database.syncRemotePlaylists(confirmed)
+
+                    assertTrue(confirmedNonOwned.complete)
+                    assertTrue(confirmedNonOwned.unresolvedPlaylistEditabilityIds.isEmpty())
+                    assertFalse(confirmed.single().isEditable)
+                    assertTrue(
+                        database
+                            .dao()
+                            .editablePlaylistsByCreateDateAsc()
+                            .first()
+                            .isEmpty(),
+                    )
+                } finally {
+                    client.close()
+                    database.close()
+                    Files.deleteIfExists(path)
+                }
+            }
+        }
+
+    private companion object {
+        const val PLAYLIST_LIBRARY_RESPONSE =
+            """
+            {
+              "header": {"musicEditablePlaylistDetailHeaderRenderer": {}},
+              "contents": {"singleColumnBrowseResultsRenderer": {"tabs": [{"tabRenderer": {"content": {
+                "sectionListRenderer": {"contents": [{"gridRenderer": {"items": [
+                  {"musicTwoRowItemRenderer": {
+                    "title": {"runs": [{"text": "Remote playlist"}]},
+                    "navigationEndpoint": {"browseEndpoint": {"browseId": "VLPLremote"}}
+                  }}
+                ]}}]}
+              }}}]}}
+            }
+            """
+        const val PLAYLIST_LIBRARY_ROW_RESPONSE =
+            """
+            {
+              "contents": {"singleColumnBrowseResultsRenderer": {"tabs": [{"tabRenderer": {"content": {
+                "sectionListRenderer": {"contents": [{"gridRenderer": {"items": [
+                  {"musicTwoRowItemRenderer": {
+                    "title": {"runs": [{"text": "Remote playlist"}]},
+                    "navigationEndpoint": {"browseEndpoint": {"browseId": "VLPLremote"}}
+                  }}
+                ]}}]}
+              }}}]}}
+            }
+            """
+    }
 }

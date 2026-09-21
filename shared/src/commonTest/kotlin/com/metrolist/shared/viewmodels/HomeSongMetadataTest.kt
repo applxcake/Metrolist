@@ -58,7 +58,9 @@ class HomeSongMetadataTest {
 
         assertEquals("Edited title", item.title)
         assertEquals("Edited title", item.customTitle)
+        assertEquals("Remote title", item.canonicalTitle)
         assertEquals(listOf("Edited artist"), item.artists.map { it.name })
+        assertEquals(listOf("Remote artist"), item.canonicalArtists?.map { it.name })
         assertEquals("artist", item.artists.single().id)
         assertEquals("Edited artist", item.customArtist)
     }

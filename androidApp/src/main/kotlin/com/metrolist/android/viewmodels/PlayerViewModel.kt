@@ -54,6 +54,7 @@ import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +65,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -113,91 +115,92 @@ class PlayerViewModel(
 
     init {
         // Collect current song
-        playerConnection.currentSong
-            .onEach { song ->
-                val isNewSong = song?.id != lastProcessedSongId
-                if (isNewSong) {
-                    lastProcessedSongId = song?.id
-                    originalThumbnailUrl = song?.thumbnail
-                    lyricsFetchJob?.cancel()
-                    lyricsProviderResultsJob?.cancel()
-                    animatedCoverFetchJob?.cancel()
-                    counterpartFetchJob?.cancel()
-                    albumFetchJob?.cancel()
-                    retimeLyricsJob?.cancel()
-                    lyricsRequestId++
-                    lyricsProviderResultsRequestId++
-                    lyricsRequestKey = null
-                }
+        combine(playerConnection.currentSong, SongMetadataState.revision) { song, _ ->
+            song?.let(SongMetadataState::apply)
+        }.onEach { song ->
+            val isNewSong = song?.id != lastProcessedSongId
+            if (isNewSong) {
+                lastProcessedSongId = song?.id
+                originalThumbnailUrl = song?.thumbnail
+                lyricsFetchJob?.cancel()
+                lyricsProviderResultsJob?.cancel()
+                animatedCoverFetchJob?.cancel()
+                counterpartFetchJob?.cancel()
+                albumFetchJob?.cancel()
+                retimeLyricsJob?.cancel()
+                lyricsRequestId++
+                lyricsProviderResultsRequestId++
+                lyricsRequestKey = null
+            }
 
-                val isSongLiked = song?.let { SongLikeState.isLiked(it.id) } ?: false
-                val previousAlbumId = _uiState.value.currentSong?.albumId
-                val previousAlbum = _uiState.value.currentSong?.album
-                val previousSpotifyAnimatedCoverUrl =
-                    _uiState.value.currentSong
-                        ?.spotifyAnimatedCoverUrl
-                        .takeUnless { isNewSong }
-                val previousAppleMusicAnimatedCoverUrl =
-                    _uiState.value.currentSong
-                        ?.appleMusicAnimatedCoverUrl
-                        .takeUnless { isNewSong }
-                _uiState.value =
-                    _uiState.value.copy(
-                        isLiked = isSongLiked,
-                        currentSong =
-                            song?.let {
-                                SongUiModel(
-                                    id = it.id,
-                                    title = it.title,
-                                    artists = it.artists,
-                                    thumbnail = originalThumbnailUrl,
-                                    duration = it.duration.toDurationMillis(),
-                                    albumId = it.album?.id ?: previousAlbumId.takeUnless { isNewSong },
-                                    album = it.album?.name ?: previousAlbum.takeUnless { isNewSong },
-                                    isExplicit = it.isExplicit,
-                                    explicitness = it.artworkExplicitness,
-                                    isUploaded = it.isUploaded,
-                                    isVideoSong = it.isVideoSong,
-                                    musicVideoType = it.musicVideoType,
-                                    isLiked = isSongLiked,
-                                    spotifyAnimatedCoverUrl = previousSpotifyAnimatedCoverUrl,
-                                    appleMusicAnimatedCoverUrl = previousAppleMusicAnimatedCoverUrl,
-                                )
-                            },
-                        lyrics = if (isNewSong) emptyList() else _uiState.value.lyrics,
-                        lyricsAgents = if (isNewSong) emptyMap() else _uiState.value.lyricsAgents,
-                        lyricsSongwriters = if (isNewSong) emptyList() else _uiState.value.lyricsSongwriters,
-                        rawLyrics = if (isNewSong) null else _uiState.value.rawLyrics,
-                        isLyricsLoading = if (isNewSong) false else _uiState.value.isLyricsLoading,
-                        lyricsProvider = if (isNewSong) null else _uiState.value.lyricsProvider,
-                        lyricsQueryTitle = if (isNewSong) null else _uiState.value.lyricsQueryTitle,
-                        lyricsQueryArtist = if (isNewSong) null else _uiState.value.lyricsQueryArtist,
-                        lyricsOffsetMs = if (isNewSong) 0 else _uiState.value.lyricsOffsetMs,
-                        lyricsProviderResults = if (isNewSong) emptyList() else _uiState.value.lyricsProviderResults,
-                        isLyricsProviderResultsLoading = if (isNewSong) false else _uiState.value.isLyricsProviderResultsLoading,
-                        currentLyricLine = if (isNewSong) 0 else _uiState.value.currentLyricLine,
-                        manualAiTranslationEnabled = if (isNewSong) false else _uiState.value.manualAiTranslationEnabled,
-                        mvVideoId = if (isNewSong) null else _uiState.value.mvVideoId,
-                        mvPositionMap = if (isNewSong) null else _uiState.value.mvPositionMap,
-                        mvLyricsRetimed = if (isNewSong) false else _uiState.value.mvLyricsRetimed,
-                        counterpartTrackId = if (isNewSong) null else _uiState.value.counterpartTrackId,
-                        isVideoAvailable = if (isNewSong) song?.isVideoSong == true else _uiState.value.isVideoAvailable,
-                    )
-                if (isNewSong) {
-                    song?.let { extractColors(it.id, it.thumbnail) }
-                    song?.let { fetchAnimatedCover(it) }
-                    song?.let { fetchCounterpart(it) }
-                    song?.takeIf { it.album?.id == null }?.let(::fetchAlbum)
-                    preloadUpcomingThumbnails()
-                } else if (
-                    Settings.shared.enableAnimatedCovers &&
-                    previousSpotifyAnimatedCoverUrl == null &&
-                    previousAppleMusicAnimatedCoverUrl == null &&
-                    song != null
-                ) {
-                    fetchAnimatedCover(song)
-                }
-            }.launchIn(viewModelScope)
+            val isSongLiked = song?.let { SongLikeState.isLiked(it.id) } ?: false
+            val previousAlbumId = _uiState.value.currentSong?.albumId
+            val previousAlbum = _uiState.value.currentSong?.album
+            val previousSpotifyAnimatedCoverUrl =
+                _uiState.value.currentSong
+                    ?.spotifyAnimatedCoverUrl
+                    .takeUnless { isNewSong }
+            val previousAppleMusicAnimatedCoverUrl =
+                _uiState.value.currentSong
+                    ?.appleMusicAnimatedCoverUrl
+                    .takeUnless { isNewSong }
+            _uiState.value =
+                _uiState.value.copy(
+                    isLiked = isSongLiked,
+                    currentSong =
+                        song?.let {
+                            SongUiModel(
+                                id = it.id,
+                                title = it.title,
+                                artists = it.artists,
+                                thumbnail = originalThumbnailUrl,
+                                duration = it.duration.toDurationMillis(),
+                                albumId = it.album?.id ?: previousAlbumId.takeUnless { isNewSong },
+                                album = it.album?.name ?: previousAlbum.takeUnless { isNewSong },
+                                isExplicit = it.isExplicit,
+                                explicitness = it.artworkExplicitness,
+                                isUploaded = it.isUploaded,
+                                isVideoSong = it.isVideoSong,
+                                musicVideoType = it.musicVideoType,
+                                isLiked = isSongLiked,
+                                spotifyAnimatedCoverUrl = previousSpotifyAnimatedCoverUrl,
+                                appleMusicAnimatedCoverUrl = previousAppleMusicAnimatedCoverUrl,
+                            )
+                        },
+                    lyrics = if (isNewSong) emptyList() else _uiState.value.lyrics,
+                    lyricsAgents = if (isNewSong) emptyMap() else _uiState.value.lyricsAgents,
+                    lyricsSongwriters = if (isNewSong) emptyList() else _uiState.value.lyricsSongwriters,
+                    rawLyrics = if (isNewSong) null else _uiState.value.rawLyrics,
+                    isLyricsLoading = if (isNewSong) false else _uiState.value.isLyricsLoading,
+                    lyricsProvider = if (isNewSong) null else _uiState.value.lyricsProvider,
+                    lyricsQueryTitle = if (isNewSong) null else _uiState.value.lyricsQueryTitle,
+                    lyricsQueryArtist = if (isNewSong) null else _uiState.value.lyricsQueryArtist,
+                    lyricsOffsetMs = if (isNewSong) 0 else _uiState.value.lyricsOffsetMs,
+                    lyricsProviderResults = if (isNewSong) emptyList() else _uiState.value.lyricsProviderResults,
+                    isLyricsProviderResultsLoading = if (isNewSong) false else _uiState.value.isLyricsProviderResultsLoading,
+                    currentLyricLine = if (isNewSong) 0 else _uiState.value.currentLyricLine,
+                    manualAiTranslationEnabled = if (isNewSong) false else _uiState.value.manualAiTranslationEnabled,
+                    mvVideoId = if (isNewSong) null else _uiState.value.mvVideoId,
+                    mvPositionMap = if (isNewSong) null else _uiState.value.mvPositionMap,
+                    mvLyricsRetimed = if (isNewSong) false else _uiState.value.mvLyricsRetimed,
+                    counterpartTrackId = if (isNewSong) null else _uiState.value.counterpartTrackId,
+                    isVideoAvailable = if (isNewSong) song?.isVideoSong == true else _uiState.value.isVideoAvailable,
+                )
+            if (isNewSong) {
+                song?.let { extractColors(it.id, it.thumbnail) }
+                song?.let { fetchAnimatedCover(it) }
+                song?.let { fetchCounterpart(it) }
+                song?.takeIf { it.album?.id == null }?.let(::fetchAlbum)
+                preloadUpcomingThumbnails()
+            } else if (
+                Settings.shared.enableAnimatedCovers &&
+                previousSpotifyAnimatedCoverUrl == null &&
+                previousAppleMusicAnimatedCoverUrl == null &&
+                song != null
+            ) {
+                fetchAnimatedCover(song)
+            }
+        }.launchIn(viewModelScope)
 
         snapshotFlow { SongLikeState.likedSongs.mapTo(mutableSetOf()) { it.id } }
             .distinctUntilChanged()

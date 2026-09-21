@@ -14,6 +14,8 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -359,14 +361,16 @@ class PlayHistoryRepository(
 
     suspend fun syncFromYouTubeHistory() =
         withContext(Dispatchers.IO) {
-            val repository = GlobalYouTubeRepository.instance
-            if (!repository.isHistorySyncEnabled()) return@withContext
-            val now = System.currentTimeMillis()
-            if (now - lastYouTubeHistorySyncAtMs < YOUTUBE_HISTORY_SYNC_INTERVAL_MS) return@withContext
-            lastYouTubeHistorySyncAtMs = now
-
-            repository.getHistory().forEachIndexed { index, entry ->
-                importYouTubeHistoryEntry(entry, index)
+            youTubeHistorySyncMutex.withLock {
+                val repository = GlobalYouTubeRepository.instance
+                if (!repository.isHistorySyncEnabled()) return@withContext
+                val now = System.currentTimeMillis()
+                if (now - lastYouTubeHistorySyncAtMs < YOUTUBE_HISTORY_SYNC_INTERVAL_MS) return@withContext
+                val result = repository.getHistoryResult()
+                result.entries.forEachIndexed { index, entry ->
+                    importYouTubeHistoryEntry(entry, index)
+                }
+                if (result.complete) lastYouTubeHistorySyncAtMs = System.currentTimeMillis()
             }
         }
 
@@ -554,6 +558,7 @@ class PlayHistoryRepository(
         const val DAY_MS = 86_400_000L
         const val YOUTUBE_HISTORY_SYNC_INTERVAL_MS = 5 * 60 * 1000L
         val HISTORY_MONTH_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
+        private val youTubeHistorySyncMutex = Mutex()
         var lastYouTubeHistorySyncAtMs = 0L
     }
 }

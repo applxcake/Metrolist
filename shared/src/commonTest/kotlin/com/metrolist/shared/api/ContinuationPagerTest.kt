@@ -125,6 +125,26 @@ class ContinuationPagerTest {
         }
 
     @Test
+    fun branchRequestLimitIsIncompleteAndLongChainsDoNotOverflow() =
+        runBlocking {
+            val first = BranchingParsedPage(emptyList<Int>(), setOf(ContinuationBranch("0")))
+
+            suspend fun next(branch: ContinuationBranch): BranchingParsedPage<Int> {
+                val index = branch.token.toInt()
+                return BranchingParsedPage(
+                    listOf(index),
+                    if (index < 9999) setOf(ContinuationBranch((index + 1).toString())) else emptySet(),
+                )
+            }
+            val capped = collectPageBranches(first, maxRequests = 50, loadNext = ::next)
+            assertFalse(capped.complete)
+            assertEquals(50, capped.items.size)
+            val complete = collectPageBranches(first, maxRequests = Int.MAX_VALUE, loadNext = ::next)
+            assertTrue(complete.complete)
+            assertEquals((0..9999).toList(), complete.items)
+        }
+
+    @Test
     fun collectsEveryContinuationBranch() =
         runBlocking {
             val result =

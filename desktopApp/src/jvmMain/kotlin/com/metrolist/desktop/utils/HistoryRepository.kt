@@ -9,6 +9,8 @@ import com.metrolist.shared.api.YouTubeHistoryEntry
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
@@ -380,14 +382,16 @@ object HistoryRepository {
         }
 
     suspend fun syncFromYouTubeHistory() {
-        val repository = GlobalYouTubeRepository.instance
-        if (!repository.isHistorySyncEnabled()) return
-        val now = System.currentTimeMillis()
-        if (now - lastYouTubeHistorySyncAtMs < YOUTUBE_HISTORY_SYNC_INTERVAL_MS) return
-        lastYouTubeHistorySyncAtMs = now
-
-        repository.getHistory().forEachIndexed { index, entry ->
-            importYouTubeHistoryEntry(entry, index)
+        youTubeHistorySyncMutex.withLock {
+            val repository = GlobalYouTubeRepository.instance
+            if (!repository.isHistorySyncEnabled()) return
+            val now = System.currentTimeMillis()
+            if (now - lastYouTubeHistorySyncAtMs < YOUTUBE_HISTORY_SYNC_INTERVAL_MS) return
+            val result = repository.getHistoryResult()
+            result.entries.forEachIndexed { index, entry ->
+                importYouTubeHistoryEntry(entry, index)
+            }
+            if (result.complete) lastYouTubeHistorySyncAtMs = System.currentTimeMillis()
         }
     }
 
@@ -483,13 +487,15 @@ object HistoryRepository {
             val tokens =
                 synchronized(this) {
                     try {
-                        connection.prepareStatement("SELECT remote_feedback_token FROM play_history WHERE id IN ($placeholders)").use { stmt ->
-                            idList.forEachIndexed { index, id -> stmt.setLong(index + 1, id) }
-                            val result = stmt.executeQuery()
-                            buildList {
-                                while (result.next()) result.getString(1)?.takeIf(String::isNotBlank)?.let(::add)
-                            }.distinct()
-                        }
+                        connection
+                            .prepareStatement("SELECT remote_feedback_token FROM play_history WHERE id IN ($placeholders)")
+                            .use { stmt ->
+                                idList.forEachIndexed { index, id -> stmt.setLong(index + 1, id) }
+                                val result = stmt.executeQuery()
+                                buildList {
+                                    while (result.next()) result.getString(1)?.takeIf(String::isNotBlank)?.let(::add)
+                                }.distinct()
+                            }
                     } catch (e: SQLException) {
                         throw IllegalStateException("Failed to read remote history tokens", e)
                     }
@@ -766,5 +772,6 @@ object HistoryRepository {
 
     private const val DAY_MS = 86_400_000L
     private const val YOUTUBE_HISTORY_SYNC_INTERVAL_MS = 5 * 60 * 1000L
+    private val youTubeHistorySyncMutex = Mutex()
     private var lastYouTubeHistorySyncAtMs = 0L
 }

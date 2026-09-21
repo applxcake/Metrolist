@@ -36,6 +36,8 @@ data class SongItem(
     val isNew: Boolean = false,
     val customTitle: String? = null,
     val customArtist: String? = null,
+    val canonicalTitle: String? = null,
+    val canonicalArtists: List<ArtistTiny>? = null,
     val explicitness: Boolean? = null,
 ) : YTItem()
 

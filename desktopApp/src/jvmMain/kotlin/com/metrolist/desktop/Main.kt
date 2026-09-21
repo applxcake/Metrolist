@@ -134,6 +134,7 @@ import com.metrolist.innertubex.cipher.YouTubeCipherService
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.auth.YouTubeSessionState
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_login
@@ -149,6 +150,7 @@ import com.metrolist.shared.settings.AppLayout
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.state.coreModule
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.navigation.LocalNavigator
@@ -687,6 +689,7 @@ private fun runDesktopApp() {
             composeStateModule,
         )
     }
+    SongMetadataState.bind(GlobalContext.get().get<MusicDatabase>(), applicationScope)
 
     applicationScope.launch(start = CoroutineStart.UNDISPATCHED) {
         val cache = PreprocessedPlayerCache(File(XdgUtils.getXdgCacheHome(), "metrolist/ejs"))

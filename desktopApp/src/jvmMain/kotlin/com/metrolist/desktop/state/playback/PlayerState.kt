@@ -39,6 +39,7 @@ import com.metrolist.shared.cast.JvmCastManager
 import com.metrolist.shared.cast.shouldHandleCastPlaybackEnd
 import com.metrolist.shared.cast.systemCastNetworkAddresses
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.preserveKnownPlaylistEditability
 import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
 import com.metrolist.shared.deviceconnect.DcPlaybackAction
 import com.metrolist.shared.deviceconnect.DcPlaybackCommand
@@ -49,7 +50,6 @@ import com.metrolist.shared.deviceconnect.DcSyncError
 import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackPort
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.liked_song_title
 import com.metrolist.shared.generated.resources.playback_error_age_restricted
 import com.metrolist.shared.generated.resources.playback_error_explicit_sign_in
 import com.metrolist.shared.generated.resources.playback_error_explicit_signed_in
@@ -92,6 +92,7 @@ import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.shared.youtube.extraction.models.toContentHints
@@ -121,7 +122,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.getString
 import org.koin.core.context.GlobalContext
 import java.net.URI
@@ -1422,7 +1422,8 @@ object PlayerState {
     var playerErrorMessage by mutableStateOf("")
 
     // Liked songs
-    var likedSongs by mutableStateOf<List<SongItem>>(emptyList())
+    val likedSongs: List<SongItem>
+        get() = SongLikeState.likedSongs
     var userPlaylists by mutableStateOf<List<PlaylistItem>>(emptyList())
     var userPlaylistMembership by mutableStateOf<Set<String>>(emptySet())
     var isUserPlaylistsLoading by mutableStateOf(false)
@@ -1434,24 +1435,25 @@ object PlayerState {
         newTrack: SongItem?,
         startArtworkFetch: Boolean = true,
     ) {
+        val effectiveTrack = newTrack?.let(SongMetadataState::apply)
         val previousTrack = currentTrack
         val retainedCoverUrl =
             retainedAnimatedCoverUrl(
                 previousSongId = previousTrack?.id,
-                nextSongId = newTrack?.id,
+                nextSongId = effectiveTrack?.id,
                 previousAlbumId = previousTrack?.album?.id,
-                nextAlbumId = newTrack?.album?.id,
+                nextAlbumId = effectiveTrack?.album?.id,
                 animatedCoverUrl = _animatedCoverUrl,
                 animatedCoversEnabled = Settings.shared.enableAnimatedCovers,
             )
 
         if (retainedCoverUrl == null) animatedCoverFetchJob?.cancel()
 
-        currentTrack = newTrack
+        currentTrack = effectiveTrack
         _animatedCoverUrl = retainedCoverUrl
-        animatedCoverSongId = if (retainedCoverUrl != null) newTrack?.id else null
+        animatedCoverSongId = if (retainedCoverUrl != null) effectiveTrack?.id else null
 
-        if (newTrack != null && startArtworkFetch && retainedCoverUrl == null) fetchAnimatedCover(newTrack)
+        if (effectiveTrack != null && startArtworkFetch && retainedCoverUrl == null) fetchAnimatedCover(effectiveTrack)
     }
 
     private fun fetchAnimatedCover(song: SongItem) {
@@ -1488,7 +1490,11 @@ object PlayerState {
 
     init {
         playbackNetworkMonitor.start()
-        scope.launch { likedSongs = loadLikedSongs() }
+        scope.launch {
+            SongMetadataState.revision.collectLatest {
+                currentTrack?.let { updateCurrentTrack(SongMetadataState.apply(it), startArtworkFetch = false) }
+            }
+        }
         // Legacy rows have no account owner and must never be submitted to a later account.
         scope.launch(Dispatchers.IO) {
             runCatching { HistoryRepository.clearQueuedScrobbles() }
@@ -2410,39 +2416,6 @@ object PlayerState {
         queueTitle = title
     }
 
-    private suspend fun loadLikedSongs(): List<SongItem> {
-        val jsonString = Settings.shared.likedSongsJson
-        return try {
-            Json.decodeFromString<List<SongItem>>(jsonString)
-        } catch (_: Exception) {
-            val oldIds: List<String> =
-                Settings.shared.likedSongIds
-                    .split(",")
-                    .filter { it.isNotBlank() }
-            val fallbackTitle = getString(Res.string.liked_song_title)
-            oldIds.map { id: String ->
-                SongItem(
-                    id = id,
-                    title = fallbackTitle,
-                    artists = listOf(),
-                    thumbnail = "https://img.youtube.com/vi/$id/maxresdefault.jpg",
-                    duration = null,
-                    album = null,
-                )
-            }
-        }
-    }
-
-    fun saveLikedSongs() {
-        try {
-            val jsonString = Json.encodeToString(likedSongs)
-            Settings.shared.likedSongsJson = jsonString
-        } catch (_: Exception) {
-            val ids = likedSongs.joinToString(",") { it.id }
-            Settings.shared.likedSongIds = ids
-        }
-    }
-
     fun isLiked(songId: String): Boolean = likedSongs.any { it.id == songId }
 
     fun isDisliked(songId: String): Boolean = SongLikeState.isDisliked(songId)
@@ -2450,8 +2423,6 @@ object PlayerState {
     fun toggleDislike(song: SongItem) {
         val disliked = SongLikeState.toggleDislike(song)
         if (disliked) {
-            likedSongs = likedSongs.filterNot { it.id == song.id }
-            saveLikedSongs()
             relatedSongs = relatedSongs.filterNot { it.id == song.id }
             if (deviceConnect.isActive) {
                 removeQueueItems(
@@ -3809,27 +3780,7 @@ object PlayerState {
     }
 
     fun toggleLike(song: SongItem) {
-        val isCurrentlyLiked = isLiked(song.id)
-
-        val newLikedSongs = likedSongs.toMutableList()
-        if (isCurrentlyLiked) {
-            newLikedSongs.removeAll { it.id == song.id }
-        } else {
-            newLikedSongs.add(0, song)
-            SongLikeState.removeDislike(song.id, sync = false)
-        }
-        likedSongs = newLikedSongs
-        saveLikedSongs()
-
-        if (AuthState.isSignedIn) {
-            scope.launch {
-                if (isCurrentlyLiked) {
-                    GlobalYouTubeRepository.instance.unlikeVideo(song.id)
-                } else {
-                    GlobalYouTubeRepository.instance.likeVideo(song.id)
-                }
-            }
-        }
+        SongLikeState.toggleLike(song)
     }
 
     fun startRadio(song: SongItem) {
@@ -3948,7 +3899,12 @@ object PlayerState {
         isUserPlaylistsLoading = true
         userPlaylistMembership = emptySet()
         scope.launch {
-            val playlists = GlobalYouTubeRepository.instance.getUserPlaylists().filter(PlaylistItem::isEditable)
+            val result = GlobalYouTubeRepository.instance.getUserPlaylistsResult()
+            val playlists =
+                database
+                    .preserveKnownPlaylistEditability(result.items, result.unresolvedPlaylistEditabilityIds)
+                    .filterIsInstance<PlaylistItem>()
+                    .filter(PlaylistItem::isEditable)
             val membership =
                 playlists
                     .filter { playlist ->

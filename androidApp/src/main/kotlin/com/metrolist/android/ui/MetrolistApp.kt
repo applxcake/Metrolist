@@ -1850,6 +1850,7 @@ fun getEntryProvider(
                 AutoPlaylistScreen(
                     type = "liked",
                     onBackClick = { navigator.goBack() },
+                    onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
                 )
             } else {
                 PlaylistScreen(
@@ -1872,6 +1873,7 @@ fun getEntryProvider(
             AutoPlaylistScreen(
                 type = autoPlaylist.type,
                 onBackClick = { navigator.goBack() },
+                onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
             )
         }
 

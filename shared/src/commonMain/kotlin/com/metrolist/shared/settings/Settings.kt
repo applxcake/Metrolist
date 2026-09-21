@@ -32,6 +32,9 @@ import com.metrolist.shared.constants.LastLibraryRefreshAccountKey
 import com.metrolist.shared.constants.LastLibraryRefreshEpochKey
 import com.metrolist.shared.constants.LastRemoteLibraryItemKeysJsonKey
 import com.metrolist.shared.constants.LibraryManualOrderKey
+import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
+import com.metrolist.shared.constants.LikedSongsOrderAccountKey
+import com.metrolist.shared.constants.LikedSongsOrderCustomizedKey
 import com.metrolist.shared.constants.MinimumSongDurationSecondsKey
 import com.metrolist.shared.constants.MusicVideoCacheJsonKey
 import com.metrolist.shared.constants.MusicVideoQualityKey
@@ -401,6 +404,16 @@ class Settings(
     var editPlaylistViewType by preference(LibraryViewType.LIST)
     var visibleAutoPlaylists by preference("liked,downloaded,top,uploaded,cached")
     var likedSongsJson by preference("[]")
+    var likedSongsOrderCustomized by preference(LikedSongsOrderCustomizedKey.name, false)
+    var likedSongsOrderAccount by preference(LikedSongsOrderAccountKey.name, "")
+    var likedSongsCustomOrdersJson by preference(LikedSongsCustomOrdersJsonKey.name, "{}")
+
+    internal fun hasUnmigratedLikedSongsOrder(): Boolean =
+        settings.hasKey("likedSongsJson") &&
+            !settings.hasKey(LikedSongsOrderCustomizedKey.name) &&
+            !settings.hasKey(LikedSongsOrderAccountKey.name) &&
+            !settings.hasKey(LikedSongsCustomOrdersJsonKey.name)
+
     var likedSongIds by preference("")
     var dislikedSongIds by preference("")
     var blockedSongIds by preference("")

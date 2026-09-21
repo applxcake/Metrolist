@@ -1250,6 +1250,10 @@ interface SongDao {
     suspend fun songCustomMetadata(songId: String): SongCustomMetadata?
 
     @Transaction
+    @Query("SELECT * FROM song WHERE customTitle IS NOT NULL OR customArtist IS NOT NULL")
+    fun allSongsWithCustomMetadata(): Flow<List<Song>>
+
+    @Transaction
     suspend fun upsert(song: SongEntity) {
         val existing = songCustomMetadata(song.id)
         upsertSongEntity(

@@ -47,6 +47,9 @@ val AndroidAutoPinnedPlaylistsJsonKey = stringPreferencesKey("androidAutoPinnedP
 val AndroidAutoPinnedPlaylistPlaybackModeKey = stringPreferencesKey("androidAutoPinnedPlaylistPlaybackMode")
 val PinnedAppItemIdsKey = stringPreferencesKey("pinnedAppItemIds")
 val LibraryManualOrderKey = stringPreferencesKey("libraryManualOrder")
+val LikedSongsOrderCustomizedKey = booleanPreferencesKey("likedSongsOrderCustomized")
+val LikedSongsOrderAccountKey = stringPreferencesKey("likedSongsOrderAccount")
+val LikedSongsCustomOrdersJsonKey = stringPreferencesKey("likedSongsCustomOrdersJson")
 
 // YouTube / network settings
 val GitHubNTransformEnabledKey = booleanPreferencesKey("githubNTransformEnabled")

@@ -100,6 +100,7 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -134,6 +135,7 @@ fun SongMetadataRow(
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
 ) {
+    val effectiveSong = SongMetadataState.apply(song)
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -161,8 +163,8 @@ fun SongMetadataRow(
         Text(
             text =
                 buildString {
-                    append(song.artists.joinToString { it.name })
-                    song.duration?.let {
+                    append(effectiveSong.artists.joinToString { it.name })
+                    effectiveSong.duration?.let {
                         if (isNotEmpty()) append(" · ")
                         append(formatListDuration(it))
                     }
@@ -420,7 +422,7 @@ fun YTGridItem(
             }
             Spacer(Modifier.height(12.dp))
             Text(
-                item.title,
+                (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
@@ -698,7 +700,7 @@ fun YTListItem(
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    item.title,
+                    (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.title,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
@@ -886,6 +888,7 @@ fun ArtistSongListItem(
     isCurrent: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val effectiveSong = SongMetadataState.apply(song)
     val contextMenu = rememberCursorContextMenuState()
     val hoverIS = remember { MutableInteractionSource() }
     val isHovered by hoverIS.collectIsHoveredAsState()
@@ -924,7 +927,7 @@ fun ArtistSongListItem(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = song.title,
+                    text = effectiveSong.title,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
@@ -940,7 +943,7 @@ fun ArtistSongListItem(
             Box(modifier = Modifier.weight(0.7f).padding(horizontal = 8.dp)) {
                 val artistsText =
                     buildAnnotatedString {
-                        song.artists.forEachIndexed { index, artist ->
+                        effectiveSong.artists.forEachIndexed { index, artist ->
                             val link =
                                 artist.id?.let { id ->
                                     LinkAnnotation.Clickable("ARTIST") { ArtistState.fetchArtistData(id) }
@@ -959,7 +962,7 @@ fun ArtistSongListItem(
                             } else {
                                 append(artist.name)
                             }
-                            if (index < song.artists.lastIndex) append(", ")
+                            if (index < effectiveSong.artists.lastIndex) append(", ")
                         }
                     }
                 Text(

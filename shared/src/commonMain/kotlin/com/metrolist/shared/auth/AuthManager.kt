@@ -68,6 +68,7 @@ class AuthManager {
         Settings.shared.accountChannelHandle = accountInfo.channelHandle ?: ""
         Settings.shared.accountThumbnail = accountInfo.thumbnailUrl ?: ""
         Settings.shared.useLoginForBrowse = true
+        SongLikeState.activateCurrentAccount()
     }
 
     suspend fun <T> withTemporaryCredentials(

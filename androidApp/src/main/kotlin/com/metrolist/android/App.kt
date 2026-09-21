@@ -39,6 +39,7 @@ import com.metrolist.android.utils.createAppImageLoader
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.innertubex.cipher.YouTubeCipherService
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.DiscordTokenStore
 import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
@@ -47,6 +48,7 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.state.coreModule
 import com.metrolist.shared.youtube.di.sharedModule
 import com.metrolist.shared.youtube.playback.AndroidContextProvider
@@ -258,6 +260,7 @@ class App :
     }
 
     private fun startDatabaseDependentServices() {
+        SongMetadataState.bind(get<MusicDatabase>(), get<CoroutineScope>())
         get<CoroutineScope>().launch { get<AudioCacheManager>().reconcileStorage() }
         get<CoroutineScope>().launch { get<SongDownloadManager>().syncTrackedPlaylists() }
         get<CoroutineScope>().launch {

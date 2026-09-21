@@ -17,14 +17,24 @@ class SongLikeOrderTest {
     }
 
     @Test
-    fun refreshDoesNotUndoLikesChangedWhileRequestWasRunning() {
+    fun refreshUsesRemoteOrderWithoutUndoingConcurrentLocalChanges() {
         val snapshot = listOf(song("first"), song("second"))
         val current = listOf(song("third"), song("second"))
         val remote = listOf(song("remote-new"), song("first"), song("second"))
 
         val reconciled = reconcileLikedSongsAfterRefresh(snapshot, current, remote)
 
-        assertEquals(listOf("remote-new", "third", "second"), reconciled.map(SongItem::id))
+        assertEquals(listOf("third", "remote-new", "second"), reconciled.map(SongItem::id))
+    }
+
+    @Test
+    fun refreshKeepsExplicitlyCustomizedOrder() {
+        val local = listOf(song("second"), song("first"))
+        val remote = listOf(song("new"), song("first"), song("second"))
+
+        val reconciled = reconcileLikedSongsAfterRefresh(local, local, remote, preserveLocalOrder = true)
+
+        assertEquals(listOf("new", "second", "first"), reconciled.map(SongItem::id))
     }
 
     @Test

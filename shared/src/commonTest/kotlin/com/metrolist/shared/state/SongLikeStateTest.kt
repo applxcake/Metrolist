@@ -1,11 +1,17 @@
 package com.metrolist.shared.state
 
+import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
+import com.metrolist.shared.constants.LikedSongsOrderAccountKey
+import com.metrolist.shared.constants.LikedSongsOrderCustomizedKey
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -16,6 +22,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SongLikeStateTest {
+    private lateinit var backing: MapSettings
     private val testSong =
         SongItem(
             id = "test_song_123",
@@ -27,7 +34,8 @@ class SongLikeStateTest {
 
     @BeforeTest
     fun setUp() {
-        Settings.replaceSharedForTest(Settings(MapSettings()))
+        backing = MapSettings()
+        Settings.replaceSharedForTest(Settings(backing))
         SongLikeState.replaceLikesFromRemote(emptyList())
     }
 
@@ -87,6 +95,232 @@ class SongLikeStateTest {
     fun testIsLikedWithBlankOrNull() {
         assertFalse(SongLikeState.isLiked(""))
         assertFalse(SongLikeState.isLiked("   "))
+    }
+
+    @Test
+    fun remoteRefreshPreservesPersistedManualOrder() {
+        val first = testSong.copy(id = "first")
+        val second = testSong.copy(id = "second")
+        val added = testSong.copy(id = "added")
+        SongLikeState.replaceLikesLocally(listOf(second, first), orderCustomized = true)
+
+        SongLikeState.replaceLikesFromRemote(listOf(added, first, second))
+
+        assertEquals(listOf("added", "second", "first"), SongLikeState.likedSongs.map(SongItem::id))
+        assertTrue(Settings.shared.likedSongsOrderCustomized)
+    }
+
+    @Test
+    fun firstRefreshMigratesThePersistedPreUpgradeOrder() {
+        val first = testSong.copy(id = "first")
+        val second = testSong.copy(id = "second")
+        val added = testSong.copy(id = "added")
+        SongLikeState.replaceLikesLocally(listOf(second, first), orderCustomized = false)
+        listOf(
+            LikedSongsOrderCustomizedKey.name,
+            LikedSongsOrderAccountKey.name,
+            LikedSongsCustomOrdersJsonKey.name,
+        ).forEach(backing::remove)
+        Settings.replaceSharedForTest(Settings(backing))
+
+        SongLikeState.replaceLikesFromRemote(listOf(added, first, second))
+
+        assertEquals(listOf("added", "second", "first"), SongLikeState.likedSongs.map(SongItem::id))
+        assertTrue(Settings.shared.likedSongsOrderCustomized)
+    }
+
+    @Test
+    fun firstRefreshOnANewInstallUsesServerOrder() {
+        backing = MapSettings()
+        Settings.replaceSharedForTest(Settings(backing))
+        val second = testSong.copy(id = "second")
+        val first = testSong.copy(id = "first")
+
+        SongLikeState.replaceLikesFromRemote(listOf(second, first))
+
+        assertEquals(listOf("second", "first"), SongLikeState.likedSongs.map(SongItem::id))
+        assertFalse(Settings.shared.likedSongsOrderCustomized)
+    }
+
+    @Test
+    fun manualOrderIsScopedAndRestoredAcrossAccountSwitches() {
+        val first = testSong.copy(id = "first")
+        val second = testSong.copy(id = "second")
+        val added = testSong.copy(id = "added")
+        Settings.shared.dataSyncId = "account-a"
+        SongLikeState.replaceLikesFromRemote(listOf(first, second))
+        SongLikeState.replaceLikesLocally(listOf(second, first), orderCustomized = true)
+
+        Settings.shared.dataSyncId = "account-b"
+        SongLikeState.replaceLikesFromRemote(listOf(first, second))
+        assertEquals(listOf("first", "second"), SongLikeState.likedSongs.map(SongItem::id))
+        assertFalse(Settings.shared.likedSongsOrderCustomized)
+
+        Settings.shared.dataSyncId = "account-a"
+        SongLikeState.replaceLikesFromRemote(listOf(added, first, second))
+        assertEquals(listOf("added", "second", "first"), SongLikeState.likedSongs.map(SongItem::id))
+        assertTrue(Settings.shared.likedSongsOrderCustomized)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun overlappingCallsKeepOnlyTheLatestGenerationCurrent() =
+        runTest {
+            val gate = LatestCallGate()
+            val firstStarted = CompletableDeferred<Unit>()
+            val releaseFirst = CompletableDeferred<Unit>()
+            val firstResult = CompletableDeferred<Boolean>()
+            backgroundScope.launch {
+                val generation = gate.begin()
+                firstStarted.complete(Unit)
+                releaseFirst.await()
+                firstResult.complete(gate.isCurrent(generation))
+            }
+            runCurrent()
+            firstStarted.await()
+
+            val latest = gate.begin()
+            releaseFirst.complete(Unit)
+            runCurrent()
+
+            assertFalse(firstResult.await())
+            assertTrue(gate.isCurrent(latest))
+        }
+
+    @Test
+    fun asyncAccountMetadataDoesNotChangeTheOrderAccount() {
+        Settings.shared.innerTubeCookie = "SAPISID=stable-account"
+        val liked = testSong.copy(id = "liked")
+        SongLikeState.replaceLikesFromRemote(listOf(liked))
+        val stableAccount = Settings.shared.likedSongsOrderAccount
+
+        Settings.shared.accountEmail = "updated@example.test"
+        Settings.shared.accountChannelHandle = "@updated"
+        SongLikeState.activateCurrentAccount()
+
+        assertEquals(stableAccount, Settings.shared.likedSongsOrderAccount)
+        assertEquals(listOf(liked), SongLikeState.likedSongs)
+    }
+
+    @Test
+    fun savedOrderSurvivesActivationBeforeRemoteRefresh() {
+        val first = testSong.copy(id = "first")
+        val second = testSong.copy(id = "second")
+        val added = testSong.copy(id = "added")
+        Settings.shared.dataSyncId = "account-a"
+        SongLikeState.replaceLikesFromRemote(listOf(first, second))
+        SongLikeState.replaceLikesLocally(listOf(second, first), orderCustomized = true)
+
+        Settings.shared.dataSyncId = "account-b"
+        SongLikeState.activateCurrentAccount()
+        SongLikeState.replaceLikesFromRemote(listOf(first, second))
+        Settings.shared.dataSyncId = "account-a"
+        SongLikeState.activateCurrentAccount()
+        assertTrue(SongLikeState.likedSongs.isEmpty())
+
+        SongLikeState.replaceLikesFromRemote(listOf(added, first, second))
+
+        assertEquals(listOf("added", "second", "first"), SongLikeState.likedSongs.map(SongItem::id))
+    }
+
+    @Test
+    fun switchingAgainBeforeRefreshPreservesPendingCustomOrder() {
+        val first = testSong.copy(id = "first")
+        val second = testSong.copy(id = "second")
+        Settings.shared.dataSyncId = "account-a"
+        SongLikeState.replaceLikesLocally(listOf(second, first), orderCustomized = true)
+        Settings.shared.dataSyncId = "account-b"
+        SongLikeState.activateCurrentAccount()
+        Settings.shared.dataSyncId = "account-a"
+        SongLikeState.activateCurrentAccount()
+        Settings.shared.dataSyncId = "account-b"
+        SongLikeState.activateCurrentAccount()
+        Settings.shared.dataSyncId = "account-a"
+        SongLikeState.activateCurrentAccount()
+
+        SongLikeState.replaceLikesFromRemote(listOf(first, second))
+
+        assertEquals(listOf(second, first), SongLikeState.likedSongs)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun screenRefreshCannotPersistThePreviousAccountsRemoteOnlyRows() =
+        runTest {
+            Settings.shared.dataSyncId = "account-a"
+            SongLikeState.replaceLikesLocally(listOf(testSong.copy(id = "cached-account-a")))
+            val snapshots = mutableListOf<List<String>>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                SongLikeState.likedSongsFlow.collect { snapshots += it.map(SongItem::id) }
+            }
+            val loading = CompletableDeferred<Unit>()
+            val response = CompletableDeferred<List<SongItem>>()
+            val refresh =
+                async {
+                    SongLikeState.refreshLikesFromRemote {
+                        loading.complete(Unit)
+                        response.await()
+                    }
+                }
+            loading.await()
+            Settings.shared.dataSyncId = "account-b"
+            SongLikeState.activateCurrentAccount()
+            assertEquals(listOf(listOf("cached-account-a"), emptyList()), snapshots)
+            response.complete(listOf(testSong.copy(id = "remote-only-account-a")))
+
+            assertFalse(refresh.await())
+            assertTrue(SongLikeState.likedSongs.isEmpty())
+            assertEquals("[]", Settings.shared.likedSongsJson)
+            assertTrue(SongLikeState.refreshLikesFromRemote { listOf(testSong) })
+            assertEquals(listOf(testSong), SongLikeState.likedSongs)
+            assertEquals(listOf(listOf("cached-account-a"), emptyList(), listOf(testSong.id)), snapshots)
+        }
+
+    @Test
+    fun accountTransitionRejectsResponseAfterItsSessionWasChecked() {
+        Settings.shared.dataSyncId = "account-a"
+        SongLikeState.activateCurrentAccount()
+        val (generation, snapshot) = SongLikeState.beginRemoteRefresh()
+        // A response has arrived and passed its session check, but has not committed yet.
+        Settings.shared.dataSyncId = "account-b"
+        SongLikeState.activateCurrentAccount()
+        assertFalse(SongLikeState.applyRemoteRefresh(generation, listOf(testSong), snapshot))
+        assertTrue(SongLikeState.likedSongs.isEmpty())
+        assertEquals("[]", Settings.shared.likedSongsJson)
+
+        val (currentGeneration, currentSnapshot) = SongLikeState.beginRemoteRefresh()
+        assertTrue(SongLikeState.applyRemoteRefresh(currentGeneration, listOf(testSong), currentSnapshot))
+        assertEquals(listOf(testSong), SongLikeState.likedSongs)
+    }
+
+    @Test
+    fun activatingChangedAccountClearsPreviousLikesBeforeMutation() {
+        val previous = testSong.copy(id = "previous")
+        val current = testSong.copy(id = "current")
+        Settings.shared.dataSyncId = "account-a"
+        SongLikeState.replaceLikesFromRemote(listOf(previous))
+
+        Settings.shared.dataSyncId = "account-b"
+        SongLikeState.activateCurrentAccount()
+        assertTrue(SongLikeState.likedSongs.isEmpty())
+        assertEquals("[]", Settings.shared.likedSongsJson)
+        assertEquals("", Settings.shared.likedSongIds)
+
+        SongLikeState.toggleLike(current)
+        assertEquals(listOf(current), SongLikeState.likedSongs)
+    }
+
+    @Test
+    fun emptyRemoteResetClearsTheAccountsManualOrder() {
+        val first = testSong.copy(id = "first")
+        val second = testSong.copy(id = "second")
+        SongLikeState.replaceLikesLocally(listOf(second, first), orderCustomized = true)
+
+        SongLikeState.replaceLikesFromRemote(emptyList())
+        SongLikeState.replaceLikesFromRemote(listOf(first, second))
+
+        assertEquals(listOf("first", "second"), SongLikeState.likedSongs.map(SongItem::id))
+        assertFalse(Settings.shared.likedSongsOrderCustomized)
     }
 
     @Test

@@ -98,26 +98,27 @@ internal fun decodeCachedLastFmAvatars(value: String): Map<String, String>? {
     }
 }
 
-fun Song.toSongItem(): SongItem =
-    SongItem(
+fun Song.toSongItem(): SongItem {
+    val canonicalArtists =
+        orderedArtists.map { artist ->
+            ArtistTiny(
+                id = if (artist.isLocal) null else artist.id.withoutHistoryArtistPlaceholder(),
+                name = artist.name,
+                thumbnail = artist.thumbnailUrl,
+            )
+        }
+    return SongItem(
         id = song.id,
         title = song.customTitle ?: song.title,
         customTitle = song.customTitle,
         customArtist = song.customArtist,
+        canonicalTitle = song.title,
+        canonicalArtists = canonicalArtists,
         thumbnail = song.thumbnailUrl,
         artists =
-            orderedArtists
-                .map { artist ->
-                    ArtistTiny(
-                        id = if (artist.isLocal) null else artist.id.withoutHistoryArtistPlaceholder(),
-                        name = artist.name,
-                        thumbnail = artist.thumbnailUrl,
-                    )
-                }.let { artists ->
-                    song.customArtist?.takeIf(String::isNotBlank)?.let { name ->
-                        listOf(artists.firstOrNull()?.copy(name = name) ?: ArtistTiny(null, name))
-                    } ?: artists
-                },
+            song.customArtist?.takeIf(String::isNotBlank)?.let { name ->
+                listOf(canonicalArtists.firstOrNull()?.copy(name = name) ?: ArtistTiny(null, name))
+            } ?: canonicalArtists,
         album = song.albumId?.let { AlbumTiny(it, song.albumName ?: "") },
         duration = song.duration.takeIf { it > 0 }?.toLong(),
         isExplicit = song.explicit,
@@ -137,6 +138,7 @@ fun Song.toSongItem(): SongItem =
         podcastId = song.albumId.takeIf { song.isEpisode },
         explicitness = song.explicitness ?: song.explicit.takeIf { it },
     )
+}
 
 internal fun List<ArtistTiny>.withFallbackMetadata(fallback: List<ArtistTiny>): List<ArtistTiny> {
     val fallbackArtists = fallback.associateBy { it.name }
@@ -180,6 +182,8 @@ internal fun SongItem.withFallbackMetadata(fallback: SongItem?): SongItem {
         year = year ?: fallback.year,
         customTitle = customTitle ?: fallback.customTitle,
         customArtist = customArtist ?: fallback.customArtist,
+        canonicalTitle = canonicalTitle ?: fallback.canonicalTitle,
+        canonicalArtists = canonicalArtists ?: fallback.canonicalArtists,
         explicitness = if (isExplicit || fallback.isExplicit) true else artworkExplicitness ?: fallback.artworkExplicitness,
     )
 }
@@ -1453,6 +1457,10 @@ private fun SongItem.withUpdatedMetadata(updated: SongItem): SongItem =
             trackNumber = updated.trackNumber ?: trackNumber,
             totalTrackCount = updated.totalTrackCount ?: totalTrackCount,
             genre = updated.genre ?: genre,
+            customTitle = updated.customTitle,
+            customArtist = updated.customArtist,
+            canonicalTitle = updated.canonicalTitle,
+            canonicalArtists = updated.canonicalArtists,
             explicitness = updated.artworkExplicitness,
         )
     }

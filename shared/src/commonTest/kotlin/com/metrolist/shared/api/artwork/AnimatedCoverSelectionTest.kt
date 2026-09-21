@@ -6,7 +6,7 @@ import kotlin.test.assertNull
 
 class AnimatedCoverSelectionTest {
     @Test
-    fun `prefers Spotify then falls back to Apple Music`() {
+    fun prefersSpotifyThenFallsBackToAppleMusic() {
         assertEquals(
             "spotify",
             selectAnimatedCoverUrl(
@@ -29,7 +29,7 @@ class AnimatedCoverSelectionTest {
     }
 
     @Test
-    fun `disables animated covers for accessibility or user preference`() {
+    fun disablesAnimatedCoversForAccessibilityOrUserPreference() {
         assertNull(
             selectAnimatedCoverUrl(
                 spotifyUrl = "spotify",

@@ -140,6 +140,7 @@ import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.BottomSheet
 import com.metrolist.shared.ui.components.COLLAPSED_ANCHOR
 import com.metrolist.shared.ui.components.CastDeviceDialog
@@ -234,7 +235,7 @@ fun PlayerScreen(
     isCasting: Boolean = false,
 ) {
     val state by playbackController.state.collectAsState()
-    val song = state.currentSong ?: return
+    val song = state.currentSong?.let(SongMetadataState::apply) ?: return
     val likedSongs by SongLikeState.likedSongsFlow.collectAsState()
     val isLiked = likedSongs.any { it.id == song.id }
     val clipboard = LocalClipboard.current

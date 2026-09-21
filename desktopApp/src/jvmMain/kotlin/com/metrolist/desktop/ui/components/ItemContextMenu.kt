@@ -144,6 +144,7 @@ import com.metrolist.shared.model.editSongMetadata
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -192,10 +193,11 @@ fun SongContextMenu(
     val isPinned = song.id in HomeState.uiState.speedDialPinnedIds
     var showEditDialog by remember(song.id) { mutableStateOf(false) }
     if (showEditDialog) {
+        val effectiveSong = SongMetadataState.apply(song)
         EditSongDialog(
-            title = song.title,
+            title = effectiveSong.title,
             artist =
-                song.artists
+                effectiveSong.artists
                     .firstOrNull()
                     ?.name
                     .orEmpty(),

@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.viewmodels.LibraryDeletionTracker
 import com.metrolist.shared.youtube.logging.YtLogger
 
@@ -64,4 +65,5 @@ private fun clearStoredYouTubeSession() {
     runCatching { Settings.shared.pendingRemoteLibraryRemovalKeysJson = "[]" }
     runCatching { Settings.shared.deletedPlaylistIdsJson = "[]" }
     runCatching { Settings.shared.queuedYouTubeHistoryJson = "" }
+    runCatching { SongLikeState.activateCurrentAccount() }
 }

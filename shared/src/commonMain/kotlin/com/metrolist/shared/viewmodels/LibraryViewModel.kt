@@ -7,6 +7,7 @@ import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.db.preserveKnownPlaylistEditability
 import com.metrolist.shared.db.syncRemotePlaylists
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -331,8 +332,17 @@ class LibraryViewModel(
                 }
                 val podcasts = podcastsResult.getOrDefault(emptyList())
                 val episodes = episodesResult.getOrDefault(emptyList())
+                if (generation != refreshGeneration || currentLibraryAccountKey() != accountKey) {
+                    pendingRefresh = true
+                    return@launch
+                }
+                val musicItems =
+                    database?.preserveKnownPlaylistEditability(
+                        musicResult.items,
+                        musicResult.unresolvedPlaylistEditabilityIds,
+                    ) ?: musicResult.items
                 val remote =
-                    (musicResult.items + podcasts + episodes)
+                    (musicItems + podcasts + episodes)
                         .let(LibraryDeletionTracker::filterDeleted)
                         .distinctBy(::libraryItemKey)
                 if (generation != refreshGeneration || currentLibraryAccountKey() != accountKey) {
@@ -341,7 +351,7 @@ class LibraryViewModel(
                 }
                 val completeRefresh = musicResult.complete && podcastsResult.isSuccess && episodesResult.isSuccess
                 if (canReconcile && completeRefresh) {
-                    val allRemoteKeys = (musicResult.items + podcasts + episodes).mapTo(mutableSetOf(), ::libraryItemKey)
+                    val allRemoteKeys = (musicItems + podcasts + episodes).mapTo(mutableSetOf(), ::libraryItemKey)
                     LibraryDeletionTracker.reconcile(allRemoteKeys)
                 }
                 database?.let { synchronizeRemote(it, remote, podcasts, episodes, reconcile = canReconcile && completeRefresh) }
@@ -664,10 +674,18 @@ class LibraryViewModel(
     )
 }
 
+internal fun libraryAccountKey(
+    dataSyncId: String,
+    accountEmail: String,
+    authUser: String,
+): String = "${dataSyncId.ifBlank { accountEmail.ifBlank { "signed-out" } }}|$authUser"
+
 private fun currentLibraryAccountKey(): String =
-    Settings.shared.dataSyncId.ifBlank {
-        Settings.shared.accountEmail.ifBlank { "signed-out" }
-    }
+    libraryAccountKey(
+        Settings.shared.dataSyncId,
+        Settings.shared.accountEmail,
+        Settings.shared.innerTubeAuthUser,
+    )
 
 private fun filterReconciledLocalItems(
     local: List<YTItem>,
