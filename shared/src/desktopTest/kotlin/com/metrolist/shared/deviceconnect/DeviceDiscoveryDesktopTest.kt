@@ -7,8 +7,12 @@ package com.metrolist.shared.deviceconnect
 
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -32,6 +36,27 @@ class DeviceDiscoveryDesktopTest {
         assertFalse(isDeviceConnectLanIpv4(ipv4("172.15.0.1")))
         assertFalse(isDeviceConnectLanIpv4(ipv4("172.32.0.1")))
         assertFalse(isDeviceConnectLanIpv4(ipv4("192.0.2.1")))
+    }
+
+    @Test
+    fun unregisterWorkersFinishEveryInterfaceAndPropagateFailures() {
+        val ready = CountDownLatch(3)
+        val attempts = AtomicInteger()
+        val actions =
+            listOf("first", null, "second").map { failure ->
+                {
+                    attempts.incrementAndGet()
+                    ready.countDown()
+                    check(ready.await(2, TimeUnit.SECONDS))
+                    failure?.let { error(it) }
+                    Unit
+                }
+            }
+
+        val error = assertFails { runDesktopDiscoveryWorkers(actions) }
+
+        assertEquals(3, attempts.get())
+        assertEquals(setOf("first", "second"), (listOf(error) + error.suppressed).map { it.message }.toSet())
     }
 
     private fun ipv4(value: String): Inet4Address = InetAddress.getByName(value) as Inet4Address

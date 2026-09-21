@@ -11,16 +11,26 @@
 package com.metrolist.shared.deviceconnect
 
 internal const val DEVICE_CONNECT_DEVICE_ID_TXT_KEY = "deviceId"
+internal const val DEVICE_CONNECT_DEVICE_NAME_TXT_KEY = "deviceName"
 internal const val DEVICE_CONNECT_DEVICE_TYPE_TXT_KEY = "deviceType"
+private const val DEVICE_CONNECT_DISCOVERY_NAME_MAX_CHARS = 48
 
 internal fun deviceConnectDiscoveryTxtRecords(
     deviceId: String,
+    deviceName: String,
     deviceType: DeviceConnectDeviceType,
 ): Map<String, String> =
     mapOf(
         DEVICE_CONNECT_DEVICE_ID_TXT_KEY to deviceId,
+        DEVICE_CONNECT_DEVICE_NAME_TXT_KEY to
+            sanitizeDeviceName(deviceName)
+                .take(DEVICE_CONNECT_DISCOVERY_NAME_MAX_CHARS)
+                .dropLastWhile(Char::isHighSurrogate),
         DEVICE_CONNECT_DEVICE_TYPE_TXT_KEY to deviceType.wireName,
     )
+
+internal fun deviceConnectNameFromTxtRecord(valueFor: (String) -> String?): String =
+    sanitizeDeviceName(valueFor(DEVICE_CONNECT_DEVICE_NAME_TXT_KEY).orEmpty())
 
 internal fun deviceConnectTypeFromTxtRecord(valueFor: (String) -> String?): DeviceConnectDeviceType =
     DeviceConnectDeviceType.fromWireName(valueFor(DEVICE_CONNECT_DEVICE_TYPE_TXT_KEY))
@@ -28,25 +38,27 @@ internal fun deviceConnectTypeFromTxtRecord(valueFor: (String) -> String?): Devi
 expect class DeviceDiscoveryController(
     context: Any,
     onError: (message: String, throwable: Throwable?) -> Unit,
+    onClosed: () -> Unit = {},
 ) {
     /** Advertise this device's local server on the LAN. */
     fun registerService(
         deviceId: String,
+        deviceName: String,
         port: Int,
         deviceType: DeviceConnectDeviceType = DeviceConnectDeviceType.UNKNOWN,
     )
 
-    fun unregisterService()
+    suspend fun unregisterService()
 
     fun startDiscovery(
         onFound: (DiscoveredDevice) -> Unit,
         onLost: (DiscoveredDevice) -> Unit,
     )
 
-    fun stopDiscovery()
+    suspend fun stopDiscovery()
 
     /** Release platform discovery resources after discovery has stopped. */
-    fun close()
+    suspend fun close()
 }
 
 /**
@@ -54,7 +66,7 @@ expect class DeviceDiscoveryController(
  *
  * @param serviceName the mDNS service instance name (unique per device).
  * @param deviceId stable per-install device id (from TXT record).
- * @param deviceName human-readable name when already authorized locally; new peers leave it blank.
+ * @param deviceName untrusted human-readable name from the TXT record; authenticated metadata replaces it after pairing.
  * @param host resolved IPv4 address.
  * @param port resolved port.
  * @param deviceType untrusted device-type hint from the TXT record.

@@ -2,8 +2,8 @@
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  *
- * LAN discovery via Android NsdManager. The local service advertises only its opaque
- * device id and coarse device type; friendly metadata is exchanged after pairing.
+ * LAN discovery via Android NsdManager. The local service advertises its opaque id,
+ * display name, and coarse device type; authenticated metadata is exchanged after pairing.
  */
 
 package com.metrolist.shared.deviceconnect
@@ -15,47 +15,68 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.net.Inet4Address
 import java.util.UUID
 
 actual class DeviceDiscoveryController actual constructor(
     context: Any,
     onError: (message: String, throwable: Throwable?) -> Unit,
+    onClosed: () -> Unit,
 ) {
     private val ctx = context as Context
     private val nsd = ctx.getSystemService(Context.NSD_SERVICE) as NsdManager
-    private val localDeviceId = Settings_shared.deviceConnectDeviceId
+    private var localDeviceId = Settings_shared.deviceConnectDeviceId
     private val serviceInstanceId = UUID.randomUUID().toString().take(8)
+    private val registrationLock = Any()
     private val discoveryLock = Any()
     private val byName = mutableMapOf<String, DiscoveredDevice>()
     private val foundServiceNames = mutableSetOf<String>()
 
     // Discovery and service-info callbacks can use different executors.
     private val reportError = onError
+    private val reportClosed = onClosed
+    private val closeLock = Any()
+    private var closeRequested = false
+    private var closeReported = false
+    private var registrationClosed = true
+    private var discoveryClosed = true
 
     private var registrationListener: NsdManager.RegistrationListener? = null
+    private var registrationShutdown: AndroidNsdShutdownBarrier? = null
     private var discoveryListener: NsdManager.DiscoveryListener? = null
+    private var discoveryShutdown: AndroidNsdShutdownBarrier? = null
     private val serviceInfoCallbacks = mutableMapOf<String, Any>()
     private var discovering = false
 
     actual fun registerService(
         deviceId: String,
+        deviceName: String,
         port: Int,
         deviceType: DeviceConnectDeviceType,
     ) {
+        localDeviceId = deviceId
         val info =
             NsdServiceInfo().apply {
                 serviceName = "metrolist-$deviceId-$serviceInstanceId"
                 serviceType = DeviceConnectManager.SERVICE_TYPE
                 setPort(port)
-                deviceConnectDiscoveryTxtRecords(localDeviceId, deviceType).forEach(::setAttribute)
+                deviceConnectDiscoveryTxtRecords(deviceId, deviceName, deviceType).forEach(::setAttribute)
             }
-        val listener =
+        lateinit var listener: NsdManager.RegistrationListener
+        lateinit var shutdown: AndroidNsdShutdownBarrier
+        listener =
             object : NsdManager.RegistrationListener {
                 override fun onRegistrationFailed(
                     serviceInfo: NsdServiceInfo?,
                     errorCode: Int,
                 ) {
+                    finishRegistration(listener, shutdown)
                     reportError("mDNS register failed: ${nsdErrorName(errorCode)}", null)
                 }
 
@@ -63,53 +84,59 @@ actual class DeviceDiscoveryController actual constructor(
                     serviceInfo: NsdServiceInfo?,
                     errorCode: Int,
                 ) {
+                    // NsdManager removes this listener on either terminal callback (API 20+).
+                    finishRegistration(listener, shutdown)
                     reportError("mDNS unregister failed: ${nsdErrorName(errorCode)}", null)
                 }
 
                 override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {
+                    if (!isCurrentRegistration(listener)) return
                     Logger.i(TAG, "mDNS service registered: ${serviceInfo.serviceName}")
+                    shutdown.started()
                 }
 
                 override fun onServiceUnregistered(serviceInfo: NsdServiceInfo?) {
+                    finishRegistration(listener, shutdown)
                     Logger.i(TAG, "mDNS service unregistered.")
                 }
             }
-        registrationListener = listener
-        nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
+        shutdown =
+            AndroidNsdShutdownBarrier(
+                stopRequest = { nsd.unregisterService(listener) },
+                onRequestFailure = { reportError("mDNS unregister failed: ${it.message}", it) },
+                onCompleted = ::registrationFinished,
+            )
+        synchronized(closeLock) { registrationClosed = false }
+        synchronized(registrationLock) {
+            registrationListener = listener
+            registrationShutdown = shutdown
+        }
+        try {
+            nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
+        } catch (error: Throwable) {
+            finishRegistration(listener, shutdown)
+            throw error
+        }
     }
 
-    actual fun unregisterService() {
-        registrationListener?.let { listener ->
-            runCatching { nsd.unregisterService(listener) }
-                .onFailure { reportError("mDNS unregister failed: ${it.message}", it) }
-        }
-        registrationListener = null
+    actual suspend fun unregisterService() {
+        val shutdown = synchronized(registrationLock) { registrationShutdown } ?: return
+        check(shutdown.close(NSD_SHUTDOWN_TIMEOUT_MS)) { "mDNS unregister did not complete." }
     }
 
     actual fun startDiscovery(
         onFound: (DiscoveredDevice) -> Unit,
         onLost: (DiscoveredDevice) -> Unit,
     ) {
-        val listener =
+        lateinit var listener: NsdManager.DiscoveryListener
+        lateinit var shutdown: AndroidNsdShutdownBarrier
+        listener =
             object : NsdManager.DiscoveryListener {
                 override fun onStartDiscoveryFailed(
                     serviceType: String?,
                     errorCode: Int,
                 ) {
-                    val callbacks =
-                        synchronized(discoveryLock) {
-                            if (discoveryListener !== this) return
-                            discovering = false
-                            discoveryListener = null
-                            foundServiceNames.clear()
-                            byName.clear()
-                            serviceInfoCallbacks.values.toList().also { serviceInfoCallbacks.clear() }
-                        }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        callbacks
-                            .filterIsInstance<NsdManager.ServiceInfoCallback>()
-                            .forEach(::unregisterServiceInfoCallbackInstance)
-                    }
+                    finishDiscovery(listener, shutdown)
                     reportError("mDNS discovery start failed: ${nsdErrorName(errorCode)}", null)
                 }
 
@@ -117,14 +144,19 @@ actual class DeviceDiscoveryController actual constructor(
                     serviceType: String?,
                     errorCode: Int,
                 ) {
+                    // The framework retires failed discovery listeners too; retry needs a new one.
+                    finishDiscovery(listener, shutdown)
                     reportError("mDNS discovery stop failed: ${nsdErrorName(errorCode)}", null)
                 }
 
                 override fun onDiscoveryStarted(serviceType: String?) {
+                    if (!isCurrentDiscovery(listener)) return
                     Logger.d(TAG, "mDNS discovery started.")
+                    shutdown.started()
                 }
 
                 override fun onDiscoveryStopped(serviceType: String?) {
+                    finishDiscovery(listener, shutdown)
                     Logger.d(TAG, "mDNS discovery stopped.")
                 }
 
@@ -159,10 +191,23 @@ actual class DeviceDiscoveryController actual constructor(
                     }
                 }
             }
+        shutdown =
+            AndroidNsdShutdownBarrier(
+                stopRequest = { nsd.stopServiceDiscovery(listener) },
+                onRequestFailure = { reportError("mDNS discovery stop failed: ${it.message}", it) },
+                onCompleted = ::discoveryFinished,
+            )
+        synchronized(closeLock) { discoveryClosed = false }
         synchronized(discoveryLock) {
             discovering = true
             discoveryListener = listener
+            discoveryShutdown = shutdown
+        }
+        try {
             nsd.discoverServices(DeviceConnectManager.SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
+        } catch (error: Throwable) {
+            finishDiscovery(listener, shutdown)
+            throw error
         }
     }
 
@@ -261,8 +306,9 @@ actual class DeviceDiscoveryController actual constructor(
         ) {
             return
         }
+        val deviceName = deviceConnectNameFromTxtRecord { attr(service, it) }
         val deviceType = deviceConnectTypeFromTxtRecord { attr(service, it) }
-        val device = DiscoveredDevice(service.serviceName, deviceId, "", host, service.port, deviceType)
+        val device = DiscoveredDevice(service.serviceName, deviceId, deviceName, host, service.port, deviceType)
         synchronized(discoveryLock) {
             if (
                 !discovering ||
@@ -298,34 +344,97 @@ actual class DeviceDiscoveryController actual constructor(
         return bytes.toString(Charsets.UTF_8)
     }
 
-    actual fun stopDiscovery() {
-        val (listener, callbacks) =
+    actual suspend fun stopDiscovery() {
+        val (shutdown, callbacks) =
             synchronized(discoveryLock) {
                 discovering = false
                 foundServiceNames.clear()
                 byName.clear()
-                val currentListener = discoveryListener
-                discoveryListener = null
-                currentListener to serviceInfoCallbacks.values.toList().also { serviceInfoCallbacks.clear() }
+                discoveryShutdown to serviceInfoCallbacks.values.toList().also { serviceInfoCallbacks.clear() }
             }
+        unregisterServiceInfoCallbacks(callbacks)
+        if (shutdown != null) {
+            check(shutdown.close(NSD_SHUTDOWN_TIMEOUT_MS)) { "mDNS discovery stop did not complete." }
+        }
+    }
+
+    actual suspend fun close() {
+        closeRequested()
+        withContext(NonCancellable) {
+            val registration = async { runCatching { unregisterService() } }
+            val discovery = async { runCatching { stopDiscovery() } }
+            awaitAll(registration, discovery).forEach { it.getOrThrow() }
+        }
+    }
+
+    private fun closeRequested() = updateCloseState { closeRequested = true }
+
+    private fun registrationFinished() = updateCloseState { registrationClosed = true }
+
+    private fun discoveryFinished() = updateCloseState { discoveryClosed = true }
+
+    private inline fun updateCloseState(update: () -> Unit) {
+        val notify =
+            synchronized(closeLock) {
+                update()
+                if (closeRequested && registrationClosed && discoveryClosed && !closeReported) {
+                    closeReported = true
+                    true
+                } else {
+                    false
+                }
+            }
+        if (notify) reportClosed()
+    }
+
+    private fun isCurrentRegistration(listener: NsdManager.RegistrationListener): Boolean =
+        synchronized(registrationLock) { registrationListener === listener }
+
+    private fun finishRegistration(
+        listener: NsdManager.RegistrationListener,
+        shutdown: AndroidNsdShutdownBarrier,
+    ) {
+        synchronized(registrationLock) {
+            if (registrationListener === listener) {
+                registrationListener = null
+                registrationShutdown = null
+            }
+        }
+        shutdown.finished()
+    }
+
+    private fun isCurrentDiscovery(listener: NsdManager.DiscoveryListener): Boolean =
+        synchronized(discoveryLock) { discoveryListener === listener }
+
+    private fun finishDiscovery(
+        listener: NsdManager.DiscoveryListener,
+        shutdown: AndroidNsdShutdownBarrier,
+    ) {
+        val callbacks =
+            synchronized(discoveryLock) {
+                if (discoveryListener !== listener) return
+                discovering = false
+                discoveryListener = null
+                discoveryShutdown = null
+                foundServiceNames.clear()
+                byName.clear()
+                serviceInfoCallbacks.values.toList().also { serviceInfoCallbacks.clear() }
+            }
+        shutdown.finished()
+        unregisterServiceInfoCallbacks(callbacks)
+    }
+
+    private fun unregisterServiceInfoCallbacks(callbacks: List<Any>) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             callbacks
                 .filterIsInstance<NsdManager.ServiceInfoCallback>()
                 .forEach(::unregisterServiceInfoCallbackInstance)
         }
-        listener?.let {
-            runCatching { nsd.stopServiceDiscovery(listener) }
-                .onFailure { reportError("mDNS discovery stop failed: ${it.message}", it) }
-        }
-    }
-
-    actual fun close() {
-        unregisterService()
-        stopDiscovery()
     }
 
     companion object {
         private const val TAG = "DeviceConnect"
+        private const val NSD_SHUTDOWN_TIMEOUT_MS = 5_000L
 
         private fun nsdErrorName(errorCode: Int): String =
             when (errorCode) {
@@ -337,6 +446,61 @@ actual class DeviceDiscoveryController actual constructor(
                 else -> "UNKNOWN($errorCode)"
             }
     }
+}
+
+internal class AndroidNsdShutdownBarrier(
+    private val stopRequest: () -> Unit,
+    private val onRequestFailure: (Throwable) -> Unit,
+    private val onCompleted: () -> Unit = {},
+) {
+    private val completion = CompletableDeferred<Unit>()
+    private val lock = Any()
+    private var started = false
+    private var closing = false
+    private var stopRequested = false
+
+    fun started() {
+        val shouldStop =
+            synchronized(lock) {
+                started = true
+                if (closing && !stopRequested) {
+                    stopRequested = true
+                    true
+                } else {
+                    false
+                }
+            }
+        if (shouldStop) requestStop()
+    }
+
+    fun finished() {
+        if (completion.complete(Unit)) onCompleted()
+    }
+
+    suspend fun close(timeoutMs: Long): Boolean {
+        val shouldStop =
+            synchronized(lock) {
+                closing = true
+                if (started && !stopRequested) {
+                    stopRequested = true
+                    true
+                } else {
+                    false
+                }
+            }
+        if (shouldStop && !requestStop()) return false
+        return withTimeoutOrNull(timeoutMs) {
+            completion.await()
+            true
+        } ?: false
+    }
+
+    private fun requestStop(): Boolean =
+        runCatching(stopRequest)
+            .onFailure {
+                synchronized(lock) { stopRequested = false }
+                onRequestFailure(it)
+            }.isSuccess
 }
 
 private val Settings_shared

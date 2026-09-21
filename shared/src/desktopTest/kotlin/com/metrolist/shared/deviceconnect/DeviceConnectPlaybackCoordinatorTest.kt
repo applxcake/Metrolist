@@ -144,6 +144,22 @@ class DeviceConnectPlaybackCoordinatorTest {
         }
 
     @Test
+    fun stoppingAnActiveGroupCanPreserveLocalPlayback() =
+        runBlocking {
+            PlaybackGraph(this).use { graph ->
+                val host = graph.node("a", playback().copy(playing = true))
+                val follower = graph.node("b", playback(emptyList()))
+                graph.link(host.id, follower.id, initiator = host.id)
+                eventually { follower.core.isFollowing && follower.port.value.playing }
+
+                host.core.stopAndAwait(pause = false)
+
+                assertFalse(host.core.isActive)
+                assertTrue(host.port.value.playing)
+            }
+        }
+
+    @Test
     fun coordinatorLossKeepsTheSurvivorPlayingAndControllable() =
         runBlocking {
             PlaybackGraph(this).use { graph ->

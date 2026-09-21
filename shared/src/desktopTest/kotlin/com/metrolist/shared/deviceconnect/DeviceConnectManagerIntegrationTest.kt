@@ -757,6 +757,59 @@ class DeviceConnectManagerIntegrationTest {
     }
 
     @Test
+    fun discoveryRestartDropsMissingPeerWithoutDisconnectingLivePeer() =
+        runBlocking {
+            val settings = Settings(MapSettings())
+            val left =
+                DeviceConnectManager(
+                    settings = settings,
+                    identityProvider = ::anonymousIdentity,
+                    localInfoProvider = {
+                        LEFT_INFO.copy(
+                            deviceName = settings.deviceConnectDeviceName.ifBlank { LEFT_INFO.deviceName },
+                        )
+                    },
+                )
+            val right = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO)
+            val link = MemoryLink()
+            try {
+                left.enable(Unit)
+                connect(left, right, link)
+                left.approvePairing(left.awaitPairingRequest(RIGHT_ID, requiresApproval = true).requestId)
+                right.approvePairing(right.awaitPairingRequest(LEFT_ID, requiresApproval = true).requestId)
+                left.awaitConnectedAndPaired(RIGHT_ID)
+                right.awaitConnectedAndPaired(LEFT_ID)
+
+                val missing =
+                    DiscoveredDevice(
+                        serviceName = "missing-service",
+                        deviceId = "missing-device",
+                        deviceName = "Missing",
+                        host = "192.0.2.1",
+                        port = 40_000,
+                    )
+                left.reportDiscoveredDeviceForTest(missing)
+                left.awaitState { state -> state.peers.any { it.id == missing.deviceId } }
+
+                left.updateDeviceName("Renamed")
+
+                val state =
+                    left.awaitState { state ->
+                        state.localDeviceName == "Renamed" &&
+                            state.peers.none { it.id == missing.deviceId } &&
+                            state.isConnectedTo(RIGHT_ID)
+                    }
+                val connected = state.peers.single { it.id == RIGHT_ID }
+                assertEquals(DeviceConnectManager.PeerState.CONNECTED, connected.state)
+                assertTrue(connected.serviceName.isBlank())
+                assertTrue(right.isConnectedTo(LEFT_ID))
+                assertFalse(link.isClosed)
+            } finally {
+                release(left, right)
+            }
+        }
+
+    @Test
     fun simultaneousDuplicateConnectionsKeepOneLiveLink() {
         runBlocking {
             val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)

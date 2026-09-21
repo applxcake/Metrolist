@@ -2,7 +2,13 @@ package com.metrolist.shared.deviceconnect
 
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -30,6 +36,110 @@ class DeviceConnectManagerShutdownTest {
                 }
 
             assertTrue(elapsed < 5.seconds, "Device Connect release took $elapsed")
+        }
+
+    @Test
+    fun disablingDeviceConnectPreservesLocalPlaybackAndReleasesControls() =
+        runBlocking {
+            val settings = Settings(MapSettings())
+            val manager = testManager(settings)
+            val playback = ShutdownPlaybackPort()
+            try {
+                manager.enable(Unit)
+                manager.playbackSync.attach(playback)
+
+                manager.disable()
+                withTimeout(5.seconds) { manager.state.first { !it.enabled } }
+
+                assertTrue(playback.state.playing)
+                assertFalse(manager.playbackSync.isActive)
+                assertFalse(manager.playbackSync.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE)))
+            } finally {
+                manager.release()
+            }
+        }
+
+    @Test
+    fun renamingEnabledDeviceRestartsDiscoveryWithTheLatestName() =
+        runBlocking {
+            val settings = Settings(MapSettings())
+            val manager =
+                DeviceConnectManager(
+                    settings = settings,
+                    identityProvider = ::testIdentity,
+                    localInfoProvider = {
+                        DeviceInfoPayload(
+                            "local-device",
+                            settings.deviceConnectDeviceName.ifBlank { "Local" },
+                            "Test",
+                        )
+                    },
+                )
+            try {
+                manager.enable(Unit)
+                withTimeout(5.seconds) {
+                    manager.state.first { state ->
+                        state.log.count { it.message == "Service discovery started." } == 1
+                    }
+                }
+
+                manager.updateDeviceName("Renamed")
+
+                withTimeout(5.seconds) {
+                    manager.state.first { state ->
+                        state.localDeviceName == "Renamed" &&
+                            state.log.count { it.message == "Service discovery started." } == 2
+                    }
+                }
+                Unit
+            } finally {
+                manager.release()
+            }
+        }
+
+    @Test
+    fun renamingDuringStartupRestartsDiscoveryWithLatestName() =
+        runBlocking {
+            val settings = Settings(MapSettings())
+            val startupCaptured = CountDownLatch(1)
+            val resumeStartup = CountDownLatch(1)
+            val manager =
+                DeviceConnectManager(
+                    settings = settings,
+                    identityProvider = ::testIdentity,
+                    localInfoProvider = {
+                        val info =
+                            DeviceInfoPayload(
+                                "local-device",
+                                settings.deviceConnectDeviceName.ifBlank { "Local" },
+                                "Test",
+                            )
+                        if (startupCaptured.count > 0) {
+                            startupCaptured.countDown()
+                            check(resumeStartup.await(5, TimeUnit.SECONDS))
+                        }
+                        info
+                    },
+                )
+            val startup = async(Dispatchers.Default) { manager.enable(Unit) }
+            try {
+                assertTrue(startupCaptured.await(5, TimeUnit.SECONDS))
+                manager.updateDeviceName("Renamed")
+                resumeStartup.countDown()
+                startup.await()
+
+                withTimeout(5.seconds) {
+                    manager.state.first { state ->
+                        state.localDeviceName == "Renamed" &&
+                            state.log.count { it.message == "Service discovery started." } == 2
+                    }
+                }
+                Unit
+            } finally {
+                resumeStartup.countDown()
+                startup.cancel()
+                manager.release()
+            }
         }
 
     @Test
@@ -109,3 +219,31 @@ private fun testManager(settings: Settings) =
     )
 
 private fun testIdentity() = AccountIdentitySnapshot("", "", anonymous = true, resolved = true)
+
+private class ShutdownPlaybackPort : DeviceConnectPlaybackPort {
+    var state = DcLocalPlaybackState(playing = true)
+
+    override suspend fun snapshot(): DcLocalPlaybackState = state
+
+    override suspend fun apply(
+        snapshot: DcPlaybackSnapshot,
+        positionMs: Long,
+        shouldCommit: () -> Boolean,
+    ) {
+        if (shouldCommit()) state = snapshot.playback.copy(positionMs = positionMs)
+    }
+
+    override suspend fun setPlaying(playing: Boolean) {
+        state = state.copy(playing = playing)
+    }
+
+    override suspend fun seekTo(positionMs: Long) {
+        state = state.copy(positionMs = positionMs)
+    }
+
+    override suspend fun setSpeed(speed: Float) {
+        state = state.copy(speed = speed)
+    }
+
+    override suspend fun setAudioOutputEnabled(enabled: Boolean) = Unit
+}

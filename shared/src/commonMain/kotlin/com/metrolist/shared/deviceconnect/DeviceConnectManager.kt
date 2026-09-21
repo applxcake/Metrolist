@@ -319,7 +319,7 @@ class DeviceConnectManager
 
         /** Caller must hold [lifecycleMutex]. */
         private suspend fun disposeLocked() {
-            playbackSync.stopAndAwait()
+            playbackSync.stopAndAwait(pause = false)
             heartbeatJob?.cancel()
             heartbeatJob = null
             val sessions =
@@ -508,13 +508,13 @@ class DeviceConnectManager
         fun rescan() {
             val running = _state.value.serverRunning
             val port = _state.value.serverPort
-            val info = localInfo
-            if (!running || port <= 0 || info == null) {
+            if (!running || port <= 0 || localInfo == null) {
                 logWarn("Start DeviceConnect before rescanning.")
                 return
             }
             scope.launch {
                 lifecycleMutex.withLock {
+                    val info = localInfo ?: return@withLock
                     if (!_state.value.serverRunning || _state.value.serverPort != port) return@withLock
                     refreshAccountIdentity()
                     logInfo("Rescanning for devices…")
@@ -546,7 +546,7 @@ class DeviceConnectManager
             return actual
         }
 
-        private fun startDiscovery(
+        private suspend fun startDiscovery(
             info: DeviceInfoPayload,
             port: Int,
         ) {
@@ -554,16 +554,24 @@ class DeviceConnectManager
                 logWarn("No context available for discovery.")
                 return
             }
+            if (discovery != null) {
+                logWarn("Previous service discovery has not stopped.")
+                return
+            }
             var controller: DeviceDiscoveryController? = null
             try {
                 val generation = ++discoveryGeneration
-                val started =
-                    DeviceDiscoveryController(context!!) { message, throwable ->
-                        logWarn(message, throwable)
-                    }
+                lateinit var started: DeviceDiscoveryController
+                started =
+                    DeviceDiscoveryController(
+                        context = context!!,
+                        onError = { message, throwable -> logWarn(message, throwable) },
+                        onClosed = { onDiscoveryClosed(started) },
+                    )
                 controller = started
                 started.registerService(
                     info.deviceId,
+                    info.deviceName,
                     port,
                     DeviceConnectDeviceType.fromWireName(info.deviceType),
                 )
@@ -582,17 +590,52 @@ class DeviceConnectManager
                 discovery = started
                 logInfo("Service discovery started.")
             } catch (e: Exception) {
-                controller?.close()
+                runCatching { controller?.close() }
+                    .onFailure {
+                        discovery = controller
+                        logWarn("mDNS close failed: ${it.message}", it)
+                    }
                 logError("Discovery error: ${e.message}", e)
             }
         }
 
-        private fun stopDiscovery() {
+        private suspend fun stopDiscovery() {
             discoveryGeneration++
             val controller = discovery
-            discovery = null
-            runCatching { controller?.close() }
-                .onFailure { logWarn("mDNS close failed: ${it.message}", it) }
+            val stopped =
+                runCatching { controller?.close() }
+                    .onFailure { logWarn("mDNS close failed: ${it.message}", it) }
+                    .isSuccess
+            if (stopped) discovery = null
+            stateMutex.withLock {
+                val peers = peerById.iterator()
+                while (peers.hasNext()) {
+                    val peer = peers.next()
+                    val retained = peerAfterDeviceConnectDiscoveryStopped(peer.value)
+                    if (retained == null) peers.remove() else peer.setValue(retained)
+                }
+                rebuildPeers()
+            }
+        }
+
+        private fun onDiscoveryClosed(controller: DeviceDiscoveryController) {
+            scope.launch {
+                lifecycleMutex.withLock {
+                    if (discovery !== controller) return@withLock
+                    discovery = null
+                    val info = localInfo ?: return@withLock
+                    val state = _state.value
+                    if (
+                        !settings.deviceConnectEnabled ||
+                        !state.enabled ||
+                        !state.serverRunning ||
+                        state.serverPort !in 1..65535
+                    ) {
+                        return@withLock
+                    }
+                    startDiscovery(info, state.serverPort)
+                }
+            }
         }
 
         private suspend fun onDeviceDiscovered(
@@ -666,6 +709,10 @@ class DeviceConnectManager
                 rebuildPeers()
             }
             logInfo("Lost ${sanitizeDeviceName(device.deviceName.ifBlank { device.serviceName })}")
+        }
+
+        internal suspend fun reportDiscoveredDeviceForTest(device: DiscoveredDevice) {
+            onDeviceDiscovered(device, discoveryGeneration)
         }
 
         /** Starts a real protocol session without binding sockets or discovery. */
@@ -2350,19 +2397,30 @@ class DeviceConnectManager
 
         private val loggerTag = "DeviceConnect"
 
-        /** Persist the local device name and re-announce it to already authorized peers. */
+        /** Persist the local device name and re-announce it to discovered and authorized peers. */
         fun updateDeviceName(name: String) {
             settings.deviceConnectDeviceName = sanitizeDeviceName(name)
-            localInfo = localInfoProvider()
-            val info = localInfo ?: return
             scope.launch {
-                stateMutex.withLock {
-                    _state.value = _state.value.copy(localDeviceName = info.deviceName)
-                }
-                stateMutex
-                    .withLock { connections.values.filter { it.device.state == PeerState.CONNECTED } }
-                    .forEach { session -> session.sendDeviceInfo() }
-                logInfo("Local device name set to \"${info.deviceName}\".")
+                val sessions =
+                    lifecycleMutex.withLock {
+                        val info = localInfoProvider()
+                        localInfo = info
+                        val connected =
+                            stateMutex.withLock {
+                                _state.value = _state.value.copy(localDeviceName = info.deviceName)
+                                connections.values.filter { it.device.state == PeerState.CONNECTED }
+                            }
+                        logInfo("Local device name set to \"${info.deviceName}\".")
+                        val state = _state.value
+                        if (state.serverRunning && state.serverPort > 0) {
+                            refreshAccountIdentity()
+                            logInfo("Rescanning for devices…")
+                            stopDiscovery()
+                            startDiscovery(info, state.serverPort)
+                        }
+                        connected
+                    }
+                sessions.forEach { session -> session.sendDeviceInfo() }
             }
         }
 
@@ -2454,8 +2512,11 @@ internal fun peerAfterLostDeviceConnectEndpoint(
             current.host == lost.host &&
             current.port == lost.port
     if (!exactEndpoint) return current
-    return if (current.state.isLiveConnectionState()) current.copy(serviceName = "") else null
+    return peerAfterDeviceConnectDiscoveryStopped(current)
 }
+
+internal fun peerAfterDeviceConnectDiscoveryStopped(current: DeviceConnectManager.PeerDevice): DeviceConnectManager.PeerDevice? =
+    if (current.state.isLiveConnectionState()) current.copy(serviceName = "") else null
 
 internal fun hasAvailableDeviceConnectEndpoint(peer: DeviceConnectManager.PeerDevice): Boolean =
     peer.serviceName.isNotBlank() && peer.host.isNotBlank() && peer.port in 1..65535

@@ -3,21 +3,25 @@ package com.metrolist.shared.deviceconnect
 actual class DeviceDiscoveryController actual constructor(
     context: Any,
     onError: (message: String, throwable: Throwable?) -> Unit,
+    private val onClosed: () -> Unit,
 ) {
     actual fun registerService(
         deviceId: String,
+        deviceName: String,
         port: Int,
         deviceType: DeviceConnectDeviceType,
     ) {}
 
-    actual fun unregisterService() {}
+    actual suspend fun unregisterService() {}
 
     actual fun startDiscovery(
         onFound: (DiscoveredDevice) -> Unit,
         onLost: (DiscoveredDevice) -> Unit,
     ) {}
 
-    actual fun stopDiscovery() {}
+    actual suspend fun stopDiscovery() {}
 
-    actual fun close() {}
+    actual suspend fun close() {
+        onClosed()
+    }
 }

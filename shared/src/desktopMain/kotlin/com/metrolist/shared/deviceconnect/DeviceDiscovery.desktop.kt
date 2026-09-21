@@ -7,11 +7,11 @@
 
 package com.metrolist.shared.deviceconnect
 
-import com.metrolist.shared.settings.Settings
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.jmdns.JmDNS
 import javax.jmdns.ServiceEvent
@@ -22,10 +22,16 @@ import kotlin.concurrent.thread
 actual class DeviceDiscoveryController actual constructor(
     context: Any,
     onError: (message: String, throwable: Throwable?) -> Unit,
+    onClosed: () -> Unit,
 ) {
     private val reportError = onError
+    private val reportClosed = onClosed
     private val serviceInstanceId = UUID.randomUUID().toString().take(8)
+    private var localDeviceId = ""
     private val instances = CopyOnWriteArrayList<JmDNS>()
+
+    @Volatile
+    private var closeFailure: Throwable? = null
     private val listeners = ConcurrentHashMap<JmDNS, ServiceListener>()
     private val activeServiceKeys = mutableSetOf<String>()
     private val devicesByService = ConcurrentHashMap<String, DiscoveredDevice>()
@@ -44,10 +50,12 @@ actual class DeviceDiscoveryController actual constructor(
 
     actual fun registerService(
         deviceId: String,
+        deviceName: String,
         port: Int,
         deviceType: DeviceConnectDeviceType,
     ) {
-        val properties = deviceConnectDiscoveryTxtRecords(Settings.shared.deviceConnectDeviceId, deviceType)
+        localDeviceId = deviceId
+        val properties = deviceConnectDiscoveryTxtRecords(deviceId, deviceName, deviceType)
         instances.forEach { jmDns ->
             runCatching {
                 jmDns.registerService(
@@ -57,10 +65,13 @@ actual class DeviceDiscoveryController actual constructor(
         }
     }
 
-    actual fun unregisterService() {
-        instances.forEach { jmDns ->
-            runCatching { jmDns.unregisterAllServices() }
-                .onFailure { reportError("mDNS unregister failed: ${it.message}", it) }
+    actual suspend fun unregisterService() {
+        try {
+            runDesktopDiscoveryWorkers(instances.map { jmDns -> { jmDns.unregisterAllServices() } })
+        } catch (error: Throwable) {
+            reportError("mDNS unregister failed: ${error.message}", error)
+            error.suppressed.forEach { reportError("mDNS unregister failed: ${it.message}", it) }
+            throw error
         }
     }
 
@@ -111,7 +122,7 @@ actual class DeviceDiscoveryController actual constructor(
                         val deviceId = info.getPropertyString(DEVICE_CONNECT_DEVICE_ID_TXT_KEY).orEmpty()
                         if (
                             deviceId.isBlank() ||
-                            deviceId == Settings.shared.deviceConnectDeviceId ||
+                            deviceId == localDeviceId ||
                             info.port !in 1..65535
                         ) {
                             return
@@ -120,7 +131,7 @@ actual class DeviceDiscoveryController actual constructor(
                             DiscoveredDevice(
                                 serviceName = event.name,
                                 deviceId = deviceId,
-                                deviceName = "",
+                                deviceName = deviceConnectNameFromTxtRecord(info::getPropertyString),
                                 host = host,
                                 port = info.port,
                                 deviceType = deviceConnectTypeFromTxtRecord(info::getPropertyString),
@@ -148,7 +159,7 @@ actual class DeviceDiscoveryController actual constructor(
         }
     }
 
-    actual fun stopDiscovery() {
+    actual suspend fun stopDiscovery() {
         val activeListeners =
             synchronized(discoveryLock) {
                 discovering = false
@@ -165,16 +176,24 @@ actual class DeviceDiscoveryController actual constructor(
         }
     }
 
-    actual fun close() {
+    actual suspend fun close() {
+        closeFailure?.let { throw it }
         stopDiscovery()
-        instances.forEach { jmDns ->
-            // JmDNS waits several seconds per interface while sending goodbye packets.
-            thread(name = "DeviceConnect-mDNS-close", isDaemon = true) {
-                runCatching { jmDns.close() }
-                    .onFailure { reportError("mDNS close failed: ${it.message}", it) }
-            }
-        }
+        val unregisterFailure = runCatching { unregisterService() }.exceptionOrNull()
+        closeFailure = unregisterFailure
+        val closingInstances = instances.toList()
         instances.clear()
+        // Native close can still confirm withdrawal after unregisterAllServices fails.
+        thread(name = "DeviceConnect-mDNS-close", isDaemon = true) {
+            runCatching {
+                runDesktopDiscoveryWorkers(closingInstances.map { jmDns -> { jmDns.close() } })
+            }.onSuccess {
+                closeFailure = null
+                if (unregisterFailure != null) reportClosed()
+            }.onFailure { reportError("mDNS close failed: ${it.message}", it) }
+        }
+        unregisterFailure?.let { throw it }
+        reportClosed()
     }
 
     private fun localAddresses(): List<Inet4Address> =
@@ -201,3 +220,28 @@ internal fun desktopDiscoveryReplacement(
     removed: DiscoveredDevice,
     remaining: Collection<DiscoveredDevice>,
 ): DiscoveredDevice? = remaining.firstOrNull { it.deviceId == removed.deviceId }
+
+internal fun runDesktopDiscoveryWorkers(actions: Collection<() -> Unit>) {
+    val failures = ConcurrentLinkedQueue<Throwable>()
+    actions
+        .map { action ->
+            thread(name = "DeviceConnect-mDNS-unregister", isDaemon = true) {
+                runCatching(action).exceptionOrNull()?.let(failures::add)
+            }
+        }.forEach { it.joinUninterruptibly() }
+    val first = failures.poll() ?: return
+    failures.forEach(first::addSuppressed)
+    throw first
+}
+
+private fun Thread.joinUninterruptibly() {
+    var interrupted = false
+    while (isAlive) {
+        try {
+            join()
+        } catch (_: InterruptedException) {
+            interrupted = true
+        }
+    }
+    if (interrupted) Thread.currentThread().interrupt()
+}

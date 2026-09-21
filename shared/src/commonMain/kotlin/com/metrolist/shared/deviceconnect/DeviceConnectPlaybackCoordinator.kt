@@ -416,11 +416,11 @@ class DeviceConnectPlaybackCoordinator(
         }
     }
 
-    suspend fun stopAndAwait() {
+    suspend fun stopAndAwait(pause: Boolean = true) {
         val stopped = CompletableDeferred<Unit>()
         events.send {
             try {
-                stopNow()
+                stopNow(pause)
             } finally {
                 stopped.complete(Unit)
             }
@@ -428,9 +428,9 @@ class DeviceConnectPlaybackCoordinator(
         stopped.await()
     }
 
-    private suspend fun stopNow() {
+    private suspend fun stopNow(pause: Boolean = true) {
         if (isActive) departLocalMember()
-        endSession(pause = true)
+        endSession(pause)
         peers.clear()
     }
 

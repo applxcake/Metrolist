@@ -678,12 +678,31 @@ class DeviceConnectCryptoTest {
     }
 
     @Test
-    fun discoveryTxtRecordsRoundTripDeviceTypeAndHandleMissingValues() {
-        val records = deviceConnectDiscoveryTxtRecords("peer", DeviceConnectDeviceType.ANDROID_PHONE)
+    fun discoveryTxtRecordsRoundTripDisplayMetadataAndHandleMissingValues() {
+        val records =
+            deviceConnectDiscoveryTxtRecords(
+                "peer",
+                "  Living\u0000   Room  ",
+                DeviceConnectDeviceType.ANDROID_PHONE,
+            )
 
-        assertEquals(setOf("deviceId", "deviceType"), records.keys)
+        assertEquals(setOf("deviceId", "deviceName", "deviceType"), records.keys)
         assertEquals("peer", records[DEVICE_CONNECT_DEVICE_ID_TXT_KEY])
+        assertEquals("Living Room", deviceConnectNameFromTxtRecord(records::get))
         assertEquals(DeviceConnectDeviceType.ANDROID_PHONE, deviceConnectTypeFromTxtRecord(records::get))
+        val splitPairName = "a".repeat(47) + "\uD83D\uDE80"
+        val completePairName = "a".repeat(46) + "\uD83D\uDE80"
+        assertEquals(
+            "a".repeat(47),
+            deviceConnectDiscoveryTxtRecords("peer", splitPairName, DeviceConnectDeviceType.DESKTOP)
+                .getValue(DEVICE_CONNECT_DEVICE_NAME_TXT_KEY),
+        )
+        assertEquals(
+            completePairName,
+            deviceConnectDiscoveryTxtRecords("peer", completePairName, DeviceConnectDeviceType.DESKTOP)
+                .getValue(DEVICE_CONNECT_DEVICE_NAME_TXT_KEY),
+        )
+        assertEquals("", deviceConnectNameFromTxtRecord(emptyMap<String, String>()::get))
         assertEquals(DeviceConnectDeviceType.UNKNOWN, deviceConnectTypeFromTxtRecord(emptyMap<String, String>()::get))
     }
 
