@@ -15,7 +15,6 @@
 package com.metrolist.desktop
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -835,29 +834,26 @@ private fun runDesktopApp() {
 
         @Suppress("DEPRECATION")
         val logoPainter = painterResource("logo.svg")
-        val animatedPrimary by animateColorAsState(
-            targetValue =
-                if (UiState.seedColor == Color(0xFF6750A4) && OsUtil.isWindows) {
-                    val value =
-                        Advapi32Util
-                            .registryGetIntValue(
-                                WinReg.HKEY_CURRENT_USER,
-                                "SOFTWARE\\Microsoft\\Windows\\DWM",
-                                "AccentColor",
-                            ).toLong()
-                    val alpha = (value and 0xFF000000)
-                    val green = (value and 0xFF).shl(16)
-                    val blue = (value and 0xFF00)
-                    val red = (value and 0xFF0000).shr(16)
-                    Color((alpha or green or blue or red).toInt())
-                } else {
-                    UiState.seedColor
-                },
-            animationSpec = tween(1000),
-        )
+        val iconColor =
+            if (UiState.seedColor == Color(0xFF6750A4) && OsUtil.isWindows) {
+                val value =
+                    Advapi32Util
+                        .registryGetIntValue(
+                            WinReg.HKEY_CURRENT_USER,
+                            "SOFTWARE\\Microsoft\\Windows\\DWM",
+                            "AccentColor",
+                        ).toLong()
+                val alpha = (value and 0xFF000000)
+                val green = (value and 0xFF).shl(16)
+                val blue = (value and 0xFF00)
+                val red = (value and 0xFF0000).shr(16)
+                Color((alpha or green or blue or red).toInt())
+            } else {
+                UiState.seedColor
+            }
 
         val dynamicIcon =
-            remember(animatedPrimary) {
+            remember(iconColor) {
                 object : Painter() {
                     override val intrinsicSize: Size = Size(256f, 256f)
 
@@ -867,9 +863,9 @@ private fun runDesktopApp() {
                                 Brush.linearGradient(
                                     colors =
                                         listOf(
-                                            animatedPrimary.copy(alpha = 0.8f),
-                                            animatedPrimary,
-                                            animatedPrimary.copy(alpha = 0.6f),
+                                            iconColor.copy(alpha = 0.8f),
+                                            iconColor,
+                                            iconColor.copy(alpha = 0.6f),
                                         ),
                                     start = Offset(0f, 0f),
                                     end = Offset(size.width, size.height),
@@ -879,7 +875,7 @@ private fun runDesktopApp() {
                         )
 
                         drawCircle(
-                            color = animatedPrimary,
+                            color = iconColor,
                             radius = size.minDimension / 2.5f,
                             center = center,
                         )
@@ -895,11 +891,11 @@ private fun runDesktopApp() {
                                         ColorFilter
                                             .tint(
                                                 color =
-                                                    if (ColorUtils.calculateLuminance(animatedPrimary.toArgb()) > 0.4) {
+                                                    if (ColorUtils.calculateLuminance(iconColor.toArgb()) > 0.4) {
                                                         Color(
-                                                            red = (animatedPrimary.red / 255) * (32 / 255),
-                                                            green = (animatedPrimary.green / 255) * (32 / 255),
-                                                            blue = (animatedPrimary.blue / 255) * (32 / 255),
+                                                            red = (iconColor.red / 255) * (32 / 255),
+                                                            green = (iconColor.green / 255) * (32 / 255),
+                                                            blue = (iconColor.blue / 255) * (32 / 255),
                                                         )
                                                     } else {
                                                         Color.White
