@@ -197,7 +197,7 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">Качество клипа</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Качество, используемое для клипов по умолчанию</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Умное</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Авто (Рекомендуется)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Авто</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Качество видео</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Измените качество для этого клипа</string>
@@ -232,7 +232,7 @@
     <string name="max_animated_cover_cache_size">Максимальный размер кэша анимированных обложек</string>
     <string name="clear_animated_cover_cache">Очистить кэш анимированных обложек</string>
     <string name="enable_animated_covers">Включить анимированные обложки</string>
-    <string name="enable_animated_covers_desc">Показывать анимированные обложки из Spotify и Apple Music через Lyprio, когда они доступны. Использует больше памяти устройства и мобильного трафика.</string>
+    <string name="enable_animated_covers_desc">Показывает анимированные обложки из Spotify и Apple Music через Lyprio, когда они доступны. Использует больше памяти устройства и мобильного трафика.</string>
     <string name="pause_listen_history">Приостановить историю прослушивания</string>
     <string name="queue_youtube_history_when_offline">Добавлять историю YouTube в очередь в офлайн-режиме</string>
     <string name="queue_youtube_history_when_offline_desc">Когда включено, песни, подлежащие синхронизации истории, будут повторены, когда вы вернетесь в онлайн. Пауза истории воспроизведения и ее продолжительность всё ещё применяются.</string>
