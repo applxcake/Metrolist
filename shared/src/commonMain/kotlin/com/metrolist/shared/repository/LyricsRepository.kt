@@ -653,6 +653,7 @@ class LyricsRepository(
                 }
         }
 
+        if (enriched.none { !it.romanizedText.isNullOrBlank() }) return enriched
         return withContext(Dispatchers.Default) { enriched.map { it.withAlignedRomanizedWords() } }
     }
 
