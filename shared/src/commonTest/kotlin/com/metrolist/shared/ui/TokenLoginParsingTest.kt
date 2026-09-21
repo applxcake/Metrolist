@@ -1,5 +1,6 @@
 package com.metrolist.shared.ui
 
+import com.metrolist.innertubex.models.AccountInfo
 import com.metrolist.shared.auth.supportedYouTubeAuthCredential
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -97,6 +98,156 @@ class TokenLoginParsingTest {
 
         assertEquals("SID=sid; SAPISID=secret", parsed.cookie)
         assertTrue(hasAuthCookie(parsed.cookie))
+    }
+
+    @Test
+    fun exportedAccountDetailsSurviveTokenRoundTrip() {
+        val parsed =
+            parseToken(
+                buildTokenText(
+                    cookie = "SAPISID=secret",
+                    visitorData = "visitor",
+                    dataSyncId = "sync",
+                    authUser = "2",
+                    accountName = "Music account",
+                    accountEmail = "listener@example.invalid",
+                    accountChannelHandle = "@listener",
+                ),
+            )
+
+        assertEquals("Music account", parsed.accountName)
+        assertEquals("listener@example.invalid", parsed.accountEmail)
+        assertEquals("@listener", parsed.accountChannelHandle)
+        assertEquals(
+            AccountInfo("Music account", "listener@example.invalid", "@listener", "avatar"),
+            parsed.resolveAccountInfo(AccountInfo("Old", "old@example.invalid", "@old", "avatar")),
+        )
+    }
+
+    @Test
+    fun rawCookieKeepsExistingSessionDetails() {
+        val accountInfo = AccountInfo("Music account", "listener@example.invalid", "@listener", "avatar")
+        val resolved =
+            parseToken("SAPISID=secret").resolveCredentials(
+                existingCookie = "SAPISID=secret",
+                existingVisitorData = "visitor",
+                existingDataSyncId = "sync",
+                existingAuthUser = "2",
+                existingAccountInfo = accountInfo,
+            )
+
+        assertEquals("visitor", resolved.visitorData)
+        assertEquals("sync", resolved.dataSyncId)
+        assertEquals("2", resolved.authUser)
+        assertEquals(accountInfo, resolved.accountInfo)
+    }
+
+    @Test
+    fun legacyStructuredTokenOmissionSelectsAuthUserZeroAndClearsStaleMetadata() {
+        val existingAccountInfo = AccountInfo("Old account", "old@example.invalid", "@old", "old-avatar")
+        val exported =
+            buildTokenText(
+                cookie = "SAPISID=secret",
+                visitorData = "zero-visitor",
+                dataSyncId = "zero-sync",
+                authUser = "0",
+                accountName = existingAccountInfo.name,
+                accountEmail = existingAccountInfo.email.orEmpty(),
+                accountChannelHandle = existingAccountInfo.channelHandle.orEmpty(),
+            )
+        assertTrue("***AUTH USER*** =0" in exported)
+
+        val resolved =
+            parseToken(exported.lineSequence().filterNot { "***AUTH USER***" in it }.joinToString("\n"))
+                .resolveCredentials(
+                    existingCookie = "SAPISID=secret",
+                    existingVisitorData = "old-visitor",
+                    existingDataSyncId = "old-sync",
+                    existingAuthUser = "2",
+                    existingAccountInfo = existingAccountInfo,
+                )
+
+        assertEquals("zero-visitor", resolved.visitorData)
+        assertEquals("zero-sync", resolved.dataSyncId)
+        assertEquals("0", resolved.authUser)
+        assertEquals(AccountInfo("", null, null, null), resolved.accountInfo)
+    }
+
+    @Test
+    fun changedCookieDiscardsUnchangedGeneratedMetadata() {
+        val existingAccountInfo = AccountInfo("Old account", "old@example.invalid", "@old", "old-avatar")
+        val resolved =
+            parseToken(
+                buildTokenText(
+                    cookie = "SAPISID=new-secret",
+                    visitorData = "old-visitor",
+                    dataSyncId = "old-sync",
+                    authUser = "2",
+                    accountName = existingAccountInfo.name,
+                    accountEmail = existingAccountInfo.email.orEmpty(),
+                    accountChannelHandle = existingAccountInfo.channelHandle.orEmpty(),
+                ),
+            ).resolveCredentials(
+                existingCookie = "SAPISID=old-secret",
+                existingVisitorData = "old-visitor",
+                existingDataSyncId = "old-sync",
+                existingAuthUser = "2",
+                existingAccountInfo = existingAccountInfo,
+            )
+
+        assertEquals("SAPISID=new-secret", resolved.cookie)
+        assertEquals(AccountInfo("", null, null, null), resolved.accountInfo)
+    }
+
+    @Test
+    fun changedCookieKeepsOnlyIndividuallyEditedMetadata() {
+        val existingAccountInfo = AccountInfo("Old account", "old@example.invalid", "@old", "old-avatar")
+        val resolved =
+            parseToken(
+                buildTokenText(
+                    cookie = "SAPISID=new-secret",
+                    visitorData = "old-visitor",
+                    dataSyncId = "old-sync",
+                    authUser = "2",
+                    accountName = "New account",
+                    accountEmail = existingAccountInfo.email.orEmpty(),
+                    accountChannelHandle = existingAccountInfo.channelHandle.orEmpty(),
+                ),
+            ).resolveCredentials(
+                existingCookie = "SAPISID=old-secret",
+                existingVisitorData = "old-visitor",
+                existingDataSyncId = "old-sync",
+                existingAuthUser = "2",
+                existingAccountInfo = existingAccountInfo,
+            )
+
+        assertEquals(AccountInfo("New account", null, null, null), resolved.accountInfo)
+    }
+
+    @Test
+    fun sameCookieProfileSwitchUsesImportedMetadataWithoutOldThumbnail() {
+        val resolved =
+            parseToken(
+                buildTokenText(
+                    cookie = "SAPISID=secret",
+                    visitorData = "new-visitor",
+                    dataSyncId = "new-sync",
+                    authUser = "3",
+                    accountName = "New account",
+                    accountEmail = "new@example.invalid",
+                    accountChannelHandle = "@new",
+                ),
+            ).resolveCredentials(
+                existingCookie = "SAPISID=secret",
+                existingVisitorData = "old-visitor",
+                existingDataSyncId = "old-sync",
+                existingAuthUser = "2",
+                existingAccountInfo = AccountInfo("Old account", "old@example.invalid", "@old", "old-avatar"),
+            )
+
+        assertEquals("new-sync", resolved.dataSyncId)
+        assertEquals("3", resolved.authUser)
+        assertEquals(AccountInfo("New account", "new@example.invalid", "@new", null), resolved.accountInfo)
     }
 
     @Test

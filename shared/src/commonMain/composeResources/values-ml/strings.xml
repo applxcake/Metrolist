@@ -184,4 +184,5 @@
     <string name="import_error_local_files_require_local_playlist">ലോക്കൽ ഓഡിയോ ഫയലുകൾ ഒരു ലോക്കൽ പ്ലേലിസ്റ്റിലേക്ക് മാത്രമേ ഇറക്കുമതി ചെയ്യാനാകൂ.</string>
     <string name="import_error_file_read_failed">പ്ലേലിസ്റ്റ് ഫയൽ വായിക്കാനായില്ല. അത് വീണ്ടും തിരഞ്ഞെടുത്ത് ഫയൽ ആക്‌സസ് അനുവദിക്കുക.</string>
     <string name="enable_animated_covers_desc">ലഭ്യമാകുമ്പോൾ Lyprio വഴി Spotify, Apple Music എന്നിവയിലെ ആനിമേറ്റഡ് കവറുകൾ കാണിക്കുക. കൂടുതൽ സ്റ്റോറേജും മൊബൈൽ ഡാറ്റയും ഉപയോഗിക്കുന്നു.</string>
+    <string name="startup_error_title">Metrolist ആരംഭിക്കുന്നതിൽ പിശക്</string>
 </resources>

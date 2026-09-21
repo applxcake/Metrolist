@@ -9,4 +9,5 @@
     <string name="import_error_local_files_require_local_playlist">مقامی آڈیو فائلیں صرف مقامی پلے لسٹ میں درآمد کی جا سکتی ہیں۔</string>
     <string name="import_error_file_read_failed">پلے لسٹ فائل پڑھی نہیں جا سکی۔ اسے دوبارہ منتخب کریں اور فائل تک رسائی کی اجازت دیں۔</string>
     <string name="enable_animated_covers_desc">دستیاب ہونے پر Lyprio کے ذریعے Spotify اور Apple Music کے متحرک کور دکھائیں۔ یہ زیادہ اسٹوریج اور موبائل ڈیٹا استعمال کرتا ہے۔</string>
+    <string name="startup_error_title">Metrolist شروع کرنے میں خرابی</string>
 </resources>

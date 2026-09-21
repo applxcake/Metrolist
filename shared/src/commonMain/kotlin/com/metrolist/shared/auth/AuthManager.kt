@@ -104,10 +104,20 @@ class AuthManager {
         return cookieClearResult
     }
 
-    suspend fun fetchAndSaveAccountInfo() {
+    suspend fun fetchAndSaveAccountInfo() = fetchAndSaveAccountInfo { GlobalYouTubeRepository.instance.getAccountInfo() }
+
+    internal suspend fun fetchAndSaveAccountInfo(fetch: suspend () -> AccountInfo?) {
+        val expectedCookie = Settings.shared.innerTubeCookie
+        val expectedDataSyncId = Settings.shared.dataSyncId
+        val expectedAuthUser = Settings.shared.innerTubeAuthUser
         try {
-            val info = GlobalYouTubeRepository.instance.getAccountInfo()
-            if (info != null && info.name != "Unknown") {
+            val info = fetch()
+            if (info != null &&
+                info.name != "Unknown" &&
+                expectedCookie == Settings.shared.innerTubeCookie &&
+                expectedDataSyncId == Settings.shared.dataSyncId &&
+                expectedAuthUser == Settings.shared.innerTubeAuthUser
+            ) {
                 Settings.shared.accountName = info.name
                 Settings.shared.accountEmail = info.email ?: ""
                 Settings.shared.accountChannelHandle = info.channelHandle ?: ""

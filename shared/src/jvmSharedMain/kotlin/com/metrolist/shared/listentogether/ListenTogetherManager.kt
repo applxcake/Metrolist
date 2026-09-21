@@ -1206,7 +1206,6 @@ class ListenTogetherManager(
         _role.value = ListenTogetherRoomRole.HOST
         authenticatedConnectionGeneration = connectionGeneration
         resetHostObservation()
-        markRoomActive()
         revisionFilter.reset()
         _roomState.value =
             RoomState(
@@ -1221,6 +1220,7 @@ class ListenTogetherManager(
                 queue = currentUpcomingTrackInfo(),
             )
         persistSession(isHost = true)
+        markRoomActive()
         emitNotice(ListenTogetherText.ROOM_CREATED)
     }
 
@@ -1245,10 +1245,10 @@ class ListenTogetherManager(
         _userId.value = payload.userId
         _role.value = ListenTogetherRoomRole.GUEST
         authenticatedConnectionGeneration = connectionGeneration
-        markRoomActive()
         revisionFilter.reset(payload.state.revision)
         _roomState.value = payload.state
         persistSession(isHost = false)
+        markRoomActive()
         emitNotice(ListenTogetherText.JOINED_ROOM)
         applyRoomState(payload.state, barrier = false)
     }
@@ -1424,10 +1424,10 @@ class ListenTogetherManager(
                 _role.value = if (payload.isHost) ListenTogetherRoomRole.HOST else ListenTogetherRoomRole.GUEST
                 authenticatedConnectionGeneration = connectionGeneration
                 if (payload.isHost) resetHostObservation()
-                markRoomActive()
                 revisionFilter.reset(payload.state.revision)
                 _roomState.value = payload.state
                 persistSession(payload.isHost)
+                markRoomActive()
                 reconnectAttempts = 0
                 sessionReconnectRejected = false
                 pending

@@ -14,11 +14,15 @@ import org.junit.Test
 class AndroidDeviceConnectTest {
     @Test
     fun requiresLocalNetworkPermissionStartingAtApi37() {
-        assertNull(deviceConnectLocalNetworkPermission(36))
-        assertEquals(
-            Manifest.permission.ACCESS_LOCAL_NETWORK,
-            deviceConnectLocalNetworkPermission(37),
-        )
+        for (sdkInt in listOf(28, 36)) {
+            assertNull(deviceConnectLocalNetworkPermission(sdkInt))
+        }
+        for (sdkInt in listOf(37, 38)) {
+            assertEquals(
+                Manifest.permission.ACCESS_LOCAL_NETWORK,
+                deviceConnectLocalNetworkPermission(sdkInt),
+            )
+        }
     }
 
     @Test

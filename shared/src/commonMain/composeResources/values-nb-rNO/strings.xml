@@ -183,4 +183,5 @@
     <string name="import_error_local_files_require_local_playlist">Lokale lydfiler kan bare importeres til en lokal spilleliste.</string>
     <string name="import_error_file_read_failed">Kunne ikke lese spillelistefilen. Velg den på nytt og gi tilgang til filen.</string>
     <string name="enable_animated_covers_desc">Vis animerte omslag fra Spotify og Apple Music via Lyprio når de er tilgjengelige. Bruker mer lagringsplass og mobildata.</string>
+    <string name="startup_error_title">Feil ved oppstart av Metrolist</string>
 </resources>

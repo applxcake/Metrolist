@@ -775,6 +775,7 @@ class ListenTogetherManagerLifecycleTest {
                 oldManager.createRoom("Listener")
                 withTimeout(8_000L.milliseconds) { oldManager.isInRoom.first { it } }
                 val persistedSession = Settings.shared.listenTogetherDesktopSession
+                assertTrue(persistedSession.isNotBlank())
                 oldManager.close()
                 server.stop()
 

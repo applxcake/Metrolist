@@ -869,6 +869,7 @@ class YouTubeRepository(
                 return null
             }
             val info = parseAccountInfoResponse(httpResponse.bodyAsTextLimited(SMALL_RESPONSE_LIMIT))
+            if (innerTube.sessionSnapshot() != requestSession) throw CancellationException("YouTube session changed")
             if (info != null) lastAccountInfo = info
             if (info == null) YtLogger.w(TAG, "getAccountInfo: active account details unavailable")
             info

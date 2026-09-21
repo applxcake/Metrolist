@@ -1054,6 +1054,7 @@
     <string name="import_notification_channel_name">प्लेलिस्ट आयातहरू</string>
     <string name="import_notification_in_progress">\"%1$s\" इम्पोर्ट गरिँदै</string>
     <string name="import_duplicate_playlist_import_anyway">तैपनि आयात गर्नुहोस्</string>
+    <string name="startup_error_title">Metrolist सुरु गर्दा त्रुटि</string>
     <string name="startup_error_message">Metrolist ले आफ्नो नेटिभ रनटाइम वा अस्थायी भण्डारण सुरु गर्न सकेन।\n\nस्थान: %1$s\nत्रुटि: %2$s\n\nडिस्कमा खाली ठाउँ बनाउनुहोस् वा अस्थायी डाइरेक्टरी परिवर्तन गर्नुहोस्, त्यसपछि Metrolist पुनः सुरु गर्नुहोस्।</string>
     <string name="video_viewer">भिडियो दर्शक</string>
     <string name="open_miniplayer">मिनी प्लेयर खोल्नुहोस्</string>

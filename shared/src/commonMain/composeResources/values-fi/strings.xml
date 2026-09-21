@@ -1599,4 +1599,5 @@
     <string name="lastfm_friend_go_to_profile">Siirry profiiliin</string>
     <string name="lyrics_offset">Sanoitusten poikkeama</string>
     <string name="lastfm_activity_title">Kuuntelutapahtumat</string>
+    <string name="startup_error_title">Metrolistin käynnistysvirhe</string>
 </resources>

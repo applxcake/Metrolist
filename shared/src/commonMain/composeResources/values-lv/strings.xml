@@ -9,4 +9,5 @@
     <string name="import_error_local_files_require_local_playlist">Lokālus audiofailus var importēt tikai lokālā atskaņošanas sarakstā.</string>
     <string name="import_error_file_read_failed">Neizdevās nolasīt atskaņošanas saraksta failu. Izvēlieties to vēlreiz un piešķiriet piekļuvi failam.</string>
     <string name="enable_animated_covers_desc">Rādīt animētus vākus no Spotify un Apple Music, izmantojot Lyprio, ja tie ir pieejami. Izmanto vairāk krātuves un mobilo datu.</string>
+    <string name="startup_error_title">Metrolist palaišanas kļūda</string>
 </resources>

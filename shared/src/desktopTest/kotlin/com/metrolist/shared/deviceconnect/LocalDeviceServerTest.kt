@@ -1,7 +1,6 @@
 package com.metrolist.shared.deviceconnect
 
 import io.ktor.client.plugins.websocket.webSocket
-import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.FrameTooBigException
 import io.ktor.websocket.readText
@@ -75,25 +74,26 @@ class LocalDeviceServerTest {
 
     private fun sendFrame(size: Int): String? =
         runBlocking {
-            val received = CompletableDeferred<String?>()
+            val received = CompletableDeferred<Result<String?>>()
             val server = LocalDeviceServer()
             val client = createDeviceConnectHttpClient()
             val port =
                 server.start(0) { channel ->
-                    received.complete(channel.incoming.firstOrNull())
+                    received.complete(runCatching { channel.incoming.firstOrNull() })
                 }
             try {
                 withTimeout(2_000.milliseconds) {
                     client.webSocket(host = "127.0.0.1", port = port, path = "/connect") {
                         send("x".repeat(size))
-                        if (size > DEVICE_CONNECT_MAX_FRAME_BYTES) {
-                            assertEquals(CloseReason.Codes.TOO_BIG.code, closeReason.await()?.code)
-                            received.complete(null)
-                        } else {
-                            received.await()
-                        }
+                        if (size > DEVICE_CONNECT_MAX_FRAME_BYTES) incoming.receiveCatching() else received.await()
                     }
-                    received.await()
+                    val result = received.await()
+                    if (size > DEVICE_CONNECT_MAX_FRAME_BYTES) {
+                        assertIs<FrameTooBigException>(result.exceptionOrNull())
+                        null
+                    } else {
+                        result.getOrThrow()
+                    }
                 }
             } finally {
                 client.close()

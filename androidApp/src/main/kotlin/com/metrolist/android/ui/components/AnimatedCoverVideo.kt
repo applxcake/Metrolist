@@ -97,7 +97,11 @@ fun AnimatedCoverVideo(
             }
         videoPlayer.addListener(listener)
         onDispose {
-            playerView.get()?.videoSurfaceView?.animate()?.cancel()
+            playerView
+                .get()
+                ?.videoSurfaceView
+                ?.animate()
+                ?.cancel()
             videoPlayer.removeListener(listener)
             videoPlayer.release()
             YtLogger.d(TAG, "Released artwork video player")

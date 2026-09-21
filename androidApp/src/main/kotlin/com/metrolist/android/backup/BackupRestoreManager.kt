@@ -54,6 +54,49 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.time.Duration.Companion.milliseconds
 
+internal fun createFrameworkDatabaseSnapshot(
+    database: SQLiteDatabase,
+    source: File,
+    destination: File,
+) {
+    check(File(database.path).canonicalFile == source.canonicalFile) { "Unexpected database snapshot source" }
+    check(source.canonicalFile != destination.canonicalFile) { "Database snapshot must not replace its source" }
+    check(destination.parentFile?.let { it.mkdirs() || it.isDirectory } != false) { "Could not create snapshot directory" }
+    destination.delete()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        database.execSQL("VACUUM main INTO '${destination.canonicalPath.sqliteLiteral()}'")
+        return
+    }
+
+    // Android 9 compatibility WAL is not reflected by isWriteAheadLoggingEnabled.
+    val wasWriteAheadLoggingEnabled =
+        database.rawQuery("PRAGMA journal_mode", null).use { cursor ->
+            check(cursor.moveToFirst()) { "Could not read database journal mode" }
+            cursor.getString(0).equals("wal", ignoreCase = true)
+        }
+    database.disableWriteAheadLogging()
+    try {
+        database.rawQuery("PRAGMA journal_mode", null).use { cursor ->
+            check(cursor.moveToFirst() && !cursor.getString(0).equals("wal", ignoreCase = true)) {
+                "Could not disable write-ahead logging for snapshot"
+            }
+        }
+        database.beginTransaction()
+        try {
+            source.copyTo(destination, overwrite = true)
+            database.setTransactionSuccessful()
+        } finally {
+            database.endTransaction()
+        }
+    } finally {
+        if (wasWriteAheadLoggingEnabled) {
+            check(database.enableWriteAheadLogging()) { "Could not restore write-ahead logging" }
+        }
+    }
+}
+
+private fun String.sqliteLiteral(): String = replace("'", "''")
+
 class BackupRestoreManager(
     private val context: Context,
     private val database: MusicDatabase,
@@ -259,7 +302,7 @@ class BackupRestoreManager(
                     }
                 } catch (error: Throwable) {
                     runCatching { databaseRollback?.rollback() }.onFailure(error::addSuppressed)
-                    runCatching { Settings.shared.importBackupSettings(previousSettings) }
+                    runCatching { Settings.shared.restoreBackupSettingsSnapshot(previousSettings) }.onFailure(error::addSuppressed)
                     if (foundDb) {
                         runCatching { scheduleRestart() }
                         withContext(Dispatchers.Main) { Process.killProcess(Process.myPid()) }
@@ -276,11 +319,12 @@ class BackupRestoreManager(
         source: File,
         destination: File,
     ) {
-        check(destination.parentFile?.let { it.mkdirs() || it.isDirectory } != false) { "Could not create snapshot directory" }
-        destination.delete()
         val writableDatabase = database.openHelper.writableDatabase
         val openPath = writableDatabase.path ?: error("Database path unavailable")
         check(File(openPath).canonicalFile == source.canonicalFile) { "Unexpected database snapshot source" }
+        check(source.canonicalFile != destination.canonicalFile) { "Database snapshot must not replace its source" }
+        check(destination.parentFile?.let { it.mkdirs() || it.isDirectory } != false) { "Could not create snapshot directory" }
+        destination.delete()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             writableDatabase.execSQL("VACUUM main INTO '${destination.canonicalPath.sqliteLiteral()}'")
         } else {
@@ -294,9 +338,18 @@ class BackupRestoreManager(
         source: File,
         destination: File,
     ) {
-        val wasWriteAheadLoggingEnabled = writableDatabase.isWriteAheadLoggingEnabled
-        if (wasWriteAheadLoggingEnabled) writableDatabase.disableWriteAheadLogging()
+        val wasWriteAheadLoggingEnabled =
+            writableDatabase.query("PRAGMA journal_mode").use { cursor ->
+                check(cursor.moveToFirst()) { "Could not read database journal mode" }
+                cursor.getString(0).equals("wal", ignoreCase = true)
+            }
+        writableDatabase.disableWriteAheadLogging()
         try {
+            writableDatabase.query("PRAGMA journal_mode").use { cursor ->
+                check(cursor.moveToFirst() && !cursor.getString(0).equals("wal", ignoreCase = true)) {
+                    "Could not disable write-ahead logging for snapshot"
+                }
+            }
             writableDatabase.beginTransaction()
             try {
                 source.copyTo(destination, overwrite = true)
@@ -520,8 +573,6 @@ class BackupRestoreManager(
             restored.close()
         }
     }
-
-    private fun String.sqliteLiteral(): String = replace("'", "''")
 
     private fun String.sqlIdentifier(): String = "\"${replace("\"", "\"\"")}\""
 

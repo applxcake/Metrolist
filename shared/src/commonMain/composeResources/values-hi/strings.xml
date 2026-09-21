@@ -1089,6 +1089,7 @@
     <string name="import_error_youtube_dedicated_flow">YouTube प्लेलिस्ट को समर्पित YouTube आयात प्रक्रिया के माध्यम से आयात किया जाना चाहिए</string>
     <string name="import_error_invalid_youtube_url">अमान्य YouTube प्लेलिस्ट URL</string>
     <string name="import_default_imported_playlist_title">आयातित प्लेलिस्ट</string>
+    <string name="startup_error_title">Metrolist शुरू करने में गड़बड़ी</string>
     <string name="startup_error_message">Metrolist अपनी नेटिव रनटाइम या अस्थायी स्टोरेज को आरंभ नहीं कर सकता।\n\nस्थान: %1$s\nएरर: %2$s\n\nडिस्क स्पेस खाली करें या अस्थायी डाइरेक्टरी को समायोजित करें, फिर Metrolist फिर से शुरू करें।</string>
     <string name="artist_type">कलाकार</string>
     <string name="playlist_type">प्लेलिस्ट</string>

@@ -62,7 +62,10 @@ object AppLogger {
         ERROR,
     }
 
-    fun initialize(coroutineScope: CoroutineScope) {
+    fun initialize(
+        coroutineScope: CoroutineScope,
+        onUncaughtException: (() -> Unit)? = null,
+    ) {
         if (isInitialized.getAndSet(true)) return
 
         scope = coroutineScope
@@ -117,10 +120,14 @@ object AppLogger {
         val defaultUncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             try {
-                error("UncaughtException", "Thread '${thread.name}' crashed", throwable)
+                error("UncaughtException", "Uncaught exception type=${throwable::class.simpleName ?: "Throwable"}")
                 flush()
             } finally {
-                defaultUncaughtExceptionHandler?.uncaughtException(thread, throwable)
+                if (onUncaughtException != null) {
+                    runCatching(onUncaughtException)
+                } else {
+                    defaultUncaughtExceptionHandler?.uncaughtException(thread, throwable)
+                }
             }
         }
     }

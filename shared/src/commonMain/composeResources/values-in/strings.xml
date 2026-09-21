@@ -1150,6 +1150,7 @@
     <string name="import_error_no_tracks_to_import">Tidak ada lagu untuk diimpor</string>
     <string name="import_error_generic">Impor gagal</string>
     <string name="import_source_youtube_music">YouTube Music</string>
+    <string name="startup_error_title">Kesalahan saat memulai Metrolist</string>
     <string name="startup_error_message">Metrolist tidak dapat menginisialisasi runtime native atau penyimpanan sementaranya.\n\nLokasi: %1$s\nKesalahan: %2$s\n\nKosongkan ruang penyimpanan atau atur penyimpanan sementara, lalu mulai ulang Metrolist.</string>
     <string name="subtitles">Subtitles</string>
     <string name="open_miniplayer">Buka pemutar mini</string>

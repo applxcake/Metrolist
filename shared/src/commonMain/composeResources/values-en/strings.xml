@@ -18,4 +18,5 @@
     <string name="import_error_local_files_require_local_playlist">Local audio files can only be imported into a local playlist.</string>
     <string name="import_error_file_read_failed">Could not read the playlist file. Choose it again and grant file access.</string>
     <string name="enable_animated_covers_desc">Display animated covers from Spotify and Apple Music through Lyprio when available. Uses more storage and mobile data.</string>
+    <string name="startup_error_title">Metrolist startup error</string>
 </resources>

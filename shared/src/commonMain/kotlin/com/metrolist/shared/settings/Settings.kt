@@ -475,6 +475,15 @@ class Settings(
         importSettings(backup, backupExcludedKeys)
     }
 
+    fun restoreBackupSettingsSnapshot(snapshot: PortableSettings) {
+        validatePortableSettings(snapshot)
+        val snapshotKeys = snapshot.entries.mapTo(mutableSetOf(), PortableSetting::key)
+        settings.keys
+            .filter { it in settingTypes && it !in backupExcludedKeys && it !in snapshotKeys }
+            .forEach(settings::remove)
+        importSettings(snapshot, backupExcludedKeys)
+    }
+
     private fun importSettings(
         backup: PortableSettings,
         excludedKeys: Set<String>,

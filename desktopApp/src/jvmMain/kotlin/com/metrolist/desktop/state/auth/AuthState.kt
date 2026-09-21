@@ -8,6 +8,7 @@ package com.metrolist.desktop.state
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.metrolist.innertubex.models.AccountInfo
 import com.metrolist.innertubex.utils.sanitizeCookieString
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.settings.Settings
@@ -37,16 +38,28 @@ object AuthState {
         visitorData: String,
         dataSyncId: String,
         authUser: String = Settings.shared.innerTubeAuthUser,
+        accountInfo: AccountInfo? = null,
         refreshData: Boolean = true,
     ) {
         LibraryDeletionTracker.clear()
         val sanitizedCookie = sanitizeCookieString(cookie)
         val sanitizedAuthUser = sanitizeAuthUser(authUser)
+        val accountChanged =
+            sanitizedCookie != Settings.shared.innerTubeCookie ||
+                dataSyncId != Settings.shared.dataSyncId ||
+                sanitizedAuthUser != Settings.shared.innerTubeAuthUser
         GlobalYouTube.updateSession(sanitizedCookie, visitorData, dataSyncId, sanitizedAuthUser, useLoginForBrowse = true)
         Settings.shared.innerTubeCookie = sanitizedCookie
         Settings.shared.visitorData = visitorData
         Settings.shared.dataSyncId = dataSyncId
         Settings.shared.innerTubeAuthUser = sanitizedAuthUser
+        (accountInfo ?: AccountInfo("", null, null, null).takeIf { accountChanged })?.let { info ->
+            Settings.shared.accountName = info.name
+            Settings.shared.accountEmail = info.email.orEmpty()
+            Settings.shared.accountChannelHandle = info.channelHandle.orEmpty()
+            Settings.shared.accountThumbnail = info.thumbnailUrl.orEmpty()
+            profilePicUrl = info.thumbnailUrl
+        }
 
         Settings.shared.useLoginForBrowse = true
 
@@ -90,9 +103,9 @@ object AuthState {
             scope.launch {
                 try {
                     val info = GlobalYouTubeRepository.instance.getAccountInfo()
-                    if (info != null && generation == accountInfoGeneration && isSignedIn) {
+                    if (info != null && info.name != "Unknown" && generation == accountInfoGeneration && isSignedIn) {
                         profilePicUrl = info.thumbnailUrl
-                        Settings.shared.accountName = info.name.takeUnless { it == "Unknown" }.orEmpty()
+                        Settings.shared.accountName = info.name
                         Settings.shared.accountEmail = info.email.orEmpty()
                         Settings.shared.accountChannelHandle = info.channelHandle.orEmpty()
                         Settings.shared.accountThumbnail = info.thumbnailUrl ?: ""

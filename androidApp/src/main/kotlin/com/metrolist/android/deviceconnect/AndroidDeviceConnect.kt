@@ -9,7 +9,6 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
@@ -31,18 +30,16 @@ object AndroidDeviceConnect {
     ): Boolean =
         manager.playbackSync.intercept(command, expectedQueue = expectedQueue) || AndroidListenTogetherManager.isGuestPlaybackLocked
 
-    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
     internal fun requiredLocalNetworkPermission(): String? = deviceConnectLocalNetworkPermission(Build.VERSION.SDK_INT)
 
-    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
     internal fun canUseLocalNetwork(context: Context): Boolean =
         requiredLocalNetworkPermission()?.let { permission ->
             ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
         } ?: true
 }
 
-@RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
-internal fun deviceConnectLocalNetworkPermission(sdkInt: Int): String? = Manifest.permission.ACCESS_LOCAL_NETWORK.takeIf { sdkInt >= 37 }
+internal fun deviceConnectLocalNetworkPermission(sdkInt: Int): String? =
+    if (sdkInt >= Build.VERSION_CODES.CINNAMON_BUN) Manifest.permission.ACCESS_LOCAL_NETWORK else null
 
 internal fun Int.toDeviceConnectRepeatMode(): DcRepeatMode =
     when (this) {

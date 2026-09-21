@@ -154,6 +154,38 @@ class PortableSettingsTest {
     }
 
     @Test
+    fun backupRollbackRestoresExactSnapshotAndPreservesInstallLocalSettings() {
+        val backing = FakeSettings()
+        val settings =
+            Settings(backing).apply {
+                dynamicTheme = false
+                innerTubeCookie = "original-cookie"
+                deviceConnectEnabled = true
+            }
+        val snapshot = settings.exportBackupSettings()
+
+        settings.importBackupSettings(
+            PortableSettings(
+                entries =
+                    listOf(
+                        PortableSetting("contentCountry", SettingType.STRING, "DE"),
+                        PortableSetting("dynamicTheme", SettingType.BOOLEAN, "true"),
+                        PortableSetting("innerTubeCookie", SettingType.STRING, "replacement-cookie"),
+                    ),
+            ),
+        )
+        backing.removedKeys.clear()
+        settings.restoreBackupSettingsSnapshot(snapshot)
+
+        assertEquals(setOf("contentCountry"), backing.removedKeys)
+        val restored = Settings(backing)
+        assertFalse(backing.hasKey("contentCountry"))
+        assertFalse(restored.dynamicTheme)
+        assertEquals("original-cookie", restored.innerTubeCookie)
+        assertTrue(restored.deviceConnectEnabled)
+    }
+
+    @Test
     fun importIgnoresSensitiveEntries() {
         val backing = FakeSettings()
         val settings = Settings(backing)
@@ -361,12 +393,14 @@ private class FakeSettings(
     private val stringBacked: Boolean = false,
 ) : KmpSettings {
     private val values = mutableMapOf<String, Any>()
+    val removedKeys = mutableSetOf<String>()
     override val keys get() = values.keys
     override val size get() = values.size
 
     override fun clear() = values.clear()
 
     override fun remove(key: String) {
+        removedKeys += key
         values.remove(key)
     }
 

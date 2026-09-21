@@ -429,4 +429,5 @@
     <string name="mysterious_fourth_tab">రహస్యమైన నాల్గవ ట్యాబ్</string>
     <string name="could_not_create_playlist">ప్లేలిస్టును చేయలేకపోయాము : %1$s</string>
     <string name="appearance_show_library_tab">గ్రంథాలయం ట్యాబ్ చూపించు</string>
+    <string name="startup_error_title">Metrolist ప్రారంభ లోపం</string>
 </resources>

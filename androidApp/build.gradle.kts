@@ -207,7 +207,6 @@ android {
                     "**/libquickjs.so",
                     "**/libsentry-android.so",
                     "**/libsentry.so",
-                    "**/libsqliteJni.so",
                 )
         }
     }
@@ -270,7 +269,6 @@ dependencies {
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
     implementation(libs.datastore)
-    implementation(libs.sqlite.bundled)
 
     // UI Utilities
     implementation(libs.palette)

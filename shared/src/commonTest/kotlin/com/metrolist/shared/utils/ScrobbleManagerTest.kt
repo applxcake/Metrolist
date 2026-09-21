@@ -1,5 +1,7 @@
 package com.metrolist.shared.utils
 
+import com.metrolist.shared.api.ScrobbleApiException
+import com.metrolist.shared.api.ScrobbleFailureDisposition
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.deviceconnect.DcScrobbleSession
 import com.metrolist.shared.model.ArtistTiny
@@ -33,7 +35,13 @@ class ScrobbleManagerTest {
 
     @AfterTest
     fun tearDown() {
-        Settings.replaceSharedForTest(null)
+        try {
+            // Clear cached test accounts without opening the real platform settings.
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            ScrobbleSessions.restorePersistedAccounts()
+        } finally {
+            Settings.replaceSharedForTest(null)
+        }
     }
 
     @Test
@@ -145,6 +153,97 @@ class ScrobbleManagerTest {
             withTimeout(2_000.milliseconds) { while (PendingScrobbleStore.all().isEmpty()) delay(1.milliseconds) }
 
             assertEquals(track.title, PendingScrobbleStore.all().single().track)
+        }
+
+    @Test
+    fun lastFmAuthenticationFailureLeavesAllAccountsIntact() =
+        runTest {
+            val lastFm = ScrobbleAccount(ScrobbleProvider.LAST_FM, "lastfm-user", "expired-session")
+            val listenBrainz = ScrobbleAccount(ScrobbleProvider.LISTEN_BRAINZ, "listenbrainz-user", "valid-token")
+            val submissions = mutableListOf<String>()
+            Settings.shared.innerTubeCookie = "SAPISID=youtube-session"
+            Settings.shared.discordAccessToken = "discord-access"
+            Settings.shared.discordRefreshToken = "discord-refresh"
+            ScrobbleSessions.connectLastFm(lastFm.account, lastFm.credential)
+            ScrobbleSessions.connectListenBrainz(listenBrainz.account, listenBrainz.credential)
+            val manager =
+                testManager(
+                    lastFm,
+                    submissions,
+                    submissionResult =
+                        Result.failure(
+                            ScrobbleApiException(
+                                "expired",
+                                ScrobbleFailureDisposition.AUTHENTICATION,
+                            ),
+                        ),
+                )
+
+            manager.onSongStart(song())
+            withTimeout(2_000.milliseconds) {
+                while (manager.session()?.completed != true) delay(1.milliseconds)
+            }
+
+            assertEquals(lastFm, ScrobbleSessions.current(ScrobbleProvider.LAST_FM))
+            assertEquals(listenBrainz, ScrobbleSessions.current(ScrobbleProvider.LISTEN_BRAINZ))
+            assertEquals("SAPISID=youtube-session", Settings.shared.innerTubeCookie)
+            assertEquals("discord-access", Settings.shared.discordAccessToken)
+            assertEquals("discord-refresh", Settings.shared.discordRefreshToken)
+        }
+
+    @Test
+    fun nowPlayingAuthenticationFailureKeepsTheAccount() =
+        runTest {
+            val lastFm = ScrobbleAccount(ScrobbleProvider.LAST_FM, "lastfm-user", "expired-session")
+            ScrobbleSessions.connectLastFm(lastFm.account, lastFm.credential)
+            val attempted = CompletableDeferred<Unit>()
+            val manager =
+                ScrobbleManager(
+                    scope = this,
+                    clock = { 1_000L },
+                    startRetryLoop = false,
+                    accountsOverride = { nowPlaying -> if (nowPlaying) listOf(lastFm) else emptyList() },
+                    nowPlayingOverride = { _, _ ->
+                        attempted.complete(Unit)
+                        Result.failure(
+                            ScrobbleApiException(
+                                "expired",
+                                ScrobbleFailureDisposition.AUTHENTICATION,
+                            ),
+                        )
+                    },
+                )
+
+            manager.onSongStart(song())
+            attempted.await()
+
+            assertEquals(lastFm, ScrobbleSessions.current(ScrobbleProvider.LAST_FM))
+        }
+
+    @Test
+    fun retryAuthenticationFailureDropsOnlyTheFailedSubmission() =
+        runTest {
+            val lastFm = ScrobbleAccount(ScrobbleProvider.LAST_FM, "lastfm-user", "expired-session")
+            ScrobbleSessions.connectLastFm(lastFm.account, lastFm.credential)
+            val pending = pending("expired", lastFm.provider, lastFm.account)
+            PendingScrobbleStore.upsert(pending)
+            val submissions = mutableListOf<String>()
+
+            testManager(
+                lastFm,
+                submissions,
+                submissionResult =
+                    Result.failure(
+                        ScrobbleApiException(
+                            "expired",
+                            ScrobbleFailureDisposition.AUTHENTICATION,
+                        ),
+                    ),
+            ).retryPendingScrobblesForTest()
+
+            assertEquals(listOf(pending.track), submissions)
+            assertEquals(lastFm, ScrobbleSessions.current(ScrobbleProvider.LAST_FM))
+            assertEquals(emptyList(), PendingScrobbleStore.all())
         }
 
     @Test

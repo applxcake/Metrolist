@@ -76,12 +76,35 @@ val AUTH_USER_REGEX =
         """(?:\*\*\*AUTH USER\*\*\*|x-goog-authuser|X-Goog-AuthUser|SESSION_INDEX)["']?\s*[:=]?\s*["']?([0-9]+)""",
         setOf(RegexOption.IGNORE_CASE),
     )
+private val ACCOUNT_NAME_REGEX = tokenFieldRegex("ACCOUNT NAME")
+private val ACCOUNT_EMAIL_REGEX = tokenFieldRegex("ACCOUNT EMAIL")
+private val ACCOUNT_CHANNEL_HANDLE_REGEX = tokenFieldRegex("ACCOUNT CHANNEL HANDLE")
 
 data class ParsedToken(
     val cookie: String,
     val visitorData: String?,
     val dataSyncId: String?,
     val authUser: String?,
+    val isStructured: Boolean,
+    val accountName: String?,
+    val accountEmail: String?,
+    val accountChannelHandle: String?,
+) {
+    fun resolveAccountInfo(fallback: AccountInfo): AccountInfo =
+        AccountInfo(
+            name = accountName?.takeIf(String::isNotBlank) ?: fallback.name,
+            email = accountEmail?.takeIf(String::isNotBlank) ?: fallback.email,
+            channelHandle = accountChannelHandle?.takeIf(String::isNotBlank) ?: fallback.channelHandle,
+            thumbnailUrl = fallback.thumbnailUrl,
+        )
+}
+
+data class TokenLoginCredentials(
+    val cookie: String,
+    val visitorData: String,
+    val dataSyncId: String,
+    val authUser: String,
+    val accountInfo: AccountInfo,
 )
 
 data class TokenLoginText(
@@ -114,8 +137,8 @@ fun normalizeCookieInput(input: String): String {
             val cookies =
                 when (root) {
                     is JsonArray -> root
-                    is JsonObject -> root["cookies"] as? JsonArray ?: return@runCatching emptyList()
-                    else -> return@runCatching emptyList()
+                    is JsonObject -> root["cookies"] as? JsonArray ?: return@runCatching null
+                    else -> return@runCatching null
                 }
             cookies
                 .mapNotNull { element ->
@@ -205,14 +228,61 @@ fun sanitizeAuthUser(authUser: String): String = authUser.filter { it.isDigit() 
 
 fun hasAuthCookie(cookie: String): Boolean = hasSupportedYouTubeAuthCookie(cookie)
 
+private fun tokenFieldRegex(name: String) =
+    Regex("""\*\*\*$name\*\*\*\s*=?\s*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+
+private fun Regex.tokenField(token: String): String? = find(token)?.groupValues?.get(1)?.trim()
+
+fun ParsedToken.resolveCredentials(
+    existingCookie: String,
+    existingVisitorData: String,
+    existingDataSyncId: String,
+    existingAuthUser: String,
+    existingAccountInfo: AccountInfo,
+): TokenLoginCredentials {
+    val normalizedCookie = sanitizeCookie(cookie)
+    val sameCookie = normalizedCookie == sanitizeCookie(existingCookie)
+    val resolvedDataSyncId = sanitizeDataSyncId(dataSyncId ?: existingDataSyncId.takeIf { sameCookie }.orEmpty())
+    val resolvedAuthUser =
+        sanitizeAuthUser(
+            authUser ?: existingAuthUser.takeIf { sameCookie && !isStructured }.orEmpty(),
+        )
+    val sameAccount =
+        sameCookie &&
+            resolvedDataSyncId == sanitizeDataSyncId(existingDataSyncId) &&
+            resolvedAuthUser == sanitizeAuthUser(existingAuthUser)
+    val resolvedAccountInfo =
+        if (sameAccount) {
+            resolveAccountInfo(existingAccountInfo)
+        } else {
+            AccountInfo(
+                name = accountName?.takeIf { it.isNotBlank() && it != existingAccountInfo.name }.orEmpty(),
+                email = accountEmail?.takeIf { it.isNotBlank() && it != existingAccountInfo.email.orEmpty() },
+                channelHandle =
+                    accountChannelHandle?.takeIf {
+                        it.isNotBlank() && it != existingAccountInfo.channelHandle.orEmpty()
+                    },
+                thumbnailUrl = null,
+            )
+        }
+    return TokenLoginCredentials(
+        cookie = normalizedCookie,
+        visitorData = sanitizeVisitorData(visitorData ?: existingVisitorData.takeIf { sameCookie }.orEmpty()),
+        dataSyncId = resolvedDataSyncId,
+        authUser = resolvedAuthUser,
+        accountInfo = resolvedAccountInfo,
+    )
+}
+
 fun parseToken(token: String): ParsedToken {
+    val isStructured = token.contains("***")
     val cookie =
         COOKIE_REGEX
             .find(token)
             ?.groupValues
             ?.get(1)
             ?.let(::sanitizeCookie)
-            ?: if (!token.contains("***")) sanitizeCookie(token) else ""
+            ?: if (!isStructured) sanitizeCookie(token) else ""
     val visitorData =
         VISITOR_DATA_REGEX
             .find(token)
@@ -231,7 +301,16 @@ fun parseToken(token: String): ParsedToken {
             ?.groupValues
             ?.get(1)
             ?.let(::sanitizeAuthUser)
-    return ParsedToken(cookie, visitorData, dataSyncId, authUser)
+    return ParsedToken(
+        cookie = cookie,
+        visitorData = visitorData,
+        dataSyncId = dataSyncId,
+        authUser = authUser,
+        isStructured = isStructured,
+        accountName = ACCOUNT_NAME_REGEX.tokenField(token),
+        accountEmail = ACCOUNT_EMAIL_REGEX.tokenField(token),
+        accountChannelHandle = ACCOUNT_CHANNEL_HANDLE_REGEX.tokenField(token),
+    )
 }
 
 fun buildTokenText(
@@ -258,9 +337,7 @@ fun buildTokenText(
             add("***DATASYNC ID*** =$sanitizedDataSyncId")
         }
         val sanitizedAuthUser = sanitizeAuthUser(authUser)
-        if (sanitizedAuthUser != "0") {
-            add("***AUTH USER*** =$sanitizedAuthUser")
-        }
+        add("***AUTH USER*** =$sanitizedAuthUser")
         add("***ACCOUNT NAME*** =$accountName")
         add("***ACCOUNT EMAIL*** =$accountEmail")
         add("***ACCOUNT CHANNEL HANDLE*** =$accountChannelHandle")
@@ -277,10 +354,6 @@ fun TokenLoginScreen(
     val coroutineScope = rememberCoroutineScope()
 
     var rawToken by remember { mutableStateOf("") }
-    var cookie by remember { mutableStateOf("") }
-    var visitorData by remember { mutableStateOf("") }
-    var dataSyncId by remember { mutableStateOf("") }
-    var authUser by remember { mutableStateOf("0") }
     var showToken by remember { mutableStateOf(false) }
     var hasSavedToken by remember { mutableStateOf(authManager.innerTubeCookie.isNotBlank()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -307,10 +380,6 @@ fun TokenLoginScreen(
             }
         }
 
-        cookie = savedCookie
-        visitorData = savedVisitorData
-        dataSyncId = savedDataSyncId
-        authUser = savedAuthUser
         hasSavedToken = savedCookie.isNotBlank()
         rawToken =
             buildTokenText(
@@ -363,12 +432,7 @@ fun TokenLoginScreen(
                         onRawTokenChange = { newValue ->
                             rawToken = newValue
                             errorMessage = null
-                            val parsedToken = parseToken(newValue)
-                            val parsedCookie = parsedToken.cookie
-                            cookie = parsedCookie
-                            visitorData = parsedToken.visitorData.orEmpty()
-                            dataSyncId = parsedToken.dataSyncId.orEmpty()
-                            authUser = parsedToken.authUser.orEmpty()
+                            val parsedCookie = parseToken(newValue).cookie
 
                             if (parsedCookie.isNotEmpty() && !hasAuthCookie(parsedCookie)) {
                                 errorMessage = text.parsedCookieMissingAuthError
@@ -380,7 +444,8 @@ fun TokenLoginScreen(
                         primaryAction = primaryAction,
                         isSaving = isSaving,
                         onSave = {
-                            val normalizedCookie = sanitizeCookie(cookie)
+                            val parsedToken = parseToken(rawToken)
+                            val normalizedCookie = sanitizeCookie(parsedToken.cookie)
                             if (normalizedCookie.isBlank()) {
                                 errorMessage = text.emptyCookieError
                                 return@TokenLoginBody
@@ -394,12 +459,26 @@ fun TokenLoginScreen(
                             isSaving = true
                             coroutineScope.launch {
                                 try {
+                                    val credentials =
+                                        parsedToken.resolveCredentials(
+                                            existingCookie = authManager.innerTubeCookie,
+                                            existingVisitorData = authManager.visitorData,
+                                            existingDataSyncId = authManager.dataSyncId,
+                                            existingAuthUser = authManager.authUser,
+                                            existingAccountInfo =
+                                                AccountInfo(
+                                                    authManager.accountName,
+                                                    authManager.accountEmail,
+                                                    authManager.accountChannelHandle,
+                                                    authManager.accountThumbnail,
+                                                ),
+                                        )
                                     authManager.saveCredentials(
-                                        cookie = normalizedCookie,
-                                        visitorData = sanitizeVisitorData(visitorData),
-                                        dataSyncId = sanitizeDataSyncId(dataSyncId),
-                                        accountInfo = AccountInfo("", null, null, null),
-                                        authUser = sanitizeAuthUser(authUser),
+                                        cookie = credentials.cookie,
+                                        visitorData = credentials.visitorData,
+                                        dataSyncId = credentials.dataSyncId,
+                                        accountInfo = credentials.accountInfo,
+                                        authUser = credentials.authUser,
                                     )
 
                                     withTimeoutOrNull(10_000L.milliseconds) {

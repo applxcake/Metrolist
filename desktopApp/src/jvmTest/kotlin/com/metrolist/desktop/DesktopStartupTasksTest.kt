@@ -12,12 +12,79 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class DesktopStartupTasksTest {
+    @Test
+    fun terminationWatchdogIsIndependentOfBlockingCleanup() {
+        val cleanupStarted = CountDownLatch(1)
+        val releaseCleanup = CountDownLatch(1)
+        val cleanupFinished = CountDownLatch(1)
+        val forceTerminated = CountDownLatch(1)
+
+        try {
+            runBoundedShutdown(
+                timeoutMillis = 25L,
+                beginShutdown = {
+                    cleanupStarted.countDown()
+                    try {
+                        releaseCleanup.await()
+                    } finally {
+                        cleanupFinished.countDown()
+                    }
+                },
+                terminate = { error("cleanup did not block") },
+                forceTerminate = forceTerminated::countDown,
+            )
+
+            assertTrue(cleanupStarted.await(2L, TimeUnit.SECONDS))
+            assertTrue(forceTerminated.await(2L, TimeUnit.SECONDS))
+        } finally {
+            releaseCleanup.countDown()
+            assertTrue(cleanupFinished.await(2L, TimeUnit.SECONDS))
+        }
+    }
+
+    @Test
+    fun terminationWatchdogForcesBlockedGracefulTermination() {
+        val terminationStarted = CountDownLatch(1)
+        val releaseTermination = CountDownLatch(1)
+        val terminationFinished = CountDownLatch(1)
+        val forceTerminatedWhileBlocked = CountDownLatch(1)
+
+        try {
+            runBoundedShutdown(
+                timeoutMillis = 1_000L,
+                beginShutdown = { terminate -> terminate() },
+                terminate = {
+                    terminationStarted.countDown()
+                    try {
+                        releaseTermination.await()
+                    } finally {
+                        terminationFinished.countDown()
+                    }
+                },
+                forceTerminate = {
+                    if (terminationStarted.count == 0L && releaseTermination.count > 0L) {
+                        forceTerminatedWhileBlocked.countDown()
+                    }
+                },
+            )
+
+            assertTrue(terminationStarted.await(2L, TimeUnit.SECONDS))
+            assertTrue(forceTerminatedWhileBlocked.await(2L, TimeUnit.SECONDS))
+        } finally {
+            releaseTermination.countDown()
+            assertTrue(terminationFinished.await(2L, TimeUnit.SECONDS))
+        }
+    }
+
     @Test
     fun visitorFetchDoesNotBlockStartup() =
         runBlocking {

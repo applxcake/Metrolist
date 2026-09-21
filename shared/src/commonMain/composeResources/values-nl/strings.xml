@@ -1304,4 +1304,5 @@
     <string name="lyrics_upstream_providers_desc">Zet de bron prioriteit met de knoppen. Schakel elke bron aan of uit. De app probeert de ingeschakelde bronnen in deze volgorde.</string>
     <string name="lyrics_source_preference">Tekst bron voor keur</string>
     <string name="lyrics_offset">Songtekst Offzet</string>
+    <string name="startup_error_title">Opstartfout van Metrolist</string>
 </resources>

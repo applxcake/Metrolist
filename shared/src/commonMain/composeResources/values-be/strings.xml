@@ -166,4 +166,5 @@
     <string name="import_error_local_files_require_local_playlist">Лакальныя аўдыяфайлы можна імпартаваць толькі ў лакальны плэйліст.</string>
     <string name="import_error_file_read_failed">Не ўдалося прачытаць файл плэйліста. Выберыце яго яшчэ раз і дайце доступ да файла.</string>
     <string name="enable_animated_covers_desc">Паказваць аніміраваныя вокладкі са Spotify і Apple Music праз Lyprio, калі яны даступныя. Выкарыстоўвае больш памяці і мабільных даных.</string>
+    <string name="startup_error_title">Памылка запуску Metrolist</string>
 </resources>

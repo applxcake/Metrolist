@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.AuthState
+import com.metrolist.innertubex.models.AccountInfo
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.account_sign_in
 import com.metrolist.shared.generated.resources.back
@@ -44,10 +45,8 @@ import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.buildTokenText
 import com.metrolist.shared.ui.hasAuthCookie
 import com.metrolist.shared.ui.parseToken
-import com.metrolist.shared.ui.sanitizeAuthUser
+import com.metrolist.shared.ui.resolveCredentials
 import com.metrolist.shared.ui.sanitizeCookie
-import com.metrolist.shared.ui.sanitizeDataSyncId
-import com.metrolist.shared.ui.sanitizeVisitorData
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -59,10 +58,6 @@ fun TokenLoginDialog(
     val coroutineScope = rememberCoroutineScope()
 
     var rawToken by remember { mutableStateOf("") }
-    var cookie by remember { mutableStateOf("") }
-    var visitorData by remember { mutableStateOf("") }
-    var dataSyncId by remember { mutableStateOf("") }
-    var authUser by remember { mutableStateOf("0") }
     var showToken by remember { mutableStateOf(false) }
     var hasSavedToken by remember { mutableStateOf(Settings.shared.innerTubeCookie.isNotBlank()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -84,10 +79,6 @@ fun TokenLoginDialog(
             }
         }
 
-        cookie = savedCookie
-        visitorData = savedVisitorData
-        dataSyncId = savedDataSyncId
-        authUser = savedAuthUser
         hasSavedToken = savedCookie.isNotBlank()
         rawToken =
             buildTokenText(
@@ -95,9 +86,9 @@ fun TokenLoginDialog(
                 savedVisitorData,
                 savedDataSyncId,
                 savedAuthUser,
-                accountName = "",
-                accountEmail = "",
-                accountChannelHandle = "",
+                accountName = Settings.shared.accountName,
+                accountEmail = Settings.shared.accountEmail,
+                accountChannelHandle = Settings.shared.accountChannelHandle,
             )
         showToken = false
     }
@@ -128,12 +119,7 @@ fun TokenLoginDialog(
                     onRawTokenChange = { newValue ->
                         rawToken = newValue
                         errorMessage = null
-                        val parsedToken = parseToken(newValue)
-                        val parsedCookie = parsedToken.cookie
-                        cookie = parsedCookie
-                        visitorData = parsedToken.visitorData.orEmpty()
-                        dataSyncId = parsedToken.dataSyncId.orEmpty()
-                        authUser = parsedToken.authUser.orEmpty()
+                        val parsedCookie = parseToken(newValue).cookie
 
                         if (parsedCookie.isNotEmpty() && !hasAuthCookie(parsedCookie)) {
                             errorMessage = tokenLoginText.parsedCookieMissingAuthError
@@ -145,7 +131,8 @@ fun TokenLoginDialog(
                     primaryAction = if (hasSavedToken) strSaveChanges else strSignIn,
                     isSaving = isSaving,
                     onSave = {
-                        val normalizedCookie = sanitizeCookie(cookie)
+                        val parsedToken = parseToken(rawToken)
+                        val normalizedCookie = sanitizeCookie(parsedToken.cookie)
                         if (normalizedCookie.isBlank()) {
                             errorMessage = tokenLoginText.emptyCookieError
                             return@TokenLoginBody
@@ -159,11 +146,26 @@ fun TokenLoginDialog(
                         isSaving = true
                         coroutineScope.launch {
                             try {
+                                val credentials =
+                                    parsedToken.resolveCredentials(
+                                        existingCookie = Settings.shared.innerTubeCookie,
+                                        existingVisitorData = Settings.shared.visitorData,
+                                        existingDataSyncId = Settings.shared.dataSyncId,
+                                        existingAuthUser = Settings.shared.innerTubeAuthUser,
+                                        existingAccountInfo =
+                                            AccountInfo(
+                                                Settings.shared.accountName,
+                                                Settings.shared.accountEmail,
+                                                Settings.shared.accountChannelHandle,
+                                                Settings.shared.accountThumbnail,
+                                            ),
+                                    )
                                 AuthState.updateAuth(
-                                    cookie = normalizedCookie,
-                                    visitorData = sanitizeVisitorData(visitorData),
-                                    dataSyncId = sanitizeDataSyncId(dataSyncId),
-                                    authUser = sanitizeAuthUser(authUser),
+                                    cookie = credentials.cookie,
+                                    visitorData = credentials.visitorData,
+                                    dataSyncId = credentials.dataSyncId,
+                                    authUser = credentials.authUser,
+                                    accountInfo = credentials.accountInfo,
                                 )
                                 onSaved()
                             } catch (_: Exception) {

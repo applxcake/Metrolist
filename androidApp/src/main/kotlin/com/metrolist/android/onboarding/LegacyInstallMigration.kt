@@ -2,9 +2,8 @@ package com.metrolist.android.onboarding
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
-import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import androidx.sqlite.execSQL
 import com.metrolist.android.backup.BackupRestoreManager
+import com.metrolist.android.backup.createFrameworkDatabaseSnapshot
 import com.metrolist.shared.backup.BACKUP_DATABASE_ENTRY
 import com.metrolist.shared.db.getDatabaseBuilder
 import kotlinx.coroutines.CoroutineScope
@@ -116,8 +115,8 @@ class LegacyInstallMigration(
         source: File,
         destination: File,
     ) {
-        BundledSQLiteDriver().open(source.absolutePath).use { connection ->
-            connection.execSQL("VACUUM main INTO '${destination.absolutePath.replace("'", "''")}'")
+        SQLiteDatabase.openDatabase(source.path, null, SQLiteDatabase.OPEN_READWRITE).use { database ->
+            createFrameworkDatabaseSnapshot(database, source, destination)
         }
         check(destination.isFile && destination.length() > 0L) { "Could not snapshot the legacy database" }
     }

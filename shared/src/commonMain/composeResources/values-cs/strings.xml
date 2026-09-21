@@ -2106,4 +2106,5 @@
     <string name="check_for_updates">Zkontrolovat aktualizace</string>
     <string name="show_artist_icons">Zobrazit ikonky umělců</string>
     <string name="user_token">Uživatelský token</string>
+    <string name="startup_error_title">Chyba při spuštění aplikace Metrolist</string>
 </resources>

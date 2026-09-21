@@ -178,4 +178,5 @@
     <string name="import_error_local_files_require_local_playlist">ไฟล์เสียงในเครื่องสามารถนำเข้าได้เฉพาะในเพลย์ลิสต์ในเครื่องเท่านั้น</string>
     <string name="import_error_file_read_failed">ไม่สามารถอ่านไฟล์เพลย์ลิสต์ได้ โปรดเลือกอีกครั้งและอนุญาตการเข้าถึงไฟล์</string>
     <string name="enable_animated_covers_desc">แสดงปกแบบเคลื่อนไหวจาก Spotify และ Apple Music ผ่าน Lyprio เมื่อมีให้ใช้งาน โดยใช้พื้นที่จัดเก็บและอินเทอร์เน็ตมือถือมากขึ้น</string>
+    <string name="startup_error_title">ข้อผิดพลาดในการเริ่มต้น Metrolist</string>
 </resources>

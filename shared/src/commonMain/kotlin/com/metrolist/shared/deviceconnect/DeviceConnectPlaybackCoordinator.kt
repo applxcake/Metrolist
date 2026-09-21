@@ -2519,7 +2519,9 @@ class DeviceConnectPlaybackCoordinator(
         if (removed !in current.members) return
         val transition = message.snapshot
         if (transition == null) {
-            if (!isFollowing && peerId in followers && message.epoch == current.epoch) removeCommittedMember(removed)
+            if (!isFollowing && peerId in followers && message.epoch == current.epoch) {
+                removeCommittedMember(removed, requesterId = peerId)
+            }
             return
         }
         if (peerId != state.value.coordinatorId || !validLeaveTransition(message, transition, removed)) {
@@ -2551,7 +2553,10 @@ class DeviceConnectPlaybackCoordinator(
             snapshot.queueStateId == current.queueStateId && sameDcQueue(snapshot.playback.queue, current.playback.queue)
     }
 
-    private suspend fun removeCommittedMember(deviceId: String) {
+    private suspend fun removeCommittedMember(
+        deviceId: String,
+        requesterId: String? = null,
+    ) {
         val current = canonical ?: return
         if (deviceId !in current.members) return
         if (deviceId == localDeviceId()) {
@@ -2590,7 +2595,9 @@ class DeviceConnectPlaybackCoordinator(
                 audioOutputIds = updated.audioOutputIds,
                 queueStateId = updated.queueStateId,
             )
-        survivors.filter { it != localDeviceId() && it in peers }.forEach { sendChecked(it, notice) }
+        val recipients = survivors.filter { it != localDeviceId() && it in peers }
+        recipients.filterNot { it == requesterId }.forEach { sendChecked(it, notice) }
+        requesterId?.takeIf { it in recipients }?.let { sendChecked(it, notice) }
         if (deviceId in peers) sendChecked(deviceId, notice)
         canonical = updated
         followers.clear()

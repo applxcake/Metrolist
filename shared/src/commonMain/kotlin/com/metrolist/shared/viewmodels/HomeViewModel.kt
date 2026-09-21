@@ -449,7 +449,7 @@ class HomeViewModel(
                                             cachedLastFmAvatars[artist.name]
                                                 ?: runCatching {
                                                     GlobalYouTubeRepository.instance
-                                                        .searchFiltered(artist.name, SearchFilter.ARTIST)
+                                                        .searchFiltered(artist.name, SearchFilter.ARTIST, recordSearchHistory = false)
                                                         .items
                                                         .firstOrNull()
                                                         ?.let { (it as? ArtistItem)?.thumbnail }

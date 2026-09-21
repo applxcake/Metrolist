@@ -1681,6 +1681,7 @@
     <string name="song_type">Música</string>
     <string name="import_duplicate_playlist_skip">Pular</string>
     <string name="import_destination_favorites">Favoritos</string>
+    <string name="startup_error_title">Erro ao iniciar o Metrolist</string>
     <string name="startup_error_message">Metrolist não pode inicializar seu ambiente de execução nativo ou armazenamento temporário.\n\nLocal: %1$s\nErro: %2$s\n\nLibere espaço em disco ou ajuste o diretório temporário, depois reinicie o Metrolist.</string>
     <string name="subtitles">Legendas</string>
     <string name="active">Ativo</string>

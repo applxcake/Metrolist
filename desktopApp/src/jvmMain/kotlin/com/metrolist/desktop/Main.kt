@@ -141,6 +141,7 @@ import com.metrolist.shared.generated.resources.action_not_now
 import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.playback_error
+import com.metrolist.shared.generated.resources.startup_error_title
 import com.metrolist.shared.generated.resources.youtube_session_expired_message
 import com.metrolist.shared.generated.resources.youtube_session_expired_title
 import com.metrolist.shared.model.HomePageData
@@ -169,6 +170,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
@@ -562,27 +564,74 @@ private fun shutdownApp(onComplete: () -> Unit) {
     }
 }
 
+internal fun runBoundedShutdown(
+    timeoutMillis: Long = 2_000L,
+    beginShutdown: ((() -> Unit) -> Unit),
+    terminate: () -> Unit,
+    forceTerminate: () -> Unit,
+) {
+    val isTerminating = AtomicBoolean(false)
+    val terminateOnce = { if (isTerminating.compareAndSet(false, true)) terminate() }
+    Thread({
+        runCatching { Thread.sleep(timeoutMillis) }
+        forceTerminate()
+    }, "ShutdownWatchdog").apply {
+        priority = Thread.MAX_PRIORITY
+        start()
+    }
+    Thread({
+        try {
+            beginShutdown(terminateOnce)
+        } catch (_: Throwable) {
+            terminateOnce()
+        }
+    }, "ShutdownCleanup").apply {
+        priority = Thread.MAX_PRIORITY
+        start()
+    }
+}
+
+private fun terminateAfterFatalError() {
+    runBoundedShutdown(
+        beginShutdown = ::shutdownApp,
+        terminate = { exitProcess(1) },
+        forceTerminate = { Runtime.getRuntime().halt(1) },
+    )
+}
+
 private fun installGracefulShutdownSignals() {
     val handler =
         SignalHandler { signal ->
             AppLogger.info("Main", "Received ${signal.name} signal, shutting down")
-            Thread({
-                runCatching {
-                    shutdownApp { exitProcess(0) }
-                }
-                // Guarantee termination even if the shutdown path stalls.
-                Thread.sleep(2000)
-                exitProcess(0)
-            }, "GracefulShutdown").apply {
-                priority = Thread.MAX_PRIORITY
-                start()
-            }
+            runBoundedShutdown(
+                beginShutdown = ::shutdownApp,
+                terminate = { exitProcess(0) },
+                forceTerminate = { Runtime.getRuntime().halt(0) },
+            )
         }
     runCatching { Signal.handle(Signal("TERM"), handler) }
     runCatching { Signal.handle(Signal("INT"), handler) }
 }
 
 fun main() {
+    try {
+        runDesktopApp()
+    } catch (error: Throwable) {
+        runBoundedShutdown(
+            beginShutdown = { terminate ->
+                DesktopSingleInstance.release()
+                runCatching { DesktopLocaleManager.apply(Settings.shared.appLanguage) }
+                val title = runCatching { runBlocking { getString(Res.string.startup_error_title) } }.getOrNull()
+                System.err.println(listOfNotNull(title, error.javaClass.name).joinToString(": "))
+                terminate()
+            },
+            terminate = { exitProcess(1) },
+            forceTerminate = { Runtime.getRuntime().halt(1) },
+        )
+    }
+}
+
+private fun runDesktopApp() {
     if (!isDesktopPlatformSupported()) exitProcess(1)
     val isLinux = OsUtil.isLinux
     configureLinuxWindowIdentity()
@@ -594,7 +643,7 @@ fun main() {
     if (!DesktopSingleInstance.acquire()) return
     if (!startupRuntimeAvailable()) {
         DesktopSingleInstance.release()
-        return
+        exitProcess(1)
     }
     installGracefulShutdownSignals()
     DesktopBackupRestoreManager
@@ -617,7 +666,7 @@ fun main() {
     }
 
     // Initialize logging only after settings migration to avoid java.util.prefs/JUL class-init deadlocks.
-    AppLogger.initialize(applicationScope)
+    AppLogger.initialize(applicationScope, ::terminateAfterFatalError)
     AppLogger.setEnabled(settings.enableLogging)
     if (settings.desktopOnboardingComplete) SentryManager.initialize()
 

@@ -29,6 +29,7 @@ class ScrobbleManager internal constructor(
     startRetryLoop: Boolean,
     private val accountsOverride: ((Boolean) -> List<ScrobbleAccount>)? = null,
     private val submitOverride: (suspend (ScrobbleAccount, String, String, Long, String?, String?, Long?) -> Result<Unit>)? = null,
+    private val nowPlayingOverride: (suspend (ScrobbleAccount, SongItem) -> Result<Unit>)? = null,
 ) {
     constructor(scope: CoroutineScope) : this(scope, ::getCurrentTimeMillis, true)
 
@@ -297,7 +298,7 @@ class ScrobbleManager internal constructor(
                 if (!canReport(reportingGeneration)) return@launch
                 Logger.i(REPORTING_TAG, "now-playing attempt provider=${account.provider} generation=$reportingGeneration")
                 val result =
-                    when (account.provider) {
+                    nowPlayingOverride?.invoke(account, song) ?: when (account.provider) {
                         ScrobbleProvider.LAST_FM -> {
                             LastFM.updateNowPlaying(
                                 GlobalInnerTube.client,
@@ -325,10 +326,6 @@ class ScrobbleManager internal constructor(
                     REPORTING_TAG,
                     "now-playing outcome=${if (result.isSuccess) "success" else "failure"} provider=${account.provider} generation=$reportingGeneration",
                 )
-                val failure = result.exceptionOrNull() as? ScrobbleApiException
-                if (failure?.disposition == ScrobbleFailureDisposition.AUTHENTICATION) {
-                    ScrobbleSessions.disconnect(account.provider, account.credential)
-                }
             }
         }
     }
@@ -383,11 +380,11 @@ class ScrobbleManager internal constructor(
         if (failure == null) return
         val apiFailure = failure as? ScrobbleApiException
         when (apiFailure?.disposition) {
-            ScrobbleFailureDisposition.AUTHENTICATION -> {
-                ScrobbleSessions.disconnect(account.provider, account.credential)
+            ScrobbleFailureDisposition.AUTHENTICATION,
+            ScrobbleFailureDisposition.PERMANENT,
+            -> {
+                // Only an explicit user action may remove a persisted account.
             }
-
-            ScrobbleFailureDisposition.PERMANENT -> {}
 
             ScrobbleFailureDisposition.RETRY, null -> {
                 val pending =
@@ -444,7 +441,7 @@ class ScrobbleManager internal constructor(
                 }
 
                 apiFailure?.disposition == ScrobbleFailureDisposition.AUTHENTICATION -> {
-                    ScrobbleSessions.disconnect(account.provider, account.credential)
+                    PendingScrobbleStore.remove(pending.id)
                 }
 
                 apiFailure?.disposition == ScrobbleFailureDisposition.PERMANENT -> {
