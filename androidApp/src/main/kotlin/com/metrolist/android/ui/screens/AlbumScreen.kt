@@ -111,8 +111,9 @@ fun AlbumScreen(
     fun playQueue(
         songs: List<SongItem>,
         index: Int,
+        shuffleModeEnabled: Boolean? = null,
     ) {
-        playerConnection?.playQueue(songs, index, albumInfo?.title, finite = true)
+        playerConnection?.playQueue(songs, index, albumInfo?.title, finite = true, shuffleModeEnabled = shuffleModeEnabled)
     }
 
     fun downloadSongs(targetSongs: List<SongItem>) {
@@ -239,7 +240,7 @@ fun AlbumScreen(
                             },
                             onShuffle = {
                                 if (songs.isNotEmpty()) {
-                                    playQueue(songs.shuffled(), 0)
+                                    playerConnection?.shuffleQueue(songs, info.title, finite = true)
                                 }
                             },
                             onFavorite = { viewModel.toggleFavorite(info, songs) },
@@ -298,7 +299,7 @@ fun AlbumScreen(
                     showMenu = false
                 },
                 onShuffle = {
-                    playQueue(songs.shuffled(), 0)
+                    playerConnection?.shuffleQueue(songs, album.title, finite = true)
                     showMenu = false
                 },
                 onDownload = { downloadSongs(songs) },

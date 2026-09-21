@@ -573,8 +573,8 @@ fun SearchScreen(
                         dismissKeyboardAndFocus()
                         if (item is ArtistItem) {
                             scope.launch {
-                                GlobalYouTubeRepository.instance.getArtistSongs(item.id).shuffled().takeIf { it.isNotEmpty() }?.let {
-                                    playerConnection?.playQueue(it, 0, item.title)
+                                GlobalYouTubeRepository.instance.getArtistSongs(item.id).takeIf { it.isNotEmpty() }?.let {
+                                    playerConnection?.shuffleQueue(it, item.title)
                                 }
                             }
                         }
@@ -683,8 +683,8 @@ fun SearchScreen(
             onShuffleArtist = {
                 showArtistMenu = null
                 scope.launch {
-                    GlobalYouTubeRepository.instance.getArtistSongs(artist.id).shuffled().takeIf { it.isNotEmpty() }?.let {
-                        playerConnection?.playQueue(it, 0, artist.title)
+                    GlobalYouTubeRepository.instance.getArtistSongs(artist.id).takeIf { it.isNotEmpty() }?.let {
+                        playerConnection?.shuffleQueue(it, artist.title)
                     }
                 }
             },
@@ -715,9 +715,10 @@ fun SearchScreen(
                     GlobalYouTubeRepository.instance
                         .getPlaylist(playlist.id)
                         .playlistSongs()
-                        .shuffled()
                         .takeIf { it.isNotEmpty() }
-                        ?.let { playerConnection?.playQueue(it, 0, playlist.title, finite = true) }
+                        ?.let {
+                            playerConnection?.shuffleQueue(it, playlist.title, finite = true)
+                        }
                 }
             },
             onShare = {

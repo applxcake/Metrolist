@@ -20,6 +20,7 @@ import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueSnapshot
+import com.metrolist.shared.playback.MusicQueueState
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
@@ -39,6 +40,7 @@ data class ListenTogetherPlaybackRequest(
     val queue: List<SongItem> = emptyList(),
     val startIndex: Int = 0,
     val queueTitle: String? = null,
+    val shuffleModeEnabled: Boolean? = null,
 )
 
 internal fun preparePlayerDismissal(
@@ -49,6 +51,25 @@ internal fun preparePlayerDismissal(
     return {
         if (expectedRequestId != null && expectedRequestId == currentRequestId()) stop()
     }
+}
+
+internal fun queueSelectionTargetIndex(
+    index: Int,
+    currentIndex: Int,
+    isSuggested: Boolean,
+): Int = if (isSuggested && index > currentIndex) currentIndex + 1 else index
+
+internal fun queueEntryIndex(
+    state: MusicQueueState,
+    entryKey: Long,
+): Int? = state.entries.indexOfFirst { it.key == entryKey }.takeIf { it >= 0 }
+
+internal fun queueEntryIndices(
+    state: MusicQueueState,
+    entryKeys: Set<Long>,
+): Set<Int>? {
+    val indices = entryKeys.mapNotNullTo(mutableSetOf()) { queueEntryIndex(state, it) }
+    return indices.takeIf { it.size == entryKeys.size }
 }
 
 internal data class QueueUndo(
@@ -141,6 +162,8 @@ class PlayerConnection(
     val queueSongs: StateFlow<List<SongItem>> = _queueSongs.asStateFlow()
     private val _queueSnapshot = MutableStateFlow(MusicQueueSnapshot())
     val queueSnapshot: StateFlow<MusicQueueSnapshot> = _queueSnapshot.asStateFlow()
+    private val _queueState = MutableStateFlow(MusicQueueState())
+    val queueState: StateFlow<MusicQueueState> = _queueState.asStateFlow()
 
     private val _currentMediaItemIndex = MutableStateFlow(-1)
     val currentMediaItemIndex: StateFlow<Int> = _currentMediaItemIndex.asStateFlow()
@@ -304,6 +327,9 @@ class PlayerConnection(
             }
         }
         scope.launch {
+            player.queueState.collect { _queueState.value = it }
+        }
+        scope.launch {
             player.queueSnapshots.collect {
                 _queueSnapshot.value = it
                 _queueSongs.value = it.displayedItems
@@ -429,17 +455,38 @@ class PlayerConnection(
         index: Int,
         expectedQueue: MusicQueueSnapshot = _queueSnapshot.value,
     ) {
-        val currentIndex = expectedQueue.currentIndex.takeIf { it >= 0 } ?: return
-        val currentQueue = expectedQueue.displayedItems
-        if (index !in currentQueue.indices || index == currentIndex) return
-        val targetIndex = if (index < currentIndex) currentIndex else (currentIndex + 1).coerceAtMost(currentQueue.lastIndex)
-        val song = currentQueue[index]
+        val player = musicService?.player ?: return
+        if (player.queueSnapshot() != expectedQueue) return
+        val entryKey =
+            player.queueState.value.entries
+                .getOrNull(index)
+                ?.key ?: return
+        playNextQueueEntry(entryKey)
+    }
+
+    fun playNextQueueEntry(entryKey: Long) {
+        val player = musicService?.player ?: return
+        val state = player.queueState.value
+        val index = queueEntryIndex(state, entryKey) ?: return
+        val currentIndex = state.currentIndex.takeIf { it >= 0 } ?: return
+        if (index == currentIndex) return
+        val targetIndex = if (index < currentIndex) currentIndex else (currentIndex + 1).coerceAtMost(state.entries.lastIndex)
+        val song = state.entries[index].song
         val updatedSong =
             song
                 .copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY)
                 .takeIf { song.queueSourceTitle.isRecommendedQueueSource() && index > currentIndex }
         if (index == targetIndex && updatedSong == null) return
-        moveQueueItem(index, targetIndex, expectedQueue, updatedSong)
+        moveQueueEntry(entryKey, state.entries[targetIndex].key, updatedSong)
+    }
+
+    fun shuffleQueue(
+        songs: List<SongItem>,
+        queueTitle: String? = null,
+        finite: Boolean = false,
+    ) {
+        if (songs.isEmpty()) return
+        playQueue(songs, songs.indices.random(), queueTitle, finite, shuffleModeEnabled = true)
     }
 
     fun playQueue(
@@ -447,6 +494,7 @@ class PlayerConnection(
         startIndex: Int = 0,
         queueTitle: String? = null,
         finite: Boolean = false,
+        shuffleModeEnabled: Boolean? = null,
     ) {
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
             val selectedSong = songs.getOrElse(startIndex) { songs.firstOrNull() } ?: return
@@ -456,17 +504,19 @@ class PlayerConnection(
                     queue = songs,
                     startIndex = startIndex,
                     queueTitle = queueTitle,
+                    shuffleModeEnabled = shuffleModeEnabled,
                 ),
             )
             return
         }
-        if (AndroidDeviceConnect.intercept(
-                DcPlaybackCommand(DcPlaybackAction.REPLACE_QUEUE, songs = songs, index = startIndex, title = queueTitle, finite = finite),
-            )
-        ) {
-            return
-        }
-        playQueueInternal(songs, startIndex, queueTitle, finite)
+        Settings.shared.androidMiniPlayerVisible = true
+        musicService?.playQueue(
+            songs,
+            startIndex,
+            queueTitle = queueTitle,
+            finite = finite,
+            shuffleModeEnabled = shuffleModeEnabled,
+        )
     }
 
     private fun playQueueInternal(
@@ -474,9 +524,17 @@ class PlayerConnection(
         startIndex: Int,
         queueTitle: String?,
         finite: Boolean,
+        shuffleModeEnabled: Boolean? = null,
     ) {
         Settings.shared.androidMiniPlayerVisible = true
-        musicService?.playQueue(songs, startIndex, queueTitle = queueTitle, finite = finite, fromRemote = true)
+        musicService?.playQueue(
+            songs,
+            startIndex,
+            queueTitle = queueTitle,
+            finite = finite,
+            fromRemote = true,
+            shuffleModeEnabled = shuffleModeEnabled,
+        )
     }
 
     fun togglePlayPause() {
@@ -567,6 +625,8 @@ class PlayerConnection(
         toIndex: Int = -1,
     ) {
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
+        val player = musicService?.player ?: return
+        if (player.queueSnapshot() != expectedQueue) return
         if (AndroidDeviceConnect.intercept(
                 DcPlaybackCommand(DcPlaybackAction.SELECT, index = index, toIndex = toIndex),
                 expectedQueue = expectedQueue,
@@ -574,9 +634,34 @@ class PlayerConnection(
         ) {
             return
         }
-        val player = musicService?.player ?: return
         if (toIndex >= 0 && toIndex != index) player.moveQueueItem(index, toIndex)
         player.skipToQueueItem(if (toIndex >= 0) toIndex else index)
+    }
+
+    fun skipToQueueEntry(entryKey: Long) {
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
+        val player = musicService?.player ?: return
+        val state = player.queueState.value
+        val index = queueEntryIndex(state, entryKey) ?: return
+        val targetIndex =
+            queueSelectionTargetIndex(
+                index = index,
+                currentIndex = state.currentIndex,
+                isSuggested =
+                    state.entries[index]
+                        .song.queueSourceTitle
+                        .isRecommendedQueueSource(),
+            )
+        val expectedQueue = player.queueSnapshot()
+        if (AndroidDeviceConnect.intercept(
+                DcPlaybackCommand(DcPlaybackAction.SELECT, index = index, toIndex = targetIndex),
+                expectedQueue = expectedQueue,
+            )
+        ) {
+            return
+        }
+        if (targetIndex != index) player.moveQueueItem(index, targetIndex)
+        player.skipToQueueItem(targetIndex)
     }
 
     fun setPlaybackSpeed(speed: Float) {
@@ -653,21 +738,30 @@ class PlayerConnection(
     }
 
     fun addToQueue(index: Int) {
+        val entryKey =
+            _queueState.value.entries
+                .getOrNull(index)
+                ?.key ?: return
+        addQueueEntry(entryKey)
+    }
+
+    fun addQueueEntry(entryKey: Long) {
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
-        val currentIndex = currentQueueIndex() ?: return
-        val currentQueue = _queueSongs.value
-        val song = currentQueue.getOrNull(index) ?: return
-        val isSuggested = song.queueSourceTitle.isRecommendedQueueSource() && index > currentIndex
+        val player = musicService?.player ?: return
+        val state = player.queueState.value
+        val index = queueEntryIndex(state, entryKey) ?: return
+        val song = state.entries[index].song
+        val isSuggested = song.queueSourceTitle.isRecommendedQueueSource() && index > state.currentIndex
         if (isSuggested) {
             val firstSuggestedIndex =
-                currentQueue.indices.firstOrNull {
-                    it > currentIndex &&
-                        currentQueue[it].queueSourceTitle.isRecommendedQueueSource()
-                }
-                    ?: currentQueue.size
-            val updatedSong = song.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY)
-            val targetIndex = firstSuggestedIndex.coerceAtMost(currentQueue.size - 1)
-            moveQueueItem(index, targetIndex, updatedItem = updatedSong)
+                state.entries.indices.firstOrNull {
+                    it > state.currentIndex &&
+                        state.entries[it]
+                            .song.queueSourceTitle
+                            .isRecommendedQueueSource()
+                } ?: state.entries.size
+            val targetIndex = firstSuggestedIndex.coerceAtMost(state.entries.lastIndex)
+            moveQueueEntry(entryKey, state.entries[targetIndex].key, song.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY))
         } else {
             addToQueue(song)
         }
@@ -705,13 +799,21 @@ class PlayerConnection(
         musicService?.player?.addToQueue(preparedSong, playNext)
     }
 
+    fun removeQueueEntry(entryKey: Long): QueueRemoval? = removeQueueEntries(setOf(entryKey))
+
+    fun removeQueueEntries(entryKeys: Set<Long>): QueueRemoval? {
+        val player = musicService?.player ?: return null
+        val indices = queueEntryIndices(player.queueState.value, entryKeys) ?: return null
+        return removeQueueItems(indices, player.queueSnapshot())
+    }
+
     fun removeQueueItems(
         indices: Set<Int>,
         expectedQueue: MusicQueueSnapshot = _queueSnapshot.value,
     ): QueueRemoval? {
         val player = musicService?.player ?: return null
         val sync = AndroidDeviceConnect.manager.playbackSync
-        if (!sync.canControl || AndroidListenTogetherManager.isGuestPlaybackLocked) return null
+        if (!sync.canControl || AndroidListenTogetherManager.isGuestPlaybackLocked || player.queueSnapshot() != expectedQueue) return null
         val previewQueue = MusicQueue().apply { restore(expectedQueue) }
         val removal = previewQueue.removeAt(indices) ?: return null
         val validIndices = removal.items.mapTo(mutableSetOf()) { it.index }
@@ -774,6 +876,8 @@ class PlayerConnection(
         updatedItem: SongItem? = null,
     ) {
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
+        val player = musicService?.player ?: return
+        if (player.queueSnapshot() != expectedQueue) return
         if (AndroidDeviceConnect.intercept(
                 DcPlaybackCommand(
                     DcPlaybackAction.MOVE,
@@ -786,7 +890,33 @@ class PlayerConnection(
         ) {
             return
         }
-        musicService?.player?.moveQueueItem(from, to, updatedItem)
+        player.moveQueueItem(from, to, updatedItem)
+    }
+
+    fun moveQueueEntry(
+        fromEntryKey: Long,
+        toEntryKey: Long,
+        updatedItem: SongItem? = null,
+    ) {
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
+        val player = musicService?.player ?: return
+        val state = player.queueState.value
+        val from = queueEntryIndex(state, fromEntryKey) ?: return
+        val to = queueEntryIndex(state, toEntryKey) ?: return
+        val expectedQueue = player.queueSnapshot()
+        if (AndroidDeviceConnect.intercept(
+                DcPlaybackCommand(
+                    DcPlaybackAction.MOVE,
+                    songs = listOfNotNull(updatedItem),
+                    index = from,
+                    toIndex = to,
+                ),
+                expectedQueue = expectedQueue,
+            )
+        ) {
+            return
+        }
+        player.moveQueueItem(from, to, updatedItem)
     }
 
     fun onSongDisliked(songId: String) {
@@ -829,6 +959,17 @@ class PlayerConnection(
     fun currentPositionMs(): Long = musicService?.player?.getRealtimePositionMs() ?: _currentPosition.value
 
     fun currentQueueIndex(): Int? = _currentMediaItemIndex.value.takeIf { it >= 0 }
+
+    fun queueSong(entryKey: Long): SongItem? {
+        val state = _queueState.value
+        return queueEntryIndex(state, entryKey)?.let { state.entries[it].song }
+    }
+
+    fun queueSongs(entryKeys: Set<Long>): List<SongItem> {
+        val state = _queueState.value
+        val indices = queueEntryIndices(state, entryKeys) ?: return emptyList()
+        return indices.sorted().map { state.entries[it].song }
+    }
 
     fun playbackSpeed(): Float = _playbackSpeedFlow.value
 

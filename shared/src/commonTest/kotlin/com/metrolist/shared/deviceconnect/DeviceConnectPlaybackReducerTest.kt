@@ -11,6 +11,31 @@ import kotlin.test.assertTrue
 
 class DeviceConnectPlaybackReducerTest {
     @Test
+    fun shuffledReplacementPreservesCanonicalOrderAndSelectedOccurrence() {
+        val duplicate = SongItem("same", "Same", null, emptyList(), null)
+        val songs = listOf(duplicate, duplicate, SongItem("last", "Last", null, emptyList(), null))
+        val shuffled =
+            reduceDcPlayback(
+                DcLocalPlaybackState(),
+                DcPlaybackCommand(
+                    action = DcPlaybackAction.REPLACE_QUEUE,
+                    songs = songs,
+                    index = 1,
+                    enabled = true,
+                ),
+            )!!
+
+        assertTrue(shuffled.playback.queue.isShuffled)
+        assertEquals(songs, shuffled.playback.queue.originalItems)
+        assertEquals(1, shuffled.playback.queue.originalIndices[shuffled.playback.queue.currentIndex])
+
+        val unshuffled =
+            reduceDcPlayback(shuffled.playback, DcPlaybackCommand(DcPlaybackAction.SHUFFLE, enabled = false))!!
+        assertEquals(songs, unshuffled.playback.queue.displayedItems)
+        assertEquals(1, unshuffled.playback.queue.currentIndex)
+    }
+
+    @Test
     fun replacementPreservesShuffledDuplicateOccurrenceAndPlaybackIntent() {
         val duplicate = SongItem("song", "Song", null, emptyList(), null, duration = 300)
         val replacement = duplicate.copy(id = "video", duration = 240)

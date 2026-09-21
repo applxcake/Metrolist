@@ -878,11 +878,18 @@ class MediaSessionPlayer(
         if (automotiveSelection != null && playableStartIndex < 0) return
         val playableMediaItems = if (automotiveSelection == null) mediaItems else playableIndices.map(mediaItems::get)
         val playableSongs = if (automotiveSelection == null) songs else playableIndices.map(songs::get)
-        val appliedStartIndex = if (automotiveSelection == null) startIndex else playableStartIndex
         if (playableSongs.isEmpty()) {
             clearMediaItems()
             return
         }
+        val appliedStartIndex =
+            if (automotiveSelection?.shuffleModeEnabled == true) {
+                playableSongs.indices.random()
+            } else if (automotiveSelection == null) {
+                startIndex
+            } else {
+                playableStartIndex
+            }
         if (applyQueueSelection(playableMediaItems, startPositionMs, automotiveSelection != null)) return
         val stateBeforeReorder = musicPlayer.queueState.value
         if (reorderExistingQueue(playableMediaItems)) {

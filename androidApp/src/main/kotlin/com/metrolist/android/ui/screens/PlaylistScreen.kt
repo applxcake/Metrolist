@@ -320,7 +320,7 @@ fun PlaylistScreen(
                 },
                 onShuffle = {
                     if (displayedSongs.isNotEmpty()) {
-                        playerConnection?.playQueue(displayedSongs.shuffled(), 0, playlistInfo?.title, finite = true)
+                        playerConnection?.shuffleQueue(displayedSongs, playlistInfo?.title, finite = true)
                     }
                 },
                 onTrackClick = { _, index ->
@@ -541,7 +541,7 @@ fun PlaylistScreen(
                         showMenu = false
                     },
                     onShuffle = {
-                        playerConnection?.playQueue(displayedSongs.shuffled(), 0, playlist.title, finite = true)
+                        playerConnection?.shuffleQueue(displayedSongs, playlist.title, finite = true)
                         showMenu = false
                     },
                     onDownload = { downloadSongs(displayedSongs) },

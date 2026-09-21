@@ -223,14 +223,13 @@ fun HomeScreen(
             Toast.makeText(context, R.string.player_not_ready, Toast.LENGTH_SHORT).show()
             return
         }
-        val songs = uiState.loadedHomeSongs().filter(isHomeItemEnabled).shuffled()
+        val songs = uiState.loadedHomeSongs().filter(isHomeItemEnabled)
         if (songs.isEmpty()) {
             Toast.makeText(context, R.string.no_playable_items, Toast.LENGTH_SHORT).show()
             return
         }
-        playerConnection.playQueue(
+        playerConnection.shuffleQueue(
             songs,
-            0,
             queueTitle = resources.getString(R.string.shuffle),
         )
     }
@@ -501,10 +500,7 @@ fun HomeScreen(
                     onPlay = { withCollectionSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
                     onShuffle = {
                         withCollectionSongs(item) {
-                            playerConnection?.playQueue(
-                                it.shuffled(),
-                                queueTitle = item.title,
-                            )
+                            playerConnection?.shuffleQueue(it, queueTitle = item.title)
                         }
                     },
                     onShare = {
@@ -526,10 +522,7 @@ fun HomeScreen(
                     onPlay = { withCollectionSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
                     onShuffle = {
                         withCollectionSongs(item) {
-                            playerConnection?.playQueue(
-                                it.shuffled(),
-                                queueTitle = item.title,
-                            )
+                            playerConnection?.shuffleQueue(it, queueTitle = item.title)
                         }
                     },
                     onShare = {
@@ -556,10 +549,7 @@ fun HomeScreen(
                     onDismiss = { selectedMenuItem = null },
                     onShuffle = {
                         withCollectionSongs(item) {
-                            playerConnection?.playQueue(
-                                it.shuffled(),
-                                queueTitle = item.title,
-                            )
+                            playerConnection?.shuffleQueue(it, queueTitle = item.title)
                         }
                     },
                     onShare = {
@@ -578,10 +568,7 @@ fun HomeScreen(
                     onPlay = { withCollectionSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
                     onShuffle = {
                         withCollectionSongs(item) {
-                            playerConnection?.playQueue(
-                                it.shuffled(),
-                                queueTitle = item.title,
-                            )
+                            playerConnection?.shuffleQueue(it, queueTitle = item.title)
                         }
                     },
                     onShare = {

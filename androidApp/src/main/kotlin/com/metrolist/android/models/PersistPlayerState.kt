@@ -6,6 +6,7 @@
 package com.metrolist.android.models
 
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.MusicQueueSnapshot
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -35,6 +36,7 @@ data class PersistPlayerState(
     val playbackState: Int,
     val queueTitle: String? = null,
     val queueSongs: List<SongItem> = emptyList(),
+    val queueSnapshot: MusicQueueSnapshot? = null,
     val radioQueueSeedSongId: String? = null,
     val radioQueueFinite: Boolean? = null,
     val radioQueue: Boolean = false,

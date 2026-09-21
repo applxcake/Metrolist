@@ -534,11 +534,7 @@ fun AutoPlaylistScreen(
                 },
                 onShuffle = {
                     if (displayedSongs.isNotEmpty()) {
-                        playerConnection?.playQueue(
-                            displayedSongs.shuffled(),
-                            0,
-                            autoPlaylistTitle(currentType),
-                        )
+                        playerConnection?.shuffleQueue(displayedSongs, autoPlaylistTitle(currentType))
                     }
                 },
                 onTrackClick = { _, index ->

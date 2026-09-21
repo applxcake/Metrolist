@@ -157,9 +157,8 @@ fun PodcastScreen(
                 onShuffle =
                     songs.takeIf { it.isNotEmpty() }?.let {
                         {
-                            playerConnection?.playQueue(
-                                it.shuffled(),
-                                0,
+                            playerConnection?.shuffleQueue(
+                                it,
                                 currentPage.podcast.title,
                                 finite = true,
                             )

@@ -22,6 +22,7 @@ fun playQueue(
     index: Int,
     playerConnection: PlayerConnection?,
     queueTitle: String? = null,
+    shuffleModeEnabled: Boolean? = null,
 ) {
-    playerConnection?.playQueue(songs, index, queueTitle)
+    playerConnection?.playQueue(songs, index, queueTitle, shuffleModeEnabled = shuffleModeEnabled)
 }

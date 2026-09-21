@@ -6,7 +6,6 @@ import com.metrolist.shared.playback.MusicQueue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import kotlin.random.Random
 
 class AutomotiveMediaIdsTest {
     @Test
@@ -66,16 +65,6 @@ class AutomotiveMediaIdsTest {
         )
         queue.removeAt(setOf(0))
         assertNull(automotiveQueueIndex(mediaId, queue.state.value.entries))
-    }
-
-    @Test
-    fun pinnedPlaylistPlaybackHonorsConfiguredOrder() {
-        val songs = listOf(song("a"), song("b"), song("c"), song("d"))
-        val ordered = AutomotivePinnedPlaylistQueue("title", songs, shuffle = false)
-        val shuffled = AutomotivePinnedPlaylistQueue("title", songs, shuffle = true)
-
-        assertEquals(songs, automotivePinnedPlaylistSongs(ordered, Random(1)))
-        assertEquals(songs.toSet(), automotivePinnedPlaylistSongs(shuffled, Random(1)).toSet())
     }
 
     @Test

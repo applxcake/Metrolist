@@ -249,9 +249,8 @@ fun PodcastLibraryScreen(
         if (selectedTab == PodcastLibraryTab.DOWNLOADED && sortedDownloaded.isNotEmpty()) {
             ExtendedFloatingActionButton(
                 onClick = {
-                    playerConnection?.playQueue(
-                        sortedDownloaded.shuffled().map { it.toSongItem() },
-                        0,
+                    playerConnection?.shuffleQueue(
+                        sortedDownloaded.map { it.toSongItem() },
                         podcastQueueTitle,
                         finite = true,
                     )

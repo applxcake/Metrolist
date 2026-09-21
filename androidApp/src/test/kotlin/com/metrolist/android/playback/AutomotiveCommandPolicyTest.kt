@@ -14,6 +14,68 @@ class AutomotiveCommandPolicyTest {
     }
 
     @Test
+    fun authorizedExternalControllersReceiveTransportButNotQueueCommands() {
+        assertTrue(externalTransportPlayerCommandCodes.contains(Player.COMMAND_PLAY_PAUSE))
+        assertTrue(externalTransportPlayerCommandCodes.contains(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM))
+        assertFalse(externalTransportPlayerCommandCodes.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS))
+        assertFalse(externalTransportPlayerCommandCodes.contains(Player.COMMAND_SET_SHUFFLE_MODE))
+        assertFalse(externalTransportPlayerCommandCodes.contains(Player.COMMAND_SET_REPEAT_MODE))
+    }
+
+    @Test
+    fun externalControllerAuthorizationRequiresVerifiedSystemIntegrationIdentity() {
+        val accessibilityPackages = setOf("accessibility.controller")
+        val homePackages = setOf("home.controller")
+        val notificationListenerPackages = setOf("notification.controller")
+
+        assertTrue(
+            isAuthorizedExternalMediaController(
+                "accessibility.controller",
+                true,
+                accessibilityPackages,
+                homePackages,
+                notificationListenerPackages,
+            ),
+        )
+        assertTrue(
+            isAuthorizedExternalMediaController(
+                "home.controller",
+                true,
+                accessibilityPackages,
+                homePackages,
+                notificationListenerPackages,
+            ),
+        )
+        assertTrue(
+            isAuthorizedExternalMediaController(
+                "notification.controller",
+                true,
+                accessibilityPackages,
+                homePackages,
+                notificationListenerPackages,
+            ),
+        )
+        assertFalse(
+            isAuthorizedExternalMediaController(
+                "unrelated.controller",
+                true,
+                accessibilityPackages,
+                homePackages,
+                notificationListenerPackages,
+            ),
+        )
+        assertFalse(
+            isAuthorizedExternalMediaController(
+                "notification.controller",
+                false,
+                accessibilityPackages,
+                homePackages,
+                notificationListenerPackages,
+            ),
+        )
+    }
+
+    @Test
     fun guestRestrictedCommandsIncludePlaybackControlsAndNavigation() {
         val restrictedCommands =
             listOf(

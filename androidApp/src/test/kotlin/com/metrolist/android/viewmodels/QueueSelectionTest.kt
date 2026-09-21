@@ -1,5 +1,6 @@
 package com.metrolist.android.viewmodels
 
+import com.metrolist.android.playback.queueSelectionTargetIndex
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

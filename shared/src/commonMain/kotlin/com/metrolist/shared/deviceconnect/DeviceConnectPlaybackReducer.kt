@@ -122,7 +122,8 @@ internal fun reduceDcPlayback(
                 return null
             }
             queue.setQueue(command.songs, command.index)
-            select(command.index, command.positionMs)
+            if (command.enabled == true) queue.toggleShuffle()
+            select(queue.currentIndex.value, command.positionMs)
             next = next.copy(title = command.title, finite = command.finite)
         }
 

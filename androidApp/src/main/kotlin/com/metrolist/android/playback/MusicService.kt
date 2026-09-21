@@ -1,16 +1,20 @@
 package com.metrolist.android.playback
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.os.Binder
 import android.os.Bundle
 import android.os.IBinder
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.snapshotFlow
+import androidx.core.app.NotificationManagerCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -86,6 +90,8 @@ import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.selectRadioQueueChip
 import com.metrolist.shared.model.varyRadioRecommendations
+import com.metrolist.shared.playback.MusicQueue
+import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
@@ -490,12 +496,14 @@ internal sealed interface AutomotiveMediaItemsApplication {
         val mediaItems: List<MediaItem>,
         val queueTitle: String?,
         val replacesQueue: Boolean,
+        val shuffleModeEnabled: Boolean?,
     ) : AutomotiveMediaItemsApplication
 }
 
 class AutomotivePlaybackRequestGate internal constructor(
-    private val queueReplacement: (songs: List<SongItem>, startIndex: Int, queueTitle: String?, replacement: () -> Unit) -> Unit =
-        { _, _, _, replacement -> replacement() },
+    private val queueReplacement:
+        (songs: List<SongItem>, startIndex: Int, queueTitle: String?, shuffleModeEnabled: Boolean?, replacement: () -> Unit) -> Unit =
+        { _, _, _, _, replacement -> replacement() },
 ) {
     private data class PendingApplication(
         val generation: Long,
@@ -505,6 +513,7 @@ class AutomotivePlaybackRequestGate internal constructor(
         val startPositionMs: Long,
         val queueTitle: String?,
         val replacesQueue: Boolean,
+        val shuffleModeEnabled: Boolean?,
     )
 
     private var generation = 0L
@@ -526,6 +535,7 @@ class AutomotivePlaybackRequestGate internal constructor(
         startPositionMs: Long,
         queueTitle: String? = null,
         replacesQueue: Boolean = true,
+        shuffleModeEnabled: Boolean? = null,
         canApply: Boolean = true,
     ): MediaSession.MediaItemsWithStartPosition {
         if (!canApply || requestGeneration != generation || mediaItems.isEmpty()) throw CancellationException()
@@ -540,6 +550,7 @@ class AutomotivePlaybackRequestGate internal constructor(
                 startPositionMs = normalizeMediaItemStartPosition(startPositionMs),
                 queueTitle = queueTitle,
                 replacesQueue = replacesQueue,
+                shuffleModeEnabled = shuffleModeEnabled,
             )
         return MediaSession.MediaItemsWithStartPosition(resolvedItems, startIndex, startPositionMs)
     }
@@ -570,7 +581,12 @@ class AutomotivePlaybackRequestGate internal constructor(
             return AutomotiveMediaItemsApplication.Reject
         }
         pendingApplication = null
-        return AutomotiveMediaItemsApplication.Apply(pending.mediaItems, pending.queueTitle, pending.replacesQueue)
+        return AutomotiveMediaItemsApplication.Apply(
+            pending.mediaItems,
+            pending.queueTitle,
+            pending.replacesQueue,
+            pending.shuffleModeEnabled,
+        )
     }
 
     internal fun replaceQueue(
@@ -579,7 +595,7 @@ class AutomotivePlaybackRequestGate internal constructor(
         startIndex: Int,
         replacement: () -> Unit,
     ) {
-        queueReplacement(songs, startIndex, application.queueTitle, replacement)
+        queueReplacement(songs, startIndex, application.queueTitle, application.shuffleModeEnabled, replacement)
     }
 }
 
@@ -600,6 +616,76 @@ internal val automotiveExtraPlayerCommands =
         Player.COMMAND_SET_SHUFFLE_MODE,
         Player.COMMAND_CHANGE_MEDIA_ITEMS,
     )
+
+internal val externalTransportPlayerCommandCodes =
+    setOf(
+        Player.COMMAND_PLAY_PAUSE,
+        Player.COMMAND_PREPARE,
+        Player.COMMAND_STOP,
+        Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
+        Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+        Player.COMMAND_SEEK_TO_NEXT,
+        Player.COMMAND_SEEK_TO_PREVIOUS,
+        Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+        Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+    )
+
+internal fun externalTransportPlayerCommands(): Player.Commands =
+    Player.Commands
+        .Builder()
+        .addAllReadOnlyCommands()
+        .apply { externalTransportPlayerCommandCodes.forEach(::add) }
+        .build()
+
+internal fun isAuthorizedExternalMediaController(
+    packageName: String,
+    isPackageNameVerified: Boolean,
+    accessibilityPackages: Set<String>,
+    homePackages: Set<String>,
+    notificationListenerPackages: Set<String> = emptySet(),
+): Boolean =
+    isPackageNameVerified &&
+        (packageName in accessibilityPackages || packageName in homePackages || packageName in notificationListenerPackages)
+
+internal fun newQueueShuffleEnabled(
+    requestedShuffle: Boolean?,
+    currentShuffle: Boolean,
+    persistentShuffle: Boolean,
+): Boolean = requestedShuffle ?: (currentShuffle && persistentShuffle)
+
+internal fun restoredShuffleMode(
+    persistedShuffle: Boolean,
+    rememberShuffleAndRepeat: Boolean,
+): Boolean = persistedShuffle && rememberShuffleAndRepeat
+
+internal fun filteredQueueSelection(
+    songs: List<SongItem>,
+    startIndex: Int,
+    isBlocked: (SongItem) -> Boolean,
+): Pair<List<SongItem>, Int>? {
+    if (songs.isEmpty()) return null
+    val queue = MusicQueue().apply { setQueue(songs, startIndex.coerceIn(songs.indices)) }
+    queue.removeAt(songs.indices.filterTo(mutableSetOf()) { isBlocked(songs[it]) })
+    return queue.items.value
+        .takeIf { it.isNotEmpty() }
+        ?.let { it to queue.currentIndex.value }
+}
+
+internal fun PersistPlayerState.restoredPlaybackState(
+    rememberShuffleAndRepeat: Boolean,
+    isBlocked: (SongItem) -> Boolean,
+): Pair<PersistPlayerState, MusicQueueSnapshot> {
+    val persistedQueue =
+        queueSnapshot?.takeIf { it.displayedItems.isNotEmpty() }
+            ?: MusicQueueSnapshot(queueSongs, queueSongs, currentMediaItemIndex, shuffleModeEnabled)
+    val queue = MusicQueue().apply { restore(persistedQueue) }
+    val displayed = queue.items.value
+    val blockedIndices = displayed.indices.filterTo(mutableSetOf()) { isBlocked(displayed[it]) }
+    val currentSurvives = persistedQueue.currentIndex in displayed.indices && persistedQueue.currentIndex !in blockedIndices
+    queue.removeAt(blockedIndices)
+    val restoredQueue = queue.snapshot().forRestore(restoredShuffleMode(queue.isShuffled, rememberShuffleAndRepeat))
+    return copy(currentPosition = currentPosition.takeIf { currentSurvives } ?: 0L) to restoredQueue
+}
 
 @UnstableApi
 internal fun isGuestRestrictedPlayerCommand(command: Int): Boolean =
@@ -670,7 +756,7 @@ class MusicService :
     private lateinit var automotiveLibrary: AutomotiveMediaLibrary
     private val automotiveRootBrowsableOnly = ConcurrentHashMap<MediaSession.ControllerInfo, Boolean>()
     private val automotivePlaybackRequestGate =
-        AutomotivePlaybackRequestGate { songs, startIndex, queueTitle, replacement ->
+        AutomotivePlaybackRequestGate { songs, startIndex, queueTitle, shuffleModeEnabled, replacement ->
             if (!AndroidDeviceConnect.intercept(
                     DcPlaybackCommand(
                         DcPlaybackAction.REPLACE_QUEUE,
@@ -678,10 +764,15 @@ class MusicService :
                         index = startIndex,
                         title = queueTitle,
                         finite = true,
+                        enabled = shuffleModeEnabled,
                     ),
                 )
             ) {
-                replaceQueueSession(songs, startIndex, queueTitle, finite = true, replacement)
+                replaceQueueSession(songs, startIndex, queueTitle, finite = true) {
+                    replacement()
+                    if (shuffleModeEnabled == true) player.toggleShuffle()
+                    _shuffleModeEnabled.value = player.isShuffleEnabled
+                }
             }
         }
     private lateinit var scrobbleManager: ScrobbleManager
@@ -2046,7 +2137,7 @@ class MusicService :
             }
         }
         serviceScope.launch {
-            combine(player.songQueue, player.currentMediaItemIndex, repeatMode) { queue, index, repeat -> Triple(queue, index, repeat) }
+            combine(player.queueSnapshots, repeatMode) { queue, repeat -> queue to repeat }
                 .distinctUntilChanged()
                 .collect { savePlaybackState() }
         }
@@ -2059,17 +2150,20 @@ class MusicService :
 
     private fun buildPersistPlayerState(): PersistPlayerState? {
         if (!Settings.shared.persistentQueue || restoringPersistedPlayback) return null
-        val queue = player.songQueue.value
-        if (queue.isEmpty()) return null
+        val queue = player.queueSnapshot()
+        if (queue.displayedItems.isEmpty()) return null
+        val currentIndex = queue.currentIndex.coerceIn(queue.displayedItems.indices)
+        val persistedQueue = queue.copy(currentIndex = currentIndex)
 
         return PersistPlayerState(
             playWhenReady = player.isPlaying.value,
-            currentMediaItemIndex = player.currentMediaItemIndex.value.coerceIn(queue.indices),
+            currentMediaItemIndex = currentIndex,
             currentPosition = player.currentPosition.value,
-            queueSongs = queue,
+            queueSongs = persistedQueue.displayedItems,
+            queueSnapshot = persistedQueue,
             playbackState = if (player.isPlaying.value) 3 else 1,
             repeatMode = repeatMode.value,
-            shuffleModeEnabled = player.isShuffleEnabled,
+            shuffleModeEnabled = persistedQueue.isShuffled,
             volume = 1.0f,
             queueTitle = _queueTitle.value,
             radioQueueSeedSongId = recommendationSeedSongId,
@@ -2110,11 +2204,15 @@ class MusicService :
         val expectedQueueSessionId = queueSessionId
         restoringPersistedPlayback = true
         try {
-            val state =
+            val persistedState =
                 withContext(Dispatchers.Default) {
                     playbackPersistenceJson.decodeFromString(PersistPlayerState.serializer(), raw)
                 }
-            if (state.queueSongs.isEmpty()) {
+            val restoreModes = Settings.shared.rememberShuffleAndRepeat
+            val (state, restoredQueue) =
+                persistedState.restoredPlaybackState(restoreModes, BlockedContent.snapshot()::isBlocked)
+            val restoredSongs = restoredQueue.displayedItems
+            if (restoredSongs.isEmpty()) {
                 Settings.shared.pendingContinuePlayback = false
                 return
             }
@@ -2122,9 +2220,9 @@ class MusicService :
             synchronized(queueSessionLock) {
                 if (queueSessionId != expectedQueueSessionId || player.songQueue.value.isNotEmpty()) return@synchronized
                 val restoredSeed =
-                    state.queueSongs.firstOrNull { !it.queueSourceTitle.isRecommendationGeneratedQueueSource() }
-                        ?: state.queueSongs.getOrNull(state.currentMediaItemIndex)
-                val restoredMix = state.queueSongs.any { it.queueSourceTitle.isAutoMixQueueSource() }
+                    restoredQueue.originalItems.firstOrNull { !it.queueSourceTitle.isRecommendationGeneratedQueueSource() }
+                        ?: restoredSongs.getOrNull(restoredQueue.currentIndex)
+                val restoredMix = restoredQueue.originalItems.any { it.queueSourceTitle.isAutoMixQueueSource() }
                 resetQueueSession(
                     seedSongId = state.radioQueueSeedSongId ?: restoredSeed?.id,
                     queueTitle =
@@ -2132,8 +2230,9 @@ class MusicService :
                     finite = state.radioQueueFinite ?: !restoredMix,
                     sessionId = state.queueSessionId,
                 )
-                pendingRestorePositionMs = state.currentPosition.takeIf { it > 0L }
-                restoredSongId = state.queueSongs.getOrNull(state.currentMediaItemIndex)?.id
+                val restoredPosition = state.currentPosition
+                pendingRestorePositionMs = restoredPosition.takeIf { it > 0L }
+                restoredSongId = restoredSongs.getOrNull(restoredQueue.currentIndex)?.id
                 isRadioQueue = state.radioQueue || restoredMix
                 radioQueueContinuation = state.radioQueueContinuation
                 radioQueuePlaylistId = state.radioQueuePlaylistId
@@ -2148,17 +2247,17 @@ class MusicService :
                             state.radioQueueSelectedChipId?.let { it == chip.id } ?: chip.isSelected,
                         )
                     }
-                queuedSongIds.addAll(state.queueSongs.map(SongItem::id))
+                queuedSongIds.addAll(restoredSongs.map(SongItem::id))
                 Settings.shared.androidMiniPlayerVisible = true
                 player.setQueue(
-                    songs = state.queueSongs,
-                    startIndex = state.currentMediaItemIndex,
+                    songs = restoredSongs,
+                    startIndex = restoredQueue.currentIndex,
                     startPlaying = false,
                 )
-                player.restoreShuffleMode(state.shuffleModeEnabled)
+                player.restoreQueue(restoredQueue)
                 _shuffleModeEnabled.value = player.isShuffleEnabled
-                _repeatMode.value = state.repeatMode
-                player.seekTo(state.currentPosition)
+                _repeatMode.value = if (restoreModes) state.repeatMode else Player.REPEAT_MODE_OFF
+                player.seekTo(restoredPosition)
                 restored = true
             }
             if (restored) {
@@ -2249,29 +2348,37 @@ class MusicService :
         queueTitle: String? = null,
         finite: Boolean? = null,
         fromRemote: Boolean = false,
+        shuffleModeEnabled: Boolean? = null,
     ) {
+        val (playableSongs, adjustedStartIndex) =
+            filteredQueueSelection(songs, startIndex, BlockedContent.snapshot()::isBlocked) ?: return
+        val shuffleEnabled =
+            newQueueShuffleEnabled(
+                requestedShuffle = shuffleModeEnabled,
+                currentShuffle = player.isShuffleEnabled,
+                persistentShuffle = Settings.shared.persistentShuffleAcrossQueues,
+            )
         if (!fromRemote &&
             AndroidDeviceConnect.intercept(
                 DcPlaybackCommand(
                     DcPlaybackAction.REPLACE_QUEUE,
-                    songs = songs,
-                    index = startIndex,
+                    songs = playableSongs,
+                    index = adjustedStartIndex,
                     title = queueTitle,
-                    finite =
-                        finite ?: true,
+                    finite = finite ?: true,
+                    enabled = shuffleEnabled,
                 ),
             )
         ) {
             return
         }
-        val playableSongs = BlockedContent.filterSongs(songs)
-        val adjustedStartIndex = startIndex.coerceIn(0, playableSongs.lastIndex.coerceAtLeast(0))
         replaceQueueSession(playableSongs, adjustedStartIndex, queueTitle, finite ?: true) {
             player.setQueue(
                 songs = playableSongs,
                 startIndex = adjustedStartIndex,
                 startPlaying = true,
             )
+            if (shuffleEnabled) player.toggleShuffle()
             _shuffleModeEnabled.value = player.isShuffleEnabled
         }
     }
@@ -3460,6 +3567,30 @@ class MusicService :
         val nextVideoId: String,
     )
 
+    private fun isAuthorizedExternalMediaController(controller: MediaSession.ControllerInfo): Boolean {
+        val accessibilityPackages =
+            getSystemService(AccessibilityManager::class.java)
+                ?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                .orEmpty()
+                .mapTo(mutableSetOf()) { it.resolveInfo.serviceInfo.packageName }
+        val homePackages =
+            setOfNotNull(
+                packageManager
+                    .resolveActivity(
+                        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+                        PackageManager.MATCH_DEFAULT_ONLY,
+                    )?.activityInfo
+                    ?.packageName,
+            )
+        return isAuthorizedExternalMediaController(
+            packageName = controller.packageName,
+            isPackageNameVerified = controller.isPackageNameVerified,
+            accessibilityPackages = accessibilityPackages,
+            homePackages = homePackages,
+            notificationListenerPackages = NotificationManagerCompat.getEnabledListenerPackages(this),
+        )
+    }
+
     private inner class AutomotiveSessionCallback : MediaLibrarySession.Callback {
         override fun onConnect(
             session: MediaSession,
@@ -3471,7 +3602,14 @@ class MusicService :
                 controller.controllerVersion,
             )
             if (!controller.isTrusted) {
-                return MediaSession.ConnectionResult.reject()
+                return MediaSession.ConnectionResult.accept(
+                    MediaSession.ConnectionResult.DEFAULT_UNTRUSTED_SESSION_COMMANDS,
+                    if (isAuthorizedExternalMediaController(controller)) {
+                        externalTransportPlayerCommands()
+                    } else {
+                        MediaSession.ConnectionResult.DEFAULT_UNTRUSTED_PLAYER_COMMANDS
+                    },
+                )
             }
             val sessionCommands =
                 MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
@@ -3689,7 +3827,7 @@ class MusicService :
                     resolveAutomotiveSongRequest(
                         requestedItemCount = mediaItems.size,
                         requestedStartIndex = startIndex,
-                        pinnedSongs = pinnedQueue?.let(::automotivePinnedPlaylistSongs),
+                        pinnedSongs = pinnedQueue?.songs,
                         singleItemQueue = songQueue,
                         individuallyResolvedSongs = individuallyResolvedSongs,
                     )
@@ -3700,6 +3838,7 @@ class MusicService :
                     startIndex = resolution?.startIndex ?: startIndex,
                     startPositionMs = startPositionMs,
                     queueTitle = pinnedQueue?.title,
+                    shuffleModeEnabled = pinnedQueue?.shuffle,
                     canApply = resolution != null && !AndroidListenTogetherManager.isGuestPlaybackLocked,
                 )
             }

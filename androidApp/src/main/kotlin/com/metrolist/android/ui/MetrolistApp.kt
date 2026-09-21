@@ -1391,6 +1391,7 @@ private fun ListenTogetherPlaybackRequestHandler(playerConnection: PlayerConnect
                                             pending.queue,
                                             pending.startIndex,
                                             pending.queueTitle,
+                                            shuffleModeEnabled = pending.shuffleModeEnabled,
                                         )
                                     } else {
                                         playerConnection.playSong(pending.song, "")

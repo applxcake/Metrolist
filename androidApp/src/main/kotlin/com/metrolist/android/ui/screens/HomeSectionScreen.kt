@@ -145,7 +145,7 @@ fun HomeSectionScreen(
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     HomeSectionActions(
                         onPlayAll = { playQueue(songs, 0, playerConnection, queueTitle = title) },
-                        onShuffle = { playQueue(songs.shuffled(), 0, playerConnection, queueTitle = title) },
+                        onShuffle = { playerConnection?.shuffleQueue(songs, queueTitle = title) },
                     )
                 }
             }

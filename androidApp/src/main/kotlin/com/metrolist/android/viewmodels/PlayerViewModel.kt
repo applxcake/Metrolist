@@ -45,7 +45,6 @@ import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.isOfficialVideoType
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.lyricsProviderLabel
-import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.repository.LOCAL_LYRICS_PROVIDER
 import com.metrolist.shared.repository.LyricsRepository
@@ -73,12 +72,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
-
-internal fun queueSelectionTargetIndex(
-    index: Int,
-    currentIndex: Int,
-    isSuggested: Boolean,
-): Int = if (isSuggested && index > currentIndex) currentIndex + 1 else index
 
 class PlayerViewModel(
     private val playerConnection: PlayerConnection,
@@ -235,19 +228,19 @@ class PlayerViewModel(
                 _uiState.value = _uiState.value.copy(duration = duration)
             }.launchIn(viewModelScope)
 
-        playerConnection.queueSnapshot
-            .onEach { snapshot ->
+        playerConnection.queueState
+            .onEach { state ->
                 _uiState.value =
                     _uiState.value.copy(
-                        queueSnapshot = snapshot,
+                        queueEntryKeys = state.entries.map { it.key },
                         queueItems =
-                            snapshot.displayedItems.mapIndexed { index, song ->
-                                song.toQueueItemUiModel(
+                            state.entries.mapIndexed { index, entry ->
+                                entry.song.toQueueItemUiModel(
                                     isSuggested =
-                                        song.queueSourceTitle.isRecommendedQueueSource() && index > snapshot.currentIndex,
+                                        entry.song.queueSourceTitle.isRecommendedQueueSource() && index > state.currentIndex,
                                 )
                             },
-                        currentQueueIndex = snapshot.currentIndex,
+                        currentQueueIndex = state.currentIndex,
                     )
             }.launchIn(viewModelScope)
 
@@ -567,22 +560,8 @@ class PlayerViewModel(
         playerConnection.skipToPrevious()
     }
 
-    fun playQueueItem(
-        index: Int,
-        expectedQueue: MusicQueueSnapshot,
-    ) {
-        if (index < 0) return
-        val targetIndex =
-            queueSelectionTargetIndex(
-                index = index,
-                currentIndex = expectedQueue.currentIndex,
-                isSuggested =
-                    expectedQueue.displayedItems
-                        .getOrNull(index)
-                        ?.queueSourceTitle
-                        .isRecommendedQueueSource(),
-            )
-        playerConnection.skipToQueueItem(index, expectedQueue, toIndex = targetIndex)
+    fun playQueueEntry(entryKey: Long) {
+        playerConnection.skipToQueueEntry(entryKey)
     }
 
     fun seekTo(progress: Float) {
@@ -626,11 +605,11 @@ class PlayerViewModel(
             )
     }
 
-    fun toggleLikeQueueItem(
-        index: Int,
-        expectedQueue: MusicQueueSnapshot,
-    ) {
-        val song = expectedQueue.displayedItems.getOrNull(index) ?: return
+    fun toggleLikeQueueEntry(entryKey: Long) {
+        toggleLikeQueueSong(playerConnection.queueSong(entryKey) ?: return)
+    }
+
+    private fun toggleLikeQueueSong(song: SongItem) {
         val liked = SongLikeState.toggleLike(song)
         _uiState.value =
             _uiState.value.copy(
@@ -646,13 +625,14 @@ class PlayerViewModel(
             )
     }
 
-    fun likeQueueItems(
-        indices: Set<Int>,
-        expectedQueue: MusicQueueSnapshot,
-    ) {
-        val songs = indices.mapNotNull { expectedQueue.displayedItems.getOrNull(it) }.distinctBy { it.id }
-        songs.forEach(SongLikeState::addLike)
-        val likedIds = songs.mapTo(mutableSetOf()) { it.id }
+    fun likeQueueEntries(entryKeys: Set<Long>) {
+        likeQueueSongs(playerConnection.queueSongs(entryKeys))
+    }
+
+    private fun likeQueueSongs(songs: List<SongItem>) {
+        val uniqueSongs = songs.distinctBy { it.id }
+        uniqueSongs.forEach(SongLikeState::addLike)
+        val likedIds = uniqueSongs.mapTo(mutableSetOf()) { it.id }
         _uiState.value =
             _uiState.value.copy(
                 isLiked =
@@ -682,8 +662,8 @@ class PlayerViewModel(
         playerConnection.addToQueue(song)
     }
 
-    fun addToQueue(index: Int) {
-        playerConnection.addToQueue(index)
+    fun addQueueEntry(entryKey: Long) {
+        playerConnection.addQueueEntry(entryKey)
     }
 
     fun setLyricsExpanded(expanded: Boolean) {
@@ -762,28 +742,23 @@ class PlayerViewModel(
         playerConnection.cycleRepeatMode()
     }
 
-    fun removeQueueItems(
-        indices: Set<Int>,
-        expectedQueue: MusicQueueSnapshot,
-    ) = playerConnection.removeQueueItems(indices, expectedQueue)
+    fun removeQueueEntry(entryKey: Long) = playerConnection.removeQueueEntry(entryKey)
+
+    fun removeQueueEntries(entryKeys: Set<Long>) = playerConnection.removeQueueEntries(entryKeys)
 
     fun restoreQueueItems(removal: QueueRemoval) {
         playerConnection.restoreQueueItems(removal)
     }
 
-    fun moveQueueItem(
-        fromIndex: Int,
-        toIndex: Int,
-        expectedQueue: MusicQueueSnapshot,
+    fun moveQueueEntry(
+        fromEntryKey: Long,
+        toEntryKey: Long,
     ) {
-        playerConnection.moveQueueItem(fromIndex, toIndex, expectedQueue)
+        playerConnection.moveQueueEntry(fromEntryKey, toEntryKey)
     }
 
-    fun playNext(
-        index: Int,
-        expectedQueue: MusicQueueSnapshot,
-    ) {
-        playerConnection.playNext(index, expectedQueue)
+    fun playNextQueueEntry(entryKey: Long) {
+        playerConnection.playNextQueueEntry(entryKey)
     }
 
     fun blockCurrentArtist() {
@@ -811,7 +786,9 @@ class PlayerViewModel(
             )
     }
 
-    fun getQueueSongAt(index: Int): SongItem? = playerConnection.queueSongs.value.getOrNull(index)
+    fun getQueueSong(entryKey: Long): SongItem? = playerConnection.queueSong(entryKey)
+
+    fun getQueueSongs(entryKeys: Set<Long>): List<SongItem> = playerConnection.queueSongs(entryKeys)
 
     suspend fun prefetchLyrics(song: QueueItemUiModel) {
         try {
@@ -1294,7 +1271,7 @@ class PlayerViewModel(
         val repeatMode: Int = 0,
         val isShuffleOn: Boolean = false,
         val queueItems: List<QueueItemUiModel> = emptyList(),
-        val queueSnapshot: MusicQueueSnapshot = MusicQueueSnapshot(),
+        val queueEntryKeys: List<Long> = emptyList(),
         val currentQueueIndex: Int = -1,
         val isQueueLoading: Boolean = false,
         val queueTitle: String? = null,

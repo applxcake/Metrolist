@@ -136,7 +136,9 @@ fun ArtistScreenHost(
         onMenuClick = { showArtistMenu = true },
         onShuffleClick = {
             displayArtist?.let { artist ->
-                if (artistSongs.isNotEmpty()) playerConnection?.playQueue(artistSongs.shuffled(), 0, artist.title)
+                if (artistSongs.isNotEmpty()) {
+                    playerConnection?.shuffleQueue(artistSongs, artist.title)
+                }
             }
         },
         onMixClick = {
@@ -169,7 +171,7 @@ fun ArtistScreenHost(
                     onDismiss = { showArtistMenu = false },
                     onShuffle = {
                         if (artistSongs.isNotEmpty()) {
-                            playerConnection?.playQueue(artistSongs.shuffled(), 0, displayArtist.title)
+                            playerConnection?.shuffleQueue(artistSongs, displayArtist.title)
                         }
                     },
                     onShare = {
@@ -195,7 +197,7 @@ fun ArtistScreenHost(
                     },
                     onShuffle = {
                         withAlbumSongs(album) {
-                            playerConnection?.playQueue(it.shuffled(), queueTitle = album.title, finite = true)
+                            playerConnection?.shuffleQueue(it, queueTitle = album.title, finite = true)
                         }
                     },
                     onShare = {

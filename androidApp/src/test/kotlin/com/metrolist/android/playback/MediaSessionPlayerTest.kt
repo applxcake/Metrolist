@@ -239,20 +239,25 @@ class MediaSessionPlayerTest {
     }
 
     @Test
-    fun `automotive selection mutates once and autoplays while regular replacement preserves intent`() {
+    fun `automotive shuffle keeps canonical order and selected occurrence while regular replacement preserves intent`() {
         listOf(false, true).forEach { wasPlaying ->
-            val fresh = song("fresh")
-            val songs = mapOf(fresh.id to fresh)
+            val freshSongs = listOf(song("first"), song("second"), song("third"))
+            val songs = freshSongs.associateBy(SongItem::id)
             val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+            val automotiveBackend = RecordingPlaybackPlayer(listOf(song("old"))).apply { wantsPlayback = wasPlaying }
             var automotiveQueueReplacements = 0
             var appliedQueueTitle: String? = null
+            var appliedShuffleMode: Boolean? = null
+            var appliedStartIndex: Int? = null
             val requestGate =
-                AutomotivePlaybackRequestGate { _, _, queueTitle, replacement ->
+                AutomotivePlaybackRequestGate { _, startIndex, queueTitle, shuffleModeEnabled, replacement ->
                     automotiveQueueReplacements++
                     appliedQueueTitle = queueTitle
+                    appliedShuffleMode = shuffleModeEnabled
+                    appliedStartIndex = startIndex
                     replacement()
+                    if (shuffleModeEnabled == true) automotiveBackend.toggleShuffle()
                 }
-            val automotiveBackend = RecordingPlaybackPlayer(listOf(song("old"))).apply { wantsPlayback = wasPlaying }
             val automotiveAdapter =
                 MediaSessionPlayer(
                     musicPlayer = automotiveBackend.player,
@@ -268,18 +273,25 @@ class MediaSessionPlayerTest {
             val result =
                 requestGate.resolve(
                     requestGeneration = generation,
-                    mediaItems = listOf(mediaItem(AutomotiveMediaIds.song(fresh.id))),
+                    mediaItems = freshSongs.map { mediaItem(AutomotiveMediaIds.song(it.id)) },
                     startIndex = 0,
                     startPositionMs = 0L,
                     queueTitle = "Automotive queue",
+                    shuffleModeEnabled = true,
                 )
 
             automotiveAdapter.setMediaItems(result.mediaItems.toMutableList(), result.startIndex, result.startPositionMs)
 
             assertEquals(1, automotiveQueueReplacements)
             assertEquals("Automotive queue", appliedQueueTitle)
+            assertEquals(true, appliedShuffleMode)
             assertEquals(1, automotiveBackend.setQueueCalls)
             assertEquals(true, automotiveBackend.lastSetQueueStartPlaying)
+            assertEquals(freshSongs, automotiveBackend.queueSnapshot.originalItems)
+            assertEquals(freshSongs[appliedStartIndex!!], automotiveBackend.currentSong.value)
+            automotiveBackend.toggleShuffle()
+            assertEquals(freshSongs, automotiveBackend.songQueue.value)
+            assertEquals(appliedStartIndex, automotiveBackend.currentMediaItemIndex.value)
 
             val regularBackend = RecordingPlaybackPlayer(listOf(song("old"))).apply { wantsPlayback = wasPlaying }
             val regularAdapter =
@@ -294,7 +306,7 @@ class MediaSessionPlayerTest {
                     scope = scope,
                 )
 
-            regularAdapter.setMediaItems(mutableListOf(mediaItem(fresh.id)), 0, 0L)
+            regularAdapter.setMediaItems(mutableListOf(mediaItem(freshSongs.first().id)), 0, 0L)
 
             assertEquals(1, regularBackend.setQueueCalls)
             assertEquals(wasPlaying, regularBackend.lastSetQueueStartPlaying)
@@ -397,7 +409,7 @@ class MediaSessionPlayerTest {
         val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
         var queueReplacements = 0
         val requestGate =
-            AutomotivePlaybackRequestGate { _, _, _, replacement ->
+            AutomotivePlaybackRequestGate { _, _, _, _, replacement ->
                 queueReplacements++
                 replacement()
             }
@@ -463,7 +475,7 @@ class MediaSessionPlayerTest {
         val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
         var queueReplacements = 0
         val requestGate =
-            AutomotivePlaybackRequestGate { _, _, _, replacement ->
+            AutomotivePlaybackRequestGate { _, _, _, _, replacement ->
                 queueReplacements++
                 replacement()
             }
@@ -1032,6 +1044,7 @@ private class RecordingPlaybackPlayer(
 
     val coreCurrentMediaItemIndex: Int get() = coreQueue.currentIndex.value
     val coreCurrentSong: SongItem? get() = coreQueue.currentSong()
+    val queueSnapshot get() = coreQueue.snapshot()
 
     val player: AndroidPlaybackPlayer =
         Proxy.newProxyInstance(
@@ -1219,6 +1232,12 @@ private class RecordingPlaybackPlayer(
         coreQueue.skipTo(index)
         publishCoreQueue()
         currentPosition.value = positionMs
+    }
+
+    fun toggleShuffle() {
+        coreQueue.toggleShuffle()
+        shuffleEnabled.value = coreQueue.isShuffled
+        publishCoreQueue()
     }
 
     private fun publishCoreQueue() {

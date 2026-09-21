@@ -36,7 +36,6 @@ import java.io.File
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.random.Random
 
 internal object AutomotiveMediaIds {
     const val ROOT = "auto:root"
@@ -179,11 +178,6 @@ internal data class AutomotiveSongQueue(
     val songs: List<SongItem>,
     val startIndex: Int,
 )
-
-internal fun automotivePinnedPlaylistSongs(
-    queue: AutomotivePinnedPlaylistQueue,
-    random: Random = Random.Default,
-): List<SongItem> = if (queue.shuffle) queue.songs.shuffled(random) else queue.songs
 
 internal class AutomotiveMediaLibrary(
     private val context: Context,

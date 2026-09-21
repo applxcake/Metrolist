@@ -522,7 +522,9 @@ fun LibraryScreen(
                     onShuffle = {
                         withAutoPlaylistSongs(
                             autoPlaylist,
-                        ) { playerConnection?.playQueue(it.shuffled(), queueTitle = autoPlaylist.title, finite = true) }
+                        ) {
+                            playerConnection?.shuffleQueue(it, queueTitle = autoPlaylist.title, finite = true)
+                        }
                     },
                     onPlayNext = { queueAutoPlaylist(autoPlaylist, playNext = true) },
                     onAddToQueue = { queueAutoPlaylist(autoPlaylist, playNext = false) },
@@ -540,7 +542,11 @@ fun LibraryScreen(
                     album = item,
                     onDismiss = { menuItem = null },
                     onPlay = { withSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title, finite = true) } },
-                    onShuffle = { withSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title, finite = true) } },
+                    onShuffle = {
+                        withSongs(item) {
+                            playerConnection?.shuffleQueue(it, queueTitle = item.title, finite = true)
+                        }
+                    },
                     onShare = { share("https://music.youtube.com/browse/${item.id}", resources.getString(R.string.share_album)) },
                     onPlayNext = { queue(item, playNext = true) },
                     onAddToQueue = { queue(item, playNext = false) },
@@ -558,7 +564,11 @@ fun LibraryScreen(
                 ArtistMenu(
                     artist = item,
                     onDismiss = { menuItem = null },
-                    onShuffle = { withSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title) } },
+                    onShuffle = {
+                        withSongs(item) {
+                            playerConnection?.shuffleQueue(it, queueTitle = item.title)
+                        }
+                    },
                     onShare = { share("https://music.youtube.com/channel/${item.id}", resources.getString(R.string.share_artist)) },
                     onHideFromLibrary = hideFromLibrary,
                 )
@@ -569,7 +579,11 @@ fun LibraryScreen(
                     playlist = item,
                     onDismiss = { menuItem = null },
                     onPlay = { withSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title, finite = true) } },
-                    onShuffle = { withSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title, finite = true) } },
+                    onShuffle = {
+                        withSongs(item) {
+                            playerConnection?.shuffleQueue(it, queueTitle = item.title, finite = true)
+                        }
+                    },
                     onShare =
                         item.takeUnless { it.isLocal }?.let {
                             {
@@ -599,7 +613,11 @@ fun LibraryScreen(
                     podcast = item,
                     onDismiss = { menuItem = null },
                     onPlay = { withSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title, finite = true) } },
-                    onShuffle = { withSongs(item) { playerConnection?.playQueue(it.shuffled(), queueTitle = item.title, finite = true) } },
+                    onShuffle = {
+                        withSongs(item) {
+                            playerConnection?.shuffleQueue(it, queueTitle = item.title, finite = true)
+                        }
+                    },
                     onShare = { share("https://music.youtube.com/browse/${item.id}", resources.getString(R.string.share_podcast)) },
                     onPlayNext = { queue(item, playNext = true) },
                     onAddToQueue = { queue(item, playNext = false) },

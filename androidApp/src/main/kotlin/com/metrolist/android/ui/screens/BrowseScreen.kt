@@ -146,7 +146,9 @@ fun BrowseScreen(
             onDismiss = { selectedMenuAlbum = null },
             onPlay = { withAlbumSongs(album) { playerConnection?.playQueue(it, queueTitle = album.title, finite = true) } },
             onShuffle = {
-                withAlbumSongs(album) { playerConnection?.playQueue(it.shuffled(), queueTitle = album.title, finite = true) }
+                withAlbumSongs(
+                    album,
+                ) { playerConnection?.shuffleQueue(it, queueTitle = album.title, finite = true) }
             },
             onShare = {
                 val chooser =
