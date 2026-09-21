@@ -223,7 +223,7 @@
     <string name="max_animated_cover_cache_size">Dimensione massima della cache delle copertine animate</string>
     <string name="clear_animated_cover_cache">Cancella la cache delle cover animate</string>
     <string name="enable_animated_covers">Abilita copertine animate</string>
-    <string name="enable_animated_covers_desc">Visualizza la copertina dell\u0027album animata da Apple Music quando disponibile. Utilizza più spazio e dati mobili.</string>
+    <string name="enable_animated_covers_desc">Visualizza la copertina dell\'album animata da Apple Music quando disponibile. Utilizza più spazio e dati mobili.</string>
     <string name="pause_listen_history">Sospendi cronologia ascolti</string>
     <string name="queue_youtube_history_when_offline">Metti in coda la cronologia di YouTube quando offline</string>
     <string name="queue_youtube_history_when_offline_desc">Se abilitata, si riproverà a sincronizzare la cronologia di ascolti per i brani adatti. Si applicano comunque la pausa della cronologia di ascolto e la durata minima.</string>
