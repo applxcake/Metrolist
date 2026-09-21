@@ -695,4 +695,9 @@
     <string name="share_lyrics">Partager les paroles</string>
     <string name="adjust_audio_equalizer">Ajustez l\'égaliseur audio</string>
     <string name="equalizer_not_found">Égaliseur introuvable</string>
+    <string name="queue_current_playing">Titre actuel, en cours de lecture</string>
+    <string name="queue_current_paused">Titre actuel, en pause</string>
+    <string name="lyrics_providers_loading">Recherche d\'un fournisseur de paroles…</string>
+    <string name="use_rounded_rect_play_button">Forme rectangle-arrondi du bouton Lecture</string>
+    <string name="artwork">Pochettes</string>
 </resources>
