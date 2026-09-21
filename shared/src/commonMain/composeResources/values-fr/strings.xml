@@ -177,7 +177,7 @@
     <string name="audio_quality_low">Basse</string>
     <string name="queue">File d\u0027attente</string>
     <string name="persistent_queue">File d\u0027attente persistante</string>
-    <string name="persistent_queue_desc">Restaurer la file d\u0027attente au démarrage de l\u0027application</string>
+    <string name="persistent_queue_desc">Restaure la file d\'attente au démarrage de l\'application</string>
     <string name="auto_load_more">Charger automatiquement plus de titres</string>
     <string name="auto_load_more_desc">Ajoute automatiquement des pistes similaires lorsque vous approchez la fin des radios et des mix</string>
     <string name="skip_silence">Passer les silences</string>
@@ -192,7 +192,7 @@
     <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatique</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Qualité vidéo</string>
-    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Changer la résolution de la vidéo en cours de lecture</string>
+    <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Changez la résolution de la vidéo en cours de lecture</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">En cours de lecture</string>
     <string name="music_video_cache" tools:ignore="MissingTranslation">Cache vidéo</string>
     <string name="clear_music_video_cache" tools:ignore="MissingTranslation">Vider le cache vidéo</string>
@@ -381,7 +381,7 @@
     <string name="app_font_reset_description">Utilise la police de l\u0027appareil et retire la police importée</string>
     <string name="app_font_downloading">%1$s en cours de téléchargement…</string>
     <string name="app_font_active">Active</string>
-    <string name="app_font_installed">Installée · Appuyer pour utiliser</string>
+    <string name="app_font_installed">Installée · Appuyez pour utiliser</string>
     <string name="app_font_download_and_use">Appuyez pour télécharger et utiliser</string>
     <string name="app_font_download_error">Impossible de télécharger %1$s. Vérifiez votre connexion puis réessayez.</string>
     <string name="app_font_import_custom">Importer un fichier TTF ou OTF</string>
@@ -434,8 +434,8 @@
     <string name="immersive_player_description">Masquer les barres système lorsque le lecteur est étendu</string>
     <string name="navigation">Navigation</string>
     <string name="song_gestures">Gestes des titres</string>
-    <string name="appearance_enable_swipe_to_change_track">Faire glisser la pochette pour changer de titre</string>
-    <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">Lire les vidéos dans le mini-lecteur</string>
+    <string name="appearance_enable_swipe_to_change_track">Balayer la pochette pour changer de titre</string>
+    <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">Vidéos dans le mini-lecteur</string>
     <string name="appearance_play_videos_in_mini_player_desc" tools:ignore="MissingTranslation">Affiche les vidéos dans le mini-lecteur lorsqu\u0027il est réduit</string>
     <string name="appearance_mini_player_swipe_sensitivity">Sensibilité du balayage</string>
     <string name="appearance_navigation_tabs">Barre de navigation</string>
@@ -447,11 +447,11 @@
     <string name="appearance_show_library_tab">Afficher l\u0027onglet Bibliothèque</string>
     <string name="mysterious_fourth_tab">Le mystérieux 4e onglet</string>
     <string name="mysterious_fourth_tab_description">Tous les onglets ont disparus… Ouvrez les paramètres pour les invoquer de nouveau.</string>
-    <string name="appearance_slim_bottom_nav">Barre de navigation plus petite</string>
+    <string name="appearance_slim_bottom_nav">Barre de navigation étroite</string>
     <string name="appearance_slim_bottom_nav_description">Retire les libellés de la barre de navigation</string>
     <string name="appearance_swipe_song_gesture">Gestes de balayage</string>
     <string name="lyrics_upstream_providers">Sources de paroles</string>
-    <string name="appearance_swipe_song_gesture_description">Balayer un titre vers la gauche pour l\u0027ajouter à la file d\u0027attente, ou vers la droite pour le lire ensuite</string>
+    <string name="appearance_swipe_song_gesture_description">Balayer un titre vers la gauche pour l\'ajouter à la file d\'attente, vers la droite pour le lire ensuite</string>
     <string name="appearance_swipe_song_gesture_playlists">Gestes de balayage dans les playlists</string>
     <string name="appearance_enable_haptic_feedback_description">Émet des vibrations lors d\u0027appuis et interactions avec des éléments de l\u0027interface</string>
     <string name="appearance_auto_playlists">Playlists automatiques</string>
@@ -553,7 +553,7 @@
         <item quantity="one">%1$d chanson</item>
         <item quantity="other">%1$d chansons</item>
     </plurals>
-    <string name="appearance_swipe_song_gesture_playlists_description">Faire glisser une chanson vers un côté pour la supprimer de la playlist</string>
+    <string name="appearance_swipe_song_gesture_playlists_description">Balayer un titre vers la gauche ou la droite pour le supprimer de la playlist</string>
     <string name="lyrics_respect_agent_positioning">Respecter la position des agents</string>
     <string name="lyrics_provider_unison_description">Source communautaire avec correspondance des titres par identifiant YouTube ou métadonnées, les paroles peuvent être simples, synchronisées mot par mot, ou synchronisées ligne par ligne.</string>
     <string name="android_auto_driving_playlists">Playlists en conduite</string>
@@ -641,9 +641,9 @@
     <string name="content_filters_title">Filtres de contenu</string>
     <string name="content_filters_filtering">Filtres</string>
     <string name="hide_video_songs">Masquer les clips vidéos</string>
-    <string name="hide_video_songs_desc">Masque les versions vidéo des titres dans la recherche et les playlists</string>
+    <string name="hide_video_songs_desc">Masque les versions vidéos des titres dans la recherche et les playlists</string>
     <string name="hide_non_musical_videos">Masquer les vidéos non musicales</string>
-    <string name="hide_non_musical_videos_desc">Garde les clips vidéos officiels, mais masque les autres contenus vidéos tels que les vlogs ou les bandes-annonces</string>
+    <string name="hide_non_musical_videos_desc">Affiche les clips vidéos officiels, mais masque les autres contenus vidéos tels que les vlogs ou les bandes-annonces</string>
     <string name="hide_podcasts">Masquer les podcasts</string>
     <string name="hide_podcasts_desc">Masque les podcasts et les épisodes de la navigation, de la recherche et de la lecture</string>
     <string name="hide_short_songs">Masquer les titres courts</string>
@@ -866,4 +866,32 @@
     <string name="delete_all_recent_searches_question">Effacer toutes les recherches récentes ?</string>
     <string name="delete_downloaded_audio">Supprime le fichier audio téléchargé</string>
     <string name="delete_downloaded_episodes">Supprimer les épisodes téléchargés</string>
+    <string name="app_language_system">Par défaut</string>
+    <string name="settings_content_language">Langue du contenu</string>
+    <string name="settings_content_country">Région du contenu</string>
+    <string name="settings_default">Par défaut</string>
+    <string name="settings_show_artist_photos">Afficher la photo des artistes</string>
+    <string name="settings_show_artist_photos_description">Affiche la photo de profil des artistes dans toute l\'application</string>
+    <string name="settings_localization">Localisation</string>
+    <string name="app_language">Langue de l\'application</string>
+    <string name="app_language_group">Langue</string>
+    <string name="fonts">Polices</string>
+    <plurals name="seconds_short">
+        <item quantity="one">%1$d s</item>
+        <item quantity="many">%1$d s</item>
+        <item quantity="other">%1$d s</item>
+    </plurals>
+    <plurals name="seconds">
+        <item quantity="one">%1$d seconde</item>
+        <item quantity="many">%1$d secondes</item>
+        <item quantity="other">%1$d secondes</item>
+    </plurals>
+    <string name="settings_seconds_value">%1$d secondes</string>
+    <string name="crossfade">Fondu enchaîné</string>
+    <string name="crossfade_desc">Opère un fondu enchaîné entre les titres</string>
+    <string name="crossfade_duration">Durée du fondu enchaîné</string>
+    <string name="persistent_shuffle_title">Lecture aléatoire persistante</string>
+    <string name="persistent_shuffle_desc">La lecture aléatoire reste activée à la lecture d\'un autre titre ou playlist</string>
+    <string name="prevent_duplicate_tracks_in_queue">Empêcher les doublons</string>
+    <string name="prevent_duplicate_tracks_in_queue_desc">Lorsqu\'un titre est ajouté à la file d\'attente, le supprime de sa position précédente s\'il était déjà dans la file</string>
 </resources>
