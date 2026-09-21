@@ -197,7 +197,7 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">Kvalita videoklipu</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Východí rozlišení používané pro videoklipy</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Chytrá</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatická (Doporučené)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatická</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Rozlišení videa</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Změnit rozlišení pro tento videoklip</string>
@@ -2219,4 +2219,21 @@
     <string name="change_folder">Změnit složku</string>
     <string name="limit_with_value">Limit: %1$s</string>
     <string name="pinned">Připnuto</string>
+    <string name="no_items_found">Nenalezeny žádné položky</string>
+    <string name="all">Vše</string>
+    <string name="warnings">Varování+</string>
+    <string name="shortcut_reload_app">Načíst znovu aplikaci</string>
+    <string name="tray_pause">Pauza</string>
+    <string name="tray_play">Přehrát</string>
+    <string name="tray_next_track">Další skladba</string>
+    <string name="tray_previous_track">Předchozí skladba</string>
+    <string name="tray_hide_window">Skrýt okno</string>
+    <string name="tray_show_window">Zobrazit okno</string>
+    <string name="tray_show_miniplayer">Zobrazit mini přehrávač</string>
+    <string name="tray_settings">Nastavení</string>
+    <string name="tray_quit_metrolist">Ukončit Metrolist</string>
+    <string name="sign_in_discord">Přihlásit se - Discord</string>
+    <string name="discord_sign_in_unavailable">Přihlášení přes Discord není dostupné</string>
+    <string name="sign_in_youtube_music">Přihlásit se - YouTube Music</string>
+    <string name="youtube_signin_unavailable">Přihlášení přes YouTube není dostupné</string>
 </resources>
