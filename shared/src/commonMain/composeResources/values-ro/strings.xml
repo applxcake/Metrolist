@@ -184,7 +184,7 @@
     <string name="audio_normalization">Normalizare audio</string>
     <string name="auto_skip_next_on_error">Sari automat la următoarea melodie atunci când apare o eroare</string>
     <string name="auto_skip_next_on_error_desc">Asigură-ți experiența continuă de redare</string>
-    <string name="stop_music_on_task_clear">Oprește muzica la închiderea aplicațiilor recente</string>
+    <string name="stop_music_on_task_clear">Oprește muzica la închiderea aplicației</string>
     <string name="storage">Stocare</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">Calitatea videoclipului muzical</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Rezoluția implicită utilizată pentru videoclipurile muzicale</string>
@@ -1374,7 +1374,7 @@
     <string name="disable_load_more_when_repeat_all">Dezactivează încărcarea automată în modul Repetă Tot</string>
     <string name="disable_load_more_when_repeat_all_desc">Nu încărca automat mai multe melodii sau conținut similar când este activat modul repetă tot</string>
     <string name="pause_music_when_media_is_muted">Întrerupe muzica atunci când volumul media este oprit</string>
-    <string name="keep_screen_on_when_player_is_expanded">Menține ecranul aprins când playerul este extins</string>
+    <string name="keep_screen_on_when_player_is_expanded">Menține ecranul pornit atunci când playerul este extins</string>
     <string name="beta_tag">[BETA]</string>
     <string name="crossfade">Tranziție</string>
     <string name="crossfade_desc">Tranziție încrucișată întra melodii</string>
