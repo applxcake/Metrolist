@@ -532,6 +532,58 @@ class LyricsPersistenceTest {
         }
 
     @Test
+    fun legacyMissingLyricsCacheIsRetried() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-lyrics-legacy-missing", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+            var calls = 0
+            val lyrics = MlxBuilder().meta("Recovered").line(1_000, "Recovered lyrics").build()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): LyricsWithProvider {
+                        calls++
+                        return LyricsWithProvider(lyrics, "LrcLib")
+                    }
+                }
+            try {
+                database.dao().saveLyrics(
+                    LyricsEntity(
+                        id = "video",
+                        lyrics = "",
+                        provider = "LYRICS_NOT_FOUND",
+                    ),
+                )
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
+
+                val result =
+                    repository.getLyrics(
+                        videoId = "video",
+                        title = "Song",
+                        artist = "Artist",
+                        duration = null,
+                        preferredProviders = listOf(LyricsProvider.LRCLIB),
+                    )
+
+                assertEquals(lyrics, result?.lyrics)
+                assertEquals(1, calls)
+                assertEquals("LrcLib", database.dao().cachedLyrics("video")?.provider)
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
     fun transientProviderFailureIsNotCachedAsMissingLyrics() =
         runBlocking {
             val path = Files.createTempFile("metrolist-lyrics-failure", ".db")

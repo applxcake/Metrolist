@@ -2346,4 +2346,5 @@
     <string name="lyrics_source_preference">Preferència de font de lletra</string>
     <string name="lastfm_scrobble_percentage">Percentatge: %1$d%2$s</string>
     <string name="updates_download_progress">Baixant l\u0027actualització: %1$d%2$s</string>
+    <string name="lyrics_show_translations">Mostra les traduccions</string>
 </resources>

@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -80,6 +81,7 @@ import com.metrolist.shared.generated.resources.hide_queue
 import com.metrolist.shared.generated.resources.loading_provider_results
 import com.metrolist.shared.generated.resources.lyrics_offset
 import com.metrolist.shared.generated.resources.lyrics_respect_agent_positioning
+import com.metrolist.shared.generated.resources.lyrics_show_translations
 import com.metrolist.shared.generated.resources.manual_translate_this_track
 import com.metrolist.shared.generated.resources.no_provider_results_found
 import com.metrolist.shared.generated.resources.no_track_playing
@@ -131,6 +133,7 @@ fun LyricsActionsMenuCard(
     var showIntervalIndicator by remember { mutableStateOf(true) }
     var romanizeChecked by remember { mutableStateOf(Settings.shared.lyricsRomanizationEnabled) }
     var aiTranslationChecked by remember { mutableStateOf(Settings.shared.lyricsAiTranslationEnabled) }
+    var showTranslationsChecked by remember { mutableStateOf(Settings.shared.lyricsShowTranslations) }
 
     // --- Edit Lyrics Dialog ---
     var showEditDialog by remember { mutableStateOf(false) }
@@ -505,6 +508,19 @@ fun LyricsActionsMenuCard(
                         },
                     )
 
+                    if (LyricsState.currentLyricsEntries.any { !it.translatedText.isNullOrBlank() }) {
+                        LyricsToggleRow(
+                            icon = MetrolistIcons.Outlined.Translate,
+                            title = stringResource(Res.string.lyrics_show_translations),
+                            checked = showTranslationsChecked,
+                            colorScheme = colorScheme,
+                            onCheckedChange = {
+                                showTranslationsChecked = it
+                                Settings.shared.lyricsShowTranslations = it
+                            },
+                        )
+                    }
+
                     LyricsToggleRow(
                         icon = MetrolistIcons.Outlined.Translate,
                         title = stringResource(Res.string.romanize_track),
@@ -524,7 +540,7 @@ fun LyricsActionsMenuCard(
 
 @Composable
 private fun LyricsActionChip(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     label: String,
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
@@ -549,9 +565,9 @@ private fun LyricsActionChip(
 
 @Composable
 private fun LyricsToggleRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     title: String,
-    subtitle: String,
+    subtitle: String? = null,
     checked: Boolean,
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
@@ -584,14 +600,16 @@ private fun LyricsToggleRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.basicMarquee(),
             )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.basicMarquee(),
-            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.basicMarquee(),
+                )
+            }
         }
         ExpressiveSwitch(
             checked = checked,

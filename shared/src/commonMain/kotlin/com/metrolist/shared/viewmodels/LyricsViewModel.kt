@@ -233,9 +233,17 @@ class LyricsViewModel(
     ) {
         val requestId = ++lyricsRequestId
         val offsetRequestId = lyricsOffsetRequestId
+        ++providerResultsRequestId
         lyricsFetchJob?.cancel()
+        providerResultsJob?.cancel()
 
-        _uiState.update { it.copy(songId = song.id, isLoading = true) }
+        _uiState.update {
+            it.copy(
+                songId = song.id,
+                isLoading = true,
+                isProviderResultsLoading = false,
+            )
+        }
 
         scope.launch {
             try {

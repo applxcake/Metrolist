@@ -332,4 +332,5 @@
     <string name="import_error_local_files_require_local_playlist">Lokalne zvočne datoteke je mogoče uvoziti samo v lokalni seznam predvajanja.</string>
     <string name="import_error_file_read_failed">Datoteke seznama predvajanja ni bilo mogoče prebrati. Izberite jo znova in dovolite dostop do datoteke.</string>
     <string name="startup_error_title">Napaka pri zagonu aplikacije Metrolist</string>
+    <string name="lyrics_show_translations">Prikaži prevode</string>
 </resources>

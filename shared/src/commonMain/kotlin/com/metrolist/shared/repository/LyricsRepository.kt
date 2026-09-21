@@ -1,5 +1,6 @@
 package com.metrolist.shared.repository
 
+import com.metrolist.shared.api.lyrics.LyprioLyricsProvider
 import com.metrolist.shared.api.lyrics.LyricsAiResult
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
@@ -25,12 +26,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -195,18 +198,30 @@ class LyricsRepository(
             }
         } else {
             searchCompleted =
-                withTimeoutOrNull(QUALITY_SEARCH_TIMEOUT_MS.milliseconds) {
-                    providers
-                        .mapIndexed { index, provider ->
+                coroutineScope {
+                    val searches =
+                        providers.mapIndexed { index, provider ->
                             async {
                                 recordCandidate(
                                     index,
                                     fetchProviderLyrics(videoId, title, artist, duration, album, provider),
                                 )
                             }
-                        }.awaitAll()
-                    true
-                } == true
+                        }
+                    val completedWithinQualityWindow =
+                        withTimeoutOrNull(QUALITY_SEARCH_TIMEOUT_MS.milliseconds) {
+                            searches.awaitAll()
+                            true
+                        } == true
+                    if (completedWithinQualityWindow || candidateLock.withLock { finalResult == null }) {
+                        searches.awaitAll()
+                        true
+                    } else {
+                        searches.forEach { it.cancel() }
+                        searches.joinAll()
+                        false
+                    }
+                }
         }
 
         if (databaseDao != null && (finalResult != null || (searchCompleted && !hadProviderFailure))) {
@@ -299,7 +314,9 @@ class LyricsRepository(
         provider: LyricsProvider,
     ): ProviderLyricsFetch =
         try {
-            withTimeoutOrNull((if (provider == LyricsProvider.LYPRIO) LYPRIO_PROVIDER_TIMEOUT_MS else PROVIDER_TIMEOUT_MS).milliseconds) {
+            withTimeoutOrNull(
+                (if (provider == LyricsProvider.LYPRIO) LyprioLyricsProvider.SEARCH_TIMEOUT_MS else PROVIDER_TIMEOUT_MS).milliseconds,
+            ) {
                 ProviderLyricsFetch(
                     lyrics = lyricsClient.getLyrics(title, artist, duration, album, videoId, provider),
                 )
@@ -319,7 +336,9 @@ class LyricsRepository(
         provider: LyricsProvider,
     ): List<LyricsWithProviderModel> =
         try {
-            withTimeoutOrNull((if (provider == LyricsProvider.LYPRIO) LYPRIO_PROVIDER_TIMEOUT_MS else PROVIDER_TIMEOUT_MS).milliseconds) {
+            withTimeoutOrNull(
+                (if (provider == LyricsProvider.LYPRIO) LyprioLyricsProvider.SEARCH_TIMEOUT_MS else PROVIDER_TIMEOUT_MS).milliseconds,
+            ) {
                 lyricsClient.getLyricsResults(title, artist, duration, album, videoId, provider)
             }.orEmpty()
         } catch (error: CancellationException) {
@@ -890,7 +909,6 @@ class LyricsRepository(
         const val LEGACY_AI_TRANSLATION_CACHE_VERSION = "v2"
         const val SYNCED_TRANSLATION_PREFIX = "METROLIST_TRANSLATION_V2:"
         const val PROVIDER_TIMEOUT_MS = 10_000L
-        const val LYPRIO_PROVIDER_TIMEOUT_MS = 30_000L
         const val QUALITY_SEARCH_TIMEOUT_MS = 10_000L
     }
 }

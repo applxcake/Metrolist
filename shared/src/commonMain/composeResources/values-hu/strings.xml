@@ -185,4 +185,5 @@
     <string name="import_error_file_read_failed">A lejátszási lista fájlja nem olvasható. Válaszd ki újra, és engedélyezd a fájl elérését.</string>
     <string name="enable_animated_covers_desc">Animált borítók megjelenítése a Spotifyból és az Apple Musicból a Lyprio használatával, ha elérhetők. Több tárhelyet és mobiladatot használ.</string>
     <string name="startup_error_title">Hiba a Metrolist indításakor</string>
+    <string name="lyrics_show_translations">Fordítások megjelenítése</string>
 </resources>

@@ -1103,4 +1103,5 @@
     <string name="import_error_local_files_require_local_playlist">Fail audio setempat hanya boleh diimport ke senarai main setempat.</string>
     <string name="import_error_file_read_failed">Fail senarai main tidak dapat dibaca. Pilih sekali lagi dan benarkan akses fail.</string>
     <string name="startup_error_title">Ralat permulaan Metrolist</string>
+    <string name="lyrics_show_translations">Tunjukkan terjemahan</string>
 </resources>

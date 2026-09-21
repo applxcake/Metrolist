@@ -358,4 +358,5 @@
     <string name="import_error_local_files_require_local_playlist">Kohalikke helifaile saab importida ainult kohalikku esitusloendisse.</string>
     <string name="import_error_file_read_failed">Esitusloendi faili ei õnnestunud lugeda. Vali see uuesti ja anna failile juurdepääs.</string>
     <string name="startup_error_title">Metrolisti käivitamise viga</string>
+    <string name="lyrics_show_translations">Kuva tõlked</string>
 </resources>

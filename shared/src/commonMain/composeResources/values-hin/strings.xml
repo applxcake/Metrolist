@@ -758,4 +758,5 @@
     <string name="device_connect_summary">Apne network ke devices ko jode jo ek khate me sign in hai. Gopniy (ECDH + AES-GCM).</string>
     <string name="device_connect_permission_needed">LAN khoj ke liye aas pas device ki anumati jaruri hai.</string>
     <string name="startup_error_title">Metrolist shuru karne mein gadbadi</string>
+    <string name="lyrics_show_translations">अनुवाद दिखाएँ</string>
 </resources>

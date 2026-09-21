@@ -1076,4 +1076,5 @@
     <string name="device_connect_permission_needed">LAN खोजका लागि नजिकका उपकरणहरूको अनुमति आवश्यक छ।</string>
     <string name="downloading_percent">डाउनलोड गरिँदै…%1$d%2$s</string>
     <string name="lastfm_scrobble_percentage">प्रतिशत: %1$d%2$s</string>
+    <string name="lyrics_show_translations">अनुवादहरू देखाउनुहोस्</string>
 </resources>

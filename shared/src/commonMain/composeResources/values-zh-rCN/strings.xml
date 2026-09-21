@@ -471,4 +471,5 @@
     <string name="enable_animated_covers">启用动态封面</string>
     <string name="enable_animated_covers_desc">可用时，通过 Lyprio 显示 Spotify 和 Apple Music 的动态封面。会使用更多存储空间和移动数据。</string>
     <string name="startup_error_title">Metrolist 启动错误</string>
+    <string name="lyrics_show_translations">显示翻译</string>
 </resources>

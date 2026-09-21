@@ -23,6 +23,6 @@ data class LyricsEntity(
     @ColumnInfo(defaultValue = "0") val offsetMs: Int = 0,
 ) {
     companion object {
-        const val LYRICS_NOT_FOUND = "LYRICS_NOT_FOUND"
+        const val LYRICS_NOT_FOUND = "LYRICS_NOT_FOUND_V2"
     }
 }

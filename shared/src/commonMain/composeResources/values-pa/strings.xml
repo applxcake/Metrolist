@@ -163,4 +163,5 @@
     <string name="import_error_file_read_failed">ਪਲੇਲਿਸਟ ਫ਼ਾਈਲ ਪੜ੍ਹੀ ਨਹੀਂ ਜਾ ਸਕੀ। ਇਸ ਨੂੰ ਦੁਬਾਰਾ ਚੁਣੋ ਅਤੇ ਫ਼ਾਈਲ ਦੀ ਪਹੁੰਚ ਦਿਓ।</string>
     <string name="enable_animated_covers_desc">ਉਪਲਬਧ ਹੋਣ ’ਤੇ Lyprio ਰਾਹੀਂ Spotify ਅਤੇ Apple Music ਦੇ ਐਨੀਮੇਟਡ ਕਵਰ ਦਿਖਾਓ। ਇਹ ਵਧੇਰੇ ਸਟੋਰੇਜ ਅਤੇ ਮੋਬਾਈਲ ਡਾਟਾ ਵਰਤਦਾ ਹੈ।</string>
     <string name="startup_error_title">Metrolist ਸ਼ੁਰੂ ਕਰਨ ਵਿੱਚ ਗਲਤੀ</string>
+    <string name="lyrics_show_translations">ਅਨੁਵਾਦ ਦਿਖਾਓ</string>
 </resources>

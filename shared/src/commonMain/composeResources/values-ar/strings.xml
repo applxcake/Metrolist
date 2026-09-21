@@ -303,4 +303,5 @@
     <string name="import_error_local_files_require_local_playlist">لا يمكن استيراد ملفات الصوت المحلية إلا إلى قائمة تشغيل محلية.</string>
     <string name="import_error_file_read_failed">تعذرت قراءة ملف قائمة التشغيل. اختره مرة أخرى وامنح إذن الوصول إلى الملف.</string>
     <string name="startup_error_title">خطأ في بدء تشغيل Metrolist</string>
+    <string name="lyrics_show_translations">إظهار الترجمات</string>
 </resources>

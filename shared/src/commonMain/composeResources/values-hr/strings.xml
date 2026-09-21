@@ -362,4 +362,5 @@
     <string name="import_error_local_files_require_local_playlist">Lokalne audiodatoteke mogu se uvesti samo u lokalni popis za reprodukciju.</string>
     <string name="import_error_file_read_failed">Datoteku popisa za reprodukciju nije moguće pročitati. Odaberite je ponovno i dopustite pristup datoteci.</string>
     <string name="startup_error_title">Pogreška pri pokretanju aplikacije Metrolist</string>
+    <string name="lyrics_show_translations">Prikaži prijevode</string>
 </resources>

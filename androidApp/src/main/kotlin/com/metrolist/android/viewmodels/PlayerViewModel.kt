@@ -1079,11 +1079,17 @@ class PlayerViewModel(
         result: LyricsProviderResult,
     ) {
         val requestId = ++lyricsRequestId
+        ++lyricsProviderResultsRequestId
         val previousFetchJob = lyricsFetchJob
         val previousRetimeJob = retimeLyricsJob
         previousFetchJob?.cancel()
         previousRetimeJob?.cancel()
-        _uiState.value = _uiState.value.copy(isLyricsLoading = false)
+        lyricsProviderResultsJob?.cancel()
+        _uiState.value =
+            _uiState.value.copy(
+                isLyricsLoading = false,
+                isLyricsProviderResultsLoading = false,
+            )
         lyricsFetchJob =
             viewModelScope.launch {
                 previousFetchJob?.join()

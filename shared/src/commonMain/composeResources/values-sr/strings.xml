@@ -1067,4 +1067,5 @@
     <string name="credits_creator">Kreator Metrolist-a</string>
     <string name="settings_color_hex">Hex boja</string>
     <string name="startup_error_title">Грешка при покретању апликације Metrolist</string>
+    <string name="lyrics_show_translations">Prikaži prevode</string>
 </resources>

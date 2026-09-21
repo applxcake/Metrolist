@@ -228,4 +228,5 @@
     <string name="auto_skip_next_on_error">بعد از خطاء پخش، به صورت خودکار به ترانه بعدی برو</string>
     <string name="enable_animated_covers_desc">در صورت موجود بودن، جلدهای متحرک Spotify و Apple Music را از طریق Lyprio نمایش دهید. فضای ذخیره‌سازی و داده تلفن همراه بیشتری مصرف می‌کند.</string>
     <string name="startup_error_title">خطای راه‌اندازی Metrolist</string>
+    <string name="lyrics_show_translations">نمایش ترجمه‌ها</string>
 </resources>

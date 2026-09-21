@@ -47,7 +47,9 @@ class LyprioLyricsProvider private constructor(
         duration: Long?,
         album: String? = null,
         videoId: String? = null,
-    ): String? = requestLyrics(title, artist, duration, album, videoId, allSources = false).firstOrNull()
+    ): String? =
+        requestLyrics(title, artist, duration, album, videoId, allSources = false).firstOrNull()
+            ?: requestLyrics(title, artist, duration, album, videoId, allSources = true).firstOrNull()
 
     suspend fun getLyricsResults(
         title: String,
@@ -139,6 +141,7 @@ class LyprioLyricsProvider private constructor(
     companion object {
         private const val SEARCH_PATH = "/v1/lyrics/search"
         private const val REQUEST_TIMEOUT_MS = 25_000L
+        internal const val SEARCH_TIMEOUT_MS = REQUEST_TIMEOUT_MS * 2
         private const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 
         fun createOrNull(

@@ -1298,4 +1298,5 @@
     <string name="updates_download_progress">Dina-download ang update: %1$d%2$s</string>
     <string name="device_connect_permission_needed">Ang nearby devices permission ay kinakaylangan para sa LAN discovery.</string>
     <string name="device_connect_summary">I-connect ang mga device sa iyong network na nakasign in sa parehong account. Naka-encrypt (ECDH + AES-GCM).</string>
+    <string name="lyrics_show_translations">Ipakita ang mga pagsasalin</string>
 </resources>

@@ -699,4 +699,5 @@
     <string name="lastfm_home_title">Os teus scrobbles do Last.fm</string>
     <string name="lastfm_connect_description">Coloca as tuas credenciais do Last.fm para ativar o scrobbling</string>
     <string name="startup_error_title">Erro ao iniciar o Metrolist</string>
+    <string name="lyrics_show_translations">Mostrar traduções</string>
 </resources>

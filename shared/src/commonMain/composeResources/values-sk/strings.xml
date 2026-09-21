@@ -574,4 +574,5 @@
     <string name="lyrics_alignment">Zarovnanie textu piesne</string>
     <string name="lastfm_friends_description">Zobrazte v bočnej ponuke čo počúvajú vaši priatelia</string>
     <string name="startup_error_title">Chyba pri spustení aplikácie Metrolist</string>
+    <string name="lyrics_show_translations">Zobraziť preklady</string>
 </resources>

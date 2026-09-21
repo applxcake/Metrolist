@@ -103,6 +103,60 @@ class LyprioLyricsProviderTest {
         }
 
     @Test
+    fun retriesCleanAutomaticMissWithAllSources() =
+        runBlocking {
+            val mlx =
+                """
+                {"version":2,"song":{},"lines":[{"startMs":1000,"text":"Found lyrics"}]}
+                """.trimIndent()
+            var requestCount = 0
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        requestCount++
+                        val query = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                        val allSources = query["allSources"]?.jsonPrimitive?.content == "true"
+                        val response =
+                            if (allSources) {
+                                """{"results":[{"subprovider":"LRCLIB","format":"mlx","syncType":"line","lyrics":${Json.encodeToString(
+                                    mlx,
+                                )}}]}"""
+                            } else {
+                                """{"results":[]}"""
+                            }
+                        respond(
+                            response,
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                )
+
+            client.use {
+                val provider =
+                    assertNotNull(
+                        LyprioLyricsProvider.createOrNull(
+                            httpClient = client,
+                            baseUrl = "https://lyrics.example",
+                            signingKeyBase64 = TEST_KEY_BASE64,
+                            nowEpochSeconds = { TEST_TIMESTAMP },
+                        ),
+                    )
+
+                val lyrics = assertNotNull(provider.getLyrics("Song", "Artist", null))
+                assertEquals(
+                    "Found lyrics",
+                    MlxParser
+                        .parse(lyrics)
+                        .lines
+                        .single()
+                        .text,
+                )
+                assertEquals(2, requestCount)
+            }
+        }
+
+    @Test
     fun prefersWordSyncedResultOverEarlierUnsyncedResult() =
         runBlocking {
             val unsynced =

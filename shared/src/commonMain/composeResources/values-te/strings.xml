@@ -430,4 +430,5 @@
     <string name="could_not_create_playlist">ప్లేలిస్టును చేయలేకపోయాము : %1$s</string>
     <string name="appearance_show_library_tab">గ్రంథాలయం ట్యాబ్ చూపించు</string>
     <string name="startup_error_title">Metrolist ప్రారంభ లోపం</string>
+    <string name="lyrics_show_translations">అనువాదాలను చూపించు</string>
 </resources>

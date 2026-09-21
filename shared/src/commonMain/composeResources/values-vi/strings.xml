@@ -179,4 +179,5 @@
     <string name="import_error_file_read_failed">Không thể đọc tệp danh sách phát. Hãy chọn lại và cấp quyền truy cập tệp.</string>
     <string name="enable_animated_covers_desc">Hiển thị ảnh bìa động từ Spotify và Apple Music qua Lyprio khi có sẵn. Sử dụng nhiều bộ nhớ và dữ liệu di động hơn.</string>
     <string name="startup_error_title">Lỗi khởi động Metrolist</string>
+    <string name="lyrics_show_translations">Hiển thị bản dịch</string>
 </resources>

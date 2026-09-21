@@ -17,4 +17,5 @@
     <string name="import_error_file_read_failed">Playlistens fil kunne ikke læses. Vælg den igen, og giv adgang til filen.</string>
     <string name="enable_animated_covers_desc">Vis animerede covers fra Spotify og Apple Music via Lyprio, når de er tilgængelige. Bruger mere lagerplads og mobildata.</string>
     <string name="startup_error_title">Fejl ved start af Metrolist</string>
+    <string name="lyrics_show_translations">Vis oversættelser</string>
 </resources>

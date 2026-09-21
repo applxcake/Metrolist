@@ -77,6 +77,7 @@ fun ActiveLyricsLineContent(
     textMeasurer: TextMeasurer,
     alignment: TextAlign = LyricsUtils.textAlignment(Settings.shared.lyricsTextPosition),
     maxLines: Int = Int.MAX_VALUE,
+    fillWidth: Boolean = true,
 ) {
     val romanizationEnabled = Settings.shared.lyricsRomanizationEnabled
     val romanized = entry.romanizedText?.takeIf { romanizationEnabled && it.isNotBlank() && it != entry.text }
@@ -101,19 +102,48 @@ fun ActiveLyricsLineContent(
             Settings.shared.lyricsSyllableRomanizationEnabled &&
             !isRtlText(displayText)
     val displayedSecondary = secondaryText?.takeUnless { showSyllableRomanization }
+    val density = LocalDensity.current
     val secondaryLineCount = listOfNotNull(displayedSecondary, translation).size
     val reservedHeight =
-        with(LocalDensity.current) {
+        with(density) {
             mainStyle.fontSize.toDp() * 1.2f +
                 secondaryStyle.fontSize.toDp() * 1.2f * secondaryLineCount +
                 4.dp * secondaryLineCount
+        }
+    val contentWidth =
+        if (fillWidth) {
+            800.dp
+        } else {
+            remember(
+                displayText,
+                displayedSecondary,
+                translation,
+                secondaryText,
+                showSyllableRomanization,
+                mainStyle,
+                secondaryStyle,
+                textMeasurer,
+                density,
+            ) {
+                with(density) {
+                    listOfNotNull(
+                        displayText to mainStyle,
+                        displayedSecondary?.let { it to secondaryStyle.forDisplayedText(it) },
+                        translation?.let { it to secondaryStyle.forDisplayedText(it) },
+                        secondaryText
+                            ?.takeIf { showSyllableRomanization }
+                            ?.let { it to secondaryStyle.forDisplayedText(it) },
+                    ).maxOf { (text, style) -> textMeasurer.measure(text, style).size.width }
+                        .toDp()
+                }
+            }
         }
 
     Column(
         modifier =
             Modifier
                 .widthIn(max = 800.dp)
-                .fillMaxWidth()
+                .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.widthIn(max = contentWidth))
                 .heightIn(min = reservedHeight),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

@@ -2388,4 +2388,5 @@
     <string name="downloading_percent">Descargando… %1$d%2$s</string>
     <string name="lastfm_scrobble_percentage">Porcentaje: %1$d%2$s</string>
     <string name="device_connect_signed_out_pairing">Sesión cerrada: compare el código de emparejamiento en ambos dispositivos antes de aprobar.</string>
+    <string name="lyrics_show_translations">Mostrar traducciones</string>
 </resources>

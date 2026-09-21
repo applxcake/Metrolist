@@ -185,4 +185,5 @@
     <string name="import_error_file_read_failed">பிளேலிஸ்ட் கோப்பைப் படிக்க முடியவில்லை. அதை மீண்டும் தேர்ந்தெடுத்து கோப்பு அணுகலை வழங்கவும்.</string>
     <string name="enable_animated_covers_desc">கிடைக்கும்போது Lyprio மூலம் Spotify மற்றும் Apple Music இன் அசைவூட்டப்பட்ட அட்டைகளைக் காட்டு. அதிக சேமிப்பிடத்தையும் மொபைல் தரவையும் பயன்படுத்தும்.</string>
     <string name="startup_error_title">Metrolist தொடக்கப் பிழை</string>
+    <string name="lyrics_show_translations">மொழிபெயர்ப்புகளைக் காட்டு</string>
 </resources>

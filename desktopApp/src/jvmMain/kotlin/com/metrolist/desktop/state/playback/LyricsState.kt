@@ -359,11 +359,14 @@ object LyricsState {
         result: LyricsProviderResult,
     ) {
         val requestId = ++lyricsRequestId
+        ++providerResultsRequestId
         val previousFetchJob = lyricsFetchJob
         val previousRetimeJob = lyricsRetimingJob
         previousFetchJob?.cancel()
         previousRetimeJob?.cancel()
+        providerResultsJob?.cancel()
         isLyricsLoading = false
+        isProviderResultsLoading = false
         lyricsFetchJob =
             AppState.scope.launch {
                 withContext(Dispatchers.IO) {

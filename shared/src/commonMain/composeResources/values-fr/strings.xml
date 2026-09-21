@@ -545,4 +545,5 @@
     <string name="spotify_matching_title">Titres correspondants</string>
     <string name="lyrics_provider_unknown_description">Source de paroles additionnelle.</string>
     <string name="startup_error_title">Erreur de démarrage de Metrolist</string>
+    <string name="lyrics_show_translations">Afficher les traductions</string>
 </resources>

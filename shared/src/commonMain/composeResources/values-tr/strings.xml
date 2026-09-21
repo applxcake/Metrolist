@@ -2358,4 +2358,5 @@
     <string name="import_error_unsupported_playlist_entries">Bu çalma listesi, Android’in erişemediği yerel dosyalar veya doğrudan bağlantılar içeriyor. YouTube bağlantıları içeren bir çalma listesi aktarın ya da masaüstünde yerel dosyaları seçin.</string>
     <string name="import_error_local_files_require_local_playlist">Yerel ses dosyaları yalnızca yerel bir çalma listesine aktarılabilir.</string>
     <string name="import_error_file_read_failed">Çalma listesi dosyası okunamadı. Dosyayı yeniden seçip erişim izni verin.</string>
+    <string name="lyrics_show_translations">Çevirileri göster</string>
 </resources>

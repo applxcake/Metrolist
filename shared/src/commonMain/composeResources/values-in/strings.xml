@@ -1216,4 +1216,5 @@
     <string name="app_font_downloads">Unduhan font cepat</string>
     <string name="android_auto_pinned_playlist_mode">Pemutar playlist</string>
     <string name="animated_cover_cache">Cache Animasi Sampul</string>
+    <string name="lyrics_show_translations">Tampilkan terjemahan</string>
 </resources>

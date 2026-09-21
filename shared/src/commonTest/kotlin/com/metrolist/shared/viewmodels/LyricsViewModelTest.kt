@@ -14,7 +14,9 @@ import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respondOk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -125,6 +127,83 @@ class LyricsViewModelTest {
             assertEquals(5000L, state.lyrics[0].time)
             assertEquals("Second line", state.lyrics[1].text)
             assertEquals(10000L, state.lyrics[1].time)
+        }
+
+    @Test
+    fun selectingProviderCancelsSourceScanAndAllowsNextLoad() =
+        runTest {
+            val sourceScanStarted = CompletableDeferred<Unit>()
+            val sourceScanCancelled = CompletableDeferred<Unit>()
+            val automaticLyrics = MlxBuilder().meta("Automatic").line(1_000L, "Automatic lyrics").build()
+            val selectedLyrics = MlxBuilder().meta("Selected").line(2_000L, "Selected lyrics").build()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ) = LyricsWithProvider(automaticLyrics, provider.name)
+
+                    override suspend fun getLyricsResults(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ): List<LyricsWithProvider> =
+                        try {
+                            sourceScanStarted.complete(Unit)
+                            awaitCancellation()
+                        } finally {
+                            sourceScanCancelled.complete(Unit)
+                        }
+                }
+            val client = HttpClient(MockEngine { respondOk() }).also { clients += it }
+            val repository = LyricsRepository(fetcher, LyricsTranslationClient(client))
+            val viewModel = LyricsViewModel(repository, backgroundScope, StandardTestDispatcher(testScheduler))
+
+            viewModel.loadLyrics(testSong)
+            runCurrent()
+            viewModel.loadProviderResults(testSong)
+            runCurrent()
+            assertTrue(sourceScanStarted.isCompleted)
+
+            viewModel.selectProviderResult(
+                testSong,
+                LyricsProviderResult(
+                    provider = LyricsProvider.LRCLIB,
+                    providerName = "LrcLib",
+                    lyrics = selectedLyrics,
+                    timingKind = LyricsTimingKind.LINE_SYNCED,
+                ),
+            )
+            runCurrent()
+
+            assertTrue(sourceScanCancelled.isCompleted)
+            assertFalse(viewModel.uiState.value.isProviderResultsLoading)
+            assertEquals(
+                "Selected lyrics",
+                viewModel.uiState.value.lyrics
+                    .single()
+                    .text,
+            )
+
+            val nextSong = testSong.copy(id = "test_song_2")
+            viewModel.loadLyrics(nextSong)
+            runCurrent()
+
+            assertEquals(nextSong.id, viewModel.uiState.value.songId)
+            assertEquals(
+                "Automatic lyrics",
+                viewModel.uiState.value.lyrics
+                    .single()
+                    .text,
+            )
+            assertFalse(viewModel.uiState.value.isLoading)
         }
 
     @Test

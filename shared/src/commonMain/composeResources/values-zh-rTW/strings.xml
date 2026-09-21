@@ -391,4 +391,5 @@
     <string name="import_error_local_files_require_local_playlist">本機音訊檔案只能匯入本機播放清單。</string>
     <string name="import_error_file_read_failed">無法讀取播放清單檔案。請重新選擇並授予檔案存取權限。</string>
     <string name="startup_error_title">Metrolist 啟動錯誤</string>
+    <string name="lyrics_show_translations">顯示翻譯</string>
 </resources>

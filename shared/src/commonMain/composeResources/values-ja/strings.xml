@@ -179,4 +179,5 @@
     <string name="import_error_file_read_failed">プレイリストファイルを読み取れませんでした。もう一度選択し、ファイルへのアクセスを許可してください。</string>
     <string name="enable_animated_covers_desc">利用可能な場合、Lyprio 経由で Spotify と Apple Music のアニメーションカバーを表示します。ストレージとモバイルデータの使用量が増えます。</string>
     <string name="startup_error_title">Metrolist の起動エラー</string>
+    <string name="lyrics_show_translations">翻訳を表示</string>
 </resources>
