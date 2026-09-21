@@ -11,7 +11,6 @@ import androidx.compose.runtime.getValue
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.listentogether.DesktopListenTogetherPlayback
 import com.metrolist.desktop.utils.AppLogger
-import com.metrolist.desktop.utils.XdgUtils
 import com.metrolist.shared.deviceconnect.DcRoomRole
 import com.metrolist.shared.deviceconnect.bindListenTogether
 import com.metrolist.shared.generated.resources.Res
@@ -40,6 +39,7 @@ import com.metrolist.shared.listentogether.toSongItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.utils.XdgUtils
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
