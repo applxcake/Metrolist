@@ -456,4 +456,5 @@
     <string name="lyrics_upstream_providers">పాట సాహిత్య వనరులు</string>
     <string name="sources">వనరులు</string>
     <string name="lyrics_upstream_providers_desc">వనరులను మీరు ఎంచుకోండి మరియు క్రమం పెట్టండి. సహజంగా ఇది Lyprio, లేదా LRCLIB లేదా Zemer నుండి తెస్తుంది; గాని మొదటి వనరులు Lyprio లేకపోతేనే వాడుతుంది.</string>
+    <string name="lyrics_change_on_tap">నొక్కితే, పాట సాహిత్యాలను మారుసుంది</string>
 </resources>
