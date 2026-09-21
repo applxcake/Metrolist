@@ -336,14 +336,14 @@ jobs:
         shell: bash
         env:
           APP_VERSION: ${{ needs.prepare.outputs.version }}
-          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_TESTER_WEBHOOK_URL }}
           TESTER_ROLE_ID: ${{ vars.DISCORD_TESTER_ROLE_ID }}
           DONOR_ROLE_ID: ${{ vars.DISCORD_DONOR_ROLE_ID }}
         run: |
           set -euo pipefail
-          test -n "$OPENCODE_API_KEY" || { echo "OPENCODE_API_KEY is not configured" >&2; exit 1; }
+          test -n "$OPENROUTER_API_KEY" || { echo "OPENROUTER_API_KEY is not configured" >&2; exit 1; }
           test -n "$PIXELDRAIN_API_KEY" || { echo "PIXELDRAIN_API_KEY is not configured" >&2; exit 1; }
           test -n "$DISCORD_WEBHOOK_URL" || { echo "DISCORD_TESTER_WEBHOOK_URL is not configured" >&2; exit 1; }
           [[ "$TESTER_ROLE_ID" =~ ^[0-9]+$ ]] || { echo "DISCORD_TESTER_ROLE_ID is invalid" >&2; exit 1; }
@@ -372,10 +372,10 @@ jobs:
         env:
           APP_VERSION: ${{ needs.prepare.outputs.version }}
           BASE_SHA: ${{ needs.prepare.outputs.base-sha }}
-          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
           set -euo pipefail
-          test -n "$OPENCODE_API_KEY" || { echo "OPENCODE_API_KEY is not configured" >&2; exit 1; }
+          test -n "$OPENROUTER_API_KEY" || { echo "OPENROUTER_API_KEY is not configured" >&2; exit 1; }
 
           git log \
             --reverse \
@@ -388,15 +388,15 @@ jobs:
             --arg system "$system_prompt" \
             --rawfile commits commit-log.txt \
             '{
-              model: "deepseek-v4-flash",
-              thinking: {type: "disabled"},
+              model: "deepseek/deepseek-v4.1-flash",
+              reasoning: {effort: "none"},
               temperature: 0.2,
               max_tokens: 300,
               messages: [
                 {role: "system", content: $system},
                 {role: "user", content: ("Summarize all relevant user-visible changes in this list of commit subjects. Consolidate related changes aggressively:\n\n" + $commits)}
               ]
-            }' > opencode-request.json
+            }' > openrouter-request.json
 
           ai_generated=false
           if curl \
@@ -406,12 +406,12 @@ jobs:
             --retry 3 \
             --connect-timeout 20 \
             --max-time 180 \
-            -H "Authorization: Bearer $OPENCODE_API_KEY" \
+            -H "Authorization: Bearer $OPENROUTER_API_KEY" \
             -H "Content-Type: application/json" \
-            --data-binary @opencode-request.json \
-            --output opencode-response.json \
-            "https://opencode.ai/zen/go/v1/chat/completions"; then
-            if jq -er '.choices[0].message.content | strings | select(length > 0)' opencode-response.json > ai-changelog.md; then
+            --data-binary @openrouter-request.json \
+            --output openrouter-response.json \
+            "https://openrouter.ai/api/v1/chat/completions"; then
+            if jq -er '.choices[0].message.content | strings | select(length > 0)' openrouter-response.json > ai-changelog.md; then
               content="$(<ai-changelog.md)"
               bullet_count=0
               valid_bullets=true
@@ -435,11 +435,10 @@ jobs:
           fi
 
           if [[ "$ai_generated" != "true" ]]; then
-            finish_reason="$(jq -r '.choices[0].finish_reason // "missing"' opencode-response.json 2>/dev/null || echo "invalid-response")"
-            visible_chars="$(jq -r '(.choices[0].message.content // "") | length' opencode-response.json 2>/dev/null || echo 0)"
-            reasoning_chars="$(jq -r '(.choices[0].message.reasoning_content // "") | length' opencode-response.json 2>/dev/null || echo 0)"
+            finish_reason="$(jq -r '.choices[0].finish_reason // "missing"' openrouter-response.json 2>/dev/null || echo "invalid-response")"
+            visible_chars="$(jq -r '(.choices[0].message.content // "") | length' openrouter-response.json 2>/dev/null || echo 0)"
             echo "- Automated changelog generation was unavailable. See the workflow build link for the complete commit range." > ai-changelog.md
-            echo "OpenCode summary was unavailable; using a safe fallback message (finish reason: $finish_reason, visible chars: $visible_chars, reasoning chars: $reasoning_chars)." >> "$GITHUB_STEP_SUMMARY"
+            echo "OpenRouter summary was unavailable; using a safe fallback message (finish reason: $finish_reason, visible chars: $visible_chars)." >> "$GITHUB_STEP_SUMMARY"
           fi
 
           git log "$BASE_SHA..$GITHUB_SHA" > release-assets/CHANGELOG.md
