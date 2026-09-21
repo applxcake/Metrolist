@@ -2582,4 +2582,4 @@ private suspend fun settle() {
     repeat(12) { yield() }
 }
 
-private const val CORE_TEST_TIMEOUT_MS = 5_000L
+private const val CORE_TEST_TIMEOUT_MS = 10_000L

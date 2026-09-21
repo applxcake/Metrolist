@@ -1009,11 +1009,14 @@ class DeviceConnectManagerIntegrationTest {
                 }
 
                 val survivorFramesBeforeForget = leftThird.sentFrames.count { it.type == DcMessageTypes.PLAYBACK }
-                val removalPrecededRevocation = ConcurrentLinkedQueue<Boolean>()
-                rightBacking.onPairWrite = {
-                    removalPrecededRevocation +=
-                        LEFT_ID !in right.playbackSync.state.value.members &&
-                        leftThird.sentFrames.count { it.type == DcMessageTypes.PLAYBACK } > survivorFramesBeforeForget
+                val pairWrites = ConcurrentLinkedQueue<Pair<String, Boolean>>()
+                rightBacking.onPairWrite = { storedPairs ->
+                    pairWrites +=
+                        storedPairs to
+                        (
+                            LEFT_ID !in right.playbackSync.state.value.members &&
+                                leftThird.sentFrames.count { it.type == DcMessageTypes.PLAYBACK } > survivorFramesBeforeForget
+                        )
                 }
 
                 right.forget(LEFT_ID)
@@ -1029,13 +1032,12 @@ class DeviceConnectManagerIntegrationTest {
                     }
                     left.playbackSync.state.first { it.sessionId == null }
                 }
-                assertTrue(removalPrecededRevocation.first())
+                left.awaitState { !it.isConnectedTo(RIGHT_ID) && !it.isConnectedTo(THIRD_ID) }
+                right.awaitState { !it.isConnectedTo(LEFT_ID) && it.isConnectedTo(THIRD_ID) }
+                third.awaitState { !it.isConnectedTo(LEFT_ID) && it.isConnectedTo(RIGHT_ID) }
+                val revokedPairs = rightSettings.deviceConnectPairedDevices
+                assertTrue(pairWrites.first { it.first == revokedPairs }.second)
                 assertFalse(rightThird.isClosed)
-                assertTrue(right.isConnectedTo(THIRD_ID))
-                assertTrue(third.isConnectedTo(RIGHT_ID))
-                assertFalse(right.isConnectedTo(LEFT_ID))
-                assertFalse(left.isConnectedTo(RIGHT_ID))
-                assertFalse(left.isConnectedTo(THIRD_ID))
                 assertTrue(rightPort.state.value.playing)
                 assertTrue(thirdPort.state.value.playing)
                 assertFalse(leftPort.state.value.playing)
@@ -1717,13 +1719,13 @@ private class FailingPairSettings(
 private class ObservingPairSettings(
     private val delegate: KmpSettings = MapSettings(),
 ) : KmpSettings by delegate {
-    @Volatile var onPairWrite: (() -> Unit)? = null
+    @Volatile var onPairWrite: ((String) -> Unit)? = null
 
     override fun putString(
         key: String,
         value: String,
     ) {
-        if (key == PAIR_STORE_KEY) onPairWrite?.invoke()
+        if (key == PAIR_STORE_KEY) onPairWrite?.invoke(value)
         delegate.putString(key, value)
     }
 }
