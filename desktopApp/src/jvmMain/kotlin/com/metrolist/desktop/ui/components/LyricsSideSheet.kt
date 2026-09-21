@@ -213,6 +213,7 @@ fun LyricsDrawer(
                         val isMatchingTrack = currentSongId != null && currentSongId == LyricsState.currentLyricsSongId
                         val lyricsRaw = if (isMatchingTrack) LyricsState.currentLyrics ?: "" else ""
                         val playerPos by PlayerState.playbackPosition.collectAsState(0L)
+                        val castState by PlayerState.castManager.state.collectAsState()
                         val lyricsDoc = remember(lyricsRaw) { LyricsUtils.parseMlxDocument(lyricsRaw) }
                         val enrichedLyrics = if (isMatchingTrack) LyricsState.currentLyricsEntries else emptyList()
                         val lyrics =
@@ -266,6 +267,7 @@ fun LyricsDrawer(
                                     (currentSongId != null && currentSongId != LyricsState.currentLyricsSongId),
                             onLyricsClosed = { SkiaCacheCleaner.schedulePurge() },
                             songId = PlayerState.currentTrack?.id,
+                            isCasting = castState.isConnected,
                             isSelectionMode = isSelectionMode,
                             selectedIndices = selectedIndices.toSet(),
                             onToggleSelection = { idx ->

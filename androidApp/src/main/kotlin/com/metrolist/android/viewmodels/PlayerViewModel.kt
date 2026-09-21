@@ -87,6 +87,8 @@ class PlayerViewModel(
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
     val currentPosition: StateFlow<Long> = playerConnection.currentPosition
     val bufferedPosition: StateFlow<Long> = playerConnection.bufferedPosition
+    val playbackSpeed: StateFlow<Float> = playerConnection.playbackSpeedFlow
+    val isPlaybackLoading: StateFlow<Boolean> = playerConnection.isPlaybackLoading
     val progress: StateFlow<Float> = playerConnection.progress
     val bufferedProgress: StateFlow<Float> = playerConnection.bufferedProgress
 

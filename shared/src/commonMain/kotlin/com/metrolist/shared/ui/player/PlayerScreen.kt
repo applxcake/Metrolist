@@ -722,6 +722,7 @@ fun PlayerScreen(
                                     isLoading = lyricsUiState.isLoading,
                                     textColor = contentColor,
                                     songId = song.id,
+                                    isCasting = isCastingEffective,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             } else {
@@ -983,6 +984,7 @@ fun PlayerScreen(
                                             currentPosition = displayedPosition.toLong(),
                                             songId = song.id,
                                             textColor = contentColor,
+                                            isCasting = isCastingEffective,
                                             onClick = { showLyrics = true },
                                             modifier = Modifier.fillMaxWidth(),
                                         )
@@ -1906,6 +1908,7 @@ private fun TabletPlayerContent(
                         isLoading = lyricsUiState.isLoading,
                         textColor = contentColor,
                         songId = song.id,
+                        isCasting = state.castState.isConnected,
                         modifier = Modifier.weight(1f),
                     )
                     AnimatedVisibility(visible = showLyricsOffsetEditor) {
@@ -2027,6 +2030,7 @@ private fun LandscapePlayerContent(
                                 isLoading = lyricsUiState.isLoading,
                                 textColor = contentColor,
                                 songId = song.id,
+                                isCasting = isCastingEffective,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         } else if (song.thumbnail != null) {
@@ -2435,11 +2439,18 @@ private fun ActiveLyricsLine(
     currentPosition: Long,
     songId: String?,
     textColor: Color,
+    isCasting: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val showLyrics = Settings.shared.showLyricsOnPlayer
-    val lyricsPosition = rememberSmoothLyricsPosition(currentPosition, isPlaying, songId) - timingOffsetMs
+    val lyricsPosition =
+        rememberSmoothLyricsPosition(
+            currentPosition = currentPosition,
+            isPlaying = isPlaying,
+            songId = songId,
+            isCasting = isCasting,
+        ) - timingOffsetMs
 
     val currentLineIndex =
         remember(lyrics, lyricsPosition) {

@@ -374,6 +374,7 @@ private fun VideoPlayerArea(
             // Subtitle Overlay
             if (PlayerState.isSubtitleActive && !showLyrics) {
                 val playbackPos by PlayerState.playbackPosition.collectAsState()
+                val castState by PlayerState.castManager.state.collectAsState()
                 val rawPosition =
                     if (PlayerState.isVideoActive) {
                         val stats = PlayerState.getVideoStats()
@@ -386,6 +387,7 @@ private fun VideoPlayerArea(
                         currentPosition = rawPosition,
                         isPlaying = PlayerState.isPlaying,
                         songId = PlayerState.currentTrack?.id,
+                        isCasting = castState.isConnected,
                     )
                 val animatedBottomPadding by animateDpAsState(
                     targetValue = if (areControlsVisible) 220.dp else 120.dp,

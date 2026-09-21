@@ -7,6 +7,7 @@ package com.metrolist.android.ui.player
 
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -1021,6 +1022,7 @@ fun PlayerScreen(
                                     onSeek = viewModel::seekToPosition,
                                     isLoading = uiState.isLyricsLoading,
                                     textColor = textBackgroundColor,
+                                    isCasting = castState.isConnected,
                                 )
                             } else {
                                 Column(
@@ -1408,6 +1410,7 @@ fun PlayerScreen(
                                                 timingOffsetMs = uiState.lyricsOffsetMs,
                                                 isPlaying = isPlaying,
                                                 textColor = textBackgroundColor,
+                                                isCasting = castState.isConnected,
                                                 modifier =
                                                     Modifier
                                                         .fillMaxWidth()
@@ -1626,6 +1629,8 @@ fun PlayerScreen(
                             textBackgroundColor = textBackgroundColor,
                             reduceVisualEffects = reduceVisualEffects,
                             canSeek = !isListenTogetherGuest,
+                            isCasting = castState.isConnected,
+                            songId = currentSong?.id,
                         )
 
                         AnimatedVisibility(
@@ -2221,6 +2226,8 @@ private fun TabletPlayerContent(
                                     textBackgroundColor = textBackgroundColor,
                                     reduceVisualEffects = reduceVisualEffects,
                                     canSeek = !isListenTogetherGuest,
+                                    isCasting = castState.isConnected,
+                                    songId = currentSong?.id,
                                 )
                             }
 
@@ -2337,6 +2344,7 @@ private fun TabletPlayerContent(
                         onSeek = viewModel::seekToPosition,
                         isLoading = uiState.isLyricsLoading,
                         textColor = textBackgroundColor,
+                        isCasting = castState.isConnected,
                         modifier = Modifier.weight(1f),
                     )
                     AnimatedVisibility(visible = showLyricsOffsetEditor) {
@@ -2616,6 +2624,7 @@ private fun LandscapePlayerContent(
                                 onSeek = viewModel::seekToPosition,
                                 isLoading = uiState.isLyricsLoading,
                                 textColor = textBackgroundColor,
+                                isCasting = castState.isConnected,
                             )
                         } else if (showVideoSurface || currentSong?.displayThumbnail != null) {
                             val videoPlayer = playerConnection?.videoPlayer
@@ -2737,6 +2746,8 @@ private fun LandscapePlayerContent(
                     textBackgroundColor = textBackgroundColor,
                     reduceVisualEffects = reduceVisualEffects,
                     canSeek = !isListenTogetherGuest,
+                    isCasting = castState.isConnected,
+                    songId = currentSong?.id,
                 )
 
                 AnimatedVisibility(
@@ -3075,6 +3086,7 @@ internal fun LyricsViewWithPosition(
     onSeek: (Long) -> Unit,
     isLoading: Boolean,
     textColor: Color,
+    isCasting: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val resources = LocalResources.current
@@ -3098,6 +3110,7 @@ internal fun LyricsViewWithPosition(
         isLoading = isLoading,
         textColor = textColor,
         songId = uiState.currentSong?.id,
+        isCasting = isCasting,
         modifier = modifier,
     )
 }
@@ -3110,11 +3123,18 @@ private fun ActiveLyricsLine(
     timingOffsetMs: Int,
     isPlaying: Boolean,
     textColor: Color,
+    isCasting: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val showLyrics = Settings.shared.showLyricsOnPlayer
     val currentPosition by viewModel.currentPosition.collectAsState()
-    val lyricsPosition = rememberSmoothLyricsPosition(currentPosition, isPlaying, songId) - timingOffsetMs
+    val lyricsPosition =
+        rememberSmoothLyricsPosition(
+            currentPosition = currentPosition,
+            isPlaying = isPlaying,
+            songId = songId,
+            isCasting = isCasting,
+        ) - timingOffsetMs
 
     // Resolve from the offset-adjusted smooth position so line-synced lyrics do not lag the player state collector.
     val currentLineIndex = if (showLyrics) LyricsUtils.findCurrentLineIndex(lyrics, lyricsPosition) else -1
@@ -3145,8 +3165,8 @@ private fun ActiveLyricsLine(
 
     AnimatedVisibility(
         visible = isVisible,
-        enter = expandVertically(clip = false) + fadeIn(),
-        exit = shrinkVertically(clip = false) + fadeOut(),
+        enter = expandVertically() + fadeIn(),
+        exit = shrinkVertically() + fadeOut(),
         modifier = modifier,
     ) {
         Box(
@@ -3156,13 +3176,8 @@ private fun ActiveLyricsLine(
             AnimatedContent(
                 targetState = currentLine,
                 transitionSpec = {
-                    (
-                        fadeIn(animationSpec = tween(400, delayMillis = 90)) +
-                            slideInVertically(
-                                initialOffsetY = { it / 2 },
-                                animationSpec = tween(400, delayMillis = 90),
-                            )
-                    ).togetherWith(fadeOut(animationSpec = tween(400))) using SizeTransform(clip = false)
+                    (fadeIn(animationSpec = tween(400)) togetherWith fadeOut(animationSpec = tween(400)))
+                        .using(SizeTransform(clip = true))
                 },
                 label = "activeLyricLineSwitch",
             ) { line ->
@@ -3931,10 +3946,14 @@ private fun rememberAnimatedGradientStops(
 
     val colors = remember(gradientColorStops) { gradientColorStops.map { it.second } }
     var gradientPhase by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(colors) {
+        var lastUpdateTime = SystemClock.uptimeMillis()
         while (true) {
             delay(50.milliseconds)
-            gradientPhase = (gradientPhase + 0.0125f) % colors.size
+            val updateTime = SystemClock.uptimeMillis()
+            val elapsedMillis = (updateTime - lastUpdateTime).coerceIn(0L, 100L)
+            gradientPhase = (gradientPhase + elapsedMillis * 0.00025f) % colors.size
+            lastUpdateTime = updateTime
         }
     }
 

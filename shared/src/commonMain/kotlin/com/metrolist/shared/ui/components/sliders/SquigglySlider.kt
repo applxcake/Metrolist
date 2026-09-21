@@ -333,17 +333,20 @@ fun SquigglySlider(
 
             val bufferedPx = (bufferedFraction.coerceIn(0f, 1f) * totalWidth).coerceAtLeast(totalProgressPx)
             val bufferedTrackColor = primaryColor.copy(alpha = 0.38f)
+            val barWidth = 5.dp.toPx()
+            val trackBeforeThumb = (totalProgressPx - barWidth / 2f).coerceAtLeast(0f)
+            val trackAfterThumb = (totalProgressPx + barWidth / 2f).coerceAtMost(totalWidth)
 
             // Played segment
-            drawPathSegment(0f, totalProgressPx, primaryColor)
+            drawPathSegment(0f, trackBeforeThumb, primaryColor)
 
             // Buffered segment
-            if (bufferedPx > totalProgressPx) {
-                drawPathSegment(totalProgressPx, bufferedPx, bufferedTrackColor)
+            if (bufferedPx > trackAfterThumb) {
+                drawPathSegment(trackAfterThumb, bufferedPx, bufferedTrackColor)
             }
 
             // Unplayed segment
-            drawPathSegment(maxOf(totalProgressPx, bufferedPx), totalWidth, inactiveColor)
+            drawPathSegment(maxOf(trackAfterThumb, bufferedPx), totalWidth, inactiveColor)
 
             // Helper function to get wave Y position at any X
             fun getWaveY(x: Float): Float {
@@ -387,7 +390,6 @@ fun SquigglySlider(
 
             // Vertical Bar Thumb
             val barHalfHeight = (lineAmplitude + strokeWidth)
-            val barWidth = 5.dp.toPx()
 
             if (barHalfHeight > 0.5f) {
                 drawLine(

@@ -29,6 +29,7 @@ import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
+import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import com.metrolist.shared.ui.components.sliders.WavySlider
@@ -42,9 +43,29 @@ internal fun PlayerProgressSlider(
     textBackgroundColor: Color,
     reduceVisualEffects: Boolean,
     canSeek: Boolean,
+    isCasting: Boolean,
+    songId: String? = null,
     showTimers: Boolean = true,
 ) {
-    val progress by viewModel.progress.collectAsState()
+    val currentPosition by viewModel.currentPosition.collectAsState()
+    val playbackSpeed by viewModel.playbackSpeed.collectAsState()
+    val isPlaybackLoading by viewModel.isPlaybackLoading.collectAsState()
+    val isProgressAnimating = isPlaying && !isPlaybackLoading && !reduceVisualEffects
+    val progress =
+        if (duration > 0L) {
+            (
+                rememberSmoothLyricsPosition(
+                    currentPosition = currentPosition,
+                    isPlaying = isProgressAnimating,
+                    songId = songId,
+                    playbackSpeed = playbackSpeed,
+                    maxPosition = duration,
+                    isCasting = isCasting,
+                ).toFloat() / duration
+            ).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
     val bufferedProgress by viewModel.bufferedProgress.collectAsState()
     var sliderValue by remember { mutableFloatStateOf(0f) }
     var isDraggingSlider by remember { mutableStateOf(false) }
@@ -115,7 +136,7 @@ internal fun PlayerProgressSlider(
                 enabled = canSeek,
                 colors = sliderColors,
                 modifier = Modifier.fillMaxWidth(),
-                isPlaying = isPlaying,
+                isPlaying = isProgressAnimating,
                 strokeWidth = trackThickness,
                 bufferedFraction = bufferedProgress,
             )
@@ -127,7 +148,7 @@ internal fun PlayerProgressSlider(
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 enabled = canSeek,
-                isPlaying = isPlaying,
+                isPlaying = isProgressAnimating,
                 strokeWidth = trackThickness,
                 colors = sliderColors,
                 bufferedFraction = bufferedProgress,

@@ -47,10 +47,17 @@ fun ActiveLyricsLine(
     if (!showLyricsOnPlayer || lyricsDrawerOpen || lyrics.isEmpty()) return
 
     val currentPosition by PlayerState.playbackPosition.collectAsState(0L)
+    val castState by PlayerState.castManager.state.collectAsState()
     val isPlaying = PlayerState.isPlaying
     val timingOffsetMs = LyricsState.currentLyricsOffsetMs
 
-    val smoothPosition = rememberSmoothLyricsPosition(currentPosition, isPlaying, PlayerState.currentTrack?.id)
+    val smoothPosition =
+        rememberSmoothLyricsPosition(
+            currentPosition = currentPosition,
+            isPlaying = isPlaying,
+            songId = PlayerState.currentTrack?.id,
+            isCasting = castState.isConnected,
+        )
     val lyricsPosition = smoothPosition - timingOffsetMs
 
     val currentLineIndex =

@@ -28,7 +28,7 @@ object PictureInPictureHelper {
         hasVideo: Boolean = true,
     ) {
         try {
-            val params = buildPipParams(activity, isPlaying, videoSize, hasVideo = hasVideo, canAutoEnter = false)
+            val params = buildPipParams(activity, isPlaying, videoSize, hasVideo = hasVideo)
             activity.enterPictureInPictureMode(params)
         } catch (e: Exception) {
             Timber.tag("PictureInPictureHelper").e(e, "Failed to enter PiP mode")
@@ -44,7 +44,7 @@ object PictureInPictureHelper {
         try {
             val inPip = activity.isInPictureInPictureMode
             if (inPip || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val params = buildPipParams(activity, isPlaying, videoSize, hasVideo = hasVideo, canAutoEnter = hasVideo && isPlaying)
+                val params = buildPipParams(activity, isPlaying, videoSize, hasVideo = hasVideo)
                 activity.setPictureInPictureParams(params)
             }
         } catch (e: Exception) {
@@ -57,7 +57,6 @@ object PictureInPictureHelper {
         isPlaying: Boolean,
         videoSize: VideoSize?,
         hasVideo: Boolean = true,
-        canAutoEnter: Boolean = false,
     ): PictureInPictureParams {
         val builder = PictureInPictureParams.Builder()
 
@@ -65,7 +64,7 @@ object PictureInPictureHelper {
         builder.setAspectRatio(aspectRatio)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            builder.setAutoEnterEnabled(canAutoEnter)
+            builder.setAutoEnterEnabled(false)
         }
 
         val actions = ArrayList<RemoteAction>(3)

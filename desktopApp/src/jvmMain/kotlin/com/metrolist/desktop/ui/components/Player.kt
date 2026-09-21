@@ -50,6 +50,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -571,12 +572,19 @@ private fun StandardPlayerProgress(colorScheme: ColorScheme) {
     val playerPosition by PlayerState.playbackPosition.collectAsState()
     val playerBufferedPosition by PlayerState.playbackBufferedPosition.collectAsState()
     val playerDuration by PlayerState.playbackDuration.collectAsState()
+    val castState by PlayerState.castManager.state.collectAsState()
     val isPlaying = PlayerState.isPlaying
     val currentSongId = PlayerState.currentTrack?.id
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
 
     val smoothPosition =
-        rememberSmoothLyricsPositionState(playerPosition, isPlaying, currentSongId, frameInterval = PlaybackAnimationFrameInterval)
+        rememberSmoothLyricsPositionState(
+            currentPosition = playerPosition,
+            isPlaying = isPlaying,
+            songId = currentSongId,
+            frameInterval = PlaybackAnimationFrameInterval,
+            isCasting = castState.isConnected,
+        )
     val progress = if (playerDuration > 0L) playerPosition.toFloat() / playerDuration.toFloat() else 0f
     val bufferedProgress = if (playerDuration > 0L) (playerBufferedPosition.toFloat() / playerDuration.toFloat()).coerceIn(0f, 1f) else 0f
 
@@ -769,6 +777,7 @@ fun StandardBottomPlayer(
                                 color = colorScheme.onSurface,
                                 modifier =
                                     Modifier
+                                        .wrapContentWidth(Alignment.Start)
                                         .basicMarquee(
                                             iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
                                             initialDelayMillis = 10000,
@@ -1004,6 +1013,7 @@ fun StandardBottomPlayer(
                                     color = colorScheme.onSurface,
                                     modifier =
                                         Modifier
+                                            .wrapContentWidth(Alignment.Start)
                                             .basicMarquee(
                                                 iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
                                                 initialDelayMillis = 10000,

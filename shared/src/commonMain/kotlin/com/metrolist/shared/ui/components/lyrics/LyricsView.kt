@@ -123,13 +123,20 @@ fun LyricsView(
     textColor: Color = Color.White,
     onLyricsClosed: () -> Unit = {},
     songId: Any? = null,
+    isCasting: Boolean = false,
 ) {
     val isLrcSynced = remember(lyrics) { lyrics.any { it.time > 0 } }
     val shouldFollowPlayback = Settings.shared.lyricsAutoScroll && isLrcSynced
     val secondaryTextColor = remember(textColor) { textColor.copy(alpha = 0.7f) }
     val textMeasurer = rememberTextMeasurer()
 
-    val smoothPosition = rememberSmoothLyricsPosition(currentPosition, isPlaying, songId?.toString())
+    val smoothPosition =
+        rememberSmoothLyricsPosition(
+            currentPosition = currentPosition,
+            isPlaying = isPlaying,
+            songId = songId?.toString(),
+            isCasting = isCasting,
+        )
     val latestSmoothPosition = rememberUpdatedState(smoothPosition)
     val lyricsPosition = lyricsPositionForOffset(smoothPosition, timingOffsetMs)
 

@@ -407,13 +407,20 @@ fun PlayerProgressSection() {
     val position by PlayerState.playbackPosition.collectAsState()
     val bufferedPosition by PlayerState.playbackBufferedPosition.collectAsState()
     val duration by PlayerState.playbackDuration.collectAsState()
+    val castState by PlayerState.castManager.state.collectAsState()
     val isPlaying = PlayerState.isPlaying
     val currentSongId = PlayerState.currentTrack?.id
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     val playbackPositionDescription = stringResource(Res.string.cd_playback_position)
 
     val smoothPosition =
-        rememberSmoothLyricsPositionState(position, isPlaying, currentSongId, frameInterval = PlaybackAnimationFrameInterval)
+        rememberSmoothLyricsPositionState(
+            currentPosition = position,
+            isPlaying = isPlaying,
+            songId = currentSongId,
+            frameInterval = PlaybackAnimationFrameInterval,
+            isCasting = castState.isConnected,
+        )
     val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
     val bufferedProgress = if (duration > 0) (bufferedPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
 

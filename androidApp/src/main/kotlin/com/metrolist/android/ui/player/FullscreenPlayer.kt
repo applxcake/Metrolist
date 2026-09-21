@@ -93,6 +93,7 @@ import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.ui.player.PictureInPictureHelper
 import com.metrolist.android.ui.utils.nativeBlurCompat
 import com.metrolist.android.utils.formatQueueTime
+import com.metrolist.android.utils.shouldReduceVisualEffects
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.RepeatMode
@@ -231,6 +232,7 @@ fun FullscreenPlayerContent(
                                 onSeek = viewModel::seekToPosition,
                                 isLoading = uiState.isLyricsLoading,
                                 textColor = Color.White,
+                                isCasting = isCasting,
                             )
                         }
                     } else if (uiState.isQueueVisible) {
@@ -343,6 +345,7 @@ private fun FullscreenControlsOverlay(
 
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
+    val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
 
     Box(
         modifier =
@@ -521,8 +524,10 @@ private fun FullscreenControlsOverlay(
                         duration = duration,
                         isPlaying = isPlaying,
                         textBackgroundColor = Color.White,
-                        reduceVisualEffects = false,
+                        reduceVisualEffects = reduceVisualEffects,
                         canSeek = true,
+                        isCasting = isCasting,
+                        songId = currentSong?.id,
                         showTimers = false,
                     )
 

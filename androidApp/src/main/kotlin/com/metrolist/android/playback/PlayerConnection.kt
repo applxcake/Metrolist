@@ -29,8 +29,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 val LocalPlayerConnection = staticCompositionLocalOf<PlayerConnection?> { null }
@@ -42,6 +45,17 @@ data class ListenTogetherPlaybackRequest(
     val queueTitle: String? = null,
     val shuffleModeEnabled: Boolean? = null,
 )
+
+internal fun canSkipToNext(
+    isServiceConnected: Boolean,
+    isDeviceConnectActive: Boolean,
+    queue: MusicQueueSnapshot,
+    repeatMode: Int,
+    isPlaybackLocked: Boolean,
+): Boolean =
+    (isServiceConnected || isDeviceConnectActive) && !isPlaybackLocked &&
+        queue.currentIndex in queue.displayedItems.indices &&
+        (queue.currentIndex < queue.displayedItems.lastIndex || repeatMode == Player.REPEAT_MODE_ALL)
 
 internal fun preparePlayerDismissal(
     currentRequestId: () -> Long?,
@@ -214,7 +228,16 @@ class PlayerConnection(
         get() = musicService?.player?.getAudioSessionId() ?: 0
 
     val canSkipPrevious = MutableStateFlow(true)
-    val canSkipNext = MutableStateFlow(true)
+    val canSkipNext: StateFlow<Boolean> =
+        combine(
+            _isConnected,
+            AndroidDeviceConnect.manager.playbackSync.state,
+            _queueSnapshot,
+            _repeatMode,
+            AndroidListenTogetherManager.isGuestPlaybackLockedFlow,
+        ) { isConnected, deviceConnectState, queue, repeatMode, isPlaybackLocked ->
+            canSkipToNext(isConnected, deviceConnectState.sessionId != null, queue, repeatMode, isPlaybackLocked)
+        }.stateIn(scope, SharingStarted.Eagerly, false)
 
     enum class PlaybackState {
         IDLE,

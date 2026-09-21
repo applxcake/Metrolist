@@ -42,6 +42,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -155,7 +156,7 @@ fun MiniPlayer(
     val isPlaybackLoading by playerConnection.isPlaybackLoading.collectAsState(initial = false)
     val progress = playerConnection.progress.collectAsState(initial = 0f)
     val bufferedProgress = playerConnection.bufferedProgress.collectAsState(initial = 0f)
-    val canSkipNext by playerConnection.canSkipNext.collectAsState(initial = true)
+    val canSkipNext by playerConnection.canSkipNext.collectAsState(initial = false)
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState(initial = false)
     val playbackResource by playerConnection.currentPlaybackResource.collectAsState(initial = null)
     val crossfadeState by playerConnection.crossfadeState.collectAsState()
@@ -245,6 +246,11 @@ fun MiniPlayer(
                 } else {
                     playerConnection.togglePlayPause()
                 }
+            },
+            canSkipNext = canSkipNext && !isListenTogetherGuest,
+            onSkipNext = {
+                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                playerConnection.skipToNext()
             },
             isListenTogetherGuest = isListenTogetherGuest,
             isMuted = isMuted,
@@ -357,6 +363,8 @@ internal fun MiniPlayerCard(
     onExpand: () -> Unit,
     onDpadExpand: () -> Unit,
     onTogglePlayPause: () -> Unit,
+    canSkipNext: Boolean,
+    onSkipNext: () -> Unit,
     isListenTogetherGuest: Boolean,
     isMuted: Boolean,
     onLike: (songId: String) -> Unit,
@@ -535,6 +543,8 @@ internal fun MiniPlayerCard(
                 buttonBorderColor = buttonBorderColor,
                 miniPlayerType = miniPlayerType,
                 onTogglePlayPause = onTogglePlayPause,
+                canSkipNext = canSkipNext,
+                onSkipNext = onSkipNext,
                 isListenTogetherGuest = isListenTogetherGuest,
                 isMuted = isMuted,
                 onLike = onLike,
@@ -587,6 +597,8 @@ private fun MiniPlayerContent(
     buttonBorderColor: Color,
     miniPlayerType: MiniPlayerType,
     onTogglePlayPause: () -> Unit,
+    canSkipNext: Boolean,
+    onSkipNext: () -> Unit,
     isListenTogetherGuest: Boolean,
     isMuted: Boolean,
     onLike: (songId: String) -> Unit,
@@ -623,11 +635,11 @@ private fun MiniPlayerContent(
             isPlaybackLoading = isPlaybackLoading,
             contentColor = contentColor,
             secondaryContentColor = secondaryContentColor,
-            buttonBorderColor = buttonBorderColor,
             onTogglePlayPause = onTogglePlayPause,
+            canSkipNext = canSkipNext,
+            onSkipNext = onSkipNext,
             isListenTogetherGuest = isListenTogetherGuest,
             isMuted = isMuted,
-            onLike = onLike,
             videoPlayer = videoPlayer,
             showVideo = showVideo,
         )
@@ -760,16 +772,14 @@ private fun VintageMiniPlayerContent(
     isPlaybackLoading: Boolean,
     contentColor: Color,
     secondaryContentColor: Color,
-    buttonBorderColor: Color,
     onTogglePlayPause: () -> Unit,
+    canSkipNext: Boolean,
+    onSkipNext: () -> Unit,
     isListenTogetherGuest: Boolean,
     isMuted: Boolean,
-    onLike: (songId: String) -> Unit,
     videoPlayer: androidx.media3.common.Player?,
     showVideo: Boolean,
 ) {
-    val isLiked = SongLikeState.isLiked(currentSong.id)
-
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
@@ -782,9 +792,7 @@ private fun VintageMiniPlayerContent(
             modifier =
                 Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .testTag("mini_player_play")
-                    .clickable(enabled = !isPlaybackLoading, onClick = onTogglePlayPause),
+                    .clip(RoundedCornerShape(8.dp)),
         ) {
             if (showVideo) {
                 MusicVideoSurface(
@@ -805,23 +813,6 @@ private fun VintageMiniPlayerContent(
             }
             if (isPlaybackLoading) {
                 ContainedLoadingIndicator(Modifier.size(32.dp))
-            } else if (isListenTogetherGuest || !isPlaying) {
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)))
-                Icon(
-                    imageVector =
-                        if (isListenTogetherGuest) {
-                            if (isMuted) {
-                                MetrolistIcons.AutoMirrored.Filled.VolumeUp
-                            } else {
-                                MetrolistIcons.AutoMirrored.Filled.VolumeOff
-                            }
-                        } else {
-                            MetrolistIcons.Outlined.PlayArrow
-                        },
-                    contentDescription = if (isListenTogetherGuest) null else stringResource(R.string.play),
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp),
-                )
             }
         }
 
@@ -850,13 +841,45 @@ private fun VintageMiniPlayerContent(
             )
         }
 
-        MiniPlayerLikeButton(
-            songId = currentSong.id,
-            isLiked = isLiked,
-            buttonBorderColor = buttonBorderColor,
-            contentColor = secondaryContentColor,
-            onLike = onLike,
-        )
+        IconButton(
+            onClick = onTogglePlayPause,
+            enabled = !isPlaybackLoading,
+            modifier = Modifier.testTag("mini_player_play"),
+        ) {
+            Icon(
+                imageVector =
+                    when {
+                        isListenTogetherGuest && isMuted -> MetrolistIcons.AutoMirrored.Filled.VolumeUp
+                        isListenTogetherGuest -> MetrolistIcons.AutoMirrored.Filled.VolumeOff
+                        isPlaying -> MetrolistIcons.Rounded.Pause
+                        else -> MetrolistIcons.Rounded.PlayArrow
+                    },
+                contentDescription =
+                    stringResource(
+                        when {
+                            isListenTogetherGuest && isMuted -> R.string.unmute
+                            isListenTogetherGuest -> R.string.mute
+                            isPlaying -> R.string.pause
+                            else -> R.string.play
+                        },
+                    ),
+                modifier = Modifier.size(28.dp),
+                tint = contentColor,
+            )
+        }
+
+        IconButton(
+            onClick = onSkipNext,
+            enabled = canSkipNext,
+            modifier = Modifier.testTag("mini_player_skip_next"),
+        ) {
+            Icon(
+                imageVector = MetrolistIcons.Rounded.SkipNext,
+                contentDescription = stringResource(R.string.next),
+                modifier = Modifier.size(28.dp),
+                tint = contentColor,
+            )
+        }
     }
 }
 
