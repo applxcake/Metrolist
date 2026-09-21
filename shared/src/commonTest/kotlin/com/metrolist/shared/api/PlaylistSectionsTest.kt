@@ -13,12 +13,15 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PlaylistSectionsTest {
@@ -208,6 +211,140 @@ class PlaylistSectionsTest {
             assertTrue(YouTubeRepository(InnerTube(client)).getPlaylist("LP-local-only").isEmpty())
             client.close()
         }
+
+    @Test
+    fun initialPageDoesNotDrainContinuationsAndFailedPageCanRetry() =
+        runBlocking {
+            var requests = 0
+            var failNext = true
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        val content =
+                            when (requests) {
+                                1 -> INITIAL_EMPTY_PLAYLIST_RESPONSE.replace("suggestions", "page-1")
+                                2 -> ACTIONS_CONTINUATION_RESPONSE
+                                else -> COMMANDS_CONTINUATION_RESPONSE
+                            }
+                        val failure = requests >= 3 && failNext
+                        respond(
+                            content,
+                            if (failure) HttpStatusCode.ServiceUnavailable else HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val repository = YouTubeRepository(InnerTube(client))
+                val initial = repository.getPlaylistPageData("PLtest")
+                assertEquals(1, requests)
+                assertTrue(initial.hasMore)
+                assertTrue(initial.songs.isEmpty())
+                val first = repository.continuePlaylistPage(initial)
+                assertEquals(2, requests)
+                assertEquals(listOf("first"), first.songs.map { it.id })
+                assertFailsWith<IllegalStateException> { repository.continuePlaylistPage(first) }
+                assertTrue(first.hasMore)
+                failNext = false
+                val last = repository.continuePlaylistPage(first)
+                assertFalse(last.hasMore)
+                assertEquals(listOf("first", "second"), last.songs.map { it.id })
+                assertTrue(initial.songs.isEmpty(), "Published pages must remain immutable")
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun playbackStopsFetchingAsSoonAsSongsAreAvailable() =
+        runBlocking {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        val content =
+                            if (requests++ ==
+                                0
+                            ) {
+                                INITIAL_EMPTY_PLAYLIST_RESPONSE.replace("suggestions", "page-1")
+                            } else {
+                                ACTIONS_CONTINUATION_RESPONSE
+                            }
+                        respond(content, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val page = YouTubeRepository(InnerTube(client)).getPlaylistPlaybackPage("PLtest")
+                assertEquals(2, requests)
+                assertEquals(listOf("first"), page.songs.map { it.id })
+                assertTrue(page.hasMore)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun continuationCycleIsNotPublishedAsACompletePlaylist() =
+        runBlocking {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        val content =
+                            if (requests++ == 0) {
+                                INITIAL_EMPTY_PLAYLIST_RESPONSE.replace("suggestions", "page-1")
+                            } else {
+                                ACTIONS_CONTINUATION_RESPONSE.replace("page-2", "page-1")
+                            }
+                        respond(content, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val repository = YouTubeRepository(InnerTube(client))
+                val initial = repository.getPlaylistPageData("PLtest")
+                assertFailsWith<IllegalStateException> { repository.continuePlaylistPage(initial) }
+                assertTrue(initial.hasMore)
+                assertEquals(2, requests)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun aPageCannotContinueAfterAnAccountChange() =
+        runBlocking {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        respond(INITIAL_EMPTY_PLAYLIST_RESPONSE, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val innerTube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=first-test-account" }
+                val repository = YouTubeRepository(innerTube)
+                val initial = repository.getPlaylistPageData("PLtest")
+                innerTube.cookie = "SAPISID=second-test-account"
+                assertFailsWith<CancellationException> { repository.continuePlaylistPage(initial) }
+                assertEquals(1, requests)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun scrollPaginationStartsAtSong75AndKeepsATailForFollowingPages() {
+        assertFalse(shouldLoadPlaylistPage(73, 100))
+        assertTrue(shouldLoadPlaylistPage(74, 100))
+        assertFalse(shouldLoadPlaylistPage(74, 200))
+        assertFalse(shouldLoadPlaylistPage(173, 200))
+        assertTrue(shouldLoadPlaylistPage(174, 200))
+        assertFalse(shouldLoadPlaylistPage(-1, 10))
+        assertTrue(shouldLoadPlaylistPage(7, 10))
+        assertFalse(shouldLoadPlaylistPage(0, 0))
+    }
 
     private fun song(id: String) =
         SongItem(

@@ -35,6 +35,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -42,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -63,11 +65,14 @@ import com.metrolist.android.viewmodels.AlbumViewModel
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.CollectionLoadingPlaceholder
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AlbumSeed
 import com.metrolist.shared.ui.screens.AlbumContent
 import com.metrolist.shared.ui.screens.albumContentText
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -98,6 +103,7 @@ fun AlbumScreen(
     val albumInfo = albumPage?.album
     val songs = albumPage?.songs ?: emptyList()
     val isLoading by viewModel.isLoading
+    val isLoadingMore by viewModel.isLoadingMore
     val error by viewModel.errorMessage
     val isFavorite by viewModel.isFavorite.collectAsState()
 
@@ -111,7 +117,14 @@ fun AlbumScreen(
         index: Int,
         shuffleModeEnabled: Boolean? = null,
     ) {
-        playerConnection?.playQueue(songs, index, albumInfo?.title, finite = true, shuffleModeEnabled = shuffleModeEnabled)
+        playerConnection?.playQueue(
+            songs,
+            index,
+            albumInfo?.title,
+            finite = true,
+            shuffleModeEnabled = shuffleModeEnabled,
+            playlistPage = albumPage?.playlistPage,
+        )
     }
 
     fun downloadSongs(targetSongs: List<SongItem>) {
@@ -129,10 +142,31 @@ fun AlbumScreen(
         }
     }
 
+    fun withAllSongs(action: (List<SongItem>) -> Unit) {
+        coroutineScope.launch {
+            try {
+                action(viewModel.allSongs())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                Toast.makeText(context, R.string.error_unknown, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     var showMenu by remember { mutableStateOf(false) }
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
 
     val listState = rememberLazyListState()
+    val indexByKey = remember(songs) { songs.mapIndexed { index, song -> "${song.id}_$index" to index }.toMap() }
+    LaunchedEffect(albumPage?.playlistPage, isLoading) {
+        snapshotFlow {
+            listState.layoutInfo.visibleItemsInfo
+                .mapNotNull { indexByKey[it.key] }
+                .maxOrNull() ?: -1
+        }.distinctUntilChanged()
+            .collect { if (error == null) viewModel.loadMore(it) }
+    }
     val isTopBarCollapsed by remember {
         derivedStateOf {
             listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
@@ -190,9 +224,10 @@ fun AlbumScreen(
         Box(modifier = Modifier.fillMaxSize()) {
             when {
                 isLoading && albumInfo == null -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        ContainedLoadingIndicator()
-                    }
+                    CollectionLoadingPlaceholder(
+                        thumbnail = initialGallery.firstOrNull { it.id == albumId }?.thumbnail,
+                        modifier = Modifier.padding(top = paddingValues.calculateTopPadding()),
+                    )
                 }
 
                 error != null && albumInfo == null -> {
@@ -227,6 +262,17 @@ fun AlbumScreen(
                             album = info,
                             songs = songs,
                             text = albumContentText(),
+                            paginationContent = {
+                                Box(Modifier.padding(16.dp), contentAlignment = Alignment.Center) {
+                                    if (isLoadingMore) {
+                                        ContainedLoadingIndicator()
+                                    } else if (error != null) {
+                                        TextButton(onClick = { viewModel.loadMore(Int.MAX_VALUE) }) {
+                                            Text(stringResource(R.string.retry))
+                                        }
+                                    }
+                                }
+                            },
                             listState = listState,
                             searchAvailable = false,
                             isFavorite = isFavorite,
@@ -237,7 +283,7 @@ fun AlbumScreen(
                             },
                             onShuffle = {
                                 if (songs.isNotEmpty()) {
-                                    playerConnection?.shuffleQueue(songs, info.title, finite = true)
+                                    playerConnection?.shuffleQueue(songs, info.title, finite = true, playlistPage = albumPage?.playlistPage)
                                 }
                             },
                             onFavorite = { viewModel.toggleFavorite(info, songs) },
@@ -296,12 +342,12 @@ fun AlbumScreen(
                     showMenu = false
                 },
                 onShuffle = {
-                    playerConnection?.shuffleQueue(songs, album.title, finite = true)
+                    playerConnection?.shuffleQueue(songs, album.title, finite = true, playlistPage = albumPage?.playlistPage)
                     showMenu = false
                 },
-                onDownload = { downloadSongs(songs) },
-                onPlayNext = { songs.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) } },
-                onAddToQueue = { songs.forEach { playerConnection?.addToQueue(it) } },
+                onDownload = { withAllSongs(::downloadSongs) },
+                onPlayNext = { withAllSongs { all -> all.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) } } },
+                onAddToQueue = { withAllSongs { all -> all.forEach { playerConnection?.addToQueue(it) } } },
                 onShare = {
                     context.startActivity(
                         Intent.createChooser(

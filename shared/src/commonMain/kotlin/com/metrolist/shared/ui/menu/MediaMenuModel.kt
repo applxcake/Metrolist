@@ -41,6 +41,7 @@ import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.start_radio
 import com.metrolist.shared.generated.resources.subscribe
+import com.metrolist.shared.generated.resources.subscribers
 import com.metrolist.shared.generated.resources.suggest_to_host
 import com.metrolist.shared.generated.resources.unblock
 import com.metrolist.shared.generated.resources.unlike
@@ -70,6 +71,8 @@ data class MediaMenuModel(
     val thumbnail: String?,
     val fallbackIcon: ImageVector? = null,
     val isExplicit: Boolean = false,
+    val artistId: String? = null,
+    val description: String? = null,
     val headerActions: List<PlayerMenuAction> = emptyList(),
     val primaryActions: List<PlayerMenuAction> = emptyList(),
     val actionGroups: List<List<PlayerMenuAction>> = emptyList(),
@@ -370,8 +373,11 @@ fun artistMediaMenuModel(
 
     return MediaMenuModel(
         title = artist.title,
-        subtitle = artist.subscribers,
+        subtitle = artist.subscribers?.takeIf(String::isNotBlank)?.let { "${stringResource(Res.string.subscribers)}: $it" },
         thumbnail = artist.thumbnail,
+        fallbackIcon = MetrolistIcons.Outlined.AccountCircle,
+        artistId = artist.id,
+        description = artist.description,
         primaryActions = primaryActions(onDismiss, onPlay, onShuffle, onShare),
         actionGroups =
             listOf(

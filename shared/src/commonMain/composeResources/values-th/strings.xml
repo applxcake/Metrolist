@@ -180,4 +180,10 @@
     <string name="enable_animated_covers_desc">แสดงปกแบบเคลื่อนไหวจาก Spotify และ Apple Music ผ่าน Lyprio เมื่อมีให้ใช้งาน โดยใช้พื้นที่จัดเก็บและอินเทอร์เน็ตมือถือมากขึ้น</string>
     <string name="startup_error_title">ข้อผิดพลาดในการเริ่มต้น Metrolist</string>
     <string name="lyrics_show_translations">แสดงคำแปล</string>
+    <string name="artist_latest_release">ผลงานล่าสุด</string>
+    <string name="top_tracks">เพลงยอดนิยม</string>
+    <string name="subscribers">ผู้ติดตาม</string>
+    <plurals name="song_count">
+        <item quantity="other">%1$d เพลง</item>
+    </plurals>
 </resources>

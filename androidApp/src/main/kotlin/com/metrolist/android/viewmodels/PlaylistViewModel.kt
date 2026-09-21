@@ -5,9 +5,13 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import com.metrolist.android.R
+import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.api.playlistSuggestions
+import com.metrolist.shared.api.shouldLoadPlaylistPage
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
@@ -36,6 +40,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
@@ -54,6 +59,12 @@ class PlaylistViewModel(
 
     private val _songs = mutableStateOf<List<SongItem>>(emptyList())
     val songs: State<List<SongItem>> = _songs
+
+    private val _page = mutableStateOf<PlaylistPage?>(null)
+    val page: State<PlaylistPage?> = _page
+    private val _isLoadingMore = mutableStateOf(false)
+    val isLoadingMore: State<Boolean> = _isLoadingMore
+    private var pageLoadJob: kotlinx.coroutines.Job? = null
 
     private val _suggestions = mutableStateOf<List<SongItem>>(emptyList())
     val suggestions: State<List<SongItem>> = _suggestions
@@ -102,6 +113,8 @@ class PlaylistViewModel(
             _isFavorite.value = false
         }
         _playlistId.value = playlistId
+        pageLoadJob?.cancel()
+        _page.value = null
         playlistLoadJob?.cancel()
         playlistLoadJob =
             viewModelScope.launch {
@@ -139,8 +152,13 @@ class PlaylistViewModel(
                         }
 
                         println("PlaylistViewModel: Loading playlist $id")
-                        val data = GlobalYouTubeRepository.instance.getPlaylist(id)
-                        if (data.isEmpty() && hadCachedPlaylist) {
+                        val page =
+                            withContext(Dispatchers.IO) {
+                                GlobalYouTubeRepository.instance.getPlaylistPageData(id, applyContentFilters = false)
+                            }
+                        val data = page.sections
+                        if (data.isEmpty()) {
+                            if (!hadCachedPlaylist) _errorMessage.value = resources.getString(R.string.playlist_unavailable)
                             return@launch
                         }
                         println("PlaylistViewModel: Data received, keys: ${data.keys}")
@@ -151,13 +169,16 @@ class PlaylistViewModel(
                                 ?.filterIsInstance<PlaylistItem>()
                                 ?.firstOrNull()
                         _playlistInfo.value = playlistInfo
+                        _page.value = page
                         println("PlaylistViewModel: Playlist info loaded")
 
                         val songs = data.playlistSongs()
                         _playlistTrackCount.value = songs.size
                         _songs.value = BlockedContent.filterSongs(songs)
                         _suggestions.value = BlockedContent.filterSongs(data.playlistSuggestions())
-                        cachePlaylist(id, playlistInfo, songs)
+                        _isLoading.value = false
+                        // Never replace a complete offline playlist with an unfinished page.
+                        if (!page.hasMore) cachePlaylist(id, playlistInfo, songs)
                         println("PlaylistViewModel: Found ${songs.size} songs")
                     } catch (e: CancellationException) {
                         throw e
@@ -172,6 +193,70 @@ class PlaylistViewModel(
                     }
                 }
             }
+    }
+
+    fun loadMore(
+        lastVisibleSongIndex: Int,
+        retry: Boolean = false,
+    ) {
+        val page = _page.value ?: return
+        if (!page.hasMore || pageLoadJob?.isActive == true || playlistLoadJob?.isActive == true) return
+        if (!retry && !shouldLoadPlaylistPage(lastVisibleSongIndex, _songs.value.size) && _songs.value.isNotEmpty()) return
+        pageLoadJob =
+            viewModelScope.launch {
+                _isLoadingMore.value = true
+                _errorMessage.value = null
+                try {
+                    mutationMutex.withLock {
+                        if (_page.value !== page) return@withLock
+                        val next =
+                            withContext(Dispatchers.IO) {
+                                GlobalYouTubeRepository.instance.continuePlaylistPage(page, applyContentFilters = false)
+                            }
+                        if (_page.value !== page) return@withLock
+                        _page.value = next
+                        _playlistTrackCount.value = next.songs.size
+                        _songs.value = BlockedContent.filterSongs(next.songs)
+                        _suggestions.value = BlockedContent.filterSongs(next.sections.playlistSuggestions())
+                        if (!next.hasMore) cachePlaylist(_playlistId.value ?: return@withLock, _playlistInfo.value, next.songs)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _errorMessage.value = resources.getString(R.string.error_unknown)
+                } finally {
+                    _isLoadingMore.value = false
+                }
+            }
+    }
+
+    private suspend fun completePage(): List<SongItem> {
+        val initial = _page.value?.takeIf { it.hasMore } ?: return _songs.value
+        val page =
+            withContext(Dispatchers.IO) {
+                GlobalYouTubeRepository.instance.completePlaylistPage(initial, applyContentFilters = false)
+            }
+        cachePlaylist(_playlistId.value ?: return _songs.value, _playlistInfo.value, page.songs)
+        _page.value = page
+        _songs.value = BlockedContent.filterSongs(page.songs)
+        _playlistTrackCount.value = page.songs.size
+        return _songs.value
+    }
+
+    fun withAllSongs(action: (List<SongItem>) -> Unit) {
+        viewModelScope.launch {
+            _isLoadingMore.value = true
+            try {
+                val songs = mutationMutex.withLock { completePage() }
+                action(songs)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _operationState.value = PlaylistOperationState(message = resources.getString(R.string.error_unknown))
+            } finally {
+                _isLoadingMore.value = false
+            }
+        }
     }
 
     private suspend fun loadLocalPlaylist(
@@ -225,6 +310,7 @@ class PlaylistViewModel(
             _operationState.value = PlaylistOperationState(inProgressSongIds = songs.mapTo(mutableSetOf()) { it.id })
             mutationMutex.withLock {
                 try {
+                    if (_page.value?.hasMore == true) completePage()
                     if (playlistId == "liked") {
                         songs.forEach { SongLikeState.removeLike(it.id) }
                         if (_playlistId.value == playlistId) {
@@ -287,6 +373,7 @@ class PlaylistViewModel(
             _operationState.value = PlaylistOperationState(inProgressSongIds = setOf(song.id))
             mutationMutex.withLock {
                 try {
+                    if (_page.value?.hasMore == true) completePage()
                     if (!allowDuplicate && _songs.value.any { it.id == song.id }) {
                         _operationState.value = PlaylistOperationState(message = resources.getString(R.string.skipped_duplicate))
                         return@withLock
@@ -353,7 +440,7 @@ class PlaylistViewModel(
                         name = playlist.title,
                         browseId = existing.browseId ?: id.removePrefix("VL"),
                         thumbnailUrl = playlist.thumbnail ?: existing.thumbnailUrl,
-                        remoteSongCount = _playlistTrackCount.value,
+                        remoteSongCount = if (_page.value?.hasMore == true) existing.remoteSongCount else _playlistTrackCount.value,
                         playEndpointParams = playlist.playEndpointParams,
                         radioEndpointParams = playlist.radioEndpointParams,
                         isEditable = playlist.isEditable,
@@ -364,7 +451,7 @@ class PlaylistViewModel(
                         browseId = id.removePrefix("VL"),
                         isEditable = playlist.isEditable,
                         bookmarkedAt = bookmarkedAt,
-                        remoteSongCount = _playlistTrackCount.value,
+                        remoteSongCount = _playlistTrackCount.value.takeUnless { _page.value?.hasMore == true },
                         playEndpointParams = playlist.playEndpointParams,
                         thumbnailUrl = playlist.thumbnail,
                         radioEndpointParams = playlist.radioEndpointParams,
@@ -564,23 +651,26 @@ class PlaylistViewModel(
                 isAutoSync = true,
                 description = playlistInfo.description,
             )
-        if (existing == null) {
-            database.dao().insert(entity)
-        } else {
-            database.dao().update(entity)
-        }
-
-        database.dao().clearPlaylist(localId)
-        songs.forEachIndexed { index, song ->
-            upsertSong(song)
-            database.dao().insert(
-                PlaylistSongMap(
-                    playlistId = localId,
-                    songId = song.id,
-                    position = index,
-                    setVideoId = song.playlistSetVideoId,
-                ),
-            )
+        database.useWriterConnection { connection ->
+            connection.immediateTransaction {
+                if (existing == null) {
+                    database.dao().insert(entity)
+                } else {
+                    database.dao().update(entity)
+                }
+                database.dao().clearPlaylist(localId)
+                songs.forEachIndexed { index, song ->
+                    upsertSong(song)
+                    database.dao().insert(
+                        PlaylistSongMap(
+                            playlistId = localId,
+                            songId = song.id,
+                            position = index,
+                            setVideoId = song.playlistSetVideoId,
+                        ),
+                    )
+                }
+            }
         }
     }
 

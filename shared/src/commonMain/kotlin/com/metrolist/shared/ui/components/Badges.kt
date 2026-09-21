@@ -39,7 +39,7 @@ fun ExplicitBadge(modifier: Modifier = Modifier) {
         imageVector = SongStatusIcons.Explicit,
         contentDescription = stringResource(Res.string.explicit),
         tint = Color.Unspecified,
-        modifier = modifier.offset(y = 1.dp).size(10.dp),
+        modifier = modifier.offset(y = 1.dp).size(13.dp),
     )
 }
 
@@ -56,8 +56,8 @@ fun ItemStatusBadges(
         is AlbumItem -> {
             if (item.isNew || item.isExplicit) {
                 Row(
-                    modifier = Modifier.padding(end = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(end = 3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (item.isNew) NewBadge()
@@ -105,8 +105,8 @@ fun SongStatusBadges(
     if (!isLiked && song.libraryRemoveToken == null && !isDownloaded && !song.isExplicit && !song.isNew) return
 
     Row(
-        modifier = Modifier.padding(end = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(end = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (song.isNew) NewBadge()
@@ -115,7 +115,7 @@ fun SongStatusBadges(
                 imageVector = SongStatusIcons.Liked,
                 contentDescription = stringResource(Res.string.liked),
                 tint = Color.Unspecified,
-                modifier = Modifier.offset(y = 1.dp).size(11.dp, 10.dp),
+                modifier = Modifier.offset(y = 1.dp).size(13.dp),
             )
         }
         if (song.libraryRemoveToken != null) {

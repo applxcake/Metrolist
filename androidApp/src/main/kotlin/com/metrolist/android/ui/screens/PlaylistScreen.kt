@@ -107,6 +107,7 @@ import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.CollectionLoadingPlaceholder
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -121,12 +122,14 @@ import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
+import java.util.IdentityHashMap
 
 @OptIn(ExperimentalMaterial3Api::class)
 @UnstableApi
 @Composable
 fun PlaylistScreen(
     playlistId: String,
+    thumbnailHint: String? = null,
     viewModel: PlaylistViewModel =
         koinViewModel(
             key = playlistId,
@@ -142,6 +145,9 @@ fun PlaylistScreen(
     val downloadedSongIds by viewModel.downloadedSongIds
     val isFavorite by viewModel.isFavorite
     val isLoading by viewModel.isLoading
+    val page by viewModel.page
+    val isLoadingMore by viewModel.isLoadingMore
+    val errorMessage by viewModel.errorMessage
     val operationState by viewModel.operationState
     val playerConnection = LocalPlayerConnection.current
     val context = LocalContext.current
@@ -182,9 +188,25 @@ fun PlaylistScreen(
             ordered.filterForPlaylistSearch(searchQuery)
         }
 
-    fun occurrenceKey(song: SongItem): String = song.playlistOccurrenceKey(songs.indexOfFirst { it === song }.coerceAtLeast(0))
+    val sourceIndices =
+        remember(songs) { IdentityHashMap<SongItem, Int>().apply { songs.forEachIndexed { index, song -> put(song, index) } } }
 
-    fun lazyItemKey(song: SongItem): String = playlistSongItemKey(song, songs.indexOfFirst { it === song }.coerceAtLeast(0))
+    fun occurrenceKey(song: SongItem): String = song.playlistOccurrenceKey(sourceIndices[song] ?: 0)
+
+    fun lazyItemKey(song: SongItem): String = playlistSongItemKey(song, sourceIndices[song] ?: 0)
+    val displayedIndexByKey =
+        remember(displayedSongs, sourceIndices) {
+            displayedSongs.mapIndexed { index, song -> lazyItemKey(song) to index }.toMap()
+        }
+    LaunchedEffect(page, displayedIndexByKey, isLoading) {
+        snapshotFlow {
+            listState.layoutInfo.visibleItemsInfo
+                .mapNotNull { displayedIndexByKey[it.key] }
+                .maxOrNull() ?: -1
+        }.distinctUntilChanged().collect { lastVisible ->
+            if (errorMessage == null) viewModel.loadMore(lastVisible)
+        }
+    }
     val selectedSongs = displayedSongs.filter { occurrenceKey(it) in selectedSongKeys }
     val suggestionsTitle = stringResource(R.string.suggestions)
 
@@ -194,10 +216,9 @@ fun PlaylistScreen(
 
     LaunchedEffect(songs, imageLoader, context) {
         snapshotFlow {
-            val displayedKeys = displayedSongs.map(::lazyItemKey)
             val lastVisibleSongIndex =
                 listState.layoutInfo.visibleItemsInfo
-                    .mapNotNull { displayedKeys.indexOf(it.key).takeIf { index -> index >= 0 } }
+                    .mapNotNull { displayedIndexByKey[it.key] }
                     .maxOrNull()
                     ?: -1
             displayedSongs
@@ -275,7 +296,7 @@ fun PlaylistScreen(
                 },
                 navigationIcon = {
                     if (!isLandscape) {
-                        FilledTonalIconButton(onClick = onBackClick) {
+                        IconButton(onClick = onBackClick) {
                             Icon(
                                 MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(R.string.back),
@@ -309,186 +330,229 @@ fun PlaylistScreen(
         },
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize()) {
-            PlaylistContent(
-                playlist = playlistInfo,
-                songs = displayedSongs,
-                text = playlistContentText(),
-                onPlayAll = {
-                    if (displayedSongs.isNotEmpty()) {
-                        playerConnection?.playQueue(displayedSongs, 0, playlistInfo?.title, finite = true)
-                    }
-                },
-                onShuffle = {
-                    if (displayedSongs.isNotEmpty()) {
-                        playerConnection?.shuffleQueue(displayedSongs, playlistInfo?.title, finite = true)
-                    }
-                },
-                onTrackClick = { _, index ->
-                    if (index >= displayedSongs.size) {
-                        val suggestionIndex = index - displayedSongs.size
-                        playerConnection?.playQueue(suggestions, suggestionIndex, suggestionsTitle)
-                    } else if (selectionMode) {
-                        val song = displayedSongs[index]
-                        val key = occurrenceKey(song)
-                        selectedSongKeys = if (key in selectedSongKeys) selectedSongKeys - key else selectedSongKeys + key
-                    } else {
-                        playerConnection?.playQueue(displayedSongs, index, playlistInfo?.title, finite = true)
-                    }
-                },
-                onTrackMenuClick = { song, _ -> if (!reorderMode) selectedSongForMenu = song },
-                onTrackLongClick = { song ->
-                    if (!reorderMode) {
-                        selectionMode = true
-                        selectedSongKeys = selectedSongKeys.toggle(occurrenceKey(song))
-                    }
-                },
-                listState = listState,
-                contentPadding =
-                    PaddingValues(
-                        top = paddingValues.calculateTopPadding(),
-                        bottom =
-                            paddingValues.calculateBottomPadding() +
-                                miniPlayerInset +
-                                if (isEditablePlaylist) 96.dp else 0.dp,
-                    ),
-                currentSongId = currentSong?.id,
-                isPlaying = isPlaying,
-                suggestions = suggestions.takeIf { searchQuery.isBlank() }.orEmpty(),
-                searchQuery = searchQuery,
-                onSearchQueryChange = { searchQuery = it },
-                reorderMode = reorderMode,
-                onArtistClick = onArtistClick,
-                onReorder = viewModel::moveSong,
-                onReorderDragStarted = {
-                    hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                },
-                onReorderFinished = viewModel::commitPendingReorder,
-                isFavorite = isFavorite,
-                onFavorite =
-                    if (playlistInfo?.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED")) {
-                        { viewModel.toggleFavorite() }
-                    } else {
-                        null
-                    },
-                orderControls = {
-                    PlaylistOrderControls(
-                        text = playlistOrderControlsText(),
-                        sort = sortType,
-                        sortDirection = sortDirection,
-                        reorderMode = reorderMode,
-                        canReorder = isEditablePlaylist,
-                        onSortChange = {
-                            sortType = it
-                            Settings.shared.playlistSongSort = it
-                        },
-                        onSortDirectionChange = {
-                            sortDirection = it
-                            Settings.shared.playlistSongSortDirection = it
-                        },
-                        onReorderModeChange = {
-                            selectionMode = false
-                            selectedSongKeys = emptySet()
-                            searchQuery = ""
-                            reorderMode = it
-                        },
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                    )
-                },
-                selectionControls = {
-                    if (selectionMode) {
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(
-                                        rememberScrollState(),
-                                    ).padding(horizontal = 24.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            TextButton(onClick = {
-                                selectionMode = false
-                                selectedSongKeys = emptySet()
-                            }) { Text(stringResource(R.string.done)) }
-                            TextButton(onClick = {
-                                selectedSongKeys =
-                                    if (selectedSongKeys.size == displayedSongs.size) {
-                                        emptySet()
-                                    } else {
-                                        displayedSongs.mapTo(mutableSetOf(), ::occurrenceKey)
-                                    }
-                            }) {
-                                Text(
-                                    stringResource(
-                                        if (selectedSongKeys.size ==
-                                            displayedSongs.size
-                                        ) {
-                                            R.string.clear
-                                        } else {
-                                            R.string.select_all
-                                        },
-                                    ),
-                                )
-                            }
-                            TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
-                                playerConnection?.playQueue(selectedSongs, 0, playlistInfo?.title, finite = true)
-                            }) { Text(stringResource(R.string.play)) }
-                            TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
-                                selectedSongs.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) }
-                            }) { Text(stringResource(R.string.play_next)) }
-                            TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
-                                selectedSongs.forEach { playerConnection?.addToQueue(it) }
-                            }) { Text(stringResource(R.string.queue)) }
-                            TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
-                                downloadSongs(selectedSongs)
-                            }) { Text(stringResource(R.string.action_download)) }
-                            if (isEditablePlaylist) {
-                                TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
-                                    viewModel.removeSongs(selectedSongs)
-                                    selectedSongKeys = emptySet()
-                                    selectionMode = false
-                                }) { Text(stringResource(R.string.remove_from_playlist)) }
+            if (playlistInfo == null && (isLoading || errorMessage == null)) {
+                CollectionLoadingPlaceholder(thumbnailHint, Modifier.padding(top = paddingValues.calculateTopPadding()))
+            } else if (playlistInfo == null) {
+                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(errorMessage ?: stringResource(R.string.error_unknown))
+                    TextButton(onClick = { viewModel.loadPlaylist() }) { Text(stringResource(R.string.retry)) }
+                }
+            } else {
+                PlaylistContent(
+                    playlist = playlistInfo,
+                    previewThumbnail = thumbnailHint,
+                    paginationContent = {
+                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                            if (isLoadingMore) {
+                                ContainedLoadingIndicator()
+                            } else if (errorMessage != null) {
+                                TextButton(onClick = { viewModel.loadMore(Int.MAX_VALUE, retry = true) }) {
+                                    Text(stringResource(R.string.retry))
+                                }
                             }
                         }
-                    }
-                },
-                trackTrailingContent =
-                    if (selectionMode) {
-                        { song, _ ->
-                            val key = occurrenceKey(song)
-                            Checkbox(
-                                checked = key in selectedSongKeys,
-                                onCheckedChange = { selectedSongKeys = selectedSongKeys.toggle(key) },
+                    },
+                    songs = displayedSongs,
+                    text = playlistContentText(),
+                    onPlayAll = {
+                        if (displayedSongs.isNotEmpty()) {
+                            playerConnection?.playQueue(
+                                displayedSongs,
+                                0,
+                                playlistInfo?.title,
+                                finite = true,
+                                playlistPage = page.takeIf { searchQuery.isBlank() },
                             )
                         }
-                    } else {
-                        { song, _ ->
-                            if (song.id in downloadedSongIds) {
-                                Icon(
-                                    SongStatusIcons.Downloaded,
-                                    contentDescription = stringResource(R.string.downloaded),
-                                    modifier = Modifier.size(16.dp),
-                                )
+                    },
+                    onShuffle = {
+                        if (displayedSongs.isNotEmpty()) {
+                            playerConnection?.shuffleQueue(
+                                displayedSongs,
+                                playlistInfo?.title,
+                                finite = true,
+                                playlistPage = page.takeIf { searchQuery.isBlank() },
+                            )
+                        }
+                    },
+                    onTrackClick = { _, index ->
+                        if (index >= displayedSongs.size) {
+                            val suggestionIndex = index - displayedSongs.size
+                            playerConnection?.playQueue(suggestions, suggestionIndex, suggestionsTitle)
+                        } else if (selectionMode) {
+                            val song = displayedSongs[index]
+                            val key = occurrenceKey(song)
+                            selectedSongKeys = if (key in selectedSongKeys) selectedSongKeys - key else selectedSongKeys + key
+                        } else {
+                            playerConnection?.playQueue(
+                                displayedSongs,
+                                index,
+                                playlistInfo?.title,
+                                finite = true,
+                                playlistPage = page.takeIf { searchQuery.isBlank() },
+                            )
+                        }
+                    },
+                    onTrackMenuClick = { song, _ -> if (!reorderMode) selectedSongForMenu = song },
+                    onTrackLongClick = { song ->
+                        if (!reorderMode) {
+                            selectionMode = true
+                            selectedSongKeys = selectedSongKeys.toggle(occurrenceKey(song))
+                        }
+                    },
+                    listState = listState,
+                    contentPadding =
+                        PaddingValues(
+                            top = paddingValues.calculateTopPadding(),
+                            bottom =
+                                paddingValues.calculateBottomPadding() +
+                                    miniPlayerInset +
+                                    if (isEditablePlaylist) 96.dp else 0.dp,
+                        ),
+                    currentSongId = currentSong?.id,
+                    isPlaying = isPlaying,
+                    suggestions = suggestions.takeIf { searchQuery.isBlank() }.orEmpty(),
+                    searchQuery = searchQuery,
+                    onSearchQueryChange = { searchQuery = it },
+                    reorderMode = reorderMode,
+                    onArtistClick = onArtistClick,
+                    onReorder = viewModel::moveSong,
+                    onReorderDragStarted = {
+                        hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                    },
+                    onReorderFinished = viewModel::commitPendingReorder,
+                    isFavorite = isFavorite,
+                    onFavorite =
+                        if (playlistInfo?.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED")) {
+                            { viewModel.toggleFavorite() }
+                        } else {
+                            null
+                        },
+                    orderControls = {
+                        PlaylistOrderControls(
+                            text = playlistOrderControlsText(),
+                            sort = sortType,
+                            sortDirection = sortDirection,
+                            reorderMode = reorderMode,
+                            canReorder = isEditablePlaylist,
+                            onSortChange = {
+                                sortType = it
+                                Settings.shared.playlistSongSort = it
+                            },
+                            onSortDirectionChange = {
+                                sortDirection = it
+                                Settings.shared.playlistSongSortDirection = it
+                            },
+                            onReorderModeChange = {
+                                selectionMode = false
+                                selectedSongKeys = emptySet()
+                                searchQuery = ""
+                                val enabled = it
+                                if (enabled && page?.hasMore == true) {
+                                    viewModel.withAllSongs { reorderMode = true }
+                                } else {
+                                    reorderMode = enabled
+                                }
+                            },
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                        )
+                    },
+                    selectionControls = {
+                        if (selectionMode) {
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(
+                                            rememberScrollState(),
+                                        ).padding(horizontal = 24.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                TextButton(onClick = {
+                                    selectionMode = false
+                                    selectedSongKeys = emptySet()
+                                }) { Text(stringResource(R.string.done)) }
+                                TextButton(onClick = {
+                                    selectedSongKeys =
+                                        if (selectedSongKeys.size == displayedSongs.size) {
+                                            emptySet()
+                                        } else {
+                                            displayedSongs.mapTo(mutableSetOf(), ::occurrenceKey)
+                                        }
+                                }) {
+                                    Text(
+                                        stringResource(
+                                            if (selectedSongKeys.size ==
+                                                displayedSongs.size
+                                            ) {
+                                                R.string.clear
+                                            } else {
+                                                R.string.select_all
+                                            },
+                                        ),
+                                    )
+                                }
+                                TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
+                                    playerConnection?.playQueue(selectedSongs, 0, playlistInfo?.title, finite = true)
+                                }) { Text(stringResource(R.string.play)) }
+                                TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
+                                    selectedSongs.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) }
+                                }) { Text(stringResource(R.string.play_next)) }
+                                TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
+                                    selectedSongs.forEach { playerConnection?.addToQueue(it) }
+                                }) { Text(stringResource(R.string.queue)) }
+                                TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
+                                    downloadSongs(selectedSongs)
+                                }) { Text(stringResource(R.string.action_download)) }
+                                if (isEditablePlaylist) {
+                                    TextButton(enabled = selectedSongs.isNotEmpty(), onClick = {
+                                        viewModel.removeSongs(selectedSongs)
+                                        selectedSongKeys = emptySet()
+                                        selectionMode = false
+                                    }) { Text(stringResource(R.string.remove_from_playlist)) }
+                                }
                             }
                         }
                     },
-                trackContainer = { song, isSuggestion, content ->
-                    val canRemove =
-                        !isSuggestion && isEditablePlaylist && !reorderMode && Settings.shared.swipeToRemoveSong
-                    SwipeGestureHandler(
-                        onSwipeLeft = {
-                            if (canRemove) {
-                                viewModel.removeSong(song)
-                            } else {
-                                playerConnection?.addToQueue(song)
+                    trackTrailingContent =
+                        if (selectionMode) {
+                            { song, _ ->
+                                val key = occurrenceKey(song)
+                                Checkbox(
+                                    checked = key in selectedSongKeys,
+                                    onCheckedChange = { selectedSongKeys = selectedSongKeys.toggle(key) },
+                                )
+                            }
+                        } else {
+                            { song, _ ->
+                                if (song.id in downloadedSongIds) {
+                                    Icon(
+                                        SongStatusIcons.Downloaded,
+                                        contentDescription = stringResource(R.string.downloaded),
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
                             }
                         },
-                        onSwipeRight = { playerConnection?.addToQueue(song, playNext = true) },
-                        enabled = canRemove || Settings.shared.swipeToSong,
-                        content = content,
-                    )
-                },
-            )
+                    trackContainer = { song, isSuggestion, content ->
+                        val canRemove =
+                            !isSuggestion && isEditablePlaylist && !reorderMode && Settings.shared.swipeToRemoveSong
+                        SwipeGestureHandler(
+                            onSwipeLeft = {
+                                if (canRemove) {
+                                    viewModel.removeSong(song)
+                                } else {
+                                    playerConnection?.addToQueue(song)
+                                }
+                            },
+                            onSwipeRight = { playerConnection?.addToQueue(song, playNext = true) },
+                            enabled = canRemove || Settings.shared.swipeToSong,
+                            content = content,
+                        )
+                    },
+                )
+            }
 
             if (isLoading && playlistInfo != null) {
                 Box(
@@ -511,17 +575,13 @@ fun PlaylistScreen(
             }
 
             if (isLandscape) {
-                FilledTonalIconButton(
+                IconButton(
                     onClick = onBackClick,
                     modifier =
                         Modifier
                             .align(Alignment.TopStart)
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
                             .padding(start = 8.dp, top = 12.dp),
-                    colors =
-                        IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
-                        ),
                 ) {
                     Icon(
                         MetrolistIcons.AutoMirrored.Filled.ArrowBack,
@@ -537,14 +597,31 @@ fun PlaylistScreen(
                     playlist = playlist,
                     onDismiss = { showMenu = false },
                     onPlay = {
-                        playerConnection?.playQueue(displayedSongs, 0, playlist.title, finite = true)
+                        playerConnection?.playQueue(
+                            displayedSongs,
+                            0,
+                            playlist.title,
+                            finite = true,
+                            playlistPage = page.takeIf { searchQuery.isBlank() },
+                        )
                         showMenu = false
                     },
                     onShuffle = {
-                        playerConnection?.shuffleQueue(displayedSongs, playlist.title, finite = true)
+                        playerConnection?.shuffleQueue(
+                            displayedSongs,
+                            playlist.title,
+                            finite = true,
+                            playlistPage = page.takeIf { searchQuery.isBlank() },
+                        )
                         showMenu = false
                     },
-                    onDownload = { downloadSongs(displayedSongs) },
+                    onDownload = {
+                        viewModel.withAllSongs {
+                            downloadSongs(
+                                it.sortedForPlaylist(sortType, sortDirection).filterForPlaylistSearch(searchQuery),
+                            )
+                        }
+                    },
                     onShare = {
                         val intent =
                             Intent(Intent.ACTION_SEND).apply {
@@ -557,10 +634,21 @@ fun PlaylistScreen(
                         context.startActivity(Intent.createChooser(intent, resources.getString(R.string.share_playlist)))
                     },
                     onPlayNext = {
-                        displayedSongs.asReversed().forEach { playerConnection?.addToQueue(it, playNext = true) }
+                        viewModel.withAllSongs { all ->
+                            all
+                                .sortedForPlaylist(sortType, sortDirection)
+                                .filterForPlaylistSearch(searchQuery)
+                                .asReversed()
+                                .forEach { playerConnection?.addToQueue(it, playNext = true) }
+                        }
                     },
                     onAddToQueue = {
-                        displayedSongs.forEach { playerConnection?.addToQueue(it) }
+                        viewModel.withAllSongs { all ->
+                            all
+                                .sortedForPlaylist(sortType, sortDirection)
+                                .filterForPlaylistSearch(searchQuery)
+                                .forEach { playerConnection?.addToQueue(it) }
+                        }
                     },
                     onRename =
                         if (isEditablePlaylist) {

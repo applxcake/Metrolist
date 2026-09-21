@@ -11,4 +11,13 @@
     <string name="enable_animated_covers_desc">Rādīt animētus vākus no Spotify un Apple Music, izmantojot Lyprio, ja tie ir pieejami. Izmanto vairāk krātuves un mobilo datu.</string>
     <string name="startup_error_title">Metrolist palaišanas kļūda</string>
     <string name="lyrics_show_translations">Rādīt tulkojumus</string>
+    <string name="artist_latest_release">Jaunākais izdevums</string>
+    <string name="top_tracks">Populārākie ieraksti</string>
+    <string name="subscribers">Abonenti</string>
+    <string name="songs">Dziesmas</string>
+    <plurals name="song_count">
+        <item quantity="zero">%1$d dziesmu</item>
+        <item quantity="one">%1$d dziesma</item>
+        <item quantity="other">%1$d dziesmas</item>
+    </plurals>
 </resources>

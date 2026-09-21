@@ -192,4 +192,11 @@
     <string name="enable_animated_covers_desc">הצגת עטיפות מונפשות מ-Spotify ומ-Apple Music דרך Lyprio כשהן זמינות. צורך יותר שטח אחסון ונתונים סלולריים.</string>
     <string name="startup_error_title">שגיאה בהפעלת Metrolist</string>
     <string name="lyrics_show_translations">הצגת תרגומים</string>
+    <string name="artist_latest_release">ההוצאה האחרונה</string>
+    <string name="top_tracks">הרצועות המובילות</string>
+    <string name="subscribers">מנויים</string>
+    <plurals name="song_count">
+        <item quantity="one">שיר %1$d</item>
+        <item quantity="other">%1$d שירים</item>
+    </plurals>
 </resources>

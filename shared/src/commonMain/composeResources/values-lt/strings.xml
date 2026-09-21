@@ -11,4 +11,13 @@
     <string name="enable_animated_covers_desc">Rodyti animuotus viršelius iš „Spotify“ ir „Apple Music“ per „Lyprio“, kai jie pasiekiami. Naudojama daugiau saugyklos vietos ir mobiliųjų duomenų.</string>
     <string name="startup_error_title">„Metrolist“ paleidimo klaida</string>
     <string name="lyrics_show_translations">Rodyti vertimus</string>
+    <string name="artist_latest_release">Naujausias leidimas</string>
+    <string name="top_tracks">Populiariausi kūriniai</string>
+    <string name="subscribers">Prenumeratoriai</string>
+    <string name="songs">Dainos</string>
+    <plurals name="song_count">
+        <item quantity="one">%1$d daina</item>
+        <item quantity="few">%1$d dainos</item>
+        <item quantity="other">%1$d dainų</item>
+    </plurals>
 </resources>

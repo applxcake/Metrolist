@@ -2,6 +2,7 @@ package com.metrolist.android.viewmodels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.viewmodels.ArtistViewModel as SharedArtistViewModel
 
 class ArtistViewModel(
@@ -9,6 +10,10 @@ class ArtistViewModel(
 ) : ViewModel() {
     private val sharedViewModel = SharedArtistViewModel(artistId, viewModelScope)
     val uiState = sharedViewModel.uiState
+
+    fun loadSection(title: String) = sharedViewModel.loadSection(title)
+
+    fun loadItemMetadata(items: List<YTItem>) = sharedViewModel.loadItemMetadata(items)
 
     fun loadArtist() {
         sharedViewModel.loadArtist()

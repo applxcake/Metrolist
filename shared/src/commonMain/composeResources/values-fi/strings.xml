@@ -1600,4 +1600,5 @@
     <string name="lyrics_offset">Sanoitusten poikkeama</string>
     <string name="lastfm_activity_title">Kuuntelutapahtumat</string>
     <string name="startup_error_title">Metrolistin käynnistysvirhe</string>
+    <string name="top_tracks">Suosikkikappaleet</string>
 </resources>

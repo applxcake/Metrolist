@@ -700,4 +700,11 @@
     <string name="lastfm_connect_description">Coloca as tuas credenciais do Last.fm para ativar o scrobbling</string>
     <string name="startup_error_title">Erro ao iniciar o Metrolist</string>
     <string name="lyrics_show_translations">Mostrar traduções</string>
+    <string name="artist_latest_release">Lançamento mais recente</string>
+    <string name="top_tracks">Faixas mais populares</string>
+    <string name="subscribers">Subscritores</string>
+    <plurals name="song_count">
+        <item quantity="one">%1$d canção</item>
+        <item quantity="other">%1$d canções</item>
+    </plurals>
 </resources>

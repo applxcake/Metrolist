@@ -240,6 +240,9 @@ internal object YouTubeItemParser {
                 item.toString().contains("editPlaylistEndpoint"),
                 subtitleRuns.extractYear(),
                 metadata.type,
+                isExplicit = item.hasExplicitBadge(),
+                isNew = item.hasNewBadge(),
+                countText = subtitleRuns.collectionCountText(),
             )
         }
         return null
@@ -285,6 +288,9 @@ internal object YouTubeItemParser {
                 item.toString().contains("editPlaylistEndpoint"),
                 subtitleRuns.extractYear(),
                 metadata.type,
+                isExplicit = item.hasExplicitBadge(),
+                isNew = item.hasNewBadge(),
+                countText = subtitleRuns.collectionCountText(),
             )
         }
     }
@@ -339,6 +345,7 @@ internal object YouTubeItemParser {
         type: String? = null,
         isExplicit: Boolean = false,
         isNew: Boolean = false,
+        countText: String? = null,
     ): YTItem =
         when {
             pageType.isPodcastPageType() || browseId.startsWith("MPSP") -> {
@@ -363,13 +370,21 @@ internal object YouTubeItemParser {
                     artists,
                     year = year,
                     type = type,
+                    songCount = countText?.substringBefore(' ')?.toIntOrNull(),
                     isExplicit = isExplicit,
                     isNew = isNew,
                 )
             }
 
             pageType.isPlaylistPageType() || browseId.isPlaylistBrowseId() -> {
-                PlaylistItem(browseId, title, thumbnail, songCount = subtitle, isEditable = isEditable)
+                PlaylistItem(
+                    browseId,
+                    title,
+                    thumbnail,
+                    author = artists.firstOrNull()?.name,
+                    songCount = countText,
+                    isEditable = isEditable,
+                )
             }
 
             else -> {
@@ -405,7 +420,7 @@ internal object YouTubeItemParser {
             }
             val lower = text.lowercase()
             when {
-                lower in setOf("song", "video", "album", "single", "ep") -> type = text
+                lower in setOf("song", "video", "album", "single", "ep", "playlist") -> type = text
 
                 lower.contains("views") ||
                     lower.contains("plays") ||
@@ -561,6 +576,16 @@ internal object YouTubeItemParser {
 
     private fun JsonArray?.subtitleText(): String? =
         this?.joinToString("") { it.jsonObject.string("text").orEmpty() }?.trim()?.takeIf(String::isNotEmpty)
+
+    private fun JsonArray?.collectionCountText(): String? {
+        val last = this?.lastOrNull()?.jsonObject ?: return null
+        if (last["navigationEndpoint"] != null) return null
+        return last
+            .string("text")
+            ?.substringAfterLast(" • ")
+            ?.trim()
+            ?.takeIf { text -> text.firstOrNull()?.isDigit() == true && text.any(Char::isWhitespace) && text.any(Char::isLetter) }
+    }
 
     private fun JsonArray?.extractYear(): String? =
         this?.firstNotNullOfOrNull {

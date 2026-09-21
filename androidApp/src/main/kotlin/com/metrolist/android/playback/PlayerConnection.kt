@@ -5,12 +5,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
+import android.widget.Toast
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.media3.common.Player
 import com.metrolist.android.R
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.deviceconnect.toDeviceConnectRepeatMode
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
+import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.deviceconnect.DcPlaybackAction
@@ -22,10 +24,14 @@ import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.MusicQueueState
 import com.metrolist.shared.playback.QueueRemoval
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -35,6 +41,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 val LocalPlayerConnection = staticCompositionLocalOf<PlayerConnection?> { null }
 
@@ -108,6 +115,7 @@ class PlayerConnection(
 ) {
     private var musicService: MusicService? = null
     private var queueUndo: QueueUndo? = null
+    private var playlistRequestGeneration = 0L
     private val readinessListener =
         object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -503,13 +511,57 @@ class PlayerConnection(
         moveQueueEntry(entryKey, state.entries[targetIndex].key, updatedSong)
     }
 
+    fun playPlaylist(
+        playlistId: String,
+        title: String,
+        shuffle: Boolean = false,
+    ) = playPagedCollection(title, shuffle) { GlobalYouTubeRepository.instance.getPlaylistPlaybackPage(playlistId) }
+
+    fun playAlbum(
+        albumId: String,
+        title: String,
+        shuffle: Boolean = false,
+    ) = playPagedCollection(title, shuffle) {
+        requireNotNull(GlobalYouTubeRepository.instance.getAlbum(albumId, loadAllPages = false)?.playlistPage)
+    }
+
+    private fun playPagedCollection(
+        title: String,
+        shuffle: Boolean,
+        load: suspend () -> PlaylistPage,
+    ) {
+        val generation = ++playlistRequestGeneration
+        scope.launch {
+            try {
+                val page =
+                    withContext(Dispatchers.IO) {
+                        load()
+                    }
+                if (generation != playlistRequestGeneration) return@launch
+                val songs = BlockedContent.filterSongs(page.songs)
+                if (songs.isEmpty()) {
+                    Toast.makeText(context, R.string.playlist_unavailable, Toast.LENGTH_SHORT).show()
+                } else if (shuffle) {
+                    shuffleQueue(songs, title, finite = true, playlistPage = page)
+                } else {
+                    playQueue(songs, queueTitle = title, finite = true, playlistPage = page)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (generation == playlistRequestGeneration) Toast.makeText(context, R.string.error_unknown, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     fun shuffleQueue(
         songs: List<SongItem>,
         queueTitle: String? = null,
         finite: Boolean = false,
+        playlistPage: PlaylistPage? = null,
     ) {
         if (songs.isEmpty()) return
-        playQueue(songs, songs.indices.random(), queueTitle, finite, shuffleModeEnabled = true)
+        playQueue(songs, songs.indices.random(), queueTitle, finite, shuffleModeEnabled = true, playlistPage = playlistPage)
     }
 
     fun playQueue(
@@ -518,7 +570,31 @@ class PlayerConnection(
         queueTitle: String? = null,
         finite: Boolean = false,
         shuffleModeEnabled: Boolean? = null,
+        playlistPage: PlaylistPage? = null,
     ) {
+        val generation = ++playlistRequestGeneration
+        // Synced queue snapshots have no continuation cursor in the wire protocol.
+        if (playlistPage?.hasMore == true &&
+            (AndroidListenTogetherManager.isGuestPlaybackLocked || AndroidDeviceConnect.manager.playbackSync.isActive)
+        ) {
+            scope.launch {
+                try {
+                    val complete =
+                        withContext(Dispatchers.IO) {
+                            GlobalYouTubeRepository.instance.completePlaylistPage(playlistPage, applyContentFilters = false)
+                        }
+                    if (generation == playlistRequestGeneration) {
+                        val additions = BlockedContent.filterSongs(complete.songs.drop(playlistPage.songs.size))
+                        playQueue(songs + additions, startIndex, queueTitle, finite, shuffleModeEnabled)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    if (generation == playlistRequestGeneration) Toast.makeText(context, R.string.error_unknown, Toast.LENGTH_SHORT).show()
+                }
+            }
+            return
+        }
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
             val selectedSong = songs.getOrElse(startIndex) { songs.firstOrNull() } ?: return
             listenTogetherPlaybackRequestsState.tryEmit(
@@ -539,6 +615,7 @@ class PlayerConnection(
             queueTitle = queueTitle,
             finite = finite,
             shuffleModeEnabled = shuffleModeEnabled,
+            playlistPage = playlistPage,
         )
     }
 
@@ -549,6 +626,7 @@ class PlayerConnection(
         finite: Boolean,
         shuffleModeEnabled: Boolean? = null,
     ) {
+        playlistRequestGeneration++
         Settings.shared.androidMiniPlayerVisible = true
         musicService?.playQueue(
             songs,
@@ -617,6 +695,7 @@ class PlayerConnection(
     }
 
     private fun skipToNextInternal() {
+        if (musicService?.extendPlaylistBeforeSkip() == true) return
         val player = musicService?.player ?: return
         val mode = _repeatMode.value
         val index = player.currentMediaItemIndex.value

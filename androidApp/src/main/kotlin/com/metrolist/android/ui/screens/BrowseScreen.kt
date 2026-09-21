@@ -18,10 +18,14 @@ import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.AlbumMenu
+import com.metrolist.android.ui.menu.ArtistMenu
+import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowsePageData
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -37,7 +41,7 @@ fun BrowseScreen(
     onBackClick: () -> Unit = {},
     onNavigateToAlbum: (String) -> Unit = {},
     onNavigateToArtist: (String) -> Unit = {},
-    onNavigateToPlaylist: (String) -> Unit = {},
+    onNavigateToPlaylist: (String, String?) -> Unit = { _, _ -> },
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
 ) {
@@ -49,6 +53,8 @@ fun BrowseScreen(
     var reloadKey by remember { mutableIntStateOf(0) }
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
     var selectedMenuAlbum by remember { mutableStateOf<AlbumItem?>(null) }
+    var selectedMenuArtist by remember { mutableStateOf<ArtistItem?>(null) }
+    var selectedMenuPlaylist by remember { mutableStateOf<PlaylistItem?>(null) }
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
 
@@ -114,6 +120,8 @@ fun BrowseScreen(
         onItemLongClick = {
             if (it is SongItem) selectedMenuSong = it
             if (it is AlbumItem) selectedMenuAlbum = it
+            if (it is ArtistItem) selectedMenuArtist = it
+            if (it is PlaylistItem) selectedMenuPlaylist = it
         },
         onSectionClick = { section ->
             section.browseId?.let { onNavigateToBrowse(it, section.params, section.title) }
@@ -140,16 +148,34 @@ fun BrowseScreen(
         }
     }
 
+    selectedMenuArtist?.let { artist ->
+        ArtistMenu(
+            artist = artist,
+            onDismiss = { selectedMenuArtist = null },
+            onShuffle = {
+                scope.launch {
+                    playerConnection?.shuffleQueue(
+                        GlobalYouTubeRepository.instance.getArtistSongs(artist.id),
+                        artist.title,
+                    )
+                }
+            },
+        )
+    }
+    selectedMenuPlaylist?.let { playlist ->
+        PlaylistMenu(
+            playlist = playlist,
+            onDismiss = { selectedMenuPlaylist = null },
+            onPlay = { playerConnection?.playPlaylist(playlist.id, playlist.title) },
+            onShuffle = { playerConnection?.playPlaylist(playlist.id, playlist.title, shuffle = true) },
+        )
+    }
     selectedMenuAlbum?.let { album ->
         AlbumMenu(
             album = album,
             onDismiss = { selectedMenuAlbum = null },
-            onPlay = { withAlbumSongs(album) { playerConnection?.playQueue(it, queueTitle = album.title, finite = true) } },
-            onShuffle = {
-                withAlbumSongs(
-                    album,
-                ) { playerConnection?.shuffleQueue(it, queueTitle = album.title, finite = true) }
-            },
+            onPlay = { playerConnection?.playAlbum(album.id, album.title) },
+            onShuffle = { playerConnection?.playAlbum(album.id, album.title, shuffle = true) },
             onShare = {
                 val chooser =
                     Intent

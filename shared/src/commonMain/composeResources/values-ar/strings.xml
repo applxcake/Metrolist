@@ -304,4 +304,14 @@
     <string name="import_error_file_read_failed">تعذرت قراءة ملف قائمة التشغيل. اختره مرة أخرى وامنح إذن الوصول إلى الملف.</string>
     <string name="startup_error_title">خطأ في بدء تشغيل Metrolist</string>
     <string name="lyrics_show_translations">إظهار الترجمات</string>
+    <string name="artist_latest_release">أحدث إصدار</string>
+    <string name="top_tracks">أشهر المقاطع</string>
+    <string name="subscribers">المشتركون</string>
+    <plurals name="song_count">
+        <item quantity="one">%1$d أغنية</item>
+        <item quantity="two">أغنيتان</item>
+        <item quantity="few">%1$d أغانٍ</item>
+        <item quantity="many">%1$d أغنية</item>
+        <item quantity="other">%1$d أغنية</item>
+    </plurals>
 </resources>

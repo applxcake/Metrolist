@@ -4533,7 +4533,7 @@
     <string name="subscribers_short">subscribers</string>
     <!-- Translators: Label for monthly audience short in the multiple app screens. -->
     <string name="monthly_audience_short">monthly audience</string>
-    <!-- Translators: Label for top tracks; retained for translation compatibility but not currently referenced by app code. -->
+    <!-- Translators: Heading for the most popular tracks on an artist page. -->
     <string name="top_tracks">Top tracks</string>
     <!-- Translators: Label for fans also like; retained for translation compatibility but not currently referenced by app code. -->
     <string name="fans_also_like">Fans also like</string>

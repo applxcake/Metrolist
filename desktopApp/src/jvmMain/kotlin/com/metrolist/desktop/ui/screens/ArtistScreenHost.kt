@@ -77,6 +77,8 @@ fun ArtistScreenHost() {
     }
     ArtistScreen(
         artist = displayArtist,
+        currentSongId = PlayerState.currentTrack?.id,
+        isPlaying = PlayerState.isPlaying,
         sections = ArtistState.artistData,
         sectionBrowseIds = ArtistState.artistSectionBrowseIds,
         isLoading = ArtistState.isArtistLoading,

@@ -363,4 +363,12 @@
     <string name="import_error_file_read_failed">Datoteku popisa za reprodukciju nije moguće pročitati. Odaberite je ponovno i dopustite pristup datoteci.</string>
     <string name="startup_error_title">Pogreška pri pokretanju aplikacije Metrolist</string>
     <string name="lyrics_show_translations">Prikaži prijevode</string>
+    <string name="artist_latest_release">Najnovije izdanje</string>
+    <string name="top_tracks">Najpopularnije pjesme</string>
+    <string name="subscribers">Pretplatnici</string>
+    <plurals name="song_count">
+        <item quantity="one">%1$d pjesma</item>
+        <item quantity="few">%1$d pjesme</item>
+        <item quantity="other">%1$d pjesama</item>
+    </plurals>
 </resources>

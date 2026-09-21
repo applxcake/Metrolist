@@ -198,4 +198,13 @@
     <string name="enable_animated_covers_desc">Показувати анімовані обкладинки зі Spotify та Apple Music через Lyprio, коли вони доступні. Використовує більше пам’яті пристрою та мобільних даних.</string>
     <string name="startup_error_title">Помилка запуску Metrolist</string>
     <string name="lyrics_show_translations">Показувати переклади</string>
+    <string name="artist_latest_release">Останній реліз</string>
+    <string name="top_tracks">Найпопулярніші треки</string>
+    <string name="subscribers">Підписники</string>
+    <plurals name="song_count">
+        <item quantity="one">%1$d пісня</item>
+        <item quantity="few">%1$d пісні</item>
+        <item quantity="many">%1$d пісень</item>
+        <item quantity="other">%1$d пісні</item>
+    </plurals>
 </resources>

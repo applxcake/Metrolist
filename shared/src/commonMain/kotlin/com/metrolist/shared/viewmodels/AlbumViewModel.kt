@@ -2,6 +2,7 @@ package com.metrolist.shared.viewmodels
 
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
+import com.metrolist.shared.api.shouldLoadPlaylistPage
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.SongItem
@@ -9,9 +10,11 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class AlbumViewModel(
     albumId: String? = null,
@@ -37,6 +40,9 @@ class AlbumViewModel(
     private val _errorMessage = mutableStateOf<String?>(null)
     val errorMessage: State<String?> = _errorMessage
     private var loadJob: Job? = null
+    private var pageJob: Job? = null
+    private val _isLoadingMore = mutableStateOf(false)
+    val isLoadingMore: State<Boolean> = _isLoadingMore
     private var loadGeneration = 0L
 
     init {
@@ -53,12 +59,16 @@ class AlbumViewModel(
         val generation = ++loadGeneration
         _albumId.value = albumId
         loadJob?.cancel()
+        pageJob?.cancel()
         loadJob =
             scope.launch {
                 _isLoading.value = true
                 _errorMessage.value = null
                 try {
-                    val albumPage = GlobalYouTubeRepository.instance.getAlbum(albumId)
+                    val albumPage =
+                        withContext(Dispatchers.Default) {
+                            GlobalYouTubeRepository.instance.getAlbum(albumId, loadAllPages = false)
+                        }
                     if (generation == loadGeneration) setAlbumPage(albumPage)
                 } catch (e: CancellationException) {
                     throw e
@@ -70,6 +80,43 @@ class AlbumViewModel(
                     if (generation == loadGeneration) _isLoading.value = false
                 }
             }
+    }
+
+    fun loadMore(lastVisibleSongIndex: Int) {
+        val initial = unfilteredAlbumPage ?: return
+        val cursor = initial.playlistPage ?: return
+        if (!cursor.hasMore || loadJob?.isActive == true || pageJob?.isActive == true ||
+            (_songs.value.isNotEmpty() && !shouldLoadPlaylistPage(lastVisibleSongIndex, _songs.value.size))
+        ) {
+            return
+        }
+        val generation = loadGeneration
+        pageJob =
+            scope.launch {
+                _isLoadingMore.value = true
+                _errorMessage.value = null
+                try {
+                    val next =
+                        withContext(Dispatchers.Default) {
+                            GlobalYouTubeRepository.instance.continuePlaylistPage(cursor, applyContentFilters = false)
+                        }
+                    if (generation == loadGeneration) setAlbumPage(initial.copy(songs = next.songs, playlistPage = next))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (generation == loadGeneration) _errorMessage.value = e.message.orEmpty()
+                } finally {
+                    _isLoadingMore.value = false
+                }
+            }
+    }
+
+    suspend fun allSongs(): List<SongItem> {
+        val initial = unfilteredAlbumPage ?: return emptyList()
+        val cursor = initial.playlistPage ?: return initial.songs
+        return withContext(Dispatchers.Default) {
+            BlockedContent.filterSongs(GlobalYouTubeRepository.instance.completePlaylistPage(cursor, applyContentFilters = false).songs)
+        }
     }
 
     fun refresh() {

@@ -431,4 +431,11 @@
     <string name="appearance_show_library_tab">గ్రంథాలయం ట్యాబ్ చూపించు</string>
     <string name="startup_error_title">Metrolist ప్రారంభ లోపం</string>
     <string name="lyrics_show_translations">అనువాదాలను చూపించు</string>
+    <string name="artist_latest_release">తాజా విడుదల</string>
+    <string name="top_tracks">ప్రముఖ ట్రాక్‌లు</string>
+    <string name="subscribers">సబ్‌స్క్రైబర్‌లు</string>
+    <plurals name="song_count">
+        <item quantity="one">%1$d పాట</item>
+        <item quantity="other">%1$d పాటలు</item>
+    </plurals>
 </resources>

@@ -90,7 +90,7 @@ fun handleItemClick(
     item: YTItem,
     onNavigateToAlbum: (String) -> Unit,
     onNavigateToArtist: (String) -> Unit,
-    onNavigateToPlaylist: (String) -> Unit,
+    onNavigateToPlaylist: (String, String?) -> Unit,
     onNavigateToPodcast: (String) -> Unit,
     playerConnection: PlayerConnection?,
     scope: CoroutineScope,
@@ -110,7 +110,7 @@ fun handleItemClick(
         }
 
         is PlaylistItem -> {
-            onNavigateToPlaylist(item.id)
+            onNavigateToPlaylist(item.id, item.thumbnail)
         }
 
         is PodcastItem -> {

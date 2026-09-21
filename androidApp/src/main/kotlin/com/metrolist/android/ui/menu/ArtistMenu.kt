@@ -2,10 +2,16 @@ package com.metrolist.android.ui.menu
 
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.metrolist.android.R
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.artistMediaMenuModel
 
@@ -21,11 +27,30 @@ fun ArtistMenu(
     onHideFromLibrary: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    var details by remember(artist.id) { mutableStateOf(artist) }
+    LaunchedEffect(artist.id) {
+        if (artist.thumbnail != null && !artist.description.isNullOrBlank()) return@LaunchedEffect
+        GlobalYouTubeRepository.instance
+            .getArtist(artist.id)
+            .sections["header"]
+            ?.filterIsInstance<ArtistItem>()
+            ?.firstOrNull()
+            ?.takeIf { it.id == artist.id }
+            ?.let {
+                details =
+                    it.copy(
+                        title = it.title.ifBlank { artist.title },
+                        thumbnail = artist.thumbnail ?: it.thumbnail,
+                        subscribers = it.subscribers ?: artist.subscribers,
+                        description = it.description ?: artist.description,
+                    )
+            }
+    }
     val pin = rememberSpeedDialToggle(artist)
     val isBlocked = BlockedContent.isArtistBlocked(artist.id)
     val model =
         artistMediaMenuModel(
-            artist = artist,
+            artist = details,
             onDismiss = onDismiss,
             isPinned = pin.isPinned,
             isBlocked = isBlocked,

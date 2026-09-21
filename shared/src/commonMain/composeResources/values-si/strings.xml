@@ -13,4 +13,11 @@
     <string name="enable_animated_covers_desc">ලබා ගත හැකි විට Lyprio හරහා Spotify සහ Apple Music සජීවී කවර පෙන්වන්න. වැඩි ගබඩා ඉඩක් සහ ජංගම දත්ත භාවිත කරයි.</string>
     <string name="startup_error_title">Metrolist ආරම්භ කිරීමේ දෝෂය</string>
     <string name="lyrics_show_translations">පරිවර්තන පෙන්වන්න</string>
+    <string name="artist_latest_release">නවතම නිකුතුව</string>
+    <string name="top_tracks">ජනප්‍රිය ගීත</string>
+    <string name="subscribers">ග්‍රාහකයන්</string>
+    <plurals name="song_count">
+        <item quantity="one">ගීතය %1$d</item>
+        <item quantity="other">ගීත %1$d</item>
+    </plurals>
 </resources>

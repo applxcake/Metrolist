@@ -1068,4 +1068,10 @@
     <string name="settings_color_hex">Hex boja</string>
     <string name="startup_error_title">Грешка при покретању апликације Metrolist</string>
     <string name="lyrics_show_translations">Prikaži prevode</string>
+    <string name="top_tracks">Најпопуларније нумере</string>
+    <plurals name="song_count">
+        <item quantity="one">%1$d песма</item>
+        <item quantity="few">%1$d песме</item>
+        <item quantity="other">%1$d песама</item>
+    </plurals>
 </resources>

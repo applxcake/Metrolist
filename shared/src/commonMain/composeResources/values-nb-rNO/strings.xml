@@ -185,4 +185,11 @@
     <string name="enable_animated_covers_desc">Vis animerte omslag fra Spotify og Apple Music via Lyprio når de er tilgjengelige. Bruker mer lagringsplass og mobildata.</string>
     <string name="startup_error_title">Feil ved oppstart av Metrolist</string>
     <string name="lyrics_show_translations">Vis oversettelser</string>
+    <string name="artist_latest_release">Nyeste utgivelse</string>
+    <string name="top_tracks">Mest populære spor</string>
+    <string name="subscribers">Abonnenter</string>
+    <plurals name="song_count">
+        <item quantity="one">%1$d sang</item>
+        <item quantity="other">%1$d sanger</item>
+    </plurals>
 </resources>

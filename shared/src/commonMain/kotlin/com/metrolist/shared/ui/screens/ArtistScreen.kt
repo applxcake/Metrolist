@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +34,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
@@ -42,16 +43,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -72,6 +80,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -82,7 +91,9 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.about
 import com.metrolist.shared.generated.resources.action_like
+import com.metrolist.shared.generated.resources.album_type
 import com.metrolist.shared.generated.resources.artist_actions
+import com.metrolist.shared.generated.resources.artist_latest_release
 import com.metrolist.shared.generated.resources.artist_photos_title
 import com.metrolist.shared.generated.resources.artist_refresh
 import com.metrolist.shared.generated.resources.back
@@ -98,33 +109,46 @@ import com.metrolist.shared.generated.resources.see_all
 import com.metrolist.shared.generated.resources.show_less
 import com.metrolist.shared.generated.resources.show_more
 import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.generated.resources.song_count
+import com.metrolist.shared.generated.resources.songs
 import com.metrolist.shared.generated.resources.subscribe
 import com.metrolist.shared.generated.resources.subscribed
+import com.metrolist.shared.generated.resources.top_tracks
 import com.metrolist.shared.generated.resources.unblock
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.ArtistPageResult
 import com.metrolist.shared.model.ArtistPhoto
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.ExplicitBadge
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.SectionTitle
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.carouselScroll
+import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.highResolutionArtworkUrl
 import com.metrolist.shared.utils.isPullToRefreshSupported
 import com.metrolist.shared.utils.monthlyAudienceText
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ArtistScreen(
     artist: ArtistItem?,
+    currentSongId: String? = null,
+    isPlaying: Boolean = false,
+    onItemsVisible: ((List<YTItem>) -> Unit)? = null,
     sections: Map<String, List<YTItem>>,
     sectionBrowseIds: Map<String, Pair<String?, String?>> = emptyMap(),
+    loadableSections: Set<String> = emptySet(),
+    sectionContinuation: (@Composable (String) -> Unit)? = null,
     isLoading: Boolean,
     errorMessage: String?,
     onRefresh: () -> Unit,
@@ -167,8 +191,13 @@ fun ArtistScreen(
             val loadedArtist = artist ?: return@ArtistScreenLayout
             ArtistScreenContent(
                 artist = loadedArtist,
+                currentSongId = currentSongId,
+                isPlaying = isPlaying,
+                onItemsVisible = onItemsVisible,
                 sections = sections,
                 sectionBrowseIds = sectionBrowseIds,
+                loadableSections = loadableSections,
+                sectionContinuation = sectionContinuation,
                 onItemClick = onItemClick,
                 onItemLongClick = onItemLongClick,
                 onSectionClick = onSectionClick,
@@ -243,9 +272,18 @@ private fun ArtistScreenLayout(
         }
 
         if (isPullToRefreshSupported) {
+            val refreshState = rememberPullToRefreshState()
             PullToRefreshBox(
-                isRefreshing = isLoading,
+                isRefreshing = isLoading && hasContent,
                 onRefresh = onRefresh,
+                state = refreshState,
+                indicator = {
+                    PullToRefreshDefaults.LoadingIndicator(
+                        state = refreshState,
+                        isRefreshing = isLoading && hasContent,
+                        modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars),
+                    )
+                },
                 modifier = Modifier.weight(1f),
             ) {
                 layoutBody()
@@ -260,9 +298,14 @@ private fun ArtistScreenLayout(
 
 @Composable
 private fun ArtistScreenContent(
+    currentSongId: String?,
+    isPlaying: Boolean,
+    onItemsVisible: ((List<YTItem>) -> Unit)?,
     artist: ArtistItem,
     sections: Map<String, List<YTItem>>,
     sectionBrowseIds: Map<String, Pair<String?, String?>>,
+    loadableSections: Set<String>,
+    sectionContinuation: (@Composable (String) -> Unit)?,
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: (YTItem) -> Unit,
     onSectionClick: ((String, String?, String) -> Unit)?,
@@ -334,8 +377,13 @@ private fun ArtistScreenContent(
             }
 
             renderArtistSections(
+                currentSongId = currentSongId,
+                isPlaying = isPlaying,
+                onItemsVisible = onItemsVisible,
                 sections = sections,
                 sectionBrowseIds = sectionBrowseIds,
+                loadableSections = loadableSections,
+                sectionContinuation = sectionContinuation,
                 onItemClick = onItemClick,
                 onItemLongClick = onItemLongClick,
                 onSectionClick = onSectionClick,
@@ -358,12 +406,35 @@ private fun ArtistScreenContent(
 
             item(key = "artist_footer_space") { Spacer(Modifier.height(24.dp)) }
         }
+        val density = LocalDensity.current
+        val backButtonBottom = with(density) { 60.dp.roundToPx() } + headerWindowInsets.getTop(density)
+        val showAppBar by remember(listState, backButtonBottom) {
+            derivedStateOf {
+                listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset >= backButtonBottom
+            }
+        }
+        if (showAppBar && onBackClick != null) {
+            TopAppBar(
+                title = { Text(artist.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                    }
+                },
+                windowInsets = headerWindowInsets,
+            )
+        }
     }
 }
 
 private fun LazyListScope.renderArtistSections(
+    currentSongId: String?,
+    isPlaying: Boolean,
+    onItemsVisible: ((List<YTItem>) -> Unit)?,
     sections: Map<String, List<YTItem>>,
     sectionBrowseIds: Map<String, Pair<String?, String?>>,
+    loadableSections: Set<String>,
+    sectionContinuation: (@Composable (String) -> Unit)?,
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: (YTItem) -> Unit,
     onSectionClick: ((String, String?, String) -> Unit)?,
@@ -373,30 +444,47 @@ private fun LazyListScope.renderArtistSections(
     isWide: Boolean = false,
     isMedium: Boolean = false,
 ) {
+    val topTracksSection = ArtistPageResult(sections, sectionBrowseIds).topTracksSection
     sections.forEach { (title, items) ->
         if (items.isNotEmpty() && title != "header") {
             val browseTarget = sectionBrowseIds[title]
             val browseId = browseTarget?.first
             item(key = "section_$title") {
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Column(modifier = Modifier.widthIn(max = 1400.dp).fillMaxWidth().padding(vertical = 16.dp)) {
+                    Column(modifier = Modifier.widthIn(max = 1400.dp).fillMaxWidth().padding(top = 15.dp)) {
+                        val sectionTitle =
+                            when {
+                                title == "latest_release" -> stringResource(Res.string.artist_latest_release)
+                                title == topTracksSection -> stringResource(Res.string.top_tracks)
+                                else -> title
+                            }
                         SectionTitle(
-                            title = title,
+                            title = sectionTitle,
                             modifier = Modifier.padding(horizontal = if (isWide) 24.dp else 16.dp),
                             seeAllLabel = stringResource(Res.string.see_all),
                             showSeeAllLabel = false,
                             onClick =
                                 if (browseId != null && onSectionClick != null) {
-                                    { onSectionClick(browseId, browseTarget.second, title) }
+                                    { onSectionClick(browseId, browseTarget.second, sectionTitle) }
                                 } else {
                                     null
                                 },
                             isWide = isWide || isMedium,
                         )
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(10.dp))
 
                         ArtistSectionContent(
                             items = items,
+                            currentSongId = currentSongId,
+                            isPlaying = isPlaying,
+                            isLatestRelease = title == "latest_release",
+                            onItemsVisible = onItemsVisible,
+                            continuationContent =
+                                if (title in loadableSections && sectionContinuation != null) {
+                                    { sectionContinuation(title) }
+                                } else {
+                                    null
+                                },
                             onItemClick = onItemClick,
                             onItemLongClick = onItemLongClick,
                             onPlayItem = onPlayItem,
@@ -405,8 +493,6 @@ private fun LazyListScope.renderArtistSections(
                             isWide = isWide,
                             isMedium = isMedium,
                         )
-
-                        Spacer(Modifier.height(if (isWide) 32.dp else 20.dp))
                     }
                 }
             }
@@ -606,6 +692,7 @@ private fun ArtistHeaderImage(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ArtistHeaderDetails(
     artist: ArtistItem,
@@ -646,15 +733,31 @@ private fun ArtistHeaderDetails(
         Spacer(Modifier.height(16.dp))
         val subscriberCount = artist.subscribers?.takeIf { showSubscriberCount && it.isNotBlank() }
         val buttonPadding = if (isWide) 20.dp else 14.dp
-        FlowRow(
+        Row(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (showSubscribe) {
-                ArtistSubscribeButton(isSubscribed, subscriberCount, onSubscribeClick, buttonPadding)
+            Box(Modifier.weight(1f)) {
+                if (showSubscribe) {
+                    ArtistSubscribeButton(isSubscribed, subscriberCount, onSubscribeClick, buttonPadding)
+                }
             }
-            ArtistShuffleButton(onShuffleClick, buttonPadding)
-            ArtistRadioButton(onMixClick, buttonPadding)
+            SplitButtonLayout(
+                modifier = Modifier.height(48.dp),
+                leadingButton = {
+                    SplitButtonDefaults.LeadingButton(onClick = onShuffleClick) {
+                        Icon(MetrolistIcons.Default.Shuffle, null, Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(Res.string.shuffle), maxLines = 1)
+                    }
+                },
+                trailingButton = {
+                    SplitButtonDefaults.TrailingButton(onClick = onMixClick) {
+                        Icon(MetrolistIcons.Outlined.Sensors, stringResource(Res.string.radio), Modifier.size(20.dp))
+                    }
+                },
+            )
             if (artist.isBlocked) {
                 ArtistUnblockButton(onUnblockClick, buttonPadding)
             }
@@ -686,40 +789,8 @@ private fun ArtistSubscribeButton(
         )
         if (subscriberCount != null) {
             Spacer(Modifier.width(4.dp))
-            Text(subscriberCount, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(subscriberCount, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-    }
-}
-
-@Composable
-private fun ArtistShuffleButton(
-    onClick: () -> Unit,
-    horizontalPadding: Dp,
-) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.height(40.dp),
-        contentPadding = PaddingValues(horizontal = horizontalPadding),
-    ) {
-        Icon(MetrolistIcons.Default.Shuffle, null, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(Res.string.shuffle), fontWeight = FontWeight.Bold, maxLines = 1)
-    }
-}
-
-@Composable
-private fun ArtistRadioButton(
-    onClick: () -> Unit,
-    horizontalPadding: Dp,
-) {
-    FilledTonalButton(
-        onClick = onClick,
-        modifier = Modifier.height(40.dp),
-        contentPadding = PaddingValues(horizontal = horizontalPadding),
-    ) {
-        Icon(MetrolistIcons.Outlined.Sensors, null, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(Res.string.radio), fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -742,6 +813,11 @@ private fun ArtistUnblockButton(
 @Composable
 private fun ArtistSectionContent(
     items: List<YTItem>,
+    currentSongId: String?,
+    isPlaying: Boolean,
+    isLatestRelease: Boolean,
+    onItemsVisible: ((List<YTItem>) -> Unit)?,
+    continuationContent: (@Composable () -> Unit)?,
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: (YTItem) -> Unit,
     onPlayItem: ((YTItem) -> Unit)?,
@@ -752,9 +828,16 @@ private fun ArtistSectionContent(
 ) {
     val isSpacious = isWide || isMedium
     val horizontalPadding = if (isWide) 24.dp else 16.dp
-    val release = items.singleOrNull() as? AlbumItem
+    val showReleaseType =
+        items
+            .filterIsInstance<AlbumItem>()
+            .mapNotNull { it.type }
+            .distinct()
+            .size > 1
+    val release = (items.singleOrNull() as? AlbumItem)?.takeIf { isLatestRelease }
     if (release != null) {
-        val imageSize = if (isSpacious) 180.dp else 148.dp
+        LaunchedEffect(release.id, release.songCount) { onItemsVisible?.invoke(listOf(release)) }
+        val imageSize = if (isSpacious) 180.dp else 135.dp
         Row(
             modifier =
                 Modifier
@@ -764,7 +847,7 @@ private fun ArtistSectionContent(
                     .combinedClickable(
                         onClick = { onItemClick(release) },
                         onLongClick = { onItemLongClick(release) },
-                    ).padding(12.dp),
+                    ),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             AsyncImage(
@@ -778,15 +861,22 @@ private fun ArtistSectionContent(
                     release.title,
                     style = if (isSpacious) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 3,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                listOfNotNull(release.type, release.year).joinToString(" • ").takeIf(String::isNotBlank)?.let {
-                    Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (release.isExplicit) ExplicitBadge()
+                    listOfNotNull(release.type, release.year).joinToString(" • ").takeIf(String::isNotBlank)?.let {
+                        Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 Spacer(Modifier.weight(1f))
                 if (onPlayItem != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Button(onClick = { onPlayItem(release) }) {
                             Icon(MetrolistIcons.Filled.PlayArrow, null, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(6.dp))
@@ -800,24 +890,46 @@ private fun ArtistSectionContent(
             }
         }
     } else if (items.all { it is SongItem }) {
-        Column(modifier = Modifier.padding(horizontal = horizontalPadding)) {
-            items.forEach { item ->
-                if (isWide) {
-                    val song = item as SongItem
-                    ArtistSongListItem(
-                        song = song,
-                        isLiked = isSongLiked?.invoke(song.id) == true,
-                        onClick = { onItemClick(song) },
-                        onLikeClick = onLikeSong?.let { onLike -> { onLike(song) } },
-                        onMenuClick = { onItemLongClick(song) },
-                    )
-                } else {
-                    YTListItem(
-                        item = item,
-                        onClick = { onItemClick(item) },
-                        onShowMenu = { onItemLongClick(item) },
-                        clickableMetadata = isSpacious,
-                    )
+        val pages = remember(items) { items.chunked(4) }
+        val pagerState = rememberPagerState { pages.size + if (continuationContent != null) 1 else 0 }
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.heightIn(min = 224.dp),
+            contentPadding = PaddingValues(horizontal = horizontalPadding),
+            pageSpacing = 8.dp,
+            verticalAlignment = Alignment.Top,
+        ) { page ->
+            if (page == pages.size) {
+                Box(Modifier.fillMaxWidth().height(224.dp), contentAlignment = Alignment.Center) {
+                    continuationContent?.invoke()
+                }
+            } else {
+                LaunchedEffect(pages[page].map { it.id to (it as? SongItem)?.duration }) { onItemsVisible?.invoke(pages[page]) }
+                Column {
+                    pages[page].forEach { item ->
+                        if (isWide) {
+                            val song = item as SongItem
+                            ArtistSongListItem(
+                                song = song,
+                                isCurrent = song.id == currentSongId,
+                                isPlaying = isPlaying,
+                                isLiked = isSongLiked?.invoke(song.id) == true,
+                                onClick = { onItemClick(song) },
+                                onLikeClick = onLikeSong?.let { onLike -> { onLike(song) } },
+                                onMenuClick = { onItemLongClick(song) },
+                            )
+                        } else {
+                            YTListItem(
+                                item = item,
+                                onClick = { onItemClick(item) },
+                                onShowMenu = { onItemLongClick(item) },
+                                clickableMetadata = isSpacious,
+                                compactSongSubtitle = true,
+                                isCurrent = item.id == currentSongId,
+                                isPlaying = isPlaying,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -828,7 +940,7 @@ private fun ArtistSectionContent(
             } else if (isMedium) {
                 160.dp
             } else {
-                140.dp
+                115.dp
             }
         val imageSize =
             if (isWide) {
@@ -836,23 +948,49 @@ private fun ArtistSectionContent(
             } else if (isMedium) {
                 150.dp
             } else {
-                130.dp
+                115.dp
             }
         val rowState = rememberLazyListState()
         LazyRow(
             state = rowState,
             modifier = Modifier.fillMaxWidth().carouselScroll(rowState),
             contentPadding = PaddingValues(horizontal = horizontalPadding),
-            horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 5.dp),
         ) {
             itemsIndexed(items, key = { index, item -> "${item.id}_$index" }) { _, item ->
+                LaunchedEffect(item.id, (item as? AlbumItem)?.songCount) { onItemsVisible?.invoke(listOf(item)) }
                 Box(Modifier.width(itemWidth)) {
                     YTGridItem(
                         item = item,
                         onClick = { onItemClick(item) },
                         onLongClick = { onItemLongClick(item) },
-                        onShowMenu = onItemLongClick,
                         imageSize = imageSize,
+                        contentPadding = 0.dp,
+                        isCurrent = item is SongItem && item.id == currentSongId,
+                        isPlaying = isPlaying,
+                        subtitleOverride =
+                            when (item) {
+                                is AlbumItem -> {
+                                    listOfNotNull(
+                                        item.type.takeIf { showReleaseType },
+                                        item.year,
+                                        item.songCount?.takeIf { it > 1 }?.let { pluralStringResource(Res.plurals.song_count, it, it) },
+                                    ).joinToString(" • ")
+                                }
+
+                                is PlaylistItem -> {
+                                    val count = item.songCount?.substringBefore(' ')?.toIntOrNull()
+                                    when {
+                                        count == null -> item.songCount.orEmpty()
+                                        count > 1 -> pluralStringResource(Res.plurals.song_count, count, count)
+                                        else -> ""
+                                    }
+                                }
+
+                                else -> {
+                                    null
+                                }
+                            },
                         clickableMetadata = isSpacious,
                     )
                 }
@@ -864,6 +1002,8 @@ private fun ArtistSectionContent(
 @Composable
 private fun ArtistSongListItem(
     song: SongItem,
+    isCurrent: Boolean,
+    isPlaying: Boolean,
     isLiked: Boolean,
     onClick: () -> Unit,
     onLikeClick: (() -> Unit)?,
@@ -879,12 +1019,14 @@ private fun ArtistSongListItem(
                 .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(
-            url = song.thumbnail,
-            modifier = Modifier.size(40.dp),
-            contentScale = ContentScale.Crop,
-            shape = RoundedCornerShape(4.dp),
-        )
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
+            AsyncImage(url = song.thumbnail, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (isCurrent) {
+                Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
+                    NowPlayingBars(isPlaying, Color.White)
+                }
+            }
+        }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -897,7 +1039,11 @@ private fun ArtistSongListItem(
             if (song.isExplicit) ExplicitBadge(Modifier.padding(top = 2.dp))
         }
         Text(
-            text = song.artists.joinToString { it.name },
+            text =
+                listOfNotNull(
+                    song.artists.joinToString { it.name },
+                    song.duration?.let { formatDuration(it * 1000) },
+                ).joinToString(" • "),
             modifier = Modifier.weight(0.7f).padding(horizontal = 8.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1055,6 +1201,7 @@ private fun ArtistAbout(
         if (descriptionExpanded) descriptionBringIntoViewRequester.bringIntoView()
     }
     Surface(
+        onClick = { descriptionExpanded = !descriptionExpanded },
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
         color = cardColor,
@@ -1074,7 +1221,7 @@ private fun ArtistAbout(
                     Modifier
                         .bringIntoViewRequester(descriptionBringIntoViewRequester)
                         .onSizeChanged { descriptionHeight = it.height },
-                initiallyExpanded = false,
+                initiallyExpanded = descriptionExpanded,
                 collapsedMaxLines = 3,
                 showMoreText = stringResource(Res.string.show_more),
                 showLessText = stringResource(Res.string.show_less),

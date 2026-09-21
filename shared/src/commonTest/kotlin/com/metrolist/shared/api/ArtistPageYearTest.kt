@@ -67,6 +67,8 @@ class ArtistPageYearTest {
             assertIs<AlbumItem>(single)
             assertEquals("GLBTM (Studio Outtakes)", single.title)
             assertEquals("2023", single.year)
+            assertEquals(listOf(single), result.sections["latest_release"])
+            assertEquals("latest_release", result.sections.keys.first())
 
             client.close()
         }
@@ -99,6 +101,57 @@ class ArtistPageYearTest {
 
             client.close()
         }
+
+    @Test
+    fun latestReleaseCardKeepsItsAlbumAndExplicitBadge() =
+        runBlocking {
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            """{
+                  "header":{"musicImmersiveHeaderRenderer":{
+                    "title":{"runs":[{"text":"Artist"}]},
+                    "thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://example.com/artist.jpg"}]}}}
+                  }},
+                  "contents":{"singleColumnBrowseResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[{
+                    "musicCardShelfRenderer":{
+                      "title":{"runs":[{"text":"Newest album"}]},
+                      "subtitle":{"runs":[{"text":"Album"},{"text":" • "},{"text":"2026"}]},
+                      "onTap":{"browseEndpoint":{"browseId":"MPREb_latest"}},
+                      "badges":[{"musicInlineBadgeRenderer":{"icon":{"iconType":"MUSIC_EXPLICIT_BADGE"}}}]
+                    }
+                  }]}}}}]}}
+                }""",
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val result = YouTubeRepository(InnerTube(client)).getArtist("UCtest")
+                val release = assertIs<AlbumItem>(result.sections["latest_release"]?.single())
+                assertEquals("MPREb_latest", release.id)
+                assertEquals("Newest album", release.title)
+                assertEquals("2026", release.year)
+                assertEquals(true, release.isExplicit)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun latestDiscographyEntryRetainsApiOrderForEqualYears() {
+        val first = AlbumItem("first", "First", null, emptyList(), year = "2026")
+        val second = AlbumItem("second", "Second", null, emptyList(), year = "2026")
+        val older = AlbumItem("older", "Older", null, emptyList(), year = "2025")
+        val sections = mapOf("Singles" to listOf(first, second), "Albums" to listOf(older))
+        val result = artistSectionsWithLatestRelease(sections)
+        assertEquals(listOf(first), result["latest_release"])
+        assertEquals(sections["Singles"], result["Singles"])
+        assertEquals(listOf(first), artistSectionsWithLatestRelease(mapOf("latest_release" to listOf(older)) + sections)["latest_release"])
+        assertEquals(emptyMap(), artistSectionsWithLatestRelease(emptyMap()))
+    }
 
     private companion object {
         const val ARTIST_PAGE_RESPONSE = """

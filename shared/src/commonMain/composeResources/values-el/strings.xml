@@ -196,4 +196,11 @@
     <string name="enable_animated_covers_desc">Εμφάνιση κινούμενων εξωφύλλων από το Spotify και το Apple Music μέσω του Lyprio, όταν είναι διαθέσιμα. Χρησιμοποιεί περισσότερο χώρο αποθήκευσης και δεδομένα κινητής.</string>
     <string name="startup_error_title">Σφάλμα εκκίνησης του Metrolist</string>
     <string name="lyrics_show_translations">Εμφάνιση μεταφράσεων</string>
+    <string name="artist_latest_release">Τελευταία κυκλοφορία</string>
+    <string name="top_tracks">Κορυφαία κομμάτια</string>
+    <string name="subscribers">Συνδρομητές</string>
+    <plurals name="song_count">
+        <item quantity="one">%1$d τραγούδι</item>
+        <item quantity="other">%1$d τραγούδια</item>
+    </plurals>
 </resources>

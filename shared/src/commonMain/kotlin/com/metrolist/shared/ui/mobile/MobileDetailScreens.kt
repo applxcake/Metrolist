@@ -161,6 +161,7 @@ internal fun MobileArtistScreen(
     onBrowse: ((MobileBrowseDestination) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val playbackState by playbackController.state.collectAsState()
     var artistPage by remember(artistId) { mutableStateOf<ArtistPageResult?>(null) }
     var isLoading by remember(artistId) { mutableStateOf(true) }
     var loadError by remember(artistId) { mutableStateOf<String?>(null) }
@@ -224,6 +225,8 @@ internal fun MobileArtistScreen(
                 }
 
             ArtistScreen(
+                currentSongId = playbackState.currentSong?.id,
+                isPlaying = playbackState.isPlaying,
                 artist = artist,
                 sections = page.sections,
                 sectionBrowseIds = page.sectionBrowseIds,

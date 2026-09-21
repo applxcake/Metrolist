@@ -1104,4 +1104,9 @@
     <string name="import_error_file_read_failed">Fail senarai main tidak dapat dibaca. Pilih sekali lagi dan benarkan akses fail.</string>
     <string name="startup_error_title">Ralat permulaan Metrolist</string>
     <string name="lyrics_show_translations">Tunjukkan terjemahan</string>
+    <string name="top_tracks">Lagu teratas</string>
+    <string name="subscribers">Pelanggan</string>
+    <plurals name="song_count">
+        <item quantity="other">%1$d lagu</item>
+    </plurals>
 </resources>

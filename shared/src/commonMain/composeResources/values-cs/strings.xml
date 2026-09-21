@@ -2107,4 +2107,5 @@
     <string name="show_artist_icons">Zobrazit ikonky umělců</string>
     <string name="user_token">Uživatelský token</string>
     <string name="startup_error_title">Chyba při spuštění aplikace Metrolist</string>
+    <string name="top_tracks">Top skladby</string>
 </resources>

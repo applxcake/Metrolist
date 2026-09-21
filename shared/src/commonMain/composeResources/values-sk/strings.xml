@@ -575,4 +575,11 @@
     <string name="lastfm_friends_description">Zobrazte v bočnej ponuke čo počúvajú vaši priatelia</string>
     <string name="startup_error_title">Chyba pri spustení aplikácie Metrolist</string>
     <string name="lyrics_show_translations">Zobraziť preklady</string>
+    <string name="top_tracks">Najobľúbenejšie skladby</string>
+    <string name="subscribers">Odberatelia</string>
+    <plurals name="song_count">
+        <item quantity="one">%1$d skladba</item>
+        <item quantity="few">%1$d skladby</item>
+        <item quantity="other">%1$d skladieb</item>
+    </plurals>
 </resources>

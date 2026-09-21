@@ -1674,7 +1674,7 @@ fun getEntryProvider(
                 libraryViewModel = libraryViewModel,
                 onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
                 onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
-                onNavigateToPlaylist = { playlistId -> navigator.navigate(Screen.Playlist(playlistId)) },
+                onNavigateToPlaylist = { id, thumbnail -> navigator.navigate(Screen.Playlist(id, thumbnailHint = thumbnail)) },
                 onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
                 onNavigateToRecognition = { navigator.navigate(Screen.Recognition) },
                 onNavigateToBrowse = { browseId, params, title ->
@@ -1697,7 +1697,7 @@ fun getEntryProvider(
                 onBackClick = { navigator.goBack() },
                 onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
                 onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
-                onNavigateToPlaylist = { playlistId -> navigator.navigate(Screen.Playlist(playlistId)) },
+                onNavigateToPlaylist = { id, thumbnail -> navigator.navigate(Screen.Playlist(id, thumbnailHint = thumbnail)) },
                 onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
                 onNavigateToBrowse = { browseId, params, title ->
                     navigator.navigate(Screen.Browse(browseId, params, title))
@@ -1713,7 +1713,7 @@ fun getEntryProvider(
                 onBackClick = { navigator.goBack() },
                 onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
                 onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
-                onNavigateToPlaylist = { playlistId -> navigator.navigate(Screen.Playlist(playlistId)) },
+                onNavigateToPlaylist = { id, thumbnail -> navigator.navigate(Screen.Playlist(id, thumbnailHint = thumbnail)) },
                 onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
                 onNavigateToBrowse = { browseId, params, title ->
                     navigator.navigate(Screen.Browse(browseId, params, title))
@@ -1728,7 +1728,7 @@ fun getEntryProvider(
                 scrollToTopEvents = libraryScrollToTopEvents,
                 onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
                 onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
-                onNavigateToPlaylist = { playlistId -> navigator.navigate(Screen.Playlist(playlistId)) },
+                onNavigateToPlaylist = { id, thumbnail -> navigator.navigate(Screen.Playlist(id, thumbnailHint = thumbnail)) },
                 onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
                 onNavigateToPlaylistImport = { navigator.navigate(Screen.PlaylistImport) },
                 onNavigateToAutoPlaylist = { type ->
@@ -1824,8 +1824,8 @@ fun getEntryProvider(
                         ),
                     )
                 },
-                onNavigateToPlaylist = { playlistId ->
-                    navigator.navigate(Screen.Playlist(playlistId))
+                onNavigateToPlaylist = { id, thumbnail ->
+                    navigator.navigate(Screen.Playlist(id, thumbnailHint = thumbnail))
                 },
                 onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
                 onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
@@ -1856,6 +1856,7 @@ fun getEntryProvider(
             } else {
                 PlaylistScreen(
                     playlistId = playlist.id,
+                    thumbnailHint = playlist.thumbnailHint,
                     onBackClick = { navigator.goBack() },
                     onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
                     onAlbumClick = { albumId -> navigator.navigate(Screen.Album(albumId)) },

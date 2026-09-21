@@ -34,10 +34,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.explicit
+import com.metrolist.shared.generated.resources.show_less
+import com.metrolist.shared.generated.resources.show_more
+import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.SongStatusIcons
+import com.metrolist.shared.ui.utils.artistArtworkShape
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -48,6 +52,7 @@ fun MediaMenuSheetContent(model: MediaMenuModel) {
         thumbnail = model.thumbnail,
         fallbackIcon = model.fallbackIcon,
         isExplicit = model.isExplicit,
+        artistId = model.artistId,
         modifier = Modifier.padding(top = 12.dp),
         actions =
             model.headerActions.map { action ->
@@ -61,6 +66,14 @@ fun MediaMenuSheetContent(model: MediaMenuModel) {
                 )
             },
     )
+    model.description?.takeIf(String::isNotBlank)?.let { description ->
+        ExpandableText(
+            text = description,
+            showMoreText = stringResource(Res.string.show_more),
+            showLessText = stringResource(Res.string.show_less),
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+        )
+    }
     PlayerMenuPrimaryActions(
         actions = model.primaryActions,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -228,6 +241,7 @@ fun ExpressiveMediaMenuHeader(
     modifier: Modifier = Modifier,
     fallbackIcon: ImageVector? = null,
     isExplicit: Boolean = false,
+    artistId: String? = null,
     actions: List<MediaMenuHeaderAction> = emptyList(),
 ) {
     Row(
@@ -244,8 +258,8 @@ fun ExpressiveMediaMenuHeader(
                 contentDescription = null,
                 modifier =
                     Modifier
-                        .size(64.dp)
-                        .clip(RoundedCornerShape(8.dp)),
+                        .size(if (artistId != null) 80.dp else 64.dp)
+                        .clip(if (artistId != null) artistArtworkShape(0, artistId) else RoundedCornerShape(8.dp)),
                 contentScale = ContentScale.Crop,
             )
         } else if (fallbackIcon != null) {
@@ -270,7 +284,7 @@ fun ExpressiveMediaMenuHeader(
                 }
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = if (artistId != null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

@@ -180,4 +180,10 @@
     <string name="enable_animated_covers_desc">利用可能な場合、Lyprio 経由で Spotify と Apple Music のアニメーションカバーを表示します。ストレージとモバイルデータの使用量が増えます。</string>
     <string name="startup_error_title">Metrolist の起動エラー</string>
     <string name="lyrics_show_translations">翻訳を表示</string>
+    <string name="artist_latest_release">最新リリース</string>
+    <string name="top_tracks">人気の曲</string>
+    <string name="subscribers">チャンネル登録者数</string>
+    <plurals name="song_count">
+        <item quantity="other">%1$d 曲</item>
+    </plurals>
 </resources>

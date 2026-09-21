@@ -1217,4 +1217,5 @@
     <string name="android_auto_pinned_playlist_mode">Pemutar playlist</string>
     <string name="animated_cover_cache">Cache Animasi Sampul</string>
     <string name="lyrics_show_translations">Tampilkan terjemahan</string>
+    <string name="top_tracks">Lagu teratas</string>
 </resources>

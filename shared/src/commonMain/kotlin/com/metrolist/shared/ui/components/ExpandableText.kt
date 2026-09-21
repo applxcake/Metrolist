@@ -3,6 +3,7 @@ package com.metrolist.shared.ui.components
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,8 +37,8 @@ fun ExpandableText(
     bodyColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     onExpandedChange: ((Boolean) -> Unit)? = null,
 ) {
-    var isExpanded by remember(initiallyExpanded) { mutableStateOf(initiallyExpanded) }
-    var hasOverflow by remember { mutableStateOf(false) }
+    var isExpanded by remember(text, initiallyExpanded) { mutableStateOf(initiallyExpanded) }
+    var hasOverflow by remember(text) { mutableStateOf(false) }
     val toggleExpanded: () -> Unit = {
         isExpanded = !isExpanded
         onExpandedChange?.invoke(isExpanded)
@@ -74,7 +75,12 @@ fun ExpandableText(
         }
 
     Column(
-        modifier = modifier.animateContentSize(),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(enabled = hasOverflow, onClickLabel = if (isExpanded) showLessText else showMoreText, onClick = toggleExpanded)
+                .then(modifier)
+                .animateContentSize(),
     ) {
         Text(
             text = annotatedText,
@@ -93,8 +99,7 @@ fun ExpandableText(
                 color = MaterialTheme.colorScheme.primary,
                 modifier =
                     Modifier
-                        .padding(top = 4.dp)
-                        .clickable(onClick = toggleExpanded),
+                        .padding(top = 4.dp),
             )
         }
     }

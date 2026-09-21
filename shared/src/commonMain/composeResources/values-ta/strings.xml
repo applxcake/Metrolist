@@ -186,4 +186,11 @@
     <string name="enable_animated_covers_desc">கிடைக்கும்போது Lyprio மூலம் Spotify மற்றும் Apple Music இன் அசைவூட்டப்பட்ட அட்டைகளைக் காட்டு. அதிக சேமிப்பிடத்தையும் மொபைல் தரவையும் பயன்படுத்தும்.</string>
     <string name="startup_error_title">Metrolist தொடக்கப் பிழை</string>
     <string name="lyrics_show_translations">மொழிபெயர்ப்புகளைக் காட்டு</string>
+    <string name="artist_latest_release">சமீபத்திய வெளியீடு</string>
+    <string name="top_tracks">சிறந்த பாடல்கள்</string>
+    <string name="subscribers">சந்தாதாரர்கள்</string>
+    <plurals name="song_count">
+        <item quantity="one">%1$d பாடல்</item>
+        <item quantity="other">%1$d பாடல்கள்</item>
+    </plurals>
 </resources>

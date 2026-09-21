@@ -9,6 +9,7 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.viewmodels.AlbumViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import timber.log.Timber
 import kotlin.time.Clock
 
 class AlbumViewModel(
@@ -30,6 +32,7 @@ class AlbumViewModel(
     val albumInfo = sharedViewModel.albumInfo
     val songs = sharedViewModel.songs
     val isLoading = sharedViewModel.isLoading
+    val isLoadingMore = sharedViewModel.isLoadingMore
     val errorMessage = sharedViewModel.errorMessage
     val selectedAlbumId = sharedViewModel.selectedAlbumId
     private val _isFavorite = MutableStateFlow(false)
@@ -47,6 +50,10 @@ class AlbumViewModel(
     }
 
     fun refresh() = sharedViewModel.refresh()
+
+    fun loadMore(lastVisibleSongIndex: Int) = sharedViewModel.loadMore(lastVisibleSongIndex)
+
+    suspend fun allSongs(): List<SongItem> = sharedViewModel.allSongs()
 
     fun toggleFavorite(
         album: AlbumItem,
@@ -77,7 +84,13 @@ class AlbumViewModel(
             )
             _isFavorite.value = bookmarkedAt != null
             if (shouldAutoDownloadLikedAlbum(bookmarkedAt != null, Settings.shared.autoDownloadOnLike, songs.size)) {
-                downloadManager.downloadAll(songs)
+                try {
+                    downloadManager.downloadAll(sharedViewModel.allSongs())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.w("Unable to load album for automatic download type=%s", e::class.simpleName)
+                }
             }
         }
     }

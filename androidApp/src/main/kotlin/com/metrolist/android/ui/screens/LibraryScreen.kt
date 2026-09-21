@@ -117,7 +117,7 @@ import org.koin.compose.koinInject
 @Composable
 fun LibraryScreen(
     onNavigateToAlbum: (String) -> Unit = {},
-    onNavigateToPlaylist: (String) -> Unit = {},
+    onNavigateToPlaylist: (String, String?) -> Unit = { _, _ -> },
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToAutoPlaylist: ((String) -> Unit)? = null,
@@ -729,7 +729,7 @@ fun LibraryScreen(
             val name = createName
             showCreateDialog = false
             createName = ""
-            viewModel.createPlaylist(name) { it.onSuccess(onNavigateToPlaylist) }
+            viewModel.createPlaylist(name) { it.onSuccess { id -> onNavigateToPlaylist(id, null) } }
         }
     }
     playlistToRename?.let { playlist ->

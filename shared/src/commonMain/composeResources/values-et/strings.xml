@@ -359,4 +359,10 @@
     <string name="import_error_file_read_failed">Esitusloendi faili ei õnnestunud lugeda. Vali see uuesti ja anna failile juurdepääs.</string>
     <string name="startup_error_title">Metrolisti käivitamise viga</string>
     <string name="lyrics_show_translations">Kuva tõlked</string>
+    <string name="artist_latest_release">Uusim väljalase</string>
+    <string name="top_tracks">Populaarseimad lood</string>
+    <string name="subscribers">Tellijad</string>
+    <plurals name="song_count">
+        <item quantity="other">%1$d lugu</item>
+    </plurals>
 </resources>

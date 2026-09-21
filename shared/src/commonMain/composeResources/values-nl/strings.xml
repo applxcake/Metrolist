@@ -1306,4 +1306,5 @@
     <string name="lyrics_offset">Songtekst Offzet</string>
     <string name="startup_error_title">Opstartfout van Metrolist</string>
     <string name="lyrics_show_translations">Vertalingen tonen</string>
+    <string name="top_tracks">Top nummers</string>
 </resources>

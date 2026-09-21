@@ -49,10 +49,12 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.utils.highResolutionArtworkUrl
 
 @Composable
 fun PlaylistHeader(
     playlist: PlaylistItem?,
+    previewThumbnail: String? = null,
     isWide: Boolean,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
@@ -74,6 +76,7 @@ fun PlaylistHeader(
         isWide -> {
             PlaylistHeaderWide(
                 playlist = playlist,
+                previewThumbnail = previewThumbnail,
                 onPlayAll = onPlayAll,
                 onShuffle = onShuffle,
                 playLabel = playLabel,
@@ -94,6 +97,7 @@ fun PlaylistHeader(
         isMedium -> {
             PlaylistHeaderMedium(
                 playlist = playlist,
+                previewThumbnail = previewThumbnail,
                 onPlayAll = onPlayAll,
                 onShuffle = onShuffle,
                 playLabel = playLabel,
@@ -114,6 +118,7 @@ fun PlaylistHeader(
         else -> {
             PlaylistHeaderCompact(
                 playlist = playlist,
+                previewThumbnail = previewThumbnail,
                 onPlayAll = onPlayAll,
                 onShuffle = onShuffle,
                 playLabel = playLabel,
@@ -135,6 +140,7 @@ fun PlaylistHeader(
 @Composable
 fun PlaylistHeaderMedium(
     playlist: PlaylistItem?,
+    previewThumbnail: String? = null,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
     playLabel: String,
@@ -176,7 +182,8 @@ fun PlaylistHeaderMedium(
                 }
             } else {
                 AsyncImage(
-                    url = playlist?.thumbnail,
+                    url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
+                    previewUrl = previewThumbnail,
                     modifier = Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)),
                     contentScale = ContentScale.Crop,
                 )
@@ -238,6 +245,7 @@ fun PlaylistHeaderMedium(
 @Composable
 private fun PlaylistHeaderCompact(
     playlist: PlaylistItem?,
+    previewThumbnail: String? = null,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
     playLabel: String,
@@ -273,7 +281,8 @@ private fun PlaylistHeaderCompact(
             Spacer(Modifier.height(16.dp))
         } else if (!playlist?.thumbnail.isNullOrBlank()) {
             AsyncImage(
-                url = playlist.thumbnail,
+                url = playlist.thumbnail?.let(::highResolutionArtworkUrl),
+                previewUrl = previewThumbnail,
                 modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)),
                 contentScale = ContentScale.Crop,
             )
@@ -308,6 +317,7 @@ private fun PlaylistHeaderCompact(
 @Composable
 private fun PlaylistHeaderWide(
     playlist: PlaylistItem?,
+    previewThumbnail: String? = null,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
     playLabel: String,
@@ -344,7 +354,8 @@ private fun PlaylistHeaderWide(
             }
         } else {
             AsyncImage(
-                url = playlist?.thumbnail,
+                url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
+                previewUrl = previewThumbnail,
                 modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)),
                 contentScale = ContentScale.Crop,
             )

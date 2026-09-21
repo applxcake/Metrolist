@@ -106,6 +106,7 @@ import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.Material3MenuGroup
 import com.metrolist.android.ui.component.Material3MenuItemData
 import com.metrolist.android.ui.component.SwipeGestureHandler
+import com.metrolist.android.ui.menu.ArtistMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.menu.rememberSpeedDialToggle
 import com.metrolist.android.ui.utils.playSong
@@ -431,7 +432,7 @@ fun SearchScreen(
                                 is SongItem -> playSong(item, playerConnection, scope)
                                 is AlbumItem -> navigator.navigate(Screen.Album(item.id))
                                 is ArtistItem -> navigator.navigate(Screen.Artist(item.id))
-                                is PlaylistItem -> navigator.navigate(Screen.Playlist(item.id))
+                                is PlaylistItem -> navigator.navigate(Screen.Playlist(item.id, thumbnailHint = item.thumbnail))
                                 else -> Unit
                             }
                         },
@@ -521,7 +522,7 @@ fun SearchScreen(
                             }
 
                             is PlaylistItem -> {
-                                navigator.navigate(Screen.Playlist(item.id))
+                                navigator.navigate(Screen.Playlist(item.id, thumbnailHint = item.thumbnail))
                             }
 
                             is PodcastItem -> {
@@ -655,11 +656,7 @@ fun SearchScreen(
             onDismiss = { showAlbumMenu = null },
             onPlayAlbum = {
                 showAlbumMenu = null
-                scope.launch {
-                    GlobalYouTubeRepository.instance.getAlbum(album.id)?.songs?.takeIf { it.isNotEmpty() }?.let {
-                        playerConnection?.playQueue(it, 0, album.title, finite = true)
-                    }
-                }
+                playerConnection?.playAlbum(album.id, album.title)
             },
             onAddToQueue = {
                 showAlbumMenu = null
@@ -701,25 +698,11 @@ fun SearchScreen(
             onDismiss = { showPlaylistMenu = null },
             onPlayPlaylist = {
                 showPlaylistMenu = null
-                scope.launch {
-                    GlobalYouTubeRepository.instance
-                        .getPlaylist(playlist.id)
-                        .playlistSongs()
-                        .takeIf { it.isNotEmpty() }
-                        ?.let { playerConnection?.playQueue(it, 0, playlist.title, finite = true) }
-                }
+                playerConnection?.playPlaylist(playlist.id, playlist.title)
             },
             onShufflePlaylist = {
                 showPlaylistMenu = null
-                scope.launch {
-                    GlobalYouTubeRepository.instance
-                        .getPlaylist(playlist.id)
-                        .playlistSongs()
-                        .takeIf { it.isNotEmpty() }
-                        ?.let {
-                            playerConnection?.shuffleQueue(it, playlist.title, finite = true)
-                        }
-                }
+                playerConnection?.playPlaylist(playlist.id, playlist.title, shuffle = true)
             },
             onShare = {
                 showPlaylistMenu = null
@@ -806,56 +789,12 @@ private fun ArtistContextMenu(
     onShuffleArtist: () -> Unit,
     onShare: () -> Unit,
 ) {
-    val speedDialToggle = rememberSpeedDialToggle(artist)
-    AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = artist.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 8.dp),
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Material3MenuGroup(
-                items =
-                    listOf(
-                        Material3MenuItemData(
-                            icon = { Icon(MetrolistIcons.Filled.Shuffle, contentDescription = null) },
-                            title = { Text(stringResource(R.string.shuffle_artist)) },
-                            onClick = onShuffleArtist,
-                        ),
-                        Material3MenuItemData(
-                            icon = { Icon(MetrolistIcons.Outlined.Share, contentDescription = null) },
-                            title = { Text(stringResource(R.string.share)) },
-                            onClick = onShare,
-                        ),
-                        Material3MenuItemData(
-                            icon = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
-                            title = {
-                                Text(
-                                    stringResource(
-                                        if (speedDialToggle.isPinned) {
-                                            R.string.remove_from_speed_dial
-                                        } else {
-                                            R.string.pin_to_speed_dial
-                                        },
-                                    ),
-                                )
-                            },
-                            onClick = {
-                                speedDialToggle.toggle()
-                                onDismiss()
-                            },
-                        ),
-                    ),
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-        }
-    }
+    ArtistMenu(
+        artist = artist,
+        onDismiss = onDismiss,
+        onShuffle = onShuffleArtist,
+        onShare = onShare,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

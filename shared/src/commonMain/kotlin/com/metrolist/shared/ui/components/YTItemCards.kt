@@ -84,6 +84,7 @@ import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.utils.monthlyAudienceText
 import org.jetbrains.compose.resources.stringResource
 
@@ -191,6 +192,7 @@ fun SongListItem(
     showAlbum: Boolean = true,
 ) {
     val effectiveSong = SongMetadataState.apply(song)
+    val hasArtwork = song.thumbnail != null && (showThumbnail || leadingContent != null || index == null)
     Row(
         modifier =
             modifier
@@ -213,12 +215,12 @@ fun SongListItem(
             Spacer(Modifier.width(8.dp))
         }
 
-        if (leadingContent == null && (index != null || isCurrent)) {
+        if (leadingContent == null && (index != null || (isCurrent && !hasArtwork))) {
             Box(
                 modifier = Modifier.width(36.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                if (isCurrent) {
+                if (isCurrent && !hasArtwork) {
                     NowPlayingBars(isPlaying, MaterialTheme.colorScheme.primary)
                 } else {
                     Text(
@@ -231,7 +233,7 @@ fun SongListItem(
             Spacer(Modifier.width(8.dp))
         }
 
-        if (song.thumbnail != null && (showThumbnail || leadingContent != null || (index == null && !isCurrent))) {
+        if (hasArtwork) {
             Box(
                 modifier = Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.secondaryContainer),
                 contentAlignment = Alignment.Center,
@@ -242,6 +244,11 @@ fun SongListItem(
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                 )
+                if (isCurrent) {
+                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
+                        NowPlayingBars(isPlaying, Color.White)
+                    }
+                }
             }
             Spacer(Modifier.width(12.dp))
         }
@@ -318,7 +325,10 @@ fun YTGridItem(
     onAlbumClick: ((String) -> Unit)? = null,
     imageSize: Dp = 140.dp,
     imageShape: Shape? = null,
+    contentPadding: Dp = 4.dp,
     subtitleOverride: String? = null,
+    isCurrent: Boolean = false,
+    isPlaying: Boolean = false,
     fillWidth: Boolean = false,
     clickableMetadata: Boolean = true,
     enabled: Boolean = true,
@@ -326,7 +336,8 @@ fun YTGridItem(
     val shape =
         imageShape
             ?: when (item) {
-                is ArtistItem, is PodcastItem -> CircleShape
+                is ArtistItem -> artistArtworkShape(0, item.id)
+                is PodcastItem -> CircleShape
                 else -> RoundedCornerShape(12.dp)
             }
 
@@ -334,12 +345,11 @@ fun YTGridItem(
         modifier =
             modifier
                 .alpha(if (enabled) 1f else 0.38f)
-                .clip(RoundedCornerShape(12.dp))
                 .combinedClickable(
                     enabled = enabled,
                     onClick = onClick ?: {},
                     onLongClick = onLongClick,
-                ).padding(4.dp),
+                ).padding(contentPadding),
     ) {
         Box {
             val aspectRatio = (item as? SongItem)?.previewAspectRatio ?: 1f
@@ -399,6 +409,11 @@ fun YTGridItem(
                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
                 }
+                if (isCurrent) {
+                    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
+                        NowPlayingBars(isPlaying, Color.White)
+                    }
+                }
             }
 
             if (onShowMenu != null) {
@@ -444,10 +459,18 @@ fun YTGridItem(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = if (item is ArtistItem) Arrangement.Center else Arrangement.spacedBy(8.dp),
+                horizontalArrangement = if (item is ArtistItem) Arrangement.Center else Arrangement.Start,
             ) {
                 ItemStatusBadges((item as? SongItem)?.let(SongMetadataState::apply) ?: item)
-                if (item is SongItem || item is AlbumItem) {
+                if (subtitleOverride != null) {
+                    Text(
+                        text = subtitleOverride,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else if (item is SongItem || item is AlbumItem) {
                     val subtitleStyle = MaterialTheme.typography.labelSmall
                     val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
 
@@ -567,6 +590,7 @@ fun YTListItem(
     trailingContent: @Composable (() -> Unit)? = null,
     clickableMetadata: Boolean = true,
     enabled: Boolean = true,
+    compactSongSubtitle: Boolean = false,
 ) {
     Row(
         modifier =
@@ -582,27 +606,23 @@ fun YTListItem(
                 ).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(8.dp)
+        val shape = if (item is ArtistItem) artistArtworkShape(0, item.id) else RoundedCornerShape(8.dp)
 
-        if (isCurrent) {
-            Box(
-                modifier = Modifier.size(48.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                NowPlayingBars(isPlaying, MaterialTheme.colorScheme.primary)
+        Box(
+            modifier = Modifier.size(48.dp).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (item.thumbnail != null) {
+                AsyncImage(
+                    url = item.thumbnail,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
             }
-        } else {
-            Box(
-                modifier = Modifier.size(48.dp).clip(shape).background(MaterialTheme.colorScheme.secondaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (item.thumbnail != null) {
-                    AsyncImage(
-                        url = item.thumbnail,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop,
-                    )
+            if (isCurrent) {
+                Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
+                    NowPlayingBars(isPlaying, Color.White)
                 }
             }
         }
@@ -621,7 +641,6 @@ fun YTListItem(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ItemStatusBadges((item as? SongItem)?.let(SongMetadataState::apply) ?: item)
 
@@ -641,7 +660,7 @@ fun YTListItem(
                                 clickable = clickableMetadata,
                             )
 
-                            val album = item.album
+                            val album = item.album.takeUnless { compactSongSubtitle }
                             if (album != null) {
                                 Text(text = " • ", style = subtitleStyle, color = subtitleColor)
                                 MetadataLink(
@@ -658,7 +677,7 @@ fun YTListItem(
                             val suffix =
                                 listOfNotNull(
                                     item.duration?.let(::formatDuration),
-                                    item.playCountText,
+                                    item.playCountText.takeUnless { compactSongSubtitle },
                                 ).joinToString(" • ")
                             if (suffix.isNotEmpty()) {
                                 Text(

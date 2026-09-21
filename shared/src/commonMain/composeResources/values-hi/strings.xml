@@ -1107,4 +1107,9 @@
     <string name="device_connect_permission_needed">LAN खोज के लिए आसपास के उपकरणों की अनुमति आवश्यक है।</string>
     <string name="lastfm_scrobble_percentage">प्रतिशत: %1$d%2$s</string>
     <string name="lyrics_show_translations">अनुवाद दिखाएँ</string>
+    <string name="top_tracks">शीर्ष ट्रैक</string>
+    <plurals name="song_count">
+        <item quantity="one">%1$d गाना</item>
+        <item quantity="other">%1$d गाने</item>
+    </plurals>
 </resources>

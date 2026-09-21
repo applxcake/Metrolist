@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,6 +65,8 @@ data class PlaylistContentText(
 fun PlaylistContent(
     playlist: PlaylistItem?,
     songs: List<SongItem>,
+    previewThumbnail: String? = null,
+    paginationContent: (@Composable () -> Unit)? = null,
     text: PlaylistContentText,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
@@ -179,7 +182,7 @@ fun PlaylistContent(
                         horizontalAlignment = Alignment.Start,
                     ) {
                         if (onBackClick != null) {
-                            FilledTonalIconButton(
+                            IconButton(
                                 onClick = onBackClick,
                                 modifier = Modifier.padding(bottom = 16.dp),
                             ) {
@@ -193,6 +196,7 @@ fun PlaylistContent(
 
                         PlaylistHeader(
                             playlist = playlist,
+                            previewThumbnail = previewThumbnail,
                             isWide = true,
                             onPlayAll = onPlayAll,
                             onShuffle = onShuffle,
@@ -281,6 +285,9 @@ fun PlaylistContent(
                                         )
                                     }
 
+                                    if (paginationContent != null) {
+                                        item(key = "pagination") { paginationContent() }
+                                    }
                                     if (effectiveSuggestions.isNotEmpty()) {
                                         item(key = "suggestions_title") {
                                             Text(
@@ -343,7 +350,7 @@ fun PlaylistContent(
                     if (onBackClick != null) {
                         item(key = "back_button") {
                             Box(itemModifier.padding(16.dp), contentAlignment = Alignment.CenterStart) {
-                                FilledTonalIconButton(onClick = onBackClick) {
+                                IconButton(onClick = onBackClick) {
                                     Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                                 }
                             }
@@ -362,6 +369,7 @@ fun PlaylistContent(
                         Box(itemModifier) {
                             PlaylistHeader(
                                 playlist = playlist,
+                                previewThumbnail = previewThumbnail,
                                 isWide = false,
                                 onPlayAll = onPlayAll,
                                 onShuffle = onShuffle,
@@ -450,6 +458,9 @@ fun PlaylistContent(
                         }
                     }
 
+                    if (paginationContent != null) {
+                        item(key = "pagination") { paginationContent() }
+                    }
                     if (effectiveSuggestions.isNotEmpty()) {
                         item(key = "suggestions_title") {
                             Box(itemModifier) {

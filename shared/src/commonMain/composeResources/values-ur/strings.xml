@@ -11,4 +11,12 @@
     <string name="enable_animated_covers_desc">دستیاب ہونے پر Lyprio کے ذریعے Spotify اور Apple Music کے متحرک کور دکھائیں۔ یہ زیادہ اسٹوریج اور موبائل ڈیٹا استعمال کرتا ہے۔</string>
     <string name="startup_error_title">Metrolist شروع کرنے میں خرابی</string>
     <string name="lyrics_show_translations">ترجمے دکھائیں</string>
+    <string name="artist_latest_release">تازہ ترین ریلیز</string>
+    <string name="top_tracks">مقبول ترین ٹریکس</string>
+    <string name="subscribers">سبسکرائبرز</string>
+    <string name="songs">گانے</string>
+    <plurals name="song_count">
+        <item quantity="one">%1$d گانا</item>
+        <item quantity="other">%1$d گانے</item>
+    </plurals>
 </resources>

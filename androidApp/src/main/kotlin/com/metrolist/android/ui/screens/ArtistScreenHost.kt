@@ -8,7 +8,10 @@ package com.metrolist.android.ui.screens
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +20,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import com.metrolist.android.LocalIsTv
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.R
@@ -24,16 +28,19 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.ArtistMenu
+import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.ArtistViewModel
 import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.forArtistScreenMenu
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.screens.ArtistScreen
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
@@ -48,13 +55,15 @@ fun ArtistScreenHost(
             parameters = { parametersOf(artistId) },
         ),
     onNavigateToAlbum: (String, List<AlbumItem>) -> Unit = { _, _ -> },
-    onNavigateToPlaylist: (String) -> Unit = {},
+    onNavigateToPlaylist: (String, String?) -> Unit = { _, _ -> },
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
     onBackClick: () -> Unit = {},
 ) {
     val playerConnection = LocalPlayerConnection.current
+    val currentSong = playerConnection?.currentSong?.collectAsState()?.value
+    val isPlaying = playerConnection?.isPlaying?.collectAsState()?.value == true
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -64,6 +73,8 @@ fun ArtistScreenHost(
     val sectionBrowseIds = uiState.sectionBrowseIds
     var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
     var selectedMenuAlbum by remember { mutableStateOf<AlbumItem?>(null) }
+    var selectedMenuPlaylist by remember { mutableStateOf<PlaylistItem?>(null) }
+    var selectedMenuArtist by remember { mutableStateOf<ArtistItem?>(null) }
     var showArtistMenu by remember(artistId) { mutableStateOf(false) }
     var isSubscribed by remember(info) { mutableStateOf(info?.isSubscribed == true) }
     val artistSongs =
@@ -96,16 +107,30 @@ fun ArtistScreenHost(
     BackHandler(onBack = onBackClick)
 
     ArtistScreen(
+        onItemsVisible = viewModel::loadItemMetadata,
         artist = displayArtist,
+        currentSongId = currentSong?.id,
+        isPlaying = isPlaying,
         sections = sections,
         sectionBrowseIds = sectionBrowseIds,
+        loadableSections = uiState.loadableSections,
+        sectionContinuation = { title ->
+            LaunchedEffect(title, uiState.sectionContinuations[title]) {
+                if (title !in uiState.failedSections) viewModel.loadSection(title)
+            }
+            if (title in uiState.failedSections) {
+                TextButton(onClick = { viewModel.loadSection(title) }) { Text(stringResource(R.string.retry)) }
+            } else {
+                ContainedLoadingIndicator()
+            }
+        },
         isLoading = uiState.isLoading,
         errorMessage = uiState.errorMessage,
         onRefresh = ::refresh,
         onItemClick = { item ->
             handleItemClick(
                 item,
-                { onNavigateToAlbum(it, emptyList()) },
+                { id -> onNavigateToAlbum(id, sections.values.flatten().filterIsInstance<AlbumItem>()) },
                 onNavigateToArtist,
                 onNavigateToPlaylist,
                 onNavigateToPodcast,
@@ -117,17 +142,15 @@ fun ArtistScreenHost(
             when (item) {
                 is SongItem -> selectedMenuSong = item
                 is AlbumItem -> selectedMenuAlbum = item
+                is PlaylistItem -> selectedMenuPlaylist = item
+                is ArtistItem -> selectedMenuArtist = item
                 else -> Unit
             }
         },
         onSectionClick = onNavigateToBrowse,
         onPlayItem = { item ->
             if (item is AlbumItem) {
-                scope.launch {
-                    GlobalYouTubeRepository.instance.getAlbum(item.id)?.songs?.takeIf { it.isNotEmpty() }?.let {
-                        playerConnection?.playQueue(it, 0, item.title, finite = true)
-                    }
-                }
+                playerConnection?.playAlbum(item.id, item.title)
             }
         },
         isSongLiked = { songId -> SongLikeState.likedSongs.any { it.id == songId } },
@@ -165,9 +188,51 @@ fun ArtistScreenHost(
         description = displayArtist?.description?.takeIf(String::isNotBlank) ?: uiState.lastFmBio,
         contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
         overlay = {
+            selectedMenuArtist?.let { artist ->
+                ArtistMenu(
+                    artist = artist,
+                    onDismiss = { selectedMenuArtist = null },
+                    onShuffle = {
+                        scope.launch {
+                            val songs = GlobalYouTubeRepository.instance.getArtistSongs(artist.id)
+                            playerConnection?.shuffleQueue(songs, artist.title)
+                        }
+                    },
+                    onShare = {
+                        context.startActivitySafely(
+                            Intent.createChooser(
+                                Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/channel/${artist.id}")
+                                },
+                                resources.getString(R.string.share_artist),
+                            ),
+                        )
+                    },
+                )
+            }
+            selectedMenuPlaylist?.let { playlist ->
+                PlaylistMenu(
+                    playlist = playlist,
+                    onDismiss = { selectedMenuPlaylist = null },
+                    onPlay = { playerConnection?.playPlaylist(playlist.id, playlist.title) },
+                    onShuffle = { playerConnection?.playPlaylist(playlist.id, playlist.title, shuffle = true) },
+                    onShare = {
+                        context.startActivitySafely(
+                            Intent.createChooser(
+                                Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/playlist?list=${playlist.id.removePrefix("VL")}")
+                                },
+                                resources.getString(R.string.share_playlist),
+                            ),
+                        )
+                    },
+                )
+            }
             if (showArtistMenu && displayArtist != null) {
                 ArtistMenu(
-                    artist = displayArtist.forArtistScreenMenu(),
+                    artist = displayArtist.copy(description = displayArtist.description?.takeIf(String::isNotBlank) ?: uiState.lastFmBio),
                     onDismiss = { showArtistMenu = false },
                     onShuffle = {
                         if (artistSongs.isNotEmpty()) {
@@ -192,14 +257,8 @@ fun ArtistScreenHost(
                 AlbumMenu(
                     album = album,
                     onDismiss = { selectedMenuAlbum = null },
-                    onPlay = {
-                        withAlbumSongs(album) { playerConnection?.playQueue(it, queueTitle = album.title, finite = true) }
-                    },
-                    onShuffle = {
-                        withAlbumSongs(album) {
-                            playerConnection?.shuffleQueue(it, queueTitle = album.title, finite = true)
-                        }
-                    },
+                    onPlay = { playerConnection?.playAlbum(album.id, album.title) },
+                    onShuffle = { playerConnection?.playAlbum(album.id, album.title, shuffle = true) },
                     onShare = {
                         val chooser =
                             Intent

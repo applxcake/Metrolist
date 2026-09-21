@@ -1305,4 +1305,5 @@
     <string name="playlist_reorder">Riordina</string>
     <string name="startup_error_title">Errore di avvio di Metrolist</string>
     <string name="lyrics_show_translations">Mostra traduzioni</string>
+    <string name="top_tracks">Tracce più ascoltate</string>
 </resources>

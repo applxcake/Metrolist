@@ -66,6 +66,10 @@ class NextTrackPreloadTest {
         assertEquals(0, nextQueuedIndex(queueSize = 3, currentIndex = 2, repeatMode = Player.REPEAT_MODE_ALL))
         assertEquals(null, nextQueuedIndex(queueSize = 3, currentIndex = 2, repeatMode = Player.REPEAT_MODE_OFF))
         assertEquals(null, nextQueuedIndex(queueSize = 3, currentIndex = -1, repeatMode = Player.REPEAT_MODE_ALL))
+        assertEquals(null, repeatedQueueIndex(Player.REPEAT_MODE_ALL, 2, 2, hasMore = true))
+        assertEquals(2, repeatedQueueIndex(Player.REPEAT_MODE_ONE, 2, 2, hasMore = true))
+        assertEquals(null, nextQueuedIndex(3, 2, Player.REPEAT_MODE_ALL, hasMore = true))
+        assertEquals(2, nextQueuedIndex(3, 1, Player.REPEAT_MODE_ALL, hasMore = true))
     }
 
     @Test

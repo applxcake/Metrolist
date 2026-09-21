@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,6 +68,7 @@ fun AlbumContent(
     album: AlbumItem,
     songs: List<SongItem>,
     text: AlbumContentText,
+    paginationContent: (@Composable () -> Unit)? = null,
     isFavorite: Boolean,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
@@ -149,7 +151,7 @@ fun AlbumContent(
                         horizontalAlignment = Alignment.Start,
                     ) {
                         if (onBackClick != null) {
-                            FilledTonalIconButton(
+                            IconButton(
                                 onClick = onBackClick,
                                 modifier = Modifier.padding(bottom = 16.dp),
                             ) {
@@ -251,6 +253,9 @@ fun AlbumContent(
                                     }
                                 }
 
+                                if (paginationContent != null) {
+                                    item(key = "pagination") { paginationContent() }
+                                }
                                 if (otherVersions.isNotEmpty() && effectiveQuery.isBlank()) {
                                     item(key = "other_versions_title") {
                                         Text(
@@ -311,7 +316,7 @@ fun AlbumContent(
                     if (onBackClick != null) {
                         item(key = "back_button") {
                             Box(itemModifier.padding(16.dp), contentAlignment = Alignment.CenterStart) {
-                                FilledTonalIconButton(onClick = onBackClick) {
+                                IconButton(onClick = onBackClick) {
                                     Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                                 }
                             }
@@ -403,6 +408,9 @@ fun AlbumContent(
                         }
                     }
 
+                    if (paginationContent != null) {
+                        item(key = "pagination") { paginationContent() }
+                    }
                     if (otherVersions.isNotEmpty() && effectiveQuery.isBlank()) {
                         item(key = "other_versions_title") {
                             Box(itemModifier) {

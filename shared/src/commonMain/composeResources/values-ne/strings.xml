@@ -1077,4 +1077,10 @@
     <string name="downloading_percent">डाउनलोड गरिँदै…%1$d%2$s</string>
     <string name="lastfm_scrobble_percentage">प्रतिशत: %1$d%2$s</string>
     <string name="lyrics_show_translations">अनुवादहरू देखाउनुहोस्</string>
+    <string name="top_tracks">शीर्ष गीतहरू</string>
+    <string name="subscribers">सदस्यहरू</string>
+    <plurals name="song_count">
+        <item quantity="one">%1$d गीत</item>
+        <item quantity="other">%1$d गीतहरू</item>
+    </plurals>
 </resources>

@@ -546,4 +546,11 @@
     <string name="lyrics_provider_unknown_description">Source de paroles additionnelle.</string>
     <string name="startup_error_title">Erreur de démarrage de Metrolist</string>
     <string name="lyrics_show_translations">Afficher les traductions</string>
+    <string name="artist_latest_release">Dernière sortie</string>
+    <string name="top_tracks">Titres populaires</string>
+    <string name="subscribers">Abonnés</string>
+    <plurals name="song_count">
+        <item quantity="one">%1$d chanson</item>
+        <item quantity="other">%1$d chansons</item>
+    </plurals>
 </resources>

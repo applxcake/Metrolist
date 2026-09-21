@@ -1,6 +1,8 @@
 package com.metrolist.shared.model
 
+import com.metrolist.shared.api.PlaylistPage
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 @Serializable
 sealed class YTItem {
@@ -182,6 +184,7 @@ data class AlbumPage(
     val otherVersions: List<AlbumItem> = emptyList(),
     val artistAlbums: List<AlbumItem> = emptyList(),
     val description: String? = null,
+    @Transient val playlistPage: PlaylistPage? = null,
 )
 
 @Serializable
@@ -198,7 +201,16 @@ data class ArtistPageResult(
     val sections: Map<String, List<YTItem>>,
     /** Maps section title -> (browseId, params?) for "See all" navigation. */
     val sectionBrowseIds: Map<String, Pair<String?, String?>> = emptyMap(),
-)
+) {
+    // Video shelves can use the same playlist browse-ID prefix as the primary track shelf.
+    val topTracksSection: String?
+        get() =
+            sections.entries
+                .firstOrNull { (title, items) ->
+                    sectionBrowseIds[title]?.first?.startsWith("VLOL") == true &&
+                        items.isNotEmpty() && items.all { it is SongItem && !it.isVideoSong }
+                }?.key
+}
 
 @Serializable
 data class Chip(

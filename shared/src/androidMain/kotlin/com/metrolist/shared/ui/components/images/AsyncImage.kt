@@ -28,6 +28,7 @@ actual fun AsyncImage(
     alignment: androidx.compose.ui.Alignment,
     shape: Shape?,
     error: Painter?,
+    previewUrl: String?,
 ) {
     val context = LocalPlatformContext.current
     val sizeResolver = rememberConstraintsSizeResolver()
@@ -48,10 +49,14 @@ actual fun AsyncImage(
 
     Box(modifier = (if (shape != null) modifier.clip(shape) else modifier).then(sizeResolver)) {
         if (!url.isNullOrBlank() && !showImage) {
-            ImageLoadingPlaceholder(
-                modifier = Modifier.fillMaxSize(),
-                animated = state !is AsyncImagePainter.State.Error,
-            )
+            if (previewUrl != null && previewUrl != url) {
+                AsyncImage(previewUrl, Modifier.fillMaxSize(), contentScale = contentScale, alignment = alignment)
+            } else {
+                ImageLoadingPlaceholder(
+                    modifier = Modifier.fillMaxSize(),
+                    animated = state !is AsyncImagePainter.State.Error,
+                )
+            }
         }
         Image(
             painter = errorPainter ?: painter,

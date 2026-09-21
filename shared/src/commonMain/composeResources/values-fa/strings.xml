@@ -229,4 +229,10 @@
     <string name="enable_animated_covers_desc">در صورت موجود بودن، جلدهای متحرک Spotify و Apple Music را از طریق Lyprio نمایش دهید. فضای ذخیره‌سازی و داده تلفن همراه بیشتری مصرف می‌کند.</string>
     <string name="startup_error_title">خطای راه‌اندازی Metrolist</string>
     <string name="lyrics_show_translations">نمایش ترجمه‌ها</string>
+    <string name="artist_latest_release">تازه‌ترین انتشار</string>
+    <string name="top_tracks">برترین آهنگ‌ها</string>
+    <string name="subscribers">مشترکان</string>
+    <plurals name="song_count">
+        <item quantity="other">%1$d ترانه</item>
+    </plurals>
 </resources>

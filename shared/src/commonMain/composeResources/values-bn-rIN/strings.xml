@@ -156,4 +156,10 @@
     <string name="enable_animated_covers_desc">উপলভ্য থাকলে Lyprio-এর মাধ্যমে Spotify এবং Apple Music-এর অ্যানিমেটেড কভার দেখান। এতে বেশি স্টোরেজ ও মোবাইল ডেটা ব্যবহৃত হয়।</string>
     <string name="startup_error_title">Metrolist চালু করতে ত্রুটি</string>
     <string name="lyrics_show_translations">অনুবাদ দেখান</string>
+    <string name="artist_latest_release">সর্বশেষ প্রকাশনা</string>
+    <string name="top_tracks">সেরা ট্র্যাক</string>
+    <string name="subscribers">সাবস্ক্রাইবার</string>
+    <plurals name="song_count">
+        <item quantity="other">%1$dটি গান</item>
+    </plurals>
 </resources>

@@ -1823,4 +1823,5 @@
     <string name="downloading_percent">Ladda ner… %1$d%2$s</string>
     <string name="startup_error_title">Fel vid start av Metrolist</string>
     <string name="lyrics_show_translations">Visa översättningar</string>
+    <string name="top_tracks">Topplåtar</string>
 </resources>

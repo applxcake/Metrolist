@@ -465,13 +465,7 @@ fun AutoPlaylistScreen(
             TopAppBar(
                 title = {},
                 navigationIcon = {
-                    FilledTonalIconButton(
-                        onClick = onBackClick,
-                        colors =
-                            IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
-                            ),
-                    ) {
+                    IconButton(onClick = onBackClick) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },

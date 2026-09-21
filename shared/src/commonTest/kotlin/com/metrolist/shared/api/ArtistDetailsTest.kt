@@ -1,0 +1,186 @@
+package com.metrolist.shared.api
+
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.ArtistPageResult
+import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_OMV
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+
+class ArtistDetailsTest {
+    @BeforeTest
+    fun setUp() = Settings.replaceSharedForTest(Settings(MapSettings()))
+
+    @AfterTest
+    fun tearDown() = Settings.replaceSharedForTest(null)
+
+    @Test
+    fun artistPortraitNeverComesFromRelatedArtists() =
+        runBlocking {
+            for (hasPortrait in listOf(true, false)) {
+                val portrait = if (hasPortrait) """, "thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://example.com/50-cent.jpg"}]}}}""" else ""
+                val body = """{
+                "header":{"musicImmersiveHeaderRenderer":{"title":{"runs":[{"text":"50 Cent"}]}$portrait}},
+                "contents":{"singleColumnBrowseResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[{
+                  "musicCarouselShelfRenderer":{
+                    "header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"Related artists"}]}}},
+                    "contents":[{"musicTwoRowItemRenderer":{
+                      "title":{"runs":[{"text":"Eminem"}]},
+                      "navigationEndpoint":{"browseEndpoint":{"browseId":"UCeminem"}},
+                      "thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://example.com/eminem.jpg"}]}}}
+                    }}]
+                  }
+                }]}}}}]}}
+            }"""
+                var requests = 0
+                val client =
+                    client { path ->
+                        requests++
+                        if (path.endsWith("/browse")) body else """{"results":[]}"""
+                    }
+                try {
+                    val artist =
+                        assertIs<ArtistItem>(YouTubeRepository(InnerTube(client)).getArtist("UC50cent").sections["header"]?.single())
+                    assertEquals("50 Cent", artist.title)
+                    assertEquals(if (hasPortrait) "https://example.com/50-cent.jpg" else null, artist.thumbnail)
+                    assertEquals(1, requests, "Do not guess artist identity from unrelated search results")
+                } finally {
+                    client.close()
+                }
+            }
+        }
+
+    @Test
+    fun collectionCountsDoNotContainTypeOwnerOrYear() {
+        fun parse(
+            id: String,
+            subtitle: String,
+        ) = YouTubeItemParser.parseItem(
+            Json
+                .parseToJsonElement(
+                    """{
+            "musicTwoRowItemRenderer":{
+              "title":{"runs":[{"text":"Collection"}]},
+              "navigationEndpoint":{"browseEndpoint":{"browseId":"$id"}},
+              "subtitle":{"runs":$subtitle}
+            }
+        }""",
+                ).jsonObject,
+        )
+        val playlist =
+            assertIs<PlaylistItem>(
+                parse(
+                    "PLlist",
+                    """[
+          {"text":"Playlist"},{"text":" • "},
+          {"text":"50 Cent","navigationEndpoint":{"browseEndpoint":{"browseId":"UC50cent"}}},
+          {"text":" • "},{"text":"23 tracks"}
+        ]""",
+                ),
+            )
+        assertEquals("23 tracks", playlist.songCount)
+        assertEquals("50 Cent", playlist.author)
+        val noCount =
+            assertIs<PlaylistItem>(
+                parse(
+                    "PLlist",
+                    """[
+          {"text":"Playlist"},{"text":" • "},
+          {"text":"50 Cent","navigationEndpoint":{"browseEndpoint":{"browseId":"UC50cent"}}}
+        ]""",
+                ),
+            )
+        assertNull(noCount.songCount)
+        val album =
+            assertIs<AlbumItem>(
+                parse(
+                    "MPREb_album",
+                    """[
+          {"text":"EP"},{"text":" • "},{"text":"2025"},{"text":" • "},{"text":"6 titres"}
+        ]""",
+                ),
+            )
+        assertEquals("EP", album.type)
+        assertEquals("2025", album.year)
+        assertEquals(6, album.songCount)
+        assertNull(assertIs<AlbumItem>(parse("MPREb_album", """[{"text":"2025"}]""")).songCount)
+    }
+
+    @Test
+    fun onlyThePrimaryAudioShelfIsTopTracksEvenWhenVideosUsePlaylistIds() {
+        val song = SongItem("audio", "Track", null, emptyList(), null)
+        val video = song.copy(id = "video", musicVideoType = MUSIC_VIDEO_TYPE_OMV)
+        val page =
+            ArtistPageResult(
+                sections =
+                    linkedMapOf(
+                        "Vídeos" to listOf(video),
+                        "Canciones" to listOf(song),
+                        "Clips" to listOf(song.copy(id = "untyped-video")),
+                    ),
+                sectionBrowseIds =
+                    mapOf(
+                        "Vídeos" to ("VLOLvideos" to null),
+                        "Canciones" to ("VLOLtracks" to null),
+                        "Clips" to ("VLOLclips" to null),
+                    ),
+            )
+        assertEquals("Canciones", page.topTracksSection)
+        assertNull(page.copy(sections = mapOf("Vídeos" to listOf(video))).topTracksSection)
+        assertNull(page.copy(sectionBrowseIds = emptyMap()).topTracksSection)
+    }
+
+    @Test
+    fun missingDurationsAreFetchedInOneBatchAndMatchedById() =
+        runBlocking {
+            var requests = 0
+            val client =
+                client {
+                    requests++
+                    """{"queueDatas":[
+              {"content":{"playlistPanelVideoRenderer":{"videoId":"second","title":{"runs":[{"text":"Second"}]},"lengthText":{"runs":[{"text":"4:12"}]}}}},
+              {"content":{"playlistPanelVideoRenderer":{"videoId":"first","title":{"runs":[{"text":"First"}]},"lengthText":{"runs":[{"text":"3:20"}]}}}},
+              {"content":{"playlistPanelVideoRenderer":{"videoId":"unrequested","title":{"runs":[{"text":"Other"}]},"lengthText":{"runs":[{"text":"5:00"}]}}}}
+            ]}"""
+                }
+            try {
+                val repository = YouTubeRepository(InnerTube(client))
+                assertEquals(emptyList(), repository.getSongsMetadata(emptyList()))
+                assertEquals(0, requests)
+                val songs = repository.getSongsMetadata(listOf("first", "second", "first")).associateBy { it.id }
+                assertEquals(setOf("first", "second"), songs.keys)
+                assertEquals(200L, songs["first"]?.duration)
+                assertEquals(252L, songs["second"]?.duration)
+                assertEquals(1, requests)
+            } finally {
+                client.close()
+            }
+        }
+
+    private fun client(body: (String) -> String) =
+        HttpClient(
+            MockEngine { request ->
+                respond(body(request.url.encodedPath), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+            },
+        ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+}

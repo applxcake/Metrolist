@@ -59,11 +59,13 @@ import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
+import com.metrolist.shared.api.shouldLoadPlaylistPage
 import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.CastError
 import com.metrolist.shared.cast.CastMedia
@@ -295,11 +297,12 @@ internal fun repeatedQueueIndex(
     repeatMode: Int,
     currentIndex: Int,
     lastIndex: Int,
+    hasMore: Boolean = false,
 ): Int? =
     when {
         currentIndex !in 0..lastIndex -> null
         repeatMode == Player.REPEAT_MODE_ONE -> currentIndex
-        repeatMode == Player.REPEAT_MODE_ALL && currentIndex == lastIndex -> 0
+        repeatMode == Player.REPEAT_MODE_ALL && currentIndex == lastIndex && !hasMore -> 0
         else -> null
     }
 
@@ -307,12 +310,13 @@ internal fun nextQueuedIndex(
     queueSize: Int,
     currentIndex: Int,
     repeatMode: Int,
+    hasMore: Boolean = false,
 ): Int? =
     if (currentIndex !in 0 until queueSize) {
         null
     } else {
         (currentIndex + 1).takeIf { it < queueSize }
-            ?: repeatedQueueIndex(repeatMode, currentIndex, queueSize - 1)
+            ?: repeatedQueueIndex(repeatMode, currentIndex, queueSize - 1, hasMore)
     }
 
 internal suspend fun <T> cachedAudioResource(
@@ -822,6 +826,8 @@ class MusicService :
     private var recommendationRequestGeneration = 0L
     private var recommendationBootstrapJob: Job? = null
     private var autoLoadMoreJob: Job? = null
+    private var playlistPage: PlaylistPage? = null
+    private var playlistPageJob: Job? = null
     private var lastAutoLoadedSongId: String? = null
     private var nextTrackPreloadJob: Job? = null
     private var nextTrackPreloadToken: AndroidPlaybackPlayer.PlaybackPreloadToken? = null
@@ -1409,7 +1415,7 @@ class MusicService :
                 player.songQueue,
                 repeatMode,
             ) { position, currentIndex, queue, repeatMode ->
-                val nextVideoId = nextQueuedIndex(queue.size, currentIndex, repeatMode)?.let { queue[it].id }
+                val nextVideoId = nextQueuedIndex(queue.size, currentIndex, repeatMode, playlistPage?.hasMore == true)?.let { queue[it].id }
                 val preloadToken = nextTrackPreloadToken
                 NextTrackPreloadTrigger(
                     currentPlaybackInstanceId = player.currentPlaybackInstanceId,
@@ -1453,7 +1459,7 @@ class MusicService :
                     (Settings.shared.crossfadeDuration * 1_000f).toLong().coerceAtLeast(1_000L)
                 val queue = player.songQueue.value
                 val next =
-                    nextQueuedIndex(queue.size, player.currentMediaItemIndex.value, repeatMode.value)
+                    nextQueuedIndex(queue.size, player.currentMediaItemIndex.value, repeatMode.value, playlistPage?.hasMore == true)
                         ?.let(queue::getOrNull)
                         ?: return@collect
                 val current = player.currentSong.value
@@ -1530,7 +1536,9 @@ class MusicService :
                 )
             }.distinctUntilChanged()
                 .collectLatest { trigger ->
-                    if (trigger.shouldLoadMore && trigger.currentSongId != null) {
+                    if (playlistPage?.hasMore == true) {
+                        if (shouldLoadPlaylistPage(trigger.currentIndex, trigger.queueSize)) schedulePlaylistPage()
+                    } else if (trigger.shouldLoadMore && trigger.currentSongId != null) {
                         scheduleAutoLoadMore(trigger)
                     }
                 }
@@ -2287,6 +2295,9 @@ class MusicService :
         }
         recommendationBootstrapJob?.cancel()
         recommendationBootstrapJob = null
+        playlistPageJob?.cancel()
+        playlistPageJob = null
+        playlistPage = null
         autoLoadMoreJob?.cancel()
         autoLoadMoreJob = null
         lastAutoLoadedSongId = null
@@ -2349,6 +2360,7 @@ class MusicService :
         finite: Boolean? = null,
         fromRemote: Boolean = false,
         shuffleModeEnabled: Boolean? = null,
+        playlistPage: PlaylistPage? = null,
     ) {
         val (playableSongs, adjustedStartIndex) =
             filteredQueueSelection(songs, startIndex, BlockedContent.snapshot()::isBlocked) ?: return
@@ -2373,6 +2385,7 @@ class MusicService :
             return
         }
         replaceQueueSession(playableSongs, adjustedStartIndex, queueTitle, finite ?: true) {
+            this.playlistPage = playlistPage
             player.setQueue(
                 songs = playableSongs,
                 startIndex = adjustedStartIndex,
@@ -2381,6 +2394,53 @@ class MusicService :
             if (shuffleEnabled) player.toggleShuffle()
             _shuffleModeEnabled.value = player.isShuffleEnabled
         }
+    }
+
+    fun extendPlaylistBeforeSkip(): Boolean {
+        if (playlistPage?.hasMore != true || player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) return false
+        val sessionId = queueSessionId
+        schedulePlaylistPage()
+        serviceScope.launch {
+            playlistPageJob?.join()
+            if (sessionId == queueSessionId && player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) player.skipToNext()
+        }
+        return true
+    }
+
+    private fun schedulePlaylistPage() {
+        if (playlistPageJob?.isActive == true || playlistPage?.hasMore != true) return
+        val sessionId = queueSessionId
+        playlistPageJob =
+            serviceScope.launch {
+                try {
+                    do {
+                        val previous = playlistPage ?: break
+                        val next =
+                            withContext(Dispatchers.IO) {
+                                GlobalYouTubeRepository.instance.continuePlaylistPage(previous, applyContentFilters = false)
+                            }
+                        if (sessionId != queueSessionId || AndroidListenTogetherManager.isGuestPlaybackLocked ||
+                            AndroidDeviceConnect.manager.playbackSync.isFollowing
+                        ) {
+                            return@launch
+                        }
+                        playlistPage = next
+                        val additions = BlockedContent.filterSongs(next.songs.drop(previous.songs.size))
+                        player.insertQueueItems(
+                            player.songQueue.value.size,
+                            if (player.isShuffleEnabled) additions.shuffled() else additions,
+                        )
+                        queuedSongIds.addAll(additions.map(SongItem::id))
+                        savePlaybackState()
+                    } while (playlistPage?.hasMore == true &&
+                        shouldLoadPlaylistPage(player.currentMediaItemIndex.value, player.songQueue.value.size)
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag(TAG).w("Playlist page failed type=%s", e::class.simpleName)
+                }
+            }
     }
 
     fun playMix(seed: SongItem) {
@@ -2999,6 +3059,7 @@ class MusicService :
             repeatMode = repeatMode.value,
             currentIndex = player.currentMediaItemIndex.value,
             lastIndex = player.songQueue.value.lastIndex,
+            hasMore = playlistPage?.hasMore == true,
         )?.let { index ->
             cancelNextTrackPreload()
             player.skipToQueueItem(index)
@@ -3009,6 +3070,17 @@ class MusicService :
         if (player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) {
             player.skipToNext()
             return
+        }
+
+        if (playlistPage?.hasMore == true) {
+            val sessionId = queueSessionId
+            schedulePlaylistPage()
+            playlistPageJob?.join()
+            if (sessionId != queueSessionId) return
+            if (player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) {
+                player.skipToNext()
+                return
+            }
         }
 
         if (isFiniteQueue && !Settings.shared.autoLoadMore) {
@@ -3036,6 +3108,12 @@ class MusicService :
 
     private suspend fun extendRadioQueue(shouldCommit: () -> Boolean): Boolean {
         val sessionId = queueSessionId
+        if (playlistPage?.hasMore == true && shouldCommit()) {
+            schedulePlaylistPage()
+            playlistPageJob?.join()
+            return shouldCommit() && sessionId == queueSessionId &&
+                player.currentMediaItemIndex.value < player.songQueue.value.lastIndex
+        }
 
         fun isCurrent(): Boolean =
             shouldCommit() && sessionId == queueSessionId && !isFiniteQueue &&

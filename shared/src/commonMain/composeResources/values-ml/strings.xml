@@ -186,4 +186,11 @@
     <string name="enable_animated_covers_desc">ലഭ്യമാകുമ്പോൾ Lyprio വഴി Spotify, Apple Music എന്നിവയിലെ ആനിമേറ്റഡ് കവറുകൾ കാണിക്കുക. കൂടുതൽ സ്റ്റോറേജും മൊബൈൽ ഡാറ്റയും ഉപയോഗിക്കുന്നു.</string>
     <string name="startup_error_title">Metrolist ആരംഭിക്കുന്നതിൽ പിശക്</string>
     <string name="lyrics_show_translations">വിവർത്തനങ്ങൾ കാണിക്കുക</string>
+    <string name="artist_latest_release">ഏറ്റവും പുതിയ റിലീസ്</string>
+    <string name="top_tracks">മികച്ച ഗാനങ്ങൾ</string>
+    <string name="subscribers">വരിക്കാർ</string>
+    <plurals name="song_count">
+        <item quantity="one">%1$d ഗാനം</item>
+        <item quantity="other">%1$d ഗാനങ്ങൾ</item>
+    </plurals>
 </resources>

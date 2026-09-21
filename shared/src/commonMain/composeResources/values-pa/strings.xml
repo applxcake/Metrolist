@@ -164,4 +164,10 @@
     <string name="enable_animated_covers_desc">ਉਪਲਬਧ ਹੋਣ ’ਤੇ Lyprio ਰਾਹੀਂ Spotify ਅਤੇ Apple Music ਦੇ ਐਨੀਮੇਟਡ ਕਵਰ ਦਿਖਾਓ। ਇਹ ਵਧੇਰੇ ਸਟੋਰੇਜ ਅਤੇ ਮੋਬਾਈਲ ਡਾਟਾ ਵਰਤਦਾ ਹੈ।</string>
     <string name="startup_error_title">Metrolist ਸ਼ੁਰੂ ਕਰਨ ਵਿੱਚ ਗਲਤੀ</string>
     <string name="lyrics_show_translations">ਅਨੁਵਾਦ ਦਿਖਾਓ</string>
+    <string name="artist_latest_release">ਨਵੀਨਤਮ ਰਿਲੀਜ਼</string>
+    <string name="top_tracks">ਪ੍ਰਮੁੱਖ ਟਰੈਕ</string>
+    <string name="subscribers">ਸਬਸਕ੍ਰਾਈਬਰ</string>
+    <plurals name="song_count">
+        <item quantity="other">%1$d ਗੀਤ</item>
+    </plurals>
 </resources>

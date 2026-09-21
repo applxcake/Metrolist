@@ -1856,4 +1856,5 @@
     <string name="username_to_block">Usuário para bloquear</string>
     <string name="username_to_block_hint">Nenhum usuário bloqueado</string>
     <string name="lastfm_invalid_credentials">Nome de usuário ou senha inválida. Por favor cheque suas credenciais do Last.fm.</string>
+    <string name="top_tracks">Top faixas</string>
 </resources>

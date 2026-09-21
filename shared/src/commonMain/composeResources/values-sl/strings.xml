@@ -333,4 +333,11 @@
     <string name="import_error_file_read_failed">Datoteke seznama predvajanja ni bilo mogoče prebrati. Izberite jo znova in dovolite dostop do datoteke.</string>
     <string name="startup_error_title">Napaka pri zagonu aplikacije Metrolist</string>
     <string name="lyrics_show_translations">Prikaži prevode</string>
+    <string name="artist_latest_release">Najnovejša izdaja</string>
+    <string name="top_tracks">Najbolj priljubljene skladbe</string>
+    <string name="subscribers">Naročniki</string>
+    <plurals name="song_count">
+        <item quantity="one">%1$d pesem</item>
+        <item quantity="other">%1$d pesmi</item>
+    </plurals>
 </resources>
