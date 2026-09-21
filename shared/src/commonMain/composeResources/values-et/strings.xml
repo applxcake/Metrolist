@@ -216,7 +216,7 @@
     <string name="max_animated_cover_cache_size">Maksimum animeeritud albumipildi vahemälu suurus</string>
     <string name="clear_animated_cover_cache">puhasta animeeritud albumipiltide vahemälu</string>
     <string name="enable_animated_covers">Luba animeeritud albumikatted</string>
-    <string name="enable_animated_covers_desc">Kuva animeeritud albumi pilt Apple Music\u0027st kui saadaval. Kasutab rohkem mälu ning mobiilset andmesidet.</string>
+    <string name="enable_animated_covers_desc">Kuva animeeritud albumi pilt Apple Music\'st kui saadaval. Kasutab rohkem mälu ning mobiilset andmesidet.</string>
     <string name="pause_listen_history">Peata kuulamiste ajaloo salvestamine</string>
     <string name="queue_youtube_history_when_offline">Rivista Youtube\u0027i ajalugu võrguühenduseta</string>
     <string name="queue_youtube_history_when_offline_desc">Kui lubatud, laulud mis taotlevad ajaloo sünkroonimiseks proovitakse uuesti kui sa oled tagasi võrgus. Paus\u0027i kuulamisajalugu ja ajaloo aeg ikkagi töötavad.</string>
