@@ -124,7 +124,6 @@ kotlin {
                 // Multiplatform Settings (KMP preferences)
                 api(libs.multiplatform.settings)
                 implementation(libs.multiplatform.settings.datastore)
-                implementation(libs.multiplatform.settings.no.arg)
 
                 // MaterialKolor for dynamic theming
                 implementation(libs.materialKolor)
@@ -212,9 +211,6 @@ kotlin {
                 implementation(libs.dbusJavaCore)
                 implementation(libs.dbusJavaTransportNativeUnix)
                 implementation(libs.secret.service)
-
-                // No-arg Settings for Desktop (uses java.util.prefs)
-                implementation(libs.multiplatform.settings.no.arg)
             }
         }
         getByName("desktopTest") {

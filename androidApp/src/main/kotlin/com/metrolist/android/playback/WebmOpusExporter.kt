@@ -3,6 +3,7 @@ package com.metrolist.android.playback
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import java.io.BufferedOutputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.OutputStream
 import java.nio.ByteBuffer
@@ -80,16 +81,17 @@ internal fun opusTagsPacket(metadata: OpusMetadata): ByteArray {
             add("ARTIST=${metadata.artist}")
             metadata.album?.takeIf(String::isNotBlank)?.let { add("ALBUM=$it") }
         }.map(String::encodeToByteArray)
-    return buildByteArray {
-        append(OPUS_TAGS)
-        appendLittleEndian(vendor.size)
-        append(vendor)
-        appendLittleEndian(comments.size)
-        comments.forEach { comment ->
-            appendLittleEndian(comment.size)
-            append(comment)
-        }
-    }
+    return ByteArrayOutputStream()
+        .apply {
+            write(OPUS_TAGS)
+            writeLittleEndian(vendor.size)
+            write(vendor)
+            writeLittleEndian(comments.size)
+            comments.forEach { comment ->
+                writeLittleEndian(comment.size)
+                write(comment)
+            }
+        }.toByteArray()
 }
 
 private class OggPageWriter(
@@ -107,19 +109,20 @@ private class OggPageWriter(
         require(packet.size < MAX_OGG_PACKET_BYTES)
         val segmentCount = packet.size / 255 + 1
         val page =
-            buildByteArray {
-                append(OGG_CAPTURE)
-                append(0)
-                append((if (beginningOfStream) 2 else 0) or (if (endOfStream) 4 else 0))
-                appendLittleEndian(granulePosition)
-                appendLittleEndian(serialNumber)
-                appendLittleEndian(sequenceNumber++)
-                appendLittleEndian(0)
-                append(segmentCount)
-                repeat(segmentCount - 1) { append(255) }
-                append(packet.size % 255)
-                append(packet)
-            }
+            ByteArrayOutputStream()
+                .apply {
+                    write(OGG_CAPTURE)
+                    write(0)
+                    write((if (beginningOfStream) 2 else 0) or (if (endOfStream) 4 else 0))
+                    writeLittleEndian(granulePosition)
+                    writeLittleEndian(serialNumber)
+                    writeLittleEndian(sequenceNumber++)
+                    writeLittleEndian(0)
+                    write(segmentCount)
+                    repeat(segmentCount - 1) { write(255) }
+                    write(packet.size % 255)
+                    write(packet)
+                }.toByteArray()
         val checksum = oggCrc(page)
         repeat(4) { index -> page[22 + index] = (checksum ushr (index * 8)).toByte() }
         output.write(page)
@@ -137,36 +140,10 @@ internal fun oggCrc(bytes: ByteArray): Int {
     return crc
 }
 
-private class ByteArrayBuilder(
-    initialCapacity: Int = 256,
-) {
-    private var bytes = ByteArray(initialCapacity)
-    private var size = 0
+private fun ByteArrayOutputStream.writeLittleEndian(value: Int) = repeat(Int.SIZE_BYTES) { index -> write(value ushr (index * 8)) }
 
-    fun append(value: Int) {
-        ensureCapacity(1)
-        bytes[size++] = value.toByte()
-    }
-
-    fun append(values: ByteArray) {
-        ensureCapacity(values.size)
-        values.copyInto(bytes, size)
-        size += values.size
-    }
-
-    fun appendLittleEndian(value: Int) = repeat(Int.SIZE_BYTES) { index -> append(value ushr (index * 8)) }
-
-    fun appendLittleEndian(value: Long) = repeat(Long.SIZE_BYTES) { index -> append((value ushr (index * 8)).toInt()) }
-
-    fun toByteArray(): ByteArray = bytes.copyOf(size)
-
-    private fun ensureCapacity(extra: Int) {
-        if (size + extra <= bytes.size) return
-        bytes = bytes.copyOf(maxOf(bytes.size * 2, size + extra))
-    }
-}
-
-private inline fun buildByteArray(block: ByteArrayBuilder.() -> Unit): ByteArray = ByteArrayBuilder().apply(block).toByteArray()
+private fun ByteArrayOutputStream.writeLittleEndian(value: Long) =
+    repeat(Long.SIZE_BYTES) { index -> write((value ushr (index * 8)).toInt()) }
 
 private fun ByteBuffer.remainingBytes(): ByteArray = ByteArray(remaining()).also(::get)
 

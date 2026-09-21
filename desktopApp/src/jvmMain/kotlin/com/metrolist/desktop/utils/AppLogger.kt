@@ -7,6 +7,7 @@ package com.metrolist.desktop.utils
 
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.utils.LogBridge
+import com.metrolist.shared.utils.XdgUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
