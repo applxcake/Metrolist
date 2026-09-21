@@ -726,4 +726,14 @@
     <string name="updates_pending_parenthetical">(mise à jour en attente)</string>
     <string name="update_pending">Mise à jour en attente</string>
     <string name="updates_action">Mettre à jour</string>
+    <string name="updates_notification_title">La version %1$s de Metrolist est prête</string>
+    <string name="updates_notification_text">Appuyez pour télécharger est installer la mise à jour</string>
+    <string name="updates_channel_name">Mise à jour</string>
+    <string name="updates_channel_description">Notifications à propos des nouvelles versions de Metrolist</string>
+    <string name="updates_download_failed">La mise à jour n\'a pas pu être téléchargée.</string>
+    <string name="updates_digest_failed">L\'empreinte numérique de la mise à jour téléchargée ne correspond pas à celle issue de GitHub.</string>
+    <string name="updates_installer_failed">L\'installeur de paquets d\'Android n\'est pas disponible ou l\'installation d\'applications est restreinte sur cet appareil.</string>
+    <string name="updates_release_unavailable">Cette version ne contient pas de fichier APK compatible.</string>
+    <string name="updates_release_notes_title">Quoi de neuf dans Metrolist %1$s</string>
+    <string name="device_connect_title">Appareils Connectés</string>
 </resources>
