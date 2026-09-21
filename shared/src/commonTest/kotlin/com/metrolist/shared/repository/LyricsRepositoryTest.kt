@@ -46,7 +46,7 @@ class LyricsRepositoryTest {
 
         assertEquals("Main", translationSourceLine(entry))
         assertEquals(listOf("Main"), translationSourceWords(entry))
-        val merged = assertNotNull(mergeAiRomanizedWords(entry, "Mein", listOf("Mein")))
+        val merged = assertNotNull(alignRomanizedWords(entry, "Mein", listOf("Mein")))
         assertEquals(listOf("Mein", "Привет"), merged.map(WordTimestamp::text))
         assertEquals(listOf(false, true), merged.map(WordTimestamp::isBackground))
 
@@ -59,7 +59,22 @@ class LyricsRepositoryTest {
             )
         assertEquals("", translationSourceLine(backgroundLine))
         assertEquals(emptyList(), translationSourceWords(backgroundLine))
-        assertEquals(listOf("Привет"), mergeAiRomanizedWords(backgroundLine, "", emptyList())?.map(WordTimestamp::text))
+        assertEquals(listOf("Привет"), alignRomanizedWords(backgroundLine, "", emptyList())?.map(WordTimestamp::text))
+    }
+
+    @Test
+    fun lineRomanizationInheritsWordTiming() {
+        val originalWords =
+            listOf(
+                WordTimestamp("안", 1.0, 1.5, hasTrailingSpace = false),
+                WordTimestamp("녕", 1.5, 2.0, hasTrailingSpace = false),
+            )
+        val entry = LyricsEntry(time = 1_000, text = "안녕", words = originalWords, romanizedText = "annyeong")
+        val romanizedWords = assertNotNull(entry.withAlignedRomanizedWords().romanizedWords)
+
+        assertEquals(listOf("an", "nyeong"), romanizedWords.map(WordTimestamp::text))
+        assertEquals(originalWords.map(WordTimestamp::startTime), romanizedWords.map(WordTimestamp::startTime))
+        assertEquals(originalWords.map(WordTimestamp::endTime), romanizedWords.map(WordTimestamp::endTime))
     }
 
     @Test

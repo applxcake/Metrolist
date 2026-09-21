@@ -520,14 +520,7 @@ internal fun buildRomanizedWordClusters(
             if (rw != null) {
                 val sMs = kotlin.math.round(rw.startTime * 1000).toLong()
                 val eMs = kotlin.math.round(rw.endTime * 1000).toLong()
-                val rawText = rw.text.stripBidiControls()
-                val text =
-                    if (rw.hasTrailingSpace || syl.syllable.hasTrailingSpace || rawText.endsWith(" ")) {
-                        val trimmed = rawText.trimEnd()
-                        if (trimmed.isNotEmpty()) "$trimmed " else trimmed
-                    } else {
-                        rawText.trim()
-                    }
+                val text = romanizedSyllableText(rw, syl.syllable.hasTrailingSpace)
                 Triple(text, sMs, eMs)
             } else {
                 val sMs = kotlin.math.round(syl.syllable.startTime * 1000).toLong()
@@ -571,6 +564,13 @@ internal fun buildRomanizedWordClusters(
     }
     return result
 }
+
+internal fun romanizedSyllableText(
+    word: WordTimestamp,
+    hasMainTrailingSpace: Boolean,
+): String =
+    word.text.stripBidiControls() +
+        if (word.hasTrailingSpace || hasMainTrailingSpace) " " else ""
 
 internal fun DrawScope.drawRomanizedWordClusters(
     romanClusters: List<RomanizedWordCluster>,

@@ -2,7 +2,9 @@ package com.metrolist.shared.ui.components.lyrics
 
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.WordTimestamp
+import com.metrolist.shared.ui.components.lyrics.words.romanizedSyllableText
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -20,5 +22,12 @@ class LyricsLineRomanizationTest {
 
         assertFalse(entry.hasTimedRomanization())
         assertTrue(entry.copy(romanizedWords = listOf(word.copy(text = "ka"))).hasTimedRomanization())
+    }
+
+    @Test
+    fun koreanRomanizationPreservesTtieosseugi() {
+        val word = WordTimestamp("녕 ", 0.0, 1.0, hasTrailingSpace = true)
+
+        assertEquals("녕  ", romanizedSyllableText(word, hasMainTrailingSpace = false))
     }
 }

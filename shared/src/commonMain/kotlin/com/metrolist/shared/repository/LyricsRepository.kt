@@ -68,7 +68,7 @@ internal fun translationSourceWords(entry: LyricsEntry): List<String>? =
         ?.filter { !entry.isBackground && !it.isBackground }
         ?.map(WordTimestamp::text)
 
-internal fun mergeAiRomanizedWords(
+internal fun alignRomanizedWords(
     entry: LyricsEntry,
     romanizedLine: String,
     aiWords: List<String>?,
@@ -89,6 +89,12 @@ internal fun mergeAiRomanizedWords(
         result[originalIndex] = words[originalIndex].copy(text = aligned.getOrNull(index)?.takeIf(String::isNotBlank) ?: guides[index])
     }
     return result
+}
+
+internal fun LyricsEntry.withAlignedRomanizedWords(): LyricsEntry {
+    if (isBackground || !romanizedWords.isNullOrEmpty()) return this
+    val romanizedLine = romanizedText?.takeIf { it.isNotBlank() && it != text } ?: return this
+    return alignRomanizedWords(this, romanizedLine, null)?.let { copy(romanizedWords = it) } ?: this
 }
 
 /**
@@ -557,7 +563,7 @@ class LyricsRepository(
                                 val aiWords = aiResult.romanizedWordsPerLine?.getOrNull(translationIndex)
                                 val wordRom =
                                     if (!romanized.isNullOrBlank()) {
-                                        mergeAiRomanizedWords(entry, romanized, aiWords)
+                                        alignRomanizedWords(entry, romanized, aiWords)
                                     } else {
                                         null
                                     }
@@ -647,7 +653,7 @@ class LyricsRepository(
                 }
         }
 
-        return enriched
+        return withContext(Dispatchers.Default) { enriched.map { it.withAlignedRomanizedWords() } }
     }
 
     private suspend fun lockFor(key: String): Mutex =

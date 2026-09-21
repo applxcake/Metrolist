@@ -182,13 +182,37 @@ fun ActiveLyricsLineContent(
         }
 
         if (displayedSecondary != null) {
-            Text(
-                text = displayedSecondary,
-                style = secondaryStyle.forDisplayedText(displayedSecondary).copy(color = color.copy(alpha = color.alpha * 0.8f)),
-                textAlign = alignment,
-                maxLines = maxLines,
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            )
+            val displayedSecondaryStyle = secondaryStyle.forDisplayedText(displayedSecondary)
+            val secondaryColor = color.copy(alpha = color.alpha * 0.8f)
+            Box(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                if (isWordAnimationEnabled && secondaryWords != null) {
+                    WordLevelLyrics(
+                        mainText = displayedSecondary,
+                        words = secondaryWords,
+                        isActiveLine = isActive,
+                        currentPosition = currentPosition,
+                        adjustedEndTimeMs = lineEndTimeMs.takeIf { it != Long.MAX_VALUE },
+                        lyricStyle = displayedSecondaryStyle,
+                        lineColor = secondaryColor,
+                        expressiveAccent = textColor,
+                        isBackground = false,
+                        focusedAlpha = 0.35f,
+                        alignment = alignment,
+                        textMeasurer = textMeasurer,
+                        isPlaying = isPlaying,
+                        animationStyle = animationStyle,
+                        showSyllableRomanization = false,
+                    )
+                } else {
+                    Text(
+                        text = displayedSecondary,
+                        style = displayedSecondaryStyle.copy(color = secondaryColor),
+                        textAlign = alignment,
+                        maxLines = maxLines,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
         }
 
         translation?.let { translation ->
