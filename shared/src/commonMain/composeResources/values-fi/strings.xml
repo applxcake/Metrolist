@@ -1724,4 +1724,14 @@
     <string name="menu_seek_forward">Hyppää eteenpäin</string>
     <string name="menu_seek_backward">Hyppää taaksepäin</string>
     <string name="menu_shuffle">Sekoita</string>
+    <string name="menu_repeat_off">Pois päältä</string>
+    <string name="menu_repeat_all">Kaikki</string>
+    <string name="menu_repeat_one">Yksi</string>
+    <string name="menu_increase_volume">Lisää äänenvoimakkuutta</string>
+    <string name="menu_decrease_volume">Laske äänenvoimakkuutta</string>
+    <string name="menu_mute">Mykistä</string>
+    <string name="menu_unmute">Poista mykistys</string>
+    <string name="menu_signed_in_as">Kirjauduttu profiililla %1$s</string>
+    <string name="menu_switch_account">Vaihdetaan tiliä…</string>
+    <string name="menu_sign_out">Kirjaudu ulos</string>
 </resources>
