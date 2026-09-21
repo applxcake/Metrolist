@@ -2001,12 +2001,12 @@
     <string name="shortcuts_navigation_interface">Навигация и Интерфейс</string>
     <string name="shortcut_play_pause">Играть / Пауза</string>
     <string name="shortcut_seek_backward_forward">Перемотать назад / вперед на 5с</string>
-    <string name="shortcut_jump_percent" formatted="false">Перейти к 0% – 90%</string>
+    <string name="shortcut_jump_percent" formatted="false">Перейти к 0\u0025 – 90\u0025</string>
     <string name="shortcut_next_track">Следующий трек</string>
     <string name="shortcut_previous_track">Предыдущий трек</string>
     <string name="shortcut_toggle_shuffle">Переключить перемешивание</string>
     <string name="shortcut_cycle_repeat">Режим цикличного повтора</string>
-    <string name="shortcut_volume_up_down">Увеличение / уменьшение громкости на 10%</string>
+    <string name="shortcut_volume_up_down">Увеличение / уменьшение громкости на 10\u0025</string>
     <string name="shortcut_volume_step">Увеличение / уменьшение шага громкости</string>
     <string name="shortcut_mute_unmute">Выкл. звук / Вкл. звук</string>
     <string name="shortcut_toggle_video">Переключить режим видео / просмотра</string>
@@ -2471,17 +2471,4 @@
     <string name="lyrics_show_translations">Показать переводы</string>
     <string name="device_connect_sync_stale_queue">Очередь изменилась. Попробуйте снова.</string>
     <string name="canvas">Фон</string>
-    <string name="youtube_canvas_mode_short_clips">Короткие клипы</string>
-    <string name="animated_cover_resolution_desc">Клипы одного разрешения используют исходное разрешение.</string>
-    <string name="youtube_canvas_quality">Качество фона YouTube</string>
-    <string name="youtube_canvas_quality_desc">Разрешение, используемое для клипов YouTube, отображается в качестве фона.</string>
-    <string name="youtube_canvas_mode">Воспроизведение YouTube фона</string>
-    <string name="youtube_canvas_mode_desc">Выберите, будут ли фоны YouTube использовать короткие клипы или полный клип.</string>
-    <string name="youtube_canvas_mode_full_video">Полный клип</string>
-    <string name="canvas_content_order">Порядок содержимого фона</string>
-    <string name="canvas_content_order_desc">Выберите, какой источник анимированной обложки будет использоваться первым.</string>
-    <string name="canvas_source_youtube_music_video">YouTube клип</string>
-    <string name="artwork_sign_in">надо перевести</string>
-    <string name="artwork_sign_in_description">Подключите аккаунт для анимированных клипов. Вход сохраняется на этом устройстве.</string>
-    <string name="artwork_sign_out">и это надо перевести</string>
 </resources>

@@ -61,7 +61,7 @@
     <string name="volume">ਆਵਾਜ਼</string>
     <string name="file_size">ਫਾਈਲ ਆਕਾਰ</string>
     <string name="unknown">ਅਗਿਆਤ</string>
-    <string name="copied">ਕਲਿੱਪਬੋਰਡ \'ਤੇ ਕਾਪੀ ਕੀਤਾ ਗਿਆ</string>
+    <string name="copied">ਕਲਿੱਪਬੋਰਡ \u0027ਤੇ ਕਾਪੀ ਕੀਤਾ ਗਿਆ</string>
     <string name="edit_lyrics">ਬੋਲਾਂ ਨੂੰ ਸੰਪਾਦਿਤ ਕਰੋ</string>
     <string name="search_lyrics">ਬੋਲ ਖੋਜੋ</string>
     <string name="edit_song">ਗੀਤ ਸੰਪਾਦਿਤ ਕਰੋ</string>

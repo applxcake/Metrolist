@@ -1274,7 +1274,6 @@
     <string name="device_connect_sync_too_large">Antrean ini terlalu besar untuk disinkronkan.</string>
     <string name="device_connect_audio_outputs_title">Putar audio di</string>
     <string name="device_connect_this_device_label">Perangkat ini</string>
-    <string name="canvas_source_youtube_music_video">video YouTube music</string>
     <string name="artist_photos_title">Foto-foto artis</string>
     <string name="recently_selected">Baru saja dipilih</string>
     <string name="subscribed_with_count">Berlangganan%1$s</string>

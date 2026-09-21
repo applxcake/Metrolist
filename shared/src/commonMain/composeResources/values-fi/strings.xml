@@ -1601,13 +1601,6 @@
     <string name="lastfm_activity_title">Kuuntelutapahtumat</string>
     <string name="startup_error_title">Metrolistin käynnistysvirhe</string>
     <string name="top_tracks">Suosikkikappaleet</string>
-    <string name="animated_cover_resolution_desc">Klipit, joilla on vain yksi resoluutio käyttävät sitä.</string>
-    <string name="youtube_canvas_quality">Youtube-taustojen laatu</string>
-    <string name="youtube_canvas_quality_desc">Laatu, jota käytetään soittimen taustana käytettäville Youtube-musiikkivideoille.</string>
-    <string name="youtube_canvas_mode">Youtube-taustojen toisto</string>
-    <string name="youtube_canvas_mode_desc">Päätä, haluatko käyttää taustana lyhyitä klippejä vai kokonaisia musiikkivideoita.</string>
-    <string name="youtube_canvas_mode_short_clips">Lyhyet klipit</string>
-    <string name="youtube_canvas_mode_full_video">Kokonaiset musiikkivideot</string>
     <string name="device_connect_signed_out_pairing">Et ole kirjautunut: Vertaa kahden laitteen liittämiskoodeja ennen hyväksymistä.</string>
     <string name="device_connect_pair">Yhdistä</string>
     <string name="device_connect_paired">Yhdistetty</string>

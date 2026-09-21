@@ -1998,12 +1998,12 @@
     <string name="shortcuts_navigation_interface">Nawigacja i Interfejs</string>
     <string name="shortcut_play_pause">Odtwarzaj / Pauza</string>
     <string name="shortcut_seek_backward_forward">Przewijaj wstecz / do przodu o 5s</string>
-    <string name="shortcut_jump_percent" formatted="false">Przeskocz do 0% – 90%</string>
+    <string name="shortcut_jump_percent" formatted="false">Przeskocz do 0\u0025 – 90\u0025</string>
     <string name="shortcut_next_track">Następny utwór</string>
     <string name="shortcut_previous_track">Poprzedni utwór</string>
     <string name="shortcut_toggle_shuffle">Przełącz losowanie</string>
     <string name="shortcut_cycle_repeat">Zmień tryb powtarzania</string>
-    <string name="shortcut_volume_up_down">Zwiększ / zmniejsz głośność o 10%</string>
+    <string name="shortcut_volume_up_down">Zwiększ / zmniejsz głośność o 10\u0025</string>
     <string name="shortcut_volume_step">Zwiększ / zmniejsz głośność o jeden poziom</string>
     <string name="shortcut_mute_unmute">Wycisz / Włącz dźwięk</string>
     <string name="shortcut_toggle_video">Przełącz tryb wideo</string>
@@ -2467,19 +2467,5 @@
     <string name="device_connect_split_conflict">Kolejki uległy zmianie po obu stronach. Połącz się ponownie, aby wybrać jedną.</string>
     <string name="device_connect_unshareable_queue">Ta kolejka zawiera pliki lokalne i nie może być udostępniana.</string>
     <string name="device_connect_handoff_pending">Oczekiwanie na przekazanie sesji Słuchaj Razem.</string>
-    <string name="animated_cover_resolution_desc">Klipy z pojedynczą rozdzielczością zachowują swoją oryginalną rozdzielczość.</string>
-    <string name="youtube_canvas_quality">Jakość animowanego tła YouTube</string>
-    <string name="youtube_canvas_quality_desc">Rozdzielczość używana dla teledysków z YouTube wyświetlanych jako animowane tła.</string>
-    <string name="youtube_canvas_mode">Odtwarzanie animowanego tła YouTube</string>
-    <string name="youtube_canvas_mode_desc">Wybierz, czy animowane tła YouTube używają krótkich klipów czy pełnego teledysku.</string>
-    <string name="youtube_canvas_mode_short_clips">Krótkie klipy</string>
-    <string name="youtube_canvas_mode_full_video">Pełny teledysk</string>
     <string name="canvas">Animowane tło</string>
-    <string name="canvas_content_order">Kolejność treści animowanego tła</string>
-    <string name="canvas_content_order_desc">Wybierz, które źródło animowanego tła jest sprawdzane jako pierwsze.</string>
-    <string name="canvas_source_youtube_music_video">Teledysk z YouTube</string>
-    <string name="artwork_sign_in">Zaloguj się, aby korzystać z animowanego tła</string>
-    <string name="artwork_sign_in_description">Połącz konto, aby korzystać z animowanych klipów. Logowanie jest zapisywane na tym urządzeniu.</string>
-    <string name="artwork_sign_out">Wyloguj się i wyłącz animowane tła</string>
-    <string name="artwork_sign_out_description">Wyczyść zapisane dane logowania dla animowanych teł z tego urządzenia.</string>
 </resources>

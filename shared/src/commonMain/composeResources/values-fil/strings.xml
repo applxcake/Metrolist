@@ -722,7 +722,7 @@
     <string name="side_menu_friend_activity_live">Ngayon</string>
     <string name="lastfm_friends_connect_hint">Ikonekta ang iyong Last.fm account para makita kung ano ang pinapakinggan ng iyong mga kaibigan</string>
     <string name="lastfm_friends_loading">Naglo-load ng friend activity…</string>
-    <string name="lastfm_friends_empty">Walang aktibidad ng mga kaibigan ngayon. Mag-follow sa isa\'t isa sa Last.fm para maging mag kaibigan.</string>
+    <string name="lastfm_friends_empty">Walang aktibidad ng mga kaibigan ngayon. Mag-follow sa isa\u0027t isa sa Last.fm para maging mag kaibigan.</string>
     <string name="lastfm_friends_error">Hindi ma-load ang friend activity</string>
     <string name="side_menu_pin_to_app_bar">I-pin sa Top Bar</string>
     <string name="side_menu_unpin_from_app_bar">I-unpin sa Top Bar</string>
@@ -1300,13 +1300,6 @@
     <string name="device_connect_summary">Mag-pair ng mga trusted devices sa iyong local network. Ang mga connection ay naka-encrypt.</string>
     <string name="lyrics_show_translations">Ipakita ang translations</string>
     <string name="top_tracks">Nangungunang track</string>
-    <string name="animated_cover_resolution_desc">Ang mga clip na single-resolution ay gumagamit ng orihinal na resolution.</string>
-    <string name="youtube_canvas_quality">Quality ng YouTube canvas</string>
-    <string name="youtube_canvas_quality_desc">Resolusyon ng mga YouTube music video para sa canvas backgrounds.</string>
-    <string name="youtube_canvas_mode">YouTube canvas playback</string>
-    <string name="youtube_canvas_mode_desc">Pumili kung short clip o buong music video ang gagamitin para sa YouTube canvas backgrounds.</string>
-    <string name="youtube_canvas_mode_short_clips">Maikling clips</string>
-    <string name="youtube_canvas_mode_full_video">Buong music video</string>
     <string name="device_connect_signed_out_pairing">Naka-sign out: ikumpara ang pairing code sa dalawang device bago mag-approve.</string>
     <string name="device_connect_pair">Magpair</string>
     <string name="device_connect_paired">Naka-pair</string>

@@ -2123,10 +2123,10 @@
     <string name="shortcuts_music_video">Videoklip</string>
     <string name="shortcuts_navigation_interface">Navigace a rozhraní</string>
     <string name="shortcut_seek_backward_forward">Posunout vpřed/vzad o 5s</string>
-    <string name="shortcut_jump_percent" formatted="false">Přejít na 0% – 90%</string>
+    <string name="shortcut_jump_percent" formatted="false">Přejít na 0\u0025 – 90\u0025</string>
     <string name="shortcut_toggle_shuffle">Přepnout náhodné přehrávání</string>
     <string name="shortcut_cycle_repeat">Procházet režim opakování</string>
-    <string name="shortcut_volume_up_down">Zvýšení / snížení hlasitosti o 10 %</string>
+    <string name="shortcut_volume_up_down">Zvýšení / snížení hlasitosti o 10 \u0025</string>
     <string name="shortcut_volume_step">Zvýšení / snížení hlasitosti o krok</string>
     <string name="shortcut_mute_unmute">Ztlumit / Zrušit ztlumení</string>
     <string name="shortcut_toggle_captions">Přepnout titulky</string>

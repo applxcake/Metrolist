@@ -1806,7 +1806,7 @@
     <string name="logout">Cerrar sesión</string>
     <string name="enable_scrobbling">Activar scrobbling</string>
     <string name="scrobbling_desc">Hacer scrobble automáticamente de las canciones reproducidas</string>
-    <string name="send_now_playing">Enviar \'Reproduciendo ahora\'</string>
+    <string name="send_now_playing">Enviar \u0027Reproduciendo ahora\u0027</string>
     <string name="send_now_playing_desc">Actualiza tu estado en Last.fm mientras escuchas música</string>
     <string name="min_track_duration">Duración mínima de la canción: %1$ds</string>
     <string name="max_delay">Demora máxima: %1$ds</string>
@@ -1959,12 +1959,12 @@
     <string name="shortcuts_navigation_interface">Navegación e interfaz</string>
     <string name="shortcut_play_pause">Reproducir / Pausar</string>
     <string name="shortcut_seek_backward_forward">Avanzar / retroceder 5 s</string>
-    <string name="shortcut_jump_percent" formatted="false">Saltar a 0% – 90%</string>
+    <string name="shortcut_jump_percent" formatted="false">Saltar a 0\u0025 – 90\u0025</string>
     <string name="shortcut_next_track">Canción siguiente</string>
     <string name="shortcut_previous_track">Canción anterior</string>
     <string name="shortcut_toggle_shuffle">Alternar aleatorio</string>
     <string name="shortcut_cycle_repeat">Cambiar modo de repetición</string>
-    <string name="shortcut_volume_up_down">Subir / bajar volumen 10%</string>
+    <string name="shortcut_volume_up_down">Subir / bajar volumen 10\u0025</string>
     <string name="shortcut_volume_step">Ajuste fino de volumen</string>
     <string name="shortcut_mute_unmute">Silenciar / reactivar sonido</string>
     <string name="shortcut_toggle_video">Alternar modo de video / visor</string>
@@ -2025,7 +2025,7 @@
     <string name="detail_title">Título</string>
     <string name="detail_thumbnail_url">URL de miniatura</string>
     <string name="detail_video_id">ID del video</string>
-    <string name="dislike_this_song_on_youtube_music">Dar \'No me gusta\' a esta canción en YouTube Music</string>
+    <string name="dislike_this_song_on_youtube_music">Dar \u0027No me gusta\u0027 a esta canción en YouTube Music</string>
     <string name="library_status">Estado de la biblioteca</string>
     <string name="technical_information">Información técnica</string>
     <string name="add_to_bottom_of_queue">Agregar al final de la fila</string>
@@ -2403,13 +2403,6 @@
     <string name="import_error_local_files_require_local_playlist">Los archivos de audio locales solo se pueden importar a una lista de reproducción local.</string>
     <string name="import_error_file_read_failed">No se pudo leer el archivo de la lista de reproducción. Vuelva a elegirlo y conceda acceso al archivo.</string>
     <string name="lyrics_show_translations">Mostrar traducciones</string>
-    <string name="animated_cover_resolution_desc">Los clips de resolución única utilizan su resolución original.</string>
-    <string name="youtube_canvas_quality">Calidad del video de YouTube utilizado como fondo</string>
-    <string name="youtube_canvas_quality_desc">Resolución utilizada para los videos musicales de YouTube mostrados como fondos.</string>
-    <string name="youtube_canvas_mode">Reproducción del video de YouTube utilizado como fondo</string>
-    <string name="youtube_canvas_mode_desc">Elija si los fondos de YouTube utilizan clips cortos o el video musical completo.</string>
-    <string name="youtube_canvas_mode_short_clips">Clips cortos</string>
-    <string name="youtube_canvas_mode_full_video">Video musical completo</string>
     <string name="device_connect_signed_out_pairing">Sesión cerrada: compara el código de emparejamiento en ambos dispositivos antes de aprobar.</string>
     <string name="device_connect_pair">Emparejar</string>
     <string name="device_connect_paired">Emparejado</string>
@@ -2449,11 +2442,4 @@
     <string name="device_connect_handoff_pending">La transferencia de Listen Together está pendiente.</string>
     <string name="device_connect_handoff_failed">Listen Together no se pudo reanudar. La reproducción continúa localmente.</string>
     <string name="canvas">Canvas</string>
-    <string name="canvas_content_order">Orden de contenido de Canvas</string>
-    <string name="canvas_content_order_desc">Selecciona qué fuente de arte animado se intenta primero.</string>
-    <string name="canvas_source_youtube_music_video">video musical de YouTube</string>
-    <string name="artwork_sign_in">Iniciar sesión para Canvas</string>
-    <string name="artwork_sign_in_description">Conecta una cuenta para clips animados. El inicio de sesión se guarda en este dispositivo.</string>
-    <string name="artwork_sign_out">Cerrar sesión en Canvas</string>
-    <string name="artwork_sign_out_description">Eliminar el inicio de sesión guardado de Canvas de este dispositivo.</string>
 </resources>

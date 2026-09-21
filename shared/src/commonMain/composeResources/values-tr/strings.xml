@@ -683,7 +683,7 @@
     <string name="updates_install">Yükle</string>
     <string name="updates_retry">Tekrar dene</string>
     <string name="updates_available_title">Metrolist %1$s mevcut</string>
-    <string name="updates_available_message">Güncellemeyi indirmek ve Android\'in yükleyicisine devam etmek için Güncelle\'ye dokunun.</string>
+    <string name="updates_available_message">Güncellemeyi indirmek ve Android\u0027in yükleyicisine devam etmek için Güncelle\u0027ye dokunun.</string>
     <string name="updates_changelog_preview">Yenilikler</string>
     <string name="updates_pending_parenthetical">(güncelleme bekliyor)</string>
     <string name="update_pending">Güncelleme bekliyor</string>
@@ -1916,12 +1916,12 @@
     <string name="shortcuts_navigation_interface">Gezinme ve Arayüz</string>
     <string name="shortcut_play_pause">Oynat / Duraklat</string>
     <string name="shortcut_seek_backward_forward">5 sn geri / ileri sar</string>
-    <string name="shortcut_jump_percent">Şuraya atla: 0% – 90%</string>
+    <string name="shortcut_jump_percent">Şuraya atla: 0\u0025 – 90\u0025</string>
     <string name="shortcut_next_track">Sonraki parça</string>
     <string name="shortcut_previous_track">Önceki parça</string>
     <string name="shortcut_toggle_shuffle">Karıştırmayı aç/kapat</string>
     <string name="shortcut_cycle_repeat">Tekrarlama modunu değiştir</string>
-    <string name="shortcut_volume_up_down">Sesi artır / azalt 10%</string>
+    <string name="shortcut_volume_up_down">Sesi artır / azalt 10\u0025</string>
     <string name="shortcut_volume_step">Sesi kademeli artır / azalt</string>
     <string name="shortcut_mute_unmute">Sesi Kapat / Aç</string>
     <string name="shortcut_toggle_video">Video modunu / oynatıcıyı aç/kapat</string>
@@ -2120,7 +2120,7 @@
     <string name="cached_songs_empty">Önbelleğe alınan şarkı yok</string>
     <string name="cached_songs_empty_hint">Oynatmanın bir yan etkisi olarak önbelleğe alınan şarkılar burada görünür.</string>
     <string name="uploaded_songs_title">Yüklenen Şarkılar</string>
-    <string name="uploaded_songs_subtitle">YouTube Music\'e yüklediğiniz şarkılar</string>
+    <string name="uploaded_songs_subtitle">YouTube Music\u0027e yüklediğiniz şarkılar</string>
     <string name="uploaded_songs_empty">Yüklenen şarkı yok</string>
     <string name="uploaded_songs_empty_hint">YouTube Music’e yüklediğiniz şarkılar burada görünür.</string>
     <string name="upload_action">Yükle</string>
@@ -2249,8 +2249,8 @@
     <string name="import_paste_tidal_hint" translatable="false">https://tidal.com/playlist/...</string>
     <string name="import_paste_amazon_prompt">Bir Amazon Music bağlantısını yapıştırın</string>
     <string name="import_paste_amazon_hint" translatable="false">https://music.amazon.com/playlists/...</string>
-    <string name="apple_music_sign_in">Apple Music\'e Giriş Yap</string>
-    <string name="apple_music_login_failed">Apple Music\'te oturum açma işlemi başarısız oldu</string>
+    <string name="apple_music_sign_in">Apple Music\u0027e Giriş Yap</string>
+    <string name="apple_music_login_failed">Apple Music\u0027te oturum açma işlemi başarısız oldu</string>
     <string name="apple_music_login_ready">Apple Music girişini açmaya hazır.</string>
     <string name="apple_music_login_waiting">Apple Music oturum açma işlemi bekleniyor…</string>
     <string name="apple_music_login_button">Apple Music ile giriş yapmayı aç</string>
@@ -2263,7 +2263,7 @@
     <string name="import_deezer_picker_title">Deezer kütüphanesinden seçim yapın</string>
     <string name="import_deezer_picker_description">İçe aktarmak istediğiniz çalma listelerini seçin</string>
     <string name="import_deezer_selected_count">%1$d seçildi</string>
-    <string name="deezer_login_failed">Deezer\'da oturum açma işlemi başarısız oldu</string>
+    <string name="deezer_login_failed">Deezer\u0027da oturum açma işlemi başarısız oldu</string>
     <string name="import_connect_tidal_account">Tidal hesabınızla giriş yapın</string>
     <string name="import_tidal_account_playlists">Tidal kütüphanesinden seçim yapın</string>
     <string name="import_tidal_session_sign_in">Devam etmek için yukarıdaki pencerede Tidal hesabınızla oturum açın.</string>
@@ -2277,11 +2277,11 @@
     <string name="import_amazon_picker_title">Amazon Music kütüphanesinden seçim yapın</string>
     <string name="import_amazon_picker_description">İçe aktarmak istediğiniz çalma listelerini seçin</string>
     <string name="import_amazon_selected_count">%1$d seçildi</string>
-    <string name="amazon_music_login_failed">Amazon Music\'te oturum açma işlemi başarısız oldu</string>
+    <string name="amazon_music_login_failed">Amazon Music\u0027te oturum açma işlemi başarısız oldu</string>
     <string name="import_notifier_title">Çalma listesi içeri aktarılıyor</string>
     <string name="import_status_fetching_metadata">Çalma listesi meta verileri alınıyor…</string>
     <string name="import_status_fetching_tracks">Parçalar yükleniyor: %1$d / %2$s…</string>
-    <string name="import_status_matching_tracks">%1$d\'nin %2$d\'sine karşılık gelen parça: %3$s…</string>
+    <string name="import_status_matching_tracks">%1$d\u0027nin %2$d\u0027sine karşılık gelen parça: %3$s…</string>
     <string name="import_status_matching_tracks_short">%1$d / %2$d eşleştiriliyor…</string>
     <string name="import_status_saving_tracks">Kütüphaneye kaydediliyor: %1$d /%2$d…</string>
     <string name="import_status_completed">İçe aktarma başarıyla tamamlandı</string>
@@ -2312,7 +2312,7 @@
     <string name="import_destination_favorites">Favoriler</string>
     <string name="import_error_empty_input">Giriş alanı boş bırakılamaz</string>
     <string name="import_error_youtube_dedicated_flow">YouTube çalma listeleri, YouTube’a özel içe aktarma süreci aracılığıyla içe aktarılmalıdır</string>
-    <string name="import_error_invalid_youtube_url">Geçersiz YouTube çalma listesi URL\'si</string>
+    <string name="import_error_invalid_youtube_url">Geçersiz YouTube çalma listesi URL\u0027si</string>
     <string name="import_error_no_tracks_recognized">Sağlanan metin veya bağlantıdan herhangi bir parça tespit edilemedi</string>
     <string name="import_default_imported_playlist_title">İçe Aktarılan Çalma Listesi</string>
     <string name="import_source_text_file">Metin / Dosya</string>
@@ -2359,5 +2359,4 @@
     <string name="import_error_local_files_require_local_playlist">Yerel ses dosyaları yalnızca yerel bir çalma listesine aktarılabilir.</string>
     <string name="import_error_file_read_failed">Çalma listesi dosyası okunamadı. Dosyayı yeniden seçip erişim izni verin.</string>
     <string name="lyrics_show_translations">Çevirileri göster</string>
-    <string name="apple_music_artwork_description">Birincil kaynak olarak Apple Music\'in yüksek çözünürlüklü kapak resmini kullan. Eşleşme bulunamadığında varsayılan kapak kullanılır.</string>
 </resources>

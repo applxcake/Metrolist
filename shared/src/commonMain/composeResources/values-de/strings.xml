@@ -1916,12 +1916,12 @@
     <string name="shortcuts_navigation_interface">Navigation &amp; Oberfläche</string>
     <string name="shortcut_play_pause">Wiedergabe / Pause</string>
     <string name="shortcut_seek_backward_forward">5s vor / zurück springen</string>
-    <string name="shortcut_jump_percent" formatted="false">Zu 0% – 90% springen</string>
+    <string name="shortcut_jump_percent" formatted="false">Zu 0\u0025 – 90\u0025 springen</string>
     <string name="shortcut_next_track">Nächster Titel</string>
     <string name="shortcut_previous_track">Vorheriger Titel</string>
     <string name="shortcut_toggle_shuffle">Shuffle umschalten</string>
     <string name="shortcut_cycle_repeat">Wiederholmodus durchschalten</string>
-    <string name="shortcut_volume_up_down">Lautstärke um 10% erhöhen/verringern</string>
+    <string name="shortcut_volume_up_down">Lautstärke um 10\u0025 erhöhen/verringern</string>
     <string name="shortcut_volume_step">Lautstärke schrittweise erhöhen / verringern</string>
     <string name="shortcut_mute_unmute">Stummschalten / Stummschaltung aufheben</string>
     <string name="shortcut_toggle_video">Video-Modus / Ansicht umschalten</string>
@@ -2382,19 +2382,5 @@
     <string name="device_connect_sync_active">Die Wiedergabesynchronisation ist aktiv.</string>
     <string name="device_connect_this_device_label">Dieses Gerät</string>
     <string name="device_connect_pair">Koppeln</string>
-    <string name="animated_cover_resolution_desc">Clips, die nur eine Auflösung haben, nutzen die Originalauflösung.</string>
-    <string name="youtube_canvas_quality">YouTube Canvas-Qualität</string>
-    <string name="youtube_canvas_quality_desc">Auflösung der YouTube-Musikvideos, die als Canvas-Hintergründe angezeigt werden.</string>
-    <string name="youtube_canvas_mode">YouTube Canvas-Wiedergabe</string>
-    <string name="youtube_canvas_mode_desc">Wähle, ob YouTube Canvas-Hintergründe kurze Clips oder das vollständige Musikvideo verwenden.</string>
-    <string name="youtube_canvas_mode_short_clips">Kurze Clips</string>
-    <string name="youtube_canvas_mode_full_video">Vollständiges Musikvideo</string>
     <string name="canvas">Canvas</string>
-    <string name="canvas_content_order">Reihenfolge der Canvas-Inhalte</string>
-    <string name="canvas_content_order_desc">Wählen Sie, welche animierte Grafik zuerst verwendet wird.</string>
-    <string name="canvas_source_youtube_music_video">YouTube-Musikvideo</string>
-    <string name="artwork_sign_in">Für Canvas anmelden</string>
-    <string name="artwork_sign_in_description">Verbinde einen Account für animierte Clips. Die Anmeldung wird auf diesem Gerät gespeichert.</string>
-    <string name="artwork_sign_out">Von Canvas abmelden</string>
-    <string name="artwork_sign_out_description">Lösche die auf diesem Gerät gespeicherte Canvas-Anmeldung.</string>
 </resources>
