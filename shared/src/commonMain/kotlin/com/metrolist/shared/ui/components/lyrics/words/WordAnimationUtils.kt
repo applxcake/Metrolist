@@ -506,55 +506,33 @@ internal fun buildRomanizedWordClusters(
     textMeasurer: TextMeasurer,
     romStyle: TextStyle,
 ): List<RomanizedWordCluster> {
-    if (alignedSyllables.isEmpty()) return emptyList()
+    if (alignedSyllables.isEmpty() || romanizedWords.isNullOrEmpty()) return emptyList()
 
     val cleanMainText = mainText.stripBidiControls().trim()
     val cleanRomanText = romanizedText?.stripBidiControls()?.trim()
 
     if (cleanRomanText != null && cleanRomanText.equals(cleanMainText, ignoreCase = true)) return emptyList()
 
-    val hasRomanWords = !romanizedWords.isNullOrEmpty()
-    val hasRomanText = !cleanRomanText.isNullOrBlank()
-
-    if (!hasRomanWords && !hasRomanText) return emptyList()
-
+    val rWords = romanizedWords.filter { !it.isBackground }
     val sylRomanData: List<Triple<String, Long, Long>> =
-        if (hasRomanWords) {
-            val rWords = romanizedWords.filter { !it.isBackground }
-            alignedSyllables.mapIndexed { i, syl ->
-                val rw = rWords.getOrNull(i)
-                if (rw != null) {
-                    val sMs = kotlin.math.round(rw.startTime * 1000).toLong()
-                    val eMs = kotlin.math.round(rw.endTime * 1000).toLong()
-                    val rawText = rw.text.stripBidiControls()
-                    val text =
-                        if (rw.hasTrailingSpace || syl.syllable.hasTrailingSpace || rawText.endsWith(" ")) {
-                            val trimmed = rawText.trimEnd()
-                            if (trimmed.isNotEmpty()) "$trimmed " else trimmed
-                        } else {
-                            rawText.trim()
-                        }
-                    Triple(text, sMs, eMs)
-                } else {
-                    val sMs = kotlin.math.round(syl.syllable.startTime * 1000).toLong()
-                    val eMs = kotlin.math.round(syl.syllable.endTime * 1000).toLong()
-                    Triple("", sMs, eMs)
-                }
-            }
-        } else {
-            val romanTokens = cleanRomanText!!.split(Regex("\\s+")).filter { it.isNotBlank() }
-            alignedSyllables.mapIndexed { i, syl ->
-                val propIdx = if (romanTokens.size > 1) (i * romanTokens.size) / alignedSyllables.size else 0
-                val sMs = kotlin.math.round(syl.syllable.startTime * 1000).toLong()
-                val eMs = kotlin.math.round(syl.syllable.endTime * 1000).toLong()
-                val token = romanTokens.getOrNull(propIdx).orEmpty()
+        alignedSyllables.mapIndexed { i, syl ->
+            val rw = rWords.getOrNull(i)
+            if (rw != null) {
+                val sMs = kotlin.math.round(rw.startTime * 1000).toLong()
+                val eMs = kotlin.math.round(rw.endTime * 1000).toLong()
+                val rawText = rw.text.stripBidiControls()
                 val text =
-                    if (token.isNotEmpty() && syl.syllable.hasTrailingSpace) {
-                        "$token "
+                    if (rw.hasTrailingSpace || syl.syllable.hasTrailingSpace || rawText.endsWith(" ")) {
+                        val trimmed = rawText.trimEnd()
+                        if (trimmed.isNotEmpty()) "$trimmed " else trimmed
                     } else {
-                        token
+                        rawText.trim()
                     }
                 Triple(text, sMs, eMs)
+            } else {
+                val sMs = kotlin.math.round(syl.syllable.startTime * 1000).toLong()
+                val eMs = kotlin.math.round(syl.syllable.endTime * 1000).toLong()
+                Triple("", sMs, eMs)
             }
         }
 

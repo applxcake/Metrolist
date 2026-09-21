@@ -65,6 +65,9 @@ private fun TextStyle.forDisplayedText(text: String): TextStyle =
         textDirection = if (isRtlText(text)) TextDirection.ContentOrRtl else TextDirection.ContentOrLtr,
     )
 
+internal fun LyricsEntry.hasTimedRomanization(): Boolean =
+    words?.any { !it.isBackground } == true && romanizedWords?.any { !it.isBackground } == true
+
 @Composable
 fun ActiveLyricsLineContent(
     entry: LyricsEntry,
@@ -83,10 +86,10 @@ fun ActiveLyricsLineContent(
     val romanized = entry.romanizedText?.takeIf { romanizationEnabled && it.isNotBlank() && it != entry.text }
     val romanizeAsMain = Settings.shared.lyricsRomanizeAsMain && romanized != null
     val mainText = if (romanizeAsMain) romanized else entry.text
-    val mainWords =
-        (if (romanizeAsMain) entry.romanizedWords else entry.words)
-            ?.filterNot(WordTimestamp::isBackground)
-            ?.takeIf { it.isNotEmpty() }
+    val originalWords = entry.words?.filterNot(WordTimestamp::isBackground)?.takeIf { it.isNotEmpty() }
+    val timedRomanizedWords = entry.romanizedWords?.filterNot(WordTimestamp::isBackground)?.takeIf { it.isNotEmpty() }
+    val mainWords = if (romanizeAsMain) timedRomanizedWords else originalWords
+    val secondaryWords = if (romanizeAsMain) originalWords else timedRomanizedWords
     val animationStyle = LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle)
     val isWordAnimationEnabled = animationStyle != LyricsAnimationStyle.NONE && mainWords != null
     val color = if (isActive) textColor else textColor.copy(alpha = 0.35f)
@@ -99,6 +102,7 @@ fun ActiveLyricsLineContent(
     val showSyllableRomanization =
         isWordAnimationEnabled &&
             romanized != null &&
+            entry.hasTimedRomanization() &&
             Settings.shared.lyricsSyllableRomanizationEnabled &&
             !isRtlText(displayText)
     val displayedSecondary = secondaryText?.takeUnless { showSyllableRomanization }
@@ -163,7 +167,7 @@ fun ActiveLyricsLineContent(
                 textMeasurer = textMeasurer,
                 isPlaying = isPlaying,
                 animationStyle = animationStyle,
-                romanizedWords = if (romanizeAsMain) entry.words else entry.romanizedWords,
+                romanizedWords = secondaryWords,
                 romanizedText = if (romanizeAsMain) entry.text else romanized,
                 showSyllableRomanization = showSyllableRomanization,
             )
@@ -233,12 +237,7 @@ internal fun InlineLyricsLine(
     val isRomanizationEnabled = Settings.shared.lyricsRomanizationEnabled
     val romanizeAsMain = isRomanizationEnabled && Settings.shared.lyricsRomanizeAsMain && !entry.romanizedText.isNullOrBlank()
     val mainText = if (romanizeAsMain) entry.romanizedText else entry.text
-    val allWords =
-        if (romanizeAsMain) {
-            entry.romanizedWords ?: entry.words
-        } else {
-            entry.words
-        }
+    val allWords = if (romanizeAsMain) entry.romanizedWords else entry.words
     val mainWords = remember(allWords) { allWords?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() } }
     val bgWords =
         remember(allWords) {
@@ -490,6 +489,7 @@ internal fun InlineLyricsLine(
 
             val isSyllableRomanizationActive =
                 isWordAnimEnabled && !mainWords.isNullOrEmpty() && distance <= 2 && isRomanizationEnabled &&
+                    entry.hasTimedRomanization() &&
                     Settings.shared.lyricsSyllableRomanizationEnabled &&
                     !isRtlContent
 
@@ -513,6 +513,7 @@ internal fun InlineLyricsLine(
                         animationStyle = animStyle,
                         romanizedWords = if (romanizeAsMain) entry.words else entry.romanizedWords,
                         romanizedText = if (romanizeAsMain) entry.text else entry.romanizedText,
+                        showSyllableRomanization = isSyllableRomanizationActive,
                     )
                 } else {
                     Text(
