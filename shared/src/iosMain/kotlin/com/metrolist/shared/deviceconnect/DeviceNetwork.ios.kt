@@ -1,3 +1,3 @@
 package com.metrolist.shared.deviceconnect
 
-actual fun getLocalIpV4Address(): String? = null
+internal actual fun getLocalIpV4Addresses(): List<String> = emptyList()

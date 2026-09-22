@@ -9,6 +9,8 @@ sealed class YTItem {
     abstract val id: String
     abstract val title: String
     abstract val thumbnail: String?
+    open val libraryAddedAt: Long? get() = null
+    open val libraryUpdatedAt: Long? get() = null
 }
 
 @Serializable
@@ -41,6 +43,8 @@ data class SongItem(
     val canonicalTitle: String? = null,
     val canonicalArtists: List<ArtistTiny>? = null,
     val explicitness: Boolean? = null,
+    override val libraryAddedAt: Long? = null,
+    override val libraryUpdatedAt: Long? = null,
 ) : YTItem()
 
 val SongItem.artworkExplicitness: Boolean?
@@ -60,6 +64,8 @@ data class AlbumItem(
     val songCount: Int? = null,
     val duration: Long? = null,
     val playtime: Long? = null,
+    override val libraryAddedAt: Long? = null,
+    override val libraryUpdatedAt: Long? = null,
 ) : YTItem()
 
 @Serializable
@@ -77,6 +83,8 @@ data class ArtistItem(
     val songCount: Int? = null,
     val playtime: Long? = null,
     val isBlocked: Boolean = false,
+    override val libraryAddedAt: Long? = null,
+    override val libraryUpdatedAt: Long? = null,
 ) : YTItem()
 
 fun ArtistItem.forArtistScreenMenu(): ArtistItem = copy(thumbnail = banner ?: thumbnail)
@@ -94,6 +102,8 @@ data class PlaylistItem(
     val description: String? = null,
     val isLocal: Boolean = false,
     val playtime: Long? = null,
+    override val libraryAddedAt: Long? = null,
+    override val libraryUpdatedAt: Long? = null,
 ) : YTItem()
 
 @Serializable
@@ -104,6 +114,8 @@ data class PodcastItem(
     val author: String? = null,
     val episodeCount: String? = null,
     val channelId: String? = null,
+    override val libraryAddedAt: Long? = null,
+    override val libraryUpdatedAt: Long? = null,
 ) : YTItem()
 
 @Serializable
@@ -118,6 +130,8 @@ data class EpisodeItem(
     val podcastId: String? = null,
     val saved: Boolean = false,
     val playlistSetVideoId: String? = null,
+    override val libraryAddedAt: Long? = null,
+    override val libraryUpdatedAt: Long? = null,
 ) : YTItem()
 
 internal fun YTItem.isAvailableOffline(cachedSongIds: Set<String>): Boolean =
@@ -138,6 +152,8 @@ fun EpisodeItem.toSongItem(podcastTitle: String? = null): SongItem =
         musicVideoType = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE",
         playlistSetVideoId = playlistSetVideoId,
         podcastId = podcastId,
+        libraryAddedAt = libraryAddedAt,
+        libraryUpdatedAt = libraryUpdatedAt,
     )
 
 @Serializable
@@ -456,13 +472,6 @@ enum class LyricsProvider {
     companion object {
         /** Strips these from persisted user order; they are not shown in lyrics source settings. */
         val alwaysLastFallbacks: List<LyricsProvider> = listOf(YOUTUBESUBTITLE, YOUTUBE)
-
-        /** Used after Lyprio replied successfully but found no lyrics. */
-        val lyprioMissFallbacks: List<LyricsProvider> = listOf(LRCLIB, ZEMER) + alwaysLastFallbacks
-
-        /** Used when Lyprio could not be reached or returned an error. */
-        val lyprioFailureFallbacks: List<LyricsProvider> =
-            listOf(LRCLIB, ZEMER, BETTERLYRICS, UNISON, SIMPMUSIC, KUGOU, PAXSENIX, LYRICSPLUS) + alwaysLastFallbacks
 
         /** Shown in lyrics source settings (reorder / enable). */
         val userConfigurable: List<LyricsProvider> =

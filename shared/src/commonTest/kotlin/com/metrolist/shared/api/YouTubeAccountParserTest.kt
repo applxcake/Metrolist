@@ -115,6 +115,44 @@ class YouTubeAccountParserTest {
     }
 
     @Test
+    fun accountMenuRejectsMissingOrBlankSourceName() {
+        assertNull(
+            parseAccountInfoResponse(
+                """
+                {
+                  "actions": [{
+                    "openPopupAction": {"popup": {"multiPageMenuRenderer": {
+                      "header": {"activeAccountHeaderRenderer": {
+                        "email": {"runs": [{"text": "user@example.invalid"}]}
+                      }}
+                    }}}
+                  }]
+                }
+                """.trimIndent(),
+            ),
+        )
+        assertNull(
+            parseAccountInfoResponse(
+                """
+                {"activeAccountHeaderRenderer": {"accountName": {"runs": [{"text": ""}]}}}
+                """.trimIndent(),
+            ),
+        )
+    }
+
+    @Test
+    fun accountMenuAcceptsLiteralUnknownSourceName() {
+        assertEquals(
+            "Unknown",
+            parseAccountInfoResponse(
+                """
+                {"activeAccountHeaderRenderer": {"accountName": {"runs": [{"text": "Unknown"}]}}}
+                """.trimIndent(),
+            )?.name,
+        )
+    }
+
+    @Test
     fun accountMenuUsesFallbackWhenTypedShapeDoesNotContainHeader() {
         val account =
             parseAccountInfoResponse(

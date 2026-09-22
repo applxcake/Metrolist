@@ -104,6 +104,7 @@ import com.metrolist.android.R
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.BottomSheetState
 import com.metrolist.android.ui.player.MusicVideoSurface
+import com.metrolist.android.ui.player.shouldShowMusicVideoSurface
 import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.ui.utils.nativeBlurCompat
@@ -114,7 +115,6 @@ import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.utils.shouldReduceVisualEffects
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
@@ -260,11 +260,14 @@ fun MiniPlayer(
             },
             videoPlayer = playerConnection.videoPlayer,
             showVideo =
-                isVideoViewerVisible &&
-                    Settings.shared.playVideosInMiniPlayer &&
-                    (bottomSheetState == null || bottomSheetState.isCollapsed) &&
-                    (isVideoModeActive || song.isVideoSong) &&
-                    playbackResource?.hasVideo == true,
+                shouldShowMusicVideoSurface(
+                    isVideoModeActive = isVideoModeActive,
+                    isVideoViewerVisible = isVideoViewerVisible,
+                    hasVideo = playbackResource?.hasVideo == true,
+                    presentationAllowed =
+                        Settings.shared.playVideosInMiniPlayer &&
+                            (bottomSheetState == null || bottomSheetState.isCollapsed),
+                ),
             focusRequester = cardFocusRequester,
         )
     }

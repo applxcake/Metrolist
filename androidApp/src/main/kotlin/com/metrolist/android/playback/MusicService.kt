@@ -4,7 +4,6 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
@@ -23,17 +22,14 @@ import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaConstants
-import androidx.media3.session.MediaController
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
-import androidx.media3.session.SessionToken
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import com.google.common.util.concurrent.MoreExecutors
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.android.cast.AndroidMdnsCastDiscovery
@@ -756,7 +752,6 @@ class MusicService :
     var media3Player: Player? = null
         private set
     private var mediaSession: MediaLibrarySession? = null
-    private var mediaController: MediaController? = null
     private lateinit var automotiveLibrary: AutomotiveMediaLibrary
     private val automotiveRootBrowsableOnly = ConcurrentHashMap<MediaSession.ControllerInfo, Boolean>()
     private val automotivePlaybackRequestGate =
@@ -1079,6 +1074,7 @@ class MusicService :
         playbackNetworkMonitor.start()
 
         setupNotificationChannel()
+        setShowNotificationForIdlePlayer(SHOW_NOTIFICATION_FOR_IDLE_PLAYER_NEVER)
 
         val mediaNotificationProvider =
             PromotedMediaNotificationProvider(
@@ -1127,7 +1123,6 @@ class MusicService :
             .restorePersistedAccounts()
 
         setupMediaSession()
-        setupMediaController()
         observePlaybackEvents()
         observeCastState()
         observeListeningHistory()
@@ -1331,6 +1326,7 @@ class MusicService :
                 .setSessionActivity(sessionActivityPendingIntent)
                 .setMediaButtonPreferences(ImmutableList.of(createLikeButton()))
                 .build()
+                .also(::addSession)
 
         serviceScope.launch {
             val shuffleLabel = getString(SharedRes.string.sharedShuffle)
@@ -1347,14 +1343,6 @@ class MusicService :
                 )
             }
         }
-    }
-
-    private fun setupMediaController() {
-        val sessionToken = SessionToken(this, ComponentName(this, MusicService::class.java))
-        val controllerFuture = MediaController.Builder(this, sessionToken).buildAsync()
-        controllerFuture.addListener({
-            mediaController = controllerFuture.get()
-        }, MoreExecutors.directExecutor())
     }
 
     private fun observePlaybackEvents() {
@@ -1395,13 +1383,21 @@ class MusicService :
 
         serviceScope.launch {
             player.queuePlaybackRequests.collectLatest { request ->
-                playQueueRequest(request)
+                try {
+                    playQueueRequest(request)
+                } finally {
+                    player.finishPlaybackTransition(request.requestId)
+                }
             }
         }
 
         serviceScope.launch {
-            player.streamFailure.collectLatest { failure ->
-                handleStreamFailure(failure)
+            player.streamFailure.collectLatest { request ->
+                try {
+                    handleStreamFailure(request.failure)
+                } finally {
+                    player.finishPlaybackRecovery(request.transitionId)
+                }
             }
         }
 
@@ -1833,7 +1829,11 @@ class MusicService :
             throw e
         } catch (e: Exception) {
             Timber.tag(TAG).e("Failed to refresh stream type=%s", e::class.simpleName)
-            RecoveryResourceResult(null, nextBudget, e)
+            RecoveryResourceResult(
+                PlaybackRecoveryPolicy.retainCurrentResourceAfterFailedRefresh(action, currentResource),
+                nextBudget,
+                e,
+            )
         }
     }
 
@@ -2980,6 +2980,8 @@ class MusicService :
                                 GlobalYouTubeRepository.instance.continueRadioQueue(token)
                             }
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         null
                     }
@@ -2999,6 +3001,8 @@ class MusicService :
                             GlobalYouTubeRepository.instance.startRadioQueue(seedSongId)
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     null
                 }
@@ -3609,7 +3613,6 @@ class MusicService :
         castManager.closeImmediately()
         serviceScope.cancel()
         playbackNetworkMonitor.stop()
-        mediaController?.release()
         mediaSession?.release()
         player.release()
         super.onDestroy()

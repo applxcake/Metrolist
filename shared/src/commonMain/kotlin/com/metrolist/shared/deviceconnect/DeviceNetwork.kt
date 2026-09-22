@@ -7,4 +7,6 @@
 
 package com.metrolist.shared.deviceconnect
 
-expect fun getLocalIpV4Address(): String?
+internal expect fun getLocalIpV4Addresses(): List<String>
+
+fun getLocalIpV4Address(): String? = getLocalIpV4Addresses().firstOrNull()

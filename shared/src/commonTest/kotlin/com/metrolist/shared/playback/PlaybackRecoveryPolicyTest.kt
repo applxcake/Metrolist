@@ -5,6 +5,7 @@ import com.metrolist.innertubex.sabr.SabrProtocolException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PlaybackRecoveryPolicyTest {
@@ -25,12 +26,33 @@ class PlaybackRecoveryPolicyTest {
             PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.DECODER, budget, 1_000L).action,
         )
         assertEquals(
+            PlaybackRecoveryAction.INVALIDATE_NETWORK,
+            PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.NETWORK, budget, 1_000L).action,
+        )
+        assertEquals(
             PlaybackRecoveryAction.NONE,
             PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.UNAVAILABLE, budget, 1_000L).action,
         )
         assertEquals(
             PlaybackRecoveryAction.NONE,
             PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.RATE_LIMIT, budget, 1_000L).action,
+        )
+    }
+
+    @Test
+    fun failedNetworkRefreshRetainsCurrentStreamForBoundedRetry() {
+        assertEquals(
+            "current",
+            PlaybackRecoveryPolicy.retainCurrentResourceAfterFailedRefresh(
+                PlaybackRecoveryAction.INVALIDATE_NETWORK,
+                "current",
+            ),
+        )
+        assertNull(
+            PlaybackRecoveryPolicy.retainCurrentResourceAfterFailedRefresh(
+                PlaybackRecoveryAction.REFRESH_URL,
+                "current",
+            ),
         )
     }
 

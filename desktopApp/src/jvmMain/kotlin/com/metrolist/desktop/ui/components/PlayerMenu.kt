@@ -370,7 +370,7 @@ fun LyricsActionsMenuCard(
                     ),
         ) {
             Surface(
-                modifier = modifier.width(320.dp).heightIn(max = 500.dp),
+                modifier = modifier.width(320.dp),
                 shape = ComponentShapes.MenuExteriorShape,
                 color = colorScheme.surfaceContainerLow,
                 shadowElevation = 4.dp,

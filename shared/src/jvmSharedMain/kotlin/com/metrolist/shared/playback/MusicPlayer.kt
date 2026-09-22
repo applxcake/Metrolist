@@ -180,6 +180,7 @@ actual class MusicPlayer actual constructor() {
                 var stalledPlayer: AudioPlayer? = null
                 var stalledPlaybackInstanceId = 0L
                 var sampledSong: SongItem? = null
+                var bufferedPosition = 0L
                 val (playing, position, duration) =
                     synchronized(playerLock) {
                         sampledSong = _currentSong.value
@@ -218,6 +219,7 @@ actual class MusicPlayer actual constructor() {
                                 )
                             }
                             val duration = playbackPlayer.getDuration()
+                            bufferedPosition = playbackPlayer.getBufferedPositionMs()
                             if (
                                 progressWatchdog.observe(
                                     playbackInstanceId = currentPlaybackInstanceId,
@@ -258,12 +260,7 @@ actual class MusicPlayer actual constructor() {
                 }
                 _isPlaying.value = playing
                 _currentPosition.value = position
-                _bufferedPosition.value =
-                    if (duration > 0L) {
-                        audioPlayer.getBufferedPositionMs().coerceIn(position, duration)
-                    } else {
-                        0L
-                    }
+                _bufferedPosition.value = boundedBufferedPosition(position, bufferedPosition, duration)
                 _duration.value = duration
                 if (duration > 0L) {
                     queue.updateCurrentDuration((duration + 999L) / 1000L, sampledSong)?.let { updatedSong ->
@@ -837,12 +834,7 @@ actual class MusicPlayer actual constructor() {
         get() = queue.isShuffled
 
     fun retryPendingQueuePlayback(): Boolean {
-        if (
-            _loadFailure.value == null &&
-            (currentPlaybackInstanceId != 0L || currentPlaybackResource.value != null)
-        ) {
-            return false
-        }
+        if (!shouldRetryPlayback(playbackReady, _loadFailure.value != null)) return false
         val pending = _currentSong.value ?: return false
         val current = queue.currentSong()?.takeIf { it === pending } ?: return false
         requestQueuePlayback(current)
@@ -1295,14 +1287,12 @@ actual class MusicPlayer actual constructor() {
                         synchronized(playerLock) {
                             when (failedPlayer) {
                                 audioPlayer -> {
-                                    failedPlayer.close()
                                     failedReporter = playbackReporter
                                     failedPlaybackInstanceId = currentPlaybackInstanceId
                                     primaryVideoId?.let { it to currentPlaybackInstanceId }
                                 }
 
                                 nextPlayer -> {
-                                    failedPlayer.close()
                                     failedReporter = nextPlaybackReporter
                                     failedPlaybackInstanceId = nextPlaybackInstanceId
                                     failedNextPlayer = true
@@ -1319,11 +1309,11 @@ actual class MusicPlayer actual constructor() {
                                 }
 
                                 else -> {
-                                    failedPlayer.close()
                                     null
                                 }
                             }
                         }
+                    failedPlayer.closeAsync()
                     failedReporter?.let { reporter ->
                         if (failedNextPlayer) {
                             reporter.onPlaybackStopped(failedPlaybackInstanceId, failedPositionMs)
@@ -1548,6 +1538,17 @@ actual class MusicPlayer actual constructor() {
         private const val RECOVERY_SEEK_TIMEOUT_MS = 15_000L
     }
 }
+
+internal fun boundedBufferedPosition(
+    positionMs: Long,
+    bufferedPositionMs: Long,
+    durationMs: Long,
+): Long = if (durationMs > 0L) maxOf(positionMs, bufferedPositionMs).coerceIn(0L, durationMs) else 0L
+
+internal fun shouldRetryPlayback(
+    playbackReady: Boolean,
+    hasLoadFailure: Boolean,
+): Boolean = !playbackReady || hasLoadFailure
 
 internal class PlaybackProgressWatchdog(
     private val timeoutMs: Long = 12_000L,

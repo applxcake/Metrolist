@@ -150,6 +150,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.state.coreModule
 import com.metrolist.shared.ui.components.LoadingScreen
@@ -336,7 +337,13 @@ private fun WindowScope.AppContent(
                         UiState.showSwitchChannel = false
                     },
                     onAuthDataExtracted = { cookie, visitorData, dataSyncId, authUser ->
-                        AuthState.updateAuth(cookie, visitorData, dataSyncId, authUser)
+                        AuthState.updateAuth(
+                            cookie,
+                            visitorData,
+                            dataSyncId,
+                            authUser,
+                            accountInfo = GlobalYouTubeRepository.instance.lastAccountInfo,
+                        )
                         UiState.showSignIn = false
                         UiState.showSwitchChannel = false
                         UiState.appRefreshKey++
@@ -543,6 +550,7 @@ private fun shutdownApp(onComplete: () -> Unit) {
         val deviceConnectRelease = launch { runCatching { DesktopDeviceConnect.manager.release() } }
         try {
             runCatching { PlayerState.release() }
+            runCatching { DiscordRpcManager.destroy() }
             runCatching { ComposeTrayManager.cleanup() }
             runCatching { SongCacheManager.release() }
             runCatching { DownloadManager.release() }

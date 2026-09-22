@@ -18,6 +18,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -95,6 +96,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -679,8 +681,16 @@ internal fun SharedSettingsRegistryScreen(
         }
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val expanded = host.platform == SettingsPlatform.DESKTOP && maxWidth >= 840.dp
+    var containerWidth by remember { mutableIntStateOf(0) }
+    val expanded =
+        host.platform == SettingsPlatform.DESKTOP &&
+            with(LocalDensity.current) { containerWidth.toDp() >= 840.dp }
+    Box(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .onSizeChanged { containerWidth = it.width },
+    ) {
         val gestureBackProgress =
             NavigationBackHandler(
                 enabled = !expanded && selectedPageName != null && !isBackSettling,
@@ -2963,7 +2973,7 @@ private fun SettingsRootRow(
                     width = if (focused) 3.dp else 0.dp,
                     color = if (focused) MaterialTheme.colorScheme.primary else Color.Transparent,
                     shape = shape,
-                ).clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+                ).clickable(interactionSource = interactionSource, indication = LocalIndication.current, onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -3116,7 +3126,7 @@ private fun SettingsItemRow(
                                 enabled = interactive,
                                 role = Role.Switch,
                                 interactionSource = interactionSource,
-                                indication = null,
+                                indication = LocalIndication.current,
                                 onValueChange = {
                                     item.onCheckedChange?.invoke(it)
                                     onSettingValueChanged()
@@ -3126,7 +3136,7 @@ private fun SettingsItemRow(
                             Modifier.clickable(
                                 enabled = interactive,
                                 interactionSource = interactionSource,
-                                indication = null,
+                                indication = LocalIndication.current,
                                 onClick =
                                     if (item.control == SettingsControl.CHOICE) {
                                         { choiceMenuExpanded = true }

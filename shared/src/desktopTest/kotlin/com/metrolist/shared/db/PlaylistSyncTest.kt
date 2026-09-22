@@ -16,6 +16,7 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -49,6 +50,44 @@ class PlaylistSyncTest {
                 assertEquals("remote", playlists.single().browseId)
                 assertEquals("Renamed", playlists.single().name)
                 assertTrue(playlists.single().isEditable)
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun partialLibraryRowsPreserveHydratedPlaylistMetadata() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-playlist-metadata", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val updatedAt = LocalDateTime(2026, 1, 2, 3, 4)
+                database.dao().upsert(
+                    PlaylistEntity(
+                        id = "cached",
+                        name = "Cached",
+                        browseId = "PLremote",
+                        thumbnailUrl = "https://example.com/hydrated.jpg",
+                        remoteSongCount = 12,
+                        lastUpdateTime = updatedAt,
+                    ),
+                )
+
+                database.syncRemotePlaylists(
+                    listOf(
+                        PlaylistItem(id = "VLPLremote", title = "Renamed", thumbnail = null),
+                        PlaylistItem(id = "VLPLfresh", title = "Fresh", thumbnail = null, songCount = "12 songs"),
+                    ),
+                )
+
+                val stored = database.dao().findPlaylistEntity("PLremote")!!
+                assertEquals("Renamed", stored.name)
+                assertEquals("https://example.com/hydrated.jpg", stored.thumbnailUrl)
+                assertEquals(12, stored.remoteSongCount)
+                assertEquals(updatedAt, stored.lastUpdateTime)
+                assertEquals(12, database.dao().findPlaylistEntity("PLfresh")?.remoteSongCount)
             } finally {
                 database.close()
                 Files.deleteIfExists(path)

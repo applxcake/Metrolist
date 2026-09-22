@@ -544,10 +544,15 @@ fun PlayerScreen(
         }
     }
 
+    val shouldPresentMusicVideo =
+        shouldShowMusicVideoSurface(
+            isVideoModeActive = isVideoModeActive,
+            isVideoViewerVisible = isVideoViewerVisible,
+            hasVideo = playbackResource?.hasVideo == true,
+        )
     val showVideoSurface =
-        isVideoViewerVisible &&
+        shouldPresentMusicVideo &&
             !bottomSheetState.isCollapsed &&
-            playbackResource?.hasVideo == true &&
             !uiState.isLyricsVisible
 
     val isCanvasBackdropVisible =
@@ -576,17 +581,18 @@ fun PlayerScreen(
     )
 
     var lastFetchedSongId by remember { mutableStateOf<String?>(null) }
+    val shouldLoadLyrics = uiState.isLyricsVisible || Settings.shared.showLyricsOnPlayer
 
-    LaunchedEffect(currentSong?.id, uiState.isLyricsVisible) {
-        if (uiState.isLyricsVisible && currentSong != null && lastFetchedSongId != currentSong.id) {
+    LaunchedEffect(currentSong?.id, shouldLoadLyrics) {
+        if (shouldLoadLyrics && currentSong != null && lastFetchedSongId != currentSong.id) {
             lastFetchedSongId = currentSong.id
             viewModel.loadLyrics(currentSong)
         }
     }
 
     val nextSong = queueItems.getOrNull(currentQueueIndex + 1)
-    LaunchedEffect(currentSong?.id, nextSong?.id, uiState.isLyricsVisible) {
-        if (uiState.isLyricsVisible && nextSong != null) {
+    LaunchedEffect(currentSong?.id, nextSong?.id, shouldLoadLyrics) {
+        if (shouldLoadLyrics && nextSong != null) {
             viewModel.currentPosition
                 .map { it >= 30_000L }
                 .distinctUntilChanged()
@@ -894,7 +900,7 @@ fun PlayerScreen(
                         uiState = uiState,
                         textBackgroundColor = textBackgroundColor,
                         videoPlayer = videoPlayer,
-                        playbackResource = playbackResource,
+                        showVideoSurface = shouldPresentMusicVideo,
                         onNavigateToArtist = onNavigateToArtist,
                         onToggleLike = viewModel::toggleLike,
                         onShareSong = viewModel::shareSong,
@@ -1336,8 +1342,11 @@ fun PlayerScreen(
                                                             },
                                                 )
                                             } else if (
-                                                !usesFullscreenThumbnail &&
-                                                !usesCanvasThumbnail &&
+                                                shouldShowStaticPlayerArtwork(
+                                                    usesFullscreenThumbnail = usesFullscreenThumbnail,
+                                                    usesCanvasThumbnail = usesCanvasThumbnail,
+                                                    animatedCoverUrl = fullscreenCanvasUrl,
+                                                ) &&
                                                 currentSong?.displayThumbnail != null &&
                                                 !(
                                                     isVideoModeActive &&
@@ -1409,14 +1418,19 @@ fun PlayerScreen(
                                                 songId = currentSong?.id,
                                                 timingOffsetMs = uiState.lyricsOffsetMs,
                                                 isPlaying = isPlaying,
-                                                textColor = textBackgroundColor,
+                                                textColor =
+                                                    if (usesFullscreenThumbnail) {
+                                                        Color.White
+                                                    } else {
+                                                        textBackgroundColor
+                                                    },
                                                 isCasting = castState.isConnected,
                                                 modifier =
                                                     Modifier
                                                         .fillMaxWidth()
                                                         .then(
                                                             if (usesFullscreenThumbnail) {
-                                                                Modifier.background(Color.Black.copy(alpha = 0.38f))
+                                                                Modifier.background(Color.Black.copy(alpha = 0.65f))
                                                             } else {
                                                                 Modifier
                                                             },
@@ -1805,7 +1819,16 @@ fun PlayerScreen(
                 }
             }
 
-            if (bottomSheetState.isExpanded && isPlaybackLoading) {
+            val hasVisibleVideoTransitionIndicator =
+                isVideoModeResolving &&
+                    showVideoButton &&
+                    !uiState.isFullscreen &&
+                    (useLandscapeLayout || !uiState.isLyricsVisible) &&
+                    !canvasMinimalUi
+            if (
+                bottomSheetState.isExpanded &&
+                shouldShowPlayerLoadingScreen(isPlaybackLoading, hasVisibleVideoTransitionIndicator)
+            ) {
                 LoadingScreen()
             }
 
@@ -3173,20 +3196,23 @@ private fun ActiveLyricsLine(
             modifier = Modifier.padding(top = 16.dp).fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
+            val style =
+                MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                )
+            val reservedLineHeight = with(LocalDensity.current) { style.lineHeight.toDp() * 2 }
             AnimatedContent(
                 targetState = currentLine,
                 transitionSpec = {
                     (fadeIn(animationSpec = tween(400)) togetherWith fadeOut(animationSpec = tween(400)))
                         .using(SizeTransform(clip = true))
                 },
+                contentAlignment = Alignment.Center,
                 label = "activeLyricLineSwitch",
+                modifier = Modifier.sizeIn(minHeight = reservedLineHeight),
             ) { line ->
                 if (line != null) {
-                    val style =
-                        MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                        )
                     ActiveLyricsLineContent(
                         entry = line,
                         isActive = lyricsPosition in line.time..lineEndTime,

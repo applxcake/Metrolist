@@ -39,6 +39,24 @@ class DeviceDiscoveryDesktopTest {
     }
 
     @Test
+    fun ignoresContainerAndTunnelInterfaces() {
+        listOf("docker0", "br-deadbeef", "veth0", "tun0", "wg0").forEach {
+            assertFalse(isDeviceConnectLanInterfaceName(it), it)
+        }
+        listOf("eth0", "enp1s0", "wlan0").forEach {
+            assertTrue(isDeviceConnectLanInterfaceName(it), it)
+        }
+    }
+
+    @Test
+    fun serverAllowsOnlyLoopbackOrLanClients() {
+        assertTrue(isDeviceConnectAllowedClientAddress("127.0.0.1"))
+        assertTrue(isDeviceConnectAllowedClientAddress("192.168.1.4"))
+        assertFalse(isDeviceConnectAllowedClientAddress("203.0.113.4"))
+        assertFalse(isDeviceConnectAllowedClientAddress("example.com"))
+    }
+
+    @Test
     fun unregisterWorkersFinishEveryInterfaceAndPropagateFailures() {
         val ready = CountDownLatch(3)
         val attempts = AtomicInteger()

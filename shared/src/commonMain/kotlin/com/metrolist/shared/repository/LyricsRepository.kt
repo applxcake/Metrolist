@@ -140,7 +140,11 @@ class LyricsRepository(
         artist: String,
         duration: Long?,
         album: String? = null,
-        preferredProviders: List<LyricsProvider>? = null,
+        preferredProviders: List<LyricsProvider> =
+            LyricsProvider.preferredProvidersForFetch(
+                LyricsProvider.parseUserOrderFromStoredCsv(Settings.shared.lyricsProviderOrder),
+                LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders),
+            ),
         skipCache: Boolean = false,
     ): LyricsWithProviderModel? {
         val cachedLyrics = databaseDao?.cachedLyrics(videoId)
@@ -154,17 +158,16 @@ class LyricsRepository(
         }
 
         val providers =
-            (preferredProviders ?: listOf(LyricsProvider.LYPRIO))
+            preferredProviders
                 .asSequence()
                 .filter { it != LyricsProvider.AUTO }
                 .distinct()
-                .toMutableList()
+                .toList()
 
         var finalResult: LyricsWithProviderModel? = null
         var bestTimingQuality = -1
         var bestProviderIndex = Int.MAX_VALUE
         var hadProviderFailure = false
-        var searchCompleted = preferredProviders == null
         val candidateLock = Mutex()
 
         suspend fun recordCandidate(
@@ -187,48 +190,31 @@ class LyricsRepository(
             }
         }
 
-        if (preferredProviders == null) {
-            var index = 0
-            while (index < providers.size) {
-                val provider = providers[index++]
-                val fetch = fetchProviderLyrics(videoId, title, artist, duration, album, provider)
-                hadProviderFailure = hadProviderFailure || fetch.failed
-                val result = validProviderLyrics(fetch)?.first
-                if (result != null) {
-                    finalResult = result
-                    break
-                }
-                if (provider == LyricsProvider.LYPRIO) {
-                    providers += if (fetch.failed) LyricsProvider.lyprioFailureFallbacks else LyricsProvider.lyprioMissFallbacks
-                }
-            }
-        } else {
-            searchCompleted =
-                coroutineScope {
-                    val searches =
-                        providers.mapIndexed { index, provider ->
-                            async {
-                                recordCandidate(
-                                    index,
-                                    fetchProviderLyrics(videoId, title, artist, duration, album, provider),
-                                )
-                            }
+        val searchCompleted =
+            coroutineScope {
+                val searches =
+                    providers.mapIndexed { index, provider ->
+                        async {
+                            recordCandidate(
+                                index,
+                                fetchProviderLyrics(videoId, title, artist, duration, album, provider),
+                            )
                         }
-                    val completedWithinQualityWindow =
-                        withTimeoutOrNull(QUALITY_SEARCH_TIMEOUT_MS.milliseconds) {
-                            searches.awaitAll()
-                            true
-                        } == true
-                    if (completedWithinQualityWindow || candidateLock.withLock { finalResult == null }) {
+                    }
+                val completedWithinQualityWindow =
+                    withTimeoutOrNull(QUALITY_SEARCH_TIMEOUT_MS.milliseconds) {
                         searches.awaitAll()
                         true
-                    } else {
-                        searches.forEach { it.cancel() }
-                        searches.joinAll()
-                        false
-                    }
+                    } == true
+                if (completedWithinQualityWindow || candidateLock.withLock { finalResult == null }) {
+                    searches.awaitAll()
+                    true
+                } else {
+                    searches.forEach { it.cancel() }
+                    searches.joinAll()
+                    false
                 }
-        }
+            }
 
         if (databaseDao != null && (finalResult != null || (searchCompleted && !hadProviderFailure))) {
             currentCoroutineContext().ensureActive()

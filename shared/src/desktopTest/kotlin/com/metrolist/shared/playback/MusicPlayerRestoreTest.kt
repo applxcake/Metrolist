@@ -19,6 +19,20 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class MusicPlayerRestoreTest {
     @Test
+    fun bufferedPositionHandlesPlaybackPastReportedDuration() {
+        assertEquals(1_000L, boundedBufferedPosition(positionMs = 1_001L, bufferedPositionMs = 800L, durationMs = 1_000L))
+        assertEquals(700L, boundedBufferedPosition(positionMs = 500L, bufferedPositionMs = 700L, durationMs = 1_000L))
+        assertEquals(0L, boundedBufferedPosition(positionMs = 500L, bufferedPositionMs = 700L, durationMs = 0L))
+    }
+
+    @Test
+    fun failedPreparedPlaybackCanBeRetried() {
+        assertFalse(shouldRetryPlayback(playbackReady = true, hasLoadFailure = false))
+        assertTrue(shouldRetryPlayback(playbackReady = false, hasLoadFailure = false))
+        assertTrue(shouldRetryPlayback(playbackReady = true, hasLoadFailure = true))
+    }
+
+    @Test
     fun pendingDevicePlaybackPreparesSilentlyAndRejectsStaleTransitions() =
         runBlocking {
             assumeAudioOutputAvailable()

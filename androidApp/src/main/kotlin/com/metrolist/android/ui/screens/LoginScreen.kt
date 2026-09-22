@@ -66,10 +66,8 @@ import com.metrolist.android.LocalIsTv
 import com.metrolist.android.R
 import com.metrolist.android.ui.tv.tvFocusHighlight
 import com.metrolist.android.utils.startActivitySafely
-import com.metrolist.innertubex.models.AccountInfo
 import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.shared.auth.AuthManager
-import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.AccountPickerList
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
@@ -222,14 +220,18 @@ fun LoginScreen(
     suspend fun finalizeLogin(authData: AuthData) {
         currentCoroutineContext().ensureActive()
         try {
-            authManager.saveCredentials(
-                cookie = authData.cookie,
-                visitorData = authData.visitorData,
-                dataSyncId = authData.dataSyncId,
-                accountInfo = AccountInfo("", null, null, null),
-                authUser = authData.authUser,
-            )
-            authManager.fetchAndSaveAccountInfo()
+            if (
+                !authManager.validateAndSaveCredentials(
+                    cookie = authData.cookie,
+                    visitorData = authData.visitorData,
+                    dataSyncId = authData.dataSyncId,
+                    authUser = authData.authUser,
+                )
+            ) {
+                errorMessage = loginError
+                loginStage = LoginStage.Authenticating
+                return
+            }
             SongLikeState.refreshLikesFromRemoteAsync()
 
             delay(300.milliseconds)
@@ -263,14 +265,12 @@ fun LoginScreen(
         loginStage = LoginStage.CheckingAccounts
         val accounts =
             try {
-                authManager.withTemporaryCredentials(
+                authManager.fetchAccounts(
                     cookie = authData.cookie,
                     visitorData = authData.visitorData,
                     dataSyncId = authData.dataSyncId,
                     authUser = authData.authUser,
-                ) {
-                    GlobalYouTubeRepository.instance.getAccountsList()
-                }
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -7,8 +7,6 @@
 
 package com.metrolist.shared.deviceconnect
 
-import java.net.Inet4Address
-import java.net.NetworkInterface
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -40,7 +38,7 @@ actual class DeviceDiscoveryController actual constructor(
     private var discovering = false
 
     init {
-        localAddresses().forEach { address ->
+        deviceConnectLanIpv4Addresses().forEach { address ->
             runCatching { JmDNS.create(address, "Metrolist") }
                 .onSuccess { instances += it }
                 .onFailure { reportError("mDNS unavailable on ${address.hostAddress}: ${it.message}", it) }
@@ -195,18 +193,6 @@ actual class DeviceDiscoveryController actual constructor(
         unregisterFailure?.let { throw it }
         reportClosed()
     }
-
-    private fun localAddresses(): List<Inet4Address> =
-        runCatching {
-            NetworkInterface
-                .getNetworkInterfaces()
-                .toList()
-                .filter { it.isUp && !it.isLoopback && !it.isVirtual }
-                .flatMap { it.inetAddresses.toList() }
-                .filterIsInstance<Inet4Address>()
-                .filter { !it.isLoopbackAddress && !it.isLinkLocalAddress }
-                .distinct()
-        }.getOrDefault(emptyList())
 
     private fun serviceType() = "${DeviceConnectManager.SERVICE_TYPE}local."
 

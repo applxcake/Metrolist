@@ -258,12 +258,12 @@ class HomeViewModel(
                     lastFmObsession = null,
                 )
             _uiState.value = restored.withoutBlockedContent()
-            if (restoredState.selectedChip == null) {
+            if (restoredState.selectedChip != null) {
+                cachedSelectedChipContent = restored
+            } else if (!restoredState.isAllContentPending) {
                 val locale = GlobalYouTube.innerTube.locale
                 lastKnownLocaleSignature = "${locale.hl}:${locale.gl}"
                 cachedAllContent = restored
-            } else {
-                cachedSelectedChipContent = restored
             }
             scope.launch {
                 val restoredMetadata =
@@ -273,7 +273,7 @@ class HomeViewModel(
                         .associate { it.id to it.toSongItem() }
                 _uiState.update { state ->
                     val hydratedState = state.withLocalSongMetadata(restoredMetadata).withoutBlockedContent()
-                    if (hydratedState.selectedChip == null) {
+                    if (hydratedState.selectedChip == null && !hydratedState.isAllContentPending) {
                         val hydratedUserPlaylistIds = hydratedState.userPlaylists.map { it.id.removePrefix("VL") }.toSet()
                         speedDialRecommendationItems =
                             hydratedState
@@ -613,6 +613,7 @@ class HomeViewModel(
                                 isLoading = false,
                                 isRefreshing = false,
                                 isContentLoading = false,
+                                isAllContentPending = isFiltered && _uiState.value.isAllContentPending,
                                 isLoadingMore = false,
                                 chips = homePageData.chips,
                                 continuation = homePageData.continuation,
@@ -839,7 +840,7 @@ class HomeViewModel(
     }
 
     private fun cacheAllContentState(state: HomeUiState = _uiState.value) {
-        if (isFilteredHome(state.selectedChip?.params, state.selectedChip?.browseId ?: "FEmusic_home")) return
+        if (!isCacheableAllContent(state)) return
         val locale = GlobalYouTube.innerTube.locale
         lastKnownLocaleSignature = "${locale.hl}:${locale.gl}"
         cachedAllContent =
@@ -1034,8 +1035,7 @@ class HomeViewModel(
         val cached = cachedAllContent?.takeIf { lastKnownLocaleSignature == currentSignature }
         if (cached != null) {
             val restored =
-                cached.copy(
-                    selectedChip = null,
+                homeContentForAllSelection(_uiState.value, cached).copy(
                     isLoading = false,
                     isRefreshing = false,
                     isContentLoading = false,
@@ -1054,6 +1054,12 @@ class HomeViewModel(
         } else {
             cachedAllContent = null
             lastKnownLocaleSignature = currentSignature
+            _uiState.update {
+                homeContentForAllSelection(it, cachedAllContent).copy(
+                    isContentLoading = true,
+                    error = null,
+                )
+            }
             loadHomeData()
         }
     }
@@ -1298,6 +1304,7 @@ class HomeViewModel(
         val isLoading: Boolean = false,
         val isRefreshing: Boolean = false,
         val isContentLoading: Boolean = false,
+        val isAllContentPending: Boolean = false,
         val isLoadingMore: Boolean = false,
         val loadMoreError: Boolean = false,
         val error: String? = null,
@@ -1403,6 +1410,19 @@ internal fun homeContentForCurrentSelection(
     } else {
         cachedSelectedChipContent?.takeIf { it.selectedChip == currentState.selectedChip }
     } ?: currentState
+
+internal fun homeContentForAllSelection(
+    currentState: HomeViewModel.HomeUiState,
+    cachedAllContent: HomeViewModel.HomeUiState?,
+): HomeViewModel.HomeUiState =
+    (cachedAllContent ?: currentState).copy(
+        selectedChip = null,
+        isAllContentPending = cachedAllContent == null,
+    )
+
+internal fun isCacheableAllContent(state: HomeViewModel.HomeUiState): Boolean =
+    !state.isAllContentPending &&
+        !isFilteredHome(state.selectedChip?.params, state.selectedChip?.browseId ?: "FEmusic_home")
 
 internal fun homeContentAfterBlockedContentChange(
     currentState: HomeViewModel.HomeUiState,

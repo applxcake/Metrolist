@@ -1,4 +1,4 @@
-/**
+/*
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -367,20 +367,28 @@ class AudioCacheManager(
         val tempFile = File(tempDir, "$safeId.tmp")
 
         try {
-            val rangeMimeType =
-                if (kind == KIND_DOWNLOAD || resource.useRangeChunks) {
-                    runCatching { downloadWithRanges(resource, tempFile, control, onProgress) }
-                        .onFailure { Timber.tag(TAG).w(it, "range download failed, falling back to single stream") }
-                        .getOrNull()
-                } else {
-                    null
-                }
-            val mimeType = rangeMimeType ?: downloadSingleStream(resource, tempFile, control, onProgress)
+            val mimeType =
+                try {
+                    val rangeMimeType =
+                        if (kind == KIND_DOWNLOAD || resource.useRangeChunks) {
+                            runCatching { downloadWithRanges(resource, tempFile, control, onProgress) }
+                                .onFailure { Timber.tag(TAG).w(it, "range download failed, falling back to single stream") }
+                                .getOrNull()
+                        } else {
+                            null
+                        }
+                    val downloadedMimeType = rangeMimeType ?: downloadSingleStream(resource, tempFile, control, onProgress)
 
-            if (tempFile.length() < MIN_AUDIO_BYTES) {
-                tempFile.delete()
-                error("Downloaded audio is too small")
-            }
+                    if (tempFile.length() < MIN_AUDIO_BYTES) {
+                        tempFile.delete()
+                        error("Downloaded audio is too small")
+                    }
+                    downloadedMimeType
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    throw DownloadTransferException(e)
+                }
 
             var storedMimeType = mimeType
             var sourceFile = tempFile
@@ -953,6 +961,10 @@ class AudioCacheManager(
         private const val TAG = "AudioCacheManager"
     }
 }
+
+internal class DownloadTransferException(
+    cause: Exception,
+) : Exception(cause.message, cause)
 
 class AudioDownloadControl {
     @Volatile

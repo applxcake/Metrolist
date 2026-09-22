@@ -77,7 +77,7 @@ internal fun rememberMediaDownloadAction(
         if (allDownloaded) {
             if (item is PlaylistItem) downloadManager.stopTrackingPlaylist(item.id)
             scope.launch {
-                val removed = downloadedIds.count { audioCacheManager.removeDownload(it) }
+                val removed = removeMediaDownloads(effectiveSongIds, downloadedIds, audioCacheManager::removeDownload)
                 Toast
                     .makeText(
                         context,
@@ -112,3 +112,9 @@ internal fun areAllSongsDownloaded(
     songIds: Set<String>,
     downloadedIds: Set<String>,
 ): Boolean = songIds.isNotEmpty() && downloadedIds.containsAll(songIds)
+
+internal suspend fun removeMediaDownloads(
+    songIds: Set<String>,
+    downloadedIds: Set<String>,
+    removeDownload: suspend (String) -> Boolean,
+): Int = songIds.count { it in downloadedIds && removeDownload(it) }

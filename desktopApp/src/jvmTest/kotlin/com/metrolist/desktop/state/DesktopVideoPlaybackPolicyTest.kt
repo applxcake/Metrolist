@@ -1,5 +1,6 @@
 package com.metrolist.desktop.state
 
+import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.CounterpartSegment
 import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_VIDEO
@@ -148,6 +149,32 @@ class DesktopVideoPlaybackPolicyTest {
             ),
         )
         assertEquals(0, tracker.trackedRefreshCount)
+    }
+
+    @Test
+    fun repeatedAttestationFailureFallsBackToDirectPlayback() {
+        assertFalse(
+            shouldDisableSabrForRecovery(
+                PlaybackFailureCategory.SABR_ATTESTATION,
+                PlaybackRecoveryAction.REFRESH_TOKEN,
+            ),
+        )
+        assertTrue(
+            shouldDisableSabrForRecovery(
+                PlaybackFailureCategory.SABR_ATTESTATION,
+                PlaybackRecoveryAction.RETRY_CLIENT,
+            ),
+        )
+        assertFalse(
+            shouldDisableSabrForRecovery(
+                PlaybackFailureCategory.SABR_PROTOCOL,
+                PlaybackRecoveryAction.RETRY_CLIENT,
+            ),
+        )
+
+        val directHints = directPlaybackRecoveryHints(ContentHints(sabrFirst = true))
+        assertFalse(directHints.sabrFirst)
+        assertFalse(directHints.allowSabr)
     }
 
     @Test

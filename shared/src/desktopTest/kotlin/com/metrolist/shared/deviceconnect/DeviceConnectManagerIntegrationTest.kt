@@ -785,7 +785,7 @@ class DeviceConnectManagerIntegrationTest {
                         serviceName = "missing-service",
                         deviceId = "missing-device",
                         deviceName = "Missing",
-                        host = "192.0.2.1",
+                        host = "192.168.2.1",
                         port = 40_000,
                     )
                 left.reportDiscoveredDeviceForTest(missing)

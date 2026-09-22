@@ -27,6 +27,12 @@ data class PlaylistLibraryStats(
     val playtime: Long?,
 )
 
+private const val PLAYLIST_SONG_COUNT =
+    "CASE WHEN isLocal OR browseId IS NULL " +
+        "THEN (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) " +
+        "ELSE COALESCE(NULLIF(remoteSongCount, 0), " +
+        "NULLIF((SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id), 0), remoteSongCount, 0) END"
+
 @Dao
 interface PlaylistDao {
     @Transaction
@@ -35,31 +41,31 @@ interface PlaylistDao {
 
     @Transaction
     @Query(
-        "SELECT *, COALESCE(NULLIF((SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id), 0), remoteSongCount, 0) AS songCount FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY rowId",
+        "SELECT *, $PLAYLIST_SONG_COUNT AS songCount FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY rowId",
     )
     fun playlistsByCreateDateAsc(): Flow<List<Playlist>>
 
     @Transaction
     @Query(
-        "SELECT *, COALESCE(NULLIF((SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id), 0), remoteSongCount, 0) AS songCount FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY lastUpdateTime",
+        "SELECT *, $PLAYLIST_SONG_COUNT AS songCount FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY lastUpdateTime",
     )
     fun playlistsByUpdatedDateAsc(): Flow<List<Playlist>>
 
     @Transaction
     @Query(
-        "SELECT *, COALESCE(NULLIF((SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id), 0), remoteSongCount, 0) AS songCount FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY name",
+        "SELECT *, $PLAYLIST_SONG_COUNT AS songCount FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY name",
     )
     fun playlistsByNameAsc(): Flow<List<Playlist>>
 
     @Transaction
     @Query(
-        "SELECT *, COALESCE(NULLIF((SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id), 0), remoteSongCount, 0) AS songCount FROM playlist WHERE isEditable AND bookmarkedAt IS NOT NULL ORDER BY name",
+        "SELECT *, $PLAYLIST_SONG_COUNT AS songCount FROM playlist WHERE isEditable AND bookmarkedAt IS NOT NULL ORDER BY name",
     )
     fun editablePlaylistsByNameAsc(): Flow<List<Playlist>>
 
     @Transaction
     @Query(
-        "SELECT *, COALESCE(NULLIF((SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id), 0), remoteSongCount, 0) AS songCount FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY songCount",
+        "SELECT *, $PLAYLIST_SONG_COUNT AS songCount FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY songCount",
     )
     fun playlistsBySongCountAsc(): Flow<List<Playlist>>
 
@@ -76,19 +82,19 @@ interface PlaylistDao {
 
     @Transaction
     @Query(
-        "SELECT *, COALESCE(NULLIF((SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id), 0), remoteSongCount, 0) AS songCount FROM playlist WHERE id = :playlistId",
+        "SELECT *, $PLAYLIST_SONG_COUNT AS songCount FROM playlist WHERE id = :playlistId",
     )
     fun playlist(playlistId: String): Flow<Playlist?>
 
     @Transaction
     @Query(
-        "SELECT *, COALESCE(NULLIF((SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id), 0), remoteSongCount, 0) AS songCount FROM playlist WHERE isEditable AND bookmarkedAt IS NOT NULL ORDER BY rowId",
+        "SELECT *, $PLAYLIST_SONG_COUNT AS songCount FROM playlist WHERE isEditable AND bookmarkedAt IS NOT NULL ORDER BY rowId",
     )
     fun editablePlaylistsByCreateDateAsc(): Flow<List<Playlist>>
 
     @Transaction
     @Query(
-        "SELECT *, COALESCE(NULLIF((SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id), 0), remoteSongCount, 0) AS songCount FROM playlist WHERE browseId = :browseId",
+        "SELECT *, $PLAYLIST_SONG_COUNT AS songCount FROM playlist WHERE browseId = :browseId",
     )
     fun playlistByBrowseId(browseId: String): Flow<Playlist?>
 
@@ -206,7 +212,7 @@ interface PlaylistDao {
 
     @Transaction
     @Query(
-        "SELECT *, COALESCE(NULLIF((SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id), 0), remoteSongCount, 0) AS songCount FROM playlist WHERE name LIKE '%' || :query || '%' LIMIT :previewSize",
+        "SELECT *, $PLAYLIST_SONG_COUNT AS songCount FROM playlist WHERE name LIKE '%' || :query || '%' LIMIT :previewSize",
     )
     fun searchPlaylists(
         query: String,

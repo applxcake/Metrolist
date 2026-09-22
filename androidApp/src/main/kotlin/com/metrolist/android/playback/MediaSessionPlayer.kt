@@ -305,17 +305,19 @@ class MediaSessionPlayer(
             shuffleModeEnabled.collectLatest { enabled -> listeners.forEach { it.onShuffleModeEnabledChanged(enabled) } }
         }
         scope.launch {
-            combine(musicPlayer.isPlaying, musicPlayer.currentSong) { isPlaying, currentSong ->
-                isPlaying to (currentSong != null)
-            }.collectLatest { (isPlaying, hasSong) ->
-                val state = musicPlayer.playbackState
-
-                listeners.forEach {
-                    it.onIsPlayingChanged(isPlaying)
-                    it.onPlaybackStateChanged(state)
-                    it.onPlayWhenReadyChanged(musicPlayer.wantsPlayback, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+            combine(
+                musicPlayer.isPlaying,
+                musicPlayer.wantsPlaybackState,
+                musicPlayer.playbackStateFlow,
+                musicPlayer.playbackTransitionPending,
+            ) { _, _, _, _ -> Unit }
+                .collectLatest {
+                    listeners.forEach {
+                        it.onIsPlayingChanged(isPlaying)
+                        it.onPlaybackStateChanged(playbackState)
+                        it.onPlayWhenReadyChanged(playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+                    }
                 }
-            }
         }
         scope.launch {
             musicPlayer.currentSong.collectLatest { song ->
@@ -454,7 +456,11 @@ class MediaSessionPlayer(
     }
 
     override fun getPlaybackState(): Int =
-        if (remotePlaybackState?.value?.isConnected == true) Player.STATE_READY else musicPlayer.playbackState
+        when {
+            remotePlaybackState?.value?.isConnected == true -> Player.STATE_READY
+            musicPlayer.playbackState == Player.STATE_IDLE && musicPlayer.playbackTransitionPending.value -> Player.STATE_BUFFERING
+            else -> musicPlayer.playbackState
+        }
 
     override fun setPlayWhenReady(playWhenReady: Boolean) {
         if (playWhenReady) play() else pause()

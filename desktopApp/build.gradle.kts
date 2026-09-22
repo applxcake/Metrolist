@@ -13,6 +13,7 @@ import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.io.File
 import java.io.OutputStream
+import java.net.URLClassLoader
 import java.nio.file.Files
 import java.security.DigestInputStream
 import java.security.MessageDigest
@@ -901,6 +902,17 @@ val verifyReleaseDistributableJars =
             }
             val jars = root.walkTopDown().filter { it.isFile && it.extension.equals("jar", ignoreCase = true) }.toList()
             if (jars.isEmpty()) throw GradleException("Release distributable contains no JARs at ${root.absolutePath}")
+
+            URLClassLoader(jars.map { it.toURI().toURL() }.toTypedArray(), ClassLoader.getPlatformClassLoader()).use { loader ->
+                listOf(
+                    "com.atilika.kuromoji.viterbi.ViterbiNode\$Type",
+                    "javax.jmdns.ServiceInfo\$Fields",
+                ).forEach { className ->
+                    check(loader.loadClass(className).enumConstants?.isNotEmpty() == true) {
+                        "Release enum $className must retain values() for EnumMap reflection"
+                    }
+                }
+            }
 
             val packagedEntries = mutableSetOf<String>()
             jars.forEach { jar ->

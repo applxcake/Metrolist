@@ -163,7 +163,7 @@ actual class DeviceDiscoveryController actual constructor(
                 override fun onServiceFound(service: NsdServiceInfo) {
                     val active =
                         synchronized(discoveryLock) {
-                            if (!discovering) {
+                            if (!discovering || discoveryListener !== listener) {
                                 false
                             } else {
                                 foundServiceNames += service.serviceName
@@ -172,16 +172,16 @@ actual class DeviceDiscoveryController actual constructor(
                         }
                     if (!active) return
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        registerServiceInfoCallback(service, onFound, onLost)
+                        registerServiceInfoCallback(service, listener, onFound, onLost)
                     } else {
-                        resolveServiceLegacy(service, onFound)
+                        resolveServiceLegacy(service, listener, onFound)
                     }
                 }
 
                 override fun onServiceLost(service: NsdServiceInfo) {
                     val (device, callback) =
                         synchronized(discoveryLock) {
-                            if (!discovering) return
+                            if (!discovering || discoveryListener !== listener) return
                             foundServiceNames.remove(service.serviceName)
                             byName.remove(service.serviceName) to serviceInfoCallbacks.remove(service.serviceName)
                         }
@@ -214,6 +214,7 @@ actual class DeviceDiscoveryController actual constructor(
     @Suppress("DEPRECATION")
     private fun resolveServiceLegacy(
         service: NsdServiceInfo,
+        expectedDiscovery: NsdManager.DiscoveryListener,
         onFound: (DiscoveredDevice) -> Unit,
     ) {
         nsd.resolveService(
@@ -227,7 +228,7 @@ actual class DeviceDiscoveryController actual constructor(
                 }
 
                 override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
-                    handleResolvedService(serviceInfo, onFound)
+                    handleResolvedService(serviceInfo, onFound, expectedDiscovery = expectedDiscovery)
                 }
             },
         )
@@ -236,6 +237,7 @@ actual class DeviceDiscoveryController actual constructor(
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun registerServiceInfoCallback(
         service: NsdServiceInfo,
+        expectedDiscovery: NsdManager.DiscoveryListener,
         onFound: (DiscoveredDevice) -> Unit,
         onLost: (DiscoveredDevice) -> Unit,
     ) {
@@ -274,7 +276,14 @@ actual class DeviceDiscoveryController actual constructor(
             }
         var failure: Throwable? = null
         synchronized(discoveryLock) {
-            if (!discovering || serviceName !in foundServiceNames || serviceInfoCallbacks.containsKey(serviceName)) return
+            if (
+                !discovering ||
+                discoveryListener !== expectedDiscovery ||
+                serviceName !in foundServiceNames ||
+                serviceInfoCallbacks.containsKey(serviceName)
+            ) {
+                return
+            }
             serviceInfoCallbacks[serviceName] = callback
             failure =
                 runCatching { nsd.registerServiceInfoCallback(service, ctx.mainExecutor, callback) }
@@ -295,6 +304,7 @@ actual class DeviceDiscoveryController actual constructor(
         onFound: (DiscoveredDevice) -> Unit,
         expectedServiceName: String = service.serviceName,
         expectedCallback: Any? = null,
+        expectedDiscovery: NsdManager.DiscoveryListener? = null,
     ) {
         val host = hostAddress(service) ?: return
         val deviceId = attr(service, DEVICE_CONNECT_DEVICE_ID_TXT_KEY)
@@ -312,6 +322,7 @@ actual class DeviceDiscoveryController actual constructor(
         synchronized(discoveryLock) {
             if (
                 !discovering ||
+                (expectedDiscovery != null && discoveryListener !== expectedDiscovery) ||
                 expectedServiceName !in foundServiceNames ||
                 (expectedCallback != null && serviceInfoCallbacks[expectedServiceName] !== expectedCallback)
             ) {
@@ -334,7 +345,7 @@ actual class DeviceDiscoveryController actual constructor(
         }
 
     @Suppress("DEPRECATION")
-    private fun legacyHostAddress(service: NsdServiceInfo): String? = service.host?.hostAddress
+    private fun legacyHostAddress(service: NsdServiceInfo): String? = service.host?.hostAddress?.takeIf(::isDeviceConnectLanHost)
 
     private fun attr(
         service: NsdServiceInfo,

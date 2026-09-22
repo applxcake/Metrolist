@@ -275,6 +275,14 @@ internal class DesktopAttestationRecoveryTracker(
     }
 }
 
+internal fun shouldDisableSabrForRecovery(
+    category: PlaybackFailureCategory,
+    action: PlaybackRecoveryAction,
+): Boolean = category == PlaybackFailureCategory.SABR_ATTESTATION && action == PlaybackRecoveryAction.RETRY_CLIENT
+
+internal fun directPlaybackRecoveryHints(hints: ContentHints): ContentHints =
+    hints.copy(sabrFirst = false).withStreamCapabilities(allowSabr = false)
+
 internal fun nextDesktopCrossfadeProgress(
     previousProgress: Float,
     mediaProgress: Float,
@@ -1757,13 +1765,20 @@ object PlayerState {
                             }
                             budget = budget.consumeRequest()
                             val retryHints =
-                                hints.copy(
-                                    playbackClientOverrideId =
-                                        resource
-                                            ?.profileId
-                                            ?.let(PlaybackClientCatalog::manifestIdFromProfileId)
-                                            ?.takeIf { action == PlaybackRecoveryAction.REFRESH_TOKEN },
-                                )
+                                hints
+                                    .copy(
+                                        playbackClientOverrideId =
+                                            resource
+                                                ?.profileId
+                                                ?.let(PlaybackClientCatalog::manifestIdFromProfileId)
+                                                ?.takeIf { action == PlaybackRecoveryAction.REFRESH_TOKEN },
+                                    ).let {
+                                        if (shouldDisableSabrForRecovery(category, action)) {
+                                            directPlaybackRecoveryHints(it)
+                                        } else {
+                                            it
+                                        }
+                                    }
                             try {
                                 withContext(Dispatchers.IO) {
                                     resolver.refresh(videoId, retryHints, playbackAudioQuality(), sourceSong = track)
@@ -1773,7 +1788,7 @@ object PlayerState {
                             } catch (error: Exception) {
                                 recoveryError = error
                                 category = PlaybackFailureClassifier.fromThrowable(error)
-                                null
+                                PlaybackRecoveryPolicy.retainCurrentResourceAfterFailedRefresh(action, resource)
                             }
                         }
                     streamRecoveryBudgets[videoId] = budget
@@ -4107,12 +4122,7 @@ object PlayerState {
 
     private fun retryPendingTrack(): Boolean {
         val track = currentTrack ?: return false
-        if (
-            player.loadFailure.value == null &&
-            (player.currentPlaybackInstanceId != 0L || player.currentPlaybackResource.value != null)
-        ) {
-            return false
-        }
+        if (player.playbackReady && player.loadFailure.value == null) return false
         playTrackInternal(track, emptyList())
         return true
     }

@@ -114,6 +114,7 @@ fun AlbumScreen(
                 songMenu.open()
             },
             listState = listState,
+            contentPadding = PaddingValues(top = 16.dp),
             currentSongId = PlayerState.currentTrack?.id,
             isPlaying = PlayerState.isPlaying,
             description = page.description,

@@ -47,6 +47,8 @@ class LibraryDeletionTest {
                     songCount = 10,
                     duration = 600,
                     playtime = 1200,
+                    libraryAddedAt = 100,
+                    libraryUpdatedAt = 200,
                 ),
             )
         val remote = listOf(AlbumItem("album", "Album", null, listOf(ArtistTiny("artist", "Artist"))))
@@ -55,6 +57,8 @@ class LibraryDeletionTest {
         assertEquals(10, merged.songCount)
         assertEquals(600, merged.duration)
         assertEquals(1200, merged.playtime)
+        assertEquals(100, merged.libraryAddedAt)
+        assertEquals(200, merged.libraryUpdatedAt)
     }
 
     @Test

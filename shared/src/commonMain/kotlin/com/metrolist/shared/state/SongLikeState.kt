@@ -50,6 +50,9 @@ object SongLikeState {
     var dislikedSongIds by mutableStateOf(loadDislikedSongIds())
         private set
 
+    /** Creates the snapshot-backed state before UI snapshots and background services can race to access it. */
+    fun initialize() = Unit
+
     private fun loadLikedSongs(): List<SongItem> {
         val jsonString = Settings.shared.likedSongsJson
         return try {

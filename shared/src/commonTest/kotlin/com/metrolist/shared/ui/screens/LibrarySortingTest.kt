@@ -3,7 +3,9 @@ package com.metrolist.shared.ui.screens
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.HiddenLibraryItemKey
 import com.metrolist.shared.viewmodels.libraryAccountKey
@@ -44,6 +46,28 @@ class LibrarySortingTest {
 
         assertEquals(listOf("a", "z"), sorted.ids())
         assertEquals(listOf("z", "a"), source.ids())
+    }
+
+    @Test
+    fun dateSortingUsesMetadataDescendingAndKeepsUnknownTiesStable() {
+        val items =
+            listOf(
+                playlist("unknown-a", "Unknown A"),
+                playlist("old", "Old", addedAt = 10, updatedAt = 30),
+                SongItem("song", "Song", null, emptyList(), null, libraryAddedAt = 40, libraryUpdatedAt = 20),
+                playlist("new", "New", addedAt = 30, updatedAt = 10),
+                EpisodeItem("episode", "Episode", null, libraryAddedAt = 20, libraryUpdatedAt = 40),
+                playlist("unknown-b", "Unknown B"),
+            )
+
+        assertEquals(
+            listOf("song", "new", "episode", "old", "unknown-a", "unknown-b"),
+            sortLibraryItems(items, LibrarySortType.RECENTLY_ADDED, "").ids(),
+        )
+        assertEquals(
+            listOf("episode", "old", "song", "new", "unknown-a", "unknown-b"),
+            sortLibraryItems(items, LibrarySortType.LAST_UPDATED, "").ids(),
+        )
     }
 
     @Test
@@ -111,6 +135,8 @@ class LibrarySortingTest {
         author: String? = null,
         isEditable: Boolean = false,
         isLocal: Boolean = false,
+        addedAt: Long? = null,
+        updatedAt: Long? = null,
     ) = PlaylistItem(
         id = id,
         title = title,
@@ -119,6 +145,8 @@ class LibrarySortingTest {
         author = author,
         isEditable = isEditable,
         isLocal = isLocal,
+        libraryAddedAt = addedAt,
+        libraryUpdatedAt = updatedAt,
     )
 
     private fun artist(

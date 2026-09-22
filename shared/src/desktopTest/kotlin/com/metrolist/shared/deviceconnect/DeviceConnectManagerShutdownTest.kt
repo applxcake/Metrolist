@@ -7,8 +7,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.net.ServerSocket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -143,6 +145,35 @@ class DeviceConnectManagerShutdownTest {
         }
 
     @Test
+    fun networkAddressChangeRebindsDiscovery() =
+        runBlocking {
+            val settings = Settings(MapSettings())
+            val addresses = AtomicReference(setOf("192.168.1.20"))
+            val manager =
+                DeviceConnectManager(
+                    settings = settings,
+                    identityProvider = ::testIdentity,
+                    localInfoProvider = { DeviceInfoPayload("local-device", "Local", "Test") },
+                    localAddressProvider = addresses::get,
+                )
+            try {
+                manager.enable(Unit)
+                assertTrue(manager.state.value.localAddress in addresses.get())
+
+                addresses.set(setOf("192.168.1.20", "192.168.2.20"))
+                withTimeout(12.seconds) {
+                    manager.state.first { state ->
+                        state.localAddress in addresses.get() &&
+                            state.log.count { it.message == "Service discovery started." } >= 2
+                    }
+                }
+                Unit
+            } finally {
+                manager.release()
+            }
+        }
+
+    @Test
     fun desiredSettingControlsPermissionRestoreAndReleasePreservesIt() =
         runBlocking {
             val settings = Settings(MapSettings())
@@ -184,6 +215,29 @@ class DeviceConnectManagerShutdownTest {
                 assertTrue(manager.state.value.serverRunning)
             } finally {
                 manager.release()
+            }
+        }
+
+    @Test
+    fun bindFailureDoesNotPublishRunningState() =
+        runBlocking {
+            val settings = Settings(MapSettings())
+            ServerSocket(0).use { occupied ->
+                val manager =
+                    DeviceConnectManager(
+                        settings = settings,
+                        identityProvider = ::testIdentity,
+                        localInfoProvider = { DeviceInfoPayload("local-device", "Local", "Test") },
+                        requestedServerPort = occupied.localPort,
+                    )
+                try {
+                    manager.enable(Unit)
+                    assertTrue(settings.deviceConnectEnabled)
+                    assertFalse(manager.state.value.enabled)
+                    assertFalse(manager.state.value.serverRunning)
+                } finally {
+                    manager.release()
+                }
             }
         }
 

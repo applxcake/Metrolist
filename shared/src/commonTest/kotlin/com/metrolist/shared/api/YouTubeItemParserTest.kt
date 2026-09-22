@@ -2,6 +2,7 @@ package com.metrolist.shared.api
 
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_OMV
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -63,6 +64,37 @@ class YouTubeItemParserTest {
 
         assertEquals("2024", album.year)
         assertEquals("Artist", album.artists.single().name)
+    }
+
+    @Test
+    fun parsesRemotePlaylistCountAndArtworkFromLibraryRows() {
+        val renderer =
+            renderer(
+                """
+                {
+                  "title": {"runs": [{"text": "Playlist"}]},
+                  "subtitle": {"runs": [
+                    {"text": "Owner", "navigationEndpoint": {"browseEndpoint": {"browseId": "UC_owner"}}},
+                    {"text": " • "},
+                    {"text": "12 songs"}
+                  ]},
+                  "thumbnailRenderer": {"musicThumbnailRenderer": {"thumbnail": {"thumbnails": [
+                    {"url": "https://example.com/cover=w120-h120-l90-rj", "width": 120, "height": 120}
+                  ]}}},
+                  "navigationEndpoint": {"browseEndpoint": {
+                    "browseId": "VLPLremote",
+                    "browseEndpointContextSupportedConfigs": {"browseEndpointContextMusicConfig": {
+                      "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+                    }}
+                  }}
+                }
+                """,
+            )
+
+        val playlist = assertIs<PlaylistItem>(YouTubeItemParser.parseItem(renderer))
+
+        assertEquals("12 songs", playlist.songCount)
+        assertEquals("https://example.com/cover=s0", playlist.thumbnail)
     }
 
     @Test

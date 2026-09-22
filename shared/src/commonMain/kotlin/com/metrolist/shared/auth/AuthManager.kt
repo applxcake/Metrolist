@@ -1,14 +1,18 @@
 package com.metrolist.shared.auth
 
+import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.models.AccountInfo
+import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.innertubex.utils.parseCookieString
 import com.metrolist.innertubex.utils.sanitizeCookieString
+import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.clearWebCookies
 import com.metrolist.shared.viewmodels.LibraryDeletionTracker
+import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -71,26 +75,39 @@ class AuthManager {
         SongLikeState.activateCurrentAccount()
     }
 
-    suspend fun <T> withTemporaryCredentials(
+    suspend fun fetchAccounts(
         cookie: String,
         visitorData: String,
         dataSyncId: String,
         authUser: String,
-        block: suspend () -> T,
-    ): T {
-        currentCoroutineContext().ensureActive()
-        syncToInnerTube(
-            cookie = sanitizeCookieString(cookie),
-            visitorData = visitorData,
-            dataSyncId = dataSyncId,
-            authUser = sanitizeAuthUser(authUser),
-            useLoginForBrowse = true,
-        )
-        return try {
-            block().also { currentCoroutineContext().ensureActive() }
-        } finally {
-            restorePersistedSession()
+    ): List<AccountsListResponse.Account> =
+        candidateRepository(cookie, visitorData, dataSyncId, authUser)
+            .getAccountsList(publishExpiredSessionNotice = false)
+
+    suspend fun validateAndSaveCredentials(
+        cookie: String,
+        visitorData: String,
+        dataSyncId: String,
+        authUser: String,
+    ): Boolean =
+        validateAndSaveCredentials(cookie, visitorData, dataSyncId, authUser) {
+            candidateRepository(cookie, visitorData, dataSyncId, authUser)
+                .getAccountInfo(publishExpiredSessionNotice = false)
         }
+
+    internal suspend fun validateAndSaveCredentials(
+        cookie: String,
+        visitorData: String,
+        dataSyncId: String,
+        authUser: String,
+        fetchAccountInfo: suspend () -> AccountInfo?,
+    ): Boolean {
+        currentCoroutineContext().ensureActive()
+        val accountInfo = fetchAccountInfo() ?: return false
+        currentCoroutineContext().ensureActive()
+        saveCredentials(cookie, visitorData, dataSyncId, accountInfo, authUser)
+        GlobalYouTubeRepository.instance.lastAccountInfo = accountInfo
+        return true
     }
 
     fun setUseLoginForBrowse(enabled: Boolean) {
@@ -107,27 +124,29 @@ class AuthManager {
 
     suspend fun fetchAndSaveAccountInfo() = fetchAndSaveAccountInfo { GlobalYouTubeRepository.instance.getAccountInfo() }
 
-    internal suspend fun fetchAndSaveAccountInfo(fetch: suspend () -> AccountInfo?) {
+    internal suspend fun fetchAndSaveAccountInfo(fetch: suspend () -> AccountInfo?): Boolean {
         val expectedCookie = Settings.shared.innerTubeCookie
         val expectedDataSyncId = Settings.shared.dataSyncId
         val expectedAuthUser = Settings.shared.innerTubeAuthUser
-        try {
+        return try {
             val info = fetch()
-            if (info != null &&
-                info.name != "Unknown" &&
-                expectedCookie == Settings.shared.innerTubeCookie &&
-                expectedDataSyncId == Settings.shared.dataSyncId &&
-                expectedAuthUser == Settings.shared.innerTubeAuthUser
+            if (info == null ||
+                expectedCookie != Settings.shared.innerTubeCookie ||
+                expectedDataSyncId != Settings.shared.dataSyncId ||
+                expectedAuthUser != Settings.shared.innerTubeAuthUser
             ) {
+                false
+            } else {
                 Settings.shared.accountName = info.name
                 Settings.shared.accountEmail = info.email ?: ""
                 Settings.shared.accountChannelHandle = info.channelHandle ?: ""
                 Settings.shared.accountThumbnail = info.thumbnailUrl ?: ""
+                true
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
-            // Log error
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -176,6 +195,24 @@ class AuthManager {
             }
         }
     }
+
+    private fun candidateRepository(
+        cookie: String,
+        visitorData: String,
+        dataSyncId: String,
+        authUser: String,
+    ): YouTubeRepository =
+        YouTubeRepository(
+            InnerTube(GlobalInnerTube.client, logger = MetrolistInnerTubeLogger).apply {
+                replaceSession(
+                    cookie = sanitizeCookieString(cookie),
+                    visitorData = visitorData,
+                    dataSyncId = dataSyncId,
+                    authUser = sanitizeAuthUser(authUser),
+                    useLoginForBrowse = true,
+                )
+            },
+        )
 
     private fun syncToInnerTube(
         cookie: String,

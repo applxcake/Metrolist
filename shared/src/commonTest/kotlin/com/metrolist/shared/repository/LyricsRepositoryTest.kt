@@ -13,6 +13,8 @@ import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.LyricsWithProvider
 import com.metrolist.shared.model.WordTimestamp
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import kotlinx.coroutines.CompletableDeferred
@@ -541,45 +543,13 @@ class LyricsRepositoryTest {
         }
 
     @Test
-    fun automaticDefaultAllowsLyprioToFinishAfterTenSeconds() =
-        runTest {
-            val lyrics = MlxBuilder().meta("Lyprio").line(1_000, "Line").build()
-            val fetcher =
-                object : LyricsFetcher {
-                    override suspend fun getLyrics(
-                        title: String,
-                        artist: String,
-                        duration: Long?,
-                        album: String?,
-                        videoId: String?,
-                        provider: LyricsProvider,
-                    ): LyricsWithProvider {
-                        assertEquals(LyricsProvider.LYPRIO, provider)
-                        delay(11_000.milliseconds)
-                        return LyricsWithProvider(lyrics, "Lyprio")
-                    }
-                }
-            val client = HttpClient(MockEngine { error("Translation client must not be called") })
-
-            client.use {
-                val result =
-                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getLyrics(
-                        videoId = "video",
-                        title = "Title",
-                        artist = "Artist",
-                        duration = 180_000,
-                    )
-
-                assertEquals("Lyprio", result?.provider)
-                assertEquals(11_000L, testScheduler.currentTime)
-            }
-        }
-
-    @Test
-    fun automaticDefaultUsesOnlyLrcLibZemerAndYouTubeAfterLyprioMiss() =
+    fun automaticDefaultRespectsEnabledProviderSettings() =
         runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            Settings.shared.lyricsProviderOrder = "PAXSENIX,LYPRIO"
+            Settings.shared.lyricsEnabledProviders = "PAXSENIX"
             val calls = mutableListOf<LyricsProvider>()
-            val lyrics = MlxBuilder().meta("YouTube").line(1_000, "Line").build()
+            val lyrics = MlxBuilder().meta("Paxsenix").line(1_000, "Line").build()
             val fetcher =
                 object : LyricsFetcher {
                     override suspend fun getLyrics(
@@ -591,79 +561,30 @@ class LyricsRepositoryTest {
                         provider: LyricsProvider,
                     ): LyricsWithProvider? {
                         calls += provider
-                        return if (provider == LyricsProvider.YOUTUBE) LyricsWithProvider(lyrics, "YouTube") else null
+                        return if (provider == LyricsProvider.PAXSENIX) LyricsWithProvider(lyrics, "Paxsenix") else null
                     }
                 }
             val client = HttpClient(MockEngine { error("Translation client must not be called") })
 
-            client.use {
-                val result =
-                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getLyrics(
-                        videoId = "video",
-                        title = "Title",
-                        artist = "Artist",
-                        duration = 180_000,
+            try {
+                client.use {
+                    val result =
+                        LyricsRepository(fetcher, LyricsTranslationClient(client)).getLyrics(
+                            videoId = "video",
+                            title = "Title",
+                            artist = "Artist",
+                            duration = 180_000,
+                        )
+
+                    assertEquals("Paxsenix", result?.provider)
+                    assertEquals(
+                        setOf(LyricsProvider.PAXSENIX) + LyricsProvider.afterUserLyricsFallbacks,
+                        calls.toSet(),
                     )
-
-                assertEquals("YouTube", result?.provider)
-                assertEquals(
-                    listOf(
-                        LyricsProvider.LYPRIO,
-                        LyricsProvider.LRCLIB,
-                        LyricsProvider.ZEMER,
-                        LyricsProvider.YOUTUBESUBTITLE,
-                        LyricsProvider.YOUTUBE,
-                    ),
-                    calls,
-                )
-            }
-        }
-
-    @Test
-    fun automaticDefaultUsesDirectProvidersWhenLyprioFails() =
-        runBlocking {
-            val lyrics = MlxBuilder().meta("BetterLyrics").line(1_000, "Line").build()
-            val calls = mutableListOf<LyricsProvider>()
-            val fetcher =
-                object : LyricsFetcher {
-                    override suspend fun getLyrics(
-                        title: String,
-                        artist: String,
-                        duration: Long?,
-                        album: String?,
-                        videoId: String?,
-                        provider: LyricsProvider,
-                    ): LyricsWithProvider? {
-                        calls += provider
-                        if (provider == LyricsProvider.LYPRIO) error("offline")
-                        return if (provider == LyricsProvider.BETTERLYRICS) {
-                            LyricsWithProvider(lyrics, "BetterLyrics")
-                        } else {
-                            null
-                        }
-                    }
+                    assertTrue(LyricsProvider.LYPRIO !in calls)
                 }
-            val client = HttpClient(MockEngine { error("Translation client must not be called") })
-
-            client.use {
-                val result =
-                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getLyrics(
-                        videoId = "video",
-                        title = "Title",
-                        artist = "Artist",
-                        duration = 180_000,
-                    )
-
-                assertEquals("BetterLyrics", result?.provider)
-                assertEquals(
-                    listOf(
-                        LyricsProvider.LYPRIO,
-                        LyricsProvider.LRCLIB,
-                        LyricsProvider.ZEMER,
-                        LyricsProvider.BETTERLYRICS,
-                    ),
-                    calls,
-                )
+            } finally {
+                Settings.replaceSharedForTest(null)
             }
         }
 
