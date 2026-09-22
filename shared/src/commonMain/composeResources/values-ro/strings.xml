@@ -189,7 +189,7 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">Calitatea videoclipului muzical</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Rezoluția implicită utilizată pentru videoclipurile muzicale</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Inteligentă</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automat (Recomandat)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automat</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Rezoluție video</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Schimbă rezoluția acestui videoclip muzical</string>
@@ -224,7 +224,7 @@
     <string name="max_animated_cover_cache_size">Dimensiunea maximă a cache-ului pentru copertele animate</string>
     <string name="clear_animated_cover_cache">Elimină cache-ul pentru copertele animate</string>
     <string name="enable_animated_covers">Activează copertele animate</string>
-    <string name="enable_animated_covers_desc">Afișează coperte animate de pe Spotify și Apple Music prin Lyprio atunci când sunt disponibile. Folosește mai mult spațiu de stocare și date mobile.</string>
+    <string name="enable_animated_covers_desc">Afișează coperte de album animate de pe Spotify și Apple Music prin Lyprio atunci când sunt disponibile. Folosește mai mult spațiu de stocare și date mobile.</string>
     <string name="pause_listen_history">Întrerupe istoricul ascultărilor</string>
     <string name="queue_youtube_history_when_offline">Pune în coadă istoricul YouTube atunci când ești offline</string>
     <string name="queue_youtube_history_when_offline_desc">Atunci când această opțiune este activată, se va încerca din nou adăugarea melodiilor care se califică pentru sincronizarea istoricul în istoric odată ce revii online. Întreruperea istoricului ascultărilor și durata acestuia se aplică în continuare.</string>
@@ -1401,14 +1401,14 @@
     <string name="download_desc">Fă disponibil pentru redare offline</string>
     <string name="refetch_desc">Preia metadatele cele mai recente de la YouTube Music</string>
     <string name="cache_size_warning_title">Stai puțin!</string>
-    <string name="cache_size_warning_message">Ai ales o limită de mărime a cache-ului mai mică decât ceea ce utilizează aplicația în prezent (%1$s). Dacă continui, aplicația poate elimina unele elemente din cache %2$spentru a se potrivi cu noua limită. Continui oricum?</string>
+    <string name="cache_size_warning_message">Ai ales o limită de dimensiune a cache-ului mai mică decât ceea ce utilizează aplicația în prezent (%1$s). Dacă continui, aplicația poate elimina unele elemente din cache %2$spentru a se potrivi cu noua limită. Continui oricum?</string>
     <string name="lyrics_animation_style">Stil de animație pentru fiecare cuvânt</string>
     <string name="none">Niciuna</string>
     <string name="expressive_style">Expresiv</string>
     <string name="simple_style">Simplu</string>
-    <string name="lyrics_text_size">Mărime text versuri</string>
+    <string name="lyrics_text_size">Dimensiune text versuri</string>
     <string name="lyrics_line_spacing">Spațierea dintre versuri</string>
-    <string name="subtitle_text_size">Mărime text subtitrări video</string>
+    <string name="subtitle_text_size">Dimensiune text subtitrări video</string>
     <string name="error_title">Eroare</string>
     <string name="guest">Invitat</string>
     <string name="album_art">Coperta albumului</string>
