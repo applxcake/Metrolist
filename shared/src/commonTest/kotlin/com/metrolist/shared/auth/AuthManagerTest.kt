@@ -1,21 +1,24 @@
 package com.metrolist.shared.auth
 
 import com.metrolist.innertubex.models.AccountInfo
+import com.metrolist.shared.api.parseAccountInfoResponse
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class AuthManagerTest {
     @Test
@@ -142,35 +145,112 @@ class AuthManagerTest {
     }
 
     @Test
-    fun cancelledAccountDiscoveryRestoresTheSessionAndCannotCompleteLogin() =
+    fun rejectedCandidateLeavesThePersistedAccountAndRuntimeSessionUntouched() =
         runBlocking {
             Settings.replaceSharedForTest(Settings(MapSettings()))
             val previous = GlobalInnerTube.instance.sessionSnapshot()
             val auth = AuthManager()
             try {
-                auth.saveCredentials("SAPISID=persisted", "persisted-visitor", "persisted-sync", AccountInfo("", null, null, null), "0")
-                for (cancelBeforeDiscovery in listOf(false, true)) {
-                    var completed = false
-                    var entered = false
-                    launch(start = CoroutineStart.UNDISPATCHED) {
-                        if (cancelBeforeDiscovery) currentCoroutineContext().cancel()
-                        auth.withTemporaryCredentials("SAPISID=temporary", "temporary-visitor", "temporary-sync", "1") {
-                            entered = true
-                            assertEquals("SAPISID=temporary", GlobalInnerTube.instance.cookie)
-                            currentCoroutineContext().cancel()
-                            emptyList<Unit>()
-                        }
-                        completed = true
-                    }.join()
-                    assertFalse(completed)
-                    assertEquals(!cancelBeforeDiscovery, entered)
-                    assertEquals("SAPISID=persisted", Settings.shared.innerTubeCookie)
-                    assertEquals("SAPISID=persisted", GlobalInnerTube.instance.cookie)
-                    assertEquals("persisted-visitor", GlobalInnerTube.instance.visitorData)
-                    assertEquals("persisted-sync", GlobalInnerTube.instance.dataSyncId)
-                    assertEquals("0", GlobalInnerTube.instance.authUser)
+                auth.saveCredentials(
+                    "SAPISID=persisted",
+                    "persisted-visitor",
+                    "persisted-sync",
+                    AccountInfo("Persisted", null, null, null),
+                    "0",
+                )
+                assertFalse(
+                    auth.validateAndSaveCredentials(
+                        "SAPISID=candidate",
+                        "candidate-visitor",
+                        "candidate-sync",
+                        "1",
+                    ) { null },
+                )
+
+                assertFailsWith<IllegalStateException> {
+                    auth.validateAndSaveCredentials(
+                        "SAPISID=candidate",
+                        "candidate-visitor",
+                        "candidate-sync",
+                        "1",
+                    ) { throw IllegalStateException("Account lookup failed") }
                 }
+                assertFailsWith<CancellationException> {
+                    auth.validateAndSaveCredentials(
+                        "SAPISID=candidate",
+                        "candidate-visitor",
+                        "candidate-sync",
+                        "1",
+                    ) { throw CancellationException("Login dismissed") }
+                }
+
+                assertEquals("Persisted", auth.accountName)
+                assertEquals("SAPISID=persisted", Settings.shared.innerTubeCookie)
+                assertEquals("SAPISID=persisted", GlobalInnerTube.instance.cookie)
+                assertEquals("persisted-visitor", GlobalInnerTube.instance.visitorData)
+                assertEquals("persisted-sync", GlobalInnerTube.instance.dataSyncId)
+                assertEquals("0", GlobalInnerTube.instance.authUser)
             } finally {
+                GlobalInnerTube.instance.replaceSession(
+                    previous.cookie,
+                    previous.visitorData,
+                    previous.dataSyncId,
+                    previous.authUser,
+                    previous.useLoginForBrowse,
+                )
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun literalUnknownCandidateCommitsAndMalformedRefreshCannotReplaceIt() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val previous = GlobalInnerTube.instance.sessionSnapshot()
+            val previousAccountInfo = GlobalYouTubeRepository.instance.lastAccountInfo
+            val auth = AuthManager()
+            try {
+                auth.saveCredentials(
+                    "SAPISID=persisted",
+                    "persisted-visitor",
+                    "persisted-sync",
+                    AccountInfo("Persisted", null, null, null),
+                    "0",
+                )
+
+                assertTrue(
+                    auth.validateAndSaveCredentials(
+                        "SAPISID=candidate",
+                        "candidate-visitor",
+                        "candidate-sync",
+                        "1",
+                    ) { AccountInfo("Unknown", "candidate@example.invalid", "@candidate", "candidate-avatar") },
+                )
+
+                assertEquals("Unknown", auth.accountName)
+                assertEquals("candidate@example.invalid", auth.accountEmail)
+                assertEquals(
+                    AccountInfo("Unknown", "candidate@example.invalid", "@candidate", "candidate-avatar"),
+                    GlobalYouTubeRepository.instance.lastAccountInfo,
+                )
+                assertEquals("SAPISID=candidate", Settings.shared.innerTubeCookie)
+                assertEquals("SAPISID=candidate", GlobalInnerTube.instance.cookie)
+                assertEquals("candidate-visitor", GlobalInnerTube.instance.visitorData)
+                assertEquals("candidate-sync", GlobalInnerTube.instance.dataSyncId)
+                assertEquals("1", GlobalInnerTube.instance.authUser)
+
+                assertFalse(
+                    auth.fetchAndSaveAccountInfo {
+                        parseAccountInfoResponse(
+                            """{"activeAccountHeaderRenderer":{"email":{"runs":[{"text":"wrong@example.invalid"}]}}}""",
+                        )
+                    },
+                )
+                assertEquals("Unknown", auth.accountName)
+                assertEquals("candidate@example.invalid", auth.accountEmail)
+                assertEquals("candidate-avatar", auth.accountThumbnail)
+            } finally {
+                GlobalYouTubeRepository.instance.lastAccountInfo = previousAccountInfo
                 GlobalInnerTube.instance.replaceSession(
                     previous.cookie,
                     previous.visitorData,

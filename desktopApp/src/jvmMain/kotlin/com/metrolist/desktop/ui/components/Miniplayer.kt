@@ -705,6 +705,8 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
             modifier = Modifier.fillMaxHeight().weight(backButtonWeight),
         ) { Icon(MetrolistIcons.Rounded.SkipPrevious, stringResource(Res.string.previous), modifier = Modifier.size(20.dp)) }
 
+        Spacer(Modifier.width(8.dp))
+
         val playDesc = stringResource(Res.string.play)
         val pauseDesc = stringResource(Res.string.pause)
 

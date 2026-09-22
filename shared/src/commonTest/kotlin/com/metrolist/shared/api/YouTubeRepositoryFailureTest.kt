@@ -1,6 +1,7 @@
 package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
@@ -29,12 +30,45 @@ class YouTubeRepositoryFailureTest {
     @BeforeTest
     fun setUp() {
         Settings.replaceSharedForTest(Settings(MapSettings()))
+        YouTubeSessionState.dismissExpiredSessionNotice()
     }
 
     @AfterTest
     fun tearDown() {
+        YouTubeSessionState.dismissExpiredSessionNotice()
         Settings.replaceSharedForTest(null)
     }
+
+    @Test
+    fun candidateAccountLookupDoesNotPublishGlobalSessionExpiry() =
+        runBlocking {
+            Settings.shared.innerTubeCookie = "SAPISID=persisted"
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            "{}",
+                            HttpStatusCode.Unauthorized,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            val candidate =
+                InnerTube(client, retryDelay = {}).apply {
+                    replaceSession("SAPISID=candidate", "visitor", "sync", "1", true)
+                }
+            try {
+                assertNull(
+                    YouTubeRepository(candidate).getAccountInfo(
+                        publishExpiredSessionNotice = false,
+                    ),
+                )
+                assertFalse(YouTubeSessionState.showExpiredSessionNotice)
+                assertEquals("SAPISID=persisted", Settings.shared.innerTubeCookie)
+            } finally {
+                client.close()
+            }
+        }
 
     @Test
     fun homeBrowseRejectsHttpFailure() =

@@ -34,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.UIKitView
-import com.metrolist.innertubex.models.AccountInfo
 import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.hasSupportedYouTubeAuthCookie
@@ -52,7 +51,6 @@ import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.sign_in_to_youtube_music
 import com.metrolist.shared.generated.resources.switch_youtube_channel
 import com.metrolist.shared.generated.resources.token_login
-import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.AccountPickerList
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
@@ -139,14 +137,18 @@ internal fun IosLoginScreen(
         currentCoroutineContext().ensureActive()
         stage = IosLoginStage.COMPLETING
         try {
-            authManager.saveCredentials(
-                cookie = authData.cookie,
-                visitorData = authData.visitorData,
-                dataSyncId = authData.dataSyncId,
-                accountInfo = AccountInfo("", null, null, null),
-                authUser = authData.authUser,
-            )
-            authManager.fetchAndSaveAccountInfo()
+            if (
+                !authManager.validateAndSaveCredentials(
+                    cookie = authData.cookie,
+                    visitorData = authData.visitorData,
+                    dataSyncId = authData.dataSyncId,
+                    authUser = authData.authUser,
+                )
+            ) {
+                errorMessage = loginError
+                stage = IosLoginStage.AUTHENTICATING
+                return
+            }
             SongLikeState.refreshLikesFromRemoteAsync()
             onComplete()
         } catch (error: CancellationException) {
@@ -174,14 +176,12 @@ internal fun IosLoginScreen(
             }
             val availableAccounts =
                 try {
-                    authManager.withTemporaryCredentials(
+                    authManager.fetchAccounts(
                         cookie = authData.cookie,
                         visitorData = authData.visitorData,
                         dataSyncId = authData.dataSyncId,
                         authUser = authData.authUser,
-                    ) {
-                        GlobalYouTubeRepository.instance.getAccountsList()
-                    }
+                    )
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {

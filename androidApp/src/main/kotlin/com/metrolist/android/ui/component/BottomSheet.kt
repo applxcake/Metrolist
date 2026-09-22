@@ -130,8 +130,9 @@ fun BottomSheet(
 
     val isOpening by remember(state) { derivedStateOf { state.progress > 0f } }
     val handlesBack by remember(state) { derivedStateOf { state.progress > 0.2f && !state.isDismissed } }
-    LaunchedEffect(isOpening) {
-        if (isOpening) {
+    // Resizing for the IME can briefly give a collapsed sheet positive progress.
+    LaunchedEffect(state.isExpanded) {
+        if (state.isExpanded) {
             focusManager.clearFocus(force = true)
             keyboardController?.hide()
         }

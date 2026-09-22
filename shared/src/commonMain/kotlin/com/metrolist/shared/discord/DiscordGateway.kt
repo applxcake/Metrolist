@@ -15,6 +15,7 @@ import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
@@ -23,6 +24,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -111,6 +114,7 @@ class DiscordGateway(
     @Volatile private var lastAckAtMs: Long = 0L
 
     private val connectionGeneration = DiscordConnectionGeneration()
+    private val sendMutex = Mutex()
 
     suspend fun connect() {
         val generation = connectionGeneration.next()
@@ -174,14 +178,51 @@ class DiscordGateway(
         heartbeatJob?.cancel()
         heartbeatJob = null
         val generation = connectionGeneration.current()
-        val s = session
-        if (s == null) {
+        val activeSession = session
+        if (activeSession == null) {
             if (connectionGeneration.isCurrent(generation)) isOpen = false
             return
         }
-        externalScope.launch {
+        externalScope.launch(start = CoroutineStart.UNDISPATCHED) { closeSession(activeSession, code, reason, generation) }
+    }
+
+    internal suspend fun closeAndAwait(
+        code: Int = 1000,
+        reason: String? = null,
+        finalFrameJson: String? = null,
+    ) {
+        heartbeatJob?.cancel()
+        heartbeatJob = null
+        val generation = connectionGeneration.current()
+        val activeSession = session
+        if (activeSession == null) {
+            if (connectionGeneration.isCurrent(generation)) isOpen = false
+            return
+        }
+        closeSession(activeSession, code, reason, generation, finalFrameJson)
+    }
+
+    private suspend fun closeSession(
+        activeSession: DefaultClientWebSocketSession,
+        code: Int,
+        reason: String?,
+        generation: Long,
+        finalFrameJson: String? = null,
+    ) {
+        sendMutex.withLock {
+            if (finalFrameJson != null && isOpen) {
+                try {
+                    activeSession.send(finalFrameJson)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Throwable) {
+                    Logger.e(TAG, "Failed to send final frame", error)
+                }
+            }
             try {
-                s.close(CloseReason(code.toShort(), reason ?: ""))
+                activeSession.close(CloseReason(code.toShort(), reason ?: ""))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Throwable) {
                 Logger.e(TAG, "Failed to close WebSocket", error)
                 handleClose(code, reason ?: "", remote = false, generation)
@@ -194,21 +235,25 @@ class DiscordGateway(
         onSuccess: (() -> Unit)? = null,
         onFailure: (() -> Unit)? = null,
     ) {
-        val s = session
-        if (s == null || !isOpen) {
-            onFailure?.invoke()
-            return
-        }
-        externalScope.launch {
-            try {
-                s.send(frameJson)
-                onSuccess?.invoke()
-            } catch (e: Throwable) {
-                Logger.e(TAG, "Failed to send frame", e)
-                onFailure?.invoke()
-            }
+        externalScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            if (sendAndAwait(frameJson)) onSuccess?.invoke() else onFailure?.invoke()
         }
     }
+
+    internal suspend fun sendAndAwait(frameJson: String): Boolean =
+        sendMutex.withLock {
+            val activeSession = session
+            if (activeSession == null || !isOpen) return@withLock false
+            try {
+                activeSession.send(frameJson)
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                Logger.e(TAG, "Failed to send frame", error)
+                false
+            }
+        }
 
     fun identify(token: String) {
         val d =

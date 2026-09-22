@@ -8,12 +8,14 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -66,6 +68,19 @@ class SongLikeStateTest {
             assertFalse(unliked)
             assertFalse(SongLikeState.isLiked(testSong.id))
             assertEquals(listOf(emptyList(), listOf(testSong.id), emptyList()), changes)
+        }
+
+    @Test
+    fun backgroundUpdatesSurviveForLaterReadersAndPersistence() =
+        runTest {
+            SongLikeState.initialize()
+            withContext(Dispatchers.Default) {
+                SongLikeState.replaceLikesFromRemote(listOf(testSong))
+            }
+
+            assertEquals(listOf(testSong), SongLikeState.likedSongs)
+            assertEquals(listOf(testSong), SongLikeState.likedSongsFlow.value)
+            assertTrue(Settings.shared.likedSongsJson.contains(testSong.id))
         }
 
     @Test

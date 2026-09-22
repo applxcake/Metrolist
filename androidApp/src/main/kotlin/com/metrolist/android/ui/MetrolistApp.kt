@@ -124,6 +124,7 @@ import com.metrolist.android.ui.components.PinnableAppItem
 import com.metrolist.android.ui.player.MusicVideoSurface
 import com.metrolist.android.ui.player.PictureInPictureHelper
 import com.metrolist.android.ui.player.PlayerScreen
+import com.metrolist.android.ui.player.shouldShowMusicVideoSurface
 import com.metrolist.android.ui.screens.AlbumScreen
 import com.metrolist.android.ui.screens.ArtistScreenHost
 import com.metrolist.android.ui.screens.AutoPlaylistScreen
@@ -668,23 +669,25 @@ fun MetrolistApp(
                     val keyboardController = LocalSoftwareKeyboardController.current
                     val hapticManager = rememberHapticManager()
 
-                    val isPlayerExpandedOrExpanding by remember {
+                    val isPlayerExpandedOrExpanding by remember(playerBottomSheetState) {
                         derivedStateOf {
                             playerBottomSheetState.isExpanded || playerBottomSheetState.progress > 0f
                         }
                     }
 
-                    LaunchedEffect(isPlayerExpandedOrExpanding) {
-                        if (isPlayerExpandedOrExpanding) {
+                    // IME resizing can briefly give a collapsed sheet positive progress without opening the player.
+                    val isPlayerExpanded = playerBottomSheetState.isExpanded
+                    LaunchedEffect(isPlayerExpanded) {
+                        if (isPlayerExpanded) {
                             focusManager.clearFocus(force = true)
                             keyboardController?.hide()
                         }
                     }
 
-                    DisposableEffect(lifecycleOwner, isPlayerExpandedOrExpanding) {
+                    DisposableEffect(lifecycleOwner, isPlayerExpanded) {
                         val observer =
                             LifecycleEventObserver { _, event ->
-                                if (event == Lifecycle.Event.ON_RESUME && isPlayerExpandedOrExpanding) {
+                                if (event == Lifecycle.Event.ON_RESUME && isPlayerExpanded) {
                                     focusManager.clearFocus(force = true)
                                     keyboardController?.hide()
                                 }
@@ -843,7 +846,12 @@ fun MetrolistApp(
                     val isVideoViewerVisible by playerConnection.isVideoViewerVisible.collectAsState()
                     val activity = remember(context) { context.findActivity() }
                     val videoSize = videoPlayer?.videoSize
-                    val hasVideo = (isVideoModeActive || isVideoViewerVisible) && playbackResource?.hasVideo == true
+                    val hasVideo =
+                        shouldShowMusicVideoSurface(
+                            isVideoModeActive = isVideoModeActive,
+                            isVideoViewerVisible = isVideoViewerVisible,
+                            hasVideo = playbackResource?.hasVideo == true,
+                        )
 
                     LaunchedEffect(isInPipMode, isPlaying, videoSize, hasVideo) {
                         if (activity != null) {

@@ -43,10 +43,9 @@ object PodcastLibrary {
                 existing?.copy(
                     title = podcast.title,
                     author = podcast.author,
-                    thumbnailUrl = podcast.thumbnail,
+                    thumbnailUrl = podcast.thumbnail ?: existing.thumbnailUrl,
                     channelId = podcast.channelId ?: existing.channelId,
                     bookmarkedAt = existing.bookmarkedAt ?: now,
-                    lastUpdateTime = now,
                 ) ?: PodcastEntity(
                     id = podcast.id,
                     title = podcast.title,
@@ -168,7 +167,7 @@ object PodcastLibrary {
                 thumbnailUrl = episode.thumbnail ?: existing.thumbnailUrl,
                 albumId = episode.podcastId ?: existing.albumId,
                 albumName = episode.author?.name ?: existing.albumName,
-                inLibrary = inLibrary,
+                inLibrary = inLibrary?.let { existing.inLibrary ?: it },
                 isEpisode = true,
             ) ?: SongEntity(
                 id = episode.id,

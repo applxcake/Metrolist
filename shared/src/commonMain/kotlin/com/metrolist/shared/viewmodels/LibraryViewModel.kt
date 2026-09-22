@@ -36,7 +36,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -70,6 +72,8 @@ private fun YTItem.withLibraryMetadata(local: YTItem?): YTItem =
             copy(
                 songCount = local.songCount ?: songCount,
                 playtime = local.playtime ?: playtime,
+                libraryAddedAt = local.libraryAddedAt,
+                libraryUpdatedAt = local.libraryUpdatedAt,
             )
         }
 
@@ -78,6 +82,8 @@ private fun YTItem.withLibraryMetadata(local: YTItem?): YTItem =
                 songCount = local.songCount ?: songCount,
                 duration = local.duration ?: duration,
                 playtime = local.playtime ?: playtime,
+                libraryAddedAt = local.libraryAddedAt,
+                libraryUpdatedAt = local.libraryUpdatedAt,
             )
         }
 
@@ -85,6 +91,15 @@ private fun YTItem.withLibraryMetadata(local: YTItem?): YTItem =
             copy(
                 songCount = local.songCount ?: songCount,
                 playtime = local.playtime ?: playtime,
+                libraryAddedAt = local.libraryAddedAt,
+                libraryUpdatedAt = local.libraryUpdatedAt,
+            )
+        }
+
+        this is PodcastItem && local is PodcastItem -> {
+            copy(
+                libraryAddedAt = local.libraryAddedAt,
+                libraryUpdatedAt = local.libraryUpdatedAt,
             )
         }
 
@@ -359,7 +374,8 @@ class LibraryViewModel(
                     pendingRefresh = true
                     return@launch
                 }
-                cachedRemoteItems = remote
+                val hydratedRemote = database?.let { hydrateSongLibraryTimestamps(it, remote) } ?: remote
+                cachedRemoteItems = hydratedRemote
                 val loadedLocal = database?.let { loadLocalItems(it) }.orEmpty().let(LibraryDeletionTracker::filterDeleted)
                 val local =
                     if ((canReconcile && completeRefresh) || accountChanged) {
@@ -367,7 +383,7 @@ class LibraryViewModel(
                     } else {
                         loadedLocal
                     }
-                _uiState.value = LibraryUiState(items = mergeLibraryItems(local, remote))
+                _uiState.value = LibraryUiState(items = mergeLibraryItems(local, hydratedRemote))
                 Settings.shared.lastLibraryRefreshEpoch = Clock.System.now().toEpochMilliseconds()
                 Settings.shared.lastLibraryRefreshAccount = accountKey
             } catch (e: Exception) {
@@ -436,9 +452,15 @@ class LibraryViewModel(
                         if (entity.isLocal || entity.browseId == null) {
                             stats?.songCount?.toString()
                         } else {
-                            (stats?.songCount?.takeIf { it > 0 } ?: entity.remoteSongCount)?.toString()
+                            (
+                                entity.remoteSongCount?.takeIf { it > 0 }
+                                    ?: stats?.songCount?.takeIf { it > 0 }
+                                    ?: entity.remoteSongCount
+                            )?.toString()
                         },
                     playtime = stats?.playtime,
+                    libraryAddedAt = (entity.bookmarkedAt ?: entity.createdAt).toEpochMilliseconds(),
+                    libraryUpdatedAt = entity.lastUpdateTime.toEpochMilliseconds(),
                     playEndpointParams = entity.playEndpointParams,
                     radioEndpointParams = entity.radioEndpointParams,
                     isEditable = entity.isEditable,
@@ -459,6 +481,8 @@ class LibraryViewModel(
                             ?.toLong(),
                     podcastId = song.song.albumId,
                     saved = true,
+                    libraryAddedAt = song.song.inLibrary.toEpochMilliseconds(),
+                    libraryUpdatedAt = song.song.inLibrary.toEpochMilliseconds(),
                 )
             }
         val artists =
@@ -470,6 +494,8 @@ class LibraryViewModel(
                     isSubscribed = true,
                     songCount = it.songCount,
                     playtime = it.timeListened,
+                    libraryAddedAt = it.artist.bookmarkedAt.toEpochMilliseconds(),
+                    libraryUpdatedAt = it.artist.lastUpdateTime.toEpochMilliseconds(),
                 )
             }
         val albums =
@@ -488,11 +514,21 @@ class LibraryViewModel(
                             .takeIf { duration -> duration > 0 }
                             ?.toLong(),
                     playtime = it.timeListened,
+                    libraryAddedAt = it.album.bookmarkedAt.toEpochMilliseconds(),
+                    libraryUpdatedAt = it.album.lastUpdateTime.toEpochMilliseconds(),
                 )
             }
         val podcasts =
             dao.subscribedPodcasts().first().map {
-                PodcastItem(it.id, it.title, it.thumbnailUrl, author = it.author, channelId = it.channelId)
+                PodcastItem(
+                    it.id,
+                    it.title,
+                    it.thumbnailUrl,
+                    author = it.author,
+                    channelId = it.channelId,
+                    libraryAddedAt = it.bookmarkedAt.toEpochMilliseconds(),
+                    libraryUpdatedAt = it.lastUpdateTime.toEpochMilliseconds(),
+                )
             }
         return (playlists + episodes + artists + albums + podcasts).distinctBy(::libraryItemKey)
     }
@@ -582,7 +618,6 @@ class LibraryViewModel(
                             thumbnailUrl = item.thumbnail ?: old.thumbnailUrl,
                             explicit = item.isExplicit,
                             bookmarkedAt = old.bookmarkedAt ?: now,
-                            lastUpdateTime = now,
                         ) ?: AlbumEntity(
                             id = item.id,
                             playlistId = item.playlistId,
@@ -703,6 +738,47 @@ private fun filterReconciledLocalItems(
 }
 
 private fun libraryItemKey(item: YTItem): String = item.librarySearchKey()
+
+private fun LocalDateTime?.toEpochMilliseconds(): Long? = this?.toInstant(TimeZone.UTC)?.toEpochMilliseconds()
+
+internal suspend fun hydrateSongLibraryTimestamps(
+    database: MusicDatabase,
+    items: List<YTItem>,
+): List<YTItem> {
+    val ids = items.filter { it is SongItem || it is EpisodeItem }.map(YTItem::id)
+    if (ids.isEmpty()) return items
+    val timestamps =
+        database
+            .dao()
+            .getSongsByIds(ids)
+            .mapNotNull { song ->
+                song.song.inLibrary
+                    .toEpochMilliseconds()
+                    ?.let { song.id to it }
+            }.toMap()
+    return items.map { item ->
+        val timestamp = timestamps[item.id] ?: return@map item
+        when (item) {
+            is SongItem -> {
+                item.copy(
+                    libraryAddedAt = item.libraryAddedAt ?: timestamp,
+                    libraryUpdatedAt = item.libraryUpdatedAt ?: timestamp,
+                )
+            }
+
+            is EpisodeItem -> {
+                item.copy(
+                    libraryAddedAt = item.libraryAddedAt ?: timestamp,
+                    libraryUpdatedAt = item.libraryUpdatedAt ?: timestamp,
+                )
+            }
+
+            else -> {
+                item
+            }
+        }
+    }
+}
 
 // Songs whose title, album, or artist matches the query, surfaced directly in library search.
 internal suspend fun contentMatchedSongs(

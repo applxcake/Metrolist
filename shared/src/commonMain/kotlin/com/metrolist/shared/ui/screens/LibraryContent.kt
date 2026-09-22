@@ -760,7 +760,7 @@ internal fun sortLibraryItems(
 ): List<YTItem> =
     when (sort) {
         LibrarySortType.RECENTLY_ADDED -> {
-            items
+            items.sortedByDescending(YTItem::libraryAddedAt)
         }
 
         LibrarySortType.NAME -> {
@@ -768,7 +768,7 @@ internal fun sortLibraryItems(
         }
 
         LibrarySortType.LAST_UPDATED -> {
-            items.asReversed()
+            items.sortedByDescending(YTItem::libraryUpdatedAt)
         }
 
         LibrarySortType.ARTIST -> {

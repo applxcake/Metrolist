@@ -23,6 +23,24 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class QueuePlaybackRequestFlowTest {
     @Test
+    fun playbackTransitionWaitsForQueueAndExactStreamRecoveryCompletion() {
+        val transitions = PlaybackTransitionState()
+
+        transitions.beginRecovery(1)
+        transitions.beginQueue()
+        transitions.finishRecovery(1)
+        assertTrue(transitions.pending.value)
+
+        transitions.beginRecovery(2)
+        transitions.finishQueue()
+        transitions.finishRecovery(1)
+        assertTrue(transitions.pending.value)
+
+        transitions.finishRecovery(2)
+        assertFalse(transitions.pending.value)
+    }
+
+    @Test
     fun cancelledSyncLoadRetriesTheSelectedOccurrenceEvenWithOldAudio() {
         val song = request(1).song
         val source = MusicQueue().apply { setQueue(listOf(song, song), startIndex = 1) }

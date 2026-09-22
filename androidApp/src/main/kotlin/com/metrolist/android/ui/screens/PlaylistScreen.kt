@@ -526,12 +526,23 @@ fun PlaylistScreen(
                             }
                         } else {
                             { song, _ ->
-                                if (song.id in downloadedSongIds) {
-                                    Icon(
-                                        SongStatusIcons.Downloaded,
-                                        contentDescription = stringResource(R.string.downloaded),
-                                        modifier = Modifier.size(16.dp),
-                                    )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (song.id in downloadedSongIds) {
+                                        Icon(
+                                            SongStatusIcons.Downloaded,
+                                            contentDescription = stringResource(R.string.downloaded),
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { if (!reorderMode) selectedSongForMenu = song },
+                                        enabled = !reorderMode,
+                                    ) {
+                                        Icon(
+                                            MetrolistIcons.Default.MoreVert,
+                                            contentDescription = stringResource(R.string.more),
+                                        )
+                                    }
                                 }
                             }
                         },

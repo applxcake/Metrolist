@@ -1,7 +1,6 @@
 package com.metrolist.shared.api
 
 import com.metrolist.innertubex.models.AccountInfo
-import com.metrolist.innertubex.models.response.AccountMenuResponse
 import com.metrolist.innertubex.models.response.AccountsListResponse
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -26,27 +25,12 @@ internal fun parseAccountsListResponse(rawBody: String): List<AccountsListRespon
     }
 }
 
-internal fun parseAccountInfoResponse(rawBody: String): AccountInfo? {
-    val root = accountResponseJson.parseToJsonElement(rawBody).jsonObject
-    val typed =
-        runCatching {
-            accountResponseJson
-                .decodeFromJsonElement<AccountMenuResponse>(root)
-                .actions
-                .firstOrNull()
-                ?.openPopupAction
-                ?.popup
-                ?.multiPageMenuRenderer
-                ?.header
-                ?.activeAccountHeaderRenderer
-                ?.toAccountInfo()
-        }.getOrNull()
-    return typed ?: root.parseAccountInfoFallback()
-}
+internal fun parseAccountInfoResponse(rawBody: String): AccountInfo? =
+    accountResponseJson.parseToJsonElement(rawBody).jsonObject.parseAccountInfoFallback()
 
 internal fun JsonObject.parseAccountInfoFallback(): AccountInfo? {
     val header = findObject("activeAccountHeaderRenderer") ?: return null
-    val name = header.textFromRuns("accountName") ?: return null
+    val name = header.textFromRuns("accountName")?.takeIf(String::isNotBlank) ?: return null
     return AccountInfo(
         name = name,
         email = header.textFromRuns("email"),

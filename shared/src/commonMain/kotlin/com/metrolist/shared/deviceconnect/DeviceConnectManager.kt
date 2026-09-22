@@ -72,6 +72,7 @@ class DeviceConnectManager
         private val advertisedPlaybackVersion: Int = DEVICE_CONNECT_PLAYBACK_VERSION,
         private val supportsCodePairing: Boolean = true,
         private val requestedServerPort: Int = 0,
+        private val localAddressProvider: () -> Set<String> = { getLocalIpV4Addresses().toSet() },
     ) {
         constructor(
             serverPort: Int = 0,
@@ -180,6 +181,7 @@ class DeviceConnectManager
         private val stateMutex = Mutex()
         private val lifecycleMutex = Mutex()
         private var heartbeatJob: Job? = null
+        private var localAddresses = emptySet<String>()
 
         @Volatile private var discoveryGeneration = 0L
 
@@ -274,6 +276,7 @@ class DeviceConnectManager
                 }
                 val local = localInfoProvider()
                 this.localInfo = local
+                localAddresses = localAddressProvider()
                 val actualPort = startServer(requestedServerPort)
                 if (actualPort <= 0) {
                     logError("Failed to start local server.")
@@ -291,7 +294,7 @@ class DeviceConnectManager
                             localDeviceType = DeviceConnectDeviceType.fromWireName(local.deviceType),
                             serverRunning = true,
                             serverPort = actualPort,
-                            localAddress = getLocalIpV4Address().orEmpty(),
+                            localAddress = localAddresses.sorted().firstOrNull().orEmpty(),
                             requiresPermission = false,
                             pairedDevices = pairedDevices,
                         )
@@ -343,9 +346,10 @@ class DeviceConnectManager
             withTimeoutOrNull(2_000.milliseconds) {
                 sessions.forEach { it.awaitClosed() }
             }
-            runCatching { server?.stop() }
+            val stoppingServer = server.also { server = null }
+            runCatching { stoppingServer?.stop() }
                 .onFailure { logWarn("Server shutdown failed: ${it.message}", it) }
-            server = null
+            localAddresses = emptySet()
             val client =
                 stateMutex.withLock {
                     httpClient.also { httpClient = null }
@@ -530,13 +534,17 @@ class DeviceConnectManager
 
         private fun startServer(port: Int): Int {
             // Stop any prior server first so re-enabling never leaks an EmbeddedServer.
-            runCatching { server?.stop() }
+            val priorServer = server.also { server = null }
+            runCatching { priorServer?.stop() }
                 .onFailure { logWarn("Prior server shutdown failed: ${it.message}", it) }
-            server = null
             val srv = LocalDeviceServer()
             val actual =
                 try {
-                    srv.start(port) { channel -> handleIncomingChannel(channel) }
+                    srv.start(
+                        port = port,
+                        onFailure = { onServerFailure(srv, it) },
+                        onChannel = { channel -> handleIncomingChannel(channel) },
+                    )
                 } catch (e: Exception) {
                     runCatching { srv.stop() }
                     logError("Server error: ${e.message}", e)
@@ -544,6 +552,19 @@ class DeviceConnectManager
                 }
             server = srv
             return actual
+        }
+
+        private fun onServerFailure(
+            failedServer: LocalDeviceServer,
+            error: Throwable,
+        ) {
+            scope.launch {
+                lifecycleMutex.withLock {
+                    if (server !== failedServer) return@withLock
+                    logError("Local server stopped: ${error.message}", error)
+                    disposeLocked()
+                }
+            }
         }
 
         private suspend fun startDiscovery(
@@ -642,7 +663,7 @@ class DeviceConnectManager
             device: DiscoveredDevice,
             generation: Long,
         ) {
-            if (!isValidDeviceId(device.deviceId) || device.port !in 1..65535) {
+            if (!isValidDeviceId(device.deviceId) || !isDeviceConnectLanHost(device.host) || device.port !in 1..65535) {
                 logWarn("Ignored invalid discovery record from ${device.host}.")
                 return
             }
@@ -912,6 +933,8 @@ class DeviceConnectManager
                 scope.launch {
                     while (isActive && _state.value.serverRunning) {
                         delay(PING_INTERVAL.milliseconds)
+                        refreshDiscoveryAfterNetworkChange()
+                        if (!_state.value.serverRunning) break
                         refreshAccountIdentity()
                         val now =
                             kotlin.time.Clock.System
@@ -920,6 +943,21 @@ class DeviceConnectManager
                         stateMutex.withLock { connections.values.toList() }.forEach { it.ping(now) }
                     }
                 }
+        }
+
+        private suspend fun refreshDiscoveryAfterNetworkChange() {
+            val addresses = localAddressProvider()
+            lifecycleMutex.withLock {
+                val current = _state.value
+                if (!current.serverRunning || localAddresses == addresses) return@withLock
+                localAddresses = addresses
+                stateMutex.withLock {
+                    _state.value = _state.value.copy(localAddress = addresses.sorted().firstOrNull().orEmpty())
+                }
+                logInfo("Local network changed; restarting service discovery.")
+                stopDiscovery()
+                localInfo?.let { startDiscovery(it, current.serverPort) }
+            }
         }
 
         // -------------------------------------------------------------------------
@@ -2559,10 +2597,43 @@ internal fun selectDeviceConnectHost(
     hosts: List<String>,
     localHost: String? = getLocalIpV4Address(),
 ): String? {
-    val cleanHosts = hosts.map { it.removePrefix("[").removeSuffix("]") }.filter { it.isNotBlank() }
+    val cleanHosts =
+        hosts
+            .map { it.removePrefix("[").removeSuffix("]") }
+            .filter(::isDeviceConnectLanHost)
     if (cleanHosts.isEmpty()) return null
     val localPrefix = localHost?.ipv424Prefix()
     return localPrefix?.let { prefix -> cleanHosts.firstOrNull { it.ipv424Prefix() == prefix } } ?: cleanHosts.first()
+}
+
+internal fun isDeviceConnectLanHost(value: String): Boolean {
+    val host = value.substringBefore('%')
+    if ('%' in value) {
+        val zone = value.substringAfter('%')
+        if (':' !in host || zone.isEmpty() || zone.any { !it.isLetterOrDigit() && it !in "._-" }) return false
+    }
+    val ipv4 = host.split('.')
+    if (
+        ipv4.size == 4 &&
+        ipv4.all { part ->
+            part.isNotEmpty() &&
+                part.all(Char::isDigit) &&
+                (part == "0" || !part.startsWith('0')) &&
+                part.toIntOrNull()?.let { it in 0..255 } == true
+        }
+    ) {
+        val first = ipv4[0].toInt()
+        val second = ipv4[1].toInt()
+        return first == 10 || (first == 172 && second in 16..31) || (first == 192 && second == 168)
+    }
+    if (':' !in host || host.any { it !in "0123456789abcdefABCDEF:" }) return false
+    val halves = host.split("::")
+    if (halves.size > 2) return false
+    val hextets = halves.flatMap { if (it.isEmpty()) emptyList() else it.split(':') }
+    if (hextets.any { it.length !in 1..4 }) return false
+    if (if (halves.size == 2) hextets.size !in 1..7 else hextets.size != 8) return false
+    val firstHextet = host.substringBefore(':').toIntOrNull(16) ?: return false
+    return firstHextet and 0xfe00 == 0xfc00 || firstHextet and 0xffc0 == 0xfe80
 }
 
 private fun String.ipv424Prefix(): String? {

@@ -13,6 +13,11 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
+data class AndroidPlaybackRecoveryRequest(
+    val transitionId: Long,
+    val failure: PlaybackFailure,
+)
+
 /** Playback surface used by the Android media session. */
 interface AndroidPlaybackPlayer {
     val currentSong: StateFlow<SongItem?>
@@ -26,6 +31,7 @@ interface AndroidPlaybackPlayer {
     val duration: StateFlow<Long>
     val currentPlaybackResource: StateFlow<PlaybackResource?>
     val playbackStateFlow: StateFlow<Int>
+    val playbackTransitionPending: StateFlow<Boolean>
     val songQueue: StateFlow<List<SongItem>>
     val queueSnapshots: StateFlow<MusicQueueSnapshot>
     val queueState: StateFlow<MusicQueueState>
@@ -33,7 +39,7 @@ interface AndroidPlaybackPlayer {
     val queuePlaybackRequests: SharedFlow<QueuePlaybackRequest>
     val latestQueuePlaybackRequestId: Long
     val onEOFPlaybackInstance: SharedFlow<Long>
-    val streamFailure: SharedFlow<PlaybackFailure>
+    val streamFailure: SharedFlow<AndroidPlaybackRecoveryRequest>
     val shuffleEnabled: StateFlow<Boolean>
     val isShuffleEnabled: Boolean get() = shuffleEnabled.value
     val currentPlaybackInstanceId: Long
@@ -161,6 +167,10 @@ interface AndroidPlaybackPlayer {
         positionMs: Long = 0L,
         resumePlayback: Boolean = true,
     ): Boolean
+
+    fun finishPlaybackTransition(requestId: Long)
+
+    fun finishPlaybackRecovery(transitionId: Long)
 
     fun finishInterruptedPlayback(
         playbackInstanceId: Long,

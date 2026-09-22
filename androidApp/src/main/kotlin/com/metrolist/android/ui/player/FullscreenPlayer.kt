@@ -105,7 +105,6 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.PictureInPictureIcon
-import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
@@ -120,7 +119,7 @@ fun FullscreenPlayerContent(
     uiState: PlayerViewModel.PlayerUiState,
     textBackgroundColor: Color,
     videoPlayer: Player?,
-    playbackResource: PlaybackResource?,
+    showVideoSurface: Boolean,
     onNavigateToArtist: (String) -> Unit,
     onToggleLike: () -> Unit,
     onShareSong: () -> Unit,
@@ -185,7 +184,7 @@ fun FullscreenPlayerContent(
                         .fillMaxWidth()
                         .then(if (isSplitScreen) Modifier.aspectRatio(16 / 9f).clip(RoundedCornerShape(24.dp)) else Modifier)
 
-                if (playbackResource?.hasVideo == true) {
+                if (showVideoSurface) {
                     MusicVideoSurface(
                         player = videoPlayer,
                         showControls = false,
@@ -270,7 +269,7 @@ fun FullscreenPlayerContent(
                 isLiked = isLiked,
                 uiState = uiState,
                 videoPlayer = videoPlayer,
-                playbackResource = playbackResource,
+                showVideoSurface = showVideoSurface,
                 onTogglePlay = viewModel::togglePlayPause,
                 onSkipNext = viewModel::next,
                 onSkipPrevious = viewModel::previous,
@@ -302,7 +301,7 @@ private fun FullscreenControlsOverlay(
     isLiked: Boolean,
     uiState: PlayerViewModel.PlayerUiState,
     videoPlayer: Player?,
-    playbackResource: PlaybackResource?,
+    showVideoSurface: Boolean,
     onTogglePlay: () -> Unit,
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
@@ -490,7 +489,7 @@ private fun FullscreenControlsOverlay(
                                             activity = activity,
                                             isPlaying = isPlaying,
                                             videoSize = videoPlayer?.videoSize,
-                                            hasVideo = playbackResource?.hasVideo == true && videoPlayer != null,
+                                            hasVideo = showVideoSurface && videoPlayer != null,
                                         )
                                     }
                                 },

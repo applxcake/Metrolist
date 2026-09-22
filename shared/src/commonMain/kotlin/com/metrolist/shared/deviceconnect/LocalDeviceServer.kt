@@ -15,6 +15,7 @@ expect class LocalDeviceServer() {
      */
     fun start(
         port: Int,
+        onFailure: (Throwable) -> Unit,
         onChannel: suspend (DeviceChannel) -> Unit,
     ): Int
 

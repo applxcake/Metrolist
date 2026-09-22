@@ -1,9 +1,12 @@
 package com.metrolist.android.playback
 
+import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.model.SongItem
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -55,6 +58,79 @@ class DownloadQueueStateTest {
         assertEquals(3L, merged[1].enqueuedAt)
         assertEquals(DownloadQueueState.QUEUED, merged[2].state)
     }
+
+    @Test
+    fun downloadsAlwaysRequestAudioOnlyResources() {
+        val hints =
+            ContentHints(
+                wantVideo = true,
+                playbackClientOverrideId = "video-client",
+                sabrFirst = true,
+            ).forAudioDownload()
+
+        assertFalse(hints.wantVideo)
+        assertNull(hints.playbackClientOverrideId)
+        assertFalse(hints.sabrFirst)
+    }
+
+    @Test
+    fun failedDownloadRefreshesTheResourceOnce() =
+        runTest {
+            val refreshRequests = mutableListOf<Boolean>()
+            val downloadedResources = mutableListOf<String>()
+
+            downloadWithResourceRefresh(
+                resolve = { refresh ->
+                    refreshRequests += refresh
+                    if (refresh) "fresh" else "stale"
+                },
+            ) { resource ->
+                if (resource == "stale") throw DownloadTransferException(IllegalStateException("expired resource"))
+                downloadedResources += resource
+            }
+
+            assertEquals(listOf(false, true), refreshRequests)
+            assertEquals(listOf("fresh"), downloadedResources)
+        }
+
+    @Test
+    fun resourceRefreshStopsAfterTwoFailedAttempts() =
+        runTest {
+            var attempts = 0
+
+            try {
+                downloadWithResourceRefresh(resolve = { "resource" }) {
+                    attempts++
+                    throw DownloadTransferException(IllegalStateException("download failed"))
+                }
+                throw AssertionError("Expected download failure")
+            } catch (_: DownloadTransferException) {
+            }
+
+            assertEquals(2, attempts)
+        }
+
+    @Test
+    fun finalizationFailureDoesNotRefreshTheResource() =
+        runTest {
+            val failure = IllegalStateException("database failed")
+            val refreshRequests = mutableListOf<Boolean>()
+            var thrown: Exception? = null
+
+            try {
+                downloadWithResourceRefresh(
+                    resolve = { refresh ->
+                        refreshRequests += refresh
+                        "resource"
+                    },
+                ) { throw failure }
+            } catch (e: Exception) {
+                thrown = e
+            }
+
+            assertSame(failure, thrown)
+            assertEquals(listOf(false), refreshRequests)
+        }
 
     private fun song(id: String) =
         SongItem(

@@ -113,6 +113,44 @@ internal fun queuePlaybackRequestFlow() =
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
 
+internal class PlaybackTransitionState {
+    private val _pending = MutableStateFlow(false)
+    private var queuePending = false
+    private val recoveryIds = mutableSetOf<Long>()
+
+    val pending: StateFlow<Boolean> = _pending.asStateFlow()
+
+    fun beginQueue() {
+        queuePending = true
+        publish()
+    }
+
+    fun finishQueue() {
+        queuePending = false
+        publish()
+    }
+
+    fun beginRecovery(transitionId: Long) {
+        recoveryIds += transitionId
+        publish()
+    }
+
+    fun finishRecovery(transitionId: Long) {
+        recoveryIds -= transitionId
+        publish()
+    }
+
+    fun clear() {
+        queuePending = false
+        recoveryIds.clear()
+        publish()
+    }
+
+    private fun publish() {
+        _pending.value = queuePending || recoveryIds.isNotEmpty()
+    }
+}
+
 internal fun shouldRestartCurrentItem(
     playbackPositionMs: Long,
     currentQueueIndex: Int,
@@ -253,6 +291,7 @@ class ExoPlaybackPlayer(
     private var nextProgressJob: Job? = null
     private var nextGeneration = 0L
     private var requestCounter = 0L
+    private var playbackRecoveryCounter = 0L
     private var queueTrackChangePending = false
     private var progressJob: Job? = null
     private var sleepTimerGain = 1f
@@ -270,10 +309,11 @@ class ExoPlaybackPlayer(
     private val _bufferedPosition = MutableStateFlow(0L)
     private val _duration = MutableStateFlow(0L)
     private val _currentPlaybackResource = MutableStateFlow<PlaybackResource?>(null)
+    private val playbackTransitions = PlaybackTransitionState()
     private val _loadError = MutableStateFlow<String?>(null)
     private val queuePlaybackRequestsState = queuePlaybackRequestFlow()
     private val onEOFPlaybackInstanceState = MutableSharedFlow<Long>(extraBufferCapacity = 1)
-    private val streamFailureState = MutableSharedFlow<PlaybackFailure>(extraBufferCapacity = 1)
+    private val streamFailureState = MutableSharedFlow<AndroidPlaybackRecoveryRequest>(extraBufferCapacity = 1)
     override val currentSong: StateFlow<SongItem?> = _currentSong.asStateFlow()
     override val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
     override val wantsPlayback: Boolean get() = exo.playWhenReady
@@ -290,6 +330,7 @@ class ExoPlaybackPlayer(
     override val duration: StateFlow<Long> = _duration.asStateFlow()
     override val currentPlaybackResource: StateFlow<PlaybackResource?> = _currentPlaybackResource.asStateFlow()
     override val playbackStateFlow: StateFlow<Int> = _playbackState.asStateFlow()
+    override val playbackTransitionPending: StateFlow<Boolean> = playbackTransitions.pending
     override val songQueue: StateFlow<List<SongItem>> = queue.songs
     override val queueSnapshots: StateFlow<MusicQueueSnapshot> = queue.snapshots
     override val queueState = queue.state
@@ -297,7 +338,7 @@ class ExoPlaybackPlayer(
     override val queuePlaybackRequests: SharedFlow<QueuePlaybackRequest> = queuePlaybackRequestsState
     override val latestQueuePlaybackRequestId: Long get() = requestCounter
     override val onEOFPlaybackInstance: SharedFlow<Long> = onEOFPlaybackInstanceState
-    override val streamFailure: SharedFlow<PlaybackFailure> = streamFailureState
+    override val streamFailure: SharedFlow<AndroidPlaybackRecoveryRequest> = streamFailureState
     override val shuffleEnabled: StateFlow<Boolean> = queue.shuffleEnabled
     override val currentPlaybackInstanceId: Long get() = currentInstance
     override val loadError: StateFlow<String?> = _loadError.asStateFlow()
@@ -443,6 +484,7 @@ class ExoPlaybackPlayer(
         resource: PlaybackResource,
     ) {
         requestCounter++
+        playbackTransitions.clear()
         val token = requestCounter
         scope.launch {
             prepareAndPlay(
@@ -469,6 +511,7 @@ class ExoPlaybackPlayer(
 
     override fun stop() {
         requestCounter++
+        playbackTransitions.clear()
         cancelNextInternal()
         val stoppedInstance = currentInstance
         val stoppedPosition = exo.currentPosition.coerceAtLeast(0L)
@@ -584,6 +627,7 @@ class ExoPlaybackPlayer(
     ) {
         // Invalidate an old queue request before restoring an exact occurrence.
         requestCounter++
+        playbackTransitions.clear()
         queue.restore(snapshot)
         queueTrackChangePending = queueTrackChangePending || currentTrackChanged
     }
@@ -738,6 +782,7 @@ class ExoPlaybackPlayer(
 
     override fun release() {
         requestCounter++
+        playbackTransitions.clear()
         cancelNextInternal()
         progressJob?.cancel()
         val stoppedInstance = currentInstance
@@ -880,6 +925,14 @@ class ExoPlaybackPlayer(
             ) ?: return false
         request(song, positionMs, resumePlayback)
         return true
+    }
+
+    override fun finishPlaybackTransition(requestId: Long) {
+        if (requestCounter == requestId) playbackTransitions.finishQueue()
+    }
+
+    override fun finishPlaybackRecovery(transitionId: Long) {
+        playbackTransitions.finishRecovery(transitionId)
     }
 
     override fun finishInterruptedPlayback(
@@ -1276,7 +1329,7 @@ class ExoPlaybackPlayer(
         scope.launch {
             val song = currentSongValue ?: return@launch
             val resource = currentResource?.takeIf { it.videoId == song.id } ?: return@launch
-            streamFailureState.tryEmit(
+            emitPlaybackFailure(
                 PlaybackFailure(
                     stage = "network_change",
                     message = "Playback network changed",
@@ -1696,6 +1749,7 @@ class ExoPlaybackPlayer(
         val startPositionMs = positionMs.coerceAtLeast(0L)
         requestCounter++
         queueTrackChangePending = true
+        playbackTransitions.beginQueue()
         val stoppedInstance = currentInstance
         val stoppedPosition = exo.currentPosition.coerceAtLeast(0L)
         exo.stop()
@@ -1802,7 +1856,16 @@ class ExoPlaybackPlayer(
             resource = currentResource,
             player = exo,
         )
-        streamFailureState.tryEmit(failure)
+        emitPlaybackFailure(failure)
+    }
+
+    private fun emitPlaybackFailure(failure: PlaybackFailure) {
+        if (streamFailureState.subscriptionCount.value == 0) return
+        val transitionId = ++playbackRecoveryCounter
+        playbackTransitions.beginRecovery(transitionId)
+        if (!streamFailureState.tryEmit(AndroidPlaybackRecoveryRequest(transitionId, failure))) {
+            playbackTransitions.finishRecovery(transitionId)
+        }
     }
 
     private fun createPlaybackFailure(

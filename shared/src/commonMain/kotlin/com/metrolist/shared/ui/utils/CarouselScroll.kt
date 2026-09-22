@@ -4,8 +4,6 @@ import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
-import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -20,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlin.math.absoluteValue
 
 @Composable
 fun Modifier.carouselScroll(state: ScrollableState): Modifier {
@@ -39,17 +38,35 @@ fun Modifier.carouselScroll(state: ScrollableState): Modifier {
                     }
                 }
                 try {
-                    val drag =
-                        awaitHorizontalTouchSlopOrCancellation(down.id) { change, overSlop ->
-                            change.consume()
-                            deltas.trySend(overSlop)
-                        }
-                    if (drag != null) {
-                        horizontalDrag(drag.id) { change ->
-                            val delta = change.positionChange().x
+                    var accumulatedDelta = 0f
+                    var dragging = false
+                    while (true) {
+                        val change =
+                            awaitPointerEvent(PointerEventPass.Initial)
+                                .changes
+                                .firstOrNull { it.id == down.id }
+                                ?: break
+                        if (!change.pressed) break
+
+                        val delta = change.positionChange().x
+                        if (dragging) {
                             if (delta != 0f) {
                                 change.consume()
                                 deltas.trySend(delta)
+                            }
+                        } else {
+                            accumulatedDelta += delta
+                            if (accumulatedDelta.absoluteValue >= viewConfiguration.touchSlop) {
+                                dragging = true
+                                change.consume()
+                                deltas.trySend(
+                                    accumulatedDelta -
+                                        if (accumulatedDelta > 0f) {
+                                            viewConfiguration.touchSlop
+                                        } else {
+                                            -viewConfiguration.touchSlop
+                                        },
+                                )
                             }
                         }
                     }

@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.innertubex.extraction.AudioQuality
+import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
@@ -205,16 +206,20 @@ class SongDownloadManager(
             if (currentState == DownloadQueueState.PAUSED) task.control.pause()
             showAggregateNotification(force = true)
             try {
-                val resource = requireNotNull(resolvePlaybackResource(song)) { "No playback resource available" }
-                audioCacheManager.downloadSong(
-                    song = song,
-                    resource = resource,
-                    control = task.control,
-                ) { downloadedBytes, totalBytes ->
-                    task.downloadedBytes = downloadedBytes
-                    task.totalBytes = totalBytes
-                    persistProgress(task)
-                    showAggregateNotification()
+                downloadWithResourceRefresh(
+                    resolve = { refresh -> resolvePlaybackResource(song, refresh) },
+                    isCancelled = { task.control.isCancelled },
+                ) { resource ->
+                    audioCacheManager.downloadSong(
+                        song = song,
+                        resource = resource,
+                        control = task.control,
+                    ) { downloadedBytes, totalBytes ->
+                        task.downloadedBytes = downloadedBytes
+                        task.totalBytes = totalBytes
+                        persistProgress(task)
+                        showAggregateNotification()
+                    }
                 }
                 if (!task.control.isCancelled) {
                     updateRequest(song.id) {
@@ -311,10 +316,18 @@ class SongDownloadManager(
         Settings.shared.downloadQueueJson = if (requests.isEmpty()) "" else json.encodeToString(requests)
     }
 
-    private suspend fun resolvePlaybackResource(song: SongItem): PlaybackResource? {
+    private suspend fun resolvePlaybackResource(
+        song: SongItem,
+        refresh: Boolean,
+    ): PlaybackResource? {
         val resolver = GlobalYouTubeRepository.streamResolver ?: return null
-        val hints = song.toContentHints().copy(playbackClientOverrideId = null, sabrFirst = false)
-        return resolver.resolve(song.id, hints, resolveAudioQuality(), sourceSong = song)
+        val hints = song.toContentHints().forAudioDownload()
+        val quality = resolveAudioQuality()
+        return if (refresh) {
+            resolver.refresh(song.id, hints, quality, sourceSong = song)
+        } else {
+            resolver.resolve(song.id, hints, quality, sourceSong = song)
+        }
     }
 
     private fun resolveAudioQuality(): AudioQuality =
@@ -463,7 +476,41 @@ class SongDownloadManager(
     }
 }
 
+internal fun ContentHints.forAudioDownload(): ContentHints = copy(wantVideo = false, playbackClientOverrideId = null, sabrFirst = false)
+
+internal suspend fun <T : Any> downloadWithResourceRefresh(
+    resolve: suspend (refresh: Boolean) -> T?,
+    isCancelled: () -> Boolean = { false },
+    download: suspend (T) -> Unit,
+) {
+    var lastFailure: Exception? = null
+    repeat(DOWNLOAD_RESOURCE_ATTEMPTS) { attempt ->
+        val resource =
+            try {
+                requireNotNull(resolve(attempt > 0)) { "No playback resource available" }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (isCancelled()) throw e
+                lastFailure = e
+                return@repeat
+            }
+        try {
+            download(resource)
+            return
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (isCancelled() || e !is DownloadTransferException) throw e
+            lastFailure = e
+        }
+    }
+    throw checkNotNull(lastFailure)
+}
+
 internal fun trackablePlaylistId(playlistId: String): String? = playlistId.removePrefix("VL").takeIf { it.startsWith("PL") || it == "LM" }
+
+private const val DOWNLOAD_RESOURCE_ATTEMPTS = 2
 
 internal fun pendingPlaylistDownloads(
     songs: List<SongItem>,

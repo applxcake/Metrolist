@@ -5,19 +5,4 @@
 
 package com.metrolist.shared.deviceconnect
 
-import java.net.Inet4Address
-import java.net.NetworkInterface
-
-actual fun getLocalIpV4Address(): String? =
-    try {
-        NetworkInterface
-            .getNetworkInterfaces()
-            ?.toList()
-            ?.filter { !it.isLoopback && it.isUp && !it.isVirtual }
-            ?.flatMap { it.inetAddresses.toList() }
-            ?.filterIsInstance<Inet4Address>()
-            ?.firstOrNull(::isDeviceConnectLanIpv4)
-            ?.hostAddress
-    } catch (_: Exception) {
-        null
-    }
+internal actual fun getLocalIpV4Addresses(): List<String> = deviceConnectLanIpv4Addresses().mapNotNull { it.hostAddress }

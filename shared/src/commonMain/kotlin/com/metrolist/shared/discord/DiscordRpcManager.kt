@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 import kotlin.concurrent.Volatile
+import kotlin.time.Duration.Companion.milliseconds
 
 @Serializable
 data class DiscordUser(
@@ -34,6 +35,8 @@ object DiscordRpcManager {
     private const val DISCORD_APP_ID = "1447278780795064401"
 
     @Volatile private var initialized: Boolean = false
+
+    @Volatile private var shuttingDown: Boolean = false
 
     @Volatile private var ready: Boolean = false
 
@@ -105,7 +108,7 @@ object DiscordRpcManager {
         currentIsPlaying = false
     }
 
-    fun isReady(): Boolean = ready
+    fun isReady(): Boolean = ready && !shuttingDown
 
     fun isInitialized(): Boolean = initialized
 
@@ -120,6 +123,7 @@ object DiscordRpcManager {
         this.httpClient = httpClient
         this.gateway = DiscordGateway(DISCORD_APP_ID, { "Bearer ${accessToken ?: ""}" }, scope, httpClient)
 
+        shuttingDown = false
         initialized = true
         _connectionStatus.value = Status.Disconnected
         startEventCollection()
@@ -221,6 +225,7 @@ object DiscordRpcManager {
         isPlaying: Boolean = true,
         status: PresenceStatus = PresenceStatus.Online,
     ) {
+        if (shuttingDown) return
         if (!isPlaying) {
             clear()
             return
@@ -301,7 +306,7 @@ object DiscordRpcManager {
         smallImage: String?,
         buttons: List<Pair<String, String>>,
     ) {
-        if (pendingActivity == null) return
+        if (shuttingDown || pendingActivity == null) return
         val payload =
             DiscordPresence.buildActivity(
                 name = activity.name ?: "",
@@ -356,6 +361,7 @@ object DiscordRpcManager {
         }
 
     fun clear() {
+        if (shuttingDown) return
         if (pendingPresence?.activity == null && pendingPresence != null) return
         presenceGeneration++
         pendingActivity = null
@@ -397,7 +403,7 @@ object DiscordRpcManager {
     }
 
     fun reconnectWithToken(token: String) {
-        if (!initialized) return
+        if (!initialized || shuttingDown) return
         accessToken = token
         _accessTokenFlow.value = token
         scope.launch {
@@ -454,6 +460,7 @@ object DiscordRpcManager {
     }
 
     private fun handleGatewayEvent(event: GatewayEvent) {
+        if (shuttingDown) return
         when (event) {
             is GatewayEvent.Ready, is GatewayEvent.Resumed -> {
                 gateway?.markReady()
@@ -498,9 +505,38 @@ object DiscordRpcManager {
         gateway?.close()
     }
 
-    fun destroy() {
-        gateway?.close()
-        scope.cancel()
+    suspend fun destroy() {
+        if (!initialized || shuttingDown) return
+        val shouldClear = ready
+        shuttingDown = true
+        ready = false
+        authorized = false
+        val activeGateway = gateway
+        presenceGeneration++
+        pendingActivity = null
+        imageResolutionJob?.cancel()
+        imageResolutionJob = null
+        try {
+            flushDiscordPresenceBeforeClose(shouldClear) { clearPresence ->
+                val finalFrame =
+                    if (clearPresence) {
+                        DiscordPresence.buildPresenceUpdate(PresenceStatus.Online, activities = emptyList())
+                    } else {
+                        null
+                    }
+                activeGateway?.closeAndAwait(finalFrameJson = finalFrame)
+            }
+        } finally {
+            initialized = false
+            currentSongId = null
+            currentIsPlaying = false
+            pendingPresence = null
+            lastActivity = null
+            needsPresenceResend = false
+            gateway = null
+            _connectionStatus.value = Status.Disconnected
+            scope.cancel()
+        }
     }
 
     fun logout() {
@@ -516,6 +552,15 @@ object DiscordRpcManager {
         pendingPresence = null
         lastActivity = null
     }
+}
+
+internal suspend fun flushDiscordPresenceBeforeClose(
+    shouldClear: Boolean,
+    timeoutMs: Long = 750L,
+    shutdownGateway: suspend (clearPresence: Boolean) -> Unit,
+) {
+    require(timeoutMs > 0L)
+    withTimeoutOrNull(timeoutMs.milliseconds) { shutdownGateway(shouldClear) }
 }
 
 internal fun shouldSendDiscordPresence(

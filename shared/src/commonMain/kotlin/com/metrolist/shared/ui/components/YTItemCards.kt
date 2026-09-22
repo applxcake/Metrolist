@@ -183,6 +183,7 @@ fun SongListItem(
     index: Int? = null,
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
+    isDownloaded: Boolean = false,
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
     trailingContent: @Composable (() -> Unit)? = null,
@@ -264,7 +265,7 @@ fun SongListItem(
             )
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ItemStatusBadges(effectiveSong)
+                ItemStatusBadges(effectiveSong, isDownloaded)
 
                 ArtistSubtitle(
                     artists = effectiveSong.artists,

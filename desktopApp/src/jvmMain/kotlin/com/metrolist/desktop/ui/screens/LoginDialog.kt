@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -45,7 +46,9 @@ import com.metrolist.shared.generated.resources.clearing_signin_session
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.complete_sign_in
 import com.metrolist.shared.generated.resources.continue_action
+import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.launching_external_login
+import com.metrolist.shared.generated.resources.login_failed_with_error
 import com.metrolist.shared.generated.resources.login_helper_failed
 import com.metrolist.shared.generated.resources.login_helper_not_found
 import com.metrolist.shared.generated.resources.login_successful_syncing
@@ -61,7 +64,6 @@ import com.metrolist.shared.generated.resources.webview_cleanup_failed
 import com.metrolist.shared.generated.resources.windows_login_helper
 import com.metrolist.shared.generated.resources.youtube_login_webview_unwritable
 import com.metrolist.shared.generated.resources.youtube_signin_unavailable
-import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.AccountPickerList
 import com.metrolist.shared.ui.hasAuthCookie
 import com.metrolist.shared.utils.OsUtil
@@ -276,7 +278,15 @@ private fun WindowsHelperContent(
                             dataSyncId = json["dataSyncId"]?.jsonPrimitive?.content.orEmpty(),
                             authUser = json["authUser"]?.jsonPrimitive?.content.orEmpty(),
                         )
-                    if (authData.cookie.isNotBlank()) {
+                    if (
+                        authData.cookie.isNotBlank() &&
+                        AuthManager().validateAndSaveCredentials(
+                            authData.cookie,
+                            authData.visitorData,
+                            authData.dataSyncId,
+                            authData.authUser,
+                        )
+                    ) {
                         status = WindowsLoginStatus.Success
                         onAuthDataExtracted(authData.cookie, authData.visitorData, authData.dataSyncId, authData.authUser)
                     } else {
@@ -285,6 +295,8 @@ private fun WindowsHelperContent(
                 } else {
                     status = WindowsLoginStatus.ClosedOrFailed
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 status = WindowsLoginStatus.Failed(e.message ?: e::class.simpleName.orEmpty())
             } finally {
@@ -370,6 +382,7 @@ private fun WebViewContent(
     var pendingAccounts by remember { mutableStateOf<List<AccountsListResponse.Account>?>(null) }
     var selectedAccount by remember { mutableStateOf<AccountsListResponse.Account?>(null) }
     var hasCompletedLogin by remember { mutableStateOf(false) }
+    var validationFailed by remember { mutableStateOf(false) }
     var completionAttempt by remember { mutableStateOf(0) }
     val authManager = remember { AuthManager() }
 
@@ -448,6 +461,25 @@ private fun WebViewContent(
 
     suspend fun finalizeLogin(authData: AuthData) {
         currentCoroutineContext().ensureActive()
+        loginStage = LoginStage.Completing
+        val validated =
+            try {
+                authManager.validateAndSaveCredentials(
+                    authData.cookie,
+                    authData.visitorData,
+                    authData.dataSyncId,
+                    authData.authUser,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+        if (!validated) {
+            validationFailed = true
+            loginStage = LoginStage.Authenticating
+            return
+        }
         hasCompletedLogin = true
         onAuthDataExtracted(authData.cookie, authData.visitorData, authData.dataSyncId, authData.authUser)
     }
@@ -456,14 +488,12 @@ private fun WebViewContent(
         loginStage = LoginStage.CheckingAccounts
         val accounts =
             try {
-                authManager.withTemporaryCredentials(
+                authManager.fetchAccounts(
                     cookie = authData.cookie,
                     visitorData = authData.visitorData,
                     dataSyncId = authData.dataSyncId,
                     authUser = authData.authUser,
-                ) {
-                    GlobalYouTubeRepository.instance.getAccountsList()
-                }
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -509,6 +539,18 @@ private fun WebViewContent(
                     }
                 }
             }
+    }
+
+    if (validationFailed) {
+        AlertDialog(
+            onDismissRequest = { validationFailed = false },
+            text = { Text(stringResource(Res.string.login_failed_with_error, stringResource(Res.string.error))) },
+            confirmButton = {
+                Button(onClick = { validationFailed = false }) {
+                    Text(stringResource(Res.string.close))
+                }
+            },
+        )
     }
 
     Box(Modifier.fillMaxSize()) {

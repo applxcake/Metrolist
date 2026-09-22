@@ -25,6 +25,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -172,8 +173,13 @@ class MediaSessionPlayerTest {
                 scope = scope,
             )
         val sourceDurations = mutableListOf<Long>()
+        val commandUpdates = mutableListOf<Player.Commands>()
         adapter.addListener(
             object : Player.Listener {
+                override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
+                    commandUpdates += availableCommands
+                }
+
                 override fun onTimelineChanged(
                     timeline: Timeline,
                     reason: Int,
@@ -196,6 +202,59 @@ class MediaSessionPlayerTest {
 
         castState.value = connectedState.copy(positionMs = 3_000)
         assertEquals(listOf(8_000L, 10_000L), sourceDurations)
+        assertEquals(2, commandUpdates.size)
+        assertTrue(commandUpdates.all { it.contains(Player.COMMAND_PLAY_PAUSE) })
+
+        scope.cancel()
+    }
+
+    @Test
+    fun `local lifecycle callbacks preserve connected cast state`() {
+        val backend =
+            RecordingPlaybackPlayer(listOf(song("song"))).apply {
+                playbackState.value = Player.STATE_READY
+                wantsPlayback = true
+                isPlaying.value = true
+            }
+        val remoteState = MutableStateFlow(castState(generation = 1, durationMs = 10_000).copy(isPlaying = true))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                remotePlaybackState = remoteState,
+                scope = scope,
+            )
+        var isPlaying = false
+        var wantsPlayback = false
+        var playbackState = Player.STATE_IDLE
+        adapter.addListener(
+            object : Player.Listener {
+                override fun onIsPlayingChanged(value: Boolean) {
+                    isPlaying = value
+                }
+
+                override fun onPlaybackStateChanged(state: Int) {
+                    playbackState = state
+                }
+
+                override fun onPlayWhenReadyChanged(
+                    playWhenReady: Boolean,
+                    reason: Int,
+                ) {
+                    wantsPlayback = playWhenReady
+                }
+            },
+        )
+
+        backend.isPlaying.value = false
+        backend.wantsPlayback = false
+        backend.playbackState.value = Player.STATE_IDLE
+        assertEquals(true, isPlaying)
+        assertEquals(true, wantsPlayback)
+        assertEquals(Player.STATE_READY, playbackState)
 
         scope.cancel()
     }
@@ -234,6 +293,95 @@ class MediaSessionPlayerTest {
         backend.duration.value = 0
         backend.duration.value = 2_000
         assertEquals(2, sourceUpdates)
+
+        scope.cancel()
+    }
+
+    @Test
+    fun `playback lifecycle changes are forwarded without queue changes`() {
+        val backend = RecordingPlaybackPlayer(listOf(song("restored")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                scope = scope,
+            )
+        var isPlaying = false
+        var wantsPlayback = false
+        var playbackState = Player.STATE_IDLE
+        adapter.addListener(
+            object : Player.Listener {
+                override fun onIsPlayingChanged(value: Boolean) {
+                    isPlaying = value
+                }
+
+                override fun onPlaybackStateChanged(state: Int) {
+                    playbackState = state
+                }
+
+                override fun onPlayWhenReadyChanged(
+                    playWhenReady: Boolean,
+                    reason: Int,
+                ) {
+                    wantsPlayback = playWhenReady
+                }
+            },
+        )
+
+        backend.playbackState.value = Player.STATE_BUFFERING
+        backend.wantsPlayback = true
+        backend.isPlaying.value = true
+        assertEquals(Player.STATE_BUFFERING, playbackState)
+        assertEquals(true, wantsPlayback)
+        assertEquals(true, isPlaying)
+
+        backend.isPlaying.value = false
+        backend.wantsPlayback = false
+        backend.playbackState.value = Player.STATE_READY
+        assertEquals(Player.STATE_READY, playbackState)
+        assertEquals(false, wantsPlayback)
+        assertEquals(false, isPlaying)
+
+        backend.playbackState.value = Player.STATE_IDLE
+        assertEquals(Player.STATE_IDLE, playbackState)
+        assertEquals("restored", backend.currentSong.value?.id)
+
+        scope.cancel()
+    }
+
+    @Test
+    fun `stream recovery keeps transient idle session buffering`() {
+        val transitions = PlaybackTransitionState()
+        val backend = RecordingPlaybackPlayer(listOf(song("current")), transitions.pending)
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val adapter =
+            MediaSessionPlayer(
+                musicPlayer = backend.player,
+                repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                scope = scope,
+            )
+        var playbackState = Player.STATE_READY
+        adapter.addListener(
+            object : Player.Listener {
+                override fun onPlaybackStateChanged(state: Int) {
+                    playbackState = state
+                }
+            },
+        )
+
+        transitions.beginRecovery(1)
+        backend.playbackState.value = Player.STATE_IDLE
+        assertEquals(Player.STATE_BUFFERING, adapter.playbackState)
+        assertEquals(Player.STATE_BUFFERING, playbackState)
+
+        transitions.finishRecovery(1)
+        assertEquals(Player.STATE_IDLE, adapter.playbackState)
+        assertEquals(Player.STATE_IDLE, playbackState)
 
         scope.cancel()
     }
@@ -1017,6 +1165,7 @@ class MediaSessionPlayerTest {
 @Suppress("UNCHECKED_CAST")
 private class RecordingPlaybackPlayer(
     initialQueue: List<SongItem>,
+    val playbackTransitionPending: StateFlow<Boolean> = MutableStateFlow(false),
 ) : InvocationHandler {
     private val coreQueue = MusicQueue().apply { setQueue(initialQueue) }
     val currentSong = MutableStateFlow(coreQueue.currentSong())
@@ -1032,10 +1181,16 @@ private class RecordingPlaybackPlayer(
     val queueState = MutableStateFlow(coreQueue.state.value)
     val queuePlaybackRequests = MutableSharedFlow<com.metrolist.shared.playback.QueuePlaybackRequest>()
     val onEof = MutableSharedFlow<Long>()
-    val streamFailure = MutableSharedFlow<com.metrolist.shared.playback.PlaybackFailure>()
+    val streamFailure = MutableSharedFlow<AndroidPlaybackRecoveryRequest>()
     val shuffleEnabled = MutableStateFlow(false)
     val loadError = MutableStateFlow<String?>(null)
-    var wantsPlayback = false
+    val playbackState = MutableStateFlow(Player.STATE_IDLE)
+    private val wantsPlaybackFlow = MutableStateFlow(false)
+    var wantsPlayback: Boolean
+        get() = wantsPlaybackFlow.value
+        set(value) {
+            wantsPlaybackFlow.value = value
+        }
     var setQueueCalls = 0
     var resumeCalls = 0
     var lastSetQueueStartPlaying: Boolean? = null
@@ -1069,6 +1224,22 @@ private class RecordingPlaybackPlayer(
 
             "getWantsPlayback" -> {
                 wantsPlayback
+            }
+
+            "getWantsPlaybackState" -> {
+                wantsPlaybackFlow
+            }
+
+            "getPlaybackState" -> {
+                playbackState.value
+            }
+
+            "getPlaybackStateFlow" -> {
+                playbackState
+            }
+
+            "getPlaybackTransitionPending" -> {
+                playbackTransitionPending
             }
 
             "getVolume" -> {

@@ -62,6 +62,8 @@ import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.utils.shouldReduceVisualEffects
 import com.metrolist.android.viewmodels.AlbumViewModel
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
@@ -73,6 +75,7 @@ import com.metrolist.shared.ui.screens.AlbumContent
 import com.metrolist.shared.ui.screens.albumContentText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -97,6 +100,7 @@ fun AlbumScreen(
     val resources = LocalResources.current
     val coroutineScope = rememberCoroutineScope()
     val downloadManager: SongDownloadManager = koinInject()
+    val database: MusicDatabase = koinInject()
     val requireDownloadNotifications = rememberDownloadPermissionGate()
 
     val albumPage by viewModel.albumPage
@@ -106,6 +110,12 @@ fun AlbumScreen(
     val isLoadingMore by viewModel.isLoadingMore
     val error by viewModel.errorMessage
     val isFavorite by viewModel.isFavorite.collectAsState()
+    val downloadedSongIds by
+        remember(database) {
+            database.dao().cachedAudioByKind(KIND_DOWNLOAD).map { cached ->
+                cached.mapTo(mutableSetOf()) { it.songId }
+            }
+        }.collectAsState(emptySet())
 
     val currentSong by playerConnection?.currentSong?.collectAsState(initial = null)
         ?: remember { mutableStateOf(null) }
@@ -298,6 +308,7 @@ fun AlbumScreen(
                             onTrackMenuClick = { selectedMenuSong = it },
                             currentSongId = currentSong?.id,
                             isPlaying = isPlaying,
+                            downloadedSongIds = downloadedSongIds,
                             description = albumPage?.description,
                             otherVersions = albumPage?.otherVersions.orEmpty(),
                             onAlbumClick = onAlbumClick,

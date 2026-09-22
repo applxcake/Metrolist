@@ -19,6 +19,7 @@ import com.metrolist.shared.utils.OsUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -34,7 +35,7 @@ object AppState {
             allowInsecureHttp = BuildConfig.DEBUG,
         )
     }
-    internal val scope = CoroutineScope(Dispatchers.Main + Job())
+    internal val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     init {
         if (OsUtil.isWindows && Settings.shared.checkForUpdates) checkForUpdates()

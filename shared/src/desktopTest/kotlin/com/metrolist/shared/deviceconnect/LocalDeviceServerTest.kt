@@ -12,6 +12,7 @@ import kotlinx.coroutines.withTimeout
 import java.net.ServerSocket
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -21,7 +22,7 @@ class LocalDeviceServerTest {
     @Test
     fun startsOnAnEphemeralPortAndReleasesIt() {
         val server = LocalDeviceServer()
-        val port = server.start(0) {}
+        val port = server.start(0, onFailure = {}) {}
         assertTrue(port > 0)
 
         server.stop()
@@ -33,12 +34,46 @@ class LocalDeviceServerTest {
     fun startsOnTheRequestedPortAndReleasesIt() {
         val requestedPort = ServerSocket(0).use { it.localPort }
         val server = LocalDeviceServer()
-        val port = server.start(requestedPort) {}
+        val port = server.start(requestedPort, onFailure = {}) {}
         assertEquals(requestedPort, port)
 
         server.stop()
 
         ServerSocket(port).use { assertTrue(it.isBound) }
+    }
+
+    @Test
+    fun failedBindCanBeStoppedAndStartedSafely() {
+        val occupied = ServerSocket(0)
+        val port = occupied.localPort
+        val server = LocalDeviceServer()
+        try {
+            assertFails { server.start(port, onFailure = {}) {} }
+            occupied.close()
+
+            assertEquals(port, server.start(port, onFailure = {}) {})
+        } finally {
+            occupied.close()
+            server.stop()
+        }
+        ServerSocket(port).use { assertTrue(it.isBound) }
+    }
+
+    @Test
+    fun restartingReleasesThePreviousConnector() {
+        val (firstPort, secondPort) =
+            ServerSocket(0).use { first ->
+                ServerSocket(0).use { second -> first.localPort to second.localPort }
+            }
+        val server = LocalDeviceServer()
+        try {
+            server.start(firstPort, onFailure = {}) {}
+            server.start(secondPort, onFailure = {}) {}
+
+            ServerSocket(firstPort).use { assertTrue(it.isBound) }
+        } finally {
+            server.stop()
+        }
     }
 
     @Test
@@ -54,7 +89,7 @@ class LocalDeviceServerTest {
             val client = createDeviceConnectHttpClient()
             val maximum = "x".repeat(DEVICE_CONNECT_MAX_FRAME_BYTES.toInt())
             val port =
-                server.start(0) { channel ->
+                server.start(0, onFailure = {}) { channel ->
                     channel.send(maximum)
                     channel.send(maximum + "x")
                     channel.incoming.firstOrNull()
@@ -78,7 +113,7 @@ class LocalDeviceServerTest {
             val server = LocalDeviceServer()
             val client = createDeviceConnectHttpClient()
             val port =
-                server.start(0) { channel ->
+                server.start(0, onFailure = {}) { channel ->
                     received.complete(runCatching { channel.incoming.firstOrNull() })
                 }
             try {

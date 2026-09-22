@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -142,6 +143,7 @@ fun AutoPlaylistScreen(
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
+    val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val currentSong by playerConnection?.currentSong?.collectAsState(initial = null)
         ?: remember { mutableStateOf(null) }
 
@@ -461,6 +463,7 @@ fun AutoPlaylistScreen(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
                 title = {},
@@ -540,7 +543,11 @@ fun AutoPlaylistScreen(
                     }
                 },
                 onTrackMenuClick = { song, _ -> selectedMenuSong = song },
-                contentPadding = paddingValues,
+                contentPadding =
+                    PaddingValues(
+                        top = paddingValues.calculateTopPadding(),
+                        bottom = paddingValues.calculateBottomPadding() + miniPlayerInset,
+                    ),
                 currentSongId = currentSong?.id,
                 isPlaying = playerConnection?.isPlaying?.value ?: false,
                 onArtistClick = onArtistClick,

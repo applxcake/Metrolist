@@ -38,6 +38,11 @@ data class PlaybackRecoveryDecision(
 )
 
 object PlaybackRecoveryPolicy {
+    fun <T> retainCurrentResourceAfterFailedRefresh(
+        action: PlaybackRecoveryAction,
+        currentResource: T?,
+    ): T? = currentResource.takeIf { action == PlaybackRecoveryAction.INVALIDATE_NETWORK }
+
     fun decide(
         category: PlaybackFailureCategory,
         budget: PlaybackRecoveryBudget,
@@ -50,7 +55,8 @@ object PlaybackRecoveryPolicy {
                 PlaybackFailureCategory.TOKEN, PlaybackFailureCategory.SABR_ATTESTATION -> PlaybackRecoveryAction.REFRESH_TOKEN
                 PlaybackFailureCategory.URL_EXPIRED -> PlaybackRecoveryAction.REFRESH_URL
                 PlaybackFailureCategory.SABR_PROTOCOL -> PlaybackRecoveryAction.RETRY_CLIENT
-                PlaybackFailureCategory.TIMEOUT, PlaybackFailureCategory.NETWORK -> PlaybackRecoveryAction.RETRY_SAME_URL
+                PlaybackFailureCategory.TIMEOUT -> PlaybackRecoveryAction.RETRY_SAME_URL
+                PlaybackFailureCategory.NETWORK -> PlaybackRecoveryAction.INVALIDATE_NETWORK
                 PlaybackFailureCategory.RATE_LIMIT -> PlaybackRecoveryAction.NONE
                 PlaybackFailureCategory.DECODER, PlaybackFailureCategory.RENDERER -> PlaybackRecoveryAction.REBUILD_RENDERER
                 PlaybackFailureCategory.PLAYABILITY, PlaybackFailureCategory.UNKNOWN -> PlaybackRecoveryAction.RETRY_CLIENT

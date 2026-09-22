@@ -28,6 +28,15 @@
 -keep class androidx.compose.ui.awt.** { *; }
 -keep class de.swiesend.secretservice.** { *; }
 -keep class com.github.houbb.pinyin.** { public <init>(); }
+# EnumMap reflects this method when Kuromoji initializes its dictionary map.
+-keepclassmembers enum com.atilika.kuromoji.viterbi.ViterbiNode$Type {
+    public static **[] values();
+}
+
+# JmDNS uses EnumMap for DNS qualified-name fields.
+-keepclassmembers enum javax.jmdns.ServiceInfo$Fields {
+    public static **[] values();
+}
 
 # Compose internals used by the custom window hit-test bridge.
 -keep class androidx.compose.ui.node.HitTestResult { *; }

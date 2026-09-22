@@ -38,6 +38,8 @@ data class SongCustomMetadata(
     val customArtist: String?,
 )
 
+private const val SQLITE_MAX_BIND_PARAMETERS = 999
+
 @Dao
 @Suppress(RoomWarnings.QUERY_MISMATCH)
 interface SongDao {
@@ -580,7 +582,11 @@ interface SongDao {
 
     @Transaction
     @Query("SELECT * FROM song WHERE id IN (:songIds)")
-    suspend fun getSongsByIds(songIds: List<String>): List<Song>
+    suspend fun getSongsByIdsChunk(songIds: List<String>): List<Song>
+
+    @Transaction
+    suspend fun getSongsByIds(songIds: List<String>): List<Song> =
+        songIds.distinct().chunked(SQLITE_MAX_BIND_PARAMETERS).flatMap { getSongsByIdsChunk(it) }
 
     @Transaction
     @Query("SELECT * FROM song_artist_map WHERE songId = :songId")
