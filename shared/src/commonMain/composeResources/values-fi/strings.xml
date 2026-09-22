@@ -1829,4 +1829,27 @@
     <string name="user_token">Käyttäjätokeni</string>
     <string name="check_for_updates">Hae päivityksiä</string>
     <string name="check_for_updates_desc">Hakee uusia päivityksiä automaattisesti</string>
+    <string name="blocked_users">Estetyt käyttäjät</string>
+    <string name="server">Palvelin</string>
+    <string name="auto_approve_join">Hyväksy liittymispyynnöt automaattisesti</string>
+    <string name="auto_approve_join_desc">Antaa käyttäjien liittyä huoneeseen ilman manuaalista hyväksyntää</string>
+    <string name="auto_approve_suggestions">Hyväksy kappale-ehdotukset automaattisesti</string>
+    <string name="auto_approve_suggestions_desc">Lisää ehdotetut kappaleet automaattisesti jonoon</string>
+    <string name="sync_host_volume">Synkronoi ylläpitäjän äänenvoimakkuus</string>
+    <string name="sync_host_volume_desc">Saa vieraat seuraamaan ylläpitäjän äänenvoimakkuutta</string>
+    <string name="shared_room_code">Liittymiskoodi jaettu</string>
+    <string name="auto_join_paired">Liity yhdistettyyn huoneeseen automaattisesti</string>
+    <string name="auto_join_paired_desc">Liity tallennetulla huonekoodilla kun käyttäjänimi on asetettu.</string>
+    <string name="server_logs">Palvelimen lokit</string>
+    <string name="server_logs_desc">Virheenkorjaustiedot ja yhteyden lokit</string>
+    <string name="username_to_block">Estettävä käyttäjänimi</string>
+    <string name="display_name">Näytettävä nimi</string>
+    <string name="custom_ws_url">Oma WebSocket URL-osoite</string>
+    <string name="add_custom_server">Lisää oma palvelin</string>
+    <string name="enable_song_cache">Ota laulujen välimuisti käyttöön</string>
+    <string name="enable_song_cache_desc">Lisää toistetut kappaleet automaattisesti välimuistiin</string>
+    <string name="app_logs">Sovellukslokit</string>
+    <string name="no_logs_available">Lokeja ei ole saatavilla</string>
+    <string name="export_logs">Vie lokit</string>
+    <string name="create_backup">Luo varmuuskopio</string>
 </resources>
