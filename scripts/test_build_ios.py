@@ -22,6 +22,8 @@ def main():
             if workflow.name == "tester-release.yml":
                 assert "      staging-release-tag: ${{ needs.stage.outputs.tag }}" in job
                 assert "      contents: write" in job
+            if workflow.name == "release.yml":
+                assert "      build-ipa: true" in job
     assert callers, "No iOS workflow callers checked"
 
     verify = (repository / ".github/workflows/build-ios.yml").read_text()
@@ -31,6 +33,8 @@ def main():
     reusable_purged = "\n".join(line for line in reusable.splitlines() if not line.lstrip().startswith("#"))
     assert 'if: inputs.staging-release-tag != \'\'' in reusable_purged
     assert 'gh release upload "$STAGING_RELEASE_TAG" dist/Metrolist.ipa' in reusable_purged
+    assert "if: inputs.build-ipa || inputs.upload-artifact || inputs.staging-release-tag != ''" in reusable_purged
+    assert "Build iOS Simulator" not in reusable_purged
     gradle_props = (repository / "gradle.properties").read_text()
     assert "org.gradle.jvmargs=-Xmx4096M" in gradle_props, "Local Gradle daemons must remain bounded"
     assert '-Dkotlin.daemon.jvm.options\\="-Xmx4096M"' in gradle_props, "Local Kotlin daemons must remain bounded"
@@ -46,7 +50,9 @@ def main():
     assert "--no-daemon" not in reusable_purged, "iOS build must reuse the Gradle daemon"
 
     tester = (repository / ".github/workflows/tester-release.yml").read_text()
-    assert tester.count("      - ios\n") == 3
+    for job_name in ("publish", "cleanup-staging"):
+        job = re.search(rf"(?ms)^  {job_name}:\n.*?(?=^  [\w-]+:|\Z)", tester)
+        assert job and "      - ios\n" in job.group(), f"{job_name} must wait for iOS"
     for expected in (
         '"release-assets/Metrolist.ipa"',
         '"release-assets/metrolist-ios-${APP_VERSION}.ipa"',

@@ -72,6 +72,9 @@ jobs:
           submodules: recursive
           persist-credentials: false
 
+      - name: Validate Compose resources
+        run: python3 scripts/check_compose_resource_escapes.py
+
       - name: Validate build configuration
         id: config
         shell: bash

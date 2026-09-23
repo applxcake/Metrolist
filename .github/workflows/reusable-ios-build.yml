@@ -8,6 +8,11 @@ on:
         required: false
         default: false
         type: boolean
+      build-ipa:
+        description: Build the IPA for stable releases
+        required: false
+        default: false
+        type: boolean
       cache-read-only:
         description: Keep the Gradle cache read-only
         required: false
@@ -48,6 +53,15 @@ jobs:
           submodules: recursive
           persist-credentials: false
 
+      - name: Validate Compose resources
+        run: python3 scripts/check_compose_resource_escapes.py
+
+      - name: Validate build script
+        run: |
+          bash -n scripts/build_ios.sh
+          python3 scripts/test_build_ios.py
+          python3 scripts/test_import_official_translations.py
+
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle
         with:
@@ -70,12 +84,6 @@ jobs:
           test -n "$LASTFM_SECRET" || { echo "LASTFM_SECRET is required for tester releases" >&2; exit 1; }
           test -n "$LYPRIO_BASE_URL" || { echo "LYPRIO_BASE_URL is required for tester releases" >&2; exit 1; }
           test -n "$LYPRIO_HMAC_KEY" || { echo "LYPRIO_HMAC_KEY is required for tester releases" >&2; exit 1; }
-
-      - name: Validate build script
-        run: |
-          bash -n scripts/build_ios.sh
-          python3 scripts/test_build_ios.py
-          python3 scripts/test_import_official_translations.py
 
       - name: Validate Swift Syntax
         run: |
@@ -107,14 +115,8 @@ jobs:
             xcrun simctl shutdown "$device"
           fi
 
-      - name: Build iOS Simulator
-        env:
-          LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
-          LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
-        run: |
-          ./scripts/build_ios.sh --sim
-
       - name: Build iOS IPA
+        if: inputs.build-ipa || inputs.upload-artifact || inputs.staging-release-tag != ''
         env:
           LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
           LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}

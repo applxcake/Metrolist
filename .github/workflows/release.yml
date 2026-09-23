@@ -130,6 +130,8 @@ jobs:
     uses: ./.github/workflows/reusable-ios-build.yml
     permissions:
       contents: read
+    with:
+      build-ipa: true
     secrets:
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
       LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}

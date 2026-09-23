@@ -10,6 +10,16 @@ import unittest
 
 
 class AppImageBuildTest(unittest.TestCase):
+    def test_pr_assembles_arm64_and_release_packages_it(self):
+        workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
+        verify = (workflows / "reusable-desktop-verify.yml").read_text()
+        release = (workflows / "reusable-desktop-linux.yml").read_text()
+        self.assertIn("./gradlew :desktopApp:assemble --no-daemon", verify)
+        self.assertIn("./gradlew :desktopApp:build :shared:desktopTest", verify)
+        self.assertNotIn("./scripts/build_appimage.sh", verify)
+        self.assertIn("./scripts/build_appimage.sh", release)
+        self.assertIn("Expected aarch64 AppImage", release)
+
     def run_builder(self, architecture, cached=False):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

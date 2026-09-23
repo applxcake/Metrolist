@@ -1,0 +1,51 @@
+name: Verify repository checks
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '.githooks/**'
+      - '.github/workflows/**'
+      - 'scripts/check_compose_resource_escapes.py'
+      - 'scripts/test_compose_resource_escapes.py'
+      - 'scripts/test_hooks.py'
+      - 'scripts/test_build_ios.py'
+      - 'scripts/test_build_appimage.py'
+      - 'scripts/build_ios.sh'
+      - 'scripts/build_appimage.sh'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - '.githooks/**'
+      - '.github/workflows/**'
+      - 'scripts/check_compose_resource_escapes.py'
+      - 'scripts/test_compose_resource_escapes.py'
+      - 'scripts/test_hooks.py'
+      - 'scripts/test_build_ios.py'
+      - 'scripts/test_build_appimage.py'
+      - 'scripts/build_ios.sh'
+      - 'scripts/build_appimage.sh'
+
+concurrency:
+  group: repository-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Check scripts and hooks
+        run: |
+          bash -n scripts/build_ios.sh
+          python3 scripts/check_compose_resource_escapes.py
+          python3 scripts/test_compose_resource_escapes.py
+          python3 scripts/test_hooks.py
+          python3 scripts/test_build_ios.py
+          python3 scripts/test_build_appimage.py
