@@ -337,7 +337,7 @@ class LyricsRepositoryTest {
     }
 
     @Test
-    fun providerRomanizedLineRequiresDictionaryPreparationWithRomanizationDisabled() {
+    fun providerRomanizedLineDownloadsDictionaryOnlyWhenRomanizationIsEnabled() {
         val entry =
             LyricsEntry(
                 time = 0,
@@ -346,8 +346,9 @@ class LyricsRepositoryTest {
                 romanizedText = "toukyou",
             )
 
-        assertTrue(needsJapaneseDictionaryPreparation(entry, romanizationEnabled = false))
+        assertFalse(needsJapaneseDictionaryPreparation(entry, romanizationEnabled = false))
         assertFalse(needsJapaneseDictionaryPreparation(entry.copy(romanizedText = null), romanizationEnabled = false))
+        assertTrue(needsJapaneseDictionaryPreparation(entry, romanizationEnabled = true))
     }
 
     @Test

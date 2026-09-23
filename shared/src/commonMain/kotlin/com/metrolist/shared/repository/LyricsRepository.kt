@@ -95,9 +95,7 @@ internal fun needsRomanizedWordAlignment(entry: LyricsEntry): Boolean =
 internal fun needsJapaneseDictionaryPreparation(
     entry: LyricsEntry,
     romanizationEnabled: Boolean,
-): Boolean =
-    needsRomanizedWordAlignment(entry) ||
-        (romanizationEnabled && needsLocalRomanizationOrAlignment(entry))
+): Boolean = romanizationEnabled && needsLocalRomanizationOrAlignment(entry)
 
 internal fun needsJapaneseDictionaryForAiAlignment(
     nonEmpty: List<Pair<Int, LyricsEntry>>,
@@ -628,7 +626,7 @@ class LyricsRepository(
                         aiResult.romanizedLines,
                         aiResult.romanizedWordsPerLine,
                     )
-                if (enabledLanguages.isNotEmpty() && needsJapaneseDictionaryForAlignment) {
+                if (romanizationEnabled && enabledLanguages.isNotEmpty() && needsJapaneseDictionaryForAlignment) {
                     currentCoroutineContext().ensureActive()
                     LyricsRomanizer.prepareJapaneseRomanizationIfNeeded(dictionaryDetectionText, enabledLanguages)
                 }

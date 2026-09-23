@@ -13,6 +13,8 @@ import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -29,7 +31,6 @@ import meow.nyx.spotlib.LogLevel
 import meow.nyx.spotlib.SpotifyClient
 import meow.nyx.spotlib.SpotifyConfig
 import meow.nyx.spotlib.SpotifySession
-import meow.nyx.spotlib.SpotifySessionExpiredException
 import java.net.URI
 import java.text.Normalizer
 import java.util.Base64
@@ -79,10 +80,11 @@ class DirectCanvasProvider(
         return mutex.withLock {
             cache[key]?.takeIf { it.second > now() }?.let { return@withLock it.first }
             val result =
-                DirectCanvasUrls(
-                    spotify = attempt { spotify(title, artist, primaryArtist, album, duration, login) },
-                    appleMusic = attempt { apple(title, artist, primaryArtist, album, duration, storefront, lang) },
-                )
+                coroutineScope {
+                    val spotify = async { attempt { spotify(title, artist, primaryArtist, album, duration, login) } }
+                    val apple = async { attempt { apple(title, artist, primaryArtist, album, duration, storefront, lang) } }
+                    DirectCanvasUrls(spotify = spotify.await(), appleMusic = apple.await())
+                }
             cache[key] = result to (now() + if (result.spotify == null && result.appleMusic == null) 60_000 else 300_000)
             while (cache.size > 32) cache.remove(cache.keys.first())
             result
@@ -109,22 +111,14 @@ class DirectCanvasProvider(
         if (login.isBlank()) return null
         val stored = json.decodeFromString<SpotifySession>(login)
         if (!stored.hasLoginCookie) return null
-        try {
-            SpotifyClient.create(SpotifyConfig(engine = http.engine, logLevel = LogLevel.NONE)).use { client ->
-                client.attachSession(stored)
-                var rejected = false
-                try {
-                    return spotifyCanvas(client, title, artist, primaryArtist, album, duration)
-                } catch (error: SpotifySessionExpiredException) {
-                    rejected = true
-                    throw error
-                } finally {
-                    if (!rejected && client.session != stored && session() == login) saveSession(json.encodeToString(client.session))
-                }
+        SpotifyClient.create(SpotifyConfig(engine = http.engine, logLevel = LogLevel.NONE)).use { client ->
+            client.attachSession(stored)
+            try {
+                return spotifyCanvas(client, title, artist, primaryArtist, album, duration)
+            } finally {
+                // Artwork rejection must never erase the user's Spotify import login.
+                if (client.session != stored && session() == login) saveSession(json.encodeToString(client.session))
             }
-        } catch (error: SpotifySessionExpiredException) {
-            if (session() == login) saveSession("")
-            throw error
         }
     }
 

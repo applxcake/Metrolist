@@ -7,7 +7,6 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
-import io.ktor.http.headersOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
@@ -20,8 +19,18 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.ktor.http.headersOf as ktorHeadersOf
 
 class LyprioLyricsProviderTest {
+    private fun headersOf(vararg namesAndValues: String) =
+        ktorHeadersOf(
+            *namesAndValues
+                .toList()
+                .chunked(2)
+                .map { (name, value) -> name to listOf(value) }
+                .toTypedArray(),
+        )
+
     @Test
     fun signsV2SearchAndReturnsPartialLyricsWithoutWaitingForCompletion() =
         runBlocking {
@@ -263,7 +272,7 @@ class LyprioLyricsProviderTest {
 
     @Test
     fun exhaustsPendingPollsAsFailureAndPropagatesCancellation() =
-        runBlocking {
+        runBlocking<Unit> {
             var requestCount = 0
             val client =
                 HttpClient(
@@ -426,7 +435,7 @@ class LyprioLyricsProviderTest {
 
     @Test
     fun rejectsInvalidProtocolAndOversizedPayloads() =
-        runBlocking {
+        runBlocking<Unit> {
             val invalidClient =
                 HttpClient(
                     MockEngine {
@@ -458,7 +467,13 @@ class LyprioLyricsProviderTest {
             val unsynced = """{"version":2,"song":{},"lines":[{"startMs":1000,"text":"Plain lyrics"}]}"""
             val wordSynced =
                 """{"version":2,"song":{},"lines":[{"startMs":1000,"endMs":2000,"text":"Word lyrics","words":[{"text":"Word ","startMs":1000,"endMs":1500},{"text":"lyrics","startMs":1500,"endMs":2000}]}]}"""
-            val response = v2Response("ready", true, result(unsynced, "PLAIN", "unsynced") + "," + result(wordSynced, "RICH", "word"))
+            val response =
+                v2Response(
+                    "ready",
+                    true,
+                    result =
+                        result(unsynced, "PLAIN", "unsynced") + "," + result(wordSynced, "RICH", "word"),
+                )
             val client =
                 HttpClient(
                     MockEngine { request ->

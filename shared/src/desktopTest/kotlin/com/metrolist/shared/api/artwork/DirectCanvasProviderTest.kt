@@ -7,6 +7,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -133,7 +134,7 @@ class DirectCanvasProviderTest {
         }
 
     @Test
-    fun spotify401RefreshesOnlyOnceAndClearsRejectedSession() =
+    fun spotify401RefreshesOnlyOnceWithoutErasingImportLogin() =
         runBlocking {
             var searches = 0
             var tokenRefreshes = 0
@@ -176,7 +177,39 @@ class DirectCanvasProviderTest {
                 assertEquals(DirectCanvasUrls(), provider.getCanvases("Song", "Artist", null))
                 assertEquals(2, searches)
                 assertEquals(1, tokenRefreshes)
-                assertEquals("", session)
+                val retained = Json.decodeFromString<SpotifySession>(session)
+                assertEquals("own-cookie", retained.cookies["sp_dc"])
+                assertEquals("fresh", retained.accessToken)
+            }
+        }
+
+    @Test
+    fun independentSourcesStartBeforeEitherFinishes() =
+        runBlocking {
+            val spotifyStarted = CompletableDeferred<Unit>()
+            val appleStarted = CompletableDeferred<Unit>()
+            val session =
+                Json.encodeToString(
+                    SpotifySession(mapOf("sp_dc" to "own-cookie"), "access", 4_000_000_000_000, "client", System.currentTimeMillis()),
+                )
+            HttpClient(
+                MockEngine { request ->
+                    if (request.url.host == "api-partner.spotify.com") {
+                        spotifyStarted.complete(Unit)
+                        appleStarted.await()
+                        respond("""{"data":{"searchV2":{"topResultsV2":{"itemsV2":[]}}}}""")
+                    } else {
+                        assertEquals("music.apple.com", request.url.host)
+                        appleStarted.complete(Unit)
+                        spotifyStarted.await()
+                        respond("")
+                    }
+                },
+            ).use { client ->
+                val provider = DirectCanvasProvider(client, { session }, { "JP" }, { "ja-JP" })
+                assertEquals(DirectCanvasUrls(), provider.getCanvases("Song", "Artist", null))
+                assertTrue(spotifyStarted.isCompleted)
+                assertTrue(appleStarted.isCompleted)
             }
         }
 
