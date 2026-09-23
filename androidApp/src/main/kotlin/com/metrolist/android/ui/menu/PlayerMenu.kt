@@ -432,26 +432,16 @@ fun PlayerMenu(
                     }
                 }
 
-                // Library/Remove Library, Download/Remove Download
+                // Download/Remove Download
                 item {
                     PlayerMenuActionGroup(
                         actions =
                             buildList {
                                 add(
                                     PlayerMenuAction(
-                                        icon = MetrolistIcons.Outlined.LibraryAdd,
-                                        title = stringResource(R.string.remove_from_library),
-                                        onClick = {
-                                            // Handle remove from library logic if available
-                                            onDismiss()
-                                        },
-                                    ),
-                                )
-                                add(
-                                    PlayerMenuAction(
                                         icon =
                                             if (isDownloaded) {
-                                                MetrolistIcons.Outlined.LibraryAddCheck
+                                                MetrolistIcons.Outlined.OfflinePin
                                             } else {
                                                 MetrolistIcons.Outlined.Download
                                             },
@@ -586,8 +576,7 @@ fun PlayerMenu(
                                 ),
                                 PlayerMenuAction(
                                     icon = MetrolistIcons.Outlined.Tune,
-                                    title = stringResource(R.string.playback_speed_action),
-                                    description = stringResource(R.string.playback_speed_description),
+                                    title = stringResource(R.string.playback_speed),
                                     onClick = { showPlaybackSpeed = true },
                                 ).takeUnless { isInListenTogetherRoom },
                             ),
@@ -627,6 +616,10 @@ private fun PlaybackSpeedPage(
             }
         }
 
+        Text(
+            text = speedDescription,
+            style = MaterialTheme.typography.titleMedium,
+        )
         Slider(
             value = speed,
             onValueChange = onSpeedChange,

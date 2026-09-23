@@ -18,7 +18,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,19 +56,20 @@ import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -110,6 +110,7 @@ import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -233,6 +234,7 @@ fun QueueScreen(
     modifier: Modifier = Modifier,
     nestedScrollConnection: NestedScrollConnection? = null,
     backHandlerEnabled: Boolean = true,
+    reorderEnabled: Boolean = true,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val lazyListState = rememberLazyListState()
@@ -381,7 +383,7 @@ fun QueueScreen(
                                     key = track.uniqueKey,
                                 ) {
                                     val dragModifier =
-                                        if (canControlPlayback) {
+                                        if (canControlPlayback && reorderEnabled) {
                                             Modifier.draggableHandle(
                                                 onDragStarted = {
                                                     hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
@@ -869,21 +871,14 @@ private fun TrackItem(
 ) {
     val hapticManager = rememberHapticManager()
     val shape = RoundedCornerShape(8.dp)
-
     val interactionSource = remember { MutableInteractionSource() }
+
     val trackActionDescription =
         stringResource(
             if (isReorderable) R.string.select_track_by_artist else R.string.play_track_by_artist,
             track.title,
             track.artist,
         )
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.98f else 1f,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-        label = "trackScale",
-    )
-
     val backgroundColor =
         when {
             isSelected -> {
@@ -909,11 +904,7 @@ private fun TrackItem(
                 .fillMaxWidth()
                 .height(60.dp)
                 .tvFocusHighlight(shape)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    transformOrigin = TransformOrigin.Center
-                }.combinedClickable(
+                .combinedClickable(
                     interactionSource = interactionSource,
                     indication = null,
                     onClick = onClick,
@@ -1049,7 +1040,7 @@ private fun TrackItem(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = MetrolistIcons.Rounded.Favorite,
+                        imageVector = MetrolistIcons.Filled.Check,
                         contentDescription = stringResource(R.string.queue_selected),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp),
@@ -1146,6 +1137,11 @@ fun QueueScreen(
     var reorderableTracks by remember { mutableStateOf(listOf<QueueTrack>()) }
     var trackMenuEntryKey by remember { mutableStateOf<Long?>(null) }
     var pendingReorder by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+    var awaitingReorder by remember { mutableStateOf(false) }
+    var pendingRemovals by remember { mutableStateOf(emptyList<QueueRemoval>()) }
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.discardQueueUndo(pendingRemovals) }
+    }
     val context = LocalContext.current
     val resources = LocalResources.current
     val listenTogetherManager = LocalListenTogetherManager.current
@@ -1217,6 +1213,40 @@ fun QueueScreen(
         selectedEntryKeys = selectedEntryKeys.intersect(uiState.queueEntryKeys.toSet())
         trackMenuEntryKey = trackMenuEntryKey?.takeIf { it in uiState.queueEntryKeys }
         reorderableTracks = reconcileReorderedTracks(reorderableTracks, tracks, pendingReorder != null)
+        if (pendingReorder != null && reorderableTracks.map(QueueTrack::uniqueKey) == tracks.map(QueueTrack::uniqueKey)) {
+            pendingReorder = null
+            awaitingReorder = false
+        }
+    }
+
+    val latestTracks by rememberUpdatedState(tracks)
+    LaunchedEffect(awaitingReorder) {
+        if (awaitingReorder) {
+            // ponytail: Remote moves have no acknowledgement; roll back after 3s if no matching queue arrives.
+            delay(3_000)
+            reorderableTracks = latestTracks
+            pendingReorder = null
+            awaitingReorder = false
+        }
+    }
+
+    val removals = pendingRemovals
+    if (removals.isNotEmpty()) {
+        val count = removals.sumOf { it.items.size }
+        LaunchedEffect(removals) {
+            val result =
+                snackbarHostState.showSnackbar(
+                    message = resources.getQuantityString(R.plurals.removed_from_queue, count, count),
+                    actionLabel = resources.getString(R.string.undo),
+                    duration = SnackbarDuration.Short,
+                )
+            if (result == SnackbarResult.ActionPerformed) {
+                viewModel.restoreQueueItems(removals)
+            } else {
+                viewModel.discardQueueUndo(removals)
+            }
+            pendingRemovals = pendingRemovals.drop(removals.size)
+        }
     }
 
     fun downloadQueueSongs(entryKeys: Set<Long>) {
@@ -1240,17 +1270,7 @@ fun QueueScreen(
     }
 
     fun showRemovalUndo(removed: QueueRemoval?) {
-        if (removed == null) return
-        coroutineScope.launch {
-            val removedCount = removed.items.size
-            val result =
-                snackbarHostState.showSnackbar(
-                    message = resources.getQuantityString(R.plurals.removed_from_queue, removedCount, removedCount),
-                    actionLabel = resources.getString(R.string.undo),
-                    duration = SnackbarDuration.Short,
-                )
-            if (result == SnackbarResult.ActionPerformed) viewModel.restoreQueueItems(removed)
-        }
+        if (removed != null) pendingRemovals = viewModel.pendingQueueRemovals()
     }
 
     fun removeQueueSongs(entryKeys: Set<Long>) {
@@ -1350,6 +1370,7 @@ fun QueueScreen(
                 }
 
                 is QueueEvent.ReorderTrack -> {
+                    if (awaitingReorder) return@QueueScreen
                     val from = reorderableTracks.indexOfFirst { it.entryKey == event.fromEntryKey }
                     val to = reorderableTracks.indexOfFirst { it.entryKey == event.toEntryKey }
                     if (from in reorderableTracks.indices && to in reorderableTracks.indices) {
@@ -1357,15 +1378,19 @@ fun QueueScreen(
                         val item = mutable.removeAt(from)
                         mutable.add(to, item)
                         reorderableTracks = mutable.mapIndexed { index, track -> track.copy(queueIndex = index) }
+                        awaitingReorder = false
                         pendingReorder = (pendingReorder?.first ?: event.fromEntryKey) to event.toEntryKey
                     }
                 }
 
                 QueueEvent.CommitReorder -> {
                     pendingReorder?.let { (fromEntryKey, toEntryKey) ->
-                        viewModel.moveQueueEntry(fromEntryKey, toEntryKey)
-                        reorderableTracks = tracks
-                        pendingReorder = null
+                        if (viewModel.moveQueueEntry(fromEntryKey, toEntryKey)) {
+                            awaitingReorder = true
+                        } else {
+                            reorderableTracks = tracks
+                            pendingReorder = null
+                        }
                     }
                 }
 
@@ -1426,6 +1451,7 @@ fun QueueScreen(
         modifier = modifier,
         nestedScrollConnection = nestedScrollConnection,
         backHandlerEnabled = backHandlerEnabled,
+        reorderEnabled = !awaitingReorder,
         snackbarHostState = snackbarHostState,
     )
 
@@ -1444,7 +1470,7 @@ fun QueueScreen(
                 isLiked = track.isLiked,
                 onDismiss = { trackMenuEntryKey = null },
                 onRemoveFromQueue = {
-                    viewModel.removeQueueEntry(menuEntryKey)
+                    showRemovalUndo(viewModel.removeQueueEntry(menuEntryKey))
                 },
                 onPlayNext = {
                     viewModel.playNextQueueEntry(menuEntryKey)
