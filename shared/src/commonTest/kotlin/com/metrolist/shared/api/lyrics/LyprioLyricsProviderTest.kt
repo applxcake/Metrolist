@@ -343,7 +343,36 @@ class LyprioLyricsProviderTest {
         }
 
     @Test
-    fun rejectsInvalidOrHugeRetryAfterWithoutRetryingEarly() =
+    fun honorsHttpDateRetryAfterWithoutRetryingBeforeItsDeadline() =
+        runBlocking {
+            var requestCount = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requestCount++
+                        respond(
+                            v2Response("unavailable", complete = false, retryAfterMs = 100L),
+                            HttpStatusCode.ServiceUnavailable,
+                            headersOf(
+                                HttpHeaders.ContentType,
+                                "application/json",
+                                HttpHeaders.RetryAfter,
+                                "Thu, 01 Jan 2099 00:00:00 GMT",
+                                "X-Lyprio-Protocol",
+                                "2",
+                            ),
+                        )
+                    },
+                )
+
+            client.use {
+                assertFailsWith<IllegalStateException> { provider(client, wait = {}).getLyrics("Song", "Artist", null) }
+                assertEquals(1, requestCount)
+            }
+        }
+
+    @Test
+    fun boundsHugeRetryAfterAndUsesBodyDelayForMalformedHeader() =
         runBlocking {
             var requestCount = 0
             val waits = mutableListOf<Long>()
@@ -390,8 +419,8 @@ class LyprioLyricsProviderTest {
                 assertFailsWith<IllegalStateException> {
                     provider(invalidDelayClient, wait = waits::add, jitter = { 1L }).getLyrics("Song", "Artist", null)
                 }
-                assertEquals(1, requestCount)
-                assertTrue(waits.isEmpty())
+                assertEquals(6, requestCount)
+                assertEquals(List(5) { 101L }, waits)
             }
         }
 

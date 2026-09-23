@@ -1,5 +1,6 @@
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.api.parseRetryAfter
 import com.metrolist.shared.deviceconnect.DeviceCrypto
 import com.metrolist.shared.network.bodyAsTextLimited
 import io.ktor.client.HttpClient
@@ -164,10 +165,23 @@ class LyprioLyricsProvider private constructor(
         retryAfterHeader: String?,
     ): Long {
         val headerDelay =
-            retryAfterHeader?.let { value ->
-                val seconds = value.toLongOrNull()?.takeIf { it >= 0 } ?: error("Lyprio returned an invalid Retry-After")
-                check(seconds <= Long.MAX_VALUE / 1_000) { "Lyprio Retry-After is too large" }
-                seconds * 1_000
+            retryAfterHeader?.trim()?.let { value ->
+                val seconds = value.toLongOrNull()
+                when {
+                    seconds != null -> {
+                        check(seconds >= 0) { "Lyprio returned an invalid Retry-After" }
+                        check(seconds <= Long.MAX_VALUE / 1_000) { "Lyprio Retry-After is too large" }
+                        seconds * 1_000
+                    }
+
+                    value.isNotEmpty() && value.all { it in '0'..'9' } -> {
+                        error("Lyprio Retry-After is too large")
+                    }
+
+                    else -> {
+                        parseRetryAfter(value)
+                    }
+                }
             }
         val bodyDelay = retryAfterMs?.also { check(it >= 0) { "Lyprio returned an invalid retryAfterMs" } }
         val baseDelay = listOfNotNull(headerDelay, bodyDelay).maxOrNull() ?: error("Lyprio omitted its retry delay")
