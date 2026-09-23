@@ -351,12 +351,12 @@
     <string name="appearance_style">Style</string>
     <string name="appearance_app_icon">Icône de l\u0027application</string>
     <string name="appearance_app_icon_credit">Icônes alternatives par Kayé (@thy_k sur Discord)</string>
-    <string name="material_you_description">Utiliser un thème de couleurs Material</string>
+    <string name="material_you_description">Utilise la palette de couleurs Material You</string>
     <string name="song_artwork_colors">Couleurs à partir des pochettes</string>
     <string name="song_artwork_colors_description">Essaye d\u0027utiliser les couleurs de la pochette de l\u0027album en cours à la place du thème par défaut</string>
     <string name="theme_palette_style">Style de palette</string>
     <string name="theme_palette_style_system_description">Contrôlée par Android lorsque les couleurs système sont utilisées</string>
-    <string name="theme_palette_tonal_spot">Nuance tonale</string>
+    <string name="theme_palette_tonal_spot">Nuancée</string>
     <string name="theme_palette_vibrant">Vibrante</string>
     <string name="theme_palette_rainbow">Arc-en-ciel</string>
     <string name="theme_palette_fruit_salad">Salade de fruits</string>
@@ -368,8 +368,8 @@
     <string name="app_icon_metromallow">Metromallow</string>
     <string name="app_icon_pride_special">Fiertés</string>
     <string name="app_icon_static">Bruit statique</string>
-    <string name="app_icon_zenith_black">Noir céleste</string>
-    <string name="app_icon_zenith_white">Blanc céleste</string>
+    <string name="app_icon_zenith_black">Blanc astral</string>
+    <string name="app_icon_zenith_white">Noir céleste</string>
     <string name="app_font_choose">Choisir un fichier de police</string>
     <string name="app_font_picker_desc">Sélectionnez un fichier TTF ou OTF. Metrolist le copiera dans l\u0027espace de stockage privé de l\u0027application.</string>
     <string name="app_font_system">Police par défaut</string>
