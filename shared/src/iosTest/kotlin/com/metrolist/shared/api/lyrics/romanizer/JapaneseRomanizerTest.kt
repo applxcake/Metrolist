@@ -2,17 +2,13 @@ package com.metrolist.shared.api.lyrics.romanizer
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 class JapaneseRomanizerTest {
     @Test
-    fun mixedJapaneseUsesWholeStringTransliterationAndKeepsKanaBehavior() {
-        for (text in listOf("君の名前", "東京タワー")) {
-            val result = romanizeJapanese(text)
-            assertTrue(result.isNotBlank())
-            assertFalse(result.any { it in '\u3040'..'\u30ff' || it in '\u3400'..'\u9fff' })
-        }
+    fun keepsKanjiUnchangedInsteadOfApplyingChineseReadings() {
+        assertEquals("君", romanizeJapanese("君"))
+        assertEquals("君の名前", romanizeJapanese("君の名前"))
+
         val kana = "かなカタカナ"
         assertEquals(LyricsRomanizer.romanizeKana(kana), romanizeJapanese(kana))
         assertEquals(" ", romanizeJapanese(" "))

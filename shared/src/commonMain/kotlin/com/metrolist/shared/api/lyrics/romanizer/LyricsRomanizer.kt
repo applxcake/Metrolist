@@ -396,11 +396,26 @@ object LyricsRomanizer {
         return stripAccents(raw)
     }
 
+    internal suspend fun prepareJapaneseRomanizationIfNeeded(
+        fullText: String,
+        enabledLanguages: Set<String>,
+    ): Boolean {
+        val hasKana = fullText.any { it in '\u3040'..'\u30ff' }
+        val hasCjk = fullText.any { it in '\u3400'..'\u9fff' }
+        if ("Japanese" !in enabledLanguages ||
+            (!hasKana && !(hasCjk && prefersJapaneseHanReading(fullText, enabledLanguages)))
+        ) {
+            return false
+        }
+        return prepareJapaneseRomanizer()
+    }
+
     suspend fun romanize(
         fullText: String,
         line: String,
         enabledLanguages: Set<String>,
         cyrillicByLine: Boolean,
+        prepareJapaneseDictionary: Boolean = true,
     ): String? =
         withContext(Dispatchers.Default) {
             val detectionText = if (cyrillicByLine) line else fullText
@@ -413,6 +428,7 @@ object LyricsRomanizer {
 
             when {
                 isJapanese -> {
+                    if (prepareJapaneseDictionary) prepareJapaneseRomanizer()
                     romanizeJapanese(line)
                 }
 
@@ -459,12 +475,15 @@ object LyricsRomanizer {
         words: List<WordTimestamp>,
         enabledLanguages: Set<String>,
         cyrillicByLine: Boolean,
+        prepareJapaneseDictionary: Boolean = true,
     ): Pair<String, List<WordTimestamp>>? =
         withContext(Dispatchers.Default) {
             if (words.isEmpty()) return@withContext null
             val lineToProcess = words.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }.trim().ifBlank { line }
             val detectionText = if (cyrillicByLine) lineToProcess else fullText
-            val lineRoman = romanize(fullText, lineToProcess, enabledLanguages, cyrillicByLine) ?: return@withContext null
+            val lineRoman =
+                romanize(fullText, lineToProcess, enabledLanguages, cyrillicByLine, prepareJapaneseDictionary)
+                    ?: return@withContext null
 
             val hasKana = lineToProcess.any { it in '\u3040'..'\u30ff' }
             val prefersJapaneseHan = prefersJapaneseHanReading(fullText, enabledLanguages)

@@ -1,22 +1,7 @@
 package com.metrolist.shared.api.lyrics.romanizer
 
-import platform.Foundation.NSString
-import platform.Foundation.NSStringTransformStripDiacritics
-import platform.Foundation.NSStringTransformToLatin
-import platform.Foundation.stringByApplyingTransform
+internal actual suspend fun prepareJapaneseRomanizer(): Boolean = true
 
-internal actual fun romanizeJapanese(text: String): String {
-    val kanaRomanized = LyricsRomanizer.romanizeKana(text)
-    if (text.none { it in '\u3400'..'\u9fff' || it in '\uf900'..'\ufaff' || it.isHighSurrogate() }) return kanaRomanized
+internal actual fun romanizeJapanese(text: String): String = if (text.any(::isKanji)) text else LyricsRomanizer.romanizeKana(text)
 
-    return runCatching {
-        val ns = text as Any as NSString
-        val latin = ns.stringByApplyingTransform(NSStringTransformToLatin, reverse = false) ?: return@runCatching text
-        val stripped = (latin as Any as NSString).stringByApplyingTransform(NSStringTransformStripDiacritics, reverse = false) ?: latin
-        stripped
-            .replace(Regex(" {2,}"), " ")
-            .replace(Regex("\\s+([，。！？,.!?;:])"), "$1")
-            .replace(Regex("([，。！？,.!?;:])(?=[a-zA-Z0-9])"), "$1 ")
-            .trim()
-    }.getOrDefault(text)
-}
+private fun isKanji(character: Char): Boolean = character in '\u3400'..'\u9fff' || character in '\uf900'..'\ufaff'

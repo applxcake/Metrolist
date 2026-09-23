@@ -133,6 +133,46 @@ class LyricsRepositoryTest {
     }
 
     @Test
+    fun romanizationKeepsProviderWordTextAndTimingsWhenLineTextIsMissing() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            try {
+                Settings.shared.lyricsRomanizationEnabled = true
+                Settings.shared.lyricsRomanizeLanguages = "Japanese:true"
+                val sourceRomanizedWords = listOf(WordTimestamp("kimi", 2.0, 3.0, hasTrailingSpace = true))
+                val entry =
+                    LyricsEntry(
+                        time = 1_000,
+                        text = "君",
+                        words = listOf(WordTimestamp("君", 2.0, 3.0, hasTrailingSpace = true)),
+                        romanizedWords = sourceRomanizedWords,
+                    )
+                val officialLine =
+                    LyricsEntry(
+                        time = 4_000,
+                        text = "東京",
+                        words = listOf(WordTimestamp("東京", 4.0, 5.0)),
+                        romanizedText = "toukyou",
+                        romanizedWords = listOf(WordTimestamp("toukyou", 4.0, 5.0)),
+                    )
+                HttpClient(MockEngine { error("Translation client must not be called") }).use { client ->
+                    val result =
+                        LyricsRepository(FakeLyricsFetcher(emptyMap()), LyricsTranslationClient(client))
+                            .enrichLyricsEntries("song", listOf(entry, officialLine))
+
+                    assertEquals("kimi", result[0].romanizedText)
+                    assertEquals(sourceRomanizedWords, result[0].romanizedWords)
+                    assertEquals(entry.words?.single()?.startTime, result[0].romanizedWords?.single()?.startTime)
+                    assertEquals(entry.words?.single()?.endTime, result[0].romanizedWords?.single()?.endTime)
+                    assertEquals("toukyou", result[1].romanizedText)
+                    assertEquals(officialLine.romanizedWords, result[1].romanizedWords)
+                }
+            } finally {
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
     fun automaticSelectionRanksAllSuccessfulProvidersByTiming() =
         runBlocking {
             val calls = mutableListOf<LyricsProvider>()
