@@ -562,7 +562,7 @@
     <!-- Translators: Label for YouTube history when offline in the playback queue. -->
     <string name="queue_youtube_history_when_offline">Queue YouTube history while offline</string>
     <!-- Translators: Supporting text beneath the YouTube history when offline option in the playback queue. -->
-    <string name="queue_youtube_history_when_offline_desc">When enabled, songs that qualify for history sync are retried once you are back online. Pause listen history and the history duration still apply.</string>
+    <string name="queue_youtube_history_when_offline_desc">Save listening reports on this device and retry after reconnecting while the app is running. Paused history is not recorded.</string>
     <!-- Translators: Imperative action label for history in the search. -->
     <string name="search_history">Search history</string>
     <!-- Translators: Imperative action label for pause search history in the settings. -->

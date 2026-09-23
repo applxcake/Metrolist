@@ -3516,7 +3516,7 @@ class MusicService :
         wantVideo: Boolean = song.isVideoSong,
     ): PlaybackFetchResult =
         withContext(Dispatchers.IO) {
-            cachedAudioResource(wantVideo) { audioCacheManager.getCachedPlaybackResource(song.id) }
+            cachedAudioResource(wantVideo) { audioCacheManager.getCachedPlaybackResource(song) }
                 ?.let { return@withContext PlaybackFetchResult(resource = it) }
             val hints = song.toAndroidContentHints(wantVideo = wantVideo)
             Timber.tag(MUSIC_VIDEO_TAG).d(
@@ -3560,7 +3560,7 @@ class MusicService :
                 Timber.tag(MUSIC_VIDEO_TAG).w(e, "resource resolve failed videoId=%s wantVideo=%s", song.id, wantVideo)
                 if (wantVideo) {
                     cachedAudioResource(wantVideo = true, videoResolutionFailed = true) {
-                        audioCacheManager.getCachedPlaybackResource(song.id)
+                        audioCacheManager.getCachedPlaybackResource(song)
                     }?.let { return@withContext PlaybackFetchResult(resource = it) }
                     try {
                         Timber.tag(MUSIC_VIDEO_TAG).d("resource audio fallback start videoId=%s", song.id)

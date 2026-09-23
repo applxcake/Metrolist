@@ -1,0 +1,251 @@
+package com.metrolist.shared.playback
+
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.Url
+import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class YouTubePlaybackReplayTest {
+    @BeforeTest
+    fun isolateSettings() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+        Settings.shared.pauseListenHistory = false
+        Settings.shared.queueYouTubeHistoryWhenOffline = true
+    }
+
+    @AfterTest
+    fun restoreSettings() {
+        Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun timerRetriesOnlyRemainingPingsWithoutRestartingPlayback() =
+        runBlocking {
+            val requests = mutableListOf<Url>()
+            var rejectWatchtime = true
+            val client =
+                client { url ->
+                    requests += url
+                    if (url.encodedPath.endsWith("watchtime") && rejectWatchtime) {
+                        rejectWatchtime = false
+                        HttpStatusCode.ServiceUnavailable
+                    } else {
+                        HttpStatusCode.NoContent
+                    }
+                }
+            val repository = repository(client)
+            val report = report(repository)
+            PendingYouTubePlaybackReportStore.upsert(report)
+            val retry = Channel<Unit>()
+            val retried = CompletableDeferred<Unit>()
+            var now = 0L
+            val waits = mutableListOf<Long>()
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
+            try {
+                val reporter =
+                    YouTubePlaybackReporter(
+                        scope,
+                        repository,
+                        epochTimeMs = { now },
+                        replayDelay = { waits += it },
+                        retryDelay = { wait ->
+                            if (PendingYouTubePlaybackReportStore.all().isEmpty()) retried.complete(Unit)
+                            retry.receive()
+                            now += wait
+                        },
+                    )
+                withTimeout(5_000) { reporter.awaitPendingPings() }
+                val remaining = PendingYouTubePlaybackReportStore.all().single()
+                assertEquals(1, remaining.attemptCount)
+                assertTrue(remaining.pings.none { it is PendingYouTubePlaybackPing.Start })
+                retry.send(Unit)
+                withTimeout(5_000) { retried.await() }
+                assertTrue(PendingYouTubePlaybackReportStore.all().isEmpty())
+                assertEquals(1, requests.count { it.encodedPath.endsWith("playback") })
+                assertEquals(2, requests.count { it.encodedPath.endsWith("watchtime") })
+                assertEquals(2, requests.count { it.encodedPath.endsWith("player") })
+                assertEquals(listOf(15_000L, 15_000L), waits)
+            } finally {
+                scope.cancel()
+                client.close()
+            }
+        }
+
+    @Test
+    fun restartRemovesInactiveEmptyReportWithoutFetchingTracking() =
+        runBlocking {
+            val requests = mutableListOf<Url>()
+            val client =
+                client {
+                    requests += it
+                    HttpStatusCode.NoContent
+                }
+            val repository = repository(client)
+            PendingYouTubePlaybackReportStore.upsert(
+                report(repository).copy(pings = emptyList(), lastAcknowledgedOffsetMs = 15_000L),
+            )
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
+            try {
+                val reporter = YouTubePlaybackReporter(scope, repository)
+                withTimeout(5_000) { reporter.awaitPendingPings() }
+                assertTrue(PendingYouTubePlaybackReportStore.all().isEmpty())
+                assertEquals(0, requests.count { it.encodedPath.endsWith("player") })
+            } finally {
+                scope.cancel()
+                client.close()
+            }
+        }
+
+    @Test
+    fun pingsAppendedAfterDrainSnapshotAreNotRemovedAsEmpty() =
+        runBlocking {
+            val client = client { HttpStatusCode.NoContent }
+            val repository = repository(client)
+            val first = report(repository)
+            val growing = first.copy(id = "growing-report", clientPlaybackNonce = "growing-cpn", pings = emptyList())
+            val pendingStart = PendingYouTubePlaybackPing.Start(0, 0)
+            PendingYouTubePlaybackReportStore.upsert(first)
+            PendingYouTubePlaybackReportStore.upsert(growing)
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
+            try {
+                val reporter =
+                    YouTubePlaybackReporter(
+                        scope,
+                        repository,
+                        replayDelay = { PendingYouTubePlaybackReportStore.append(growing, pendingStart) },
+                    )
+                withTimeout(5_000) { reporter.awaitPendingPings() }
+                val remaining = PendingYouTubePlaybackReportStore.all().single()
+                assertEquals(growing.id, remaining.id)
+                assertEquals(listOf(pendingStart), remaining.pings)
+            } finally {
+                scope.cancel()
+                client.close()
+            }
+        }
+
+    @Test
+    fun accountSwitchDuringPacingDoesNotSendRemainingWatchtime() =
+        runBlocking {
+            val requests = mutableListOf<Url>()
+            val client =
+                client {
+                    requests += it
+                    HttpStatusCode.NoContent
+                }
+            val innerTube = InnerTube(client).apply { replaceSession("SAPISID=test", "visitor", "account-a", "0", true) }
+            val repository = YouTubeRepository(innerTube)
+            PendingYouTubePlaybackReportStore.upsert(report(repository))
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
+            try {
+                val reporter =
+                    YouTubePlaybackReporter(
+                        scope,
+                        repository,
+                        replayDelay = { innerTube.replaceSession("SAPISID=other", "other", "account-b", "0", true) },
+                    )
+                withTimeout(5_000) { reporter.awaitPendingPings() }
+                assertEquals(1, requests.count { it.encodedPath.endsWith("playback") })
+                assertEquals(0, requests.count { it.encodedPath.endsWith("watchtime") })
+                assertEquals(
+                    1,
+                    PendingYouTubePlaybackReportStore
+                        .all()
+                        .single()
+                        .pings.size,
+                )
+            } finally {
+                scope.cancel()
+                client.close()
+            }
+        }
+
+    @Test
+    fun clearingPendingHistoryDuringPacingDoesNotResurrectIt() =
+        runBlocking {
+            val requests = mutableListOf<Url>()
+            val client =
+                client {
+                    requests += it
+                    HttpStatusCode.NoContent
+                }
+            val repository = repository(client)
+            PendingYouTubePlaybackReportStore.upsert(report(repository))
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
+            try {
+                val reporter =
+                    YouTubePlaybackReporter(
+                        scope,
+                        repository,
+                        replayDelay = { PendingYouTubePlaybackReportStore.clear() },
+                    )
+                withTimeout(5_000) { reporter.awaitPendingPings() }
+                assertTrue(PendingYouTubePlaybackReportStore.all().isEmpty())
+                assertFalse(requests.any { it.encodedPath.endsWith("watchtime") })
+            } finally {
+                scope.cancel()
+                client.close()
+            }
+        }
+
+    private fun repository(client: HttpClient) =
+        YouTubeRepository(
+            InnerTube(client).apply { replaceSession("SAPISID=test", "visitor", "account-a", "0", true) },
+        )
+
+    private fun report(repository: YouTubeRepository) =
+        PendingYouTubePlaybackReport(
+            id = "test-report",
+            accountKey = repository.playbackReportingAccountKey()!!,
+            videoId = "test-video",
+            clientPlaybackNonce = "test-cpn",
+            format = null,
+            pings =
+                listOf(
+                    PendingYouTubePlaybackPing.Start(0, 0),
+                    PendingYouTubePlaybackPing.Watchtime(15_000, "0", "15", 15_000, 15_000, true, listOf(0L to 15_000L)),
+                ),
+        )
+
+    private fun client(status: (Url) -> HttpStatusCode) =
+        HttpClient(
+            MockEngine { request ->
+                val responseStatus = status(request.url)
+                if (request.url.encodedPath.endsWith("player")) {
+                    respond(
+                        """
+                        {"playabilityStatus":{"status":"OK"},"playbackTracking":{
+                        "videostatsPlaybackUrl":{"baseUrl":"https://s.youtube.com/api/stats/playback"},
+                        "videostatsWatchtimeUrl":{"baseUrl":"https://s.youtube.com/api/stats/watchtime"}}}
+                        """.trimIndent(),
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                } else {
+                    respond("", responseStatus)
+                }
+            },
+        ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+}

@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.shared.playback.PendingYouTubePlaybackReportStore
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.viewmodels.LibraryDeletionTracker
@@ -31,8 +32,6 @@ internal fun isExpiredYouTubeSessionResponse(
         (statusCode == 401 || (forbiddenExpiresSession && statusCode == 403))
 
 internal fun invalidateYouTubeSession(innerTube: InnerTube) {
-    clearStoredYouTubeSession()
-    LibraryDeletionTracker.clear()
     innerTube.replaceSession(
         cookie = null,
         visitorData = null,
@@ -40,6 +39,8 @@ internal fun invalidateYouTubeSession(innerTube: InnerTube) {
         authUser = "0",
         useLoginForBrowse = false,
     )
+    clearStoredYouTubeSession()
+    LibraryDeletionTracker.clear()
 }
 
 internal fun invalidateYouTubeSessionIfCurrent(
@@ -64,6 +65,6 @@ private fun clearStoredYouTubeSession() {
     runCatching { Settings.shared.lastRemoteLibraryItemKeysJson = "[]" }
     runCatching { Settings.shared.pendingRemoteLibraryRemovalKeysJson = "[]" }
     runCatching { Settings.shared.deletedPlaylistIdsJson = "[]" }
-    runCatching { Settings.shared.queuedYouTubeHistoryJson = "" }
+    runCatching { PendingYouTubePlaybackReportStore.clear() }
     runCatching { SongLikeState.activateCurrentAccount() }
 }

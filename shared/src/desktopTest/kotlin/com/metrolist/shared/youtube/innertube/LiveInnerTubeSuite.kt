@@ -10,6 +10,7 @@ import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.innertubex.models.response.PlayerResponse
 import com.metrolist.shared.network.createHttpClient
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.MetrolistPlayerConfigRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
@@ -52,6 +53,8 @@ internal object LiveInnerTubeSuite {
     private const val METROLIST_TOKEN_ENV = "METROLIST_INNERTUBE_TOKEN_BASE64"
     private const val TOKEN_FILE_PROPERTY = "innerTubeTokenFile"
     private const val TOKEN_FILE_ENV = "INNERTUBE_TOKEN_FILE"
+    private const val DESKTOP_SESSION_ENV = "INNERTUBE_USE_DESKTOP_SESSION"
+    private const val DESKTOP_SESSION_PROPERTY = "innerTubeUseDesktopSession"
     private const val TOKEN_FILE = "innertube_cookie.txt"
     private const val MAX_TOKEN_FILE_BYTES = 1L * 1024L * 1024L
     private const val SIGNED_OUT_FLAG = "innerTubeSignedOut"
@@ -433,9 +436,18 @@ internal object LiveInnerTubeSuite {
 
     fun createConfiguredInnerTube(httpClient: HttpClient): InnerTube {
         if (signedOutMode()) return InnerTube(httpClient)
-        val token = requireToken()
-        return InnerTube(httpClient).also { applyToken(it, token) }
+        return createConfiguredInnerTube(httpClient, requireToken())
     }
+
+    fun createConfiguredInnerTube(
+        httpClient: HttpClient,
+        token: DecodedInnerTubeToken,
+    ): InnerTube =
+        if (signedOutMode()) {
+            InnerTube(httpClient)
+        } else {
+            InnerTube(httpClient).also { applyToken(it, token) }
+        }
 
     fun signedOutMode(): Boolean = flagEnabled(SIGNED_OUT_FLAG, SIGNED_OUT_ENV)
 
@@ -887,15 +899,33 @@ internal object LiveInnerTubeSuite {
     private fun escapeTableCell(value: String): String = value.replace("|", "\\|").replace("\n", " ")
 
     private fun readTokenText(): String? =
-        firstNonBlank(
-            System.getProperty(TOKEN_PROPERTY),
-            System.getenv(TOKEN_ENV),
-            System.getenv(METROLIST_TOKEN_ENV),
-            readLocalProperty(TOKEN_PROPERTY),
-            readLocalProperty(TOKEN_ENV),
-            readLocalProperty(METROLIST_TOKEN_ENV),
-            readLocalTokenFile(),
+        selectTokenText(
+            useDesktopSession = flagEnabled(DESKTOP_SESSION_PROPERTY, DESKTOP_SESSION_ENV),
+            desktopSessionToken = { readDesktopSettingsToken(Settings.shared) },
+            fallbackToken = {
+                firstNonBlank(
+                    System.getProperty(TOKEN_PROPERTY),
+                    System.getenv(TOKEN_ENV),
+                    System.getenv(METROLIST_TOKEN_ENV),
+                    readLocalProperty(TOKEN_PROPERTY),
+                    readLocalProperty(TOKEN_ENV),
+                    readLocalProperty(METROLIST_TOKEN_ENV),
+                    readLocalTokenFile(),
+                )
+            },
         )
+
+    internal fun selectTokenText(
+        useDesktopSession: Boolean,
+        desktopSessionToken: () -> String?,
+        fallbackToken: () -> String?,
+    ): String? =
+        if (useDesktopSession) {
+            desktopSessionToken()?.takeIf { it.isNotBlank() }
+                ?: fail("INNERTUBE_USE_DESKTOP_SESSION=true but desktop session credentials are unavailable.")
+        } else {
+            fallbackToken()
+        }
 
     private fun parseDecodedToken(decoded: String): DecodedInnerTubeToken {
         val cookie =
@@ -970,6 +1000,20 @@ internal object LiveInnerTubeSuite {
             ?.readText()
             ?.takeIf { it.isNotBlank() }
 
+    internal fun readDesktopSettingsToken(settings: Settings): String? {
+        val cookie = settings.innerTubeCookie.takeIf { it.isNotBlank() } ?: return null
+        return listOf(
+            "***INNERTUBE COOKIE***",
+            cookie,
+            "***VISITOR DATA***",
+            settings.visitorData,
+            "***DATASYNC ID***",
+            settings.dataSyncId,
+            "***AUTH USER***",
+            settings.innerTubeAuthUser,
+        ).joinToString("\n")
+    }
+
     private fun readLocalProperty(name: String): String? {
         val files = listOf(File("local.properties"), File("../local.properties"))
         for (file in files) {
@@ -1006,6 +1050,15 @@ private fun parseCookieString(cookie: String): Map<String, String> =
 internal suspend fun withLiveInnerTubeClient(block: suspend (HttpClient, InnerTube) -> Unit) {
     createHttpClient().use { httpClient ->
         block(httpClient, LiveInnerTubeSuite.createConfiguredInnerTube(httpClient))
+    }
+}
+
+internal suspend fun withLiveInnerTubeClient(
+    token: LiveInnerTubeSuite.DecodedInnerTubeToken,
+    block: suspend (HttpClient, InnerTube) -> Unit,
+) {
+    createHttpClient().use { httpClient ->
+        block(httpClient, LiveInnerTubeSuite.createConfiguredInnerTube(httpClient, token))
     }
 }
 

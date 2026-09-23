@@ -20,6 +20,7 @@ import com.metrolist.shared.auth.YouTubeSessionState
 import com.metrolist.shared.auth.invalidateYouTubeSession
 import com.metrolist.shared.auth.invalidateYouTubeSessionIfCurrent
 import com.metrolist.shared.auth.isExpiredYouTubeSessionResponse
+import com.metrolist.shared.auth.supportedYouTubeAuthCredential
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.AlbumTiny
@@ -49,6 +50,7 @@ import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.utils.md5Hex
 import com.metrolist.shared.utils.monthlyListenersCount
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.StreamResolver
@@ -4124,6 +4126,13 @@ class YouTubeRepository(
     fun isPlaybackTrackingSessionCurrent(playbackSession: PlaybackTrackingSession): Boolean =
         innerTube.sessionSnapshot() == playbackSession.snapshot
 
+    internal fun playbackReportingAccountKey(playbackSession: PlaybackTrackingSession = playbackTrackingSession()): String? {
+        val session = playbackSession.snapshot
+        supportedYouTubeAuthCredential(session.cookie.orEmpty()) ?: return null
+        val identity = session.dataSyncId?.takeIf { it.isNotBlank() } ?: return null
+        return "datasync:$identity:${session.authUser}"
+    }
+
     internal suspend fun getPlaybackTracking(
         videoId: String,
         clientPlaybackNonce: String,
@@ -4239,8 +4248,7 @@ class YouTubeRepository(
         if (parsed.protocol != URLProtocol.HTTPS || parsed.port != 443 || parsed.user != null || parsed.password != null) return null
         if (parsed.encodedPath !in setOf("/api/stats/playback", "/api/stats/watchtime")) return null
         return when (parsed.host) {
-            "music.youtube.com" -> value
-            "s.youtube.com" -> value.replaceFirst("https://s.youtube.com", "https://music.youtube.com")
+            "music.youtube.com", "s.youtube.com" -> value
             else -> null
         }
     }
