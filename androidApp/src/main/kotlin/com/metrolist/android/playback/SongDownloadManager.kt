@@ -38,6 +38,7 @@ class SongDownloadManager(
 ) {
     private val activeDownloads = ConcurrentHashMap<String, DownloadTask>()
     private val queueLock = Any()
+    private var cancellationRevision = 0L
     private val json = Json { ignoreUnknownKeys = true }
 
     fun hasNotificationPermission(): Boolean =
@@ -107,11 +108,10 @@ class SongDownloadManager(
             validSongs.size
         }
 
-    suspend fun downloadMissing(songs: List<SongItem>): Int =
-        withContext(Dispatchers.IO) {
-            val downloadedIds = songs.mapNotNullTo(mutableSetOf()) { it.id.takeIf { id -> audioCacheManager.isDownloaded(id) } }
-            downloadAll(pendingPlaylistDownloads(songs, downloadedIds))
-        }
+    suspend fun downloadMissing(
+        songs: List<SongItem>,
+        playlistId: String,
+    ): Int = enqueueMissingTracked(songs, playlistId, synchronized(queueLock) { cancellationRevision })
 
     suspend fun downloadAlbum(albumId: String): Int =
         withContext(Dispatchers.IO) {
@@ -144,14 +144,29 @@ class SongDownloadManager(
 
     suspend fun syncTrackedPlaylists() =
         withContext(Dispatchers.IO) {
+            val revision = synchronized(queueLock) { cancellationRevision }
             readTrackedPlaylistIds().forEach { playlistId ->
                 try {
-                    downloadMissing(GlobalYouTubeRepository.instance.getPlaylist(playlistId).playlistSongs())
+                    enqueueMissingTracked(GlobalYouTubeRepository.instance.getPlaylist(playlistId).playlistSongs(), playlistId, revision)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
                 }
             }
+        }
+
+    private suspend fun enqueueMissingTracked(
+        songs: List<SongItem>,
+        playlistId: String,
+        revision: Long,
+    ): Int =
+        withContext(Dispatchers.IO) {
+            val downloadedIds = songs.mapNotNullTo(mutableSetOf()) { it.id.takeIf { id -> audioCacheManager.isDownloaded(id) } }
+            val missing = pendingPlaylistDownloads(songs, downloadedIds)
+            if (enqueue(missing, trackedPlaylistId = playlistId.removePrefix("VL"), syncRevision = revision)) {
+                DownloadService.start(context)
+            }
+            missing.size
         }
 
     internal fun trackedPlaylistIds(): Set<String> = synchronized(queueLock) { readTrackedPlaylistIds() }
@@ -199,7 +214,7 @@ class SongDownloadManager(
             val task = DownloadTask(song.id, AudioDownloadControl())
             if (activeDownloads.putIfAbsent(song.id, task) != null) return@withContext true
             val currentState = queuedRequests().firstOrNull { it.song.id == song.id }?.state
-            if (currentState == null) {
+            if (currentState == null || currentState == DownloadQueueState.CANCELLED) {
                 activeDownloads.remove(song.id)
                 return@withContext true
             }
@@ -257,20 +272,40 @@ class SongDownloadManager(
         }
 
     fun cancelAll() {
-        synchronized(queueLock) { writeQueue(emptyList()) }
+        synchronized(queueLock) {
+            cancellationRevision++
+            // ponytail: cancelled IDs stay durable; prune per-playlist when queue storage becomes significant.
+            writeQueue(cancelDownloadQueue(readQueue()))
+        }
         activeDownloads.values.forEach { it.control.cancel() }
     }
 
-    private fun enqueue(songs: List<SongItem>) {
-        if (songs.isEmpty()) return
-        val startsNewBatch =
+    private fun enqueue(
+        songs: List<SongItem>,
+        trackedPlaylistId: String? = null,
+        syncRevision: Long? = null,
+    ): Boolean {
+        if (songs.isEmpty()) return false
+        val (startsNewBatch, shouldStart) =
             synchronized(queueLock) {
+                if (trackedPlaylistId != null && (trackedPlaylistId !in readTrackedPlaylistIds() || syncRevision != cancellationRevision)) {
+                    return false
+                }
                 val queue = readQueue()
-                val starts = queue.map { it.state }.isTerminalBatch()
-                writeQueue(mergeDownloadQueue(queue.takeUnless { starts }.orEmpty(), songs, System.currentTimeMillis()))
-                starts
+                val starts = queue.filterNot { it.state == DownloadQueueState.CANCELLED }.map { it.state }.isTerminalBatch()
+                val retained = if (starts) queue.filter { it.state == DownloadQueueState.CANCELLED } else queue
+                val merged =
+                    if (trackedPlaylistId == null) {
+                        mergeDownloadQueue(retained, songs, System.currentTimeMillis())
+                    } else {
+                        mergeTrackedPlaylistDownloads(retained, songs, System.currentTimeMillis())
+                    }
+                if (merged == retained) return false
+                writeQueue(merged)
+                starts to (trackedPlaylistId == null || queue.none { it.state == DownloadQueueState.PAUSED })
             }
         if (startsNewBatch) NotificationManagerCompat.from(context).cancel(COMPLETION_NOTIFICATION_ID)
+        return shouldStart
     }
 
     private fun persistProgress(task: DownloadTask) {
@@ -338,7 +373,7 @@ class SongDownloadManager(
         }
 
     internal fun aggregateNotification(): android.app.Notification {
-        val requests = queuedRequests()
+        val requests = queuedRequests().filterNot { it.state == DownloadQueueState.CANCELLED }
         val completedCount = requests.count { it.state == DownloadQueueState.COMPLETED }
         val failedCount = requests.count { it.state == DownloadQueueState.FAILED }
         val running = requests.firstOrNull { it.state == DownloadQueueState.RUNNING }
@@ -400,11 +435,11 @@ class SongDownloadManager(
         val now = System.currentTimeMillis()
         if (!force && now - lastNotificationAt < NOTIFICATION_THROTTLE_MS) return
         lastNotificationAt = now
-        if (queuedRequests().isNotEmpty()) notify(NOTIFICATION_ID, aggregateNotification())
+        if (queuedRequests().any { it.state != DownloadQueueState.CANCELLED }) notify(NOTIFICATION_ID, aggregateNotification())
     }
 
     private fun showCompletionNotificationIfComplete() {
-        val requests = queuedRequests()
+        val requests = queuedRequests().filterNot { it.state == DownloadQueueState.CANCELLED }
         if (!requests.map { it.state }.isTerminalBatch()) return
         val completedCount = requests.count { it.state == DownloadQueueState.COMPLETED }
         val failedCount = requests.size - completedCount
@@ -517,6 +552,33 @@ internal fun pendingPlaylistDownloads(
     downloadedIds: Set<String>,
 ): List<SongItem> = songs.filter { it.id.isNotBlank() && it.id !in downloadedIds }.distinctBy(SongItem::id)
 
+internal fun cancelDownloadQueue(queue: List<DownloadRequest>): List<DownloadRequest> =
+    queue.map { it.copy(state = DownloadQueueState.CANCELLED) }
+
+internal fun mergeTrackedPlaylistDownloads(
+    queue: List<DownloadRequest>,
+    songs: List<SongItem>,
+    enqueuedAt: Long,
+): List<DownloadRequest> {
+    val blockedIds =
+        queue
+            .filter { it.state == DownloadQueueState.PAUSED || it.state == DownloadQueueState.CANCELLED }
+            .mapTo(mutableSetOf()) { it.song.id }
+    val eligible = songs.filterNot { it.id in blockedIds }
+    val merged = mergeDownloadQueue(queue, eligible, enqueuedAt)
+    if (queue.none { it.state == DownloadQueueState.PAUSED }) return merged
+    val newIds = eligible.mapTo(mutableSetOf()) { it.id }
+    return merged.map {
+        if (it.song.id in newIds &&
+            it.state == DownloadQueueState.QUEUED
+        ) {
+            it.copy(state = DownloadQueueState.PAUSED)
+        } else {
+            it
+        }
+    }
+}
+
 internal fun mergeDownloadQueue(
     queue: List<DownloadRequest>,
     songs: List<SongItem>,
@@ -557,6 +619,7 @@ internal enum class DownloadQueueState {
     PAUSED,
     FAILED,
     COMPLETED,
+    CANCELLED,
 }
 
 internal val DownloadQueueState.isRunnable: Boolean

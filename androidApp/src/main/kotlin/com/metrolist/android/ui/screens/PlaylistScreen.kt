@@ -211,7 +211,7 @@ fun PlaylistScreen(
     val suggestionsTitle = stringResource(R.string.suggestions)
 
     LaunchedEffect(playlistId, songs) {
-        if (downloadManager.isTrackingPlaylist(playlistId)) downloadManager.downloadMissing(songs)
+        if (downloadManager.isTrackingPlaylist(playlistId)) downloadManager.downloadMissing(songs, playlistId)
     }
 
     LaunchedEffect(songs, imageLoader, context) {

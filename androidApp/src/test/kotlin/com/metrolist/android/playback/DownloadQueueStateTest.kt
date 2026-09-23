@@ -3,6 +3,7 @@ package com.metrolist.android.playback
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -18,6 +19,7 @@ class DownloadQueueStateTest {
         assertFalse(DownloadQueueState.PAUSED.isRunnable)
         assertFalse(DownloadQueueState.FAILED.isRunnable)
         assertFalse(DownloadQueueState.COMPLETED.isRunnable)
+        assertFalse(DownloadQueueState.CANCELLED.isRunnable)
     }
 
     @Test
@@ -37,12 +39,39 @@ class DownloadQueueStateTest {
     }
 
     @Test
+    fun trackedPlaylistSyncKeepsExistingAndNewSongsPausedUntilResume() {
+        val paused = DownloadRequest(song("paused"), DownloadQueueState.PAUSED, enqueuedAt = 1L)
+        val songs = listOf(song("paused"), song("new"))
+
+        val merged = mergeTrackedPlaylistDownloads(listOf(paused), songs, 2L)
+
+        assertEquals(listOf("paused", "new"), merged.map { it.song.id })
+        assertEquals(listOf(DownloadQueueState.PAUSED, DownloadQueueState.PAUSED), merged.map { it.state })
+        assertEquals(paused, merged.first())
+        assertEquals(DownloadQueueState.QUEUED, mergeDownloadQueue(listOf(paused), songs, 2L).first().state)
+    }
+
+    @Test
+    fun cancelledRequestsRemainDurableWithoutBlockingNewTracks() {
+        val queued = DownloadRequest(song("cancelled"), DownloadQueueState.QUEUED, enqueuedAt = 1L)
+        val cancelled = Json.decodeFromString<List<DownloadRequest>>(Json.encodeToString(cancelDownloadQueue(listOf(queued))))
+
+        assertEquals(DownloadQueueState.CANCELLED, cancelled.single().state)
+        assertEquals(
+            listOf(DownloadQueueState.CANCELLED, DownloadQueueState.QUEUED),
+            mergeTrackedPlaylistDownloads(cancelled, listOf(song("cancelled"), song("new")), 2L).map { it.state },
+        )
+        assertEquals(DownloadQueueState.QUEUED, mergeDownloadQueue(cancelled, listOf(song("cancelled")), 2L).single().state)
+    }
+
+    @Test
     fun onlyTerminalBatchesComplete() {
         assertTrue(listOf(DownloadQueueState.COMPLETED).isTerminalBatch())
         assertTrue(listOf(DownloadQueueState.COMPLETED, DownloadQueueState.FAILED).isTerminalBatch())
         assertFalse(emptyList<DownloadQueueState>().isTerminalBatch())
         assertFalse(listOf(DownloadQueueState.COMPLETED, DownloadQueueState.QUEUED).isTerminalBatch())
         assertFalse(listOf(DownloadQueueState.COMPLETED, DownloadQueueState.PAUSED).isTerminalBatch())
+        assertFalse(listOf(DownloadQueueState.CANCELLED).isTerminalBatch())
     }
 
     @Test
