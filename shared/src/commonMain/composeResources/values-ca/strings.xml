@@ -225,7 +225,7 @@
     <string name="enable_animated_covers_desc">Mostra portades d\'àlbum animades d\'Apple Music quan estiguin disponibles. Utilitza més espai d\'emmagatzematge i dades mòbils.</string>
     <string name="pause_listen_history">Atura la recopliació del historial de reproducció</string>
     <string name="queue_youtube_history_when_offline">Empeu l\u0027historial de YouTube sense connexió</string>
-    <string name="queue_youtube_history_when_offline_desc">Quan està activat, les cançons que es poden sincronitzar amb l\u0027historial es reintentaran quan tornis a estar connectat. La pausa de l\u0027historial de reproducció i la durada de l\u0027historial seguiran aplicant-se.</string>
+    <string name="queue_youtube_history_when_offline_desc">Quan està activat, les cançons que es poden sincronitzar amb l\'historial es reintentaran quan tornis a estar connectat. La pausa de l\'historial de reproducció i la durada de l\'historial seguiran aplicant-se.</string>
     <string name="search_history">Historial de cerques</string>
     <string name="pause_search_history">Pausa l’historial de cerques</string>
     <string name="clear_search_history">Neteja l’historial de cerques</string>
