@@ -106,9 +106,6 @@
         <error line="3" column="19" source="standard:property-naming" />
         <error line="4" column="19" source="standard:property-naming" />
     </file>
-    <file name="src/commonMain/kotlin/com/metrolist/shared/utils/Clock.kt">
-        <error line="1" column="1" source="standard:filename" />
-    </file>
     <file name="src/commonMain/kotlin/com/metrolist/shared/viewmodels/AlbumViewModel.kt">
         <error line="20" column="17" source="standard:backing-property-naming" />
     </file>

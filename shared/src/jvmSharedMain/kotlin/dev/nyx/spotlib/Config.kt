@@ -50,7 +50,6 @@ data class SpotifyConfig(
     val userAgent: String = "Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0",
     val appVersion: String = "1.2.96.390.gd46a85db",
     val webClientId: String = "d8a5ed958d274c2e8ee717e6a4b0971d",
-    val defaultContinueUrl: String = "https://open.spotify.com/",
     val logLevel: LogLevel = LogLevel.SUMMARY,
     val logger: SpotifyLogger? = null,
     val engine: HttpClientEngine,
