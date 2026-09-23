@@ -21,6 +21,7 @@ import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.toEntity
 import com.metrolist.shared.network.AndroidNetworkInspector
 import com.metrolist.shared.settings.Settings
@@ -83,8 +84,9 @@ class AudioCacheManager(
             audioSize(entry.filePath) >= MIN_AUDIO_BYTES
         }
 
-    suspend fun getCachedPlaybackResource(songId: String): PlaybackResource? =
+    suspend fun getCachedPlaybackResource(song: SongItem): PlaybackResource? =
         withContext(Dispatchers.IO) {
+            val songId = song.id
             val entry = database.dao().cachedAudio(songId) ?: return@withContext null
             val fileSize = audioSize(entry.filePath)
             if (fileSize < MIN_AUDIO_BYTES) {
@@ -108,6 +110,7 @@ class AudioCacheManager(
                 clientName = "local",
                 profileId = "cached-audio",
                 requireBoundedRange = false,
+                allowPlaybackTrackingFallback = !song.isLocal && !song.isUploaded && !song.isPodcast && !song.id.startsWith("local_"),
             )
         }
 

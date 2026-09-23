@@ -38,6 +38,7 @@ data class PlaybackResource(
     val availableVideoHeights: List<Int> = emptyList(),
     val counterpartSource: String? = null,
     val musicVideoId: String? = null,
+    val allowPlaybackTrackingFallback: Boolean = false,
 ) {
     /** A single media file that can be cached or downloaded with HTTP GET. */
     val isDirectFile: Boolean
