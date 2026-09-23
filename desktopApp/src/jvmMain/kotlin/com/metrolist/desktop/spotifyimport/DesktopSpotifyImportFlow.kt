@@ -35,6 +35,7 @@ import com.metrolist.shared.generated.resources.spotify_imported_song
 import com.metrolist.shared.playlistimport.ImportProgressState
 import com.metrolist.shared.playlistimport.PlaylistImportManager
 import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import io.ktor.client.engine.cio.CIO
@@ -84,7 +85,7 @@ internal fun DesktopSpotifyImportFlow(
                         logger = SpotifyLogger { _, message -> logger.fine(message) },
                     ),
                 )
-            })
+            }, loadStoredSession = { Settings.shared.spotifySession }, saveStoredSession = { Settings.shared.spotifySession = it })
         }
     val playlistManager =
         remember(database) { PlaylistImportManager(database, GlobalYouTubeRepository.instance) }

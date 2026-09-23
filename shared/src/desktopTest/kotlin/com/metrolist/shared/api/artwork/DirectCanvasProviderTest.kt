@@ -1,0 +1,201 @@
+package com.metrolist.shared.api.artwork
+
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
+import io.ktor.http.headersOf
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import meow.nyx.spotlib.SpotifySession
+import java.util.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class DirectCanvasProviderTest {
+    private val jwt =
+        "eyJhbGciOiJIUzI1NiJ9." +
+            Base64.getUrlEncoder().withoutPadding().encodeToString("""{"iss":"AMPWebPlay","exp":4000000000}""".toByteArray()) +
+            ".abcdefghijklmnop123456"
+
+    @Test
+    fun localSourcesPreferSpotifyAndCacheResults() =
+        runBlocking {
+            var searches = 0
+            val session =
+                Json.encodeToString(
+                    SpotifySession(mapOf("sp_dc" to "own-cookie"), "access", 4_000_000_000_000, "client", System.currentTimeMillis()),
+                )
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val url = request.url.toString()
+                        assertFalse(url.contains("lyprio"))
+                        val body =
+                            when {
+                                url.contains("api-partner.spotify.com") &&
+                                    (request.body as TextContent).text.contains("searchTopResultsList") -> {
+                                    searches++
+                                    assertEquals("Bearer access", request.headers[HttpHeaders.Authorization])
+                                    """{"data":{"searchV2":{"topResultsV2":{"itemsV2":[{"item":{"data":{"__typename":"Track","id":"song-id","name":"Song","artists":{"items":[{"profile":{"name":"Artist"}}]},"albumOfTrack":{"name":"Album"},"duration":{"totalMilliseconds":200000}}}}]}}}}"""
+                                }
+
+                                url.contains("api-partner.spotify.com") -> {
+                                    """{"data":{"trackUnion":{"canvas":{"url":"https://canvaz.scdn.co/canvas.mp4"}}}}"""
+                                }
+
+                                url == "https://music.apple.com/" -> {
+                                    """<script type="module" crossorigin src="/assets/index.js"></script>"""
+                                }
+
+                                url.endsWith("/assets/index.js") -> {
+                                    jwt
+                                }
+
+                                url.contains("/search") -> {
+                                    """{"results":{"songs":{"data":[{"id":"123","attributes":{"name":"Song","artistName":"Artist","albumName":"Album","durationInMillis":200000}}]}}}"""
+                                }
+
+                                url.contains("/songs/123") -> {
+                                    """{"data":[{"relationships":{"albums":{"data":[{"attributes":{"editorialVideo":{"motionSquareVideo1x1":{"video":"https://mvod.itunes.apple.com/art.m3u8"}}}}]}}}]}"""
+                                }
+
+                                else -> {
+                                    error("Unexpected URL $url")
+                                }
+                            }
+                        respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                )
+            client.use {
+                val provider = DirectCanvasProvider(client, { session }, { "DE" }, { "de-DE" })
+                val result = provider.getCanvases("Song", "Artist", 200_000, "Album")
+                assertEquals("https://canvaz.scdn.co/canvas.mp4", result.spotify)
+                assertEquals("https://mvod.itunes.apple.com/art.m3u8", result.appleMusic)
+                assertEquals(result, provider.getCanvases("Song", "Artist", 200_000, "Album"))
+                assertEquals(1, searches)
+            }
+        }
+
+    @Test
+    fun missingSpotifySessionAndExpiredAppleTokenStillTryAppleWithOneRefresh() =
+        runBlocking {
+            var searches = 0
+            var bundles = 0
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val url = request.url.toString()
+                        assertFalse(url.contains("spotify.com") || url.contains("lyprio"))
+                        val status = if (url.contains("/search") && searches++ == 0) HttpStatusCode.Unauthorized else HttpStatusCode.OK
+                        val body =
+                            when {
+                                url == "https://music.apple.com/" -> {
+                                    """<script type="module" crossorigin src="/assets/index.js"></script>"""
+                                }
+
+                                url.endsWith(".js") -> {
+                                    bundles++
+                                    jwt
+                                }
+
+                                url.contains("/search") -> {
+                                    """{"results":{"songs":{"data":[{"id":"123","attributes":{"name":"Song","artistName":"Artist"}}]}}}"""
+                                }
+
+                                else -> {
+                                    """{"data":[{"relationships":{"albums":{"data":[{"attributes":{"editorialVideo":{"motionSquareVideo1x1":{"video":"https://evil.example/file"},"motionDetailSquare":{"video":"https://is1-ssl.mzstatic.com/art.m3u8"}}}}]}}}]}"""
+                                }
+                            }
+                        respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                )
+            client.use {
+                val result = DirectCanvasProvider(client, { "" }, { "JP" }, { "ja-JP" }).getCanvases("Song", "Artist", null)
+                assertNull(result.spotify)
+                assertEquals("https://is1-ssl.mzstatic.com/art.m3u8", result.appleMusic)
+                assertEquals(2, searches)
+                assertEquals(2, bundles)
+            }
+        }
+
+    @Test
+    fun spotify401RefreshesOnlyOnceAndNegativeResultIsCached() =
+        runBlocking {
+            var searches = 0
+            var tokenRefreshes = 0
+            val session =
+                Json.encodeToString(
+                    SpotifySession(mapOf("sp_dc" to "own-cookie"), "stale", 4_000_000_000_000, "client", System.currentTimeMillis()),
+                )
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val url = request.url.toString()
+                        when {
+                            url.contains("api-partner.spotify.com") -> {
+                                searches++
+                                respond("", HttpStatusCode.Unauthorized)
+                            }
+
+                            url.contains("open.spotify.com/api/token") -> {
+                                tokenRefreshes++
+                                respond("""{"accessToken":"fresh","accessTokenExpirationTimestampMs":4000000000000,"isAnonymous":false}""")
+                            }
+
+                            url.contains("clienttoken.spotify.com") -> {
+                                respond("""{"granted_token":{"token":"new-client"}}""")
+                            }
+
+                            url == "https://music.apple.com/" -> {
+                                respond("")
+                            }
+
+                            else -> {
+                                error("Unexpected URL $url")
+                            }
+                        }
+                    },
+                )
+            client.use {
+                val provider = DirectCanvasProvider(client, { session }, { "JP" }, { "ja-JP" })
+                assertEquals(DirectCanvasUrls(), provider.getCanvases("Song", "Artist", null))
+                assertEquals(DirectCanvasUrls(), provider.getCanvases("Song", "Artist", null))
+                assertEquals(2, searches)
+                assertEquals(1, tokenRefreshes)
+            }
+        }
+
+    @Test
+    fun rejectsMismatchedTracksUntrustedUrlsAndCancelledWork() =
+        runBlocking {
+            assertFalse(DirectCanvasProvider.matches("Song", "Artist", "Album", 200_000, "Song", "Artist", "Album", 250_000))
+            assertFalse(DirectCanvasProvider.matches("Song", "Artist", null, null, "Song", "Someone Else", null, null))
+            assertFalse(DirectCanvasProvider.trustedMedia("https://canvaz.scdn.co.evil.example/file", false))
+            assertFalse(DirectCanvasProvider.trustedMedia("http://mvod.itunes.apple.com/file", true))
+            assertFalse(DirectCanvasProvider.trustedMedia("https://user:pass@mvod.itunes.apple.com/file", true))
+            val client =
+                HttpClient(
+                    MockEngine {
+                        delay(10_000)
+                        error("must cancel")
+                    },
+                )
+            client.use {
+                val provider = DirectCanvasProvider(client, { "" }, { "JP" }, { "ja-JP" })
+                val job = async { provider.getCanvases("Song", "Artist", null) }
+                delay(100)
+                job.cancelAndJoin()
+                assertTrue(job.isCancelled)
+            }
+        }
+}

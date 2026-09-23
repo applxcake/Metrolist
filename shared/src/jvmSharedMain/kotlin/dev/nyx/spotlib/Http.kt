@@ -54,6 +54,7 @@ internal object SpotifyHttp {
                 }
             }
             expectSuccess = false
+            followRedirects = false
         }
     }
 

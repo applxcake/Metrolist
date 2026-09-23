@@ -26,7 +26,7 @@ import com.metrolist.android.playback.isRecommendedQueueSource
 import com.metrolist.android.playback.localizedQueueSourceTitle
 import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.android.utils.shouldReduceVisualEffects
-import com.metrolist.shared.api.artwork.LyprioCanvasProvider
+import com.metrolist.shared.api.artwork.DirectCanvasProvider
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.api.lyrics.MusicVideoLyricsRetimer
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
@@ -78,7 +78,7 @@ class PlayerViewModel(
     private val imageLoader: ImageLoader,
     application: Application,
     private val lyricsRepository: LyricsRepository,
-    private val lyprioCanvasProvider: LyprioCanvasProvider?,
+    private val directCanvasProvider: DirectCanvasProvider,
     private val musicVideoResolver: MusicVideoResolver,
 ) : AndroidViewModel(application) {
     private val context: Application
@@ -397,7 +397,7 @@ class PlayerViewModel(
     private fun fetchAnimatedCover(song: SongItem) {
         if (!Settings.shared.enableAnimatedCovers || shouldReduceVisualEffects(context)) return
         val artist = song.artists.joinToString(", ") { it.name }
-        if (artist.isBlank() || lyprioCanvasProvider == null) return
+        if (artist.isBlank()) return
         val requestKey = listOf(song.id, song.title, artist, song.album?.name).joinToString("|")
         if (animatedCoverRequestKey == requestKey) return
         animatedCoverRequestKey = requestKey
@@ -408,12 +408,11 @@ class PlayerViewModel(
             viewModelScope.launch {
                 val canvases =
                     try {
-                        lyprioCanvasProvider.getCanvases(
+                        directCanvasProvider.getCanvases(
                             title = song.title,
                             artist = artist,
                             album = song.album?.name,
                             duration = song.duration.toDurationMillis(),
-                            videoId = song.id,
                         )
                     } catch (error: CancellationException) {
                         throw error
