@@ -73,20 +73,19 @@ class LyprioLyricsProvider private constructor(
         videoId: String?,
         allSources: Boolean,
     ): List<String> {
-        val body =
-            json.encodeToString(
-                LyprioLyricsRequest(
-                    title = title,
-                    artist = artist,
-                    album = album?.takeIf { it.isNotBlank() },
-                    duration = duration?.takeIf { it > 0 }?.div(1_000),
-                    videoId = videoId?.takeIf { it.isNotBlank() },
-                    allSources = allSources,
-                ),
+        val request =
+            LyprioLyricsRequest(
+                title = title,
+                artist = artist,
+                album = album?.takeIf { it.isNotBlank() },
+                duration = duration?.takeIf { it > 0 }?.div(1_000),
+                videoId = videoId?.takeIf { it.isNotBlank() },
+                allSources = allSources,
             )
+        val body = json.encodeToString(request)
         return withTimeout(SEARCH_TIMEOUT_MS) {
-            if (isV2Unsupported()) return@withTimeout requestV1(body, title, artist)
-            requestV2(body, title, artist)
+            if (isV2Unsupported()) return@withTimeout requestV1Fallback(body, request, title, artist)
+            requestV2(body, request, title, artist)
         }
     }
 
@@ -99,6 +98,7 @@ class LyprioLyricsProvider private constructor(
 
     private suspend fun requestV2(
         body: String,
+        request: LyprioLyricsRequest,
         title: String,
         artist: String,
     ): List<String> {
@@ -111,7 +111,7 @@ class LyprioLyricsProvider private constructor(
                 response.status == HttpStatusCode.MethodNotAllowed
             ) {
                 rememberV2Unsupported()
-                return requestV1(body, title, artist)
+                return requestV1Fallback(body, request, title, artist)
             }
             check(protocol == PROTOCOL_VERSION) { "Lyprio returned an invalid protocol marker" }
             v2UnsupportedUntil = null
@@ -180,6 +180,17 @@ class LyprioLyricsProvider private constructor(
     private fun rememberV2Unsupported() {
         val now = nowEpochSeconds()
         v2UnsupportedUntil = if (now > Long.MAX_VALUE - UNSUPPORTED_TTL_SECONDS) Long.MAX_VALUE else now + UNSUPPORTED_TTL_SECONDS
+    }
+
+    private suspend fun requestV1Fallback(
+        body: String,
+        request: LyprioLyricsRequest,
+        title: String,
+        artist: String,
+    ): List<String> {
+        val results = requestV1(body, title, artist)
+        if (request.allSources || results.isNotEmpty()) return results
+        return requestV1(json.encodeToString(request.copy(allSources = true)), title, artist)
     }
 
     private suspend fun requestV1(
