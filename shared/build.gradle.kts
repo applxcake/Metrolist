@@ -305,6 +305,7 @@ kotlin {
             dependencies {
                 implementation(libs.junit4)
                 implementation(libs.ktor.client.cio)
+                runtimeOnly(libs.kuromoji.ipadic)
             }
         }
         getByName("iosMain") {
@@ -327,6 +328,16 @@ kotlin {
             }
         }
     }
+}
+
+tasks.named<Test>("desktopTest") {
+    environment(
+        "XDG_DATA_HOME",
+        layout.buildDirectory
+            .dir("test-data/xdg")
+            .get()
+            .asFile.absolutePath,
+    )
 }
 
 compose.resources {

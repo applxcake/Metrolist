@@ -595,7 +595,7 @@ class LyricsRepository(
             val fullText = sourceLines.joinToString("\n")
             val needsLocalRomanization =
                 nonEmpty.any { (index, _) ->
-                    enriched[index].romanizedText.isNullOrBlank() && enriched[index].romanizedWords.isNullOrEmpty()
+                    enriched[index].romanizedText.isNullOrBlank() && romanizedWordText(enriched[index].romanizedWords) == null
                 }
             if (needsLocalRomanization) {
                 currentCoroutineContext().ensureActive()
@@ -611,10 +611,8 @@ class LyricsRepository(
                             // Preserve official provider transliteration
                             return@forEachIndexed
                         }
-                        romanized[index].romanizedWords?.takeIf { it.isNotEmpty() }?.let { words ->
-                            romanizedWordText(words)?.let { text ->
-                                romanized[index] = romanized[index].copy(romanizedText = text)
-                            }
+                        romanizedWordText(romanized[index].romanizedWords)?.let { text ->
+                            romanized[index] = romanized[index].copy(romanizedText = text)
                             return@forEachIndexed
                         }
                         val lineToRomanize = sourceLines[i]
@@ -626,7 +624,6 @@ class LyricsRepository(
                                     words = entry.words,
                                     enabledLanguages = enabledLanguages,
                                     cyrillicByLine = Settings.shared.lyricsRomanizeCyrillicByLine,
-                                    prepareJapaneseDictionary = false,
                                 )
                             if (wordRoman != null) {
                                 val mainRomanText =
@@ -638,7 +635,7 @@ class LyricsRepository(
                                 romanized[index] =
                                     romanized[index].copy(
                                         romanizedText = mainRomanText,
-                                        romanizedWords = wordRoman.second,
+                                        romanizedWords = romanized[index].romanizedWords ?: wordRoman.second,
                                     )
                             }
                         } else {
@@ -648,7 +645,6 @@ class LyricsRepository(
                                     line = lineToRomanize,
                                     enabledLanguages = enabledLanguages,
                                     cyrillicByLine = Settings.shared.lyricsRomanizeCyrillicByLine,
-                                    prepareJapaneseDictionary = false,
                                 )
                             if (!roman.isNullOrBlank()) {
                                 romanized[index] = romanized[index].copy(romanizedText = roman)

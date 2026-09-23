@@ -173,6 +173,35 @@ class LyricsRepositoryTest {
         }
 
     @Test
+    fun unusableProviderWordRomanizationDoesNotSuppressLocalRomanization() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            try {
+                Settings.shared.lyricsRomanizationEnabled = true
+                Settings.shared.lyricsRomanizeLanguages = "Arabic:true"
+                val providerWords = listOf(WordTimestamp("", 0.0, 0.1, isBackground = true))
+                val entry =
+                    LyricsEntry(
+                        time = 0,
+                        text = "يا حبيبي",
+                        words = listOf(WordTimestamp("يا حبيبي", 0.0, 1.0)),
+                        romanizedWords = providerWords,
+                    )
+                HttpClient(MockEngine { error("Translation client must not be called") }).use { client ->
+                    val result =
+                        LyricsRepository(FakeLyricsFetcher(emptyMap()), LyricsTranslationClient(client))
+                            .enrichLyricsEntries("song", listOf(entry))
+                            .single()
+
+                    assertEquals("ya habibi", result.romanizedText)
+                    assertEquals(providerWords, result.romanizedWords)
+                }
+            } finally {
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
     fun automaticSelectionRanksAllSuccessfulProvidersByTiming() =
         runBlocking {
             val calls = mutableListOf<LyricsProvider>()

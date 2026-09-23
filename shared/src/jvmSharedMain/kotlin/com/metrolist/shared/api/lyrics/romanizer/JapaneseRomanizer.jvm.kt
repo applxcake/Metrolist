@@ -49,12 +49,18 @@ private val tokenizerLock = Any()
 @Volatile private var cachedTokenizer: Tokenizer? = null
 
 private fun installedTokenizer(): Tokenizer? =
-    cachedTokenizer ?: synchronized(tokenizerLock) {
-        cachedTokenizer ?: dictionaryInstaller().installedDirectory()?.let { directory ->
-            runCatching { InstalledDictionaryBuilder(directory).build() }
-                .getOrNull()
-                ?.also { cachedTokenizer = it }
+    try {
+        cachedTokenizer ?: synchronized(tokenizerLock) {
+            cachedTokenizer ?: dictionaryInstaller().installedDirectory()?.let { directory ->
+                try {
+                    InstalledDictionaryBuilder(directory).build().also { cachedTokenizer = it }
+                } catch (_: Exception) {
+                    null
+                }
+            }
         }
+    } catch (_: Exception) {
+        null
     }
 
 private fun dictionaryInstaller() = JapaneseDictionaryInstaller(japaneseDictionaryStorageDirectory(), ::downloadDictionaryArtifact)
