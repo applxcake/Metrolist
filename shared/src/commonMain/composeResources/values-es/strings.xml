@@ -189,7 +189,7 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">Calidad del video musical</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolución predeterminada para los videos musicales</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Inteligente</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automático(Recomendado)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automático</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolución del video</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Cambia la resolución para este video musical</string>
@@ -227,7 +227,7 @@
     <string name="enable_animated_covers_desc">Muestra portadas animadas de Spotify y Apple Music mediante Lyprio cuando estén disponibles. Usa más almacenamiento y datos móviles.</string>
     <string name="pause_listen_history">Pausar historial de reproducciones</string>
     <string name="queue_youtube_history_when_offline">Poner en cola el historial de YouTube cuando no haya conexión</string>
-    <string name="queue_youtube_history_when_offline_desc">Si se activa, las canciones que cumplan los requisitos para la sincronización del historial se volverán a intentar una vez que recuperes la conexión. Pausar el historial de reproducción y su duración aún se aplican.</string>
+    <string name="queue_youtube_history_when_offline_desc">Guarda los informes de escucha en este dispositivo y reintenta tras reconectar mientras la aplicación esté en ejecución. El historial en pausa no se registra.</string>
     <string name="search_history">Historial de búsqueda</string>
     <string name="pause_search_history">Pausar historial de búsquedas</string>
     <string name="clear_search_history">Borrar historial de búsquedas</string>
@@ -2426,4 +2426,5 @@
     <string name="device_connect_waiting_approval">Esperando aprobación…</string>
     <string name="device_connect_pair_title">¿Emparejar con %1$s?</string>
     <string name="device_connect_pair_same_account_message">%1$s utiliza la misma cuenta. ¿Aprobar este dispositivo?</string>
+    <string name="canvas">Lienzo</string>
 </resources>
