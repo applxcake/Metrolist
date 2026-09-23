@@ -30,6 +30,7 @@ internal fun PlaylistPage.withAlbumMetadata(): PlaylistPage {
                     if (item is SongItem) {
                         item.copy(
                             album = AlbumTiny(album.id, album.title),
+                            artists = item.artists.ifEmpty { album.artists },
                             thumbnail = item.thumbnail ?: album.thumbnail,
                             year = album.year?.toIntOrNull(),
                             trackNumber = ++trackNumber,

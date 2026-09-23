@@ -199,6 +199,15 @@ data class UserPlaylist(
     val isAutoPlaylist: Boolean = false,
 )
 
+internal suspend fun <T> homeRequestResult(request: suspend () -> T): Result<T> =
+    try {
+        Result.success(request())
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
+
 class HomeViewModel(
     private val database: MusicDatabase,
     private val scope: CoroutineScope,
@@ -486,17 +495,19 @@ class HomeViewModel(
                         val isFiltered = isFilteredHome(params, browseId)
                         // Fetch home page data and playlists in parallel
                         val homePageDataDeferred =
-                            async { GlobalYouTubeRepository.instance.getHomePageData(params, browseId) }
+                            async { homeRequestResult { GlobalYouTubeRepository.instance.getHomePageData(params, browseId) } }
                         val authenticatedSpeedDialSectionsDeferred =
-                            async { authenticatedSpeedDialSections(params, browseId) }
+                            async { homeRequestResult { authenticatedSpeedDialSections(params, browseId) } }
                         val exploreSectionsDeferred =
                             async {
-                                if (!isFiltered) {
-                                    GlobalYouTubeRepository.instance
-                                        .getHomePageData(browseId = "FEmusic_explore")
-                                        .sections
-                                } else {
-                                    emptyList()
+                                homeRequestResult {
+                                    if (!isFiltered) {
+                                        GlobalYouTubeRepository.instance
+                                            .getHomePageData(browseId = "FEmusic_explore")
+                                            .sections
+                                    } else {
+                                        emptyList()
+                                    }
                                 }
                             }
                         val userPlaylistsDeferred = async { fetchUserPlaylists() }
@@ -513,8 +524,8 @@ class HomeViewModel(
                                         limit = 20,
                                     ).first()
                             }
-                        val homePageData = homePageDataDeferred.await()
-                        val exploreSections = exploreSectionsDeferred.await()
+                        val homePageData = homePageDataDeferred.await().getOrThrow()
+                        val exploreSections = exploreSectionsDeferred.await().getOrDefault(emptyList())
                         val youtubeMusicEditorialPlaylists =
                             (
                                 findSectionsByBrowseId(exploreSections, "FEmusic_community")
@@ -532,7 +543,8 @@ class HomeViewModel(
                         val localSpeedDial = latestSpeedDialPins
 
                         val rawHomeSections = homePageData.sections
-                        val rawSpeedDialSections = authenticatedSpeedDialSectionsDeferred.await().ifEmpty { rawHomeSections }
+                        val rawSpeedDialSections =
+                            authenticatedSpeedDialSectionsDeferred.await().getOrDefault(emptyList()).ifEmpty { rawHomeSections }
                         val localSongMetadata =
                             loadLocalSongMetadata(
                                 sections = rawHomeSections + exploreSections + rawSpeedDialSections,

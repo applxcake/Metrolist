@@ -59,6 +59,14 @@ class AlbumPaginationTest {
                         ?.id,
                 )
                 assertEquals(1, album.songs.single().trackNumber)
+                assertEquals(
+                    "Artist",
+                    album.songs
+                        .single()
+                        .artists
+                        .single()
+                        .name,
+                )
                 assertNull(album.songs.single().totalTrackCount)
                 val next = repository.continuePlaylistPage(assertNotNull(album.playlistPage))
                 assertEquals(2, requests)
@@ -66,6 +74,7 @@ class AlbumPaginationTest {
                 assertEquals(listOf(1, 2), next.songs.map { it.trackNumber })
                 assertEquals(listOf(2, 2), next.songs.map { it.totalTrackCount })
                 assertEquals(listOf("MPREb_test", "MPREb_test"), next.songs.map { it.album?.id })
+                assertEquals(listOf("Artist", "Guest"), next.songs.map { it.artists.single().name })
                 assertEquals(1, album.songs.size)
             } finally {
                 client.close()
@@ -115,7 +124,7 @@ class AlbumPaginationTest {
 
     private val continuation = """{
       "continuationContents":{"musicPlaylistShelfContinuation":{"contents":[{"musicResponsiveListItemRenderer":{
-        "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Second"}]}}}],
+        "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Second"}]}}},{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Guest","navigationEndpoint":{"browseEndpoint":{"browseId":"UCguest"}}}]}}}],
         "playlistItemData":{"videoId":"second"}
       }}]}}
     }"""
