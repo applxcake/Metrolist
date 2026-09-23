@@ -1080,6 +1080,20 @@ class LyricsRepositoryTest {
         }
 
     @Test
+    fun normalizedProviderOrderCanBeReorderedAndPersistedWithoutRegistryFiltering() {
+        val order = LyricsProvider.parseUserOrderFromStoredCsv("YouTube,LRCLIB,unknown,LRCLIB,BetterLyrics,AUTO")
+        val expected =
+            listOf(LyricsProvider.LRCLIB, LyricsProvider.BETTERLYRICS) +
+                LyricsProvider.userConfigurable.filter { it != LyricsProvider.LRCLIB && it != LyricsProvider.BETTERLYRICS }
+        assertEquals(expected, order)
+
+        val reordered = order.toMutableList().apply { add(0, removeAt(lastIndex)) }
+        val stored = reordered.joinToString(",") { it.name }
+        assertEquals(reordered, LyricsProvider.parseUserOrderFromStoredCsv(stored))
+        assertEquals(LyricsProvider.userConfigurable.toSet(), reordered.toSet())
+    }
+
+    @Test
     fun parseEnabledFromStoredCsvHandlesNoneAndSubsets() {
         val previousDefault = "BETTERLYRICS,UNISON,LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS,ZEMER"
         assertEquals(LyricsProvider.userConfigurable, LyricsProvider.parseUserOrderFromStoredCsv(previousDefault))

@@ -8,7 +8,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.http.isSuccess
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -16,8 +15,12 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Duration.Companion.milliseconds
 
-class TidalImportManager : AutoCloseable {
-    private val httpClient: HttpClient by lazy { createHttpClient() }
+class TidalImportManager internal constructor(
+    createClient: () -> HttpClient,
+) : AutoCloseable {
+    constructor() : this(::createHttpClient)
+
+    private val httpClient: HttpClient by lazy(createClient)
     private val json =
         Json {
             ignoreUnknownKeys = true
@@ -108,18 +111,9 @@ class TidalImportManager : AutoCloseable {
     ): ImportedPlaylistData {
         val sid = sessionId ?: error("Sign in to Tidal first")
         val uid = userId ?: error("Sign in to Tidal first")
-        return when (playlist.type) {
-            PlaylistType.FAVORITES -> loadFavorites(sid, uid, onProgress, likedSongsName)
-            PlaylistType.PLAYLIST -> loadPlaylistTracks(playlist.id, playlist.name, sid, onProgress)
-        }
-    }
-
-    private suspend fun loadFavorites(
-        sid: String,
-        uid: String,
-        onProgress: (loaded: Int, total: Int?) -> Unit,
-        likedSongsName: String,
-    ): ImportedPlaylistData {
+        val favorites = playlist.type == PlaylistType.FAVORITES
+        val path = if (favorites) "users/$uid/favorites/tracks" else "playlists/${playlist.id}/tracks"
+        val playlistName = if (favorites) likedSongsName else playlist.name
         val tracks = mutableListOf<PlaylistImportManager.CsvTrack>()
         var offset = 0
         val limit = 50
@@ -127,7 +121,7 @@ class TidalImportManager : AutoCloseable {
         while (tracks.size < PlaylistImportManager.MAX_PLAYLIST_TRACKS) {
             val response =
                 withTimeout(15_000.milliseconds) {
-                    httpClient.get("https://api.tidal.com/v1/users/$uid/favorites/tracks?offset=$offset&limit=$limit") {
+                    httpClient.get("https://api.tidal.com/v1/$path?offset=$offset&limit=$limit") {
                         header("User-Agent", UA)
                         header("x-tidal-session-id", sid)
                     }
@@ -155,52 +149,9 @@ class TidalImportManager : AutoCloseable {
             offset += limit
         }
 
-        check(tracks.isNotEmpty()) { "No liked tracks found in Tidal" }
-        return ImportedPlaylistData(title = likedSongsName, tracks = tracks, source = "Tidal")
-    }
-
-    private suspend fun loadPlaylistTracks(
-        playlistId: String,
-        playlistName: String,
-        sid: String,
-        onProgress: (loaded: Int, total: Int?) -> Unit,
-    ): ImportedPlaylistData {
-        val tracks = mutableListOf<PlaylistImportManager.CsvTrack>()
-        var offset = 0
-        val limit = 50
-
-        while (tracks.size < PlaylistImportManager.MAX_PLAYLIST_TRACKS) {
-            val response =
-                withTimeout(15_000.milliseconds) {
-                    httpClient.get("https://api.tidal.com/v1/playlists/$playlistId/tracks?offset=$offset&limit=$limit") {
-                        header("User-Agent", UA)
-                        header("x-tidal-session-id", sid)
-                    }
-                }
-            val body = response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES) ?: break
-            if (!response.status.isSuccess()) break
-
-            val root = json.parseToJsonElement(body).jsonObject
-            if (root.containsKey("errorCode")) break
-            val items = root["items"]?.jsonArray ?: break
-            if (items.isEmpty()) break
-            for (item in items) {
-                val obj = item.jsonObject
-                val title = obj["title"]?.jsonPrimitive?.content?.trim() ?: continue
-                val artistName =
-                    obj["artist"]
-                        ?.jsonObject
-                        ?.get("name")
-                        ?.jsonPrimitive
-                        ?.content
-                        ?.trim() ?: ""
-                tracks += PlaylistImportManager.CsvTrack(title, artistName, null)
-            }
-            onProgress(tracks.size, null)
-            offset += limit
+        check(tracks.isNotEmpty()) {
+            if (favorites) "No liked tracks found in Tidal" else "No tracks found in this Tidal playlist"
         }
-
-        check(tracks.isNotEmpty()) { "No tracks found in this Tidal playlist" }
         return ImportedPlaylistData(title = playlistName, tracks = tracks, source = "Tidal")
     }
 

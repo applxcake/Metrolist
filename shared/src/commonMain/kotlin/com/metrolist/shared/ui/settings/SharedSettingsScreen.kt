@@ -116,7 +116,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.api.lyrics.LyricsProviderRegistry
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.settings.AppLayout
@@ -3580,7 +3579,7 @@ private fun LyricsProviderOrderSetting() {
                 IconButton(
                     onClick = {
                         val updated = providerOrder.toMutableList().apply { add(index - 1, removeAt(index)) }
-                        settings.lyricsProviderOrder = LyricsProviderRegistry.serializeProviderOrder(updated.map(LyricsProvider::name))
+                        settings.lyricsProviderOrder = updated.joinToString(",") { it.name }
                     },
                     enabled = index > 0,
                 ) {
@@ -3589,7 +3588,7 @@ private fun LyricsProviderOrderSetting() {
                 IconButton(
                     onClick = {
                         val updated = providerOrder.toMutableList().apply { add(index + 1, removeAt(index)) }
-                        settings.lyricsProviderOrder = LyricsProviderRegistry.serializeProviderOrder(updated.map(LyricsProvider::name))
+                        settings.lyricsProviderOrder = updated.joinToString(",") { it.name }
                     },
                     enabled = index < providerOrder.lastIndex,
                 ) {

@@ -8,7 +8,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.http.isSuccess
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -16,8 +15,12 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Duration.Companion.milliseconds
 
-class AmazonMusicImportManager : AutoCloseable {
-    private val httpClient: HttpClient by lazy { createHttpClient() }
+class AmazonMusicImportManager internal constructor(
+    createClient: () -> HttpClient,
+) : AutoCloseable {
+    constructor() : this(::createHttpClient)
+
+    private val httpClient: HttpClient by lazy(createClient)
     private val json =
         Json {
             ignoreUnknownKeys = true
@@ -93,57 +96,19 @@ class AmazonMusicImportManager : AutoCloseable {
         onProgress: (loaded: Int, total: Int?) -> Unit = { _, _ -> },
     ): ImportedPlaylistData {
         val cookies = cookieHeader ?: error("Sign in to Amazon Music first")
-        return when (playlist.type) {
-            PlaylistType.LIKED_SONGS -> loadLikedSongs(cookies, onProgress, likedSongsName)
-            PlaylistType.PLAYLIST -> loadPlaylistTracks(playlist.id, playlist.name, cookies, onProgress)
-        }
-    }
-
-    private suspend fun loadLikedSongs(
-        cookies: String,
-        onProgress: (loaded: Int, total: Int?) -> Unit,
-        likedSongsName: String,
-    ): ImportedPlaylistData {
-        val tracks = mutableListOf<PlaylistImportManager.CsvTrack>()
-
-        val response =
-            withTimeout(15_000.milliseconds) {
-                httpClient.get("https://music.amazon.com/api/library/tracks?maxResults=500&sortColumn=default&sortDirection=ASC") {
-                    header("User-Agent", UA)
-                    header("Cookie", cookies)
-                    header("Accept", "application/json")
-                }
+        val likedSongs = playlist.type == PlaylistType.LIKED_SONGS
+        val playlistName = if (likedSongs) likedSongsName else playlist.name
+        val path =
+            if (likedSongs) {
+                "tracks?maxResults=500&sortColumn=default&sortDirection=ASC"
+            } else {
+                "playlists/${playlist.id}/tracks?maxResults=500"
             }
-        val body =
-            response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES)
-                ?: return ImportedPlaylistData(likedSongsName, emptyList(), source = "Amazon Music")
-        if (!response.status.isSuccess()) return ImportedPlaylistData(likedSongsName, emptyList(), source = "Amazon Music")
-
-        val root = json.parseToJsonElement(body).jsonObject
-        val tracksArray = root["tracks"]?.jsonArray ?: return ImportedPlaylistData(likedSongsName, emptyList(), source = "Amazon Music")
-        for (item in tracksArray) {
-            val obj = item.jsonObject
-            val title = obj["title"]?.jsonPrimitive?.content?.trim() ?: continue
-            val artistName = obj["artist"]?.jsonPrimitive?.content?.trim() ?: ""
-            tracks += PlaylistImportManager.CsvTrack(title, artistName, null)
-        }
-        onProgress(tracks.size, tracks.size)
-
-        check(tracks.isNotEmpty()) { "No liked songs found in Amazon Music" }
-        return ImportedPlaylistData(title = likedSongsName, tracks = tracks, source = "Amazon Music")
-    }
-
-    private suspend fun loadPlaylistTracks(
-        playlistId: String,
-        playlistName: String,
-        cookies: String,
-        onProgress: (loaded: Int, total: Int?) -> Unit,
-    ): ImportedPlaylistData {
         val tracks = mutableListOf<PlaylistImportManager.CsvTrack>()
 
         val response =
             withTimeout(15_000.milliseconds) {
-                httpClient.get("https://music.amazon.com/api/library/playlists/$playlistId/tracks?maxResults=500") {
+                httpClient.get("https://music.amazon.com/api/library/$path") {
                     header("User-Agent", UA)
                     header("Cookie", cookies)
                     header("Accept", "application/json")
@@ -164,7 +129,9 @@ class AmazonMusicImportManager : AutoCloseable {
         }
         onProgress(tracks.size, tracks.size)
 
-        check(tracks.isNotEmpty()) { "No tracks found in this Amazon Music playlist" }
+        check(tracks.isNotEmpty()) {
+            if (likedSongs) "No liked songs found in Amazon Music" else "No tracks found in this Amazon Music playlist"
+        }
         return ImportedPlaylistData(title = playlistName, tracks = tracks, source = "Amazon Music")
     }
 

@@ -107,21 +107,3 @@ class SpotifySessionExpiredException(
     message: String,
     cause: Throwable? = null,
 ) : SpotifyAuthException(message, cause)
-
-data class CodeRequested(
-    val requestContext: String,
-    val obfuscatedEmail: String,
-    val codeLength: Int,
-)
-
-interface PasswordlessLoginFlow {
-    suspend fun sendCode(recaptchaToken: String): CodeRequested
-
-    suspend fun resendCode()
-
-    suspend fun verifyPin(pin: String): SpotifySession
-}
-
-fun interface RecaptchaTokenProvider {
-    suspend fun getToken(action: String): String
-}

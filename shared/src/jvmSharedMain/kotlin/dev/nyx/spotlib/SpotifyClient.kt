@@ -63,24 +63,6 @@ class SpotifyClient internal constructor(
         return currentSession
     }
 
-    suspend fun beginPasswordlessLogin(
-        email: String,
-        continueUrl: String = config.defaultContinueUrl,
-    ): PasswordlessLoginFlow {
-        val flow = AccountsPasswordlessFlow(auth, api, config, jar, email, continueUrl)
-        flow.begin()
-        return flow
-    }
-
-    suspend fun finishPasswordlessLogin(
-        flow: PasswordlessLoginFlow,
-        pin: String,
-    ): SpotifySession {
-        attachSession(flow.verifyPin(pin))
-        ensureAuth()
-        return currentSession
-    }
-
     suspend fun ensureAuth() {
         authMutex.withLock {
             if (!currentSession.accessTokenValid) {
