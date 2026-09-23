@@ -181,7 +181,7 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">Kalidad ng music video</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Default resolution na ginagamit para sa mga music video</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Smart</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Auto (Inirerekomenda)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Auto</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolution ng Video</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Baguhin ang resolution ng music video na ito</string>
@@ -219,7 +219,7 @@
     <string name="enable_animated_covers_desc">Ipakita ang mga animated cover mula sa Spotify at Apple Music sa pamamagitan ng Lyprio kapag available. Gumagamit ito ng mas maraming storage at mobile data.</string>
     <string name="pause_listen_history">Ihinto ang kasaysayan ng pakikinig</string>
     <string name="queue_youtube_history_when_offline">I-queue ang YouTube history kapag offline</string>
-    <string name="queue_youtube_history_when_offline_desc">Kapag nakabukas, isu-subok ulit na i-sync ang mga kanta kapag nag-online ka na. Rerespetuhin pa rin ang mga setting na pause listen history at history duration.</string>
+    <string name="queue_youtube_history_when_offline_desc">I-save ang mga listening report sa device na ito at subukang muli pagkatapos kumonekta habang tumatakbo ang app. Hindi nire-record ang naka-pause na history.</string>
     <string name="search_history">Kasaysayan ng paghahanap</string>
     <string name="pause_search_history">Ihinto ang kasaysayan ng paghahanap</string>
     <string name="clear_search_history">Alisin ang kasaysayan ng paghahanap</string>
@@ -1293,7 +1293,7 @@
     <string name="import_error_unsupported_playlist_entries">May mga lokal na file o direktang link ang playlist na ito na hindi maa-access ng Android. Mag-import ng playlist na may mga link sa YouTube, o piliin ang mga lokal na file sa desktop.</string>
     <string name="import_error_local_files_require_local_playlist">Sa lokal na playlist lang maaaring i-import ang mga lokal na audio file.</string>
     <string name="import_error_file_read_failed">Hindi mabasa ang file ng playlist. Piliin itong muli at payagan ang pag-access sa file.</string>
-    <string name="lyrics_source_preference">Preference sa source ng liriko</string>
+    <string name="lyrics_source_preference">Manwal na mga source ng liriko</string>
     <string name="lyrics_upstream_providers_desc">Pumili at mag-order ng mga source sa manual picker. Ang automatic fetching ay gumagamit ng Lyprio, pagkatapos ay LRCLIB at Zemer; ang ibang direct sources ay ginagamit lamang kapag hindi available ang Lyprio.</string>
     <string name="updates_download_progress">Dina-download ang update: %1$d%2$s</string>
     <string name="device_connect_permission_needed">Kailangan ng local network permission para mag-find at kumonekta sa mga device.</string>
@@ -1511,4 +1511,29 @@
     <string name="onboarding_migration_complete_description">Handa na ang iyong account, mga playlist, history, mga like, at data ng library sa bersyong ito ng Metrolist.</string>
     <string name="onboarding_crash_reports_title">Tumulong na mapabuti ang Metrolist</string>
     <string name="onboarding_crash_reports_description">Magbahagi ng mga opsyonal na diagnostic sa pamamagitan ng Sentry para matulungan kaming mas mabilis na mahanap at maayos ang mga problema. Maaari mo itong baguhin anumang oras sa Mga Setting.</string>
+    <string name="lyrics_animation_style">Animation ng bawat salita</string>
+    <string name="listen_together_not_configured">Hindi pa naka-configure ang Makinig nang Sama-sama. I-set up ang server URL sa Settings → Integrations → Makinig nang Sama-sama.</string>
+    <string name="kick_user">Alisin</string>
+    <string name="onboarding_notifications_title">Payagan ang mga notification</string>
+    <string name="onboarding_notifications_description">Paganahin ang mga alert para sa playback, download, at bagong release.</string>
+    <string name="onboarding_begin_setup">Simulan ang pag-setup</string>
+    <string name="onboarding_migrate_library">Ilipat ang aking library</string>
+    <string name="onboarding_finish_setup">Tapusin ang pag-setup</string>
+    <string name="onboarding_notification_denied">Hindi pinayagan ang notification permission. Piliin ang Oo para subukan muli o Hindi para tapusin nang walang mga notification.</string>
+    <string name="onboarding_sentry_opt_in">Opsyonal ang Sentry reporting at mapapagana lang kapag pinili mo ang Oo.</string>
+    <string name="onboarding_sentry_diagnostics">Nakakatulong ang mga report sa pagtukoy ng mga crash, error sa app, at problema sa playback.</string>
+    <string name="onboarding_sentry_private">Hindi isinasama sa mga report ang credentials, token, cookie, at signed URL.</string>
+    <string name="onboarding_privacy_policy">Basahin ang aming patakaran sa privacy</string>
+    <string name="onboarding_notification_new_releases">Mga alert sa bagong release (paparating)</string>
+    <string name="onboarding_notification_downloads">Progreso ng pag-download</string>
+    <string name="onboarding_notification_playback">Maaasahang playback sa background</string>
+    <string name="onboarding_step_number">Hakbang %1$d</string>
+    <string name="onboarding_step_of">Hakbang %1$d sa %2$d</string>
+    <string name="onboarding_finish_title">Handa ka na</string>
+    <string name="onboarding_finish_description">Tapos na ang pag-setup. Magsimulang makinig, o ilipat muna ang iyong account at data.</string>
+    <string name="finish">Tapusin</string>
+    <string name="onboarding_restore_backup">Ibalik mula sa backup</string>
+    <string name="onboarding_settings_hint">Tingnan ang Settings sa menu sa kanang itaas para i-customize ang Metrolist ayon sa gusto mo.</string>
+    <string name="onboarding_no_saved_accounts">Walang nakitang naka-link na account.</string>
+    <string name="onboarding_account_picture">%1$s profile picture</string>
 </resources>
