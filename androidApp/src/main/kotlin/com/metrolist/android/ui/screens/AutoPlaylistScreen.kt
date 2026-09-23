@@ -597,6 +597,7 @@ fun AutoPlaylistScreen(
                                         }
                                 },
                                 onRemoveSelected = { showSelectedRemovalConfirmation = true },
+                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                             )
                         }
 

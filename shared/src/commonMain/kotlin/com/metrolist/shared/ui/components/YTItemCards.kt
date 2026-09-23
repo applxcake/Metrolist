@@ -271,7 +271,7 @@ fun SongListItem(
                     artists = effectiveSong.artists,
                     onArtistClick = onArtistClick,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f),
                     clickable = clickableMetadata,
                 )
 
@@ -282,6 +282,7 @@ fun SongListItem(
                         id = effectiveSong.album.id,
                         onClick = onAlbumClick,
                         style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f),
                         enabled = clickableMetadata,
                     )
                 }

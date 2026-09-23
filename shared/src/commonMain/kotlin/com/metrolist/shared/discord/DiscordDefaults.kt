@@ -1,5 +1,11 @@
 package com.metrolist.shared.discord
 
+fun resolveDiscordButtonLabel(
+    configured: String,
+    default: String,
+    localized: String,
+): String = if (configured.isEmpty() || configured == default) localized else configured
+
 object DiscordDefaults {
     const val YOUTUBE_WATCH_URL = "https://music.youtube.com/watch?v="
 

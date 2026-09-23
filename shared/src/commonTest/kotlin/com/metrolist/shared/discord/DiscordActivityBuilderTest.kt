@@ -17,6 +17,44 @@ class DiscordActivityBuilderTest {
         )
 
     @Test
+    fun localizesOnlyDefaultButtons() {
+        assertEquals(
+            "Ascolta su YouTube Music",
+            resolveDiscordButtonLabel(DiscordDefaults.BUTTON1_LABEL, DiscordDefaults.BUTTON1_LABEL, "Ascolta su YouTube Music"),
+        )
+        assertEquals("Ascolta su YouTube Music", resolveDiscordButtonLabel("", DiscordDefaults.BUTTON1_LABEL, "Ascolta su YouTube Music"))
+        assertEquals(
+            "Play this song",
+            resolveDiscordButtonLabel("Play this song", DiscordDefaults.BUTTON1_LABEL, "Ascolta su YouTube Music"),
+        )
+    }
+
+    @Test
+    fun basicPresenceIgnoresAdvancedLabelsAndUrls() {
+        val activity =
+            DiscordActivityBuilder.build(
+                song = song,
+                artistName = "Artist",
+                albumName = "Album",
+                artistThumbnail = null,
+                songTitle = "Song",
+                startTimestamp = 0,
+                endTimestamp = null,
+                advancedMode = false,
+                btn1Label = "Open {artist.name}",
+                btn1Url = "{artist.url}",
+                btn2Label = "Open {song.name}",
+                btn2Url = "{song.url}",
+                basicBtn1Label = "Ascolta su YouTube Music",
+                basicBtn2Label = "Visita Metrolist",
+            )
+        assertEquals("Ascolta su YouTube Music", activity.button1Label)
+        assertEquals("${DiscordDefaults.YOUTUBE_WATCH_URL}song-id", activity.button1Url)
+        assertEquals("Visita Metrolist", activity.button2Label)
+        assertEquals(DiscordDefaults.BUTTON2_URL, activity.button2Url)
+    }
+
+    @Test
     fun rendersCustomTemplatesAndKeepsEmptySettingsDefaults() {
         val custom =
             DiscordActivityBuilder.build(

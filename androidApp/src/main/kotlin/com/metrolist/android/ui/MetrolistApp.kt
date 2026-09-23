@@ -898,11 +898,7 @@ fun MetrolistApp(
                                     containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
                                     contentWindowInsets = WindowInsets(0),
                                     topBar = {
-                                        rootColumnScope.AnimatedVisibility(
-                                            visible = shouldShowTopBar,
-                                            enter = fadeIn(animationSpec = tween(durationMillis = 300)),
-                                            exit = fadeOut(animationSpec = tween(durationMillis = 200)),
-                                        ) {
+                                        if (shouldShowTopBar) {
                                             val accountName = authManager.accountName
                                             val accountThumbnail = authManager.accountThumbnail
                                             var showAccountMenu by remember { mutableStateOf(false) }

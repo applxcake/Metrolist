@@ -22,6 +22,8 @@ object DiscordActivityBuilder {
         btn2Enabled: Boolean = true,
         btn2Label: String = DiscordDefaults.BUTTON2_LABEL,
         btn2Url: String = DiscordDefaults.BUTTON2_URL,
+        basicBtn1Label: String = DiscordDefaults.BUTTON1_LABEL,
+        basicBtn2Label: String = DiscordDefaults.BUTTON2_LABEL,
         unknownAlbum: String = "",
     ): DiscordActivity {
         val state: String
@@ -120,9 +122,9 @@ object DiscordActivityBuilder {
         } else {
             state = artistName
             details = songTitle
-            renderedBtn1Label = DiscordDefaults.BUTTON1_LABEL
+            renderedBtn1Label = basicBtn1Label
             renderedBtn1Url = "${DiscordDefaults.YOUTUBE_WATCH_URL}${song.id}"
-            renderedBtn2Label = DiscordDefaults.BUTTON2_LABEL
+            renderedBtn2Label = basicBtn2Label
             renderedBtn2Url = DiscordDefaults.BUTTON2_URL
         }
 
