@@ -219,7 +219,7 @@
     <string name="enable_animated_covers_desc">Kuva animeeritud albumi pilt Apple Music\'st kui saadaval. Kasutab rohkem mälu ning mobiilset andmesidet.</string>
     <string name="pause_listen_history">Peata kuulamiste ajaloo salvestamine</string>
     <string name="queue_youtube_history_when_offline">Rivista Youtube\u0027i ajalugu võrguühenduseta</string>
-    <string name="queue_youtube_history_when_offline_desc">Kui lubatud, laulud mis taotlevad ajaloo sünkroonimiseks proovitakse uuesti kui sa oled tagasi võrgus. Paus\u0027i kuulamisajalugu ja ajaloo aeg ikkagi töötavad.</string>
+    <string name="queue_youtube_history_when_offline_desc">Kui lubatud, laulud mis taotlevad ajaloo sünkroonimiseks proovitakse uuesti kui sa oled tagasi võrgus. Paus\'i kuulamisajalugu ja ajaloo aeg ikkagi töötavad.</string>
     <string name="search_history">Otsingute ajalugu</string>
     <string name="pause_search_history">Peata otsingute ajaloo salvestamine</string>
     <string name="clear_search_history">Kustuta otsingute ajalugu</string>
