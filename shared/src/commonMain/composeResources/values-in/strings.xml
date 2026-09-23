@@ -172,7 +172,7 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">Kualitas video musik</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolusi default untuk musik video</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Pintar</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Otomatis (Direkomendasikan)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Otomatis</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolusi video</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Ubah resolusi video musik ini</string>
@@ -603,7 +603,7 @@
     <string name="updates_release_notes_title">Apa yang baru di Metrolist %1$s</string>
     <string name="device_connect_beta">Beta</string>
     <string name="device_connect_enable">Aktifkan</string>
-    <string name="device_connect_open_mode">Mode terbuka: Anda belum masuk, jadi perangkat disekitar dapat memasangkan diri dengan perangkat ini.</string>
+    <string name="device_connect_open_mode">Mode terbuka: Anda belum masuk, jadi perangkat disekitar dapat menyambungkan diri dengan perangkat ini.</string>
     <string name="copy_logs">Salin log</string>
     <string name="device_connect_logs_copied">Log disalin ke papan klip</string>
     <string name="device_connect_running">Berjalan · port %1$d · %2$s</string>
@@ -674,11 +674,11 @@
     <string name="block_artist">Blokir artis</string>
     <string name="browse">Telusuri</string>
     <string name="choose_lyrics">Pilih lirik</string>
-    <string name="clear_recent_from_searches_question">Hapus pencarian terbaru?</string>
+    <string name="clear_recent_from_searches_question">Hapus lagu dari pencarian terbaru?</string>
     <string name="clear_recent_searches_question">Hapus pencarian terbaru?</string>
     <string name="clear_recognition_history_description">Semua lagu yang dikenal akan dihapus dari perangkat ini.</string>
     <string name="clear_recognition_history_question">Hapus riwayat pengenalan?</string>
-    <string name="clear_selection">Hapus yang dipilih</string>
+    <string name="clear_selection">Hapus pilihan</string>
     <string name="client">Klien</string>
     <string name="collection_sort_newest">Terbaru</string>
     <string name="collection_sort_oldest">Terlama</string>
@@ -1420,4 +1420,30 @@
     <string name="import_status_saving_tracks">Menyimpan ke koleksi: %1$d / %2$d…</string>
     <string name="import_status_failed">Impor gagal</string>
     <string name="import_notification_in_progress">Mengimpor “%1$s”</string>
+    <string name="device_connect_pair">Sambung</string>
+    <string name="device_connect_paired">Tersambung</string>
+    <string name="device_connect_pairing">Menyambungkan…</string>
+    <string name="device_connect_waiting_approval">Menunggu persetujuan…</string>
+    <string name="device_connect_pair_title">Sambungkan dengan %1$s?</string>
+    <string name="device_connect_pair_same_account_message">%1$s menggunakan akun yang sama. Setujui perangkat ini?</string>
+    <string name="device_connect_pair_code_message">Pastikan kode ini sama di %1$s, lalu setujui di kedua perangkat.</string>
+    <string name="device_connect_pair_code_accessibility">Kode penyambungan: %1$s</string>
+    <string name="device_connect_waiting_peer">Menunggu perangkat lain…</string>
+    <string name="device_connect_forget">Lupakan</string>
+    <string name="device_connect_forget_title">Lupakan %1$s?</string>
+    <string name="device_connect_forget_message">Perangkat ini harus disambungkan kembali sebelum dapat terhubung kembali.</string>
+    <string name="device_connect_offline">Offline</string>
+    <string name="device_connect_device_type_android_phone">Ponsel Android</string>
+    <string name="device_connect_device_type_desktop">Desktop</string>
+    <string name="device_connect_device_type_android_auto">Android Auto</string>
+    <string name="device_connect_device_type_wear_os">Wear OS</string>
+    <string name="device_connect_device_type_ios">iOS</string>
+    <string name="device_connect_device_type_unknown">Perangkat tak dikenali</string>
+    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
+    <string name="device_connect_picker_title">Hubungkan ke perangkat</string>
+    <string name="device_connect_available">Tersedia</string>
+    <string name="clear_section">Hapus %1$s</string>
+    <string name="compact_rounded">Padat dan membulat</string>
+    <string name="configured">Dikonfigurasi</string>
+    <string name="device_connect_title">Device Connect</string>
 </resources>
