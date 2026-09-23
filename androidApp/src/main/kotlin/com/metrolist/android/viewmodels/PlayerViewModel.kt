@@ -748,16 +748,20 @@ class PlayerViewModel(
 
     fun removeQueueEntries(entryKeys: Set<Long>) = playerConnection.removeQueueEntries(entryKeys)
 
-    fun restoreQueueItems(removal: QueueRemoval) {
-        playerConnection.restoreQueueItems(removal)
+    fun pendingQueueRemovals(): List<QueueRemoval> = playerConnection.pendingQueueRemovals()
+
+    fun discardQueueUndo(removals: List<QueueRemoval>) {
+        playerConnection.discardQueueUndo(removals)
+    }
+
+    fun restoreQueueItems(removals: List<QueueRemoval>) {
+        playerConnection.restoreQueueItems(removals)
     }
 
     fun moveQueueEntry(
         fromEntryKey: Long,
         toEntryKey: Long,
-    ) {
-        playerConnection.moveQueueEntry(fromEntryKey, toEntryKey)
-    }
+    ): Boolean = playerConnection.moveQueueEntry(fromEntryKey, toEntryKey)
 
     fun playNextQueueEntry(entryKey: Long) {
         playerConnection.playNextQueueEntry(entryKey)

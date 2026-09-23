@@ -94,7 +94,7 @@ internal fun queueEntryIndices(
 }
 
 internal data class QueueUndo(
-    val removal: QueueRemoval,
+    val removals: List<QueueRemoval>,
     val before: MusicQueueSnapshot,
     val after: MusicQueueSnapshot,
     val sessionId: String?,
@@ -107,6 +107,29 @@ internal data class QueueUndo(
     ): Boolean =
         this.sessionId == sessionId && after.currentIndex == queue.currentIndex &&
             if (sessionId == null) after == queue else this.queueRevision == queueRevision
+
+    fun originalRemovalIndices(): Set<Int> {
+        val remaining = before.displayedItems.indices.toMutableList()
+        return buildSet {
+            removals.forEach { removal ->
+                removal.items.sortedByDescending { it.index }.forEach { add(remaining.removeAt(it.index)) }
+            }
+        }
+    }
+
+    fun append(
+        removal: QueueRemoval,
+        before: MusicQueueSnapshot,
+        after: MusicQueueSnapshot,
+        sessionId: String?,
+        currentRevision: Long?,
+        resultingRevision: Long? = currentRevision,
+    ): QueueUndo =
+        if (isCurrent(before, sessionId, currentRevision)) {
+            copy(removals = removals + removal, after = after, queueRevision = resultingRevision)
+        } else {
+            QueueUndo(listOf(removal), before, after, sessionId, resultingRevision)
+        }
 }
 
 class PlayerConnection(
@@ -926,26 +949,36 @@ class PlayerConnection(
             )
         ) {
             queueUndo =
-                QueueUndo(
-                    removal,
-                    expectedQueue,
-                    after,
-                    sync.state.value.sessionId,
-                    sync.queueRevision?.plus(1),
-                )
+                (queueUndo ?: QueueUndo(emptyList(), expectedQueue, expectedQueue, sync.state.value.sessionId, sync.queueRevision))
+                    .append(
+                        removal,
+                        expectedQueue,
+                        after,
+                        sync.state.value.sessionId,
+                        sync.queueRevision,
+                        sync.queueRevision?.plus(1),
+                    )
             return removal
         }
         val localRemoval = player.removeQueueItems(validIndices) ?: return null
-        queueUndo = QueueUndo(localRemoval, expectedQueue, player.queueSnapshot(), null, null)
+        queueUndo =
+            (queueUndo ?: QueueUndo(emptyList(), expectedQueue, expectedQueue, null, null))
+                .append(localRemoval, expectedQueue, player.queueSnapshot(), null, null)
         return localRemoval
     }
 
-    fun restoreQueueItems(removal: QueueRemoval) {
+    fun pendingQueueRemovals(): List<QueueRemoval> = queueUndo?.removals.orEmpty()
+
+    fun discardQueueUndo(removals: List<QueueRemoval>) {
+        if (queueUndo?.removals == removals) queueUndo = null
+    }
+
+    fun restoreQueueItems(removals: List<QueueRemoval>) {
         val player = musicService?.player ?: return
         val sync = AndroidDeviceConnect.manager.playbackSync
         val undo = queueUndo
         queueUndo = null
-        if (undo == null || undo.removal != removal ||
+        if (undo == null || undo.removals != removals ||
             !undo.isCurrent(player.queueSnapshot(), sync.state.value.sessionId, sync.queueRevision)
         ) {
             sync.reportError(DcSyncError.STALE_QUEUE)
@@ -955,12 +988,7 @@ class PlayerConnection(
                 DcPlaybackCommand(
                     DcPlaybackAction.RESTORE_QUEUE,
                     queue = undo.before,
-                    indices =
-                        undo.removal.items.mapTo(
-                            mutableSetOf(),
-                        ) {
-                            it.index
-                        },
+                    indices = undo.originalRemovalIndices(),
                 ),
                 expectedQueueRevision = undo.queueRevision,
             )
@@ -968,7 +996,7 @@ class PlayerConnection(
             return
         }
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
-        player.restoreQueueItems(removal)
+        removals.asReversed().forEach(player::restoreQueueItems)
     }
 
     fun moveQueueItem(
@@ -999,12 +1027,12 @@ class PlayerConnection(
         fromEntryKey: Long,
         toEntryKey: Long,
         updatedItem: SongItem? = null,
-    ) {
-        if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
-        val player = musicService?.player ?: return
+    ): Boolean {
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked) return false
+        val player = musicService?.player ?: return false
         val state = player.queueState.value
-        val from = queueEntryIndex(state, fromEntryKey) ?: return
-        val to = queueEntryIndex(state, toEntryKey) ?: return
+        val from = queueEntryIndex(state, fromEntryKey) ?: return false
+        val to = queueEntryIndex(state, toEntryKey) ?: return false
         val expectedQueue = player.queueSnapshot()
         if (AndroidDeviceConnect.intercept(
                 DcPlaybackCommand(
@@ -1016,9 +1044,10 @@ class PlayerConnection(
                 expectedQueue = expectedQueue,
             )
         ) {
-            return
+            return true
         }
         player.moveQueueItem(from, to, updatedItem)
+        return true
     }
 
     fun onSongDisliked(songId: String) {

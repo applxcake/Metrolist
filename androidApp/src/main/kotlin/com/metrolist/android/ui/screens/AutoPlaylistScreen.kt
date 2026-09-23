@@ -648,21 +648,17 @@ fun AutoPlaylistScreen(
             onAddToQueue = { playerConnection?.addToQueue(song) },
             onLike = { SongLikeState.toggleLike(song) },
             onRemove =
-                if (currentType == "downloaded" || currentType == "cached") {
+                if (currentType == "cached") {
                     {
                         scope.launch {
                             songDownloadManager.cancel(song.id)
-                            if (currentType == "downloaded") {
-                                audioCacheManager.removeDownload(song.id)
-                            } else {
-                                audioCacheManager.removeCache(song.id)
-                            }
+                            audioCacheManager.removeCache(song.id)
                         }
                     }
                 } else {
                     null
                 },
-            removeLabel = stringResource(R.string.remove_from_device),
+            removeLabel = if (currentType == "cached") stringResource(R.string.remove_from_device) else null,
         )
     }
 
