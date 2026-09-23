@@ -3824,7 +3824,7 @@ private fun SliderStylePreview(
                 onValueChange = {},
                 modifier = previewModifier,
                 colors = colors,
-                isPlaying = false,
+                isPlaying = true,
                 enabled = false,
                 strokeWidth = thickness,
             )
@@ -3836,7 +3836,7 @@ private fun SliderStylePreview(
                 onValueChange = {},
                 modifier = previewModifier,
                 colors = colors,
-                isPlaying = false,
+                isPlaying = true,
                 enabled = false,
                 strokeWidth = thickness,
             )
@@ -3869,10 +3869,11 @@ private fun SliderStylePreview(
                 colors = colors,
                 enabled = false,
                 track = { state ->
-                    SliderDefaults.Track(
+                    PlayerSliderTrack(
                         sliderState = state,
-                        modifier = Modifier.height(thickness),
                         colors = colors,
+                        trackHeight = thickness,
+                        enabled = false,
                     )
                 },
             )

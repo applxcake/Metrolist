@@ -9,9 +9,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.discord.DiscordActivityBuilder
+import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.PresenceStatus
+import com.metrolist.shared.discord.resolveDiscordButtonLabel
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.discord_button1_text_default
+import com.metrolist.shared.generated.resources.discord_button2_text_default
 import com.metrolist.shared.generated.resources.discord_unknown_album
 import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.settings.Settings
@@ -164,11 +168,27 @@ object DiscordRpcState {
                 stateTemplate = settings.discordStateTemplate,
                 detailsTemplate = settings.discordDetailsTemplate,
                 btn1Enabled = settings.discordButton1Enabled,
-                btn1Label = settings.discordButton1Text,
+                btn1Label =
+                    resolveDiscordButtonLabel(
+                        settings.discordButton1Text,
+                        DiscordDefaults.BUTTON1_LABEL,
+                        runBlocking {
+                            getString(Res.string.discord_button1_text_default)
+                        },
+                    ),
                 btn1Url = settings.discordButton1Url,
                 btn2Enabled = settings.discordButton2Enabled,
-                btn2Label = settings.discordButton2Text,
+                btn2Label =
+                    resolveDiscordButtonLabel(
+                        settings.discordButton2Text,
+                        DiscordDefaults.BUTTON2_LABEL,
+                        runBlocking {
+                            getString(Res.string.discord_button2_text_default)
+                        },
+                    ),
                 btn2Url = settings.discordButton2Url,
+                basicBtn1Label = runBlocking { getString(Res.string.discord_button1_text_default) },
+                basicBtn2Label = runBlocking { getString(Res.string.discord_button2_text_default) },
                 unknownAlbum = runBlocking { getString(Res.string.discord_unknown_album) },
             )
 

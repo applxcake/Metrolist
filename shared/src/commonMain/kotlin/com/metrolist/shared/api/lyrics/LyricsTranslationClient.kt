@@ -540,7 +540,7 @@ class LyricsTranslationClient(
                 val responseText = response.bodyAsText()
                 if (!response.status.isSuccess()) {
                     lastError = IllegalStateException("AI request failed (${response.status.value}): ${responseText.take(200)}")
-                    if (bodyIndex == 0 && response.status.value in 400..499) return@forEachIndexed
+                    if (bodyIndex == 0 && (response.status.value == 400 || response.status.value == 422)) return@forEachIndexed
                     if (response.status.value >= 500 && attempt < 2) {
                         delay((1000L * (attempt + 1)).milliseconds)
                         return@repeat

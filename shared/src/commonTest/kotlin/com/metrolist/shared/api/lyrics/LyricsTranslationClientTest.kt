@@ -313,6 +313,33 @@ class LyricsTranslationClientTest {
         }
 
     @Test
+    fun upstreamRejectionIsNotRetriedWithAnotherBody() =
+        runBlocking {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        respond("rejected", HttpStatusCode.Unauthorized)
+                    },
+                )
+
+            val result =
+                LyricsTranslationClient(client).translateLyricsLines(
+                    lines = listOf("Hello"),
+                    provider = "OpenAI",
+                    targetLanguage = "es",
+                    mode = "Literal",
+                    apiKey = "invalid-key",
+                    baseUrl = "https://example.test/chat/completions",
+                    model = "test-model",
+                )
+            assertTrue(result.isFailure)
+            assertTrue(result.exceptionOrNull()?.message?.contains("401") == true)
+            assertEquals(1, requests)
+        }
+
+    @Test
     fun aiRequestCancellationIsPropagated(): Unit =
         runBlocking {
             val client =

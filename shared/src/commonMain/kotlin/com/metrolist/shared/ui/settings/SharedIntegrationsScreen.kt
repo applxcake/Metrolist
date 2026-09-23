@@ -57,6 +57,7 @@ import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordErrorInfo
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.DiscordUser
+import com.metrolist.shared.discord.resolveDiscordButtonLabel
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
@@ -283,6 +284,8 @@ private fun buildIntegrationsRegistry(
                                 settings,
                                 unknownArtist = stringResource(Res.string.unknown_artist),
                                 unknownAlbum = stringResource(Res.string.discord_unknown_album),
+                                button1Default = stringResource(Res.string.discord_button1_text_default),
+                                button2Default = stringResource(Res.string.discord_button2_text_default),
                             ),
                         playback = playback,
                         onOpenUrl = host.onOpenUrl,
@@ -291,6 +294,8 @@ private fun buildIntegrationsRegistry(
             }
             val unknownArtist = stringResource(Res.string.unknown_artist)
             val unknownAlbum = stringResource(Res.string.discord_unknown_album)
+            val button1Default = stringResource(Res.string.discord_button1_text_default)
+            val button2Default = stringResource(Res.string.discord_button2_text_default)
             action(
                 id = "refreshPresence",
                 title = stringResource(Res.string.discord_refresh_rpc),
@@ -308,6 +313,8 @@ private fun buildIntegrationsRegistry(
                                 settings,
                                 unknownArtist = unknownArtist,
                                 unknownAlbum = unknownAlbum,
+                                button1Default = button1Default,
+                                button2Default = button2Default,
                             ),
                             playback.song.id,
                             playback.isPlaying,
@@ -595,6 +602,8 @@ private fun buildDiscordActivity(
     settings: Settings,
     unknownArtist: String = "",
     unknownAlbum: String = "",
+    button1Default: String,
+    button2Default: String,
 ): DiscordActivity {
     val song = playback.song
     val artist = song.artists.joinToString { it.name }.ifBlank { unknownArtist }
@@ -614,11 +623,13 @@ private fun buildDiscordActivity(
         stateTemplate = settings.discordStateTemplate,
         detailsTemplate = settings.discordDetailsTemplate,
         btn1Enabled = settings.discordButton1Enabled,
-        btn1Label = settings.discordButton1Text,
+        btn1Label = resolveDiscordButtonLabel(settings.discordButton1Text, DiscordDefaults.BUTTON1_LABEL, button1Default),
         btn1Url = settings.discordButton1Url,
         btn2Enabled = settings.discordButton2Enabled,
-        btn2Label = settings.discordButton2Text,
+        btn2Label = resolveDiscordButtonLabel(settings.discordButton2Text, DiscordDefaults.BUTTON2_LABEL, button2Default),
         btn2Url = settings.discordButton2Url,
+        basicBtn1Label = button1Default,
+        basicBtn2Label = button2Default,
     )
 }
 

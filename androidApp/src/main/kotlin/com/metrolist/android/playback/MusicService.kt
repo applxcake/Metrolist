@@ -76,8 +76,10 @@ import com.metrolist.shared.deviceconnect.DcScrobbleSession
 import com.metrolist.shared.deviceconnect.DcSyncError
 import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackPort
 import com.metrolist.shared.discord.DiscordActivityBuilder
+import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.PresenceStatus
+import com.metrolist.shared.discord.resolveDiscordButtonLabel
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.RadioQueuePage
 import com.metrolist.shared.model.SongItem
@@ -3964,11 +3966,23 @@ class MusicService :
                 stateTemplate = settings.discordStateTemplate,
                 detailsTemplate = settings.discordDetailsTemplate,
                 btn1Enabled = settings.discordButton1Enabled,
-                btn1Label = settings.discordButton1Text,
+                btn1Label =
+                    resolveDiscordButtonLabel(
+                        settings.discordButton1Text,
+                        DiscordDefaults.BUTTON1_LABEL,
+                        getString(R.string.discord_button1_text_default),
+                    ),
                 btn1Url = settings.discordButton1Url,
                 btn2Enabled = settings.discordButton2Enabled,
-                btn2Label = settings.discordButton2Text,
+                btn2Label =
+                    resolveDiscordButtonLabel(
+                        settings.discordButton2Text,
+                        DiscordDefaults.BUTTON2_LABEL,
+                        getString(R.string.discord_button2_text_default),
+                    ),
                 btn2Url = settings.discordButton2Url,
+                basicBtn1Label = getString(R.string.discord_button1_text_default),
+                basicBtn2Label = getString(R.string.discord_button2_text_default),
                 unknownAlbum = getString(R.string.discord_unknown_album),
             )
 
