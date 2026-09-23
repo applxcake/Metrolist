@@ -4,6 +4,7 @@ import com.metrolist.shared.network.bodyAsTextLimited
 import io.ktor.client.HttpClient
 import io.ktor.client.request.headers
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
@@ -104,9 +105,6 @@ class SpotifyClient internal constructor(
         maxResponseBytes: Int = 2 * 1024 * 1024,
         rateLimitRetries: Int = 2,
     ): JsonObject {
-        ensureAuth()
-        val accessToken = currentSession.accessToken ?: throw SpotifyAuthException("not logged in (no access token)")
-        val clientToken = currentSession.clientToken ?: throw SpotifyAuthException("not logged in (no client token)")
         val body =
             buildJsonObject {
                 put("variables", variables)
@@ -125,8 +123,11 @@ class SpotifyClient internal constructor(
                 )
             }
 
-        suspend fun postQuery() =
-            api.post(Queries.PATHFINDER_URL) {
+        suspend fun postQuery(): HttpResponse {
+            ensureAuth()
+            val accessToken = currentSession.accessToken ?: throw SpotifyAuthException("not logged in (no access token)")
+            val clientToken = currentSession.clientToken ?: throw SpotifyAuthException("not logged in (no client token)")
+            return api.post(Queries.PATHFINDER_URL) {
                 headers {
                     append(HttpHeaders.Accept, "application/json")
                     append(HttpHeaders.ContentType, "application/json;charset=UTF-8")
@@ -140,6 +141,7 @@ class SpotifyClient internal constructor(
                 contentType(ContentType.Application.Json)
                 setBody(json.encodeToString(JsonObject.serializer(), body))
             }
+        }
         var retries = 0
         var response = postQuery()
         while (response.status.value == 429 && retries++ < rateLimitRetries) {

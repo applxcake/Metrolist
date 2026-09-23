@@ -408,13 +408,15 @@ class PlayerViewModel(
             viewModelScope.launch {
                 val canvases =
                     try {
-                        directCanvasProvider.getCanvases(
-                            title = song.title,
-                            artist = artist,
-                            album = song.album?.name,
-                            duration = song.duration.toDurationMillis(),
-                            primaryArtist = song.artists.firstOrNull()?.name,
-                        )
+                        withContext(Dispatchers.IO) {
+                            directCanvasProvider.getCanvases(
+                                title = song.title,
+                                artist = artist,
+                                album = song.album?.name,
+                                duration = song.duration.toDurationMillis(),
+                                primaryArtist = song.artists.firstOrNull()?.name,
+                            )
+                        }
                     } catch (error: CancellationException) {
                         throw error
                     } catch (_: Exception) {

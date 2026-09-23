@@ -2,6 +2,7 @@ package meow.nyx.spotlib
 
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -14,6 +15,49 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class SpotifyClientRateLimitTest {
+    @Test
+    fun retryRevalidatesBearerTokenAfterRateLimit() =
+        runBlocking {
+            lateinit var client: SpotifyClient
+            var queries = 0
+            var refreshes = 0
+            val engine =
+                MockEngine { request ->
+                    when (request.url.host) {
+                        "api-partner.spotify.com" -> {
+                            queries++
+                            if (queries == 1) {
+                                assertEquals("Bearer old", request.headers[HttpHeaders.Authorization])
+                                client.attachSession(client.session.copy(accessTokenExpiresAtMs = 1))
+                                respond("", HttpStatusCode.TooManyRequests, headersOf("Retry-After", "0"))
+                            } else {
+                                assertEquals("Bearer refreshed", request.headers[HttpHeaders.Authorization])
+                                respond("""{"data":{}}""")
+                            }
+                        }
+
+                        "open.spotify.com" -> {
+                            refreshes++
+                            respond("""{"accessToken":"refreshed","accessTokenExpirationTimestampMs":4000000000000,"isAnonymous":false}""")
+                        }
+
+                        else -> {
+                            error("Unexpected host ${request.url.host}")
+                        }
+                    }
+                }
+            client = SpotifyClient.create(SpotifyConfig(engine = engine, logLevel = LogLevel.NONE))
+            client.use {
+                client.attachSession(
+                    SpotifySession(mapOf("sp_dc" to "own-cookie"), "old", Long.MAX_VALUE, "client", System.currentTimeMillis()),
+                )
+                assertEquals("{}", client.query("libraryV3", "hash", buildJsonObject {}).getValue("data").toString())
+                assertEquals(2, queries)
+                assertEquals(1, refreshes)
+                assertEquals("refreshed", client.session.accessToken)
+            }
+        }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun libraryQueryHonorsRetryAfterLongerThanFiveSeconds() =
