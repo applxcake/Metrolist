@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
 import java.security.MessageDigest
+import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.ZipEntry
@@ -25,7 +26,8 @@ class JapaneseDictionaryInstallerTest {
             val installer = JapaneseDictionaryInstaller(storage, { ByteArrayInputStream(byteArrayOf(1, 2, 3)) }, "00")
 
             assertNull(installer.install())
-            assertTrue(storage.listFiles().orEmpty().isEmpty())
+            assertNull(installer.installedDirectory())
+            assertNoStagingDirectories(storage)
         } finally {
             storage.deleteRecursively()
         }
@@ -59,7 +61,7 @@ class JapaneseDictionaryInstallerTest {
             val corrupt = "not a zip".encodeToByteArray()
             assertNull(installer(storage, corrupt).install())
             assertNull(installer(storage, archive(japaneseDictionaryResources.first())).install())
-            assertTrue(storage.listFiles().orEmpty().isEmpty())
+            assertNoStagingDirectories(storage)
         } finally {
             storage.deleteRecursively()
         }
@@ -86,6 +88,21 @@ class JapaneseDictionaryInstallerTest {
             assertFalse(File(installed, "untrusted.class").exists())
             assertNotNull(JapaneseDictionaryInstaller(storage, { error("offline") }, sha256(artifact)).install())
             assertEquals(1, downloads)
+        } finally {
+            storage.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun removesAbandonedStagingDirectoriesBeforeRetrying() {
+        val storage = createTempDirectory()
+        try {
+            val abandoned = File(storage, ".ipadic-${UUID.randomUUID()}.tmp")
+            assertTrue(abandoned.mkdir())
+            File(abandoned, "dictionary.jar").writeBytes(byteArrayOf(1, 2, 3))
+
+            assertNotNull(installer(storage, archive(*japaneseDictionaryResources.toTypedArray())).install())
+            assertFalse(abandoned.exists())
         } finally {
             storage.deleteRecursively()
         }
@@ -122,6 +139,10 @@ class JapaneseDictionaryInstallerTest {
         } finally {
             storage.deleteRecursively()
         }
+    }
+
+    private fun assertNoStagingDirectories(storage: File) {
+        assertFalse(storage.listFiles().orEmpty().any { it.name.startsWith(".ipadic-") && it.name.endsWith(".tmp") })
     }
 
     private fun installer(

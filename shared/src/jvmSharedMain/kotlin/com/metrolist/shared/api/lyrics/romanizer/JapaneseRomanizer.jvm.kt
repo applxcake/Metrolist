@@ -25,14 +25,14 @@ internal actual suspend fun prepareJapaneseRomanizer(): Boolean =
 
 internal actual fun romanizeJapanese(text: String): String {
     if (text.isBlank()) return text
-    val tokenizer = installedTokenizer() ?: return if (text.any(::isKanji)) text else LyricsRomanizer.romanizeKana(text)
+    val tokenizer = installedTokenizer() ?: return if (containsJapaneseKanji(text)) text else LyricsRomanizer.romanizeKana(text)
     val tokens = tokenizer.tokenize(text)
     val romanized =
         tokens.mapNotNull { token ->
             val reading =
                 token.pronunciation?.takeIf { it.isNotBlank() && it != "*" }
                     ?: token.reading?.takeIf { it.isNotBlank() && it != "*" }
-            if (reading == null && token.surface.any(::isKanji)) return text
+            if (reading == null && containsJapaneseKanji(token.surface)) return text
             val value = LyricsRomanizer.romanizeKana(reading ?: token.surface)
             value.takeIf(String::isNotBlank)
         }
@@ -110,7 +110,5 @@ private class InstalledDictionaryBuilder(
         insertedDictionary = InsertedDictionary(totalFeatures)
     }
 }
-
-private fun isKanji(character: Char): Boolean = character in '\u3400'..'\u9fff' || character in '\uf900'..'\ufaff'
 
 internal expect fun japaneseDictionaryStorageDirectory(): File

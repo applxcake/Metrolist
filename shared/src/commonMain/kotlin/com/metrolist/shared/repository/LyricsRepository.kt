@@ -78,7 +78,7 @@ private fun romanizedWordText(words: List<WordTimestamp>?): String? =
 internal fun hasCompleteRomanizedWords(entry: LyricsEntry): Boolean {
     val romanizedWords = entry.romanizedWords ?: return false
     if (romanizedWordText(romanizedWords) == null || romanizedWords.any { it.text.isBlank() }) return false
-    return entry.words?.let { it.size == romanizedWords.size } ?: true
+    return entry.words?.let { romanizedWords.size >= it.size } ?: true
 }
 
 internal fun needsLocalRomanizationOrAlignment(entry: LyricsEntry): Boolean =
@@ -86,12 +86,23 @@ internal fun needsLocalRomanizationOrAlignment(entry: LyricsEntry): Boolean =
         (entry.romanizedText.isNullOrBlank() || !entry.words.isNullOrEmpty())
 
 private fun mergeRomanizedWords(
-    existing: List<WordTimestamp>?,
+    entry: LyricsEntry,
     generated: List<WordTimestamp>,
-): List<WordTimestamp> =
-    generated.mapIndexed { index, word ->
-        existing?.getOrNull(index)?.takeIf { it.text.isNotBlank() } ?: word
+): List<WordTimestamp> {
+    val existing = entry.romanizedWords ?: return generated
+    if (existing.size > generated.size) return existing
+    val isAlignedPrefix =
+        existing.indices.all { index ->
+            val source = entry.words?.getOrNull(index) ?: return@all false
+            existing[index].isBackground == source.isBackground &&
+                existing[index].startTime >= source.startTime &&
+                existing[index].endTime <= source.endTime
+        }
+    if (!isAlignedPrefix) return generated
+    return generated.mapIndexed { index, word ->
+        existing.getOrNull(index)?.takeIf { it.text.isNotBlank() } ?: word
     }
+}
 
 internal fun romanizationDetectionText(entries: List<LyricsEntry>): String =
     entries.joinToString("\n") { entry ->
@@ -124,7 +135,7 @@ internal fun alignRomanizedWords(
 internal fun LyricsEntry.withAlignedRomanizedWords(): LyricsEntry {
     if (isBackground || hasCompleteRomanizedWords(this)) return this
     val romanizedLine = romanizedText?.takeIf { it.isNotBlank() && it != text } ?: return this
-    return alignRomanizedWords(this, romanizedLine, null)?.let { copy(romanizedWords = mergeRomanizedWords(romanizedWords, it)) } ?: this
+    return alignRomanizedWords(this, romanizedLine, null)?.let { copy(romanizedWords = mergeRomanizedWords(this, it)) } ?: this
 }
 
 /**
@@ -526,11 +537,6 @@ class LyricsRepository(
                     pieces.getOrNull(0)?.takeIf { pieces.getOrNull(1)?.toBooleanStrictOrNull() ?: false }
                 }.toSet()
         val romanizationEnabled = Settings.shared.lyricsRomanizationEnabled
-        val needsJapaneseDictionary = nonEmpty.any { (_, entry) -> needsLocalRomanizationOrAlignment(entry) }
-        if (romanizationEnabled && enabledLanguages.isNotEmpty() && needsJapaneseDictionary) {
-            currentCoroutineContext().ensureActive()
-            LyricsRomanizer.prepareJapaneseRomanizationIfNeeded(dictionaryDetectionText, enabledLanguages)
-        }
         val targetLanguage = resolveTargetLanguage(Settings.shared.lyricsAiTargetLanguage)
         val translationStyle = Settings.shared.lyricsAiTranslationMode
         val sourceHash = sourceLines.joinToString("\n").hashCode().toString()
@@ -584,6 +590,20 @@ class LyricsRepository(
                     }
                 }
             if (aiResult != null) {
+                val needsJapaneseDictionaryForAlignment =
+                    nonEmpty.any { (translationIndex, entry) ->
+                        val wordCount = entry.words.orEmpty().count { !entry.isBackground && !it.isBackground }
+                        val romanized = aiResult.romanizedLines?.getOrNull(translationIndex)
+                        val aiWords = aiResult.romanizedWordsPerLine?.getOrNull(translationIndex)
+                        !romanized.isNullOrBlank() &&
+                            wordCount > 0 &&
+                            !hasCompleteRomanizedWords(entry) &&
+                            aiWords?.size != wordCount
+                    }
+                if (romanizationEnabled && enabledLanguages.isNotEmpty() && needsJapaneseDictionaryForAlignment) {
+                    currentCoroutineContext().ensureActive()
+                    LyricsRomanizer.prepareJapaneseRomanizationIfNeeded(dictionaryDetectionText, enabledLanguages)
+                }
                 enriched =
                     withContext(Dispatchers.Default) {
                         val coroutineContext = currentCoroutineContext()
@@ -599,7 +619,7 @@ class LyricsRepository(
                                     } else {
                                         null
                                     }
-                                val alignedWords = wordRom?.let { mergeRomanizedWords(entry.romanizedWords, it) }
+                                val alignedWords = wordRom?.let { mergeRomanizedWords(entry, it) }
                                 val mainRoman =
                                     if (hasCompleteRomanizedWords(entry)) {
                                         romanizedWordText(entry.romanizedWords)
@@ -632,6 +652,12 @@ class LyricsRepository(
             }
         }
 
+        val needsJapaneseDictionary =
+            nonEmpty.any { (index, _) -> needsLocalRomanizationOrAlignment(enriched[index]) }
+        if (romanizationEnabled && enabledLanguages.isNotEmpty() && needsJapaneseDictionary) {
+            currentCoroutineContext().ensureActive()
+            LyricsRomanizer.prepareJapaneseRomanizationIfNeeded(dictionaryDetectionText, enabledLanguages)
+        }
         if (romanizationEnabled && enabledLanguages.isNotEmpty()) {
             val fullText = sourceLines.joinToString("\n")
             enriched =
@@ -661,7 +687,7 @@ class LyricsRepository(
                                     cyrillicByLine = Settings.shared.lyricsRomanizeCyrillicByLine,
                                 )
                             if (wordRoman != null) {
-                                val romanizedWords = mergeRomanizedWords(romanized[index].romanizedWords, wordRoman.second)
+                                val romanizedWords = mergeRomanizedWords(romanized[index], wordRoman.second)
                                 val mainRomanText =
                                     romanizedWords
                                         .filter { !it.isBackground }

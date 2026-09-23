@@ -7,5 +7,6 @@ class JapaneseRomanizerFallbackTest {
     @Test
     fun unavailableDictionaryStoragePreservesKanji() {
         assertEquals("君", romanizeJapanese("君"))
+        assertEquals("𠮷の", romanizeJapanese("𠮷の"))
     }
 }

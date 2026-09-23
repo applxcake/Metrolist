@@ -3,8 +3,10 @@ package com.metrolist.shared.api.lyrics.romanizer
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.zip.ZipEntry
@@ -77,10 +79,25 @@ internal class JapaneseDictionaryInstaller(
             }
 
     private fun installAtomically(): File? {
+        if (!storageDirectory.isDirectory && !storageDirectory.mkdirs()) return null
+        return try {
+            val lockFile = File(storageDirectory, ".ipadic-install.lock")
+            FileChannel.open(lockFile.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { channel ->
+                channel.lock().use {
+                    installedDirectory()?.let { return it }
+                    removeStaleStagingDirectories()
+                    installInStaging()
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun installInStaging(): File? {
         val target = targetDirectory()
         val staging = File(storageDirectory, ".ipadic-${UUID.randomUUID()}.tmp")
         try {
-            if (!storageDirectory.isDirectory && !storageDirectory.mkdirs()) throw IOException("Cannot create dictionary directory")
             target.deleteRecursively()
             if (!staging.mkdir()) throw IOException("Cannot create temporary dictionary directory")
             val archive = File(staging, "dictionary.jar")
@@ -96,6 +113,19 @@ internal class JapaneseDictionaryInstaller(
         } finally {
             staging.deleteRecursively()
         }
+    }
+
+    private fun removeStaleStagingDirectories() {
+        storageDirectory
+            .listFiles()
+            .orEmpty()
+            .filter(::isInstallerStagingDirectory)
+            .forEach(File::deleteRecursively)
+    }
+
+    private fun isInstallerStagingDirectory(file: File): Boolean {
+        if (!file.isDirectory || !file.name.startsWith(".ipadic-") || !file.name.endsWith(".tmp")) return false
+        return runCatching { UUID.fromString(file.name.removePrefix(".ipadic-").removeSuffix(".tmp")) }.isSuccess
     }
 
     private fun download(destination: File) {

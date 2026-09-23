@@ -30,6 +30,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -261,6 +262,39 @@ class LyricsRepositoryTest {
         }
 
     @Test
+    fun providerRomanizationWithDifferentWordSegmentationIsPreserved() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            try {
+                Settings.shared.lyricsRomanizationEnabled = true
+                Settings.shared.lyricsRomanizeLanguages = "Japanese:true"
+                val providerWords =
+                    listOf(
+                        WordTimestamp("tou", 0.0, 0.4, hasTrailingSpace = true),
+                        WordTimestamp("kyou", 0.4, 1.0),
+                    )
+                val entry =
+                    LyricsEntry(
+                        time = 0,
+                        text = "東京",
+                        words = listOf(WordTimestamp("東京", 0.0, 1.0)),
+                        romanizedWords = providerWords,
+                    )
+                HttpClient(MockEngine { error("Translation client must not be called") }).use { client ->
+                    val result =
+                        LyricsRepository(FakeLyricsFetcher(emptyMap()), LyricsTranslationClient(client))
+                            .enrichLyricsEntries("song", listOf(entry))
+                            .single()
+
+                    assertEquals("tou kyou", result.romanizedText)
+                    assertEquals(providerWords, result.romanizedWords)
+                }
+            } finally {
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
     fun existingRomanizedLineWithoutWordDataStillNeedsAlignment() {
         val entry =
             LyricsEntry(
@@ -271,6 +305,13 @@ class LyricsRepositoryTest {
             )
 
         assertTrue(needsLocalRomanizationOrAlignment(entry))
+    }
+
+    @Test
+    fun lineRomanizationWithoutSourceWordTimingsNeedsNoLocalWork() {
+        val cachedEntry = LyricsEntry(time = 0, text = "東京", romanizedText = "toukyou")
+
+        assertFalse(needsLocalRomanizationOrAlignment(cachedEntry))
     }
 
     @Test
