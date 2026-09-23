@@ -235,7 +235,7 @@
     <string name="enable_animated_covers_desc">Wyświetlaj animowane okładki ze Spotify i Apple Music przez Lyprio, gdy są dostępne. Zużywa więcej pamięci i danych komórkowych.</string>
     <string name="pause_listen_history">Wstrzymaj historię odtwarzania</string>
     <string name="queue_youtube_history_when_offline">Dodaj historię z YouTube do kolejki w trybie offline</string>
-    <string name="queue_youtube_history_when_offline_desc">Po włączeniu utwory kwalifikujące się do synchronizacji historii są wysyłane ponownie po odzyskaniu połączenia z internetem. Zasady wstrzymywania historii oraz jej długości nadal obowiązują.</string>
+    <string name="queue_youtube_history_when_offline_desc">Zapisuj historię odtwarzania na tym urządzeniu i ponawiaj próbę po przywróceniu połączenia, gdy aplikacja jest uruchomiona. Wstrzymana historia nie jest rejestrowana.</string>
     <string name="search_history">Historia wyszukiwania</string>
     <string name="pause_search_history">Wstrzymaj historię wyszukiwania</string>
     <string name="clear_search_history">Wyczyść historię wyszukiwania</string>
