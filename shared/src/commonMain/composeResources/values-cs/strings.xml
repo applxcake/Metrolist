@@ -2389,4 +2389,20 @@
     <string name="cache_downloading">Stahují %1$s…</string>
     <string name="cache_cached">V mezipaměti: %1$s (%2$s)</string>
     <string name="error_with_message">Chyba: %1$s</string>
+    <string name="remote_deletion_unavailable">Vzdálené odstranění je nedostupné, dokud tato položka nebude synchronizována z YouTube dokud jste přihlášení.</string>
+    <string name="shortcut_toggle_lyrics">Přepnout panel / výsuvným panelem pro text písně</string>
+    <string name="shortcut_toggle_queue">Přepnout panel / výsuvným panelem pro frontu</string>
+    <string name="shortcut_dismiss_dialogs">Zavřít dialogová okna nebo režim celé obrazovky</string>
+    <string name="romanize_track">Převést skladbu do latinky</string>
+    <string name="select_to_cancel">Kliknutím zrušíte</string>
+    <string name="discord_app_id_help">Tohle určuje jméno aktivity která bude zobrazena na Discordu. Vytvořte jsi vlastní aplikaci na discord.com/developers/applications.</string>
+    <string name="lastfm_description">Propojte si Last.fm účet a nastavte jsi chovaní scrobbleru.</string>
+    <string name="lastfm_scrobble_music">Scrobblujte vaši hudbu do Last.fm</string>
+    <string name="lastfm_scrobble_sensitivity_title">Citlivost Scrobblingu</string>
+    <string name="listenbrainz_description">Propojte si ListenBrainz účet a nastavte jsi chovaní scrobbleru.</string>
+    <string name="lastfm_invalid_credentials">Neplatné uživatelské jméno nebo heslo. Prosím zkontrolujte jsi vaše Last.fm údaje.</string>
+    <string name="lastfm_login_session_invalid">Neplatná odpověď relace</string>
+    <string name="downloaded_songs_empty_hint">Podpora stahovaní je nyní možná!\nKliknutím u libovolné skladby na tlačítko Stáhnout ji uložíte pro přehrávání v režimu offline.</string>
+    <string name="cached_songs_subtitle">Uložilo se %1$s MB do mezipaměti během streamování</string>
+    <string name="webview_cleanup_failed">Přihlašovací profil pro Webview se nepodařilo odstranit.</string>
 </resources>
