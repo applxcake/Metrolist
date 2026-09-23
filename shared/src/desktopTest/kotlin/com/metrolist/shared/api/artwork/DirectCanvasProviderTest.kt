@@ -133,6 +133,7 @@ class DirectCanvasProviderTest {
         runBlocking {
             var searches = 0
             var tokenRefreshes = 0
+            val writes = mutableListOf<String>()
             val session =
                 Json.encodeToString(
                     SpotifySession(mapOf("sp_dc" to "own-cookie"), "stale", 4_000_000_000_000, "client", System.currentTimeMillis()),
@@ -167,11 +168,54 @@ class DirectCanvasProviderTest {
                     },
                 )
             client.use {
-                val provider = DirectCanvasProvider(client, { session }, { "JP" }, { "ja-JP" })
+                val provider = DirectCanvasProvider(client, { session }, { "JP" }, { "ja-JP" }, saveSession = { writes += it })
                 assertEquals(DirectCanvasUrls(), provider.getCanvases("Song", "Artist", null))
                 assertEquals(DirectCanvasUrls(), provider.getCanvases("Song", "Artist", null))
                 assertEquals(2, searches)
                 assertEquals(1, tokenRefreshes)
+                assertEquals("", writes.last())
+            }
+        }
+
+    @Test
+    fun refreshedSpotifyTokensAreStoredForTheNextTrack() =
+        runBlocking {
+            var saved =
+                Json.encodeToString(SpotifySession(mapOf("sp_dc" to "own-cookie"), "expired", 1, "client", System.currentTimeMillis()))
+            var refreshes = 0
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val url = request.url.toString()
+                        when {
+                            url.contains("open.spotify.com/api/token") -> {
+                                refreshes++
+                                respond(
+                                    """{"accessToken":"new-access","isAnonymous":false,"accessTokenExpirationTimestampMs":4000000000000}""",
+                                )
+                            }
+
+                            url.contains("api-partner.spotify.com") -> {
+                                assertEquals("Bearer new-access", request.headers[HttpHeaders.Authorization])
+                                respond("""{"data":{"searchV2":{"topResultsV2":{"itemsV2":[]}}}}""")
+                            }
+
+                            url == "https://music.apple.com/" -> {
+                                respond("")
+                            }
+
+                            else -> {
+                                error("Unexpected URL $url")
+                            }
+                        }
+                    },
+                )
+            client.use {
+                val provider = DirectCanvasProvider(client, { saved }, { "JP" }, { "ja-JP" }, saveSession = { saved = it })
+                provider.getCanvases("One", "Artist", null)
+                provider.getCanvases("Two", "Artist", null)
+                assertEquals(1, refreshes)
+                assertEquals("new-access", Json.decodeFromString<SpotifySession>(saved).accessToken)
             }
         }
 
@@ -180,6 +224,9 @@ class DirectCanvasProviderTest {
         runBlocking {
             assertFalse(DirectCanvasProvider.matches("Song", "Artist", "Album", 200_000, "Song", "Artist", "Album", 250_000))
             assertFalse(DirectCanvasProvider.matches("Song", "Artist", null, null, "Song", "Someone Else", null, null))
+            assertFalse(DirectCanvasProvider.matches("Song", "DJ Snake", null, null, "Song", "DJ Khaled", null, null))
+            assertTrue(DirectCanvasProvider.matches("Song", "Beyonce", null, null, "Song", "Beyoncé", null, null))
+            assertTrue(DirectCanvasProvider.matches("Song", "DJ Snake, Guest", null, null, "Song", "DJ Snake", null, null))
             assertFalse(DirectCanvasProvider.trustedMedia("https://canvaz.scdn.co.evil.example/file", false))
             assertFalse(DirectCanvasProvider.trustedMedia("http://mvod.itunes.apple.com/file", true))
             assertFalse(DirectCanvasProvider.trustedMedia("https://user:pass@mvod.itunes.apple.com/file", true))

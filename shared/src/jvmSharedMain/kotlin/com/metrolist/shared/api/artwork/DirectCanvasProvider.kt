@@ -28,6 +28,8 @@ import meow.nyx.spotlib.LogLevel
 import meow.nyx.spotlib.SpotifyClient
 import meow.nyx.spotlib.SpotifyConfig
 import meow.nyx.spotlib.SpotifySession
+import meow.nyx.spotlib.SpotifySessionExpiredException
+import java.text.Normalizer
 import java.util.Base64
 import java.util.Locale
 
@@ -42,6 +44,7 @@ class DirectCanvasProvider(
         Settings.shared.contentLanguage.takeUnless { it == "SYSTEM" } ?: Locale.getDefault().toLanguageTag()
     },
     private val now: () -> Long = System::currentTimeMillis,
+    private val saveSession: (String) -> Unit = { Settings.shared.spotifySession = it },
 ) {
     private val http =
         HttpClient(client.engine) {
@@ -102,70 +105,89 @@ class DirectCanvasProvider(
         if (login.isBlank()) return null
         val stored = json.decodeFromString<SpotifySession>(login)
         if (!stored.hasLoginCookie) return null
-        SpotifyClient.create(SpotifyConfig(engine = http.engine, logLevel = LogLevel.NONE)).use { client ->
-            client.attachSession(stored)
-            val variables =
-                buildJsonObject {
-                    put("query", "$title $artist")
-                    put("limit", 10)
-                    put("offset", 0)
-                    put("numberOfTopResults", 10)
-                    put("includeArtistHasConcertsField", false)
-                    put("includeAudiobooks", true)
-                    put("includeAuthors", false)
-                    put("includePreReleases", true)
-                    put("includeAlbumPreReleases", false)
-                    put("includeEpisodeContentRatingsV2", true)
-                    put(
-                        "sectionFilters",
-                        buildJsonArray {
-                            add("GENERIC")
-                            add("VIDEO_CONTENT")
-                        },
-                    )
+        try {
+            SpotifyClient.create(SpotifyConfig(engine = http.engine, logLevel = LogLevel.NONE)).use { client ->
+                client.attachSession(stored)
+                try {
+                    return spotifyCanvas(client, title, artist, album, duration)
+                } finally {
+                    if (client.session != stored && session() == login) saveSession(json.encodeToString(client.session))
                 }
-            val search = client.canvasQuery("searchTopResultsList", SPOTIFY_SEARCH_HASH, variables)
-            val items =
-                search
-                    .obj("data")
-                    ?.obj("searchV2")
-                    ?.obj("topResultsV2")
-                    ?.array("itemsV2")
-                    .orEmpty()
-            for (item in items.take(10)) {
-                val track = (item as? JsonObject)?.obj("item")?.obj("data") ?: continue
-                if (track.text("__typename") != "Track") continue
-                val id = track.text("id") ?: continue
-                val artists =
-                    track
-                        .obj("artists")
-                        ?.array("items")
-                        .orEmpty()
-                        .mapNotNull {
-                            (it as? JsonObject)?.obj("profile")?.text("name")
-                        }.joinToString(", ")
-                if (!matches(
-                        title,
-                        artist,
-                        album,
-                        duration,
-                        track.text("name"),
-                        artists,
-                        track.obj("albumOfTrack")?.text("name"),
-                        track.obj("duration")?.text("totalMilliseconds")?.toLongOrNull(),
-                    )
-                ) {
-                    continue
-                }
-                val canvas =
-                    client
-                        .canvasQuery("canvas", SPOTIFY_CANVAS_HASH, buildJsonObject { put("trackUri", "spotify:track:$id") })
-                        .obj("data")
-                        ?.obj("trackUnion")
-                        ?.obj("canvas")
-                        ?.text("url")
-                if (trustedMedia(canvas, false)) return canvas
             }
+        } catch (error: SpotifySessionExpiredException) {
+            if (session() == login) saveSession("")
+            throw error
+        }
+    }
+
+    private suspend fun spotifyCanvas(
+        client: SpotifyClient,
+        title: String,
+        artist: String,
+        album: String?,
+        duration: Long?,
+    ): String? {
+        val variables =
+            buildJsonObject {
+                put("query", "$title $artist")
+                put("limit", 10)
+                put("offset", 0)
+                put("numberOfTopResults", 10)
+                put("includeArtistHasConcertsField", false)
+                put("includeAudiobooks", true)
+                put("includeAuthors", false)
+                put("includePreReleases", true)
+                put("includeAlbumPreReleases", false)
+                put("includeEpisodeContentRatingsV2", true)
+                put(
+                    "sectionFilters",
+                    buildJsonArray {
+                        add("GENERIC")
+                        add("VIDEO_CONTENT")
+                    },
+                )
+            }
+        val search = client.canvasQuery("searchTopResultsList", SPOTIFY_SEARCH_HASH, variables)
+        val items =
+            search
+                .obj("data")
+                ?.obj("searchV2")
+                ?.obj("topResultsV2")
+                ?.array("itemsV2")
+                .orEmpty()
+        for (item in items.take(10)) {
+            val track = (item as? JsonObject)?.obj("item")?.obj("data") ?: continue
+            if (track.text("__typename") != "Track") continue
+            val id = track.text("id") ?: continue
+            val artists =
+                track
+                    .obj("artists")
+                    ?.array("items")
+                    .orEmpty()
+                    .mapNotNull {
+                        (it as? JsonObject)?.obj("profile")?.text("name")
+                    }.joinToString(", ")
+            if (!matches(
+                    title,
+                    artist,
+                    album,
+                    duration,
+                    track.text("name"),
+                    artists,
+                    track.obj("albumOfTrack")?.text("name"),
+                    track.obj("duration")?.text("totalMilliseconds")?.toLongOrNull(),
+                )
+            ) {
+                continue
+            }
+            val canvas =
+                client
+                    .canvasQuery("canvas", SPOTIFY_CANVAS_HASH, buildJsonObject { put("trackUri", "spotify:track:$id") })
+                    .obj("data")
+                    ?.obj("trackUnion")
+                    ?.obj("canvas")
+                    ?.text("url")
+            if (trustedMedia(canvas, false)) return canvas
         }
         return null
     }
@@ -326,8 +348,9 @@ class DirectCanvasProvider(
             foundDuration: Long?,
         ): Boolean {
             fun words(value: String?): Set<String> =
-                value
-                    .orEmpty()
+                Normalizer
+                    .normalize(value.orEmpty(), Normalizer.Form.NFKD)
+                    .replace(Regex("\\p{M}+"), "")
                     .lowercase(Locale.ROOT)
                     .split(Regex("[^\\p{L}\\p{N}]+"))
                     .filter { it.isNotBlank() && it !in setOf("feat", "ft", "featuring", "official", "video", "audio") }
@@ -341,7 +364,14 @@ class DirectCanvasProvider(
                 val b = words(right)
                 return if (a.isEmpty() || b.isEmpty()) 0.0 else a.intersect(b).size.toDouble() / maxOf(a.size, b.size)
             }
-            return similarity(title, foundTitle) >= 0.75 && similarity(artist, foundArtist) >= 0.5 &&
+            val requestedArtist = words(artist)
+            val actualArtist = words(foundArtist)
+            val primaryArtist = words(artist.substringBefore(','))
+            val actualPrimary = words(foundArtist?.substringBefore(','))
+            val completeMatch = requestedArtist == actualArtist
+            val primaryMatch = primaryArtist.isNotEmpty() && primaryArtist == actualPrimary
+            if (requestedArtist.isEmpty() || !(completeMatch || primaryMatch)) return false
+            return similarity(title, foundTitle) >= 0.75 &&
                 (duration == null || duration <= 0 || foundDuration == null || kotlin.math.abs(duration - foundDuration) <= 10_000) &&
                 (album.isNullOrBlank() || foundAlbum.isNullOrBlank() || similarity(album, foundAlbum) >= 0.5)
         }

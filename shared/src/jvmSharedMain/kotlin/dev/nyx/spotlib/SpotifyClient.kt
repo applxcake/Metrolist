@@ -21,6 +21,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import java.time.Instant
+import kotlin.time.Duration.Companion.seconds
 
 private const val PAGE_SIZE = 50
 private val OPEN_HOST = Url("https://open.spotify.com/")
@@ -142,7 +143,8 @@ class SpotifyClient internal constructor(
         var retries = 0
         var response = postQuery()
         while (response.status.value == 429 && retries++ < rateLimitRetries) {
-            delay((response.headers["Retry-After"]?.toLongOrNull() ?: 2L).coerceIn(0L, 5L) * 1_000L)
+            val retryAfterSeconds = response.headers["Retry-After"]?.toLongOrNull()?.takeIf { it >= 0 } ?: 2L
+            delay(retryAfterSeconds.seconds)
             response = postQuery()
         }
         if (response.status.value == 429) throw SpotifyException("$operation: Spotify rate limited")
