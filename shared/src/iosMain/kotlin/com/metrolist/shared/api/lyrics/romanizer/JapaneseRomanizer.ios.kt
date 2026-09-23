@@ -4,7 +4,7 @@ import com.metrolist.shared.deviceconnect.DeviceCrypto
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.request.get
+import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
@@ -173,14 +173,14 @@ private class IosDictionaryInstaller {
         }
     }
 
-    private suspend fun download(spec: DictionaryFile): ByteArray {
-        val response = dictionaryHttpClient.get(DICTIONARY_URL + spec.name)
-        check(response.status == HttpStatusCode.OK) { "Dictionary download failed" }
-        check(response.headers[HttpHeaders.ContentLength]?.toLongOrNull()?.let { it in 1..spec.maxBytes.toLong() } != false) {
-            "Dictionary resource exceeds size limit"
+    private suspend fun download(spec: DictionaryFile): ByteArray =
+        dictionaryHttpClient.prepareGet(DICTIONARY_URL + spec.name).execute { response ->
+            check(response.status == HttpStatusCode.OK) { "Dictionary download failed" }
+            check(response.headers[HttpHeaders.ContentLength]?.toLongOrNull()?.let { it in 1..spec.maxBytes.toLong() } != false) {
+                "Dictionary resource exceeds size limit"
+            }
+            response.readBodyLimited(spec.maxBytes)
         }
-        return response.readBodyLimited(spec.maxBytes)
-    }
 
     private fun removeStaleStagingDirectories() {
         val fileManager = NSFileManager.defaultManager

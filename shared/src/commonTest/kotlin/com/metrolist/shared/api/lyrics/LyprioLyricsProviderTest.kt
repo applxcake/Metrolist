@@ -161,45 +161,19 @@ class LyprioLyricsProviderTest {
         }
 
     @Test
-    fun legacyFallbackRetriesWithAllSourcesAfterDefaultMiss() =
+    fun legacyFallbackDoesNotBroadenAnAutomaticMiss() =
         runBlocking {
-            val mlx = """{"version":2,"song":{},"lines":[{"startMs":1,"text":"Secondary source"}]}"""
-            var v2Requests = 0
-            val v1AllSources = mutableListOf<Boolean>()
-            val client =
-                HttpClient(
-                    MockEngine { request ->
-                        if (request.url.encodedPath == "/v2/lyrics/search") {
-                            v2Requests++
-                            respond("{}", HttpStatusCode.NotFound)
-                        } else {
-                            assertEquals("client", request.headers["X-Lyprio-Romanization"])
-                            val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
-                            val allSources = body["allSources"]?.jsonPrimitive?.content == "true"
-                            v1AllSources += allSources
-                            val results =
-                                if (allSources) {
-                                    """{"results":[${result(mlx)}]}"""
-                                } else {
-                                    "{\"results\":[]}"
-                                }
-                            respond(results, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
-                        }
-                    },
-                )
-
-            client.use {
-                val lyrics = assertNotNull(provider(client).getLyrics("Song", "Artist", null))
-                assertEquals(
-                    "Secondary source",
-                    MlxParser
-                        .parse(lyrics)
-                        .lines
-                        .single()
-                        .text,
-                )
-                assertEquals(1, v2Requests)
-                assertEquals(listOf(false, true), v1AllSources)
+            val paths = mutableListOf<String>()
+            HttpClient(
+                MockEngine { request ->
+                    paths += request.url.encodedPath
+                    val query = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                    assertNull(query["allSources"])
+                    respond("{\"results\":[]}", HttpStatusCode.NotFound)
+                },
+            ).use { client ->
+                assertNull(provider(client).getLyrics("Song", "Artist", null))
+                assertEquals(listOf("/v2/lyrics/search", "/v1/lyrics/search"), paths)
             }
         }
 
@@ -225,8 +199,8 @@ class LyprioLyricsProviderTest {
 
             client.use {
                 assertNull(provider(client).getLyrics("Missing", "Nobody", null))
-                assertEquals(listOf("/v2/lyrics/search", "/v1/lyrics/search", "/v1/lyrics/search"), paths)
-                assertEquals(listOf(false, true), v1AllSources)
+                assertEquals(listOf("/v2/lyrics/search", "/v1/lyrics/search"), paths)
+                assertEquals(listOf(false), v1AllSources)
             }
         }
 

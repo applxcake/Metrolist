@@ -1,6 +1,5 @@
 package meow.nyx.spotlib
 
-import com.metrolist.shared.network.bodyAsTextLimited
 import io.ktor.client.request.headers
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
@@ -65,7 +64,7 @@ internal class AuthHttp(
         val body =
             json
                 .parseToJsonElement(
-                    response.bodyAsTextLimited(256 * 1024) ?: throw SpotifyAuthException("token response too large"),
+                    response.body ?: throw SpotifyAuthException("token response too large"),
                 ).jsonObject
         val token = json.decodeFromJsonElement(TokenResponse.serializer(), body)
         if (token.isAnonymous) {
@@ -115,7 +114,7 @@ internal class AuthHttp(
         val body =
             json
                 .parseToJsonElement(
-                    response.bodyAsTextLimited(256 * 1024) ?: throw SpotifyAuthException("token response too large"),
+                    response.body ?: throw SpotifyAuthException("token response too large"),
                 ).jsonObject
         val token =
             json.decodeFromJsonElement(ClientTokenResponse.serializer(), body).granted_token?.token

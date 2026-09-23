@@ -2,14 +2,14 @@ package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.api.parseRetryAfter
 import com.metrolist.shared.deviceconnect.DeviceCrypto
-import com.metrolist.shared.network.bodyAsTextLimited
+import com.metrolist.shared.network.TextResponse
+import com.metrolist.shared.network.readTextLimited
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.compression.ContentEncoding
 import io.ktor.client.request.header
-import io.ktor.client.request.post
+import io.ktor.client.request.preparePost
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -85,8 +85,8 @@ class LyprioLyricsProvider private constructor(
             )
         val body = json.encodeToString(request)
         return withTimeout(SEARCH_TIMEOUT_MS) {
-            if (isV2Unsupported()) return@withTimeout requestV1Fallback(body, request, title, artist)
-            requestV2(body, request, title, artist)
+            if (isV2Unsupported()) return@withTimeout requestV1(body, title, artist)
+            requestV2(body, title, artist)
         }
     }
 
@@ -99,7 +99,6 @@ class LyprioLyricsProvider private constructor(
 
     private suspend fun requestV2(
         body: String,
-        request: LyprioLyricsRequest,
         title: String,
         artist: String,
     ): List<String> {
@@ -112,12 +111,12 @@ class LyprioLyricsProvider private constructor(
                 response.status == HttpStatusCode.MethodNotAllowed
             ) {
                 rememberV2Unsupported()
-                return requestV1Fallback(body, request, title, artist)
+                return requestV1(body, title, artist)
             }
             check(protocol == PROTOCOL_VERSION) { "Lyprio returned an invalid protocol marker" }
             v2UnsupportedUntil = null
 
-            val responseBody = response.bodyAsTextLimited(MAX_RESPONSE_BYTES) ?: error("Lyprio response is too large")
+            val responseBody = response.body ?: error("Lyprio response is too large")
             val payload = json.decodeFromString<LyprioLyricsResponse>(responseBody)
             val responseStatus = checkNotNull(payload.status) { "Lyprio response has no status" }
             checkNotNull(payload.complete) { "Lyprio response has no completion state" }
@@ -196,24 +195,13 @@ class LyprioLyricsProvider private constructor(
         v2UnsupportedUntil = if (now > Long.MAX_VALUE - UNSUPPORTED_TTL_SECONDS) Long.MAX_VALUE else now + UNSUPPORTED_TTL_SECONDS
     }
 
-    private suspend fun requestV1Fallback(
-        body: String,
-        request: LyprioLyricsRequest,
-        title: String,
-        artist: String,
-    ): List<String> {
-        val results = requestV1(body, title, artist)
-        if (request.allSources || results.isNotEmpty()) return results
-        return requestV1(json.encodeToString(request.copy(allSources = true)), title, artist)
-    }
-
     private suspend fun requestV1(
         body: String,
         title: String,
         artist: String,
     ): List<String> {
         val response = sendRequest(V1_SEARCH_PATH, body, useClientRomanization = true)
-        val responseBody = response.bodyAsTextLimited(MAX_RESPONSE_BYTES) ?: error("Lyprio response is too large")
+        val responseBody = response.body ?: error("Lyprio response is too large")
         if (response.status == HttpStatusCode.NotFound) return emptyList()
         check(response.status == HttpStatusCode.OK) { "Lyprio request failed with ${response.status.value}" }
         return json.decodeFromString<LyprioLyricsResponse>(responseBody).toMlxResults(title, artist)
@@ -223,14 +211,15 @@ class LyprioLyricsProvider private constructor(
         path: String,
         body: String,
         useClientRomanization: Boolean = false,
-    ): HttpResponse {
+    ): TextResponse {
         val timestamp = nowEpochSeconds().toString()
-        return httpClient.post("$baseUrl$path") {
-            header("X-Lyprio-Timestamp", timestamp)
-            header("X-Lyprio-Signature", lyprioRequestSignature(signingKey, timestamp, body))
-            if (useClientRomanization) header(ROMANIZATION_HEADER, CLIENT_ROMANIZATION)
-            setBody(TextContent(body, ContentType.Application.Json))
-        }
+        return httpClient
+            .preparePost("$baseUrl$path") {
+                header("X-Lyprio-Timestamp", timestamp)
+                header("X-Lyprio-Signature", lyprioRequestSignature(signingKey, timestamp, body))
+                if (useClientRomanization) header(ROMANIZATION_HEADER, CLIENT_ROMANIZATION)
+                setBody(TextContent(body, ContentType.Application.Json))
+            }.readTextLimited(MAX_RESPONSE_BYTES)
     }
 
     private fun LyprioLyricsResponse.toMlxResults(

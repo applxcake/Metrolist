@@ -1,13 +1,13 @@
 package com.metrolist.shared.api.artwork
 
-import com.metrolist.shared.network.bodyAsTextLimited
+import com.metrolist.shared.network.readTextLimited
 import com.metrolist.shared.settings.Settings
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.HttpRequestBuilder
-import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import io.ktor.client.request.prepareGet
 import io.ktor.http.HttpHeaders
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
@@ -275,18 +275,19 @@ class DirectCanvasProvider(
         var authorization = auth
         repeat(2) { attempt ->
             val response =
-                http.get(url) {
-                    header("Authorization", "Bearer $authorization")
-                    header("Origin", "https://music.apple.com")
-                    header("User-Agent", USER_AGENT)
-                    params()
-                }
+                http
+                    .prepareGet(url) {
+                        header("Authorization", "Bearer $authorization")
+                        header("Origin", "https://music.apple.com")
+                        header("User-Agent", USER_AGENT)
+                        params()
+                    }.readTextLimited(256 * 1024)
             if (response.status.value == 401 && attempt == 0) {
                 token = null
                 authorization = developerToken(storefront) ?: return null
             } else {
                 if (!response.status.isSuccess()) return null
-                return response.bodyAsTextLimited(256 * 1024)?.let { json.parseToJsonElement(it) as? JsonObject }
+                return response.body?.let { json.parseToJsonElement(it) as? JsonObject }
             }
         }
         return null
@@ -295,25 +296,25 @@ class DirectCanvasProvider(
     private suspend fun developerToken(storefront: String): String? {
         token?.takeIf { it.second > now() + 300_000 }?.let { return it.first }
         var pageUrl = "https://music.apple.com/$storefront/browse"
-        var home = http.get(pageUrl) { header("User-Agent", USER_AGENT) }
+        var home = http.prepareGet(pageUrl) { header("User-Agent", USER_AGENT) }.readTextLimited(2 * 1024 * 1024)
         var redirects = 0
         while (home.status.value in 300..399 && redirects++ < 2) {
             val location = home.headers[HttpHeaders.Location] ?: return null
             val next = runCatching { URI(pageUrl).resolve(location).toString() }.getOrNull() ?: return null
             if (!trustedHost(next, setOf("music.apple.com")) || Url(next).host != "music.apple.com") return null
             pageUrl = next
-            home = http.get(pageUrl) { header("User-Agent", USER_AGENT) }
+            home = http.prepareGet(pageUrl) { header("User-Agent", USER_AGENT) }.readTextLimited(2 * 1024 * 1024)
         }
         if (!home.status.isSuccess()) return null
-        val html = home.bodyAsTextLimited(2 * 1024 * 1024) ?: return null
+        val html = home.body ?: return null
         val script =
             Regex("""<script type="module" crossorigin src="([^"]+\.js)"""").find(html)?.groupValues?.get(1)
                 ?: Regex("""/assets/index[^"'\s]*\.js""").find(html)?.value ?: return null
         val scriptUrl = if (script.startsWith('/')) "https://music.apple.com$script" else script
         if (!trustedHost(scriptUrl, setOf("music.apple.com"))) return null
-        val bundle = http.get(scriptUrl) { header("User-Agent", USER_AGENT) }
+        val bundle = http.prepareGet(scriptUrl) { header("User-Agent", USER_AGENT) }.readTextLimited(16 * 1024 * 1024)
         if (!bundle.status.isSuccess()) return null
-        val js = bundle.bodyAsTextLimited(16 * 1024 * 1024) ?: return null
+        val js = bundle.body ?: return null
         val candidate =
             Regex("""eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}""")
                 .findAll(js)
