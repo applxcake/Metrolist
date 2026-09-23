@@ -185,7 +185,7 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">Kvalita hudobného videa</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Predvolené rozlíšenie používané pre hudobné videá</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Múdry</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Auto (odporučane)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automatická</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Rozlíšenie videa</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Zmeňte rozlíšenie tohto hudobného videa</string>
     <string name="music_video_resolution_current" tools:ignore="MissingTranslation">Aktuálne video</string>
@@ -694,4 +694,5 @@
     <string name="hide_podcasts_desc">Skryť podcasty a epizódy pred prehliadaním, vyhľadávaním a prehrávaním</string>
     <string name="hide_short_songs">Skryť krátke skladby</string>
     <string name="hide_short_songs_desc">Skryť ukážky, zvuk videí Shorts a ďalšie stopy pod stanovenou hranicou dĺžky.</string>
+    <string name="queue_youtube_history_when_offline_desc">Uložte si prehľady o počúvaní do tohto zariadenia a skúste to znova po opätovnom pripojení, keď je aplikácia spustená. Pozastavená história sa nezaznamenáva.</string>
 </resources>
