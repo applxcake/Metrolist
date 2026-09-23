@@ -401,9 +401,9 @@ object LyricsRomanizer {
         enabledLanguages: Set<String>,
     ): Boolean {
         val hasKana = fullText.any { it in '\u3040'..'\u30ff' }
-        val hasCjk = fullText.any { it in '\u3400'..'\u9fff' }
         if ("Japanese" !in enabledLanguages ||
-            (!hasKana && !(hasCjk && prefersJapaneseHanReading(fullText, enabledLanguages)))
+            !containsJapaneseKanji(fullText) ||
+            (!hasKana && !prefersJapaneseHanReading(fullText, enabledLanguages))
         ) {
             return false
         }

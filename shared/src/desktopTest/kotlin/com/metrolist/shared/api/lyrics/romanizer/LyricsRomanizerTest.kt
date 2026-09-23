@@ -123,6 +123,13 @@ class LyricsRomanizerTest {
         }
 
     @Test
+    fun preparesJapaneseDictionaryOnlyWhenKanjiReadingsAreNeeded() =
+        runBlocking {
+            assertEquals(false, LyricsRomanizer.prepareJapaneseRomanizationIfNeeded("かなカタカナ", setOf("Japanese")))
+            assertEquals(true, LyricsRomanizer.prepareJapaneseRomanizationIfNeeded("東京かな", setOf("Japanese")))
+        }
+
+    @Test
     fun romanizesJapaneseKanaOnlyWithKuromoji() =
         runBlocking {
             val result =

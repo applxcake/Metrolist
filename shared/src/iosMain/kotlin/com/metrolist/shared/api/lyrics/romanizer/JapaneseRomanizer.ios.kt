@@ -33,6 +33,8 @@ import platform.Foundation.NSData
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSRecursiveLock
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
+import platform.Foundation.NSURL
+import platform.Foundation.NSURLIsExcludedFromBackupKey
 import platform.Foundation.NSUUID
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.create
@@ -124,7 +126,10 @@ private class IosDictionaryInstaller {
         return installAtomically()
     }
 
-    private fun installedDirectory(): String? = targetPath.takeIf(::isInstalled)
+    private fun installedDirectory(): String? {
+        if (!NSFileManager.defaultManager.fileExistsAtPath(targetPath) || !excludeFromBackup(storagePath)) return null
+        return targetPath.takeIf(::isInstalled)
+    }
 
     private fun isInstalled(directory: String): Boolean =
         NSFileManager.defaultManager.fileExistsAtPath("$directory/$READY_MARKER") &&
@@ -136,7 +141,9 @@ private class IosDictionaryInstaller {
 
     private suspend fun installAtomically(): String? {
         val fileManager = NSFileManager.defaultManager
-        if (!fileManager.createDirectoryAtPath(storagePath, withIntermediateDirectories = true, attributes = null, error = null)) {
+        if (!fileManager.createDirectoryAtPath(storagePath, withIntermediateDirectories = true, attributes = null, error = null) ||
+            !excludeFromBackup(storagePath)
+        ) {
             return null
         }
         val stagingPath = "$storagePath/.kuromoji-${KUROMOJI_COMMIT.take(12)}-${NSUUID.UUID().UUIDString}.tmp"
@@ -221,6 +228,10 @@ private fun writeBytes(
     }
 
 private fun readText(path: String): String? = readBytes(path)?.decodeToString()
+
+@OptIn(ExperimentalForeignApi::class)
+private fun excludeFromBackup(path: String): Boolean =
+    NSURL.fileURLWithPath(path).setResourceValue(true, NSURLIsExcludedFromBackupKey, error = null)
 
 private fun sha256(bytes: ByteArray): String =
     DeviceCrypto.sha256(bytes).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
