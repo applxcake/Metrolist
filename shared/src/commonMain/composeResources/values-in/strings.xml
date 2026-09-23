@@ -1385,4 +1385,39 @@
     <string name="uploaded_songs_title">Lagu yang diunggah</string>
     <string name="uploaded_songs_subtitle">Lagu yang Anda unggah ke YouTube Music</string>
     <string name="uploaded_songs_empty">Tidak ada lagu yang diunggah</string>
+    <string name="cache_downloading">Mengunduh %1$s…</string>
+    <string name="button_number">Tombol %1$d</string>
+    <string name="logout">Keluar</string>
+    <string name="enable_scrobbling">Aktifkan Scrobble</string>
+    <string name="send_now_playing_desc">Perbarui status Last.fm Anda saat mendengarkan</string>
+    <string name="login_to_lastfm">Masuk ke Last.fm</string>
+    <string name="edit_metadata">Ubah metadata</string>
+    <string name="library">Koleksi</string>
+    <string name="lyrics">Lirik</string>
+    <string name="error">Kesalahan</string>
+    <string name="start">Mulai</string>
+    <string name="form_label">Label</string>
+    <string name="form_url">URL</string>
+    <plurals name="remove_songs_from_device_confirm">
+        <item quantity="other">Hapus %1$d lagu dari perangkat ini?</item>
+    </plurals>
+    <plurals name="delete_history_items_confirm">
+        <item quantity="other">Hapus %1$d item riwayat?</item>
+    </plurals>
+    <string name="show_artist_icons">Tampilkan ikon artis</string>
+    <string name="show_artist_icons_desc">Tampilkan foto profil artis pada status Discord</string>
+    <string name="connect_listenbrainz">Hubungkan ListenBrainz</string>
+    <string name="check_for_updates">Cek perbaruan</string>
+    <string name="check_for_updates_desc">Otomatis cek versi aplikasi</string>
+    <string name="blocked_users">Pengguna yang diblokir</string>
+    <string name="server">Server</string>
+    <string name="auto_approve_join">Otomatis setujui permintaan bergabung</string>
+    <string name="import_error_details_title">Impor Detail &amp; Kesalahan</string>
+    <string name="video_stats_close">[x]</string>
+    <string name="import_amazon_selected_count">%1$d dipilih</string>
+    <string name="import_notifier_title">Mengimpor playlist</string>
+    <string name="import_status_fetching_tracks">Memuat trek: %1$d / %2$s…</string>
+    <string name="import_status_saving_tracks">Menyimpan ke koleksi: %1$d / %2$d…</string>
+    <string name="import_status_failed">Impor gagal</string>
+    <string name="import_notification_in_progress">Mengimpor “%1$s”</string>
 </resources>
