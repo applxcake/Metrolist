@@ -1,0 +1,86 @@
+package com.metrolist.shared.settings
+
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.snapshots.SnapshotStateObserver
+import com.russhwolf.settings.MapSettings
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import com.russhwolf.settings.Settings as KmpSettings
+
+class SettingsTest {
+    @Test
+    fun unchangedValuesAreNotWrittenAgain() {
+        val backing = CountingSettings()
+        val preferences = Settings(backing)
+
+        preferences.dynamicTheme = true
+        preferences.dynamicTheme = false
+        preferences.dynamicTheme = false
+
+        assertEquals(1, backing.booleanWrites)
+    }
+
+    @Test
+    fun failedWritesDoNotUpdateTheCachedValue() {
+        val backing = CountingSettings(failWrites = true)
+        val preferences = Settings(backing)
+
+        assertFailsWith<IllegalStateException> { preferences.dynamicTheme = false }
+        assertEquals(true, preferences.dynamicTheme)
+    }
+
+    @Test
+    fun writesRemainObservableAndPersistAcrossInstances() {
+        val backing = MapSettings()
+        val settings = Settings(backing)
+        val observer = SnapshotStateObserver { it() }
+        var invalidations = 0
+        observer.start()
+        try {
+            Snapshot.sendApplyNotifications()
+            observer.observeReads(settings, { invalidations++ }) {
+                assertEquals(true, settings.dynamicTheme)
+            }
+
+            settings.dynamicTheme = false
+            Snapshot.sendApplyNotifications()
+
+            assertEquals(1, invalidations)
+            assertEquals(false, settings.dynamicTheme)
+            assertEquals(false, Settings(backing).dynamicTheme)
+        } finally {
+            observer.stop()
+            observer.clear()
+        }
+    }
+
+    @Test
+    fun invalidEnumOrdinalsUseTheDefaultWithoutOverwritingStorage() {
+        for (ordinal in listOf(-1, Int.MAX_VALUE)) {
+            val backing = MapSettings("themeMode" to ordinal, "musicVideoQuality" to ordinal)
+            val settings = Settings(backing)
+
+            assertEquals(ThemeMode.AUTO, settings.themeMode)
+            assertEquals(MusicVideoQuality.AUTO, settings.musicVideoQuality)
+            assertEquals(ordinal, backing.getIntOrNull("themeMode"))
+            assertEquals(ordinal, backing.getIntOrNull("musicVideoQuality"))
+        }
+    }
+
+    private class CountingSettings(
+        private val delegate: KmpSettings = MapSettings(),
+        private val failWrites: Boolean = false,
+    ) : KmpSettings by delegate {
+        var booleanWrites = 0
+
+        override fun putBoolean(
+            key: String,
+            value: Boolean,
+        ) {
+            booleanWrites++
+            check(!failWrites) { "write failed" }
+            delegate.putBoolean(key, value)
+        }
+    }
+}

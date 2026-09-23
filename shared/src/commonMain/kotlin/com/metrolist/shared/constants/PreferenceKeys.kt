@@ -1,78 +1,72 @@
-/**
+/*
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
 package com.metrolist.shared.constants
 
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.floatPreferencesKey
-import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.longPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
+val AppIconKey = "appIcon"
+val AndroidCustomFontFileKey = "androidCustomFontFile"
+val AndroidCustomFontNameKey = "androidCustomFontName"
+val AndroidActiveFontIdKey = "androidActiveFontId"
+val SlimNavBarKey = "slimNavBar"
+val AndroidMiniPlayerVisibleKey = "androidMiniPlayerVisible"
+val VideoViewerVisibleKey = "videoViewerVisible"
+val PlayVideosInMiniPlayerKey = "playVideosInMiniPlayer"
+val ShowLyricsOnPlayerKey = "showLyricsOnPlayer"
 
-val AppIconKey = stringPreferencesKey("appIcon")
-val AndroidCustomFontFileKey = stringPreferencesKey("androidCustomFontFile")
-val AndroidCustomFontNameKey = stringPreferencesKey("androidCustomFontName")
-val AndroidActiveFontIdKey = stringPreferencesKey("androidActiveFontId")
-val SlimNavBarKey = booleanPreferencesKey("slimNavBar")
-val AndroidMiniPlayerVisibleKey = booleanPreferencesKey("androidMiniPlayerVisible")
-val VideoViewerVisibleKey = booleanPreferencesKey("videoViewerVisible")
-val PlayVideosInMiniPlayerKey = booleanPreferencesKey("playVideosInMiniPlayer")
-val ShowLyricsOnPlayerKey = booleanPreferencesKey("showLyricsOnPlayer")
-
-val SliderTrackThicknessDpKey = floatPreferencesKey("sliderTrackThicknessDp")
-val PlaybackSpeedKey = floatPreferencesKey("playbackSpeed")
-val SwipeToSongKey = booleanPreferencesKey("swipeToSong")
-val SwipeToRemoveSongKey = booleanPreferencesKey("swipeToRemoveSong")
-val SpeedDialSurprisePinnedKey = booleanPreferencesKey("speedDialSurprisePinned")
-val RecentPlayedSearchSongsJsonKey = stringPreferencesKey("recentPlayedSearchSongsJson")
-val PromptContinuePlaybackKey = booleanPreferencesKey("promptContinuePlayback")
-val PendingContinuePlaybackKey = booleanPreferencesKey("pendingContinuePlayback")
-val VoiceSearchEnabledKey = booleanPreferencesKey("voiceSearchEnabled")
-val SentryEnabledKey = booleanPreferencesKey("sentryEnabled")
-val ExplicitOnlyKey = booleanPreferencesKey("explicitOnly")
-val HideShortSongsKey = booleanPreferencesKey("hideShortSongs")
-val MinimumSongDurationSecondsKey = intPreferencesKey("minimumSongDurationSeconds")
-val HideNonMusicalVideosKey = booleanPreferencesKey("hideNonMusicalVideos")
-val BlockAiSlopArtistsKey = booleanPreferencesKey("blockAiSlopArtists")
-val AiSlopBlocklistCacheKey = stringPreferencesKey("aiSlopBlocklistCache")
-val AiSlopBlocklistUpdatedAtKey = longPreferencesKey("aiSlopBlocklistUpdatedAt")
-val KnownUploadIdsJsonKey = stringPreferencesKey("knownUploadIdsJson")
-val HasNewUploadsKey = booleanPreferencesKey("hasNewUploads")
-val ShowBottomNavHomeKey = booleanPreferencesKey("showBottomNavHome")
-val ShowBottomNavSearchKey = booleanPreferencesKey("showBottomNavSearch")
-val ShowBottomNavLibraryKey = booleanPreferencesKey("showBottomNavLibrary")
-val AndroidAutoPinnedPlaylistsJsonKey = stringPreferencesKey("androidAutoPinnedPlaylistsJson")
-val AndroidAutoPinnedPlaylistPlaybackModeKey = stringPreferencesKey("androidAutoPinnedPlaylistPlaybackMode")
-val PinnedAppItemIdsKey = stringPreferencesKey("pinnedAppItemIds")
-val LibraryManualOrderKey = stringPreferencesKey("libraryManualOrder")
-val LikedSongsOrderCustomizedKey = booleanPreferencesKey("likedSongsOrderCustomized")
-val LikedSongsOrderAccountKey = stringPreferencesKey("likedSongsOrderAccount")
-val LikedSongsCustomOrdersJsonKey = stringPreferencesKey("likedSongsCustomOrdersJson")
+val SliderTrackThicknessDpKey = "sliderTrackThicknessDp"
+val PlaybackSpeedKey = "playbackSpeed"
+val SwipeToSongKey = "swipeToSong"
+val SwipeToRemoveSongKey = "swipeToRemoveSong"
+val SpeedDialSurprisePinnedKey = "speedDialSurprisePinned"
+val RecentPlayedSearchSongsJsonKey = "recentPlayedSearchSongsJson"
+val PromptContinuePlaybackKey = "promptContinuePlayback"
+val PendingContinuePlaybackKey = "pendingContinuePlayback"
+val VoiceSearchEnabledKey = "voiceSearchEnabled"
+val SentryEnabledKey = "sentryEnabled"
+val ExplicitOnlyKey = "explicitOnly"
+val HideShortSongsKey = "hideShortSongs"
+val MinimumSongDurationSecondsKey = "minimumSongDurationSeconds"
+val HideNonMusicalVideosKey = "hideNonMusicalVideos"
+val BlockAiSlopArtistsKey = "blockAiSlopArtists"
+val AiSlopBlocklistCacheKey = "aiSlopBlocklistCache"
+val AiSlopBlocklistUpdatedAtKey = "aiSlopBlocklistUpdatedAt"
+val KnownUploadIdsJsonKey = "knownUploadIdsJson"
+val HasNewUploadsKey = "hasNewUploads"
+val ShowBottomNavHomeKey = "showBottomNavHome"
+val ShowBottomNavSearchKey = "showBottomNavSearch"
+val ShowBottomNavLibraryKey = "showBottomNavLibrary"
+val AndroidAutoPinnedPlaylistsJsonKey = "androidAutoPinnedPlaylistsJson"
+val AndroidAutoPinnedPlaylistPlaybackModeKey = "androidAutoPinnedPlaylistPlaybackMode"
+val PinnedAppItemIdsKey = "pinnedAppItemIds"
+val LibraryManualOrderKey = "libraryManualOrder"
+val LikedSongsOrderCustomizedKey = "likedSongsOrderCustomized"
+val LikedSongsOrderAccountKey = "likedSongsOrderAccount"
+val LikedSongsCustomOrdersJsonKey = "likedSongsCustomOrdersJson"
 
 // YouTube / network settings
-val GitHubNTransformEnabledKey = booleanPreferencesKey("githubNTransformEnabled")
-val GitHubNTransformConfigUrlKey = stringPreferencesKey("githubNTransformConfigUrl")
-val PlayerConfigRemoteSourceUrlKey = stringPreferencesKey("playerConfigRemoteSourceUrl")
-val PlayerConfigRemoteEtagKey = stringPreferencesKey("playerConfigRemoteEtag")
-val DevtoolsUnlockedKey = booleanPreferencesKey("devtoolsUnlocked")
-val DevtoolsPlaybackClientKey = stringPreferencesKey("devtoolsPlaybackClient")
-val DevtoolsBenchmarkClientsKey = stringPreferencesKey("devtoolsBenchmarkClients")
-val PlaybackClientHealthJsonKey = stringPreferencesKey("playbackClientHealthJson")
-val QueuedYouTubeHistoryJsonKey = stringPreferencesKey("queuedYouTubeHistoryJson")
-val DownloadQueueJsonKey = stringPreferencesKey("downloadQueueJson")
-val KeepDownloadedPlaylistsJsonKey = stringPreferencesKey("keepDownloadedPlaylistsJson")
-val LastLibraryRefreshEpochKey = longPreferencesKey("lastLibraryRefreshEpoch")
-val LastLibraryRefreshAccountKey = stringPreferencesKey("lastLibraryRefreshAccount")
-val LastRemoteLibraryItemKeysJsonKey = stringPreferencesKey("lastRemoteLibraryItemKeysJson")
-val PendingRemoteLibraryRemovalKeysJsonKey = stringPreferencesKey("pendingRemoteLibraryRemovalKeysJson")
-val DeletedPlaylistIdsJsonKey = stringPreferencesKey("deletedPlaylistIdsJson")
+val GitHubNTransformEnabledKey = "githubNTransformEnabled"
+val GitHubNTransformConfigUrlKey = "githubNTransformConfigUrl"
+val PlayerConfigRemoteSourceUrlKey = "playerConfigRemoteSourceUrl"
+val PlayerConfigRemoteEtagKey = "playerConfigRemoteEtag"
+val DevtoolsUnlockedKey = "devtoolsUnlocked"
+val DevtoolsPlaybackClientKey = "devtoolsPlaybackClient"
+val DevtoolsBenchmarkClientsKey = "devtoolsBenchmarkClients"
+val PlaybackClientHealthJsonKey = "playbackClientHealthJson"
+val QueuedYouTubeHistoryJsonKey = "queuedYouTubeHistoryJson"
+val DownloadQueueJsonKey = "downloadQueueJson"
+val KeepDownloadedPlaylistsJsonKey = "keepDownloadedPlaylistsJson"
+val LastLibraryRefreshEpochKey = "lastLibraryRefreshEpoch"
+val LastLibraryRefreshAccountKey = "lastLibraryRefreshAccount"
+val LastRemoteLibraryItemKeysJsonKey = "lastRemoteLibraryItemKeysJson"
+val PendingRemoteLibraryRemovalKeysJsonKey = "pendingRemoteLibraryRemovalKeysJson"
+val DeletedPlaylistIdsJsonKey = "deletedPlaylistIdsJson"
 
 // Cache settings
-val MusicVideoCacheJsonKey = stringPreferencesKey("musicVideoCacheJson")
-val MusicVideoQualityKey = stringPreferencesKey("musicVideoQuality")
-val SeekDurationSecondsKey = intPreferencesKey("seekDurationSeconds")
+val MusicVideoCacheJsonKey = "musicVideoCacheJson"
+val MusicVideoQualityKey = "musicVideoQuality"
+val SeekDurationSecondsKey = "seekDurationSeconds"
 
 enum class SongSortType {
     CREATE_DATE,

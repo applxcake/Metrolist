@@ -5,6 +5,9 @@
 
 package com.metrolist.shared.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.metrolist.shared.constants.AiSlopBlocklistCacheKey
 import com.metrolist.shared.constants.AiSlopBlocklistUpdatedAtKey
 import com.metrolist.shared.constants.AndroidActiveFontIdKey
@@ -64,7 +67,12 @@ import com.metrolist.shared.constants.VideoViewerVisibleKey
 import com.metrolist.shared.constants.VoiceSearchEnabledKey
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SortDirection
+import com.russhwolf.settings.get
+import com.russhwolf.settings.set
 import kotlinx.serialization.Serializable
+import kotlin.enums.enumEntries
+import kotlin.properties.PropertyDelegateProvider
+import kotlin.reflect.KProperty
 import com.russhwolf.settings.Settings as KmpSettings
 
 /**
@@ -72,9 +80,12 @@ import com.russhwolf.settings.Settings as KmpSettings
  * Handles persistence and reactivity for all user preferences.
  */
 class Settings(
-    settings: KmpSettings,
-) : BasePreferenceManager(settings) {
+    private val settings: KmpSettings,
+) {
+    private val settingTypes = mutableMapOf<String, SettingType>()
+
     init {
+        migrateLegacySettings(settings)
         settings.remove("listenTogetherPairedRoomCode")
         settings.remove("listenTogetherAutoJoinPairedRoom")
         settings.remove("deviceConnectRequireApproval")
@@ -107,17 +118,17 @@ class Settings(
     var lastResolvedContentCountry by preference("")
     var lastResolvedContentLanguage by preference("")
     var hideExplicit by preference(false)
-    var explicitOnly by preference(ExplicitOnlyKey.name, false)
+    var explicitOnly by preference(ExplicitOnlyKey, false)
     var hideVideoSongs by preference(false)
-    var hideNonMusicalVideos by preference(HideNonMusicalVideosKey.name, false)
+    var hideNonMusicalVideos by preference(HideNonMusicalVideosKey, false)
     var hidePodcasts by preference(false)
-    var hideShortSongs by preference(HideShortSongsKey.name, false)
-    var minimumSongDurationSeconds by preference(MinimumSongDurationSecondsKey.name, 30)
-    var blockAiSlopArtists by preference(BlockAiSlopArtistsKey.name, true)
-    var aiSlopBlocklistCache by preference(AiSlopBlocklistCacheKey.name, "")
-    var aiSlopBlocklistUpdatedAt by preference(AiSlopBlocklistUpdatedAtKey.name, 0L)
-    var knownUploadIdsJson by preference(KnownUploadIdsJsonKey.name, "")
-    var hasNewUploads by preference(HasNewUploadsKey.name, false)
+    var hideShortSongs by preference(HideShortSongsKey, false)
+    var minimumSongDurationSeconds by preference(MinimumSongDurationSecondsKey, 30)
+    var blockAiSlopArtists by preference(BlockAiSlopArtistsKey, true)
+    var aiSlopBlocklistCache by preference(AiSlopBlocklistCacheKey, "")
+    var aiSlopBlocklistUpdatedAt by preference(AiSlopBlocklistUpdatedAtKey, 0L)
+    var knownUploadIdsJson by preference(KnownUploadIdsJsonKey, "")
+    var hasNewUploads by preference(HasNewUploadsKey, false)
 
     // --- Appearance & Theme ---
     var materialYouEnabled by preference(true)
@@ -127,29 +138,29 @@ class Settings(
     var themePaletteStyle by preference(ThemePaletteStyle.TONAL_SPOT)
 
     var appFont by preference(FontOption.SYSTEM)
-    var androidCustomFontFile by preference(AndroidCustomFontFileKey.name, "")
-    var androidCustomFontName by preference(AndroidCustomFontNameKey.name, "")
-    var androidActiveFontId by preference(AndroidActiveFontIdKey.name, "")
+    var androidCustomFontFile by preference(AndroidCustomFontFileKey, "")
+    var androidCustomFontName by preference(AndroidCustomFontNameKey, "")
+    var androidActiveFontId by preference(AndroidActiveFontIdKey, "")
     var animatedGradient by preference(true)
-    var appIcon by preference(AppIconKey.name, "ORIGINAL")
+    var appIcon by preference(AppIconKey, "ORIGINAL")
     var enableHapticFeedback by preference(true)
     var sideMenuWelcomeSeen by preference(false)
-    var pinnedAppItemIds by preference(PinnedAppItemIdsKey.name, "")
+    var pinnedAppItemIds by preference(PinnedAppItemIdsKey, "")
 
     // --- Player UI & Design ---
     var appLayout by preference(AppLayout.EXPRESS)
     var showMiniplayer by preference(false)
-    var androidMiniPlayerVisible by preference(AndroidMiniPlayerVisibleKey.name, true)
-    var videoViewerVisible by preference(VideoViewerVisibleKey.name, false)
-    var playVideosInMiniPlayer by preference(PlayVideosInMiniPlayerKey.name, false)
+    var androidMiniPlayerVisible by preference(AndroidMiniPlayerVisibleKey, true)
+    var videoViewerVisible by preference(VideoViewerVisibleKey, false)
+    var playVideosInMiniPlayer by preference(PlayVideosInMiniPlayerKey, false)
 
     var miniplayerFocusMode by preference(false)
     var miniPlayerBackgroundStyle by preference("DEFAULT")
     var playerThumbnailStyle by preference(PlayerThumbnailStyle.COMPACT)
     var playerBackgroundStyle by preference(PlayerBackgroundStyle.SOLID)
     var sliderStyle by preference(SliderStyle.SQUIGGLY)
-    var sliderTrackThicknessDp by preference(SliderTrackThicknessDpKey.name, 5f)
-    var playbackSpeed by preference(PlaybackSpeedKey.name, 1f)
+    var sliderTrackThicknessDp by preference(SliderTrackThicknessDpKey, 5f)
+    var playbackSpeed by preference(PlaybackSpeedKey, 1f)
     var playerType by preference(PlayerType.MODERN)
     var miniPlayerType by preference(MiniPlayerType.MODERN)
     var useRoundedRectPlayButton by preference(false)
@@ -157,9 +168,9 @@ class Settings(
     var swapPlayerControls by preference(false)
     var immersivePlayer by preference(false)
     var isExpanded by preference(false)
-    var slimNavBar by preference(SlimNavBarKey.name, false)
+    var slimNavBar by preference(SlimNavBarKey, false)
     var floatingSearch by preference(false)
-    var voiceSearchEnabled by preference(VoiceSearchEnabledKey.name, true)
+    var voiceSearchEnabled by preference(VoiceSearchEnabledKey, true)
 
     // --- Playback ---
     var audioQuality by preference("AUTO")
@@ -168,14 +179,14 @@ class Settings(
     var previousVolume by preference(0.7f)
     var persistentQueue by preference(true)
     var persistentPlaybackState by preference("")
-    var promptContinuePlayback by preference(PromptContinuePlaybackKey.name, false)
-    var pendingContinuePlayback by preference(PendingContinuePlaybackKey.name, false)
+    var promptContinuePlayback by preference(PromptContinuePlaybackKey, false)
+    var pendingContinuePlayback by preference(PendingContinuePlaybackKey, false)
     var persistentShuffleAcrossQueues by preference(false)
     var rememberShuffleAndRepeat by preference(true)
     var shuffleEnabled by preference(false)
-    var androidAutoPinnedPlaylistsJson by preference(AndroidAutoPinnedPlaylistsJsonKey.name, "[]")
+    var androidAutoPinnedPlaylistsJson by preference(AndroidAutoPinnedPlaylistsJsonKey, "[]")
     var androidAutoPinnedPlaylistPlaybackMode by preference(
-        AndroidAutoPinnedPlaylistPlaybackModeKey.name,
+        AndroidAutoPinnedPlaylistPlaybackModeKey,
         AutomotivePinnedPlaylistPlaybackMode.IN_ORDER,
     )
     var crossfadeEnabled by preference(false)
@@ -185,11 +196,11 @@ class Settings(
     var skipSilenceInstant by preference(false)
     var autoSkipNextOnError by preference(false)
     var seekExtraSeconds by preference(false)
-    var seekDurationSeconds by preference(SeekDurationSecondsKey.name, 10)
+    var seekDurationSeconds by preference(SeekDurationSecondsKey, 10)
     var stopMusicOnTaskClear by preference(false)
-    var githubNTransformEnabled by preference(GitHubNTransformEnabledKey.name, false)
+    var githubNTransformEnabled by preference(GitHubNTransformEnabledKey, false)
     var githubNTransformConfigUrl by preference(
-        GitHubNTransformConfigUrlKey.name,
+        GitHubNTransformConfigUrlKey,
         DEFAULT_FARADAY_PLAYER_CONFIG_URL,
     )
 
@@ -199,7 +210,7 @@ class Settings(
     var lyricsLineSpacing by preference(1.3f)
     var subtitleTextSize by preference(16f)
     var lyricsClickToSeek by preference(true)
-    var showLyricsOnPlayer by preference(ShowLyricsOnPlayerKey.name, false)
+    var showLyricsOnPlayer by preference(ShowLyricsOnPlayerKey, false)
 
     /** LEFT, CENTER, or RIGHT */
     var lyricsTextPosition by preference("CENTER")
@@ -239,18 +250,18 @@ class Settings(
     var pauseListenHistory by preference(false)
     var pauseSearchHistory by preference(false)
     var searchHistory by preference("")
-    var recentPlayedSearchSongsJson by preference(RecentPlayedSearchSongsJsonKey.name, "")
+    var recentPlayedSearchSongsJson by preference(RecentPlayedSearchSongsJsonKey, "")
     var historyDuration by preference(30f)
     var ytmSync by preference(true)
     var queueYouTubeHistoryWhenOffline by preference(false)
-    var queuedYouTubeHistoryJson by preference(QueuedYouTubeHistoryJsonKey.name, "")
-    var downloadQueueJson by preference(DownloadQueueJsonKey.name, "")
+    var queuedYouTubeHistoryJson by preference(QueuedYouTubeHistoryJsonKey, "")
+    var downloadQueueJson by preference(DownloadQueueJsonKey, "")
     var defaultOpenTab by preference("HOME")
-    var showBottomNavHome by preference(ShowBottomNavHomeKey.name, true)
-    var showBottomNavSearch by preference(ShowBottomNavSearchKey.name, true)
-    var showBottomNavLibrary by preference(ShowBottomNavLibraryKey.name, true)
+    var showBottomNavHome by preference(ShowBottomNavHomeKey, true)
+    var showBottomNavSearch by preference(ShowBottomNavSearchKey, true)
+    var showBottomNavLibrary by preference(ShowBottomNavLibraryKey, true)
     var topListLength by preference(50f)
-    var speedDialSurprisePinned by preference(SpeedDialSurprisePinnedKey.name, false)
+    var speedDialSurprisePinned by preference(SpeedDialSurprisePinnedKey, false)
 
     // --- Visibility Toggles ---
     var showArtistPhotos by preference(false)
@@ -270,7 +281,7 @@ class Settings(
     var downloadLocation by preference("INTERNAL")
     var customDownloadPath by preference("")
     var autoDownloadOnLike by preference(false)
-    var keepDownloadedPlaylistsJson by preference(KeepDownloadedPlaylistsJsonKey.name, "")
+    var keepDownloadedPlaylistsJson by preference(KeepDownloadedPlaylistsJsonKey, "")
 
     // --- System & Integrations ---
     var checkForUpdates by preference(true)
@@ -286,7 +297,7 @@ class Settings(
     var lastNotifiedUpdateVersion by preference("")
     var pendingUpdateReleaseJson by preference("")
     var enableLogging by preference(false)
-    var sentryEnabled by preference(SentryEnabledKey.name, false)
+    var sentryEnabled by preference(SentryEnabledKey, false)
     var blockScreenshots by preference(false)
     var keepScreenOn by preference(false)
     var enableDiscordIntegration by preference(false)
@@ -368,8 +379,8 @@ class Settings(
     // --- Feature Specific ---
     var swipeThumbnail by preference(false)
     var swipeSensitivity by preference(73f)
-    var swipeToSong by preference(SwipeToSongKey.name, false)
-    var swipeToRemoveSong by preference(SwipeToRemoveSongKey.name, false)
+    var swipeToSong by preference(SwipeToSongKey, false)
+    var swipeToRemoveSong by preference(SwipeToRemoveSongKey, false)
     var autoLoadMore by preference(true)
     var disableLoadMoreWhenRepeatAll by preference(false)
     var shufflePlaylistFirst by preference(false)
@@ -378,41 +389,41 @@ class Settings(
     var isQueueLocked by preference(true)
     var playerConfigRemoteJson by preference("")
     var playerConfigRemoteFetchedAt by preference(0L)
-    var playerConfigRemoteSourceUrl by preference(PlayerConfigRemoteSourceUrlKey.name, "")
-    var playerConfigRemoteEtag by preference(PlayerConfigRemoteEtagKey.name, "")
-    var devtoolsUnlocked by preference(DevtoolsUnlockedKey.name, false)
-    var devtoolsPlaybackClient by preference(DevtoolsPlaybackClientKey.name, "AUTO")
-    var devtoolsBenchmarkClients by preference(DevtoolsBenchmarkClientsKey.name, "")
-    var playbackClientHealthJson by preference(PlaybackClientHealthJsonKey.name, "")
+    var playerConfigRemoteSourceUrl by preference(PlayerConfigRemoteSourceUrlKey, "")
+    var playerConfigRemoteEtag by preference(PlayerConfigRemoteEtagKey, "")
+    var devtoolsUnlocked by preference(DevtoolsUnlockedKey, false)
+    var devtoolsPlaybackClient by preference(DevtoolsPlaybackClientKey, "AUTO")
+    var devtoolsBenchmarkClients by preference(DevtoolsBenchmarkClientsKey, "")
+    var playbackClientHealthJson by preference(PlaybackClientHealthJsonKey, "")
 
     // --- Animated Covers ---
     var enableAnimatedCovers by preference(false)
     var animatedCoverCacheSize by preference(1024)
 
     // --- Music video lookup ---
-    var musicVideoCacheJson by preference(MusicVideoCacheJsonKey.name, "{}")
-    var musicVideoQuality by preference(MusicVideoQualityKey.name, MusicVideoQuality.AUTO)
+    var musicVideoCacheJson by preference(MusicVideoCacheJsonKey, "{}")
+    var musicVideoQuality by preference(MusicVideoQualityKey, MusicVideoQuality.AUTO)
 
     // --- Library ---
     var libraryViewType by preference(LibraryViewType.LIST)
     var librarySortMode by preference(LibrarySortMode.RECENTS)
     var libraryFilter by preference(LibraryFilterType.DEFAULT)
     var libraryContentSort by preference(LibraryContentSort.RECENTLY_ADDED)
-    var libraryManualOrder by preference(LibraryManualOrderKey.name, "")
+    var libraryManualOrder by preference(LibraryManualOrderKey, "")
     var playlistSongSort by preference(PlaylistSongSort.DATE_ADDED)
     var playlistSongSortDirection by preference(SortDirection.ASCENDING)
     var editPlaylistViewType by preference(LibraryViewType.LIST)
     var visibleAutoPlaylists by preference("liked,downloaded,top,uploaded,cached")
     var likedSongsJson by preference("[]")
-    var likedSongsOrderCustomized by preference(LikedSongsOrderCustomizedKey.name, false)
-    var likedSongsOrderAccount by preference(LikedSongsOrderAccountKey.name, "")
-    var likedSongsCustomOrdersJson by preference(LikedSongsCustomOrdersJsonKey.name, "{}")
+    var likedSongsOrderCustomized by preference(LikedSongsOrderCustomizedKey, false)
+    var likedSongsOrderAccount by preference(LikedSongsOrderAccountKey, "")
+    var likedSongsCustomOrdersJson by preference(LikedSongsCustomOrdersJsonKey, "{}")
 
     internal fun hasUnmigratedLikedSongsOrder(): Boolean =
         settings.hasKey("likedSongsJson") &&
-            !settings.hasKey(LikedSongsOrderCustomizedKey.name) &&
-            !settings.hasKey(LikedSongsOrderAccountKey.name) &&
-            !settings.hasKey(LikedSongsCustomOrdersJsonKey.name)
+            !settings.hasKey(LikedSongsOrderCustomizedKey) &&
+            !settings.hasKey(LikedSongsOrderAccountKey) &&
+            !settings.hasKey(LikedSongsCustomOrdersJsonKey)
 
     var likedSongIds by preference("")
     var dislikedSongIds by preference("")
@@ -421,11 +432,11 @@ class Settings(
     var blockedArtistIds by preference("")
     var blockedArtistsJson by preference("[]")
     var lastLibraryItemsJson by preference("")
-    var lastLibraryRefreshEpoch by preference(LastLibraryRefreshEpochKey.name, 0L)
-    var lastLibraryRefreshAccount by preference(LastLibraryRefreshAccountKey.name, "")
-    var lastRemoteLibraryItemKeysJson by preference(LastRemoteLibraryItemKeysJsonKey.name, "[]")
-    var pendingRemoteLibraryRemovalKeysJson by preference(PendingRemoteLibraryRemovalKeysJsonKey.name, "[]")
-    var deletedPlaylistIdsJson by preference(DeletedPlaylistIdsJsonKey.name, "[]")
+    var lastLibraryRefreshEpoch by preference(LastLibraryRefreshEpochKey, 0L)
+    var lastLibraryRefreshAccount by preference(LastLibraryRefreshAccountKey, "")
+    var lastRemoteLibraryItemKeysJson by preference(LastRemoteLibraryItemKeysJsonKey, "[]")
+    var pendingRemoteLibraryRemovalKeysJson by preference(PendingRemoteLibraryRemovalKeysJsonKey, "[]")
+    var deletedPlaylistIdsJson by preference(DeletedPlaylistIdsJsonKey, "[]")
     var libraryGridView by preference(true)
     var hiddenLibraryPlaylistsJson by preference("[]")
 
@@ -451,6 +462,91 @@ class Settings(
             NavItem(NavigationId.LISTEN_TOGETHER),
         ).joinToString(",") { "${it.id}:${it.visible}" },
     )
+
+    private fun preference(defaultValue: String) = preference(null, defaultValue)
+
+    private fun preference(
+        key: String?,
+        defaultValue: String,
+    ) = preference(key, defaultValue, SettingType.STRING, settings::get, settings::set)
+
+    private fun preference(defaultValue: Boolean) = preference(null, defaultValue)
+
+    private fun preference(
+        key: String?,
+        defaultValue: Boolean,
+    ) = preference(key, defaultValue, SettingType.BOOLEAN, settings::get, settings::set)
+
+    private fun preference(defaultValue: Int) = preference(null, defaultValue)
+
+    private fun preference(
+        key: String?,
+        defaultValue: Int,
+    ) = preference(key, defaultValue, SettingType.INT, settings::get, settings::set)
+
+    private fun preference(defaultValue: Long) = preference(null, defaultValue)
+
+    private fun preference(
+        key: String?,
+        defaultValue: Long,
+    ) = preference(key, defaultValue, SettingType.LONG, settings::get, settings::set)
+
+    private fun preference(defaultValue: Float) = preference(null, defaultValue)
+
+    private fun preference(
+        key: String?,
+        defaultValue: Float,
+    ) = preference(key, defaultValue, SettingType.FLOAT, settings::get, settings::set)
+
+    private inline fun <reified E : Enum<E>> preference(defaultValue: E) = preference(null, defaultValue)
+
+    private inline fun <reified E : Enum<E>> preference(
+        key: String?,
+        defaultValue: E,
+    ) = preference(
+        key,
+        defaultValue,
+        SettingType.INT,
+        { name, fallback -> enumEntries<E>().getOrElse(settings.getInt(name, fallback.ordinal)) { fallback } },
+        { name, value -> settings.putInt(name, value.ordinal) },
+    )
+
+    private fun <T> preference(
+        key: String?,
+        defaultValue: T,
+        type: SettingType,
+        getter: (String, T) -> T,
+        setter: (String, T) -> Unit,
+    ) = PropertyDelegateProvider<Settings, Preference<T>> { _, property ->
+        val name = key ?: property.name
+        settingTypes[name] = type
+        Preference(name, getter(name, defaultValue), setter)
+    }
+
+    // Adapted from https://github.com/zt64/tau/blob/main/core/src/main/kotlin/dev/zt64/tau/domain/manager/base/BasePreferencesManager.kt
+    // Copyright 2025 zt and contributors, SPDX-License-Identifier: GPL-3.0-only
+    private class Preference<T>(
+        private val key: String,
+        initialValue: T,
+        private val setter: (String, T) -> Unit,
+    ) {
+        private var value by mutableStateOf(initialValue)
+
+        operator fun getValue(
+            thisRef: Settings,
+            property: KProperty<*>,
+        ): T = value
+
+        operator fun setValue(
+            thisRef: Settings,
+            property: KProperty<*>,
+            value: T,
+        ) {
+            if (this.value == value) return
+            setter(key, value)
+            this.value = value
+        }
+    }
 
     fun exportPortableSettings(): PortableSettings = exportSettings(nonPortableKeys)
 
@@ -590,7 +686,7 @@ class Settings(
                     .sortedWith(compareBy({ legacyAliases[it.first] != null }, { it.first }))
                     .mapNotNull { (sourceKey, rawValue) ->
                         val key = legacyAliases[sourceKey] ?: sourceKey
-                        if (key in removedPortableLegacyKeys) return@mapNotNull null
+                        if (key in removedLegacyKeys) return@mapNotNull null
                         val type = settingTypes[key] ?: return@mapNotNull null
                         val value = legacyValue(key, type, rawValue) ?: return@mapNotNull null
                         PortableSetting(key, type, value)
@@ -668,9 +764,9 @@ class Settings(
                     "cachedUpdateReleasesJson",
                     "pendingUpdateReleaseJson",
                     "lastUpdateCheckTime",
-                    DevtoolsUnlockedKey.name,
-                    DevtoolsPlaybackClientKey.name,
-                    DevtoolsBenchmarkClientsKey.name,
+                    DevtoolsUnlockedKey,
+                    DevtoolsPlaybackClientKey,
+                    DevtoolsBenchmarkClientsKey,
                     "playbackClientHealthJson",
                 )
         private val backupExcludedKeys = nonPortableKeys - backupCredentialKeys
@@ -687,10 +783,6 @@ class Settings(
 
         internal fun replaceSharedForTest(settings: Settings?) {
             sharedOverride = settings
-        }
-
-        private val settingTypes by lazy {
-            PreferenceTypeRecordingSettings().also(::Settings).types.toMap()
         }
     }
 }
@@ -729,117 +821,14 @@ private fun PortableSetting.isValidValue(): Boolean =
         SettingType.FLOAT -> value.toFloatOrNull()?.isFinite() == true
     }
 
-internal val removedPortableLegacyKeys = removedLegacyKeys
-
 private fun legacyValue(
     key: String,
     type: SettingType,
     value: Any,
 ): String? =
     when (type) {
-        SettingType.STRING -> {
-            convertLegacyValue(key, value)?.toString()
-        }
-
-        SettingType.BOOLEAN -> {
-            (value as? Boolean)?.toString() ?: (value as? String)?.toBooleanStrictOrNull()?.toString()
-        }
-
-        SettingType.INT -> {
-            convertLegacyValue(key, value)?.toString()
-        }
-
-        SettingType.LONG -> {
-            convertLegacyValue(key, value)?.toString()
-        }
-
-        SettingType.FLOAT -> {
-            convertLegacyValue(key, value)?.toString()
-        }
+        SettingType.BOOLEAN -> legacyBoolean(value)?.toString()
+        else -> convertLegacyValue(key, value)?.toString()
     }
 
 private fun legacyBoolean(value: Any): Boolean? = value as? Boolean ?: (value as? String)?.toBooleanStrictOrNull()
-
-private class PreferenceTypeRecordingSettings : KmpSettings {
-    val types = mutableMapOf<String, SettingType>()
-    override val keys: Set<String> get() = emptySet()
-    override val size: Int get() = 0
-
-    override fun clear() = Unit
-
-    override fun remove(key: String) = Unit
-
-    override fun hasKey(key: String) = false
-
-    override fun putInt(
-        key: String,
-        value: Int,
-    ) = Unit
-
-    override fun getInt(
-        key: String,
-        defaultValue: Int,
-    ) = defaultValue.also { types[key] = SettingType.INT }
-
-    override fun getIntOrNull(key: String): Int? = null
-
-    override fun putLong(
-        key: String,
-        value: Long,
-    ) = Unit
-
-    override fun getLong(
-        key: String,
-        defaultValue: Long,
-    ) = defaultValue.also { types[key] = SettingType.LONG }
-
-    override fun getLongOrNull(key: String): Long? = null
-
-    override fun putString(
-        key: String,
-        value: String,
-    ) = Unit
-
-    override fun getString(
-        key: String,
-        defaultValue: String,
-    ) = defaultValue.also { types[key] = SettingType.STRING }
-
-    override fun getStringOrNull(key: String): String? = null
-
-    override fun putFloat(
-        key: String,
-        value: Float,
-    ) = Unit
-
-    override fun getFloat(
-        key: String,
-        defaultValue: Float,
-    ) = defaultValue.also { types[key] = SettingType.FLOAT }
-
-    override fun getFloatOrNull(key: String): Float? = null
-
-    override fun putDouble(
-        key: String,
-        value: Double,
-    ) = Unit
-
-    override fun getDouble(
-        key: String,
-        defaultValue: Double,
-    ) = defaultValue
-
-    override fun getDoubleOrNull(key: String): Double? = null
-
-    override fun putBoolean(
-        key: String,
-        value: Boolean,
-    ) = Unit
-
-    override fun getBoolean(
-        key: String,
-        defaultValue: Boolean,
-    ) = defaultValue.also { types[key] = SettingType.BOOLEAN }
-
-    override fun getBooleanOrNull(key: String): Boolean? = null
-}

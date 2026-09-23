@@ -132,9 +132,9 @@ class SongLikeStateTest {
         val added = testSong.copy(id = "added")
         SongLikeState.replaceLikesLocally(listOf(second, first), orderCustomized = false)
         listOf(
-            LikedSongsOrderCustomizedKey.name,
-            LikedSongsOrderAccountKey.name,
-            LikedSongsCustomOrdersJsonKey.name,
+            LikedSongsOrderCustomizedKey,
+            LikedSongsOrderAccountKey,
+            LikedSongsCustomOrdersJsonKey,
         ).forEach(backing::remove)
         Settings.replaceSharedForTest(Settings(backing))
 

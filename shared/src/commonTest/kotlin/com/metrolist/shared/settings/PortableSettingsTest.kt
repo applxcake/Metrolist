@@ -232,6 +232,47 @@ class PortableSettingsTest {
     }
 
     @Test
+    fun declaredTypesRoundTripForImplicitAndExplicitKeys() {
+        for (stringBacked in listOf(false, true)) {
+            val source = Settings(FakeSettings(stringBacked))
+            source.appLanguage = "fr"
+            source.appIcon = "MONOCHROME"
+            source.dynamicTheme = false
+            source.hideShortSongs = true
+            source.maxSongCacheSize = 2048
+            source.seekDurationSeconds = 20
+            source.selectedThemeColor = 0xFF123456L
+            source.lastLibraryRefreshEpoch = 1234567890123L
+            source.volume = 0.5f
+            source.playbackSpeed = 1.5f
+            source.themeMode = ThemeMode.DARK
+            source.musicVideoQuality = MusicVideoQuality.entries.last()
+
+            val backup = source.exportPortableSettings()
+            val expectedTypes =
+                mapOf(
+                    "appLanguage" to SettingType.STRING,
+                    "appIcon" to SettingType.STRING,
+                    "dynamicTheme" to SettingType.BOOLEAN,
+                    "hideShortSongs" to SettingType.BOOLEAN,
+                    "maxSongCacheSize" to SettingType.INT,
+                    "seekDurationSeconds" to SettingType.INT,
+                    "selectedThemeColor" to SettingType.LONG,
+                    "lastLibraryRefreshEpoch" to SettingType.LONG,
+                    "volume" to SettingType.FLOAT,
+                    "playbackSpeed" to SettingType.FLOAT,
+                    "themeMode" to SettingType.INT,
+                    "musicVideoQuality" to SettingType.INT,
+                )
+            assertEquals(expectedTypes, backup.entries.associate { it.key to it.type })
+
+            val destination = FakeSettings(!stringBacked)
+            Settings(destination).importPortableSettings(backup)
+            assertEquals(backup, Settings(destination).exportPortableSettings())
+        }
+    }
+
+    @Test
     fun importPreservesDestinationOnlySettingsMissingFromBackup() {
         val backing = FakeSettings()
         val settings =
