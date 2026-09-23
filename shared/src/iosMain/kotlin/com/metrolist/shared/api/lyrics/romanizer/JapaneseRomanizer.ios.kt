@@ -252,14 +252,14 @@ private class IosKuromojiEngine {
                 js.call("__metrolistStartBuild")
                 repeat(100) {
                     js.call("__metrolistDrainTimers")
-                    if (js.call("__metrolistIsBuilt").toString() == "true") {
+                    if (js.call("__metrolistIsBuilt").toBool()) {
                         js.call("__metrolistReleaseDictionaryData")
                         context = js
                         initialized = true
                         return true
                     }
-                    val buildError = js.call("__metrolistBuildError").toString().takeUnless { it == "null" }
-                    if (buildError != null) error(buildError)
+                    val buildErrorValue = js.call("__metrolistBuildError")
+                    if (!buildErrorValue.isNull) error(requireNotNull(buildErrorValue.toString_()))
                 }
                 false
             } finally {
@@ -270,7 +270,7 @@ private class IosKuromojiEngine {
     fun romanize(text: String): String? =
         lock.withLock {
             val js = context ?: return null
-            val json = js.call("__metrolistTokenize", text).toString()
+            val json = requireNotNull(js.call("__metrolistTokenize", text).toString_())
             val tokens = Json.parseToJsonElement(json).jsonArray
             val words =
                 tokens.mapNotNull { token ->
