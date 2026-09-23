@@ -189,7 +189,7 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">Qualidade do videoclipe</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolução padrão usada em videoclipes</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Inteligente</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automático (Recomendado)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automática</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolução do vídeo</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Muda a resolução para esse videoclipe</string>
@@ -227,7 +227,7 @@
     <string name="enable_animated_covers_desc">Exiba capas animadas do Spotify e Apple Music pelo Lyprio quando disponíveis. Usa mais armazenamento e dados móveis.</string>
     <string name="pause_listen_history">Pausar o histórico de reprodução</string>
     <string name="queue_youtube_history_when_offline">Salvar histórico do YouTube enquanto estiver offline</string>
-    <string name="queue_youtube_history_when_offline_desc">Quando habilitado, músicas que qualificam para a sincronização do histórico são sincronizadas quando você fica online. A pausa do histórico de reprodução e a duração do histórico ainda se aplicam.</string>
+    <string name="queue_youtube_history_when_offline_desc">Salva registros de escuta neste dispositivo e tenta novamente após reconectar enquanto o aplicativo estiver em execução. Histórico pausado não é registrado.</string>
     <string name="search_history">Histórico de pesquisa</string>
     <string name="pause_search_history">Pausar o histórico de pesquisa</string>
     <string name="clear_search_history">Limpar o histórico de pesquisa</string>
@@ -1914,4 +1914,8 @@
     <string name="sign_in_to_add_playlists">Entrar para adicionar ás playlists</string>
     <string name="sign_in">Entrar</string>
     <string name="complete_sign_in">Login completo</string>
+    <string name="recap_playlists">Playlists de Recap</string>
+    <string name="menu_seek_forward">Avançar</string>
+    <string name="menu_seek_backward">Retroceder</string>
+    <string name="menu_remove_download">Remover Download</string>
 </resources>
