@@ -1004,4 +1004,29 @@
     <string name="listen_together_log_waiting_for_buffers">En attente des tampons de lecture</string>
     <string name="listen_together_user">Utilisateur</string>
     <string name="listen_together_you_are_blocked">Vous êtes bloqué·e</string>
+    <plurals name="listen_together_add_tracks_to_queue">
+        <item quantity="one">Ajouter %1$d titre à la file d\'attente ou remplacer la file d\'attente actuelle.</item>
+        <item quantity="many">Ajouter %1$d titres à la file d\'attente ou remplacer la file d\'attente actuelle.</item>
+        <item quantity="other">Ajouter %1$d titres à la file d\'attente ou remplacer la file d\'attente actuelle.</item>
+    </plurals>
+    <plurals name="listen_together_suggest_tracks_to_host">
+        <item quantity="one">Suggérer %1$d titre à l\'hôte. Seul·e l\'hôte peut modifier la file d\'attente du salon.</item>
+        <item quantity="many">Suggérer %1$d titres à l\'hôte. Seul·e l\'hôte peut modifier la file d\'attente du salon.</item>
+        <item quantity="other">Suggérer %1$d titres à l\'hôte. Seul·e l\'hôte peut modifier la file d\'attente du salon.</item>
+    </plurals>
+    <string name="listen_together_server_url">URL du serveur</string>
+    <string name="listen_together_custom_server">Serveur personnalisé</string>
+    <string name="listen_together_connected">Connecté</string>
+    <string name="listen_together_reconnecting">Reconnexion…</string>
+    <string name="listen_together_disconnected">Déconnecté</string>
+    <string name="listen_together_error">Erreur de connexion</string>
+    <string name="listen_together_logs">Journaux de connexion</string>
+    <string name="listen_together_no_logs">Aucun journal pour l\'instant</string>
+    <string name="listen_together_auto_approval_joins">Approuver automatiquement les requêtes de connexion</string>
+    <string name="listen_together_auto_approval_joins_desc">Approuve automatiquement les demandes pour rejoindre votre salon plutôt que de les accepter manuellement</string>
+    <string name="listen_together_auto_approval_suggestions">Approuver automatiquement les suggestions de titres</string>
+    <string name="listen_together_auto_approval_suggestions_desc">Approuve automatiquement et ajoute à la file d\'attente les titres suggérés par les invités</string>
+    <string name="listen_together_sync_volume">Synchroniser le volume de l\'hôte</string>
+    <string name="listen_together_sync_volume_desc">Le volume des invités suit celui de l\'hôte</string>
+    <string name="listen_together_room_created">Salon créé : %1$s</string>
 </resources>
