@@ -1219,8 +1219,8 @@
         <item quantity="other">Poistettu %1$d latausta</item>
     </plurals>
     <plurals name="removed_from_queue">
-        <item quantity="one">Poistettu %1$d kappale jonosta</item>
-        <item quantity="other">Poistettu %1$d kappaletta jonosta</item>
+        <item quantity="one">%1$d kappale poistettiin jonosta</item>
+        <item quantity="other">%1$d kappaletta poistettiin jonosta</item>
     </plurals>
     <plurals name="removed_songs_from_playlist">
         <item quantity="one">Poistettu %1$d kappale soittolistasta</item>
@@ -1641,7 +1641,7 @@
     <string name="settings_content_country">Sisällön oletusmaa</string>
     <string name="settings_layouts">Asettelut</string>
     <string name="settings_app_layout">Sovelluksen asettelu</string>
-    <string name="settings_layout_canvas">Taulu</string>
+    <string name="settings_layout_canvas">Immersiivinen</string>
     <string name="settings_layout_studio">Studio</string>
     <string name="settings_layout_stage">Lava</string>
     <string name="settings_layout_flow">Virtaus</string>
@@ -1911,4 +1911,5 @@
     <string name="downloading_count">Ladataan (%1$d)</string>
     <string name="queued">Jonossa</string>
     <string name="stop_downloading">Lopeta lataaminen</string>
+    <string name="canvas">Immersiivinen</string>
 </resources>
