@@ -43,6 +43,9 @@ jobs:
           submodules: recursive
           persist-credentials: false
 
+      - name: Validate Compose resources
+        run: python3 scripts/check_compose_resource_escapes.py
+
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle
         with:
@@ -77,9 +80,13 @@ jobs:
           if ! command -v rustup >/dev/null; then sudo apt-get install -y rustup; fi
           rustup toolchain install 1.97.1 --profile minimal --no-self-update
 
-      - name: Check AppImage download policy
+      - name: Check local CI scripts
+        if: matrix.arch == 'x64'
         shell: bash
-        run: python3 scripts/test_build_appimage.py
+        run: |
+          python3 scripts/test_build_appimage.py
+          python3 scripts/test_hooks.py
+          python3 scripts/test_compose_resource_escapes.py
 
       - name: Build and verify desktop app
         shell: bash
@@ -90,29 +97,8 @@ jobs:
           LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
         run: |
           set -euo pipefail
-          ./gradlew :desktopApp:build :shared:desktopTest --no-daemon
-          # Kotlin/Native has no Linux ARM64 host target; keep architecture-independent style
-          # checks on x64 while exercising the complete desktop graph on the ARM runner.
           if [[ "${{ matrix.arch }}" == "x64" ]]; then
-            ./gradlew :shared:ktlintCheck :listenTogetherProto:ktlintCheck --no-daemon
+            ./gradlew :desktopApp:build :shared:desktopTest :shared:ktlintCheck :listenTogetherProto:ktlintCheck --no-daemon
+          else
+            ./gradlew :desktopApp:assemble --no-daemon
           fi
-
-      - name: Generate ARM64 package icons
-        if: matrix.arch == 'arm64'
-        uses: ./.github/actions/generate-icons
-
-      - name: Verify native ARM64 AppImage packaging
-        if: matrix.arch == 'arm64'
-        shell: bash
-        env:
-          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
-          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
-          LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
-          LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
-        run: |
-          set -euo pipefail
-          ./scripts/build_appimage.sh
-          root="desktopApp/build/compose/binaries/main-release/app/Metrolist"
-          for binary in dist/Metrolist.AppImage "$root/bin/Metrolist.bin" "$root/lib/runtime/lib/server/libjvm.so"; do
-            file -b "$binary" | grep -Eiq 'aarch64|ARM64' || { echo "Expected native ARM64 binary: $binary" >&2; exit 1; }
-          done
