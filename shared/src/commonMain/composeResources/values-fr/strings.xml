@@ -894,4 +894,9 @@
     <string name="persistent_shuffle_desc">La lecture aléatoire reste activée à la lecture d\'un autre titre ou playlist</string>
     <string name="prevent_duplicate_tracks_in_queue">Empêcher les doublons</string>
     <string name="prevent_duplicate_tracks_in_queue_desc">Lorsqu\'un titre est ajouté à la file d\'attente, le supprime de sa position précédente s\'il était déjà dans la file</string>
+    <string name="pinned_to_speed_dial">Épinglé à l\'Accès rapide</string>
+    <string name="remove_from_speed_dial">Retirer de l\'Accès rapide</string>
+    <string name="speed_dial">Accès rapide</string>
+    <string name="pin_to_speed_dial">Épingler à l\'Accès rapide</string>
+    <string name="unpin_from_speed_dial">Retirer de l\'Accès rapide</string>
 </resources>
