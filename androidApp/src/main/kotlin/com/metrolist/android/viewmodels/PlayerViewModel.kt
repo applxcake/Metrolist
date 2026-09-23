@@ -175,6 +175,7 @@ class PlayerViewModel(
                     isLyricsProviderResultsLoading = if (isNewSong) false else _uiState.value.isLyricsProviderResultsLoading,
                     currentLyricLine = if (isNewSong) 0 else _uiState.value.currentLyricLine,
                     manualAiTranslationEnabled = if (isNewSong) false else _uiState.value.manualAiTranslationEnabled,
+                    lyricsTranslationFailed = if (isNewSong) false else _uiState.value.lyricsTranslationFailed,
                     mvVideoId = if (isNewSong) null else _uiState.value.mvVideoId,
                     mvPositionMap = if (isNewSong) null else _uiState.value.mvPositionMap,
                     mvLyricsRetimed = if (isNewSong) false else _uiState.value.mvLyricsRetimed,
@@ -845,7 +846,7 @@ class PlayerViewModel(
         val previousRetimeJob = retimeLyricsJob
         previousFetchJob?.cancel()
         previousRetimeJob?.cancel()
-        _uiState.value = _uiState.value.copy(lyricsQueryTitle = title, lyricsQueryArtist = artist)
+        _uiState.value = _uiState.value.copy(lyricsQueryTitle = title, lyricsQueryArtist = artist, lyricsTranslationFailed = false)
         lyricsFetchJob =
             viewModelScope.launch {
                 previousFetchJob?.join()
@@ -900,7 +901,7 @@ class PlayerViewModel(
                     }
                     if (parsedLyrics.isEmpty()) return@launch
 
-                    val enrichedLyrics = lyricsRepository.enrichLyricsEntries(songId, parsedLyrics, forceAiTranslation)
+                    val enrichedLyrics = enrichLyrics(songId, parsedLyrics, requestId, forceAiTranslation)
                     if (!isCurrentLyricsRequest(songId, requestId)) return@launch
                     if (enrichedLyrics != parsedLyrics) {
                         _uiState.value =
@@ -952,11 +953,7 @@ class PlayerViewModel(
                             } ?: return@launch
                         val parsedLyrics = lyricsDoc.lines
                         val enrichedLyrics =
-                            lyricsRepository.enrichLyricsEntries(
-                                songId,
-                                parsedLyrics,
-                                forceAiTranslation,
-                            )
+                            enrichLyrics(songId, parsedLyrics, requestId, forceAiTranslation)
                         if (isCurrentLyricsRequest(songId, requestId)) {
                             _uiState.value =
                                 _uiState.value.copy(
@@ -1008,11 +1005,7 @@ class PlayerViewModel(
                 if (retimedDoc != null && isCurrentLyricsRequest(songId, requestId)) {
                     Timber.d("[LyricsRetimer] Android: successfully retimed ${retimedDoc.lines.size} lines for $songId")
                     val enrichedRetimed =
-                        lyricsRepository.enrichLyricsEntries(
-                            songId,
-                            retimedDoc.lines,
-                            forceAiTranslation,
-                        )
+                        enrichLyrics(songId, retimedDoc.lines, requestId, forceAiTranslation)
                     if (isCurrentLyricsRequest(songId, requestId)) {
                         _uiState.value =
                             _uiState.value.copy(
@@ -1095,6 +1088,7 @@ class PlayerViewModel(
             _uiState.value.copy(
                 isLyricsLoading = false,
                 isLyricsProviderResultsLoading = false,
+                lyricsTranslationFailed = false,
             )
         lyricsFetchJob =
             viewModelScope.launch {
@@ -1130,13 +1124,27 @@ class PlayerViewModel(
                         _uiState.value = _uiState.value.copy(lyricsSongwriters = ytWriters)
                     }
                 }
-                val enriched = lyricsRepository.enrichLyricsEntries(songId, parsed)
+                val enriched = enrichLyrics(songId, parsed, requestId)
                 if (!isCurrentLyricsRequest(songId, requestId)) return@launch
                 if (enriched != parsed) {
                     _uiState.value = _uiState.value.copy(lyrics = enriched)
                 }
                 retimeLyricsIfVideoModeActive(songId, requestId = requestId)
             }
+    }
+
+    private suspend fun enrichLyrics(
+        songId: String,
+        entries: List<LyricsEntry>,
+        requestId: Long,
+        forceAiTranslation: Boolean = false,
+    ): List<LyricsEntry> {
+        var failed = false
+        val enriched = lyricsRepository.enrichLyricsEntries(songId, entries, forceAiTranslation) { failed = true }
+        if (isCurrentLyricsRequest(songId, requestId)) {
+            _uiState.value = _uiState.value.copy(lyricsTranslationFailed = failed)
+        }
+        return enriched
     }
 
     private fun resolveActiveLyricsOffsetVideoId(
@@ -1193,7 +1201,7 @@ class PlayerViewModel(
         val previousRetimeJob = retimeLyricsJob
         previousFetchJob?.cancel()
         previousRetimeJob?.cancel()
-        _uiState.value = _uiState.value.copy(isLyricsLoading = false)
+        _uiState.value = _uiState.value.copy(isLyricsLoading = false, lyricsTranslationFailed = false)
         lyricsFetchJob =
             viewModelScope.launch {
                 previousFetchJob?.join()
@@ -1227,7 +1235,7 @@ class PlayerViewModel(
                         _uiState.value = _uiState.value.copy(lyricsSongwriters = ytWriters)
                     }
                 }
-                val enriched = lyricsRepository.enrichLyricsEntries(songId, parsed)
+                val enriched = enrichLyrics(songId, parsed, requestId)
                 if (!isCurrentLyricsRequest(songId, requestId)) return@launch
                 if (enriched != parsed) {
                     _uiState.value = _uiState.value.copy(lyrics = enriched)
@@ -1266,6 +1274,7 @@ class PlayerViewModel(
         val isLyricsProviderResultsLoading: Boolean = false,
         val currentLyricLine: Int = 0,
         val manualAiTranslationEnabled: Boolean = false,
+        val lyricsTranslationFailed: Boolean = false,
         val isLyricsVisible: Boolean = false,
         val isLyricsExpanded: Boolean = false,
         val dominantColor: Color = DefaultThemeColor,

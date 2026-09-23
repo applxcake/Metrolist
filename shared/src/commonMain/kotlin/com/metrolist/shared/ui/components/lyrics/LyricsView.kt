@@ -104,6 +104,7 @@ private data class TargetScrollSnapshot(
 @Composable
 fun LyricsView(
     noLyricsText: String,
+    translationErrorText: String? = null,
     autoScrollText: String,
     lyricsProvidedBy: (String) -> String,
     lyrics: List<LyricsEntry>,
@@ -456,7 +457,7 @@ fun LyricsView(
 
                 lyrics.isEmpty() -> {
                     Text(
-                        text = noLyricsText,
+                        text = translationErrorText ?: noLyricsText,
                         style = MaterialTheme.typography.bodyLarge,
                         color = secondaryTextColor,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -714,6 +715,15 @@ fun LyricsView(
                     }
                 }
             }
+        }
+
+        if (translationErrorText != null && lyrics.isNotEmpty() && !isLoading) {
+            Text(
+                text = translationErrorText,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 24.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
 
         AnimatedVisibility(

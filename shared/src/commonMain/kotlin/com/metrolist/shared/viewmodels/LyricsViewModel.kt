@@ -38,6 +38,7 @@ data class LyricsUiState(
     val providerResults: List<LyricsProviderResult> = emptyList(),
     val isProviderResultsLoading: Boolean = false,
     val manualAiTranslationEnabled: Boolean = false,
+    val translationFailed: Boolean = false,
 )
 
 class LyricsViewModel(
@@ -93,6 +94,7 @@ class LyricsViewModel(
                 providerResults = if (isNewSong) emptyList() else current.providerResults,
                 isProviderResultsLoading = false,
                 manualAiTranslationEnabled = forceAiTranslation,
+                translationFailed = false,
             )
         }
 
@@ -161,7 +163,7 @@ class LyricsViewModel(
 
                     val enriched =
                         withContext(workerDispatcher) {
-                            lyricsRepository.enrichLyricsEntries(song.id, parsed, forceAiTranslation)
+                            enrichLyrics(song.id, parsed, requestId, forceAiTranslation)
                         }
 
                     if (requestId == lyricsRequestId && _uiState.value.songId == song.id && enriched != parsed) {
@@ -242,6 +244,7 @@ class LyricsViewModel(
                 songId = song.id,
                 isLoading = true,
                 isProviderResultsLoading = false,
+                translationFailed = false,
             )
         }
 
@@ -262,7 +265,7 @@ class LyricsViewModel(
                     songwriters = lyricsRepository.getSongwriters(song.id)
                 }
 
-                val enriched = lyricsRepository.enrichLyricsEntries(song.id, parsed)
+                val enriched = enrichLyrics(song.id, parsed, requestId)
 
                 if (requestId == lyricsRequestId) {
                     _uiState.update {
@@ -315,7 +318,7 @@ class LyricsViewModel(
         val requestId = if (updatesCurrentSong) ++lyricsRequestId else lyricsRequestId
         val offsetRequestId = lyricsOffsetRequestId
         if (updatesCurrentSong) lyricsFetchJob?.cancel()
-        _uiState.update { if (it.songId == songId) it.copy(isLoading = true) else it }
+        _uiState.update { if (it.songId == songId) it.copy(isLoading = true, translationFailed = false) else it }
         scope.launch {
             try {
                 lyricsWriteMutex.withLock {
@@ -347,7 +350,7 @@ class LyricsViewModel(
                     }
                 val enriched =
                     withContext(workerDispatcher) {
-                        lyricsRepository.enrichLyricsEntries(songId, parsed)
+                        enrichLyrics(songId, parsed, requestId)
                     }
 
                 if (requestId == lyricsRequestId && _uiState.value.songId == songId) {
@@ -390,6 +393,20 @@ class LyricsViewModel(
         } catch (_: Exception) {
             // Prefetch failures are retried if the user opens the next song's lyrics.
         }
+    }
+
+    private suspend fun enrichLyrics(
+        songId: String,
+        entries: List<LyricsEntry>,
+        requestId: Long,
+        forceAiTranslation: Boolean = false,
+    ): List<LyricsEntry> {
+        var failed = false
+        val enriched = lyricsRepository.enrichLyricsEntries(songId, entries, forceAiTranslation) { failed = true }
+        if (requestId == lyricsRequestId && _uiState.value.songId == songId) {
+            _uiState.update { it.copy(translationFailed = failed) }
+        }
+        return enriched
     }
 
     fun clear() {

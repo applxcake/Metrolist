@@ -3118,6 +3118,7 @@ internal fun LyricsViewWithPosition(
 
     LyricsView(
         noLyricsText = stringResource(R.string.lyrics_not_found),
+        translationErrorText = if (uiState.lyricsTranslationFailed) stringResource(R.string.error_occurred) else null,
         autoScrollText = stringResource(R.string.lyrics_auto_scroll_btn),
         lyricsProvidedBy = { providerName ->
             resources.getString(R.string.lyrics_provided_by, providerName)

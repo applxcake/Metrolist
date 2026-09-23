@@ -96,42 +96,6 @@ fun SongMenu(
             }
         }
 
-    duplicatePlaylist?.let { playlist ->
-        AlertDialog(
-            onDismissRequest = { duplicatePlaylist = null },
-            title = { Text(stringResource(R.string.duplicates)) },
-            text = { Text(stringResource(R.string.song_already_in_named_playlist, song.title, playlist.title)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        duplicatePlaylist = null
-                        scope.launch {
-                            withContext(Dispatchers.IO) {
-                                addSongToPlaylist(database, playlist, song, allowDuplicate = true)
-                            }
-                            Toast
-                                .makeText(
-                                    context,
-                                    resources.getString(R.string.added_to_named_playlist, playlist.title),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            onDismiss()
-                        }
-                    },
-                ) { Text(stringResource(R.string.add_anyway)) }
-            },
-            dismissButton = {
-                androidx.compose.foundation.layout.Row {
-                    TextButton(onClick = { duplicatePlaylist = null }) { Text(stringResource(R.string.cancel)) }
-                    TextButton(onClick = {
-                        duplicatePlaylist = null
-                        onDismiss()
-                    }) { Text(stringResource(R.string.skip)) }
-                }
-            },
-        )
-    }
-
     if (showEditDialog) {
         val effectiveSong = SongMetadataState.apply(song)
         EditSongDialog(
@@ -196,10 +160,40 @@ fun SongMenu(
                             }
 
                             AddSongToPlaylistResult.AlreadyPresent -> {
-                                showPlaylistChooser = false
                                 duplicatePlaylist = playlist
                             }
                         }
+                    }
+                },
+            )
+        }
+        duplicatePlaylist?.let { playlist ->
+            AlertDialog(
+                onDismissRequest = { duplicatePlaylist = null },
+                title = { Text(stringResource(R.string.duplicates)) },
+                text = { Text(stringResource(R.string.song_already_in_named_playlist, song.title, playlist.title)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        duplicatePlaylist = null
+                        scope.launch {
+                            withContext(Dispatchers.IO) { addSongToPlaylist(database, playlist, song, allowDuplicate = true) }
+                            Toast
+                                .makeText(
+                                    context,
+                                    resources.getString(R.string.added_to_named_playlist, playlist.title),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            onDismiss()
+                        }
+                    }) { Text(stringResource(R.string.add_anyway)) }
+                },
+                dismissButton = {
+                    androidx.compose.foundation.layout.Row {
+                        TextButton(onClick = { duplicatePlaylist = null }) { Text(stringResource(R.string.cancel)) }
+                        TextButton(onClick = {
+                            duplicatePlaylist = null
+                            onDismiss()
+                        }) { Text(stringResource(R.string.skip)) }
                     }
                 },
             )

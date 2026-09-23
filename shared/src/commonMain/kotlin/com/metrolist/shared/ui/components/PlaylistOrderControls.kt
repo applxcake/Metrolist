@@ -28,7 +28,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,6 +62,9 @@ fun PlaylistOrderControls(
     modifier: Modifier = Modifier,
 ) {
     var sortMenuExpanded by remember { mutableStateOf(false) }
+    val leadingFocusRequester = remember { FocusRequester() }
+    val trailingFocusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     Row(
         modifier =
             modifier
@@ -71,8 +77,13 @@ fun PlaylistOrderControls(
             SplitButtonLayout(
                 leadingButton = {
                     SplitButtonDefaults.TonalLeadingButton(
-                        onClick = { onSortChange(sort.next()) },
+                        onClick = {
+                            // Touch-mode buttons reject focus; release the search field in that case.
+                            if (!leadingFocusRequester.requestFocus()) focusManager.clearFocus()
+                            onSortChange(sort.next())
+                        },
                         enabled = !reorderMode,
+                        modifier = Modifier.focusRequester(leadingFocusRequester),
                     ) {
                         Text(text.sortLabels.getValue(sort), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
@@ -80,17 +91,22 @@ fun PlaylistOrderControls(
                 trailingButton = {
                     SplitButtonDefaults.TonalTrailingButton(
                         checked = sortMenuExpanded,
-                        onCheckedChange = { sortMenuExpanded = it },
+                        onCheckedChange = {
+                            if (it && !trailingFocusRequester.requestFocus()) focusManager.clearFocus()
+                            sortMenuExpanded = it
+                        },
                         enabled = !reorderMode,
                         modifier =
-                            Modifier.clip(
-                                RoundedCornerShape(
-                                    topStart = 4.dp,
-                                    bottomStart = 4.dp,
-                                    topEnd = 24.dp,
-                                    bottomEnd = 24.dp,
+                            Modifier
+                                .focusRequester(trailingFocusRequester)
+                                .clip(
+                                    RoundedCornerShape(
+                                        topStart = 4.dp,
+                                        bottomStart = 4.dp,
+                                        topEnd = 24.dp,
+                                        bottomEnd = 24.dp,
+                                    ),
                                 ),
-                            ),
                         shapes = SplitButtonDefaults.trailingButtonShapesFor(SplitButtonDefaults.MediumContainerHeight),
                     ) {
                         val rotation by animateFloatAsState(

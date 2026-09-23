@@ -65,6 +65,51 @@ class DownloadQueueStateTest {
     }
 
     @Test
+    fun individualCancelSurvivesTrackedSyncWithoutAffectingOtherRequests() {
+        val queued =
+            listOf(
+                DownloadRequest(song("cancelled"), DownloadQueueState.RUNNING, enqueuedAt = 1L),
+                DownloadRequest(song("other"), DownloadQueueState.PAUSED, enqueuedAt = 1L),
+            )
+        val restored =
+            Json.decodeFromString<List<DownloadRequest>>(
+                Json.encodeToString(cancelDownloadQueue(queued, song("cancelled"))),
+            )
+
+        assertEquals(listOf(DownloadQueueState.CANCELLED, DownloadQueueState.PAUSED), restored.map { it.state })
+        assertEquals(
+            listOf(DownloadQueueState.CANCELLED, DownloadQueueState.PAUSED, DownloadQueueState.PAUSED),
+            mergeTrackedPlaylistDownloads(restored, listOf(song("cancelled"), song("other"), song("new")), 2L).map { it.state },
+        )
+        assertEquals(DownloadQueueState.QUEUED, mergeDownloadQueue(restored, listOf(song("cancelled")), 3L).first().state)
+
+        val alreadyStored = cancelDownloadQueue(emptyList(), song("stored"))
+        assertEquals(DownloadQueueState.CANCELLED, alreadyStored.single().state)
+        assertEquals(
+            DownloadQueueState.CANCELLED,
+            mergeTrackedPlaylistDownloads(alreadyStored, listOf(song("stored")), 4L).single().state,
+        )
+    }
+
+    @Test
+    fun finishingWorkerCannotOverwritePersistedCancellation() {
+        val running = DownloadRequest(song("canceled"), DownloadQueueState.RUNNING, enqueuedAt = 1L)
+        val cancelled =
+            Json.decodeFromString<List<DownloadRequest>>(
+                Json.encodeToString(cancelDownloadQueue(listOf(running), song("canceled"))),
+            )
+
+        for (terminal in listOf(DownloadQueueState.COMPLETED, DownloadQueueState.FAILED)) {
+            assertSame(cancelled, updateDownloadQueue(cancelled, "canceled") { it.copy(state = terminal) })
+        }
+        assertSame(cancelled, updateDownloadQueue(cancelled, "canceled") { it.copy(downloadedBytes = 100L) })
+        assertEquals(
+            DownloadQueueState.COMPLETED,
+            updateDownloadQueue(listOf(running), "canceled") { it.copy(state = DownloadQueueState.COMPLETED) }.single().state,
+        )
+    }
+
+    @Test
     fun onlyTerminalBatchesComplete() {
         assertTrue(listOf(DownloadQueueState.COMPLETED).isTerminalBatch())
         assertTrue(listOf(DownloadQueueState.COMPLETED, DownloadQueueState.FAILED).isTerminalBatch())

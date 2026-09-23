@@ -469,6 +469,7 @@ class LyricsRepository(
         videoId: String,
         entries: List<LyricsEntry>,
         forceAiTranslation: Boolean = false,
+        onTranslationFailure: suspend () -> Unit = {},
     ): List<LyricsEntry> {
         if (entries.isEmpty()) return entries
         val nonEmpty =
@@ -533,6 +534,7 @@ class LyricsRepository(
                                 sourceHash = sourceHash,
                                 configKey = configKey,
                                 skipLanguageDetection = forceAiTranslation || activationMode != "Automatic",
+                                onTranslationFailure = onTranslationFailure,
                             )
                         }
                     }
@@ -718,6 +720,7 @@ class LyricsRepository(
         sourceHash: String,
         configKey: String,
         skipLanguageDetection: Boolean,
+        onTranslationFailure: suspend () -> Unit,
     ): LyricsAiResult? {
         val shouldTranslate =
             skipLanguageDetection ||
@@ -730,7 +733,11 @@ class LyricsRepository(
                         baseUrl = Settings.shared.lyricsAiBaseUrl,
                         model = Settings.shared.lyricsAiDetectorModel,
                         systemPrompt = Settings.shared.lyricsAiSystemPrompt,
-                    ).getOrDefault(true)
+                    ).getOrElse { error ->
+                        if (error is CancellationException) throw error
+                        onTranslationFailure()
+                        return null
+                    }
 
         if (!shouldTranslate) {
             updateTranslationCache(videoId, LyricsAiResult(), targetLanguage, translationStyle, sourceHash, configKey, notNeeded = true)
@@ -751,7 +758,11 @@ class LyricsRepository(
                     deepLApiKey = Settings.shared.lyricsDeepLApiKey,
                     deepLFormality = Settings.shared.lyricsDeepLFormality,
                     wordsPerLine = sourceWordsPerLine,
-                ).getOrNull() ?: return null
+                ).getOrElse { error ->
+                    if (error is CancellationException) throw error
+                    onTranslationFailure()
+                    return null
+                }
         updateTranslationCache(videoId, aiResult, targetLanguage, translationStyle, sourceHash, configKey, notNeeded = false)
         return aiResult
     }
