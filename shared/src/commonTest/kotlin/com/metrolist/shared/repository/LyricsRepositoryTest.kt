@@ -295,6 +295,62 @@ class LyricsRepositoryTest {
         }
 
     @Test
+    fun incompleteLongerProviderSegmentationIsReplacedByGeneratedAlignment() {
+        val entry =
+            LyricsEntry(
+                time = 0,
+                text = "東京",
+                words = listOf(WordTimestamp("東京", 0.0, 1.0)),
+                romanizedText = "toukyou",
+                romanizedWords =
+                    listOf(
+                        WordTimestamp("tou", 0.0, 0.5, hasTrailingSpace = true),
+                        WordTimestamp("", 0.5, 1.0),
+                    ),
+            )
+
+        val aligned = assertNotNull(entry.withAlignedRomanizedWords().romanizedWords)
+
+        assertEquals(listOf("toukyou"), aligned.map(WordTimestamp::text))
+        assertEquals(listOf(0.0), aligned.map(WordTimestamp::startTime))
+        assertEquals(listOf(1.0), aligned.map(WordTimestamp::endTime))
+    }
+
+    @Test
+    fun aiDictionaryPreparationUsesCompactLineIndexAfterFiltering() {
+        val sourceEntries =
+            listOf(
+                LyricsEntry(time = 0, text = ""),
+                LyricsEntry(
+                    time = 1_000,
+                    text = "東京",
+                    words = listOf(WordTimestamp("東京", 1.0, 2.0)),
+                ),
+            )
+        val nonEmpty =
+            sourceEntries.mapIndexedNotNull { index, entry ->
+                if (entry.text.isNotBlank() || !entry.words.isNullOrEmpty()) index to entry else null
+            }
+
+        assertEquals(1, nonEmpty.single().first)
+        assertTrue(needsJapaneseDictionaryForAiAlignment(nonEmpty, listOf("toukyou"), null))
+    }
+
+    @Test
+    fun providerRomanizedLineRequiresDictionaryPreparationWithRomanizationDisabled() {
+        val entry =
+            LyricsEntry(
+                time = 0,
+                text = "東京",
+                words = listOf(WordTimestamp("東京", 0.0, 1.0)),
+                romanizedText = "toukyou",
+            )
+
+        assertTrue(needsJapaneseDictionaryPreparation(entry, romanizationEnabled = false))
+        assertFalse(needsJapaneseDictionaryPreparation(entry.copy(romanizedText = null), romanizationEnabled = false))
+    }
+
+    @Test
     fun existingRomanizedLineWithoutWordDataStillNeedsAlignment() {
         val entry =
             LyricsEntry(

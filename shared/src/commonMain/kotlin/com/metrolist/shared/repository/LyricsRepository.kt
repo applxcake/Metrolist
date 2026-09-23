@@ -85,12 +85,44 @@ internal fun needsLocalRomanizationOrAlignment(entry: LyricsEntry): Boolean =
     !hasCompleteRomanizedWords(entry) &&
         (entry.romanizedText.isNullOrBlank() || !entry.words.isNullOrEmpty())
 
+internal fun needsRomanizedWordAlignment(entry: LyricsEntry): Boolean =
+    !entry.isBackground &&
+        !hasCompleteRomanizedWords(entry) &&
+        !entry.romanizedText.isNullOrBlank() &&
+        entry.romanizedText != entry.text &&
+        !entry.words.isNullOrEmpty()
+
+internal fun needsJapaneseDictionaryPreparation(
+    entry: LyricsEntry,
+    romanizationEnabled: Boolean,
+): Boolean =
+    needsRomanizedWordAlignment(entry) ||
+        (romanizationEnabled && needsLocalRomanizationOrAlignment(entry))
+
+internal fun needsJapaneseDictionaryForAiAlignment(
+    nonEmpty: List<Pair<Int, LyricsEntry>>,
+    romanizedLines: List<String>?,
+    romanizedWordsPerLine: List<List<String>?>?,
+): Boolean =
+    nonEmpty.indices.any { translationIndex ->
+        val entry = nonEmpty[translationIndex].second
+        val wordCount = entry.words.orEmpty().count { !entry.isBackground && !it.isBackground }
+        val romanized = romanizedLines?.getOrNull(translationIndex)
+        val aiWords = romanizedWordsPerLine?.getOrNull(translationIndex)
+        !romanized.isNullOrBlank() &&
+            wordCount > 0 &&
+            !hasCompleteRomanizedWords(entry) &&
+            aiWords?.size != wordCount
+    }
+
 private fun mergeRomanizedWords(
     entry: LyricsEntry,
     generated: List<WordTimestamp>,
 ): List<WordTimestamp> {
     val existing = entry.romanizedWords ?: return generated
-    if (existing.size > generated.size) return existing
+    if (existing.size > generated.size) {
+        return if (hasCompleteRomanizedWords(entry)) existing else generated
+    }
     val isAlignedPrefix =
         existing.indices.all { index ->
             val source = entry.words?.getOrNull(index) ?: return@all false
@@ -133,8 +165,8 @@ internal fun alignRomanizedWords(
 }
 
 internal fun LyricsEntry.withAlignedRomanizedWords(): LyricsEntry {
-    if (isBackground || hasCompleteRomanizedWords(this)) return this
-    val romanizedLine = romanizedText?.takeIf { it.isNotBlank() && it != text } ?: return this
+    if (!needsRomanizedWordAlignment(this)) return this
+    val romanizedLine = romanizedText ?: return this
     return alignRomanizedWords(this, romanizedLine, null)?.let { copy(romanizedWords = mergeRomanizedWords(this, it)) } ?: this
 }
 
@@ -591,16 +623,12 @@ class LyricsRepository(
                 }
             if (aiResult != null) {
                 val needsJapaneseDictionaryForAlignment =
-                    nonEmpty.any { (translationIndex, entry) ->
-                        val wordCount = entry.words.orEmpty().count { !entry.isBackground && !it.isBackground }
-                        val romanized = aiResult.romanizedLines?.getOrNull(translationIndex)
-                        val aiWords = aiResult.romanizedWordsPerLine?.getOrNull(translationIndex)
-                        !romanized.isNullOrBlank() &&
-                            wordCount > 0 &&
-                            !hasCompleteRomanizedWords(entry) &&
-                            aiWords?.size != wordCount
-                    }
-                if (romanizationEnabled && enabledLanguages.isNotEmpty() && needsJapaneseDictionaryForAlignment) {
+                    needsJapaneseDictionaryForAiAlignment(
+                        nonEmpty,
+                        aiResult.romanizedLines,
+                        aiResult.romanizedWordsPerLine,
+                    )
+                if (enabledLanguages.isNotEmpty() && needsJapaneseDictionaryForAlignment) {
                     currentCoroutineContext().ensureActive()
                     LyricsRomanizer.prepareJapaneseRomanizationIfNeeded(dictionaryDetectionText, enabledLanguages)
                 }
@@ -653,8 +681,8 @@ class LyricsRepository(
         }
 
         val needsJapaneseDictionary =
-            nonEmpty.any { (index, _) -> needsLocalRomanizationOrAlignment(enriched[index]) }
-        if (romanizationEnabled && enabledLanguages.isNotEmpty() && needsJapaneseDictionary) {
+            nonEmpty.any { (index, _) -> needsJapaneseDictionaryPreparation(enriched[index], romanizationEnabled) }
+        if (enabledLanguages.isNotEmpty() && needsJapaneseDictionary) {
             currentCoroutineContext().ensureActive()
             LyricsRomanizer.prepareJapaneseRomanizationIfNeeded(dictionaryDetectionText, enabledLanguages)
         }
