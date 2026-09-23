@@ -7,8 +7,9 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
-import io.ktor.http.headersOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -18,159 +19,435 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.ktor.http.headersOf as ktorHeadersOf
 
 class LyprioLyricsProviderTest {
+    private fun headersOf(vararg namesAndValues: String) =
+        ktorHeadersOf(
+            *namesAndValues
+                .toList()
+                .chunked(2)
+                .map { (name, value) -> name to listOf(value) }
+                .toTypedArray(),
+        )
+
     @Test
-    fun signsSearchAndAcceptsCanonicalMlx() =
+    fun signsV2SearchAndReturnsPartialLyricsWithoutWaitingForCompletion() =
         runBlocking {
-            val mlx =
-                """
-                {
-                  "version": 2,
-                  "provider": "LYPRIO",
-                  "subprovider": "MUSIXMATCH",
-                  "sourceFormat": "musixmatch-richsync",
-                  "syncType": "word",
-                  "song": {"title": "Never Gonna Give You Up", "artist": "Rick Astley"},
-                  "lines": [{
-                    "startMs": 1000,
-                    "endMs": 2000,
-                    "text": "Never gonna",
-                    "words": [
-                      {"text": "Never ", "startMs": 1000, "endMs": 1500},
-                      {"text": "gonna", "startMs": 1500, "endMs": 2000}
-                    ]
-                  }]
-                }
-                """.trimIndent()
-            val engine =
-                MockEngine { request ->
-                    val body = (request.body as TextContent).text
-                    assertEquals("/v1/lyrics/search", request.url.encodedPath)
-                    assertEquals(TEST_TIMESTAMP.toString(), request.headers["X-Lyprio-Timestamp"])
-                    assertEquals(
-                        request.headers[HttpHeaders.AcceptEncoding]?.contains("gzip"),
-                        true,
-                    )
-                    assertEquals(
-                        lyprioRequestSignature(TEST_KEY, TEST_TIMESTAMP.toString(), body),
-                        request.headers["X-Lyprio-Signature"],
-                    )
-                    val query = Json.parseToJsonElement(body).jsonObject
-                    assertEquals("Never Gonna Give You Up", query.getValue("title").jsonPrimitive.content)
-                    assertEquals("Rick Astley", query.getValue("artist").jsonPrimitive.content)
-                    assertEquals("212", query.getValue("duration").jsonPrimitive.content)
-                    assertEquals("dQw4w9WgXcQ", query.getValue("videoId").jsonPrimitive.content)
-                    assertNull(query["allSources"])
-                    val response =
-                        """{"results":[{"subprovider":"MUSIXMATCH","format":"mlx","syncType":"word","lyrics":""" +
-                            Json.encodeToString(mlx) +
-                            """}]}"""
-                    respond(
-                        response,
-                        HttpStatusCode.OK,
-                        headersOf(HttpHeaders.ContentType, "application/json"),
-                    )
-                }
-            val client = HttpClient(engine)
+            val mlx = """{"version":2,"subprovider":"TEST","song":{},"lines":[{"startMs":1000,"text":"Ready now"}]}"""
+            var timestamp = TEST_TIMESTAMP
+            var requestCount = 0
+            val waits = mutableListOf<Long>()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        requestCount++
+                        val body = (request.body as TextContent).text
+                        assertEquals("/v2/lyrics/search", request.url.encodedPath)
+                        val requestTimestamp = (TEST_TIMESTAMP + requestCount - 1).toString()
+                        assertEquals(requestTimestamp, request.headers["X-Lyprio-Timestamp"])
+                        assertEquals(
+                            lyprioRequestSignature(TEST_KEY, requestTimestamp, body),
+                            request.headers["X-Lyprio-Signature"],
+                        )
+                        if (requestCount == 1) {
+                            respond(
+                                v2Response("pending", complete = false, retryAfterMs = 100L),
+                                HttpStatusCode.Accepted,
+                                headersOf(
+                                    HttpHeaders.ContentType,
+                                    "application/json",
+                                    HttpHeaders.RetryAfter,
+                                    "2",
+                                    "X-Lyprio-Protocol",
+                                    "2",
+                                ),
+                            )
+                        } else {
+                            assertEquals(
+                                "true",
+                                Json
+                                    .parseToJsonElement(body)
+                                    .jsonObject["allSources"]
+                                    ?.jsonPrimitive
+                                    ?.content,
+                            )
+                            respond(
+                                v2Response("ready", complete = false, result = result(mlx)),
+                                HttpStatusCode.OK,
+                                headersOf(HttpHeaders.ContentType, "application/json", "X-Lyprio-Protocol", "2"),
+                            )
+                        }
+                    },
+                )
 
             client.use {
-                val provider =
-                    assertNotNull(
-                        LyprioLyricsProvider.createOrNull(
-                            httpClient = client,
-                            baseUrl = "http://192.168.0.158:8084",
-                            signingKeyBase64 = TEST_KEY_BASE64,
-                            allowInsecureHttp = true,
-                            nowEpochSeconds = { TEST_TIMESTAMP },
-                        ),
-                    )
-                val lyrics =
-                    assertNotNull(
-                        provider.getLyrics(
-                            title = "Never Gonna Give You Up",
-                            artist = "Rick Astley",
-                            duration = 212_900,
-                            album = "Whenever You Need Somebody",
-                            videoId = "dQw4w9WgXcQ",
-                        ),
-                    )
-                assertEquals(mlx, lyrics)
-                val document = MlxParser.parse(lyrics)
-                assertEquals("Lyprio/MUSIXMATCH", lyricsProviderLabel("Lyprio", document))
-                assertEquals("Local", lyricsProviderLabel("Local", document))
+                val provider = provider(client, now = { timestamp++ }, wait = waits::add, jitter = { 7L })
+                val results = provider.getLyricsResults("Song", "Artist", null)
+                assertEquals(2, requestCount)
+                assertEquals(listOf(2_007L), waits)
+                assertEquals(1, results.size)
+                assertEquals(
+                    "Ready now",
+                    MlxParser
+                        .parse(results.single())
+                        .lines
+                        .single()
+                        .text,
+                )
+                assertEquals("Lyprio/TEST", lyricsProviderLabel("Lyprio", MlxParser.parse(results.single())))
             }
         }
 
     @Test
-    fun retriesCleanAutomaticMissWithAllSources() =
+    fun cleanV2MissDoesNotBroadenAutomaticSearch() =
         runBlocking {
-            val mlx =
-                """
-                {"version":2,"song":{},"lines":[{"startMs":1000,"text":"Found lyrics"}]}
-                """.trimIndent()
             var requestCount = 0
             val client =
                 HttpClient(
                     MockEngine { request ->
                         requestCount++
+                        assertEquals("/v2/lyrics/search", request.url.encodedPath)
                         val query = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
-                        val allSources = query["allSources"]?.jsonPrimitive?.content == "true"
-                        val response =
-                            if (allSources) {
-                                """{"results":[{"subprovider":"LRCLIB","format":"mlx","syncType":"line","lyrics":${Json.encodeToString(
-                                    mlx,
-                                )}}]}"""
-                            } else {
-                                """{"results":[]}"""
-                            }
+                        assertNull(query["allSources"])
                         respond(
-                            response,
-                            HttpStatusCode.OK,
-                            headersOf(HttpHeaders.ContentType, "application/json"),
+                            v2Response("not_found", complete = true),
+                            HttpStatusCode.NotFound,
+                            headersOf(HttpHeaders.ContentType, "application/json", "X-Lyprio-Protocol", "2"),
                         )
                     },
                 )
 
             client.use {
-                val provider =
-                    assertNotNull(
-                        LyprioLyricsProvider.createOrNull(
-                            httpClient = client,
-                            baseUrl = "https://lyrics.example",
-                            signingKeyBase64 = TEST_KEY_BASE64,
-                            nowEpochSeconds = { TEST_TIMESTAMP },
-                        ),
-                    )
+                assertNull(provider(client).getLyrics("Missing", "Nobody", null))
+                assertEquals(1, requestCount)
+            }
+        }
 
-                val lyrics = assertNotNull(provider.getLyrics("Song", "Artist", null))
+    @Test
+    fun fallsBackOnlyForUnsupportedRouteAndOptsOutOfServerRomanization() =
+        runBlocking {
+            val mlx = """{"version":2,"song":{},"lines":[{"startMs":1000,"text":"Legacy"}]}"""
+            val paths = mutableListOf<String>()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        paths += request.url.encodedPath
+                        if (request.url.encodedPath == "/v2/lyrics/search") {
+                            respond("{}", HttpStatusCode.NotFound)
+                        } else {
+                            assertEquals("client", request.headers["X-Lyprio-Romanization"])
+                            respond(
+                                """{"results":[${result(mlx)}]}""",
+                                HttpStatusCode.OK,
+                                headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                        }
+                    },
+                )
+
+            client.use {
+                val lyrics = assertNotNull(provider(client).getLyrics("Song", "Artist", null))
+                assertEquals(listOf("/v2/lyrics/search", "/v1/lyrics/search"), paths)
                 assertEquals(
-                    "Found lyrics",
+                    "Legacy",
                     MlxParser
                         .parse(lyrics)
                         .lines
                         .single()
                         .text,
                 )
-                assertEquals(2, requestCount)
             }
         }
 
     @Test
-    fun prefersWordSyncedResultOverEarlierUnsyncedResult() =
+    fun legacyFallbackDoesNotBroadenAnAutomaticMiss() =
         runBlocking {
-            val unsynced =
-                """
-                {"version":2,"song":{},"lines":[{"startMs":1000,"text":"Plain lyrics"}]}
-                """.trimIndent()
+            val paths = mutableListOf<String>()
+            HttpClient(
+                MockEngine { request ->
+                    paths += request.url.encodedPath
+                    val query = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                    assertNull(query["allSources"])
+                    respond("{\"results\":[]}", HttpStatusCode.NotFound)
+                },
+            ).use { client ->
+                assertNull(provider(client).getLyrics("Song", "Artist", null))
+                assertEquals(listOf("/v2/lyrics/search", "/v1/lyrics/search"), paths)
+            }
+        }
+
+    @Test
+    fun methodNotAllowedFallsBackToV1() =
+        runBlocking {
+            val paths = mutableListOf<String>()
+            val v1AllSources = mutableListOf<Boolean>()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        paths += request.url.encodedPath
+                        if (request.url.encodedPath == "/v2/lyrics/search") {
+                            respond("{}", HttpStatusCode.MethodNotAllowed)
+                        } else {
+                            assertEquals("client", request.headers["X-Lyprio-Romanization"])
+                            val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                            v1AllSources += body["allSources"]?.jsonPrimitive?.content == "true"
+                            respond("{\"results\":[]}", HttpStatusCode.NotFound)
+                        }
+                    },
+                )
+
+            client.use {
+                assertNull(provider(client).getLyrics("Missing", "Nobody", null))
+                assertEquals(listOf("/v2/lyrics/search", "/v1/lyrics/search"), paths)
+                assertEquals(listOf(false), v1AllSources)
+            }
+        }
+
+    @Test
+    fun remembersUnsupportedRouteUntilCapabilityCacheExpires() =
+        runBlocking {
+            val mlx = """{"version":2,"song":{},"lines":[{"startMs":1,"text":"Legacy"}]}"""
+            var now = 1_000L
+            var v2Supported = false
+            val paths = mutableListOf<String>()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        paths += request.url.encodedPath
+                        if (request.url.encodedPath == "/v2/lyrics/search" && !v2Supported) {
+                            respond("{}", HttpStatusCode.NotFound)
+                        } else if (request.url.encodedPath == "/v2/lyrics/search") {
+                            respond(
+                                v2Response("not_found", complete = true),
+                                HttpStatusCode.NotFound,
+                                headersOf(HttpHeaders.ContentType, "application/json", "X-Lyprio-Protocol", "2"),
+                            )
+                        } else {
+                            respond(
+                                """{"results":[${result(mlx)}]}""",
+                                HttpStatusCode.OK,
+                            )
+                        }
+                    },
+                )
+
+            client.use {
+                val lyrics = provider(client, now = { now })
+                lyrics.getLyrics("Song", "Artist", null)
+                lyrics.getLyrics("Song", "Artist", null)
+                assertEquals(listOf("/v2/lyrics/search", "/v1/lyrics/search", "/v1/lyrics/search"), paths)
+                now += 600
+                v2Supported = true
+                lyrics.getLyrics("Song", "Artist", null)
+                assertEquals("/v2/lyrics/search", paths.last())
+            }
+        }
+
+    @Test
+    fun exhaustsPendingPollsAsFailureAndPropagatesCancellation() =
+        runBlocking<Unit> {
+            var requestCount = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requestCount++
+                        respond(
+                            v2Response("pending", complete = false, retryAfterMs = 0L),
+                            HttpStatusCode.Accepted,
+                            headersOf(HttpHeaders.ContentType, "application/json", "X-Lyprio-Protocol", "2"),
+                        )
+                    },
+                )
+
+            client.use {
+                val provider = provider(client, wait = {}, jitter = { 1L })
+                assertFailsWith<IllegalStateException> { provider.getLyrics("Song", "Artist", null) }
+                assertEquals(6, requestCount)
+            }
+
+            val cancelledClient =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            v2Response("pending", complete = false, retryAfterMs = 0L),
+                            HttpStatusCode.Accepted,
+                            headersOf(HttpHeaders.ContentType, "application/json", "X-Lyprio-Protocol", "2"),
+                        )
+                    },
+                )
+            cancelledClient.use {
+                val provider = provider(cancelledClient, wait = { throw CancellationException("cancelled") })
+                assertFailsWith<CancellationException> { provider.getLyrics("Song", "Artist", null) }
+            }
+        }
+
+    @Test
+    fun retriesTemporaryAdmissionFailureWithinRetryAfterBudget() =
+        runBlocking {
+            var requestCount = 0
+            val waits = mutableListOf<Long>()
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requestCount++
+                        if (requestCount == 1) {
+                            respond(
+                                v2Response("unavailable", complete = false, retryAfterMs = 500L),
+                                HttpStatusCode.TooManyRequests,
+                                headersOf(
+                                    HttpHeaders.ContentType,
+                                    "application/json",
+                                    HttpHeaders.RetryAfter,
+                                    "2",
+                                    "X-Lyprio-Protocol",
+                                    "2",
+                                ),
+                            )
+                        } else {
+                            respond(
+                                v2Response(
+                                    "ready",
+                                    complete = true,
+                                    result = result("""{"version":2,"song":{},"lines":[{"startMs":1,"text":"ok"}]}"""),
+                                ),
+                                HttpStatusCode.OK,
+                                headersOf(HttpHeaders.ContentType, "application/json", "X-Lyprio-Protocol", "2"),
+                            )
+                        }
+                    },
+                )
+
+            client.use {
+                assertNotNull(provider(client, wait = waits::add, jitter = { 1L }).getLyrics("Song", "Artist", null))
+                assertEquals(2, requestCount)
+                assertEquals(listOf(2_001L), waits)
+            }
+        }
+
+    @Test
+    fun honorsHttpDateRetryAfterWithoutRetryingBeforeItsDeadline() =
+        runBlocking {
+            var requestCount = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requestCount++
+                        respond(
+                            v2Response("unavailable", complete = false, retryAfterMs = 100L),
+                            HttpStatusCode.ServiceUnavailable,
+                            headersOf(
+                                HttpHeaders.ContentType,
+                                "application/json",
+                                HttpHeaders.RetryAfter,
+                                "Thu, 01 Jan 2099 00:00:00 GMT",
+                                "X-Lyprio-Protocol",
+                                "2",
+                            ),
+                        )
+                    },
+                )
+
+            client.use {
+                assertFailsWith<IllegalStateException> { provider(client, wait = {}).getLyrics("Song", "Artist", null) }
+                assertEquals(1, requestCount)
+            }
+        }
+
+    @Test
+    fun boundsHugeRetryAfterAndUsesBodyDelayForMalformedHeader() =
+        runBlocking {
+            var requestCount = 0
+            val waits = mutableListOf<Long>()
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requestCount++
+                        respond(
+                            v2Response("unavailable", complete = false, retryAfterMs = 21_000L),
+                            HttpStatusCode.ServiceUnavailable,
+                            headersOf(HttpHeaders.ContentType, "application/json", "X-Lyprio-Protocol", "2"),
+                        )
+                    },
+                )
+
+            client.use {
+                assertFailsWith<IllegalStateException> {
+                    provider(client, wait = waits::add, jitter = { 1L }).getLyrics("Song", "Artist", null)
+                }
+                assertEquals(1, requestCount)
+                assertTrue(waits.isEmpty())
+            }
+
+            requestCount = 0
+            val invalidDelayClient =
+                HttpClient(
+                    MockEngine {
+                        requestCount++
+                        respond(
+                            v2Response("unavailable", complete = false, retryAfterMs = 100L),
+                            HttpStatusCode.ServiceUnavailable,
+                            headersOf(
+                                HttpHeaders.ContentType,
+                                "application/json",
+                                HttpHeaders.RetryAfter,
+                                "soon",
+                                "X-Lyprio-Protocol",
+                                "2",
+                            ),
+                        )
+                    },
+                )
+            invalidDelayClient.use {
+                assertFailsWith<IllegalStateException> {
+                    provider(invalidDelayClient, wait = waits::add, jitter = { 1L }).getLyrics("Song", "Artist", null)
+                }
+                assertEquals(6, requestCount)
+                assertEquals(List(5) { 101L }, waits)
+            }
+        }
+
+    @Test
+    fun rejectsInvalidProtocolAndOversizedPayloads() =
+        runBlocking<Unit> {
+            val invalidClient =
+                HttpClient(
+                    MockEngine {
+                        respond(v2Response("ready", complete = true), HttpStatusCode.OK)
+                    },
+                )
+            invalidClient.use {
+                assertFailsWith<IllegalStateException> { provider(invalidClient).getLyrics("Song", "Artist", null) }
+            }
+
+            val oversizedClient =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            "{}",
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentLength, (8 * 1024 * 1024 + 1).toString(), "X-Lyprio-Protocol", "2"),
+                        )
+                    },
+                )
+            oversizedClient.use {
+                assertFailsWith<IllegalStateException> { provider(oversizedClient).getLyrics("Song", "Artist", null) }
+            }
+        }
+
+    @Test
+    fun prefersWordSyncedResultAndExplicitlyRequestsAllSources() =
+        runBlocking {
+            val unsynced = """{"version":2,"song":{},"lines":[{"startMs":1000,"text":"Plain lyrics"}]}"""
             val wordSynced =
-                """
-                {"version":2,"song":{},"lines":[{"startMs":1000,"endMs":2000,"text":"Word lyrics","words":[{"text":"Word ","startMs":1000,"endMs":1500},{"text":"lyrics","startMs":1500,"endMs":2000}]}]}
-                """.trimIndent()
+                """{"version":2,"song":{},"lines":[{"startMs":1000,"endMs":2000,"text":"Word lyrics","words":[{"text":"Word ","startMs":1000,"endMs":1500},{"text":"lyrics","startMs":1500,"endMs":2000}]}]}"""
             val response =
-                """{"results":[{"subprovider":"PLAIN","format":"mlx","syncType":"unsynced","lyrics":${Json.encodeToString(
-                    unsynced,
-                )}},{"subprovider":"RICH","format":"mlx","syncType":"word","lyrics":${Json.encodeToString(wordSynced)}}]}"""
+                v2Response(
+                    "ready",
+                    true,
+                    result =
+                        result(unsynced, "PLAIN", "unsynced") + "," + result(wordSynced, "RICH", "word"),
+                )
             val client =
                 HttpClient(
                     MockEngine { request ->
@@ -179,22 +456,13 @@ class LyprioLyricsProviderTest {
                         respond(
                             response,
                             HttpStatusCode.OK,
-                            headersOf(HttpHeaders.ContentType, "application/json"),
+                            headersOf(HttpHeaders.ContentType, "application/json", "X-Lyprio-Protocol", "2"),
                         )
                     },
                 )
 
             client.use {
-                val provider =
-                    assertNotNull(
-                        LyprioLyricsProvider.createOrNull(
-                            httpClient = client,
-                            baseUrl = "https://lyrics.example",
-                            signingKeyBase64 = TEST_KEY_BASE64,
-                            nowEpochSeconds = { TEST_TIMESTAMP },
-                        ),
-                    )
-                val results = provider.getLyricsResults("Song", "Artist", null)
+                val results = provider(client).getLyricsResults("Song", "Artist", null)
                 assertEquals(2, results.size)
                 assertTrue(
                     MlxParser
@@ -217,50 +485,14 @@ class LyprioLyricsProviderTest {
         }
 
     @Test
-    fun distinguishesCleanMissFromServerFailure() =
-        runBlocking {
-            suspend fun request(status: HttpStatusCode): String? {
-                val client =
-                    HttpClient(
-                        MockEngine {
-                            respond(
-                                """{"results":[],"sources":[{"subprovider":"AMLL","status":"not_found"}]}""",
-                                status,
-                                headersOf(HttpHeaders.ContentType, "application/json"),
-                            )
-                        },
-                    )
-                return client.use {
-                    val provider =
-                        assertNotNull(
-                            LyprioLyricsProvider.createOrNull(
-                                httpClient = client,
-                                baseUrl = "https://lyrics.example",
-                                signingKeyBase64 = TEST_KEY_BASE64,
-                                nowEpochSeconds = { TEST_TIMESTAMP },
-                            ),
-                        )
-                    provider.getLyrics("Missing", "Nobody", null)
-                }
-            }
-
-            assertNull(request(HttpStatusCode.NotFound))
-            assertFailsWith<IllegalStateException> { request(HttpStatusCode.BadGateway) }
-            Unit
-        }
-
-    @Test
-    fun parsesCompactJsonLargerThanLegacyTextLineLimit() {
+    fun validatesEndpointAndParsesLargeCompactMlx() {
         val line =
             """{"startMs":1000,"endMs":2000,"text":"Never gonna give you up","words":[{"text":"Never ","startMs":1000,"endMs":1500},{"text":"gonna","startMs":1500,"endMs":2000}]}"""
         val mlx = """{"version":2,"song":{},"lines":[${List(120) { line }.joinToString()}]}"""
 
         assertTrue(mlx.length > 16 * 1024)
         assertEquals(120, MlxParser.parse(mlx).lines.size)
-    }
 
-    @Test
-    fun rejectsCleartextOutsideDebugConfiguration() {
         val client = HttpClient(MockEngine { error("network must not be called") })
         client.use {
             assertNull(
@@ -272,6 +504,39 @@ class LyprioLyricsProviderTest {
             )
         }
     }
+
+    private fun provider(
+        client: HttpClient,
+        now: () -> Long = { TEST_TIMESTAMP },
+        wait: suspend (Long) -> Unit = {},
+        jitter: () -> Long = { 1L },
+    ): LyprioLyricsProvider =
+        assertNotNull(
+            LyprioLyricsProvider.createOrNull(
+                httpClient = client,
+                baseUrl = "https://lyrics.example",
+                signingKeyBase64 = TEST_KEY_BASE64,
+                nowEpochSeconds = now,
+                delayMillis = wait,
+                nextJitterMs = jitter,
+            ),
+        )
+
+    private fun v2Response(
+        status: String,
+        complete: Boolean,
+        retryAfterMs: Long? = null,
+        result: String? = null,
+    ): String =
+        """{"results":[${result.orEmpty()}],"sources":[],"status":"$status","complete":$complete${retryAfterMs?.let {
+            ",\"retryAfterMs\":$it"
+        }.orEmpty()}}"""
+
+    private fun result(
+        lyrics: String,
+        subprovider: String = "TEST",
+        syncType: String = "line",
+    ): String = """{"subprovider":"$subprovider","format":"mlx","syncType":"$syncType","lyrics":${Json.encodeToString(lyrics)}}"""
 
     private companion object {
         const val TEST_TIMESTAMP = 1_800_000_000L

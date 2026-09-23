@@ -391,7 +391,7 @@ object PlayerState {
     val listenTogetherPlaybackRequests: SharedFlow<ListenTogetherPlaybackRequest> = _listenTogetherPlaybackRequests.asSharedFlow()
     private val database by lazy { GlobalContext.get().get<MusicDatabase>() }
     private val musicVideoResolver by lazy { GlobalContext.get().get<MusicVideoResolver>() }
-    private val lyprioCanvasProvider get() = AppState.lyprioCanvasProvider
+    private val directCanvasProvider get() = AppState.directCanvasProvider
     private val scope = CoroutineScope(Dispatchers.Main + Job())
     private val castNetworkAddresses = ::systemCastNetworkAddresses
     val castManager =
@@ -1536,12 +1536,12 @@ object PlayerState {
                 val result =
                     try {
                         withContext(Dispatchers.IO) {
-                            lyprioCanvasProvider?.getCanvases(
+                            directCanvasProvider.getCanvases(
                                 title = song.title,
                                 artist = artist,
                                 album = song.album?.name,
                                 duration = song.duration?.times(1_000),
-                                videoId = song.id,
+                                primaryArtist = song.artists.firstOrNull()?.name,
                             )
                         }
                     } catch (error: CancellationException) {

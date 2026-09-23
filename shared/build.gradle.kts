@@ -1,5 +1,14 @@
 @file:Suppress("UnstableApiUsage")
 
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.OutputFile
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.testing.Test
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.jvm.tasks.Jar
@@ -8,12 +17,16 @@ import org.gradle.jvm.toolchain.JavaToolchainService
 import org.gradle.jvm.toolchain.JvmVendorSpec
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
+import java.io.File
 import java.io.OutputStream
 import java.net.URI
+import java.security.MessageDigest
 import java.util.Base64
 import java.util.Locale
 import java.util.Properties
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -22,6 +35,128 @@ plugins {
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.ksp)
+}
+
+abstract class StripKuromojiDictionaryTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val sourceJar: RegularFileProperty
+
+    @get:OutputFile
+    abstract val outputJar: RegularFileProperty
+
+    @TaskAction
+    fun stripDictionary() {
+        val output = outputJar.get().asFile
+        output.parentFile.mkdirs()
+        ZipFile(sourceJar.get().asFile).use { source ->
+            ZipOutputStream(output.outputStream().buffered()).use { destination ->
+                source
+                    .entries()
+                    .asSequence()
+                    .filter { it.name.endsWith(".class") || it.name in ATTRIBUTION_FILES }
+                    .sortedBy { it.name }
+                    .forEach { entry ->
+                        destination.putNextEntry(ZipEntry(entry.name).apply { time = 0L })
+                        source.getInputStream(entry).use { it.copyTo(destination) }
+                        destination.closeEntry()
+                    }
+            }
+        }
+    }
+
+    private companion object {
+        val ATTRIBUTION_FILES = setOf("META-INF/LICENSE.md", "META-INF/NOTICE.md", "META-INF/CONTRIBUTORS.md")
+    }
+}
+
+abstract class VerifyKuromojiPackagingTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val engineJar: RegularFileProperty
+
+    @TaskAction
+    fun verifyPackaging() {
+        val jar = engineJar.get().asFile
+        ZipFile(jar).use { packaged ->
+            check(packaged.entries().asSequence().all { it.name.endsWith(".class") || it.name.startsWith("META-INF/") })
+            check(packaged.entries().asSequence().none { it.name.endsWith(".bin") })
+            check(listOf("META-INF/LICENSE.md", "META-INF/NOTICE.md", "META-INF/CONTRIBUTORS.md").all { packaged.getEntry(it) != null })
+        }
+        check(jar.length() < 1024 * 1024) { "Code-only Kuromoji artifact is unexpectedly large: ${jar.length()} bytes" }
+        logger.lifecycle("Kuromoji code-only artifact: ${jar.length()} bytes (dictionary payload excluded)")
+    }
+}
+
+abstract class VerifyIosKuromojiPackagingTask : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val resourceDirectory: DirectoryProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val xcodeProject: RegularFileProperty
+
+    @TaskAction
+    fun verifyPackaging() {
+        val resources = resourceDirectory.get().asFile
+        val engine = File(resources, "kuromoji.js")
+        val bootstrap = File(resources, "kuromoji-bootstrap.js")
+
+        fun sha256(file: File): String =
+            MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") {
+                (it.toInt() and 0xff).toString(16).padStart(2, '0')
+            }
+
+        check(sha256(engine) == "ab0ac10f1c4a9b5e246e63e57b04ba14d3a6148cd7e8d62cb97a960d4f85a3e6")
+        check(sha256(bootstrap) == "3a2f75400ef6f04301408701c2a2dbe23e614561df4aea3ab36504e9cca4ceb9")
+        check(File(resources, "kuromoji-LICENSE-2.0.txt").isFile)
+        check(File(resources, "kuromoji-NOTICE.md").isFile)
+        check(resources.listFiles().orEmpty().none { it.name.endsWith(".dat.gz") })
+        val project = xcodeProject.get().asFile.readText()
+        check(
+            listOf(
+                "kuromoji.js in Resources",
+                "kuromoji-bootstrap.js in Resources",
+                "kuromoji-LICENSE-2.0.txt in Resources",
+                "kuromoji-NOTICE.md in Resources",
+            ).all { it in project },
+        )
+    }
+}
+
+val kuromojiIpadicArtifact =
+    configurations.create("kuromojiIpadicArtifact") {
+        isCanBeConsumed = false
+        isCanBeResolved = true
+        isTransitive = false
+    }
+dependencies.add(kuromojiIpadicArtifact.name, libs.kuromoji.ipadic.get())
+val kuromojiCodeOnlyJar = layout.buildDirectory.file("generated/romanizer/kuromoji-ipadic-code-0.9.0.jar")
+val stripKuromojiDictionary =
+    tasks.register<StripKuromojiDictionaryTask>("stripKuromojiIpadicDictionary") {
+        sourceJar.set(layout.file(kuromojiIpadicArtifact.elements.map { it.single().asFile }))
+        outputJar.set(kuromojiCodeOnlyJar)
+    }
+val kuromojiCodeOnlyDependency = files(kuromojiCodeOnlyJar).builtBy(stripKuromojiDictionary)
+val verifyKuromojiPackaging =
+    tasks.register<VerifyKuromojiPackagingTask>("verifyKuromojiPackaging") {
+        dependsOn(stripKuromojiDictionary)
+        engineJar.set(kuromojiCodeOnlyJar)
+    }
+
+val verifyIosKuromojiPackaging =
+    tasks.register<VerifyIosKuromojiPackagingTask>("verifyIosKuromojiPackaging") {
+        resourceDirectory.set(layout.projectDirectory.dir("src/iosMain/resources"))
+        xcodeProject.set(layout.projectDirectory.file("../iosApp/iosApp.xcodeproj/project.pbxproj"))
+    }
+
+tasks.matching { it.name.startsWith("compileKotlinIos") }.configureEach {
+    dependsOn(verifyIosKuromojiPackaging)
+}
+
+tasks.named("check") {
+    dependsOn(verifyKuromojiPackaging, verifyIosKuromojiPackaging)
 }
 
 val appVersion = providers.gradleProperty("appVersion").get()
@@ -173,6 +308,9 @@ kotlin {
                 implementation(libs.ktor.server.websockets)
                 implementation(libs.timber)
 
+                implementation(libs.kuromoji.core)
+                implementation(kuromojiCodeOnlyDependency)
+
                 implementation(libs.media3.exoplayer)
                 implementation(libs.media3.common)
                 implementation(libs.media3.datasource)
@@ -206,7 +344,8 @@ kotlin {
                         }
                     }
                 implementation("org.bytedeco:ffmpeg:8.0.1-1.5.13:$javacppPlatform")
-                implementation(libs.kuromoji.ipadic)
+                implementation(libs.kuromoji.core)
+                implementation(kuromojiCodeOnlyDependency)
                 implementation(libs.pinyin)
                 implementation(libs.dbusJavaCore)
                 implementation(libs.dbusJavaTransportNativeUnix)
@@ -217,6 +356,7 @@ kotlin {
             dependencies {
                 implementation(libs.junit4)
                 implementation(libs.ktor.client.cio)
+                runtimeOnly(libs.kuromoji.ipadic)
             }
         }
         getByName("iosMain") {
@@ -239,6 +379,16 @@ kotlin {
             }
         }
     }
+}
+
+tasks.named<Test>("desktopTest") {
+    environment(
+        "XDG_DATA_HOME",
+        layout.buildDirectory
+            .dir("test-data/xdg")
+            .get()
+            .asFile.absolutePath,
+    )
 }
 
 compose.resources {

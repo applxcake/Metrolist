@@ -16,8 +16,7 @@ import com.metrolist.android.viewmodels.PlaylistViewModel
 import com.metrolist.android.viewmodels.SearchViewModel
 import com.metrolist.android.viewmodels.SettingsViewModel
 import com.metrolist.android.viewmodels.StatsViewModel
-import com.metrolist.shared.BuildConfig
-import com.metrolist.shared.api.artwork.LyprioCanvasProvider
+import com.metrolist.shared.api.artwork.DirectCanvasProvider
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
@@ -64,6 +63,7 @@ val viewModelsModule =
         }
         viewModelOf(::SearchViewModel)
         viewModelOf(::SettingsViewModel)
+        single { DirectCanvasProvider(get()) }
 
         viewModel { params ->
             PlaylistViewModel(
@@ -79,12 +79,7 @@ val viewModelsModule =
                 get(),
                 androidContext().applicationContext as Application,
                 get(),
-                LyprioCanvasProvider.createOrNull(
-                    httpClient = get(),
-                    baseUrl = BuildConfig.LYPRIO_BASE_URL,
-                    signingKeyBase64 = BuildConfig.LYPRIO_HMAC_KEY,
-                    allowInsecureHttp = BuildConfig.DEBUG,
-                ),
+                get(),
                 get(),
             )
         }

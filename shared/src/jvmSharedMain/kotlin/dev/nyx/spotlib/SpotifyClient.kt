@@ -1,13 +1,14 @@
 package meow.nyx.spotlib
 
+import com.metrolist.shared.network.TextResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.request.headers
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
 import io.ktor.http.contentType
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -20,7 +21,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import java.time.Instant
-import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 private const val PAGE_SIZE = 50
 private val OPEN_HOST = Url("https://open.spotify.com/")
@@ -83,14 +84,26 @@ class SpotifyClient internal constructor(
         }
     }
 
+    suspend fun canvasQuery(
+        operation: String,
+        hash: String,
+        variables: JsonObject,
+    ): JsonObject =
+        try {
+            query(operation, hash, variables, 256 * 1024, rateLimitRetries = 0)
+        } catch (error: SpotifySessionExpiredException) {
+            if (!currentSession.hasLoginCookie) throw error
+            attachSession(currentSession.copy(accessToken = null, clientToken = null))
+            query(operation, hash, variables, 256 * 1024, rateLimitRetries = 0)
+        }
+
     suspend fun query(
         operation: String,
         hash: String,
         variables: JsonObject,
+        maxResponseBytes: Int = 2 * 1024 * 1024,
+        rateLimitRetries: Int = 2,
     ): JsonObject {
-        ensureAuth()
-        val accessToken = currentSession.accessToken ?: throw SpotifyAuthException("not logged in (no access token)")
-        val clientToken = currentSession.clientToken ?: throw SpotifyAuthException("not logged in (no client token)")
         val body =
             buildJsonObject {
                 put("variables", variables)
@@ -108,8 +121,12 @@ class SpotifyClient internal constructor(
                     },
                 )
             }
-        val response =
-            api.post(Queries.PATHFINDER_URL) {
+
+        suspend fun postQuery(): TextResponse {
+            ensureAuth()
+            val accessToken = currentSession.accessToken ?: throw SpotifyAuthException("not logged in (no access token)")
+            val clientToken = currentSession.clientToken ?: throw SpotifyAuthException("not logged in (no client token)")
+            return api.post(Queries.PATHFINDER_URL, maxResponseBytes) {
                 headers {
                     append(HttpHeaders.Accept, "application/json")
                     append(HttpHeaders.ContentType, "application/json;charset=UTF-8")
@@ -123,14 +140,22 @@ class SpotifyClient internal constructor(
                 contentType(ContentType.Application.Json)
                 setBody(json.encodeToString(JsonObject.serializer(), body))
             }
-        if (response.status.value == 401) throw SpotifySessionExpiredException("$operation: Spotify session expired")
-        if (response.status.value == 429) {
-            val retryAfterSeconds = response.headers["Retry-After"]?.toLongOrNull() ?: 2L
-            kotlinx.coroutines.delay((retryAfterSeconds * 1000L).milliseconds)
-            return query(operation, hash, variables)
         }
+        var retries = 0
+        var response = postQuery()
+        while (response.status.value == 429 && retries++ < rateLimitRetries) {
+            val retryAfterSeconds = response.headers["Retry-After"]?.toLongOrNull()?.takeIf { it >= 0 } ?: 2L
+            delay(retryAfterSeconds.seconds)
+            response = postQuery()
+        }
+        if (response.status.value == 429) throw SpotifyException("$operation: Spotify rate limited")
+        if (response.status.value == 401) throw SpotifySessionExpiredException("$operation: Spotify session expired")
         if (response.status.value >= 400) throw SpotifyException("$operation: HTTP ${response.status.value}")
-        val data = json.parseToJsonElement(response.bodyAsText()).jsonObject
+        val data =
+            json
+                .parseToJsonElement(
+                    response.body ?: throw SpotifyException("$operation: response too large"),
+                ).jsonObject
         if (data["errors"] != null) throw SpotifyException("$operation: Spotify returned GraphQL errors")
         return data
     }

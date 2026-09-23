@@ -1,11 +1,13 @@
 package meow.nyx.spotlib
 
+import com.metrolist.shared.network.TextResponse
+import com.metrolist.shared.network.bodyAsTextLimited
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
-import io.ktor.client.request.get
 import io.ktor.client.request.header
-import io.ktor.client.request.post
-import io.ktor.client.statement.HttpResponse
+import io.ktor.client.request.prepareGet
+import io.ktor.client.request.preparePost
+import io.ktor.client.statement.HttpStatement
 import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
 import java.net.CookieManager
@@ -73,13 +75,15 @@ internal class ApiHttp(
 ) {
     suspend fun get(
         url: String,
+        maxBytes: Int = 256 * 1024,
         block: HttpRequestBuilder.() -> Unit = {},
-    ): HttpResponse = send(client.get(url) { applyCommon(url, block) })
+    ): TextResponse = send(client.prepareGet(url) { applyCommon(url, block) }, maxBytes)
 
     suspend fun post(
         url: String,
+        maxBytes: Int = 256 * 1024,
         block: HttpRequestBuilder.() -> Unit = {},
-    ): HttpResponse = send(client.post(url) { applyCommon(url, block) })
+    ): TextResponse = send(client.preparePost(url) { applyCommon(url, block) }, maxBytes)
 
     private fun HttpRequestBuilder.applyCommon(
         url: String,
@@ -89,10 +93,14 @@ internal class ApiHttp(
         block()
     }
 
-    private fun send(response: HttpResponse): HttpResponse {
-        response.headers.getAll(HttpHeaders.SetCookie)?.let { jar.capture(response.call.request.url, it) }
-        val request = response.call.request
-        Log.info("${request.method.value} ${request.url.host}${request.url.encodedPath} -> ${response.status.value}")
-        return response
-    }
+    private suspend fun send(
+        statement: HttpStatement,
+        maxBytes: Int,
+    ): TextResponse =
+        statement.execute { response ->
+            response.headers.getAll(HttpHeaders.SetCookie)?.let { jar.capture(response.call.request.url, it) }
+            val request = response.call.request
+            Log.info("${request.method.value} ${request.url.host}${request.url.encodedPath} -> ${response.status.value}")
+            TextResponse(response.status, response.headers, response.bodyAsTextLimited(maxBytes))
+        }
 }

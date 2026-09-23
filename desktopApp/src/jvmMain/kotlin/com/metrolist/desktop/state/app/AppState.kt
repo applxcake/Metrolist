@@ -8,8 +8,7 @@ package com.metrolist.desktop.state
 import com.metrolist.desktop.update.DesktopUpdateManager
 import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.desktop.utils.MprisManager
-import com.metrolist.shared.BuildConfig
-import com.metrolist.shared.api.artwork.LyprioCanvasProvider
+import com.metrolist.shared.api.artwork.DirectCanvasProvider
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.could_not_download_update_manager
@@ -27,14 +26,7 @@ import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 
 object AppState {
-    val lyprioCanvasProvider by lazy {
-        LyprioCanvasProvider.createOrNull(
-            httpClient = GlobalYouTube.client,
-            baseUrl = BuildConfig.LYPRIO_BASE_URL,
-            signingKeyBase64 = BuildConfig.LYPRIO_HMAC_KEY,
-            allowInsecureHttp = BuildConfig.DEBUG,
-        )
-    }
+    val directCanvasProvider by lazy { DirectCanvasProvider(GlobalYouTube.client) }
     internal val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     init {

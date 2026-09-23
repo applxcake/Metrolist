@@ -47,6 +47,7 @@ private val secretKeys =
         "dataSyncId",
         "innerTubeAuthUser",
         "lastFmSession",
+        "spotifySession",
         "listenBrainzToken",
         "lyricsAiApiKey",
         "lyricsDeepLApiKey",
@@ -113,7 +114,7 @@ internal actual fun defaultKmpSettings(): KmpSettings {
     )
 }
 
-private fun migratePublicSecrets(
+internal fun migratePublicSecrets(
     publicProperties: Properties,
     secretStore: SecretStore,
     settingsFile: File,
@@ -145,7 +146,7 @@ private fun migratePublicSecrets(
     if (removedPublic) atomicStore(settingsFile, publicProperties, "Metrolist desktop settings")
 }
 
-private class DesktopFileSettings(
+internal class DesktopFileSettings(
     private val settingsFile: File,
     private val publicProperties: Properties,
     private val secretStore: SecretStore,

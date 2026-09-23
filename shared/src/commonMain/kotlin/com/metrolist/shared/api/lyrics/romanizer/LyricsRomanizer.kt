@@ -396,6 +396,30 @@ object LyricsRomanizer {
         return stripAccents(raw)
     }
 
+    internal suspend fun prepareJapaneseRomanizationIfNeeded(
+        fullText: String,
+        enabledLanguages: Set<String>,
+    ): Boolean {
+        val prefersJapaneseHan = prefersJapaneseHanReading(fullText, enabledLanguages)
+        val needsDictionary =
+            fullText.lineSequence().any { line ->
+                usesJapaneseReading(line, enabledLanguages, prefersJapaneseHan) &&
+                    (containsJapaneseKanji(line) || kanaRomanizationNeedsJapaneseDictionary)
+            }
+        if (!needsDictionary) {
+            return false
+        }
+        return prepareJapaneseRomanizer()
+    }
+
+    private fun usesJapaneseReading(
+        line: String,
+        enabledLanguages: Set<String>,
+        prefersJapaneseHan: Boolean,
+    ): Boolean =
+        "Japanese" in enabledLanguages &&
+            (line.any { it in '\u3040'..'\u30ff' } || (containsJapaneseKanji(line) && prefersJapaneseHan))
+
     suspend fun romanize(
         fullText: String,
         line: String,
@@ -404,11 +428,8 @@ object LyricsRomanizer {
     ): String? =
         withContext(Dispatchers.Default) {
             val detectionText = if (cyrillicByLine) line else fullText
-            val hasKana = line.any { it in '\u3040'..'\u30ff' }
-            val prefersJapaneseHan = prefersJapaneseHanReading(fullText, enabledLanguages)
-            val hasCjk = line.any { it in '\u3400'..'\u9fff' }
-            val isJapanese =
-                "Japanese" in enabledLanguages && (hasKana || (hasCjk && prefersJapaneseHan))
+            val hasCjk = containsJapaneseKanji(line)
+            val isJapanese = usesJapaneseReading(line, enabledLanguages, prefersJapaneseHanReading(fullText, enabledLanguages))
             val isChinese = !isJapanese && "Chinese" in enabledLanguages && hasCjk
 
             when {
@@ -466,11 +487,8 @@ object LyricsRomanizer {
             val detectionText = if (cyrillicByLine) lineToProcess else fullText
             val lineRoman = romanize(fullText, lineToProcess, enabledLanguages, cyrillicByLine) ?: return@withContext null
 
-            val hasKana = lineToProcess.any { it in '\u3040'..'\u30ff' }
-            val prefersJapaneseHan = prefersJapaneseHanReading(fullText, enabledLanguages)
-            val hasCjk = lineToProcess.any { it in '\u3400'..'\u9fff' }
-            val isJapanese =
-                "Japanese" in enabledLanguages && (hasKana || (hasCjk && prefersJapaneseHan))
+            val hasCjk = containsJapaneseKanji(lineToProcess)
+            val isJapanese = usesJapaneseReading(lineToProcess, enabledLanguages, prefersJapaneseHanReading(fullText, enabledLanguages))
             val isChinese = !isJapanese && "Chinese" in enabledLanguages && hasCjk
             val isKorean = "Korean" in enabledLanguages && lineToProcess.any { it in '\uac00'..'\ud7a3' }
             val isArabic = "Arabic" in enabledLanguages && lineToProcess.any { it in '\u0600'..'\u06ff' }

@@ -1,18 +1,28 @@
 package com.metrolist.shared.api.lyrics.romanizer
 
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 class JapaneseRomanizerTest {
     @Test
-    fun mixedJapaneseUsesWholeStringTransliterationAndKeepsKanaBehavior() {
-        for (text in listOf("君の名前", "東京タワー")) {
-            val result = romanizeJapanese(text)
-            assertTrue(result.isNotBlank())
-            assertFalse(result.any { it in '\u3040'..'\u30ff' || it in '\u3400'..'\u9fff' })
+    fun skipsDictionaryPreparationForKanaOnlyLyrics() =
+        runBlocking {
+            assertEquals(false, LyricsRomanizer.prepareJapaneseRomanizationIfNeeded("かなカタカナ", setOf("Japanese")))
         }
+
+    @Test
+    fun chineseLinesWithKanaOnlyJapaneseDoNotDownloadJapaneseDictionary() =
+        runBlocking {
+            assertEquals(false, LyricsRomanizer.prepareJapaneseRomanizationIfNeeded("你好\n世界\nかな", setOf("Japanese", "Chinese")))
+        }
+
+    @Test
+    fun offlineFallbackKeepsKanjiUnchangedInsteadOfApplyingChineseReadings() {
+        assertEquals("君", romanizeJapanese("君"))
+        assertEquals("君の名前", romanizeJapanese("君の名前"))
+        assertEquals("𠮷の", romanizeJapanese("𠮷の"))
+
         val kana = "かなカタカナ"
         assertEquals(LyricsRomanizer.romanizeKana(kana), romanizeJapanese(kana))
         assertEquals(" ", romanizeJapanese(" "))

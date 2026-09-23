@@ -2,10 +2,16 @@ package com.metrolist.shared.api.lyrics.romanizer
 
 import com.metrolist.shared.model.WordTimestamp
 import kotlinx.coroutines.runBlocking
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class LyricsRomanizerTest {
+    @BeforeTest
+    fun installJapaneseDictionaryFixture() {
+        JapaneseRomanizerTestFixture.installDictionary()
+    }
+
     @Test
     fun oversizedRomanizationAlignmentFallsBackToIsolatedGuides() {
         val guides = List(500) { "guide" }
@@ -114,6 +120,13 @@ class LyricsRomanizerTest {
 
             assertEquals("kimi", result?.first)
             assertEquals("kimi", result?.second?.single()?.text)
+        }
+
+    @Test
+    fun preparesJapaneseDictionaryForJvmKanaAndKanjiReadings() =
+        runBlocking {
+            assertEquals(true, LyricsRomanizer.prepareJapaneseRomanizationIfNeeded("かなカタカナ", setOf("Japanese")))
+            assertEquals(true, LyricsRomanizer.prepareJapaneseRomanizationIfNeeded("東京かな", setOf("Japanese")))
         }
 
     @Test
