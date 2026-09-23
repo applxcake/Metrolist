@@ -194,12 +194,110 @@ class LyricsRepositoryTest {
                             .single()
 
                     assertEquals("ya habibi", result.romanizedText)
-                    assertEquals(providerWords, result.romanizedWords)
+                    assertEquals(listOf("ya habibi"), result.romanizedWords?.map(WordTimestamp::text))
+                    assertEquals(0.0, result.romanizedWords?.single()?.startTime)
+                    assertEquals(1.0, result.romanizedWords?.single()?.endTime)
                 }
             } finally {
                 Settings.replaceSharedForTest(null)
             }
         }
+
+    @Test
+    fun partialProviderWordRomanizationIsCompletedLocally() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            try {
+                Settings.shared.lyricsRomanizationEnabled = true
+                Settings.shared.lyricsRomanizeLanguages = "Arabic:true"
+                val sourceWords =
+                    listOf(
+                        WordTimestamp("يا", 0.0, 0.3, hasTrailingSpace = true),
+                        WordTimestamp("حبيبي", 0.3, 0.7, hasTrailingSpace = true),
+                        WordTimestamp("السلام", 0.7, 1.1),
+                    )
+                val providerWord = WordTimestamp("ya", 0.05, 0.25, hasTrailingSpace = true)
+                val entry =
+                    LyricsEntry(
+                        time = 0,
+                        text = "يا حبيبي السلام",
+                        words = sourceWords,
+                        romanizedWords = listOf(providerWord),
+                    )
+                HttpClient(MockEngine { error("Translation client must not be called") }).use { client ->
+                    val result =
+                        LyricsRepository(FakeLyricsFetcher(emptyMap()), LyricsTranslationClient(client))
+                            .enrichLyricsEntries("song", listOf(entry))
+                            .single()
+
+                    val romanizedWords = assertNotNull(result.romanizedWords)
+                    assertEquals(
+                        "ya habibi as-salam",
+                        result.romanizedText
+                            ?.trim()
+                            ?.split(Regex("\\s+"))
+                            ?.joinToString(" "),
+                    )
+                    assertEquals(
+                        "ya habibi as-salam",
+                        romanizedWords
+                            .joinToString(" ") { it.text }
+                            .trim()
+                            .split(Regex("\\s+"))
+                            .joinToString(" "),
+                    )
+                    assertEquals(
+                        listOf(providerWord.startTime) + sourceWords.drop(1).map(WordTimestamp::startTime),
+                        romanizedWords.map(WordTimestamp::startTime),
+                    )
+                    assertEquals(
+                        listOf(providerWord.endTime) + sourceWords.drop(1).map(WordTimestamp::endTime),
+                        romanizedWords.map(WordTimestamp::endTime),
+                    )
+                }
+            } finally {
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun existingRomanizedLineWithoutWordDataStillNeedsAlignment() {
+        val entry =
+            LyricsEntry(
+                time = 0,
+                text = "君のことが好き",
+                words = listOf(WordTimestamp("君の", 0.0, 1.0), WordTimestamp("ことが好き", 1.0, 2.0)),
+                romanizedText = "kimi no koto ga suki",
+            )
+
+        assertTrue(needsLocalRomanizationOrAlignment(entry))
+    }
+
+    @Test
+    fun dictionaryDetectionTextIncludesBackgroundWords() {
+        val inlineBackground =
+            LyricsEntry(
+                time = 0,
+                text = "Main",
+                words =
+                    listOf(
+                        WordTimestamp("Main", 0.0, 0.5),
+                        WordTimestamp("君", 0.5, 1.0, isBackground = true),
+                    ),
+            )
+        val backgroundEntry =
+            LyricsEntry(
+                time = 1,
+                text = "愛",
+                isBackground = true,
+                words = listOf(WordTimestamp("愛", 1.0, 1.5, isBackground = true)),
+            )
+
+        val detectionText = romanizationDetectionText(listOf(inlineBackground, backgroundEntry))
+        assertEquals("Main", translationSourceLine(inlineBackground))
+        assertTrue(detectionText.contains("君"))
+        assertTrue(detectionText.contains("愛"))
+    }
 
     @Test
     fun automaticSelectionRanksAllSuccessfulProvidersByTiming() =
