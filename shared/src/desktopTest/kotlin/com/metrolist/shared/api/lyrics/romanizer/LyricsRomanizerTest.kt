@@ -123,9 +123,9 @@ class LyricsRomanizerTest {
         }
 
     @Test
-    fun preparesJapaneseDictionaryOnlyWhenKanjiReadingsAreNeeded() =
+    fun preparesJapaneseDictionaryForJvmKanaAndKanjiReadings() =
         runBlocking {
-            assertEquals(false, LyricsRomanizer.prepareJapaneseRomanizationIfNeeded("かなカタカナ", setOf("Japanese")))
+            assertEquals(true, LyricsRomanizer.prepareJapaneseRomanizationIfNeeded("かなカタカナ", setOf("Japanese")))
             assertEquals(true, LyricsRomanizer.prepareJapaneseRomanizationIfNeeded("東京かな", setOf("Japanese")))
         }
 

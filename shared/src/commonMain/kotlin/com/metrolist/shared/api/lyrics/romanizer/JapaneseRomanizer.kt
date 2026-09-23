@@ -4,6 +4,8 @@ internal expect fun romanizeJapanese(text: String): String
 
 internal expect suspend fun prepareJapaneseRomanizer(): Boolean
 
+internal expect val kanaRomanizationNeedsJapaneseDictionary: Boolean
+
 internal fun containsJapaneseKanji(text: String): Boolean {
     var index = 0
     while (index < text.length) {

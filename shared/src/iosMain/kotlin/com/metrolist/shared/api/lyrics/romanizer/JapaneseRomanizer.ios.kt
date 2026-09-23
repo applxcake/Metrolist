@@ -45,6 +45,8 @@ import platform.JavaScriptCore.objectForKeyedSubscript
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
+internal actual val kanaRomanizationNeedsJapaneseDictionary = false
+
 internal actual suspend fun prepareJapaneseRomanizer(): Boolean =
     withContext(Dispatchers.Default) {
         dictionaryMutex.withLock {

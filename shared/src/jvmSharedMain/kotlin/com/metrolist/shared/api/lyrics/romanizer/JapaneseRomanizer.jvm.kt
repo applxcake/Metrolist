@@ -16,6 +16,8 @@ import java.io.InputStream
 import java.net.URI
 import javax.net.ssl.HttpsURLConnection
 
+internal actual val kanaRomanizationNeedsJapaneseDictionary = true
+
 internal actual suspend fun prepareJapaneseRomanizer(): Boolean =
     withContext(Dispatchers.IO) {
         runCatching {

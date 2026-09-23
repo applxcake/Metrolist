@@ -401,10 +401,10 @@ object LyricsRomanizer {
         enabledLanguages: Set<String>,
     ): Boolean {
         val hasKana = fullText.any { it in '\u3040'..'\u30ff' }
-        if ("Japanese" !in enabledLanguages ||
-            !containsJapaneseKanji(fullText) ||
-            (!hasKana && !prefersJapaneseHanReading(fullText, enabledLanguages))
-        ) {
+        val hasKanji = containsJapaneseKanji(fullText)
+        val needsDictionaryForKana = hasKana && kanaRomanizationNeedsJapaneseDictionary
+        val needsDictionaryForKanji = hasKanji && (hasKana || prefersJapaneseHanReading(fullText, enabledLanguages))
+        if ("Japanese" !in enabledLanguages || !(needsDictionaryForKana || needsDictionaryForKanji)) {
             return false
         }
         return prepareJapaneseRomanizer()
