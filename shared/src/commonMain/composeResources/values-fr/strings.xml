@@ -227,7 +227,7 @@
     <string name="enable_animated_covers_desc">Affiche les pochettes animées de Spotify et Apple Music à travers Lyprio lorsqu\'elles sont disponibles. Consomme plus d\'espace de stockage et de données mobiles.</string>
     <string name="pause_listen_history">Suspendre l\u0027historique d\u0027écoute</string>
     <string name="queue_youtube_history_when_offline">Différer l\u0027historique YouTube hors connexion</string>
-    <string name="queue_youtube_history_when_offline_desc">La synchronisation des titres éligibles sera retentée une fois la connexion rétablie. L\u0027option de suspension de l\u0027historique de lecture et la durée de conservation de l\u0027historique sont respectées.</string>
+    <string name="queue_youtube_history_when_offline_desc">La synchronisation des titres éligibles sera retentée une fois la connexion rétablie. L\'option de suspension de l\'historique de lecture et la durée de conservation de l\'historique sont respectées.</string>
     <string name="search_history">Historique de recherche</string>
     <string name="pause_search_history">Suspendre l\u0027historique de recherche</string>
     <string name="clear_search_history">Effacer l\u0027historique de recherche</string>
