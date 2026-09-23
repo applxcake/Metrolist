@@ -189,7 +189,7 @@
     <string name="music_video_quality" tools:ignore="MissingTranslation">Calidad del video musical</string>
     <string name="music_video_quality_desc" tools:ignore="MissingTranslation">Resolución por defecto de los videos musicales</string>
     <string name="music_video_quality_smart" tools:ignore="MissingTranslation">Automática</string>
-    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automática (Recomendada)</string>
+    <string name="music_video_quality_auto" tools:ignore="MissingTranslation">Automática</string>
     <string name="music_video_quality_resolution" tools:ignore="MissingTranslation" translatable="false">%1$sp</string>
     <string name="music_video_resolution" tools:ignore="MissingTranslation">Resolución de video</string>
     <string name="music_video_resolution_desc" tools:ignore="MissingTranslation">Cambiar la resolución de este video musical</string>
@@ -227,7 +227,7 @@
     <string name="enable_animated_covers_desc">Muestra portadas animadas de Spotify y Apple Music mediante Lyprio cuando estén disponibles. Usa más almacenamiento y datos móviles.</string>
     <string name="pause_listen_history">Pausar historial de escucha</string>
     <string name="queue_youtube_history_when_offline">Guardar historial de YouTube sin conexión</string>
-    <string name="queue_youtube_history_when_offline_desc">Cuando está habilitado, las canciones que califican para sincronización de historial se reintentarán cuando vuelvas a estar en línea. La pausa del historial y su duración siguen aplicando.</string>
+    <string name="queue_youtube_history_when_offline_desc">Guarda los informes de reproducción en este dispositivo y reintenta tras reconectar mientras la aplicación esté activa. El historial pausado no se registra.</string>
     <string name="search_history">Historial de búsqueda</string>
     <string name="pause_search_history">Pausar el historial de búsqueda</string>
     <string name="clear_search_history">Borrar historial de búsqueda</string>
