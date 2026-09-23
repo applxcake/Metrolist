@@ -86,9 +86,12 @@ class SongDownloadManager(
         DownloadService.start(context)
     }
 
-    fun cancel(songId: String) {
-        synchronized(queueLock) { writeQueue(readQueue().filterNot { it.song.id == songId }) }
-        activeDownloads[songId]?.control?.cancel()
+    fun cancel(song: SongItem) {
+        synchronized(queueLock) {
+            cancellationRevision++
+            writeQueue(cancelDownloadQueue(readQueue(), song))
+        }
+        activeDownloads[song.id]?.control?.cancel()
         showAggregateNotification(force = true)
     }
 
@@ -328,12 +331,9 @@ class SongDownloadManager(
         songId: String,
         transform: (DownloadRequest) -> DownloadRequest,
     ) {
-        val requests = readQueue().toMutableList()
-        val index = requests.indexOfFirst { it.song.id == songId }
-        if (index >= 0) {
-            requests[index] = transform(requests[index])
-            writeQueue(requests)
-        }
+        val queue = readQueue()
+        val updated = updateDownloadQueue(queue, songId, transform)
+        if (updated !== queue) writeQueue(updated)
     }
 
     private fun readQueue(): List<DownloadRequest> =
@@ -552,8 +552,27 @@ internal fun pendingPlaylistDownloads(
     downloadedIds: Set<String>,
 ): List<SongItem> = songs.filter { it.id.isNotBlank() && it.id !in downloadedIds }.distinctBy(SongItem::id)
 
-internal fun cancelDownloadQueue(queue: List<DownloadRequest>): List<DownloadRequest> =
-    queue.map { it.copy(state = DownloadQueueState.CANCELLED) }
+internal fun cancelDownloadQueue(
+    queue: List<DownloadRequest>,
+    song: SongItem? = null,
+): List<DownloadRequest> {
+    val updated = queue.map { if (song == null || it.song.id == song.id) it.copy(state = DownloadQueueState.CANCELLED) else it }
+    return if (song != null && queue.none { it.song.id == song.id }) {
+        updated + DownloadRequest(song, state = DownloadQueueState.CANCELLED, enqueuedAt = System.currentTimeMillis())
+    } else {
+        updated
+    }
+}
+
+internal fun updateDownloadQueue(
+    queue: List<DownloadRequest>,
+    songId: String,
+    transform: (DownloadRequest) -> DownloadRequest,
+): List<DownloadRequest> {
+    val index = queue.indexOfFirst { it.song.id == songId }
+    if (index < 0 || queue[index].state == DownloadQueueState.CANCELLED) return queue
+    return queue.toMutableList().also { it[index] = transform(it[index]) }
+}
 
 internal fun mergeTrackedPlaylistDownloads(
     queue: List<DownloadRequest>,

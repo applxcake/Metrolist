@@ -279,6 +279,83 @@ class LyricsViewModelTest {
         }
 
     @Test
+    fun translationFailuresKeepOriginalLyricsAndDoNotLeakIntoAnotherSong() =
+        runTest {
+            Settings.shared.lyricsAiTranslationEnabled = true
+            Settings.shared.lyricsAiProvider = "OpenRouter"
+            Settings.shared.lyricsAiTargetLanguage = "fr"
+            Settings.shared.lyricsAiApiKey = ""
+            val viewModel = LyricsViewModel(createRepository(), backgroundScope, StandardTestDispatcher(testScheduler))
+
+            viewModel.loadLyrics(testSong, forceAiTranslation = true)
+            runCurrent()
+            assertTrue(viewModel.uiState.value.translationFailed)
+            assertEquals(
+                "Hello world",
+                viewModel.uiState.value.lyrics
+                    .first()
+                    .text,
+            )
+            assertFalse(viewModel.uiState.value.isLoading)
+
+            Settings.shared.lyricsAiTranslationEnabled = false
+            viewModel.loadLyrics(testSong.copy(id = "next"))
+            assertFalse(viewModel.uiState.value.translationFailed)
+            assertTrue(
+                viewModel.uiState.value.lyrics
+                    .isEmpty(),
+            )
+            runCurrent()
+            assertFalse(viewModel.uiState.value.translationFailed)
+            assertEquals("next", viewModel.uiState.value.songId)
+            viewModel.clear()
+            assertFalse(viewModel.uiState.value.translationFailed)
+        }
+
+    @Test
+    fun cancelledTranslationDoesNotPublishFailure() =
+        runTest {
+            Settings.shared.lyricsAiTranslationEnabled = true
+            Settings.shared.lyricsAiProvider = "OpenRouter"
+            Settings.shared.lyricsAiTargetLanguage = "fr"
+            Settings.shared.lyricsAiApiKey = "test-key"
+            val translationStarted = CompletableDeferred<Unit>()
+            val client =
+                HttpClient(
+                    MockEngine {
+                        translationStarted.complete(Unit)
+                        awaitCancellation()
+                    },
+                ).also { clients += it }
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                    ) = LyricsWithProvider(MlxBuilder().meta("TestProvider").line(1_000, "Hello world").build(), provider.name)
+                }
+            val viewModel =
+                LyricsViewModel(
+                    LyricsRepository(fetcher, LyricsTranslationClient(client)),
+                    backgroundScope,
+                    StandardTestDispatcher(testScheduler),
+                )
+
+            viewModel.loadLyrics(testSong, forceAiTranslation = true)
+            runCurrent()
+            translationStarted.await()
+            viewModel.loadLyrics(testSong.copy(id = "next"), forceAiTranslation = true)
+            assertFalse(viewModel.uiState.value.translationFailed)
+            viewModel.clear()
+            runCurrent()
+            assertFalse(viewModel.uiState.value.translationFailed)
+        }
+
+    @Test
     fun clear_resetsState() =
         runTest {
             val repository = createRepository()

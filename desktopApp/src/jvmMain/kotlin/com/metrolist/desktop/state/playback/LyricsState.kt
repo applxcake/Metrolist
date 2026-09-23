@@ -42,6 +42,7 @@ object LyricsState {
     var currentLyricsSongwriters by mutableStateOf<List<String>>(emptyList())
     var currentLyricsEntries by mutableStateOf<List<LyricsEntry>>(emptyList())
     var isLyricsLoading by mutableStateOf(false)
+    var translationFailed by mutableStateOf(false)
     var currentLyricsProvider by mutableStateOf<String?>(null)
     var currentLyricsOffsetMs by mutableStateOf(0)
     var providerResults by mutableStateOf<List<LyricsProviderResult>>(emptyList())
@@ -137,6 +138,7 @@ object LyricsState {
         currentLyricsAgents = emptyMap()
         currentLyricsSongwriters = emptyList()
         currentLyricsEntries = emptyList()
+        translationFailed = false
         currentLyricsSongId = null
         isLyricsLoading = false
         currentLyricsProvider = null
@@ -176,6 +178,7 @@ object LyricsState {
         currentLyricsAgents = emptyMap()
         currentLyricsSongwriters = emptyList()
         currentLyricsEntries = emptyList()
+        translationFailed = false
         currentLyricsSongId = song.id
         currentLyricsProvider = null
         currentLyricsOffsetMs = 0
@@ -233,7 +236,7 @@ object LyricsState {
                         }
                     }
 
-                    val enriched = withContext(Dispatchers.IO) { lyricsRepository.enrichLyricsEntries(song.id, parsed) }
+                    val enriched = enrichLyrics(song.id, parsed, requestId)
                     if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                     if (enriched != parsed) currentLyricsEntries = enriched
 
@@ -287,7 +290,7 @@ object LyricsState {
                                 "fetchLyrics: Retiming succeeded (${retimedDoc.lines.size} lines retimed). Updating currentLyricsEntries.",
                             )
                             val enrichedRetimed =
-                                withContext(Dispatchers.IO) { lyricsRepository.enrichLyricsEntries(song.id, retimedDoc.lines) }
+                                enrichLyrics(song.id, retimedDoc.lines, requestId)
                             if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                             currentLyricsEntries = enrichedRetimed
                             currentLyricsAgents = retimedDoc.agents
@@ -366,6 +369,7 @@ object LyricsState {
         previousRetimeJob?.cancel()
         providerResultsJob?.cancel()
         isLyricsLoading = true
+        translationFailed = false
         isProviderResultsLoading = false
         lyricsFetchJob =
             AppState.scope.launch {
@@ -394,7 +398,7 @@ object LyricsState {
                             currentLyricsSongwriters = ytSongwriters
                         }
                     }
-                    val enriched = withContext(Dispatchers.IO) { lyricsRepository.enrichLyricsEntries(song.id, parsed) }
+                    val enriched = enrichLyrics(song.id, parsed, requestId)
                     if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                     if (enriched != parsed) currentLyricsEntries = enriched
                     retimeCurrentLyricsIfPossible()
@@ -433,6 +437,7 @@ object LyricsState {
         previousFetchJob?.cancel()
         previousRetimeJob?.cancel()
         isLyricsLoading = false
+        translationFailed = false
         lyricsFetchJob =
             AppState.scope.launch {
                 withContext(Dispatchers.IO) {
@@ -451,11 +456,27 @@ object LyricsState {
                 currentLyricsEntries = parsed
                 currentLyricsProvider = LOCAL_LYRICS_PROVIDER
                 mvLyricsRetimed = false
-                val enriched = withContext(Dispatchers.IO) { lyricsRepository.enrichLyricsEntries(song.id, parsed) }
+                val enriched = enrichLyrics(song.id, parsed, requestId)
                 if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                 if (enriched != parsed) currentLyricsEntries = enriched
                 retimeCurrentLyricsIfPossible()
             }
+    }
+
+    private suspend fun enrichLyrics(
+        songId: String,
+        entries: List<LyricsEntry>,
+        requestId: Long,
+    ): List<LyricsEntry> {
+        var failed = false
+        val enriched =
+            withContext(Dispatchers.IO) {
+                lyricsRepository.enrichLyricsEntries(songId, entries) { failed = true }
+            }
+        withContext(Dispatchers.Main) {
+            if (PlayerState.currentTrack?.id == songId && requestId == lyricsRequestId) translationFailed = failed
+        }
+        return enriched
     }
 
     fun updateLyricsProviderOrder(order: List<LyricsProvider>) {
@@ -536,7 +557,7 @@ object LyricsState {
                         null
                     }
                 if (retimedDoc != null && PlayerState.currentTrack?.id == songId && requestId == lyricsRequestId) {
-                    val enriched = withContext(Dispatchers.IO) { lyricsRepository.enrichLyricsEntries(songId, retimedDoc.lines) }
+                    val enriched = enrichLyrics(songId, retimedDoc.lines, requestId)
                     if (PlayerState.currentTrack?.id == songId && requestId == lyricsRequestId) {
                         currentLyricsEntries = enriched
                         currentLyricsAgents = retimedDoc.agents
@@ -558,7 +579,7 @@ object LyricsState {
         lyricsRetimingJob =
             AppState.scope.launch {
                 val document = withContext(Dispatchers.Default) { LyricsUtils.parseMlxDocument(rawLyricsText) } ?: return@launch
-                val enriched = withContext(Dispatchers.IO) { lyricsRepository.enrichLyricsEntries(songId, document.lines) }
+                val enriched = enrichLyrics(songId, document.lines, requestId)
                 if (PlayerState.currentTrack?.id == songId && requestId == lyricsRequestId) {
                     currentLyricsEntries = enriched
                     currentLyricsAgents = document.agents

@@ -651,10 +651,7 @@ fun AutoPlaylistScreen(
             onRemove =
                 if (currentType == "cached") {
                     {
-                        scope.launch {
-                            songDownloadManager.cancel(song.id)
-                            audioCacheManager.removeCache(song.id)
-                        }
+                        scope.launch { audioCacheManager.removeCache(song.id) }
                     }
                 } else {
                     null
@@ -749,8 +746,12 @@ fun AutoPlaylistScreen(
                     showSelectedRemovalConfirmation = false
                     scope.launch {
                         ids.forEach { id ->
-                            songDownloadManager.cancel(id)
-                            if (currentType == "downloaded") audioCacheManager.removeDownload(id) else audioCacheManager.removeCache(id)
+                            if (currentType == "downloaded") {
+                                songs.firstOrNull { it.id == id }?.let(songDownloadManager::cancel)
+                                audioCacheManager.removeDownload(id)
+                            } else {
+                                audioCacheManager.removeCache(id)
+                            }
                         }
                         selectedSongIds = emptySet()
                     }

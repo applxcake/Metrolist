@@ -58,6 +58,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.close_fullscreen_player
 import com.metrolist.shared.generated.resources.copy
+import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.local
 import com.metrolist.shared.generated.resources.lyrics_auto_scroll_btn
 import com.metrolist.shared.generated.resources.lyrics_provided_by
@@ -254,6 +255,14 @@ private fun LyricsSection() {
     Box(modifier = Modifier.fillMaxSize()) {
         LyricsView(
             noLyricsText = stringResource(Res.string.no_lyrics_for_this_track),
+            translationErrorText =
+                if (isMatchingTrack &&
+                    LyricsState.translationFailed
+                ) {
+                    stringResource(Res.string.error_occurred)
+                } else {
+                    null
+                },
             autoScrollText = stringResource(Res.string.lyrics_auto_scroll_btn),
             lyricsProvidedBy = { provider -> String.format(lyricsProvidedByFmt, provider) },
             lyrics = lyrics,

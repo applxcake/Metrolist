@@ -108,6 +108,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_art
 import com.metrolist.shared.generated.resources.cast
 import com.metrolist.shared.generated.resources.collapse
+import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.expand
 import com.metrolist.shared.generated.resources.local
 import com.metrolist.shared.generated.resources.lyrics_auto_scroll_btn
@@ -704,6 +705,12 @@ fun PlayerScreen(
 
                                 LyricsView(
                                     noLyricsText = stringResource(Res.string.lyrics_not_found),
+                                    translationErrorText =
+                                        if (lyricsUiState.songId == song.id && lyricsUiState.translationFailed) {
+                                            stringResource(Res.string.error_occurred)
+                                        } else {
+                                            null
+                                        },
                                     autoScrollText = stringResource(Res.string.lyrics_auto_scroll_btn),
                                     lyricsProvidedBy = { providerName ->
                                         providedByTemplate.replace("%s", providerName)
@@ -1890,6 +1897,12 @@ private fun TabletPlayerContent(
 
                     LyricsView(
                         noLyricsText = stringResource(Res.string.lyrics_not_found),
+                        translationErrorText =
+                            if (lyricsUiState.songId == song.id && lyricsUiState.translationFailed) {
+                                stringResource(Res.string.error_occurred)
+                            } else {
+                                null
+                            },
                         autoScrollText = stringResource(Res.string.lyrics_auto_scroll_btn),
                         lyricsProvidedBy = { providerName ->
                             providedByTemplate.replace("%s", providerName)
@@ -2012,6 +2025,12 @@ private fun LandscapePlayerContent(
 
                             LyricsView(
                                 noLyricsText = stringResource(Res.string.lyrics_not_found),
+                                translationErrorText =
+                                    if (lyricsUiState.songId == song.id && lyricsUiState.translationFailed) {
+                                        stringResource(Res.string.error_occurred)
+                                    } else {
+                                        null
+                                    },
                                 autoScrollText = stringResource(Res.string.lyrics_auto_scroll_btn),
                                 lyricsProvidedBy = { providerName ->
                                     providedByTemplate.replace("%s", providerName)

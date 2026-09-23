@@ -17,6 +17,10 @@ import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -33,6 +37,55 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LyricsRepositoryTest {
+    @Test
+    fun detectorFailureReportsErrorAndRetainsOriginalLyrics() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            try {
+                Settings.shared.lyricsAiTranslationEnabled = true
+                Settings.shared.lyricsAiActivationMode = "Automatic"
+                Settings.shared.lyricsAiProvider = "OpenRouter"
+                Settings.shared.lyricsAiTargetLanguage = "fr"
+                Settings.shared.lyricsAiApiKey = "test-key"
+                HttpClient(MockEngine { respond(content = "", status = HttpStatusCode.Unauthorized) }).use { client ->
+                    val repository = LyricsRepository(FakeLyricsFetcher(emptyMap()), LyricsTranslationClient(client))
+                    val original = listOf(LyricsEntry(time = 0, text = "Hello world"))
+                    var failures = 0
+                    assertEquals(original, repository.enrichLyricsEntries("song", original) { failures++ })
+                    assertEquals(1, failures)
+                }
+            } finally {
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun failedTranslationCanSucceedOnRetry() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            try {
+                Settings.shared.lyricsAiTranslationEnabled = true
+                Settings.shared.lyricsAiProvider = "DeepL"
+                Settings.shared.lyricsAiTargetLanguage = "fr"
+                HttpClient(MockEngine { respond("""{"translations":[{"text":"Bonjour"}]}""") }) {
+                    install(ContentNegotiation) { json() }
+                }.use { client ->
+                    val repository = LyricsRepository(FakeLyricsFetcher(emptyMap()), LyricsTranslationClient(client))
+                    val original = listOf(LyricsEntry(time = 0, text = "Hello"))
+                    var failures = 0
+                    assertEquals(original, repository.enrichLyricsEntries("song", original) { failures++ })
+                    assertEquals(1, failures)
+
+                    Settings.shared.lyricsDeepLApiKey = "test-key"
+                    val translated = repository.enrichLyricsEntries("song", original) { failures++ }
+                    assertEquals(1, failures)
+                    assertEquals("Bonjour", translated.single().translatedText)
+                }
+            } finally {
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
     @Test
     fun translationExcludesInlineBackgroundVocals() {
         val entry =
