@@ -1541,6 +1541,7 @@ object PlayerState {
                                 artist = artist,
                                 album = song.album?.name,
                                 duration = song.duration?.times(1_000),
+                                primaryArtist = song.artists.firstOrNull()?.name,
                             )
                         }
                     } catch (error: CancellationException) {

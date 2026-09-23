@@ -53,7 +53,7 @@ class DirectCanvasProviderTest {
                                     """{"data":{"trackUnion":{"canvas":{"url":"https://canvaz.scdn.co/canvas.mp4"}}}}"""
                                 }
 
-                                url == "https://music.apple.com/" -> {
+                                url == "https://music.apple.com/de/browse" -> {
                                     """<script type="module" crossorigin src="/assets/index.js"></script>"""
                                 }
 
@@ -99,7 +99,11 @@ class DirectCanvasProviderTest {
                         val status = if (url.contains("/search") && searches++ == 0) HttpStatusCode.Unauthorized else HttpStatusCode.OK
                         val body =
                             when {
-                                url == "https://music.apple.com/" -> {
+                                url == "https://music.apple.com/jp/browse" -> {
+                                    return@MockEngine respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "/jp/new"))
+                                }
+
+                                url == "https://music.apple.com/jp/new" -> {
                                     """<script type="module" crossorigin src="/assets/index.js"></script>"""
                                 }
 
@@ -129,12 +133,11 @@ class DirectCanvasProviderTest {
         }
 
     @Test
-    fun spotify401RefreshesOnlyOnceAndNegativeResultIsCached() =
+    fun spotify401RefreshesOnlyOnceAndClearsRejectedSession() =
         runBlocking {
             var searches = 0
             var tokenRefreshes = 0
-            val writes = mutableListOf<String>()
-            val session =
+            var session =
                 Json.encodeToString(
                     SpotifySession(mapOf("sp_dc" to "own-cookie"), "stale", 4_000_000_000_000, "client", System.currentTimeMillis()),
                 )
@@ -157,7 +160,7 @@ class DirectCanvasProviderTest {
                                 respond("""{"granted_token":{"token":"new-client"}}""")
                             }
 
-                            url == "https://music.apple.com/" -> {
+                            url == "https://music.apple.com/jp/browse" -> {
                                 respond("")
                             }
 
@@ -168,12 +171,12 @@ class DirectCanvasProviderTest {
                     },
                 )
             client.use {
-                val provider = DirectCanvasProvider(client, { session }, { "JP" }, { "ja-JP" }, saveSession = { writes += it })
+                val provider = DirectCanvasProvider(client, { session }, { "JP" }, { "ja-JP" }, saveSession = { session = it })
                 assertEquals(DirectCanvasUrls(), provider.getCanvases("Song", "Artist", null))
                 assertEquals(DirectCanvasUrls(), provider.getCanvases("Song", "Artist", null))
                 assertEquals(2, searches)
                 assertEquals(1, tokenRefreshes)
-                assertEquals("", writes.last())
+                assertEquals("", session)
             }
         }
 
@@ -200,7 +203,7 @@ class DirectCanvasProviderTest {
                                 respond("""{"data":{"searchV2":{"topResultsV2":{"itemsV2":[]}}}}""")
                             }
 
-                            url == "https://music.apple.com/" -> {
+                            url == "https://music.apple.com/jp/browse" -> {
                                 respond("")
                             }
 
@@ -220,13 +223,61 @@ class DirectCanvasProviderTest {
         }
 
     @Test
+    fun rejectsAppleBootstrapRedirectToUntrustedHost() =
+        runBlocking {
+            var calls = 0
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        calls++
+                        assertEquals("https://music.apple.com/jp/browse", request.url.toString())
+                        respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://evil.example/"))
+                    },
+                )
+            client.use {
+                val result = DirectCanvasProvider(client, { "" }, { "JP" }, { "ja-JP" }).getCanvases("Song", "Artist", null)
+                assertEquals(DirectCanvasUrls(), result)
+                assertEquals(1, calls)
+            }
+        }
+
+    @Test
     fun rejectsMismatchedTracksUntrustedUrlsAndCancelledWork() =
         runBlocking {
             assertFalse(DirectCanvasProvider.matches("Song", "Artist", "Album", 200_000, "Song", "Artist", "Album", 250_000))
             assertFalse(DirectCanvasProvider.matches("Song", "Artist", null, null, "Song", "Someone Else", null, null))
             assertFalse(DirectCanvasProvider.matches("Song", "DJ Snake", null, null, "Song", "DJ Khaled", null, null))
             assertTrue(DirectCanvasProvider.matches("Song", "Beyonce", null, null, "Song", "Beyoncé", null, null))
-            assertTrue(DirectCanvasProvider.matches("Song", "DJ Snake, Guest", null, null, "Song", "DJ Snake", null, null))
+            assertFalse(DirectCanvasProvider.matches("Song", "Tyler, the Creator", null, null, "Song", "Tyler, the Composer", null, null))
+            assertFalse(DirectCanvasProvider.matches("Song", "DJ Snake, Guest", null, null, "Song", "DJ Snake", null, null))
+            assertTrue(
+                DirectCanvasProvider.matches(
+                    "Song",
+                    "DJ Snake, Guest",
+                    null,
+                    null,
+                    "Song",
+                    "DJ Snake",
+                    null,
+                    null,
+                    primaryArtist = "DJ Snake",
+                    foundPrimaryArtist = "DJ Snake",
+                ),
+            )
+            assertFalse(
+                DirectCanvasProvider.matches(
+                    "Song",
+                    "Tyler, the Creator",
+                    null,
+                    null,
+                    "Song",
+                    "Tyler, the Composer",
+                    null,
+                    null,
+                    primaryArtist = "Tyler, the Creator",
+                    foundPrimaryArtist = "Tyler, the Composer",
+                ),
+            )
             assertFalse(DirectCanvasProvider.trustedMedia("https://canvaz.scdn.co.evil.example/file", false))
             assertFalse(DirectCanvasProvider.trustedMedia("http://mvod.itunes.apple.com/file", true))
             assertFalse(DirectCanvasProvider.trustedMedia("https://user:pass@mvod.itunes.apple.com/file", true))

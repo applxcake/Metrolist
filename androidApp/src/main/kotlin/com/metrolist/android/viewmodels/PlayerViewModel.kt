@@ -413,6 +413,7 @@ class PlayerViewModel(
                             artist = artist,
                             album = song.album?.name,
                             duration = song.duration.toDurationMillis(),
+                            primaryArtist = song.artists.firstOrNull()?.name,
                         )
                     } catch (error: CancellationException) {
                         throw error

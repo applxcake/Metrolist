@@ -8,6 +8,7 @@ import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import io.ktor.http.HttpHeaders
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import io.ktor.http.isSuccess
@@ -29,6 +30,7 @@ import meow.nyx.spotlib.SpotifyClient
 import meow.nyx.spotlib.SpotifyConfig
 import meow.nyx.spotlib.SpotifySession
 import meow.nyx.spotlib.SpotifySessionExpiredException
+import java.net.URI
 import java.text.Normalizer
 import java.util.Base64
 import java.util.Locale
@@ -66,19 +68,20 @@ class DirectCanvasProvider(
         artist: String,
         duration: Long?,
         album: String? = null,
+        primaryArtist: String? = null,
     ): DirectCanvasUrls {
         if (title.isBlank() || artist.isBlank()) return DirectCanvasUrls()
         val login = session()
         val storefront = country().lowercase(Locale.ROOT)
         val lang = language()
-        val key = listOf(title, artist, duration, album, storefront, lang, login.isNotBlank())
+        val key = listOf(title, artist, primaryArtist, duration, album, storefront, lang, login.isNotBlank())
         // ponytail: one lock serializes cold lookups; use per-key jobs if artwork throughput becomes a problem.
         return mutex.withLock {
             cache[key]?.takeIf { it.second > now() }?.let { return@withLock it.first }
             val result =
                 DirectCanvasUrls(
-                    spotify = attempt { spotify(title, artist, album, duration, login) },
-                    appleMusic = attempt { apple(title, artist, album, duration, storefront, lang) },
+                    spotify = attempt { spotify(title, artist, primaryArtist, album, duration, login) },
+                    appleMusic = attempt { apple(title, artist, primaryArtist, album, duration, storefront, lang) },
                 )
             cache[key] = result to (now() + if (result.spotify == null && result.appleMusic == null) 60_000 else 300_000)
             while (cache.size > 32) cache.remove(cache.keys.first())
@@ -98,6 +101,7 @@ class DirectCanvasProvider(
     private suspend fun spotify(
         title: String,
         artist: String,
+        primaryArtist: String?,
         album: String?,
         duration: Long?,
         login: String,
@@ -108,10 +112,14 @@ class DirectCanvasProvider(
         try {
             SpotifyClient.create(SpotifyConfig(engine = http.engine, logLevel = LogLevel.NONE)).use { client ->
                 client.attachSession(stored)
+                var rejected = false
                 try {
-                    return spotifyCanvas(client, title, artist, album, duration)
+                    return spotifyCanvas(client, title, artist, primaryArtist, album, duration)
+                } catch (error: SpotifySessionExpiredException) {
+                    rejected = true
+                    throw error
                 } finally {
-                    if (client.session != stored && session() == login) saveSession(json.encodeToString(client.session))
+                    if (!rejected && client.session != stored && session() == login) saveSession(json.encodeToString(client.session))
                 }
             }
         } catch (error: SpotifySessionExpiredException) {
@@ -124,6 +132,7 @@ class DirectCanvasProvider(
         client: SpotifyClient,
         title: String,
         artist: String,
+        primaryArtist: String?,
         album: String?,
         duration: Long?,
     ): String? {
@@ -159,14 +168,15 @@ class DirectCanvasProvider(
             val track = (item as? JsonObject)?.obj("item")?.obj("data") ?: continue
             if (track.text("__typename") != "Track") continue
             val id = track.text("id") ?: continue
-            val artists =
+            val artistNames =
                 track
                     .obj("artists")
                     ?.array("items")
                     .orEmpty()
                     .mapNotNull {
                         (it as? JsonObject)?.obj("profile")?.text("name")
-                    }.joinToString(", ")
+                    }
+            val artists = artistNames.joinToString(", ")
             if (!matches(
                     title,
                     artist,
@@ -176,6 +186,8 @@ class DirectCanvasProvider(
                     artists,
                     track.obj("albumOfTrack")?.text("name"),
                     track.obj("duration")?.text("totalMilliseconds")?.toLongOrNull(),
+                    primaryArtist,
+                    artistNames.firstOrNull(),
                 )
             ) {
                 continue
@@ -195,15 +207,16 @@ class DirectCanvasProvider(
     private suspend fun apple(
         title: String,
         artist: String,
+        primaryArtist: String?,
         album: String?,
         duration: Long?,
         storefront: String,
         lang: String,
     ): String? {
         if (!storefront.matches(Regex("[a-z]{2}")) || lang.isBlank()) return null
-        val auth = developerToken() ?: return null
+        val auth = developerToken(storefront) ?: return null
         val search =
-            appleJson("https://amp-api.music.apple.com/v1/catalog/$storefront/search", auth) {
+            appleJson("https://amp-api.music.apple.com/v1/catalog/$storefront/search", auth, storefront) {
                 parameter("types", "songs")
                 parameter("term", "$title $artist")
                 parameter("limit", 10)
@@ -228,12 +241,14 @@ class DirectCanvasProvider(
                     attrs.text("artistName"),
                     attrs.text("albumName"),
                     attrs.text("durationInMillis")?.toLongOrNull(),
+                    primaryArtist,
+                    attrs.text("artistName"),
                 )
             ) {
                 continue
             }
             val detail =
-                appleJson("https://amp-api.music.apple.com/v1/catalog/$storefront/songs/$id", token?.first ?: auth) {
+                appleJson("https://amp-api.music.apple.com/v1/catalog/$storefront/songs/$id", token?.first ?: auth, storefront) {
                     parameter("include", "albums")
                     parameter("extend", "editorialVideo")
                     parameter("l", lang)
@@ -260,6 +275,7 @@ class DirectCanvasProvider(
     private suspend fun appleJson(
         url: String,
         auth: String,
+        storefront: String,
         params: HttpRequestBuilder.() -> Unit,
     ): JsonObject? {
         var authorization = auth
@@ -273,7 +289,7 @@ class DirectCanvasProvider(
                 }
             if (response.status.value == 401 && attempt == 0) {
                 token = null
-                authorization = developerToken() ?: return null
+                authorization = developerToken(storefront) ?: return null
             } else {
                 if (!response.status.isSuccess()) return null
                 return response.bodyAsTextLimited(256 * 1024)?.let { json.parseToJsonElement(it) as? JsonObject }
@@ -282,9 +298,18 @@ class DirectCanvasProvider(
         return null
     }
 
-    private suspend fun developerToken(): String? {
+    private suspend fun developerToken(storefront: String): String? {
         token?.takeIf { it.second > now() + 300_000 }?.let { return it.first }
-        val home = http.get("https://music.apple.com/") { header("User-Agent", USER_AGENT) }
+        var pageUrl = "https://music.apple.com/$storefront/browse"
+        var home = http.get(pageUrl) { header("User-Agent", USER_AGENT) }
+        var redirects = 0
+        while (home.status.value in 300..399 && redirects++ < 2) {
+            val location = home.headers[HttpHeaders.Location] ?: return null
+            val next = runCatching { URI(pageUrl).resolve(location).toString() }.getOrNull() ?: return null
+            if (!trustedHost(next, setOf("music.apple.com")) || Url(next).host != "music.apple.com") return null
+            pageUrl = next
+            home = http.get(pageUrl) { header("User-Agent", USER_AGENT) }
+        }
         if (!home.status.isSuccess()) return null
         val html = home.bodyAsTextLimited(2 * 1024 * 1024) ?: return null
         val script =
@@ -346,6 +371,8 @@ class DirectCanvasProvider(
             foundArtist: String?,
             foundAlbum: String?,
             foundDuration: Long?,
+            primaryArtist: String? = null,
+            foundPrimaryArtist: String? = null,
         ): Boolean {
             fun words(value: String?): Set<String> =
                 Normalizer
@@ -366,10 +393,10 @@ class DirectCanvasProvider(
             }
             val requestedArtist = words(artist)
             val actualArtist = words(foundArtist)
-            val primaryArtist = words(artist.substringBefore(','))
-            val actualPrimary = words(foundArtist?.substringBefore(','))
+            val requestedPrimary = words(primaryArtist)
+            val actualPrimary = words(foundPrimaryArtist)
             val completeMatch = requestedArtist == actualArtist
-            val primaryMatch = primaryArtist.isNotEmpty() && primaryArtist == actualPrimary
+            val primaryMatch = requestedPrimary.isNotEmpty() && requestedPrimary == actualPrimary
             if (requestedArtist.isEmpty() || !(completeMatch || primaryMatch)) return false
             return similarity(title, foundTitle) >= 0.75 &&
                 (duration == null || duration <= 0 || foundDuration == null || kotlin.math.abs(duration - foundDuration) <= 10_000) &&
