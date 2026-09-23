@@ -8,6 +8,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
 import io.ktor.http.contentType
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -88,11 +89,11 @@ class SpotifyClient internal constructor(
         variables: JsonObject,
     ): JsonObject =
         try {
-            query(operation, hash, variables, 256 * 1024)
+            query(operation, hash, variables, 256 * 1024, rateLimitRetries = 0)
         } catch (error: SpotifySessionExpiredException) {
             if (!currentSession.hasLoginCookie) throw error
             attachSession(currentSession.copy(accessToken = null, clientToken = null))
-            query(operation, hash, variables, 256 * 1024)
+            query(operation, hash, variables, 256 * 1024, rateLimitRetries = 0)
         }
 
     suspend fun query(
@@ -100,6 +101,7 @@ class SpotifyClient internal constructor(
         hash: String,
         variables: JsonObject,
         maxResponseBytes: Int = 2 * 1024 * 1024,
+        rateLimitRetries: Int = 2,
     ): JsonObject {
         ensureAuth()
         val accessToken = currentSession.accessToken ?: throw SpotifyAuthException("not logged in (no access token)")
@@ -121,7 +123,8 @@ class SpotifyClient internal constructor(
                     },
                 )
             }
-        val response =
+
+        suspend fun postQuery() =
             api.post(Queries.PATHFINDER_URL) {
                 headers {
                     append(HttpHeaders.Accept, "application/json")
@@ -136,8 +139,14 @@ class SpotifyClient internal constructor(
                 contentType(ContentType.Application.Json)
                 setBody(json.encodeToString(JsonObject.serializer(), body))
             }
-        if (response.status.value == 401) throw SpotifySessionExpiredException("$operation: Spotify session expired")
+        var retries = 0
+        var response = postQuery()
+        while (response.status.value == 429 && retries++ < rateLimitRetries) {
+            delay((response.headers["Retry-After"]?.toLongOrNull() ?: 2L).coerceIn(0L, 5L) * 1_000L)
+            response = postQuery()
+        }
         if (response.status.value == 429) throw SpotifyException("$operation: Spotify rate limited")
+        if (response.status.value == 401) throw SpotifySessionExpiredException("$operation: Spotify session expired")
         if (response.status.value >= 400) throw SpotifyException("$operation: HTTP ${response.status.value}")
         val data =
             json
