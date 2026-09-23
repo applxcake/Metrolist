@@ -1,7 +1,9 @@
 @file:Suppress("UnstableApiUsage")
 
 import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
@@ -15,8 +17,10 @@ import org.gradle.jvm.toolchain.JavaToolchainService
 import org.gradle.jvm.toolchain.JvmVendorSpec
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
+import java.io.File
 import java.io.OutputStream
 import java.net.URI
+import java.security.MessageDigest
 import java.util.Base64
 import java.util.Locale
 import java.util.Properties
@@ -84,6 +88,43 @@ abstract class VerifyKuromojiPackagingTask : DefaultTask() {
     }
 }
 
+abstract class VerifyIosKuromojiPackagingTask : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val resourceDirectory: DirectoryProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val xcodeProject: RegularFileProperty
+
+    @TaskAction
+    fun verifyPackaging() {
+        val resources = resourceDirectory.get().asFile
+        val engine = File(resources, "kuromoji.js")
+        val bootstrap = File(resources, "kuromoji-bootstrap.js")
+
+        fun sha256(file: File): String =
+            MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") {
+                (it.toInt() and 0xff).toString(16).padStart(2, '0')
+            }
+
+        check(sha256(engine) == "ab0ac10f1c4a9b5e246e63e57b04ba14d3a6148cd7e8d62cb97a960d4f85a3e6")
+        check(sha256(bootstrap) == "3a2f75400ef6f04301408701c2a2dbe23e614561df4aea3ab36504e9cca4ceb9")
+        check(File(resources, "kuromoji-LICENSE-2.0.txt").isFile)
+        check(File(resources, "kuromoji-NOTICE.md").isFile)
+        check(resources.listFiles().orEmpty().none { it.name.endsWith(".dat.gz") })
+        val project = xcodeProject.get().asFile.readText()
+        check(
+            listOf(
+                "kuromoji.js in Resources",
+                "kuromoji-bootstrap.js in Resources",
+                "kuromoji-LICENSE-2.0.txt in Resources",
+                "kuromoji-NOTICE.md in Resources",
+            ).all { it in project },
+        )
+    }
+}
+
 val kuromojiIpadicArtifact =
     configurations.create("kuromojiIpadicArtifact") {
         isCanBeConsumed = false
@@ -104,8 +145,18 @@ val verifyKuromojiPackaging =
         engineJar.set(kuromojiCodeOnlyJar)
     }
 
+val verifyIosKuromojiPackaging =
+    tasks.register<VerifyIosKuromojiPackagingTask>("verifyIosKuromojiPackaging") {
+        resourceDirectory.set(layout.projectDirectory.dir("src/iosMain/resources"))
+        xcodeProject.set(layout.projectDirectory.file("../iosApp/iosApp.xcodeproj/project.pbxproj"))
+    }
+
+tasks.matching { it.name.startsWith("compileKotlinIos") }.configureEach {
+    dependsOn(verifyIosKuromojiPackaging)
+}
+
 tasks.named("check") {
-    dependsOn(verifyKuromojiPackaging)
+    dependsOn(verifyKuromojiPackaging, verifyIosKuromojiPackaging)
 }
 
 val appVersion = providers.gradleProperty("appVersion").get()
