@@ -243,6 +243,7 @@ kotlin {
                 implementation(libs.ktor.serialization.json)
 
                 implementation(libs.kotlinx.serialization.json)
+                implementation("no.synth:kmp-zip:1.0.0")
                 implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.kotlinx.datetime)
 

@@ -77,9 +77,8 @@ internal val MIGRATION_42_43_SQL =
 internal val MIGRATION_43_44_SQL =
     listOf("ALTER TABLE playlist ADD COLUMN description TEXT")
 
-internal val MIGRATION_44_45_SQL =
+internal val MIGRATION_44_45_DATA_SQL =
     listOf(
-        "ALTER TABLE lyrics ADD COLUMN offsetMs INTEGER NOT NULL DEFAULT 0",
         """
         UPDATE lyrics
         SET offsetMs = COALESCE(
@@ -89,6 +88,9 @@ internal val MIGRATION_44_45_SQL =
         """.trimIndent(),
         "UPDATE speed_dial SET type = 'PODCAST' WHERE type = 'PLAYLIST' AND id LIKE 'MPSP%'",
     )
+
+internal val MIGRATION_44_45_SQL =
+    listOf("ALTER TABLE lyrics ADD COLUMN offsetMs INTEGER NOT NULL DEFAULT 0") + MIGRATION_44_45_DATA_SQL
 
 internal val MIGRATION_45_46_SQL =
     listOf(

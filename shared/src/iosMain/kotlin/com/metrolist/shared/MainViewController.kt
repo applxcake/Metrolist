@@ -3,35 +3,88 @@
 package com.metrolist.shared
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.uikit.LocalUIViewController
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
+import com.metrolist.shared.backup.BackupArchiveLimits
+import com.metrolist.shared.backup.IosBackupRestoreManager
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.import_playlist
 import com.metrolist.shared.playback.IosPlaybackController
 import com.metrolist.shared.playback.MusicPlayer
+import com.metrolist.shared.storage.IosAudioDownloadManager
+import com.metrolist.shared.storage.IosStorageUsage
 import com.metrolist.shared.ui.mobile.IosLoginScreen
 import com.metrolist.shared.ui.mobile.MobileApp
+import com.metrolist.shared.ui.settings.BackupRestorePage
+import com.metrolist.shared.ui.settings.BackupRestoreStatus
+import com.metrolist.shared.ui.settings.IosNativeFiles
+import com.metrolist.shared.ui.settings.IosPlaylistImportSettings
+import com.metrolist.shared.ui.settings.IosStorageSettingsPage
+import com.metrolist.shared.ui.settings.PlaylistImportFile
 import com.metrolist.shared.ui.settings.SettingsChoice
+import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.utils.formatHistoryMonth
 import com.metrolist.shared.youtube.playback.IosPageBoundTokenHost
 import com.metrolist.shared.youtube.playback.IosPlaybackNetworkMonitor
 import com.metrolist.shared.youtube.playback.StreamResolver
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 import org.koin.mp.KoinPlatform
+import platform.Foundation.NSFileManager
 import platform.Foundation.NSLocale
 import platform.Foundation.NSLocaleCountryCode
 import platform.Foundation.NSLocaleIdentifier
+import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.NSURL
+import platform.Foundation.NSUUID
 import platform.Foundation.availableLocaleIdentifiers
 import platform.Foundation.countryCode
 import platform.Foundation.currentLocale
 import platform.Foundation.languageCode
 import platform.Foundation.preferredLanguages
 import platform.UIKit.UIViewController
+import kotlin.coroutines.resume
+
+private const val MAX_PLAYLIST_IMPORT_BYTES = 16L * 1024L * 1024L
 
 private val oauthCallbackUrlChannel = Channel<String>(Channel.BUFFERED)
 private val oauthCallbackUrls = oauthCallbackUrlChannel.receiveAsFlow()
@@ -40,20 +93,63 @@ fun handleOpenUrl(url: String) {
     oauthCallbackUrlChannel.trySend(url)
 }
 
+@OptIn(ExperimentalForeignApi::class)
 @Composable
 fun MetrolistIOSApp() {
     val scope = rememberCoroutineScope()
+    val presenter = LocalUIViewController.current
     DisposableEffect(Unit) {
         val networkMonitor = IosPlaybackNetworkMonitor()
         networkMonitor.start()
         onDispose { networkMonitor.stop() }
     }
     val koin = remember { KoinPlatform.getKoin() }
-    val database = remember(koin) { koin.get<MusicDatabase>() }
+    var databaseGeneration by remember { mutableIntStateOf(0) }
+    var appGeneration by remember { mutableIntStateOf(0) }
+    var showMobileApp by remember { mutableStateOf(true) }
+    var pendingMobileDispose by remember { mutableStateOf<CompletableDeferred<Unit>?>(null) }
+    var sessionClosed by remember { mutableStateOf(false) }
+    val latestPendingDispose by rememberUpdatedState(pendingMobileDispose)
+    val database = remember(koin, databaseGeneration) { koin.get<MusicDatabase>() }
+    val player = remember(koin, databaseGeneration) { koin.get<MusicPlayer>() }
+    val appJob = remember(databaseGeneration) { SupervisorJob(scope.coroutineContext[Job]) }
+    val appScope = remember(appJob) { CoroutineScope(scope.coroutineContext + appJob) }
+    val downloadManager = remember(database, appScope) { IosAudioDownloadManager(database, appScope) }
     val playbackController =
-        remember(koin, scope) {
-            IosPlaybackController(koin.get<MusicPlayer>(), koin.get<StreamResolver>(), database, scope)
+        remember(player, appScope, database, downloadManager) {
+            IosPlaybackController(
+                player,
+                koin.get<StreamResolver>(),
+                database,
+                appScope,
+                audioStorage = downloadManager,
+            )
         }
+    val backupManager = remember { IosBackupRestoreManager() }
+    var backupStatus by remember { mutableStateOf<BackupRestoreStatus?>(null) }
+    var backupBusy by remember { mutableStateOf(false) }
+    var showPlaylistImporter by rememberSaveable { mutableStateOf(false) }
+    var storageUsage by remember(databaseGeneration) { mutableStateOf(IosStorageUsage(0L, 0L)) }
+    val cleanupSession by rememberUpdatedState {
+        if (!sessionClosed) {
+            downloadManager.close()
+            appJob.cancel()
+            player.release()
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { cleanupSession() }
+    }
+    LaunchedEffect(downloadManager, databaseGeneration) {
+        if (databaseGeneration > 0) downloadManager.resumeAll()
+    }
+    LaunchedEffect(downloadManager, showMobileApp) {
+        if (!showMobileApp) return@LaunchedEffect
+        while (true) {
+            storageUsage = runCatching { downloadManager.storageUsage() }.getOrDefault(storageUsage)
+            delay(10_000)
+        }
+    }
     val localeChoices = remember { iosContentLocaleChoices() }
     val systemLocale =
         remember {
@@ -66,21 +162,194 @@ fun MetrolistIOSApp() {
             preferred.languageCode.orEmpty() to current.countryCode.orEmpty()
         }
 
+    suspend fun closeDatabaseForRestore() {
+        val disposed = CompletableDeferred<Unit>()
+        pendingMobileDispose = disposed
+        showMobileApp = false
+        disposed.await()
+
+        var shutdownFailure: Throwable? = null
+        runCatching { downloadManager.pauseAll() }.onFailure { shutdownFailure = it }
+        downloadManager.close()
+        player.stop()
+        appJob.cancelAndJoin()
+        player.release()
+        database.close()
+        sessionClosed = true
+        shutdownFailure?.let { throw it }
+    }
+
+    suspend fun reopenDatabaseAfterRestore() {
+        MetrolistPlatform.reopenDatabaseAfterRestore()
+        databaseGeneration++
+        sessionClosed = false
+        pendingMobileDispose = null
+        showMobileApp = true
+    }
+
+    fun exportBackup() {
+        if (backupBusy) return
+        backupBusy = true
+        backupStatus = BackupRestoreStatus.BUSY
+        scope.launch {
+            val destination = NSTemporaryDirectory() + "metrolist-backup-${NSUUID().UUIDString}.zip"
+            val result = backupManager.backup(destination)
+            if (result.isSuccess) {
+                IosNativeFiles.shareFile(presenter, destination) { shared ->
+                    backupBusy = false
+                    backupStatus = if (shared) BackupRestoreStatus.BACKUP_CREATED else null
+                }
+            } else {
+                NSFileManager.defaultManager.removeItemAtPath(destination, error = null)
+                backupBusy = false
+                backupStatus = BackupRestoreStatus.BACKUP_FAILED
+            }
+        }
+    }
+
+    fun importBackup() {
+        if (backupBusy) return
+        backupBusy = true
+        backupStatus = BackupRestoreStatus.BUSY
+        IosNativeFiles.pickDocument(presenter, listOf("public.data")) { url ->
+            if (url == null) {
+                backupBusy = false
+                backupStatus = null
+                return@pickDocument
+            }
+            scope.launch {
+                var copiedPath: String? = null
+                try {
+                    val sourcePath =
+                        withContext(Dispatchers.IO) {
+                            IosNativeFiles.copyPickedFile(
+                                url,
+                                BackupArchiveLimits.TOTAL_UNCOMPRESSED_BYTES + 2L * 1024L * 1024L,
+                            )
+                        }
+                    copiedPath = sourcePath
+                    val generationBeforeRestore = databaseGeneration
+                    val result =
+                        backupManager.restore(
+                            sourcePath = sourcePath,
+                            closeDatabase = ::closeDatabaseForRestore,
+                            reopenDatabase = { reopenDatabaseAfterRestore() },
+                        )
+                    if (sessionClosed) reopenDatabaseAfterRestore()
+                    if (databaseGeneration == generationBeforeRestore && result.isSuccess) {
+                        MetrolistPlatform.refreshRestoredSettings()
+                        appGeneration++
+                    }
+                    backupStatus = if (result.isSuccess) null else BackupRestoreStatus.RESTORE_FAILED
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    if (sessionClosed) runCatching { reopenDatabaseAfterRestore() }
+                    backupStatus = BackupRestoreStatus.RESTORE_FAILED
+                } finally {
+                    copiedPath?.let { path ->
+                        withContext(Dispatchers.IO) {
+                            NSFileManager.defaultManager.removeItemAtPath(path, error = null)
+                        }
+                    }
+                    backupBusy = false
+                }
+            }
+        }
+    }
+
+    suspend fun pickPlaylistFile(): PlaylistImportFile? {
+        val url =
+            suspendCancellableCoroutine<NSURL?> { continuation ->
+                IosNativeFiles.pickDocument(presenter, listOf("public.data")) { picked ->
+                    if (continuation.isActive) continuation.resume(picked)
+                }
+                continuation.invokeOnCancellation { IosNativeFiles.cancelDocumentPicker() }
+            } ?: return null
+        val name = requireNotNull(url.lastPathComponent)
+        val bytes = withContext(Dispatchers.IO) { IosNativeFiles.readPickedFile(url, MAX_PLAYLIST_IMPORT_BYTES) }
+        return PlaylistImportFile(name, bytes)
+    }
+
     Box(Modifier.fillMaxSize()) {
-        MobileApp(
-            database = database,
-            playbackController = playbackController,
-            resolveAndPlayVideo = playbackController::resolveAndPlayVideo,
-            systemLanguage = systemLocale.first,
-            systemCountry = systemLocale.second,
-            contentLanguageChoices = localeChoices.first,
-            contentCountryChoices = localeChoices.second,
-            formatHistoryMonth = { formatHistoryMonth(it) },
-            oauthCallbackUrls = oauthCallbackUrls,
-            loginContent = { switching, onBack, onComplete, onTokenLogin ->
-                IosLoginScreen(switching, onBack, onComplete, onTokenLogin)
-            },
-        )
+        if (showMobileApp) {
+            DisposableEffect(Unit) {
+                onDispose { latestPendingDispose?.complete(Unit) }
+            }
+            key(appGeneration) {
+                MobileApp(
+                    database = database,
+                    playbackController = playbackController,
+                    resolveAndPlayVideo = playbackController::resolveAndPlayVideo,
+                    systemLanguage = systemLocale.first,
+                    systemCountry = systemLocale.second,
+                    contentLanguageChoices = localeChoices.first,
+                    contentCountryChoices = localeChoices.second,
+                    appLanguageChoices = localeChoices.first,
+                    storageTotalBytes = storageUsage.totalBytes,
+                    onDownloadSong = { song -> appScope.launch { downloadManager.download(song) } },
+                    onRemoveDownloads = { ids ->
+                        appScope.launch {
+                            for (id in ids) downloadManager.removeDownload(id)
+                        }
+                    },
+                    onDownloadSongs = { songs -> appScope.launch { downloadManager.downloadAll(songs) } },
+                    onDownloadPlaylist = { playlistId -> appScope.launch { downloadManager.downloadPlaylist(playlistId) } },
+                    onRemovePlaylistDownloads = { playlistId, ids ->
+                        appScope.launch {
+                            downloadManager.stopTrackingPlaylist(playlistId)
+                            for (id in ids) downloadManager.removeDownload(id)
+                        }
+                    },
+                    iosSettingsPageContent = { page ->
+                        when (page) {
+                            SettingsPageId.STORAGE -> {
+                                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                                    IosStorageSettingsPage(downloadManager)
+                                }
+                            }
+
+                            SettingsPageId.BACKUP_RESTORE -> {
+                                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                                    if (showPlaylistImporter) {
+                                        TextButton(onClick = { showPlaylistImporter = false }) {
+                                            Text(stringResource(Res.string.back))
+                                        }
+                                        IosPlaylistImportSettings(
+                                            database = database,
+                                            onPickPlaylistFile = ::pickPlaylistFile,
+                                            scrollable = false,
+                                        )
+                                    } else {
+                                        BackupRestorePage(
+                                            onExport = ::exportBackup,
+                                            onImport = ::importBackup,
+                                            status = backupStatus,
+                                        )
+                                        Button(
+                                            onClick = { showPlaylistImporter = true },
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                                            enabled = !backupBusy,
+                                        ) {
+                                            Text(stringResource(Res.string.import_playlist))
+                                        }
+                                    }
+                                }
+                            }
+
+                            else -> {
+                                Unit
+                            }
+                        }
+                    },
+                    formatHistoryMonth = { formatHistoryMonth(it) },
+                    oauthCallbackUrls = oauthCallbackUrls,
+                    loginContent = { switching, onBack, onComplete, onTokenLogin ->
+                        IosLoginScreen(switching, onBack, onComplete, onTokenLogin)
+                    },
+                )
+            }
+        }
         IosPageBoundTokenHost()
     }
 }

@@ -8,9 +8,11 @@ import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.playback.MusicPlayer
+import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.coreModule
 import com.metrolist.shared.utils.ScrobbleSessions
 import com.metrolist.shared.youtube.di.sharedModule
@@ -61,6 +63,31 @@ object MetrolistPlatform {
                 KoinPlatform.getKoin().get<StreamResolver>().prewarm()
             }
         }
+    }
+
+    suspend fun reopenDatabaseAfterRestore(): MusicDatabase {
+        val koin = KoinPlatform.getKoin()
+        val database = getDatabaseBuilder(null).build()
+        koin.declare(database)
+        koin.declare(database.dao())
+        koin.declare(MusicPlayer())
+        koin.declare(
+            LyricsRepository(
+                lyricsClient = koin.get(),
+                lyricsTranslationClient = koin.get(),
+                databaseDao = database.dao(),
+                youtubeLyricsApi = koin.get(),
+            ),
+        )
+        refreshRestoredSettings()
+        return database
+    }
+
+    suspend fun refreshRestoredSettings() {
+        DiscordRpcManager.reloadAfterRestore(GlobalYouTube.client)
+        AuthManager().restorePersistedSession()
+        ScrobbleSessions.restorePersistedAccounts()
+        SongLikeState.refreshFromSettings()
     }
 
     val youTubeRepository: YouTubeRepository

@@ -1,11 +1,18 @@
 package com.metrolist.shared.playlistimport
 
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.album
+import com.metrolist.shared.generated.resources.playlist
 import com.metrolist.shared.network.bodyAsTextLimited
 import com.metrolist.shared.network.createHttpClient
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.utils.systemCountryCode
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import io.ktor.http.Url
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -19,6 +26,8 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import meow.nyx.spotlib.PlaylistMeta
+import org.jetbrains.compose.resources.getString
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
 object AppleMusicPlaylistImporter {
@@ -27,7 +36,9 @@ object AppleMusicPlaylistImporter {
     private const val MAX_SCRIPT_RESPONSE_BYTES = 16 * 1024 * 1024
     private const val MAX_JSON_RESPONSE_BYTES = 8 * 1024 * 1024
 
-    private val httpClient: HttpClient by lazy { createHttpClient() }
+    private val defaultHttpClient: HttpClient by lazy { createHttpClient() }
+    internal var clientProvider: () -> HttpClient = { defaultHttpClient }
+    private val httpClient: HttpClient get() = clientProvider()
     private val json =
         Json {
             ignoreUnknownKeys = true
@@ -37,6 +48,17 @@ object AppleMusicPlaylistImporter {
     private var cachedToken: String? = null
     private var tokenExpiry: Long = 0L
     private val tokenMutex = Mutex()
+
+    internal fun resetClientForTests(client: HttpClient? = null) {
+        clientProvider =
+            if (client != null) {
+                { client }
+            } else {
+                { defaultHttpClient }
+            }
+        cachedToken = null
+        tokenExpiry = 0L
+    }
 
     @Serializable
     private data class TokenPayload(
@@ -60,7 +82,7 @@ object AppleMusicPlaylistImporter {
             var nextUrl: String? = "https://api.music.apple.com/v1/me/library/playlists?limit=100"
 
             while (nextUrl != null && playlists.size < 500) {
-                val fullUrl = if (nextUrl.startsWith("http")) nextUrl else "https://api.music.apple.com$nextUrl"
+                val fullUrl = appleApiUrl(nextUrl)
                 val response =
                     withTimeout(15_000.milliseconds) {
                         httpClient.get(fullUrl) {
@@ -78,7 +100,7 @@ object AppleMusicPlaylistImporter {
                 for (item in dataArray) {
                     val id = item.jsonObject["id"]?.jsonPrimitive?.content ?: continue
                     val attrs = item.jsonObject["attributes"]?.jsonObject ?: continue
-                    val name = attrs["name"]?.jsonPrimitive?.content ?: "Apple Music Playlist"
+                    val name = attrs["name"]?.jsonPrimitive?.content ?: getString(Res.string.playlist)
                     val trackCount = attrs["trackCount"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
                     val artworkObj = attrs["artwork"]?.jsonObject
                     val artworkRaw = artworkObj?.get("url")?.jsonPrimitive?.content
@@ -105,7 +127,7 @@ object AppleMusicPlaylistImporter {
     suspend fun loadUserPlaylistTracks(
         userToken: String,
         playlistUriOrId: String,
-        playlistName: String = "Apple Music Playlist",
+        playlistName: String = "",
         onProgress: (loaded: Int, total: Int?) -> Unit = { _, _ -> },
     ): Result<ImportedPlaylistData> {
         return try {
@@ -115,7 +137,7 @@ object AppleMusicPlaylistImporter {
             var nextUrl: String? = "https://api.music.apple.com/v1/me/library/playlists/$cleanId/tracks?limit=100"
 
             while (nextUrl != null && tracks.size < PlaylistImportManager.MAX_PLAYLIST_TRACKS) {
-                val fullUrl = if (nextUrl.startsWith("http")) nextUrl else "https://api.music.apple.com$nextUrl"
+                val fullUrl = appleApiUrl(nextUrl)
                 val response =
                     withTimeout(15_000.milliseconds) {
                         httpClient.get(fullUrl) {
@@ -151,7 +173,7 @@ object AppleMusicPlaylistImporter {
 
             Result.success(
                 ImportedPlaylistData(
-                    title = playlistName,
+                    title = playlistName.ifBlank { getString(Res.string.playlist) },
                     tracks = tracks,
                     source = "Apple Music",
                 ),
@@ -170,22 +192,32 @@ object AppleMusicPlaylistImporter {
 
     suspend fun loadPlaylist(
         urlOrId: String,
-        defaultStorefront: String = "us",
+        defaultStorefront: String? = null,
+        fallbackTitles: PlaylistImportFallbackTitles? = null,
         onProgress: (loaded: Int, total: Int?) -> Unit = { _, _ -> },
     ): Result<ImportedPlaylistData> {
         return try {
-            val (storefront, id, isAlbum) =
-                parseUrl(urlOrId, defaultStorefront)
+            val (explicitStorefront, id, isAlbum) =
+                parseUrl(urlOrId)
                     ?: return Result.failure(IllegalArgumentException("Invalid Apple Music URL or identifier"))
+            val storefront =
+                (
+                    explicitStorefront
+                        ?: defaultStorefront
+                        ?: Settings.shared.contentCountry.takeUnless { it == GlobalYouTube.SYSTEM }
+                        ?: systemCountryCode()
+                ).takeIf { it.isNotBlank() }
+                    ?.lowercase()
+                    ?: return Result.failure(ImportException(ImportErrorKey.Generic))
 
             val token =
                 getDevToken()
                     ?: return Result.failure(IllegalStateException("Could not authenticate with Apple Music"))
 
             if (isAlbum) {
-                loadAlbum(token, storefront, id, onProgress)
+                loadAlbum(token, storefront, id, fallbackTitles, onProgress)
             } else {
-                loadPlaylistTracks(token, storefront, id, onProgress)
+                loadPlaylistTracks(token, storefront, id, fallbackTitles, onProgress)
             }
         } catch (e: CancellationException) {
             throw e
@@ -194,33 +226,30 @@ object AppleMusicPlaylistImporter {
         }
     }
 
-    private fun parseUrl(
-        input: String,
-        defaultStorefront: String,
-    ): Triple<String, String, Boolean>? {
+    private fun parseUrl(input: String): Triple<String?, String, Boolean>? {
         val trimmed = input.trim()
         if (trimmed.startsWith("pl.")) {
-            return Triple(defaultStorefront, trimmed, false)
+            return Triple(null, trimmed, false)
         }
 
         val playlistRegex = Regex("""music\.apple\.com(?:/([a-z]{2}))?/playlist/(?:[^/]+/)?(pl\.[a-zA-Z0-9_-]+)""", RegexOption.IGNORE_CASE)
         val albumRegex = Regex("""music\.apple\.com(?:/([a-z]{2}))?/album/(?:[^/]+/)?(\d+)""", RegexOption.IGNORE_CASE)
 
         playlistRegex.find(trimmed)?.let { match ->
-            val storefront = match.groups[1]?.value?.lowercase() ?: defaultStorefront
+            val storefront = match.groups[1]?.value?.lowercase()
             val id = match.groups[2]?.value ?: return null
             return Triple(storefront, id, false)
         }
 
         albumRegex.find(trimmed)?.let { match ->
-            val storefront = match.groups[1]?.value?.lowercase() ?: defaultStorefront
+            val storefront = match.groups[1]?.value?.lowercase()
             val id = match.groups[2]?.value ?: return null
             return Triple(storefront, id, true)
         }
 
         val directPl = Regex("""(pl\.[a-zA-Z0-9_-]+)""").find(trimmed)?.groupValues?.get(1)
         if (directPl != null) {
-            return Triple(defaultStorefront, directPl, false)
+            return Triple(null, directPl, false)
         }
 
         return null
@@ -230,6 +259,7 @@ object AppleMusicPlaylistImporter {
         token: String,
         storefront: String,
         playlistId: String,
+        fallbackTitles: PlaylistImportFallbackTitles?,
         onProgress: (loaded: Int, total: Int?) -> Unit,
     ): Result<ImportedPlaylistData> {
         val metaUrl = "https://api.music.apple.com/v1/catalog/$storefront/playlists/$playlistId"
@@ -256,7 +286,7 @@ object AppleMusicPlaylistImporter {
                 ?.jsonObject
                 ?.get("name")
                 ?.jsonPrimitive
-                ?.content ?: "Apple Music Playlist"
+                ?.content ?: fallbackTitles?.playlist ?: getString(Res.string.playlist)
         val totalReported =
             playlistItem["attributes"]
                 ?.jsonObject
@@ -269,7 +299,7 @@ object AppleMusicPlaylistImporter {
         var nextUrl: String? = "https://api.music.apple.com/v1/catalog/$storefront/playlists/$playlistId/tracks?limit=100"
 
         while (nextUrl != null && tracks.size < PlaylistImportManager.MAX_PLAYLIST_TRACKS) {
-            val fullUrl = if (nextUrl.startsWith("http")) nextUrl else "https://api.music.apple.com$nextUrl"
+            val fullUrl = appleApiUrl(nextUrl)
             val response =
                 withTimeout(15_000.milliseconds) {
                     httpClient.get(fullUrl) {
@@ -316,6 +346,7 @@ object AppleMusicPlaylistImporter {
         token: String,
         storefront: String,
         albumId: String,
+        fallbackTitles: PlaylistImportFallbackTitles?,
         onProgress: (loaded: Int, total: Int?) -> Unit,
     ): Result<ImportedPlaylistData> {
         val metaUrl = "https://api.music.apple.com/v1/catalog/$storefront/albums/$albumId"
@@ -338,7 +369,7 @@ object AppleMusicPlaylistImporter {
                 ?: return Result.failure(IllegalStateException("Apple Music album data empty"))
 
         val attrs = albumItem["attributes"]?.jsonObject
-        val title = attrs?.get("name")?.jsonPrimitive?.content ?: "Apple Music Album"
+        val title = attrs?.get("name")?.jsonPrimitive?.content ?: fallbackTitles?.album ?: getString(Res.string.album)
         val albumArtist = attrs?.get("artistName")?.jsonPrimitive?.content ?: ""
 
         val tracksArray =
@@ -378,7 +409,7 @@ object AppleMusicPlaylistImporter {
     }
 
     private suspend fun getDevToken(): String? {
-        val now = System.currentTimeMillis() / 1000
+        val now = Clock.System.now().epochSeconds
         tokenMutex.withLock {
             cachedToken?.let { token ->
                 if (tokenExpiry - now > 300) return token
@@ -389,7 +420,7 @@ object AppleMusicPlaylistImporter {
             val browseHtml =
                 withTimeout(15_000.milliseconds) {
                     val response =
-                        httpClient.get("https://music.apple.com/us/browse") {
+                        httpClient.get("https://music.apple.com/browse") {
                             header("User-Agent", UA)
                             header("Accept", "text/html")
                         }
@@ -423,9 +454,18 @@ object AppleMusicPlaylistImporter {
                 tokenExpiry = exp
             }
             jwt
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             null
         }
+    }
+
+    private fun appleApiUrl(path: String): String {
+        if (path.startsWith('/')) return "https://api.music.apple.com$path"
+        val url = Url(path)
+        require(url.protocol.name == "https" && url.host == "api.music.apple.com")
+        return path
     }
 
     private fun decodeBase64Url(input: String): String {

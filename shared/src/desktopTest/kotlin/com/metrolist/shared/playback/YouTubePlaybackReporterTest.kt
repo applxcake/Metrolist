@@ -60,30 +60,67 @@ class YouTubePlaybackReporterTest {
                     },
                 )
             val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+            var nowMs = 0L
             try {
                 val repository = YouTubeRepository(InnerTube(client))
-                val outgoing = YouTubePlaybackReporter(scope, repository)
-                val incoming = YouTubePlaybackReporter(scope, repository)
+                val outgoing = YouTubePlaybackReporter(scope, repository, monotonicTimeMs = { nowMs })
+                val incoming = YouTubePlaybackReporter(scope, repository, monotonicTimeMs = { nowMs })
                 outgoing.onPlaybackSample(1L, trackedResource("outgoing"), 0L, true, true, 1f)
-                incoming.onPlaybackSample(2L, trackedResource("incoming"), 0L, true, true, 1f)
+                nowMs = 1_000L
                 outgoing.onPlaybackSample(1L, trackedResource("outgoing"), 1_000L, true, true, 1f)
-                incoming.onPlaybackSample(2L, trackedResource("incoming"), 1_000L, true, true, 1f)
-                outgoing.onPlaybackStopped(1L, 1_000L)
-                incoming.onPlaybackStopped(2L, 1_000L)
+                incoming.onPlaybackSample(2L, trackedResource("incoming"), 0L, true, true, 1f)
+                nowMs = 11_000L
+                outgoing.onPlaybackSample(1L, trackedResource("outgoing"), 11_000L, true, true, 1f)
+                incoming.onPlaybackSample(2L, trackedResource("incoming"), 10_000L, true, true, 1f)
+                outgoing.onPlaybackStopped(1L, 11_000L)
+                incoming.onPlaybackStopped(2L, 10_000L)
                 outgoing.awaitPendingPings()
                 incoming.awaitPendingPings()
 
                 val recorded = synchronized(requests) { requests.toList() }
-                for (cpn in listOf("outgoing", "incoming")) {
+                for ((cpn, end) in listOf("outgoing" to "11.0", "incoming" to "10.0")) {
                     assertEquals(
                         1,
                         recorded.count { it.encodedPath == "/api/stats/playback" && it.parameters["cpn"] == cpn },
                     )
-                    assertEquals(
-                        1,
-                        recorded.count { it.encodedPath == "/api/stats/watchtime" && it.parameters["cpn"] == cpn },
-                    )
+                    val watchtimes = recorded.filter { it.encodedPath == "/api/stats/watchtime" && it.parameters["cpn"] == cpn }
+                    assertEquals(1, watchtimes.size)
+                    assertEquals("0.0" to end, watchtimes.single().parameters["st"] to watchtimes.single().parameters["et"])
                 }
+            } finally {
+                scope.cancel()
+                client.close()
+            }
+        }
+
+    @Test
+    fun recoveredStreamFormatAppliesToSubsequentWatchtimeOnSamePlaybackInstance() =
+        runBlocking {
+            val requests = mutableListOf<Url>()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        synchronized(requests) { requests += request.url }
+                        respond("", HttpStatusCode.NoContent)
+                    },
+                )
+            val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+            try {
+                val reporter = YouTubePlaybackReporter(scope, YouTubeRepository(InnerTube(client)))
+                val resource = trackedResource("format-change").copy(itag = 140)
+                reporter.onPlaybackSample(1L, resource, 0L, true, true, 1f)
+                reporter.onPlaybackSample(1L, resource, 1_000L, true, true, 1f)
+                reporter.onPlaybackRecovered(1L, 1L, 1_000L, format = 139)
+                reporter.onPlaybackSample(1L, resource.copy(itag = 139), 2_000L, true, true, 1f)
+                reporter.onPlaybackStopped(1L, 2_000L)
+                reporter.awaitPendingPings()
+
+                assertEquals(
+                    listOf("139", "139"),
+                    synchronized(requests) {
+                        requests.filter { it.encodedPath.endsWith("watchtime") }.map { it.parameters["fmt"] }
+                    },
+                )
             } finally {
                 scope.cancel()
                 client.close()

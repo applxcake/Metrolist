@@ -29,6 +29,9 @@ import com.metrolist.shared.constants.GitHubNTransformEnabledKey
 import com.metrolist.shared.constants.HasNewUploadsKey
 import com.metrolist.shared.constants.HideNonMusicalVideosKey
 import com.metrolist.shared.constants.HideShortSongsKey
+import com.metrolist.shared.constants.IosCustomFontFileKey
+import com.metrolist.shared.constants.IosCustomFontNameKey
+import com.metrolist.shared.constants.IosCustomFontRevisionKey
 import com.metrolist.shared.constants.KeepDownloadedPlaylistsJsonKey
 import com.metrolist.shared.constants.KnownUploadIdsJsonKey
 import com.metrolist.shared.constants.LastLibraryRefreshAccountKey
@@ -83,6 +86,7 @@ class Settings(
     private val settings: KmpSettings,
 ) {
     private val settingTypes = mutableMapOf<String, SettingType>()
+    private val preferenceRefreshers = mutableListOf<() -> Unit>()
 
     init {
         migrateLegacySettings(settings)
@@ -141,6 +145,9 @@ class Settings(
     var androidCustomFontFile by preference(AndroidCustomFontFileKey, "")
     var androidCustomFontName by preference(AndroidCustomFontNameKey, "")
     var androidActiveFontId by preference(AndroidActiveFontIdKey, "")
+    var iosCustomFontFile by preference(IosCustomFontFileKey, "")
+    var iosCustomFontName by preference(IosCustomFontNameKey, "")
+    var iosCustomFontRevision by preference(IosCustomFontRevisionKey, 0L)
     var animatedGradient by preference(true)
     var appIcon by preference(AppIconKey, "ORIGINAL")
     var enableHapticFeedback by preference(true)
@@ -520,17 +527,25 @@ class Settings(
     ) = PropertyDelegateProvider<Settings, Preference<T>> { _, property ->
         val name = key ?: property.name
         settingTypes[name] = type
-        Preference(name, getter(name, defaultValue), setter)
+        Preference(name, defaultValue, getter(name, defaultValue), getter, setter).also {
+            preferenceRefreshers += it::refresh
+        }
     }
 
     // Adapted from https://github.com/zt64/tau/blob/main/core/src/main/kotlin/dev/zt64/tau/domain/manager/base/BasePreferencesManager.kt
     // Copyright 2025 zt and contributors, SPDX-License-Identifier: GPL-3.0-only
     private class Preference<T>(
         private val key: String,
+        private val defaultValue: T,
         initialValue: T,
+        private val getter: (String, T) -> T,
         private val setter: (String, T) -> Unit,
     ) {
         private var value by mutableStateOf(initialValue)
+
+        fun refresh() {
+            value = getter(key, defaultValue)
+        }
 
         operator fun getValue(
             thisRef: Settings,
@@ -609,6 +624,7 @@ class Settings(
         if (backup.entries.any { it.key == "pureBlack" && it.value == "true" }) {
             settings.putInt("themeMode", ThemeMode.PURE_BLACK.ordinal)
         }
+        preferenceRefreshers.forEach { it() }
     }
 
     fun validatePortableSettings(backup: PortableSettings) {
@@ -756,6 +772,10 @@ class Settings(
                     "desktopOnboardingComplete",
                     "desktopOnboardingInitialized",
                     "desktopPendingOnboardingSentryConsent",
+                    SentryEnabledKey,
+                    IosCustomFontFileKey,
+                    IosCustomFontNameKey,
+                    IosCustomFontRevisionKey,
                     "deviceConnectEnabled",
                     "deviceConnectDeviceId",
                     // Keep removed pairing keys out of backups that may still contain legacy values.

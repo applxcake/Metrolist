@@ -27,10 +27,7 @@ class AmazonMusicImportManager internal constructor(
             isLenient = true
         }
 
-    @Volatile
     private var cookieHeader: String? = null
-
-    @Volatile
     private var closed = false
 
     val isAuthenticated: Boolean get() = cookieHeader != null

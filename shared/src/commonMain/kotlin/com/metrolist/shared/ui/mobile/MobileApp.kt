@@ -118,6 +118,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -147,6 +148,10 @@ import com.metrolist.shared.generated.resources.add_anyway
 import com.metrolist.shared.generated.resources.add_to_playlist
 import com.metrolist.shared.generated.resources.add_to_queue
 import com.metrolist.shared.generated.resources.album_art
+import com.metrolist.shared.generated.resources.app_font_import_custom
+import com.metrolist.shared.generated.resources.app_font_picker_desc
+import com.metrolist.shared.generated.resources.app_font_reset
+import com.metrolist.shared.generated.resources.app_font_reset_description
 import com.metrolist.shared.generated.resources.app_language_system
 import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.back
@@ -163,6 +168,7 @@ import com.metrolist.shared.generated.resources.devtools_title
 import com.metrolist.shared.generated.resources.dismiss
 import com.metrolist.shared.generated.resources.duplicates
 import com.metrolist.shared.generated.resources.error
+import com.metrolist.shared.generated.resources.export_logs
 import com.metrolist.shared.generated.resources.filter_library
 import com.metrolist.shared.generated.resources.home
 import com.metrolist.shared.generated.resources.library
@@ -183,6 +189,7 @@ import com.metrolist.shared.generated.resources.new_playlist
 import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.no
 import com.metrolist.shared.generated.resources.offline_mode
+import com.metrolist.shared.generated.resources.open_website
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.platform_ios
 import com.metrolist.shared.generated.resources.play
@@ -202,10 +209,12 @@ import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.save_changes
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.settings
+import com.metrolist.shared.generated.resources.settings_diagnostic_logging_description
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.sign_in
 import com.metrolist.shared.generated.resources.song_already_in_named_playlist
 import com.metrolist.shared.generated.resources.start_radio
+import com.metrolist.shared.generated.resources.storage_in_total
 import com.metrolist.shared.generated.resources.switch_youtube_channel
 import com.metrolist.shared.generated.resources.token_adv_login_description
 import com.metrolist.shared.generated.resources.token_login_error_empty_cookie
@@ -236,6 +245,7 @@ import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.playlist.addSongToStoredPlaylist
 import com.metrolist.shared.playlist.createStoredLocalPlaylist
 import com.metrolist.shared.repository.LyricsRepository
+import com.metrolist.shared.settings.AiSlopBlocklist
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerThumbnailStyle
@@ -247,6 +257,8 @@ import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.UploadNotificationState
+import com.metrolist.shared.storage.isAvailableCachedAudio
+import com.metrolist.shared.storage.isAvailableDownload
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.components.AccountMenu
@@ -266,6 +278,7 @@ import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import com.metrolist.shared.ui.components.sliders.WavySlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.albumMediaMenuModel
 import com.metrolist.shared.ui.menu.artistMediaMenuModel
@@ -290,8 +303,10 @@ import com.metrolist.shared.ui.screens.HomeContent
 import com.metrolist.shared.ui.screens.SearchScreen
 import com.metrolist.shared.ui.screens.homeContentText
 import com.metrolist.shared.ui.screens.searchScreenText
+import com.metrolist.shared.ui.settings.PlaybackEventLogSection
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
 import com.metrolist.shared.ui.settings.SettingsChoice
+import com.metrolist.shared.ui.settings.SettingsHostAction
 import com.metrolist.shared.ui.settings.SettingsHostChoice
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.settings.SettingsPlatform
@@ -299,6 +314,9 @@ import com.metrolist.shared.ui.settings.SharedIntegrationsHost
 import com.metrolist.shared.ui.settings.SharedIntegrationsScreen
 import com.metrolist.shared.ui.settings.SharedSettingsHost
 import com.metrolist.shared.ui.settings.SharedSettingsScreen
+import com.metrolist.shared.ui.settings.applyIosAppLanguage
+import com.metrolist.shared.ui.settings.rememberIosFontActions
+import com.metrolist.shared.ui.settings.rememberIosLogExportAction
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.theme.MetrolistTheme
 import com.metrolist.shared.ui.theme.ThemeColorExtractor
@@ -307,12 +325,14 @@ import com.metrolist.shared.ui.theme.rememberArtworkSeedColor
 import com.metrolist.shared.ui.utils.setText
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.utils.formatDuration
+import com.metrolist.shared.utils.formatFileSize
 import com.metrolist.shared.utils.openUrl
 import com.metrolist.shared.utils.parseYouTubeUrl
 import com.metrolist.shared.viewmodels.HomeViewModel
 import com.metrolist.shared.viewmodels.LibraryViewModel
 import com.metrolist.shared.viewmodels.LyricsViewModel
 import com.metrolist.shared.viewmodels.SearchViewModel
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
@@ -328,7 +348,9 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.mp.KoinPlatform
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
+import com.metrolist.shared.viewmodels.toSongItem as storedSongToSongItem
 
 private sealed interface MobileRoute {
     data object Home : MobileRoute
@@ -390,6 +412,23 @@ private sealed interface MobileRoute {
 
 private val youtubeVideoId = Regex("^[A-Za-z0-9_-]{11}$")
 
+private suspend fun loadPlaylistSongsForDownload(
+    item: PlaylistItem,
+    database: MusicDatabase,
+): List<SongItem> {
+    val songs =
+        if (item.isLocal) {
+            database
+                .dao()
+                .playlistSongs(item.id)
+                .first()
+                .map { it.song.storedSongToSongItem() }
+        } else {
+            loadMediaItemSongs(item)
+        }
+    return songs.filterNot(SongItem::isLocal)
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun MobileApp(
@@ -400,6 +439,14 @@ fun MobileApp(
     systemLanguage: String,
     contentLanguageChoices: List<SettingsChoice>,
     contentCountryChoices: List<SettingsChoice>,
+    appLanguageChoices: List<SettingsChoice>,
+    storageTotalBytes: Long,
+    onDownloadSong: (SongItem) -> Unit,
+    onRemoveDownloads: (List<String>) -> Unit,
+    onDownloadSongs: (List<SongItem>) -> Unit,
+    onDownloadPlaylist: (String) -> Unit,
+    onRemovePlaylistDownloads: (String, List<String>) -> Unit,
+    iosSettingsPageContent: @Composable (SettingsPageId) -> Unit,
     formatHistoryMonth: (Long) -> String,
     oauthCallbackUrls: Flow<String> = emptyFlow(),
     loginContent: @Composable (
@@ -521,7 +568,8 @@ fun MobileApp(
 
     val playbackNetworkState by PlaybackNetworkStateStore.state.collectAsState()
     val cachedAudio by database.dao().cachedAudio().collectAsState(initial = emptyList())
-    val cachedSongIds = remember(cachedAudio) { cachedAudio.mapTo(mutableSetOf()) { it.songId } }
+    val cachedSongIds = remember(cachedAudio) { cachedAudio.filter(::isAvailableCachedAudio).mapTo(mutableSetOf()) { it.songId } }
+    val downloadedSongIds = remember(cachedAudio) { cachedAudio.filter(::isAvailableDownload).mapTo(mutableSetOf()) { it.songId } }
     val isOffline = !playbackNetworkState.connected
     val isHomeItemEnabled: (YTItem) -> Boolean = { item ->
         (!isOffline || item.isAvailableOffline(cachedSongIds)) &&
@@ -1061,7 +1109,8 @@ fun MobileApp(
                                                 showHistory = true,
                                                 showStatistics = true,
                                                 showIntegrations = true,
-                                                alignToAnchorEnd = true,
+                                                modal = true,
+                                                menuMaxWidth = Dp.Infinity,
                                             )
                                         }
                                     }
@@ -1405,21 +1454,35 @@ fun MobileApp(
                                     remember(languageChoices, deviceLanguageLabel) {
                                         listOf(SettingsChoice("device", deviceLanguageLabel)) + languageChoices.drop(1)
                                     }
+                                // The shared screen owns the top inset; pass player clearance as list padding.
                                 SharedSettingsScreen(
                                     SharedSettingsHost(
                                         platform = SettingsPlatform.IOS,
                                         initialPage = route.initialPage,
                                         onClose = ::back,
+                                        onOpenArtist = { open(MobileRoute.Artist(it, "")) },
+                                        bottomContentPadding = padding.calculateBottomPadding(),
+                                        showIconContainers = false,
+                                        currentSeedColor =
+                                            (artworkSeedColor ?: parseThemeSeedColor(Settings.shared.selectedThemeColor)).value.toLong(),
+                                        onSeedColorSelected = { appRevision++ },
+                                        onClearSearchHistory = searchViewModel::clearSearchHistory,
+                                        blockAiSlopSourceAction =
+                                            SettingsHostAction(
+                                                id = "aiSlopSource",
+                                                title = stringResource(Res.string.open_website),
+                                                onClick = { openUrl(AiSlopBlocklist.CONTRIBUTION_URL) },
+                                            ),
                                         availablePages =
                                             buildSet {
                                                 addAll(
                                                     listOf(
                                                         SettingsPageId.APPEARANCE,
+                                                        SettingsPageId.FONTS,
                                                         SettingsPageId.PLAYER,
                                                         SettingsPageId.CONTENT,
                                                         SettingsPageId.LYRICS,
                                                         SettingsPageId.PRIVACY,
-                                                        SettingsPageId.FONTS,
                                                         SettingsPageId.PLAYER_STYLE,
                                                         SettingsPageId.PLAYER_ARTWORK,
                                                         SettingsPageId.MINI_PLAYER_STYLE,
@@ -1429,6 +1492,8 @@ fun MobileApp(
                                                         SettingsPageId.HIDDEN_LIBRARY_ITEMS,
                                                         SettingsPageId.BLOCKED_SONGS,
                                                         SettingsPageId.BLOCKED_ARTISTS,
+                                                        SettingsPageId.STORAGE,
+                                                        SettingsPageId.BACKUP_RESTORE,
                                                         SettingsPageId.ABOUT,
                                                         SettingsPageId.DISCORD,
                                                         SettingsPageId.LAST_FM,
@@ -1439,11 +1504,59 @@ fun MobileApp(
                                                     add(SettingsPageId.DEVTOOLS)
                                                 }
                                             },
+                                        inlinePages = setOf(SettingsPageId.DEVTOOLS, SettingsPageId.STORAGE, SettingsPageId.BACKUP_RESTORE),
+                                        storageSummary =
+                                            stringResource(Res.string.storage_in_total, formatFileSize(storageTotalBytes)),
+                                        fontPrimaryActions =
+                                            rememberIosFontActions(
+                                                chooseTitle = stringResource(Res.string.app_font_import_custom),
+                                                chooseDescription = stringResource(Res.string.app_font_picker_desc),
+                                                resetTitle = stringResource(Res.string.app_font_reset),
+                                                resetDescription = stringResource(Res.string.app_font_reset_description),
+                                                onImportResult = { appRevision++ },
+                                            ),
+                                        privacyDiagnosticActions =
+                                            listOf(
+                                                rememberIosLogExportAction(
+                                                    title = stringResource(Res.string.export_logs),
+                                                    description = stringResource(Res.string.settings_diagnostic_logging_description),
+                                                ),
+                                            ),
+                                        pageContent = { page ->
+                                            when (page) {
+                                                SettingsPageId.DEVTOOLS -> {
+                                                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                                                        PlaybackEventLogSection(
+                                                            formatTimestamp = { Instant.fromEpochMilliseconds(it).toString() },
+                                                            onCopy = { scope.launch { clipboard.setText(PlaybackEventLog.exportText()) } },
+                                                            onClear = PlaybackEventLog::clear,
+                                                            modifier = Modifier.padding(bottom = 24.dp),
+                                                        )
+                                                    }
+                                                }
+
+                                                SettingsPageId.STORAGE, SettingsPageId.BACKUP_RESTORE -> {
+                                                    iosSettingsPageContent(page)
+                                                }
+
+                                                else -> {
+                                                    Unit
+                                                }
+                                            }
+                                        },
                                         onOpenPage = { page -> if (page == SettingsPageId.ABOUT) open(MobileRoute.About) },
                                         hostChoices =
                                             mapOf(
                                                 SettingsHostChoice.CONTENT_LANGUAGE to languageChoices,
                                                 SettingsHostChoice.CONTENT_COUNTRY to countryChoices,
+                                                SettingsHostChoice.APP_LANGUAGE to
+                                                    listOf(
+                                                        SettingsChoice(
+                                                            GlobalYouTube.SYSTEM,
+                                                            stringResource(Res.string.app_language_system),
+                                                        ),
+                                                    ) +
+                                                    appLanguageChoices,
                                                 SettingsHostChoice.LYRICS_TARGET_LANGUAGE to lyricsLanguageChoices,
                                             ),
                                         onHostChoiceSelected = { choice, selected ->
@@ -1457,8 +1570,12 @@ fun MobileApp(
                                                 }
 
                                                 SettingsHostChoice.LYRICS_TARGET_LANGUAGE -> {
-                                                    Settings.shared.lyricsAiTargetLanguage =
-                                                        selected
+                                                    Settings.shared.lyricsAiTargetLanguage = selected
+                                                }
+
+                                                SettingsHostChoice.APP_LANGUAGE -> {
+                                                    applyIosAppLanguage(selected)
+                                                    appRevision++
                                                 }
 
                                                 else -> {}
@@ -1477,7 +1594,8 @@ fun MobileApp(
                                                 libraryViewModel.refresh()
                                             }
                                         },
-                                        onSettingChanged = { effect, _ ->
+                                        onSettingChanged = { effect, value ->
+                                            if (effect == SettingsChangeEffect.SENTRY) Settings.shared.sentryEnabled = value ?: false
                                             appRevision++
                                             if (effect == SettingsChangeEffect.CONTENT) {
                                                 GlobalYouTube.applyContentRegion(
@@ -1495,7 +1613,9 @@ fun MobileApp(
                                             if (effect == SettingsChangeEffect.PLAYBACK_SPEED) playbackController.setPlaybackSpeed(value)
                                         },
                                     ),
-                                    Modifier.fillMaxSize().padding(padding),
+                                    Modifier
+                                        .fillMaxSize()
+                                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                                 )
                             }
 
@@ -1697,6 +1817,28 @@ fun MobileApp(
                                         isLiked = likedSongs.any { it.id == song.id },
                                         isDisliked = SongLikeState.isDisliked(song.id),
                                         isPinned = pin.isPinned,
+                                        downloadState =
+                                            if (song.id in
+                                                downloadedSongIds
+                                            ) {
+                                                MediaDownloadState.DOWNLOADED
+                                            } else {
+                                                MediaDownloadState.NOT_DOWNLOADED
+                                            },
+                                        onDownload =
+                                            if (song.isLocal) {
+                                                null
+                                            } else {
+                                                {
+                                                    if (song.id in
+                                                        downloadedSongIds
+                                                    ) {
+                                                        onRemoveDownloads(listOf(song.id))
+                                                    } else {
+                                                        onDownloadSong(song)
+                                                    }
+                                                }
+                                            },
                                         onPlay = { playbackController.play(song) },
                                         onLike = { SongLikeState.toggleLike(song) },
                                         onDislike = { SongLikeState.toggleDislike(song) },
@@ -1739,6 +1881,38 @@ fun MobileApp(
 
                     is PlaylistItem -> {
                         val pin = rememberSpeedDialToggle(item, database)
+                        var playlistSongs by remember(item, database) { mutableStateOf<List<SongItem>?>(null) }
+                        LaunchedEffect(item, database) {
+                            playlistSongs =
+                                try {
+                                    loadPlaylistSongsForDownload(item, database)
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (_: Exception) {
+                                    null
+                                }
+                        }
+                        val playlistId = item.id.removePrefix("VL")
+                        val availableSongs = playlistSongs.orEmpty()
+                        val playlistIsDownloaded =
+                            availableSongs.isNotEmpty() && availableSongs.all { it.id in downloadedSongIds }
+                        val playlistDownloadState =
+                            if (playlistIsDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED
+                        val downloadPlaylistAction: (() -> Unit)? =
+                            playlistSongs?.takeIf { it.isNotEmpty() }?.let { songs ->
+                                {
+                                    menuItem = null
+                                    scope.launch {
+                                        if (playlistIsDownloaded) {
+                                            onRemovePlaylistDownloads(item.id, songs.map(SongItem::id))
+                                        } else if (!item.isLocal && (playlistId.startsWith("PL") || playlistId == "LM")) {
+                                            onDownloadPlaylist(item.id)
+                                        } else {
+                                            onDownloadSongs(songs)
+                                        }
+                                    }
+                                }
+                            }
                         ModalBottomSheet(
                             onDismissRequest = { menuItem = null },
                             shape = ComponentShapes.BottomSheetShape,
@@ -1755,6 +1929,8 @@ fun MobileApp(
                                         playlist = item,
                                         onDismiss = { menuItem = null },
                                         isPinned = pin.isPinned,
+                                        downloadState = playlistDownloadState,
+                                        onDownload = downloadPlaylistAction,
                                         onPlay = {
                                             menuItem = null
                                             openItem(item)

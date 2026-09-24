@@ -32,9 +32,10 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.getString
-import java.net.URI
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
+
+private fun uriScheme(value: String): String? = Regex("^([A-Za-z][A-Za-z0-9+.-]*):").find(value)?.groupValues?.get(1)
 
 class PlaylistImportManager(
     private val database: MusicDatabase,
@@ -69,12 +70,16 @@ class PlaylistImportManager(
                 .distinctBy { it.id }
         }
 
-    suspend fun loadYouTubePlaylist(input: String): Result<Pair<String, List<SongItem>>> =
+    suspend fun loadYouTubePlaylist(
+        input: String,
+        fallbackTitle: String? = null,
+    ): Result<Pair<String, List<SongItem>>> =
         try {
             val playlistId = parsePlaylistId(input) ?: error("Enter a valid YouTube or YouTube Music playlist URL")
             val sections = repository.getPlaylist(playlistId, applyContentFilters = false)
             val items = sections.values.flatten()
-            val title = items.filterIsInstance<PlaylistItem>().firstOrNull()?.title ?: getString(Res.string.imported_playlist)
+            val title =
+                items.filterIsInstance<PlaylistItem>().firstOrNull()?.title ?: fallbackTitle ?: getString(Res.string.imported_playlist)
             val songs = items.filterIsInstance<SongItem>().distinctBy { it.id }
             check(songs.isNotEmpty()) { "The playlist has no importable songs" }
             Result.success(title to songs.take(MAX_PLAYLIST_TRACKS))
@@ -470,7 +475,7 @@ class PlaylistImportManager(
                 return true
             }
             if (value.length >= 3 && value[0].isLetter() && value[1] == ':' && value[2] in setOf('\\', '/')) return true
-            val scheme = runCatching { URI(value).scheme }.getOrNull()
+            val scheme = uriScheme(value)
             return scheme == null || scheme.equals("file", ignoreCase = true)
         }
 
@@ -522,7 +527,7 @@ class PlaylistImportManager(
 
         private fun String.looksLikeDirectReference(): Boolean =
             startsWith(".") || startsWith("/") || startsWith("\\") || contains('/') || contains('\\') ||
-                runCatching { URI(this).scheme != null }.getOrDefault(false)
+                uriScheme(this) != null
 
         private fun parseRows(text: String): List<List<String>> {
             val rows = mutableListOf<MutableList<String>>()

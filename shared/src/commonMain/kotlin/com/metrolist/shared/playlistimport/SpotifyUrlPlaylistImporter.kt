@@ -1,5 +1,8 @@
 package com.metrolist.shared.playlistimport
 
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.album
+import com.metrolist.shared.generated.resources.playlist
 import com.metrolist.shared.network.bodyAsTextLimited
 import com.metrolist.shared.network.createHttpClient
 import io.ktor.client.HttpClient
@@ -19,25 +22,29 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import meow.nyx.spotlib.Queries
-import meow.nyx.spotlib.parsePlaylistContentsPage
-import java.util.UUID
+import org.jetbrains.compose.resources.getString
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.uuid.Uuid
 
+@OptIn(kotlin.uuid.ExperimentalUuidApi::class)
 object SpotifyUrlPlaylistImporter {
     private const val UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     private const val MAX_EMBED_HTML_BYTES = 4 * 1024 * 1024
     private const val MAX_JSON_RESPONSE_BYTES = 4 * 1024 * 1024
     private const val CLIENT_TOKEN_URL = "https://clienttoken.spotify.com/v1/clienttoken"
+    private const val PATHFINDER_URL = "https://api-partner.spotify.com/pathfinder/v2/query"
     private const val WEB_CLIENT_ID = "d8a5ed958d274c2e8ee717e6a4b0971d"
     private const val APP_VERSION = "1.2.96.390.gd46a85db"
     private const val PAGE_SIZE = 50
+    private const val PLAYLIST_CONTENTS_HASH = "e4b2953f160e58e38ac025d79b5a9b3aceee5c4c716598e9830bfceb69faff5f"
 
     private val defaultHttpClient: HttpClient by lazy { createHttpClient() }
     internal var clientProvider: () -> HttpClient = { defaultHttpClient }
@@ -66,11 +73,13 @@ object SpotifyUrlPlaylistImporter {
 
     fun canHandle(url: String): Boolean {
         val lower = url.lowercase().trim()
-        return lower.contains("spotify.com") || lower.startsWith("spotify:playlist:") || lower.startsWith("spotify:album:")
+        return lower.contains("spotify.com") || lower.startsWith("spotify:playlist:") || lower.startsWith("spotify:album:") ||
+            lower.matches(Regex("[a-zA-Z0-9]{22}"))
     }
 
     suspend fun loadPlaylist(
         urlOrUri: String,
+        fallbackTitles: PlaylistImportFallbackTitles? = null,
         onProgress: (loaded: Int, total: Int?) -> Unit = { _, _ -> },
     ): Result<ImportedPlaylistData> {
         return try {
@@ -78,7 +87,7 @@ object SpotifyUrlPlaylistImporter {
                 parseUrl(urlOrUri)
                     ?: return Result.failure(IllegalArgumentException("Invalid Spotify URL or URI"))
 
-            loadFromEmbed(type, id, onProgress)
+            loadFromEmbed(type, id, fallbackTitles, onProgress)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -113,7 +122,7 @@ object SpotifyUrlPlaylistImporter {
 
     private suspend fun getClientToken(): String? {
         tokenMutex.withLock {
-            val now = System.currentTimeMillis()
+            val now = Clock.System.now().toEpochMilliseconds()
             if (cachedClientToken != null && now < clientTokenExpiresAtMs) {
                 return cachedClientToken
             }
@@ -132,7 +141,7 @@ object SpotifyUrlPlaylistImporter {
                                         put("device_model", "unknown")
                                         put("os", "android")
                                         put("os_version", "unknown")
-                                        put("device_id", UUID.randomUUID().toString())
+                                        put("device_id", Uuid.random().toString())
                                         put("device_type", "computer")
                                     },
                                 )
@@ -173,6 +182,7 @@ object SpotifyUrlPlaylistImporter {
     private suspend fun loadFromEmbed(
         type: String,
         id: String,
+        fallbackTitles: PlaylistImportFallbackTitles?,
         onProgress: (loaded: Int, total: Int?) -> Unit,
     ): Result<ImportedPlaylistData> {
         val embedUrl = "https://open.spotify.com/embed/$type/$id"
@@ -211,7 +221,8 @@ object SpotifyUrlPlaylistImporter {
         val title =
             entity["name"]?.jsonPrimitive?.content
                 ?: entity["title"]?.jsonPrimitive?.content
-                ?: "Spotify Playlist"
+                ?: (if (type == "playlist") fallbackTitles?.playlist else fallbackTitles?.album)
+                ?: getString(if (type == "playlist") Res.string.playlist else Res.string.album)
 
         val trackList = entity["trackList"]?.jsonArray ?: JsonArray(emptyList())
         val tracks = mutableListOf<PlaylistImportManager.CsvTrack>()
@@ -290,7 +301,7 @@ object SpotifyUrlPlaylistImporter {
                                 "persistedQuery",
                                 buildJsonObject {
                                     put("version", 1)
-                                    put("sha256Hash", Queries.PLAYLIST_CONTENTS_HASH)
+                                    put("sha256Hash", PLAYLIST_CONTENTS_HASH)
                                 },
                             )
                         },
@@ -300,7 +311,7 @@ object SpotifyUrlPlaylistImporter {
             val response =
                 try {
                     withTimeout(15_000.milliseconds) {
-                        httpClient.post(Queries.PATHFINDER_URL) {
+                        httpClient.post(PATHFINDER_URL) {
                             header(HttpHeaders.Authorization, "Bearer $accessToken")
                             header("client-token", clientToken)
                             header(HttpHeaders.Accept, "application/json")
@@ -341,18 +352,39 @@ object SpotifyUrlPlaylistImporter {
                     break
                 }
 
-            val (items, total) = parsePlaylistContentsPage(root)
-            totalCount = total
+            val content =
+                root["data"]
+                    ?.jsonObject
+                    ?.get("playlistV2")
+                    ?.jsonObject
+                    ?.get("content")
+                    ?.jsonObject
+            val items = content?.get("items")?.jsonArray.orEmpty()
+            totalCount = content
+                ?.get("totalCount")
+                ?.jsonPrimitive
+                ?.contentOrNull
+                ?.toIntOrNull() ?: items.size
 
             if (items.isEmpty()) break
 
-            for (track in items) {
-                if (track.isLocal || track.name.isBlank()) continue
-                val trackTitle = track.name.trim()
+            for (item in items) {
+                val entry = item as? JsonObject ?: continue
+                val wrapper = (entry["itemV2"] as? JsonObject) ?: (entry["track"] as? JsonObject) ?: entry
+                val track = wrapper["data"] as? JsonObject ?: wrapper
+                val trackTitle = (track["name"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+                val uri =
+                    (track["uri"] as? JsonPrimitive)?.contentOrNull
+                        ?: (wrapper["_uri"] as? JsonPrimitive)?.contentOrNull
+                        ?: (wrapper["uri"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+                if (uri.startsWith("spotify:local:") || trackTitle.isBlank()) continue
                 val artistName =
-                    track.artists
-                        .joinToString(", ")
-                        .trim()
+                    ((track["artists"] as? JsonObject)?.get("items") as? JsonArray)
+                        .orEmpty()
+                        .mapNotNull { artist ->
+                            val profile = (artist as? JsonObject)?.get("profile") as? JsonObject
+                            (profile?.get("name") as? JsonPrimitive)?.contentOrNull
+                        }.joinToString(", ")
                         .replace('\u00A0', ' ')
                 tracks += PlaylistImportManager.CsvTrack(trackTitle, artistName, null)
                 if (tracks.size >= PlaylistImportManager.MAX_PLAYLIST_TRACKS) break

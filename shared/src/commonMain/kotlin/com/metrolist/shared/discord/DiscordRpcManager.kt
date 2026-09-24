@@ -539,6 +539,16 @@ object DiscordRpcManager {
         }
     }
 
+    suspend fun reloadAfterRestore(httpClient: HttpClient) {
+        destroy()
+        accessToken = null
+        _accessTokenFlow.value = null
+        _currentUser.value = null
+        _lastError.value = null
+        lastFailedToken = null
+        init(httpClient)
+    }
+
     fun logout() {
         gateway?.close()
         accessToken = null

@@ -9,8 +9,11 @@ import com.metrolist.shared.backup.BackupManifest
 import com.metrolist.shared.backup.BackupPlatform
 import com.metrolist.shared.backup.LEGACY_SETTINGS_ENTRY
 import com.metrolist.shared.backup.LEGACY_SPEED_DIAL_MAX_ROWS
+import com.metrolist.shared.backup.legacyBackupDataMigrations
 import com.metrolist.shared.backup.legacySpeedDialIndexExpression
 import com.metrolist.shared.backup.legacyTableSourceExpression
+import com.metrolist.shared.backup.requireSupportedBackupDatabaseTables
+import com.metrolist.shared.backup.requireSupportedBackupDatabaseVersion
 import com.metrolist.shared.backup.requireSupportedFormat
 import com.metrolist.shared.backup.shouldConvertRestoredDatabase
 import com.metrolist.shared.backup.shouldMigrateDatabaseLikes
@@ -281,7 +284,7 @@ object DesktopBackupRestoreManager {
                     ).also { manifest ->
                         manifest.requireSupportedFormat()
                         manifest.databaseVersion?.let { version ->
-                            check(version in 1..DATABASE_VERSION) { "Backup database version $version is not supported" }
+                            requireSupportedBackupDatabaseVersion(version, DATABASE_VERSION)
                         }
                     }
             }
@@ -314,7 +317,7 @@ object DesktopBackupRestoreManager {
                 statement.executeQuery("PRAGMA user_version").use { result ->
                     check(result.next()) { "Backup database version is unavailable" }
                     val version = result.getInt(1)
-                    check(version in 1..DATABASE_VERSION) { "Backup database version $version is not supported" }
+                    requireSupportedBackupDatabaseVersion(version, DATABASE_VERSION)
                     return version
                 }
             }
@@ -361,6 +364,13 @@ object DesktopBackupRestoreManager {
                 statement.execute("ATTACH DATABASE '${legacy.absolutePath.sqliteLiteral()}' AS legacy")
                 connection.autoCommit = false
                 try {
+                    val legacyTables =
+                        statement
+                            .executeQuery(
+                                "SELECT name FROM legacy.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' " +
+                                    "AND name NOT IN ('room_master_table','android_metadata')",
+                            ).use { result -> buildSet { while (result.next()) add(result.getString(1)) } }
+                    requireSupportedBackupDatabaseTables(legacyVersion, legacyTables)
                     val tables =
                         statement
                             .executeQuery(
@@ -419,6 +429,7 @@ object DesktopBackupRestoreManager {
                         }
                     }
                     if (legacyVersion == 1) importVersionOne(statement)
+                    legacyBackupDataMigrations(legacyVersion).forEach { statement.execute(it) }
                     check(statement.executeQuery("PRAGMA foreign_key_check").use { !it.next() }) {
                         "Legacy database contains invalid relationships"
                     }

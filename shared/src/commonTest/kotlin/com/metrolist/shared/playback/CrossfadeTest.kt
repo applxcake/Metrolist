@@ -3,9 +3,16 @@ package com.metrolist.shared.playback
 import kotlin.math.nextDown
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class CrossfadeTest {
+    @Test
+    fun currentPlayerKeepsOutgoingIdentityUntilHandoff() {
+        assertEquals(10L, playbackInstanceIdForCurrentPlayer(11L, 10L))
+        assertEquals(11L, playbackInstanceIdForCurrentPlayer(11L, null))
+    }
+
     @Test
     fun progressFollowsMediaPositionAcrossPlaybackSpeeds() {
         assertEquals(0f, playbackCrossfadeProgress(175_000L, 180_000L, 175_000L))
@@ -18,6 +25,22 @@ class CrossfadeTest {
         assertEquals(0f, playbackCrossfadeProgress(5_000L, 10_000L, 0L))
         assertEquals(1f, playbackCrossfadeProgress(5_000L, 10_000L, 15_000L))
         assertEquals(1f, playbackCrossfadeProgress(10_000L, 10_000L, 10_000L))
+    }
+
+    @Test
+    fun crossfadeWaitsUntilTheIncomingPlayerIsRendering() {
+        assertFalse(shouldStartPlaybackCrossfade(9_000L, 10_000L, 2_000L, incomingIsRendering = false))
+        assertTrue(shouldStartPlaybackCrossfade(9_000L, 10_000L, 2_000L, incomingIsRendering = true))
+        assertFalse(shouldStartPlaybackCrossfade(7_000L, 10_000L, 2_000L, incomingIsRendering = true))
+        assertFalse(shouldStartPlaybackCrossfade(0L, 10_000L, 2_000L, incomingIsRendering = true))
+    }
+
+    @Test
+    fun crossfadeDurationHonorsGaplessPreferenceAndBothTrackLengths() {
+        assertEquals(0L, playbackCrossfadeDurationMs(true, true, true, 10_000L, 180_000L, 180_000L))
+        assertEquals(0L, playbackCrossfadeDurationMs(false, false, false, 10_000L, 180_000L, 180_000L))
+        assertEquals(4_000L, playbackCrossfadeDurationMs(true, false, true, 10_000L, 4_000L, 12_000L))
+        assertEquals(15_000L, playbackCrossfadeDurationMs(true, false, false, 30_000L, 90_000L, 90_000L))
     }
 
     @Test

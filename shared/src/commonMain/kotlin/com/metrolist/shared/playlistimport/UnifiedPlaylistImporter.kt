@@ -21,6 +21,13 @@ enum class ImportErrorKey {
     Generic,
 }
 
+data class PlaylistImportFallbackTitles(
+    val playlist: String,
+    val importedPlaylist: String,
+    val album: String,
+    val track: String,
+)
+
 data class ImportedPlaylistData(
     val title: String,
     val tracks: List<PlaylistImportManager.CsvTrack>,
@@ -89,21 +96,32 @@ enum class ImportSourceType(
 }
 
 object UnifiedPlaylistImporter {
+    private val bareYouTubePlaylistId =
+        Regex("""(?:(?:VL)?(?:PL|UU|LL|FL|WL|HL|RD|TL)|OLAK5uy_)[A-Za-z0-9_-]{8,}""", RegexOption.IGNORE_CASE)
+
     fun detectSource(input: String): ImportSourceType {
         val trimmed = input.trim().lowercase()
         return when {
-            trimmed.contains("spotify.com") || trimmed.startsWith("spotify:") -> ImportSourceType.SPOTIFY
+            SpotifyUrlPlaylistImporter.canHandle(trimmed) -> ImportSourceType.SPOTIFY
             trimmed.contains("music.apple.com") || trimmed.startsWith("pl.") -> ImportSourceType.APPLE_MUSIC
-            trimmed.contains("deezer.com") || trimmed.contains("deezer.page.link") -> ImportSourceType.DEEZER
+            DeezerPlaylistImporter.canHandle(trimmed) -> ImportSourceType.DEEZER
             trimmed.contains("youtube.com") || trimmed.contains("youtu.be") -> ImportSourceType.YOUTUBE
             trimmed.contains("tidal.com") -> ImportSourceType.TIDAL
-            trimmed.contains("music.amazon.") -> ImportSourceType.AMAZON
+            AmazonMusicPlaylistImporter.canHandle(trimmed) -> ImportSourceType.AMAZON
             else -> ImportSourceType.UNKNOWN
         }
     }
 
+    fun isYouTubePlaylistInput(input: String): Boolean {
+        val trimmed = input.trim()
+        val source = detectSource(trimmed)
+        return source == ImportSourceType.YOUTUBE ||
+            (source == ImportSourceType.UNKNOWN && trimmed.matches(bareYouTubePlaylistId))
+    }
+
     suspend fun parseFromInput(
         input: String,
+        fallbackTitles: PlaylistImportFallbackTitles? = null,
         onProgress: (loaded: Int, total: Int?) -> Unit = { _, _ -> },
     ): Result<ImportedPlaylistData> {
         val trimmed = input.trim()
@@ -115,30 +133,30 @@ object UnifiedPlaylistImporter {
             val source = detectSource(trimmed)
             when (source) {
                 ImportSourceType.SPOTIFY -> {
-                    SpotifyUrlPlaylistImporter.loadPlaylist(trimmed, onProgress)
+                    SpotifyUrlPlaylistImporter.loadPlaylist(trimmed, fallbackTitles, onProgress)
                 }
 
                 ImportSourceType.APPLE_MUSIC -> {
-                    AppleMusicPlaylistImporter.loadPlaylist(trimmed, onProgress = onProgress)
+                    AppleMusicPlaylistImporter.loadPlaylist(trimmed, fallbackTitles = fallbackTitles, onProgress = onProgress)
                 }
 
                 ImportSourceType.DEEZER -> {
-                    DeezerPlaylistImporter.loadPlaylist(trimmed, onProgress)
+                    DeezerPlaylistImporter.loadPlaylist(trimmed, fallbackTitles, onProgress)
                 }
 
                 ImportSourceType.TIDAL -> {
                     if (TidalPlaylistImporter.canHandle(trimmed)) {
-                        TidalPlaylistImporter.loadPlaylist(trimmed, onProgress)
+                        TidalPlaylistImporter.loadPlaylist(trimmed, fallbackTitles, onProgress)
                     } else {
-                        fallbackTextImport(trimmed, source)
+                        fallbackTextImport(trimmed, source, fallbackTitles)
                     }
                 }
 
                 ImportSourceType.AMAZON -> {
                     if (AmazonMusicPlaylistImporter.canHandle(trimmed)) {
-                        AmazonMusicPlaylistImporter.loadPlaylist(trimmed, onProgress)
+                        AmazonMusicPlaylistImporter.loadPlaylist(trimmed, fallbackTitles, onProgress)
                     } else {
-                        fallbackTextImport(trimmed, source)
+                        fallbackTextImport(trimmed, source, fallbackTitles)
                     }
                 }
 
@@ -152,7 +170,7 @@ object UnifiedPlaylistImporter {
                 }
 
                 else -> {
-                    fallbackTextImport(trimmed, source)
+                    fallbackTextImport(trimmed, source, fallbackTitles)
                 }
             }
         } catch (e: CancellationException) {
@@ -165,6 +183,7 @@ object UnifiedPlaylistImporter {
     private suspend fun fallbackTextImport(
         text: String,
         source: ImportSourceType,
+        fallbackTitles: PlaylistImportFallbackTitles?,
     ): Result<ImportedPlaylistData> {
         val tracks = UniversalPlaylistParser.parse(text)
         if (tracks.isEmpty()) {
@@ -172,7 +191,7 @@ object UnifiedPlaylistImporter {
         }
         return Result.success(
             ImportedPlaylistData(
-                title = getString(Res.string.import_default_imported_playlist_title),
+                title = fallbackTitles?.importedPlaylist ?: getString(Res.string.import_default_imported_playlist_title),
                 tracks = tracks,
                 source = if (source != ImportSourceType.UNKNOWN) source.displayName else getString(Res.string.import_source_text_file),
             ),

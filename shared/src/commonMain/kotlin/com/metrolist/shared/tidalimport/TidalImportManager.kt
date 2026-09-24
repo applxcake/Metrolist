@@ -27,13 +27,8 @@ class TidalImportManager internal constructor(
             isLenient = true
         }
 
-    @Volatile
     private var sessionId: String? = null
-
-    @Volatile
     private var userId: String? = null
-
-    @Volatile
     private var closed = false
 
     val isAuthenticated: Boolean get() = sessionId != null

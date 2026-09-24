@@ -1,5 +1,8 @@
 package com.metrolist.shared.backup
 
+import com.metrolist.shared.db.DATABASE_VERSION
+import com.metrolist.shared.db.MIGRATION_44_45_DATA_SQL
+import com.metrolist.shared.db.MIGRATION_45_46_SQL
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -14,7 +17,7 @@ data class BackupManifest(
 }
 
 @Serializable
-enum class BackupPlatform { ANDROID, DESKTOP }
+enum class BackupPlatform { ANDROID, DESKTOP, IOS }
 
 const val BACKUP_MANIFEST_ENTRY = "backup.json"
 const val BACKUP_DATABASE_ENTRY = "song.db"
@@ -22,6 +25,28 @@ const val BACKUP_SETTINGS_ENTRY = "settings.json"
 const val LEGACY_SETTINGS_ENTRY = "settings.preferences_pb"
 const val LEGACY_SPEED_DIAL_MAX_ROWS = 1_000
 const val LIKED_SONGS_SETTING_KEY = "likedSongsJson"
+
+private val ROOM_DATA_TABLES =
+    setOf(
+        "song",
+        "artist",
+        "album",
+        "playlist",
+        "song_artist_map",
+        "song_album_map",
+        "album_artist_map",
+        "playlist_song_map",
+        "search_history",
+        "format",
+        "lyrics",
+        "event",
+        "related_song_map",
+        "set_video_id",
+        "playCount",
+        "recognition_history",
+        "speed_dial",
+        "podcast",
+    )
 
 object BackupArchiveLimits {
     const val DATABASE_BYTES = 512L * 1024L * 1024L
@@ -37,6 +62,49 @@ fun BackupManifest.requireSupportedFormat() {
 }
 
 fun shouldMigrateDatabaseLikes(settingKeys: Set<String>?): Boolean = LIKED_SONGS_SETTING_KEY !in settingKeys.orEmpty()
+
+fun requireSupportedBackupDatabaseVersion(
+    version: Int,
+    currentVersion: Int,
+) {
+    require(version == 1 || version in 36..currentVersion) { "Backup database version $version is not supported" }
+}
+
+fun requireSupportedBackupDatabaseTables(
+    version: Int,
+    tables: Set<String>,
+) {
+    requireSupportedBackupDatabaseVersion(version, DATABASE_VERSION)
+    val required =
+        when {
+            version == 1 -> setOf("song", "artist", "playlist", "playlist_song")
+            version < 40 -> ROOM_DATA_TABLES - "speed_dial"
+            else -> ROOM_DATA_TABLES
+        }
+    val supported =
+        when {
+            version == 1 -> ROOM_DATA_TABLES + setOf("cached_audio", "playlist_song", "speed_dial_item", "download")
+            version < 40 -> ROOM_DATA_TABLES + "speed_dial_item"
+            else -> ROOM_DATA_TABLES + "cached_audio"
+        }
+    val speedDialTables = tables.intersect(setOf("speed_dial", "speed_dial_item"))
+    require(
+        tables.containsAll(required) &&
+            tables.all { it in supported } &&
+            speedDialTables.size <= 1 &&
+            (version !in 36..39 || speedDialTables.isNotEmpty()),
+    ) {
+        "Backup database schema does not match its declared version"
+    }
+}
+
+fun legacyBackupDataMigrations(version: Int): List<String> {
+    requireSupportedBackupDatabaseVersion(version, DATABASE_VERSION)
+    return buildList {
+        if (version < 45) addAll(MIGRATION_44_45_DATA_SQL)
+        if (version < 46) addAll(MIGRATION_45_46_SQL)
+    }
+}
 
 fun shouldConvertRestoredDatabase(
     backupVersion: Int,

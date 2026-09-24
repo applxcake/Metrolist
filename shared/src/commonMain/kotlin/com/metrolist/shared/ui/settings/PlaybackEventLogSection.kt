@@ -52,7 +52,7 @@ private enum class PlaybackLogFilter {
 @Composable
 fun PlaybackEventLogSection(
     formatTimestamp: (Long) -> String,
-    onExport: () -> Unit,
+    onExport: (() -> Unit)? = null,
     onCopy: () -> Unit,
     onClear: () -> Unit,
     statusMessage: String? = null,
@@ -116,12 +116,14 @@ fun PlaybackEventLogSection(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Button(
-                    onClick = onExport,
-                    enabled = events.isNotEmpty(),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(stringResource(Res.string.devtools_playback_log_export))
+                if (onExport != null) {
+                    Button(
+                        onClick = onExport,
+                        enabled = events.isNotEmpty(),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(Res.string.devtools_playback_log_export))
+                    }
                 }
                 OutlinedButton(
                     onClick = onCopy,

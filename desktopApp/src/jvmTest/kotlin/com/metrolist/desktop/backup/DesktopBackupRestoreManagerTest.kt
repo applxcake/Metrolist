@@ -2,10 +2,14 @@ package com.metrolist.desktop.backup
 
 import com.metrolist.shared.backup.BACKUP_DATABASE_ENTRY
 import com.metrolist.shared.backup.BACKUP_MANIFEST_ENTRY
+import com.metrolist.shared.backup.BackupArchiveLimits
 import com.metrolist.shared.backup.BackupManifest
 import com.metrolist.shared.backup.BackupPlatform
+import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.PropertiesSettings
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.After
@@ -80,6 +84,81 @@ class DesktopBackupRestoreManagerTest {
                 mainClass = "ignored",
             ),
         )
+    }
+
+    @Test
+    fun backupRoundTripsTheLiveLibraryDatabase() =
+        runBlocking {
+            val initial = getDatabaseBuilder(database).build()
+            try {
+                initial.dao().upsert(SongEntity(id = "backed-up", title = "Backed-up song"))
+            } finally {
+                initial.close()
+            }
+            val archive = File(root, "round-trip.zip")
+            DesktopBackupRestoreManager.backup(archive).getOrThrow()
+
+            val changed = getDatabaseBuilder(database).build()
+            try {
+                changed.dao().upsert(SongEntity(id = "newer", title = "Not in backup"))
+            } finally {
+                changed.close()
+            }
+            DesktopBackupRestoreManager.stageRestore(archive).getOrThrow()
+            DesktopBackupRestoreManager.applyPendingRestore(Settings(PropertiesSettings(Properties()))) { emptyList() }
+
+            DriverManager.getConnection("jdbc:sqlite:${database.absolutePath}").use { connection ->
+                connection.createStatement().use { statement ->
+                    statement.executeQuery("SELECT title FROM song WHERE id='backed-up'").use { result ->
+                        assertTrue(result.next())
+                        assertEquals("Backed-up song", result.getString(1))
+                    }
+                    statement.executeQuery("SELECT 1 FROM song WHERE id='newer'").use { result -> assertFalse(result.next()) }
+                }
+            }
+        }
+
+    @Test
+    fun rejectsCorruptArchiveWithoutChangingTheLiveDatabase() {
+        database.parentFile.mkdirs()
+        DriverManager.getConnection("jdbc:sqlite:${database.absolutePath}").use { connection ->
+            connection.createStatement().use { it.execute("CREATE TABLE retained (value TEXT)") }
+        }
+        val corrupt = File(root, "corrupt.zip").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+
+        assertTrue(DesktopBackupRestoreManager.stageRestore(corrupt).isFailure)
+        DriverManager.getConnection("jdbc:sqlite:${database.absolutePath}").use { connection ->
+            connection.createStatement().use { statement ->
+                statement.executeQuery("SELECT name FROM sqlite_master WHERE name='retained'").use { assertTrue(it.next()) }
+            }
+        }
+    }
+
+    @Test
+    fun rejectsOversizedUnknownArchiveEntries() {
+        val oversized = File(root, "oversized.zip")
+        ZipOutputStream(oversized.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("unknown.bin"))
+            zip.write(ByteArray((BackupArchiveLimits.UNKNOWN_ENTRY_BYTES + 1).toInt()))
+            zip.closeEntry()
+        }
+
+        assertTrue(DesktopBackupRestoreManager.stageRestore(oversized).isFailure)
+        assertFalse(database.exists())
+    }
+
+    @Test
+    fun rejectsUnsafeArchivePathsWithoutExtractingThem() {
+        val unsafe = File(root, "unsafe.zip")
+        ZipOutputStream(unsafe.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("../song.db"))
+            zip.write(byteArrayOf(1))
+            zip.closeEntry()
+        }
+
+        assertTrue(DesktopBackupRestoreManager.stageRestore(unsafe).isFailure)
+        assertFalse(File(root.parentFile, "song.db").exists())
+        assertFalse(database.exists())
     }
 
     @Test

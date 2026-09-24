@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.resolveAppLanguageTag
 import com.metrolist.shared.state.GlobalYouTube
 
 // Material 3 Expressive Typography based on Material Design guidelines
@@ -26,10 +27,12 @@ internal fun resolveAppLocaleList(
     configuredLanguage: String,
     systemLocales: LocaleList,
 ): LocaleList =
-    if (configuredLanguage == GlobalYouTube.SYSTEM) {
+    if (configuredLanguage.isBlank() || configuredLanguage.equals(GlobalYouTube.SYSTEM, ignoreCase = true)) {
         systemLocales
     } else {
-        LocaleList(configuredLanguage)
+        LocaleList(
+            resolveAppLanguageTag(configuredLanguage, systemLocales.map { it.toLanguageTag() }),
+        )
     }
 
 @Composable
