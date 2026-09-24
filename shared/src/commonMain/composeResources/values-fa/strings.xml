@@ -260,4 +260,7 @@
     <string name="credits_desktop_developer">برنامه‌نویس کامپیوتر</string>
     <string name="credits_macos_developer">برنامه‎‌نویس مَک</string>
     <string name="credits_windows_developer">برنامه‌نویس ویندوز</string>
+    <string name="credits_lyrics_ui_services">متن ترانه و خدمات</string>
+    <string name="credits_android_designer">طراح رابط کاربری اندروید</string>
+    <string name="credits_wearos_designer">طراح رابط کاربری نسخه ساعت هوشمند</string>
 </resources>
