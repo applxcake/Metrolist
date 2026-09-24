@@ -649,7 +649,7 @@
     <string name="listen_together_end_session">Terminar sesión</string>
     <string name="listen_together_leave">Salir</string>
     <string name="listen_together_guest_choice_title">Listen Together</string>
-    <string name="listen_together_guest_choice_message">¿Agregar esta música a la fila de la sala o salir de Escuchar juntos y escuchar por tu cuenta?</string>
+    <string name="listen_together_guest_choice_message">¿Agregar esta música a la fila de la sala o salir de Listen Together y escuchar por tu cuenta?</string>
     <string name="listen_together_guest_queue">Agregar a la fila de la sala</string>
     <string name="listen_together_guest_solo">Salir y escuchar solo</string>
     <string name="listen_together_waiting_for_approval">Esperando a que el anfitrión apruebe tu solicitud…</string>
@@ -936,7 +936,7 @@
     <string name="listen_together_pair_this_room">Emparejar esta sala</string>
     <string name="listen_together_server">Servidor</string>
     <string name="listen_together_servers">Servidores</string>
-    <string name="listen_together_share_logs">Compartir registros de Escuchar juntos</string>
+    <string name="listen_together_share_logs">Compartir registros de Listen Together</string>
     <string name="listen_together_users">Usuarios</string>
     <string name="listen_together_android_user">Usuario Android</string>
     <string name="listen_together_blocked_by_host">Bloqueado por el anfitrión</string>
@@ -1072,7 +1072,7 @@
     <string name="unselect">Deseleccionar</string>
     <string name="queue_selected">Seleccionado</string>
     <string name="select_track_by_artist">Seleccionar %1$s de %2$s</string>
-    <string name="settings_integrations_description">Discord, scrobbling y Escuchar juntos</string>
+    <string name="settings_integrations_description">Discord, scrobbling y Listen Together</string>
     <string name="settings_storage_used">%1$s utilizado</string>
     <string name="share_album">Compartir álbum</string>
     <string name="share_artist">Compartir artista</string>
@@ -1444,7 +1444,7 @@
     <string name="listen_together_auto_approval_suggestions_desc">Aprobar y poner en fila automáticamente las sugerencias de canciones de los invitados</string>
     <string name="listen_together_sync_volume">Sincronizar volumen del anfitrión</string>
     <string name="listen_together_sync_volume_desc">Los invitados siguen el nivel de volumen del anfitrión</string>
-    <string name="listen_together_not_configured">Listen Together no está configurado. Ve a Configuración → Integraciones → Escuchar juntos para configurar la URL del servidor.</string>
+    <string name="listen_together_not_configured">Listen Together no está configurado. Ve a Configuración → Integraciones → Listen Together para configurar la URL del servidor.</string>
     <string name="listen_together_room_created">Sala creada: %1$s</string>
     <string name="invalid_room_code">Código de sala no válido</string>
     <string name="leave_room">Salir de la sala</string>
