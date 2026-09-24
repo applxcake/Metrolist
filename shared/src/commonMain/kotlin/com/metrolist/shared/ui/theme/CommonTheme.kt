@@ -25,6 +25,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import com.materialkolor.ktx.animateColorScheme
+import com.metrolist.shared.ui.settings.IosAppearanceProvider
 
 val DefaultThemeColor = Color(0xFF6750A4)
 
@@ -74,13 +75,15 @@ fun MetrolistTheme(
 
     val animatedColorScheme = animateColorScheme(colorScheme = colorScheme)
 
-    MaterialExpressiveTheme(
-        colorScheme = animatedColorScheme,
-        typography = MetrolistTypography(),
-        shapes = MetrolistShapes,
-        motionScheme = MotionScheme.expressive(),
-        content = content,
-    )
+    IosAppearanceProvider {
+        MaterialExpressiveTheme(
+            colorScheme = animatedColorScheme,
+            typography = MetrolistTypography(),
+            shapes = MetrolistShapes,
+            motionScheme = MotionScheme.expressive(),
+            content = content,
+        )
+    }
 }
 
 // Platform-specific implementations
@@ -94,12 +97,8 @@ fun ColorScheme.pureBlack() =
     copy(
         surface = Color.Black,
         background = Color.Black,
-        surfaceContainer = Color.Black,
-        surfaceContainerHigh = Color.Black,
-        surfaceContainerLow = Color.Black,
+        // Keep elevated surfaces distinct so grouped settings and menus remain visible.
         surfaceContainerLowest = Color.Black,
-        surfaceContainerHighest = Color.Black,
-        surfaceVariant = Color.Black,
     )
 
 // Unified ThemeColorExtractor that works on both platforms

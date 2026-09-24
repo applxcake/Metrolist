@@ -60,6 +60,90 @@ class ScrobbleManagerTest {
     }
 
     @Test
+    fun cancelledOverlapRestoresOutgoingScrobbleProgress() {
+        var now = 1_000L
+        val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
+        val manager = ScrobbleManager(scope, { now }, startRetryLoop = false)
+        val outgoing = song("outgoing")
+        manager.onSongStart(outgoing)
+        now += 10_000L
+        val snapshot = requireNotNull(manager.pauseAndGetSession())
+        manager.onPlaybackInstanceStart(song("incoming"))
+        now += 5_000L
+
+        manager.resumePlaybackSession(
+            outgoing,
+            snapshot.copy(accumulatedPlayedMs = snapshot.accumulatedPlayedMs + 5_000L),
+        )
+
+        assertEquals(outgoing.id, manager.session()?.songId)
+        assertEquals(snapshot.startedAtTimestamp, manager.session()?.startedAtTimestamp)
+        assertEquals(15_000L, manager.playedMsForTest)
+        now += 10_000L
+        manager.onSongPause()
+        assertEquals(25_000L, manager.playedMsForTest)
+        scope.cancel()
+    }
+
+    @Test
+    fun overlapFinalizesOutgoingThresholdWithoutReplacingIncomingSession() =
+        runTest {
+            val account = ScrobbleAccount(ScrobbleProvider.LAST_FM, "fake", "credential")
+            val sends = mutableListOf<String>()
+            var now = 1_000L
+            val manager =
+                ScrobbleManager(
+                    scope = this,
+                    clock = { now },
+                    startRetryLoop = false,
+                    accountsOverride = { nowPlaying -> if (nowPlaying) emptyList() else listOf(account) },
+                    submitOverride = { _, _, track, _, _, _, _ ->
+                        sends += track
+                        Result.success(Unit)
+                    },
+                ).apply {
+                    minSongDuration = 0
+                    scrobbleDelayPercent = 1f
+                    scrobbleDelaySeconds = 600
+                }
+            val outgoing = song("outgoing")
+            val incoming = song("incoming")
+
+            manager.onSongStart(outgoing)
+            now += 299_000L
+            val outgoingSession = requireNotNull(manager.pauseAndGetSession())
+            manager.onPlaybackInstanceStart(incoming)
+            assertEquals(emptyList(), sends)
+            now += 1_000L
+            manager.scrobbleSessionIfThresholdReached(
+                outgoing,
+                outgoingSession.copy(accumulatedPlayedMs = outgoingSession.accumulatedPlayedMs + 1_000L),
+            )
+            withTimeout(2_000.milliseconds) { while (sends.isEmpty()) delay(1.milliseconds) }
+            manager.onSongPause()
+
+            assertEquals(listOf(outgoing.title), sends)
+            assertEquals(incoming.id, manager.session()?.songId)
+            assertEquals(1_000L, manager.playedMsForTest)
+        }
+
+    @Test
+    fun repeatedPlayingStateDoesNotDropElapsedScrobbleTime() {
+        var now = 1_000L
+        val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
+        val manager = ScrobbleManager(scope, { now }, startRetryLoop = false)
+        val song = song()
+        manager.onSongStart(song)
+        now += 5_000L
+        manager.onPlayerStateChanged(isPlaying = true, song = song)
+        now += 7_000L
+        manager.onSongPause()
+
+        assertEquals(12_000L, manager.playedMsForTest)
+        scope.cancel()
+    }
+
+    @Test
     fun playbackWithoutScrobbleAccountStartsNoTicker() {
         val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
         val manager = ScrobbleManager(scope, { 1_000L }, startRetryLoop = false)

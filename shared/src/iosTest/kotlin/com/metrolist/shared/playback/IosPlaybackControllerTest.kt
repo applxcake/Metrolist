@@ -150,16 +150,202 @@ class IosPlaybackControllerTest {
         }
 
     @Test
+    fun crossfadeHandoffCountsIncomingFromItsFirstAudibleSample() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            Settings.shared.historyDuration = 0f
+            val timeSource = TestTimeSource()
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            try {
+                val controller = IosPlaybackController(player, fileResolver, database, backgroundScope, timeSource = timeSource)
+                runCurrent()
+                val outgoing = song("outgoing")
+                val incoming = song("incoming")
+                controller.updateListeningPlayback(1L to outgoing, playing = true)
+                timeSource += 10.seconds
+                controller.handlePlaybackOverlapEvent(IosPlaybackOverlapEvent.Started(1L to outgoing, 2L to incoming))
+                timeSource += 5.seconds
+                controller.handlePlaybackOverlapEvent(IosPlaybackOverlapEvent.Finished(1L to outgoing, 2L to incoming))
+                timeSource += 20.seconds
+                controller.updateListeningPlayback(null, playing = false)
+
+                val events = database.dao().events().first { it.size == 2 }
+                assertEquals(mapOf("outgoing" to 15_000L, "incoming" to 25_000L), events.associate { it.event.songId to it.event.playTime })
+            } finally {
+                backgroundScope.cancel()
+                player.release()
+                database.close()
+            }
+        }
+
+    @Test
+    fun cancelledCrossfadeKeepsOutgoingTimeAndExcludesPausedIntervals() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            Settings.shared.historyDuration = 20f
+            val timeSource = TestTimeSource()
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            try {
+                val controller = IosPlaybackController(player, fileResolver, database, backgroundScope, timeSource = timeSource)
+                runCurrent()
+                val outgoing = song("outgoing")
+                val incoming = song("incoming")
+                controller.updateListeningPlayback(1L to outgoing, playing = true)
+                timeSource += 10.seconds
+                controller.handlePlaybackOverlapEvent(IosPlaybackOverlapEvent.Started(1L to outgoing, 2L to incoming))
+                timeSource += 5.seconds
+                controller.handlePlaybackOverlapEvent(IosPlaybackOverlapEvent.Cancelled(1L to outgoing, 2L to incoming, 3L to outgoing))
+                timeSource += 10.seconds
+                controller.updateListeningPlayback(3L to outgoing, playing = false)
+                timeSource += 60.seconds
+                controller.updateListeningPlayback(3L to outgoing, playing = true)
+                timeSource += 5.seconds
+                controller.updateListeningPlayback(null, playing = false)
+
+                val events = database.dao().events().first { it.isNotEmpty() }
+                assertEquals(listOf("outgoing" to 20_000L), events.map { it.event.songId to it.event.playTime })
+            } finally {
+                backgroundScope.cancel()
+                player.release()
+                database.close()
+            }
+        }
+
+    @Test
+    fun repeatedSongOverlapKeepsIncomingInstanceAcrossHandoff() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            Settings.shared.historyDuration = 0f
+            val timeSource = TestTimeSource()
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            try {
+                val controller = IosPlaybackController(player, fileResolver, database, backgroundScope, timeSource = timeSource)
+                runCurrent()
+                val repeated = song("repeated")
+                controller.updateListeningPlayback(1L to repeated, playing = true)
+                timeSource += 10.seconds
+                controller.handlePlaybackOverlapEvent(IosPlaybackOverlapEvent.Started(1L to repeated, 2L to repeated))
+                timeSource += 5.seconds
+                controller.handlePlaybackOverlapEvent(IosPlaybackOverlapEvent.Finished(1L to repeated, 2L to repeated))
+                timeSource += 10.seconds
+                controller.updateListeningPlayback(2L to repeated, playing = true)
+                timeSource += 5.seconds
+                controller.updateListeningPlayback(null, playing = false)
+
+                val events = database.dao().events().first { it.size == 2 }
+                assertEquals(listOf(15_000L, 20_000L), events.map { it.event.playTime }.sorted())
+            } finally {
+                backgroundScope.cancel()
+                player.release()
+                database.close()
+            }
+        }
+
+    @Test
+    fun savedAudioQualityResolvesAnAppleCompatibleStreamAndUpdatesPlayback() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            Settings.shared.audioQuality = "HIGH"
+            val requestedQualities = mutableListOf<AudioQuality>()
+            var rejectedQuality: AudioQuality? = null
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            val resolver =
+                object : StreamResolver {
+                    override suspend fun resolve(
+                        videoId: String,
+                        hints: ContentHints,
+                        audioQuality: AudioQuality,
+                        sourceSong: SongItem?,
+                    ): PlaybackResource {
+                        requestedQualities += audioQuality
+                        check(audioQuality != rejectedQuality) { "Test stream unavailable" }
+                        return PlaybackResource(
+                            videoId = videoId,
+                            url = "file://${NSTemporaryDirectory()}${NSUUID().UUIDString}.m4a",
+                            headers = emptyMap(),
+                            loudnessDb = null,
+                            expiresAt = null,
+                            requireBoundedRange = false,
+                            mimeType = if (audioQuality == AudioQuality.LOW) "audio/webm" else "audio/mp4",
+                        )
+                    }
+
+                    override suspend fun refresh(
+                        videoId: String,
+                        hints: ContentHints,
+                        audioQuality: AudioQuality,
+                        sourceSong: SongItem?,
+                    ): PlaybackResource = resolve(videoId, hints, audioQuality, sourceSong)
+                }
+            try {
+                val controller = IosPlaybackController(player, resolver, database, backgroundScope)
+                val song = song("quality")
+                controller.play(song)
+                runCurrent()
+                assertEquals(listOf(AudioQuality.MP4), requestedQualities)
+                val playbackInstanceId = assertNotNull(player.playbackInstance.value).first
+                val initialResource = assertNotNull(player.currentPlaybackResource.value)
+                player.seekTo(12_000L)
+                player.seekTo(42_000L)
+                runCurrent()
+
+                Snapshot.withMutableSnapshot { Settings.shared.audioQuality = "LOW" }
+                runCurrent()
+                assertEquals(listOf(AudioQuality.MP4, AudioQuality.LOW, AudioQuality.MP4), requestedQualities)
+                assertEquals("audio/mp4", player.currentPlaybackResource.value?.mimeType)
+                assertEquals(42_000L, player.currentPosition.value)
+                assertTrue(player.isPlaying.value)
+                assertEquals(playbackInstanceId, player.playbackInstance.value?.first)
+                player.handlePlaybackFailed(NSError(domain = "test-reload", code = -1, userInfo = emptyMap<Any?, Any?>()))
+                assertSame(initialResource, player.currentPlaybackResource.value)
+                assertTrue(player.isPlaying.value)
+                assertNull(player.loadError.value)
+
+                player.pause()
+                runCurrent()
+                Snapshot.withMutableSnapshot { Settings.shared.audioQuality = "MP4" }
+                runCurrent()
+                assertEquals(42_000L, player.currentPosition.value)
+                assertFalse(player.isPlaying.value)
+                assertEquals(playbackInstanceId, player.playbackInstance.value?.first)
+                val workingResource = assertNotNull(player.currentPlaybackResource.value)
+
+                rejectedQuality = AudioQuality.MP4
+                Snapshot.withMutableSnapshot { Settings.shared.audioQuality = "HIGH" }
+                runCurrent()
+                assertSame(workingResource, player.currentPlaybackResource.value)
+                assertFalse(player.isPlaying.value)
+                assertEquals(playbackInstanceId, player.playbackInstance.value?.first)
+                assertNull(controller.state.value.error)
+            } finally {
+                backgroundScope.cancel()
+                player.release()
+                database.close()
+            }
+        }
+
+    @Test
     fun remoteSkipCommandsFollowQueueRepeatAndPositionCapabilities() =
         runTest {
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))
             Settings.shared.autoLoadMore = false
+            Settings.shared.seekDurationSeconds = 7
             val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
             val player = MusicPlayer()
             val commands = MPRemoteCommandCenter.sharedCommandCenter()
             try {
                 val controller = IosPlaybackController(player, fileResolver, database, backgroundScope)
                 runCurrent()
+                assertEquals(listOf(7.0), commands.skipForwardCommand.preferredIntervals)
+                assertEquals(listOf(7.0), commands.skipBackwardCommand.preferredIntervals)
+                Snapshot.withMutableSnapshot { Settings.shared.seekDurationSeconds = 11 }
+                runCurrent()
+                assertEquals(listOf(11.0), commands.skipForwardCommand.preferredIntervals)
+                assertEquals(listOf(11.0), commands.skipBackwardCommand.preferredIntervals)
                 assertFalse(commands.nextTrackCommand.enabled)
                 assertFalse(commands.previousTrackCommand.enabled)
                 assertEquals(MPRemoteCommandHandlerStatusCommandFailed, player.handleRemoteSkip(next = true))

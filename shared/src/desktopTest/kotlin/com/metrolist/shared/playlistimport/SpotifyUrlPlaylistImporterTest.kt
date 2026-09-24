@@ -59,6 +59,29 @@ class SpotifyUrlPlaylistImporterTest {
         }
 
     @Test
+    fun missingPlaylistTitleUsesCallerFallback() =
+        runBlocking {
+            val html = createEmbedHtml(trackCount = 1, hasAccessToken = false).replace("\"name\": \"Test Playlist\",", "")
+            val fallbackTitles =
+                PlaylistImportFallbackTitles(
+                    playlist = "Selected-language playlist",
+                    importedPlaylist = "Selected-language imported playlist",
+                    album = "Selected-language album",
+                    track = "Selected-language track",
+                )
+            SpotifyUrlPlaylistImporter.resetClientForTests(
+                HttpClient(MockEngine { respondHtml(html) }),
+            )
+
+            val result =
+                UnifiedPlaylistImporter
+                    .parseFromInput("https://open.spotify.com/playlist/test123456789012345678", fallbackTitles)
+                    .getOrThrow()
+
+            assertEquals(fallbackTitles.playlist, result.title)
+        }
+
+    @Test
     fun loadsSmallPlaylistWithoutPathfinderPagination() =
         runBlocking {
             val mockHtml =
@@ -194,6 +217,61 @@ class SpotifyUrlPlaylistImporterTest {
             assertEquals(1, pathfinderCalls)
             assertEquals(130, reportedLoaded)
             assertEquals(130, reportedTotal)
+        }
+
+    @Test
+    fun paginationSkipsUnavailableEntriesAndSupportsWrapperVariants() =
+        runBlocking {
+            val mockHtml = createEmbedHtml(trackCount = 100, hasAccessToken = true)
+            var pathfinderCalls = 0
+            val engine =
+                MockEngine { request ->
+                    when {
+                        request.url.toString().contains("/embed/playlist/") -> {
+                            respondHtml(mockHtml)
+                        }
+
+                        request.url.toString().contains("clienttoken") -> {
+                            respondJson("""{"granted_token":{"token":"mock-token","expires_after_seconds":3600}}""")
+                        }
+
+                        request.url.toString().contains("pathfinder") -> {
+                            pathfinderCalls++
+                            respondJson(
+                                """
+                                {
+                                    "data": {"playlistV2": {"content": {
+                                        "totalCount": 103,
+                                        "items": [
+                                            null,
+                                            "removed",
+                                            {"itemV2": null},
+                                            {"track": {"data": {"name": "Track 101", "artists": {"items": [{"profile": {"name": "Artist 101"}}]}}}},
+                                            {"name": "Track 102", "artists": {"items": [{"profile": {"name": "Artist 102"}}]}},
+                                            {"itemV2": {"data": {"name": "Track 103", "artists": {"items": [{"profile": {"name": "Artist 103"}}]}}}}
+                                        ]
+                                    }}}
+                                }
+                                """.trimIndent(),
+                            )
+                        }
+
+                        else -> {
+                            error("Unexpected request: ${request.url}")
+                        }
+                    }
+                }
+
+            SpotifyUrlPlaylistImporter.resetClientForTests(HttpClient(engine))
+
+            val result = SpotifyUrlPlaylistImporter.loadPlaylist("https://open.spotify.com/playlist/test123456789012345678")
+
+            assertTrue(result.isSuccess)
+            val tracks = result.getOrThrow().tracks
+            assertEquals(103, tracks.size)
+            assertEquals(listOf("Track 101", "Track 102", "Track 103"), tracks.takeLast(3).map { it.title })
+            assertEquals(listOf("Artist 101", "Artist 102", "Artist 103"), tracks.takeLast(3).map { it.artist })
+            assertEquals(1, pathfinderCalls)
         }
 
     @Test

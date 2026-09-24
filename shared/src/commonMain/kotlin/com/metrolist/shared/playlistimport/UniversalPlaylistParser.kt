@@ -1,17 +1,10 @@
 package com.metrolist.shared.playlistimport
 
+import io.ktor.http.Url
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.io.FilterInputStream
-import java.io.InputStream
-import java.io.InputStreamReader
-import java.io.PushbackInputStream
-import java.net.URI
-import java.net.URLDecoder
-import java.nio.charset.CodingErrorAction
-import java.nio.charset.StandardCharsets
 
 object UniversalPlaylistParser {
     private val json =
@@ -24,10 +17,23 @@ object UniversalPlaylistParser {
     private val bareYoutubeIdRegex = Regex("[A-Za-z0-9_-]{11}")
     private val youtubeHosts = setOf("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be")
 
+    fun parseImportable(text: String): List<PlaylistImportManager.CsvTrack> =
+        parse(text).also { tracks ->
+            if (
+                tracks.any { track ->
+                    val reference = track.directReference
+                    reference != null && PlaylistImportManager.isLocalReference(reference) && !track.isResolvedLocalReference
+                }
+            ) {
+                throw ImportException(ImportErrorKey.UnsupportedPlaylistEntries)
+            }
+        }
+
     fun parse(
         text: String,
         resolveLocalReference: (String) -> String? = { null },
     ): List<PlaylistImportManager.CsvTrack> {
+        if (text.length > PlaylistImportManager.MAX_CSV_CHARACTERS) throw ImportException(ImportErrorKey.FileReadFailed)
         val trimmed = text.removePrefix("\uFEFF").trim()
         if (trimmed.isBlank()) return emptyList()
 
@@ -251,21 +257,20 @@ object UniversalPlaylistParser {
         value: String,
         resolveLocalReference: (String) -> String?,
     ): Pair<String, Boolean> {
-        val uri = runCatching { URI(value) }.getOrNull()
-        if (uri?.scheme.equals("http", true) || uri?.scheme.equals("https", true)) return value to false
+        val scheme = uriScheme(value)
+        if (scheme?.equals("http", true) == true || scheme?.equals("https", true) == true) return value to false
         val local = resolveLocalReference(value)
         return (local ?: value) to (local != null)
     }
 
     private fun looksLikeDirectReference(value: String): Boolean {
         if (value.isBlank()) return false
-        val uri = runCatching { URI(value) }.getOrNull()
-        return uri?.scheme != null || value.startsWith(".") || value.startsWith("/") || value.startsWith("\\") ||
+        return uriScheme(value) != null || value.startsWith(".") || value.startsWith("/") || value.startsWith("\\") ||
             value.contains('/') || value.contains('\\')
     }
 
     private fun referenceTitle(value: String): String {
-        val path = runCatching { URI(value).path }.getOrNull().orEmpty().ifBlank { value }
+        val path = value.substringBefore('?').substringBefore('#')
         return path
             .substringAfterLast('/')
             .substringAfterLast('\\')
@@ -301,101 +306,104 @@ object UniversalPlaylistParser {
     }
 
     private fun extractYouTubeUrlVideoId(input: String): String? {
-        val uri = runCatching { URI(input.trim()) }.getOrNull() ?: return null
-        if (uri.scheme?.lowercase() !in setOf("http", "https") || uri.userInfo != null) return null
-        if (uri.port !in setOf(-1, 80, 443)) return null
-        val host = uri.host?.lowercase() ?: return null
+        val url = runCatching { Url(input.trim()) }.getOrNull() ?: return null
+        if (url.protocol.name.lowercase() !in setOf("http", "https") || url.user?.isNotEmpty() == true ||
+            url.password?.isNotEmpty() == true
+        ) {
+            return null
+        }
+        if (url.port !in setOf(80, 443)) return null
+        val host = url.host.lowercase()
         if (host !in youtubeHosts) return null
         if (host == "youtu.be") {
-            return uri.path
+            return url.encodedPath
                 .trim('/')
                 .substringBefore('/')
                 .takeIf { it.matches(bareYoutubeIdRegex) }
         }
-        if (uri.path != "/watch") return null
-        return uri.rawQuery
-            ?.split('&')
-            ?.asSequence()
-            ?.mapNotNull { part ->
-                val separator = part.indexOf('=')
-                if (separator < 0 || part.substring(0, separator) != "v") return@mapNotNull null
-                runCatching { URLDecoder.decode(part.substring(separator + 1), StandardCharsets.UTF_8) }.getOrNull()
-            }?.firstOrNull { it.matches(bareYoutubeIdRegex) }
+        if (url.encodedPath != "/watch") return null
+        return url.parameters["v"]?.takeIf { it.matches(bareYoutubeIdRegex) }
     }
 }
 
-fun readPlaylistText(
-    input: InputStream,
+fun decodePlaylistText(
+    bytes: ByteArray,
     maxCharacters: Int = PlaylistImportManager.MAX_CSV_CHARACTERS,
 ): String {
-    val bounded = BoundedInputStream(input, maxCharacters * 4L + 4L)
-    val stream = PushbackInputStream(bounded, 3)
-    val prefix = ByteArray(3)
-    val prefixSize = stream.read(prefix)
-    val charset =
+    require(maxCharacters >= 0)
+    if (bytes.size.toLong() > maxCharacters * 4L + 4L) throw ImportException(ImportErrorKey.FileReadFailed)
+    val start =
         when {
-            prefixSize >= 3 && prefix[0] == 0xEF.toByte() && prefix[1] == 0xBB.toByte() && prefix[2] == 0xBF.toByte() -> {
-                if (prefixSize > 3) stream.unread(prefix, 3, prefixSize - 3)
-                StandardCharsets.UTF_8
+            bytes.startsWith(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte())) -> 3
+            bytes.startsWith(byteArrayOf(0xFF.toByte(), 0xFE.toByte())) -> 2
+            bytes.startsWith(byteArrayOf(0xFE.toByte(), 0xFF.toByte())) -> 2
+            else -> 0
+        }
+    val littleEndian =
+        (start == 2 && bytes[0] == 0xFF.toByte()) ||
+            (start == 0 && bytes.size > 1 && bytes[0] != 0.toByte() && bytes[1] == 0.toByte())
+    val bigEndian =
+        (start == 2 && bytes[0] == 0xFE.toByte()) ||
+            (start == 0 && bytes.size > 1 && bytes[0] == 0.toByte() && bytes[1] != 0.toByte())
+    val text =
+        when {
+            littleEndian -> {
+                decodeUtf16(bytes, start, littleEndian = true)
             }
 
-            prefixSize >= 2 && prefix[0] == 0xFF.toByte() && prefix[1] == 0xFE.toByte() -> {
-                if (prefixSize > 2) stream.unread(prefix, 2, prefixSize - 2)
-                StandardCharsets.UTF_16LE
-            }
-
-            prefixSize >= 2 && prefix[0] == 0xFE.toByte() && prefix[1] == 0xFF.toByte() -> {
-                if (prefixSize > 2) stream.unread(prefix, 2, prefixSize - 2)
-                StandardCharsets.UTF_16BE
-            }
-
-            prefixSize >= 2 && prefix[0] == 0.toByte() && prefix[1] != 0.toByte() -> {
-                stream.unread(prefix, 0, prefixSize)
-                StandardCharsets.UTF_16BE
-            }
-
-            prefixSize >= 2 && prefix[0] != 0.toByte() && prefix[1] == 0.toByte() -> {
-                stream.unread(prefix, 0, prefixSize)
-                StandardCharsets.UTF_16LE
+            bigEndian -> {
+                decodeUtf16(bytes, start, littleEndian = false)
             }
 
             else -> {
-                if (prefixSize > 0) stream.unread(prefix, 0, prefixSize)
-                StandardCharsets.UTF_8
+                try {
+                    bytes.decodeToString(start, bytes.size, throwOnInvalidSequence = true)
+                } catch (_: Exception) {
+                    throw ImportException(ImportErrorKey.FileReadFailed)
+                }
             }
         }
-    val decoder = charset.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)
-    return InputStreamReader(stream, decoder).use { reader ->
-        val output = StringBuilder()
-        val buffer = CharArray(DEFAULT_BUFFER_SIZE)
-        while (true) {
-            val read = reader.read(buffer)
-            if (read < 0) break
-            check(output.length + read <= maxCharacters) { "Playlist file is too large" }
-            output.appendRange(buffer, 0, read)
+    if (text.length > maxCharacters) throw ImportException(ImportErrorKey.FileReadFailed)
+    return text
+}
+
+private fun decodeUtf16(
+    bytes: ByteArray,
+    start: Int,
+    littleEndian: Boolean,
+): String {
+    if ((bytes.size - start) % 2 != 0) throw ImportException(ImportErrorKey.FileReadFailed)
+    val output = StringBuilder((bytes.size - start) / 2)
+    var index = start
+    while (index < bytes.size) {
+        val first = codeUnit(bytes, index, littleEndian)
+        index += 2
+        if (first in 0xD800..0xDBFF) {
+            if (index >= bytes.size || codeUnit(bytes, index, littleEndian) !in 0xDC00..0xDFFF) {
+                throw ImportException(ImportErrorKey.FileReadFailed)
+            }
+            output.append(first.toChar())
+            output.append(codeUnit(bytes, index, littleEndian).toChar())
+            index += 2
+        } else {
+            if (first in 0xDC00..0xDFFF) throw ImportException(ImportErrorKey.FileReadFailed)
+            output.append(first.toChar())
         }
-        output.toString()
     }
+    return output.toString()
 }
 
-fun decodePlaylistText(bytes: ByteArray): String = bytes.inputStream().use(::readPlaylistText)
-
-private class BoundedInputStream(
-    input: InputStream,
-    private val limit: Long,
-) : FilterInputStream(input) {
-    private var count = 0L
-
-    override fun read(): Int = super.read().also { if (it >= 0) add(1) }
-
-    override fun read(
-        buffer: ByteArray,
-        offset: Int,
-        length: Int,
-    ): Int = super.read(buffer, offset, length).also { if (it > 0) add(it.toLong()) }
-
-    private fun add(bytes: Long) {
-        count += bytes
-        check(count <= limit) { "Playlist file is too large" }
+private fun codeUnit(
+    bytes: ByteArray,
+    index: Int,
+    littleEndian: Boolean,
+): Int =
+    if (littleEndian) {
+        (bytes[index].toInt() and 0xFF) or ((bytes[index + 1].toInt() and 0xFF) shl 8)
+    } else {
+        ((bytes[index].toInt() and 0xFF) shl 8) or (bytes[index + 1].toInt() and 0xFF)
     }
-}
+
+private fun ByteArray.startsWith(prefix: ByteArray): Boolean = size >= prefix.size && prefix.indices.all { this[it] == prefix[it] }
+
+private fun uriScheme(value: String): String? = Regex("^([A-Za-z][A-Za-z0-9+.-]*):").find(value)?.groupValues?.get(1)

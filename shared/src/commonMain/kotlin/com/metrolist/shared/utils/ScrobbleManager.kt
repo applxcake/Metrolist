@@ -80,6 +80,24 @@ class ScrobbleManager internal constructor(
             )
         }
 
+    internal fun pauseAndGetSession(): DcScrobbleSession? {
+        onSongPause()
+        return session()
+    }
+
+    internal fun resumePlaybackSession(
+        song: SongItem,
+        session: DcScrobbleSession,
+        playing: Boolean = true,
+    ) {
+        onSongStop()
+        importSession(song, session)
+        if (playing) {
+            if (reportingEnabled && !isScrobbled) updateNowPlaying(song)
+            onSongResume(song)
+        }
+    }
+
     fun setReportingEnabled(
         enabled: Boolean,
         song: SongItem?,
@@ -169,6 +187,7 @@ class ScrobbleManager internal constructor(
             onSongStart(song)
             return
         }
+        updatePlayedTime()
         lastUpdateMs = clock()
         if (reportingEnabled) startTicker()
     }
@@ -232,14 +251,40 @@ class ScrobbleManager internal constructor(
         if (!reportingEnabled || accounts.isEmpty() || isScrobbled || hasInheritedScrobblePending || isScrobbleInFlight) return
         isScrobbleInFlight = true
         val generation = songGeneration
+        val timestamp = songStartedAtTimestamp
+        launchScrobble(song, timestamp, "$timestamp:$generation:${clock()}", accounts) { completed ->
+            if (generation == songGeneration) {
+                if (completed) isScrobbled = true
+                isScrobbleInFlight = false
+            }
+        }
+    }
+
+    internal fun scrobbleSessionIfThresholdReached(
+        song: SongItem,
+        session: DcScrobbleSession,
+    ) {
+        if (!reportingEnabled || session.songId != song.id || session.completed || session.pending) return
+        if (session.accumulatedPlayedMs < (scrobbleThresholdMs(song) ?: return)) return
+        val accounts = currentAccounts()
+        if (accounts.isEmpty()) return
+        val timestamp = session.startedAtTimestamp
+        launchScrobble(song, timestamp, "$timestamp:${song.id}:${clock()}", accounts)
+    }
+
+    private fun launchScrobble(
+        song: SongItem,
+        timestamp: Long,
+        submissionId: String,
+        accounts: List<ScrobbleAccount>,
+        onFinished: ((Boolean) -> Unit)? = null,
+    ) {
         val reportingGeneration = reportingGeneration
         val artist = song.artists.joinToString { it.name }
         val track = song.title
         val album = song.album?.name
         val albumArtist = song.artists.firstOrNull()?.name
         val duration = song.duration
-        val timestamp = songStartedAtTimestamp
-        val submissionId = "$timestamp:$generation:${clock()}"
 
         try {
             scope.launch {
@@ -275,16 +320,11 @@ class ScrobbleManager internal constructor(
                 } catch (_: Exception) {
                     shouldMarkScrobbled = true
                 } finally {
-                    scope.launch {
-                        if (generation == songGeneration) {
-                            if (shouldMarkScrobbled) isScrobbled = true
-                            isScrobbleInFlight = false
-                        }
-                    }
+                    onFinished?.let { callback -> scope.launch { callback(shouldMarkScrobbled) } }
                 }
             }
         } catch (_: Throwable) {
-            isScrobbleInFlight = false
+            onFinished?.invoke(false)
         }
     }
 

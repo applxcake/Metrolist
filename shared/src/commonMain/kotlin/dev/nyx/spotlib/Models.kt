@@ -1,6 +1,7 @@
 package meow.nyx.spotlib
 
 import kotlinx.serialization.Serializable
+import kotlin.time.Clock
 
 /** Origin of a playlist entry in the library. */
 @Serializable
@@ -86,11 +87,11 @@ data class SpotifySession(
     val accessTokenValid: Boolean
         get() =
             accessToken != null &&
-                (accessTokenExpiresAtMs == null || System.currentTimeMillis() < accessTokenExpiresAtMs - 60_000)
+                (accessTokenExpiresAtMs == null || Clock.System.now().toEpochMilliseconds() < accessTokenExpiresAtMs - 60_000)
     val clientTokenValid: Boolean
         get() =
             clientToken != null &&
-                (clientTokenFetchedAtMs == null || System.currentTimeMillis() - clientTokenFetchedAtMs < 13L * 24 * 3600_000)
+                (clientTokenFetchedAtMs == null || Clock.System.now().toEpochMilliseconds() - clientTokenFetchedAtMs < 13L * 24 * 3600_000)
 }
 
 open class SpotifyException(

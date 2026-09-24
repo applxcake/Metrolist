@@ -41,10 +41,13 @@ actual fun rememberDynamicColorScheme(
 }
 
 @Composable
-actual fun localeAwareSystemFontFamily(languageTag: String): FontFamily =
-    remember(languageTag) {
-        resolveLocaleAwareSystemFontFamily(languageTag)
+actual fun localeAwareSystemFontFamily(languageTag: String): FontFamily {
+    val customFontFile = Settings.shared.iosCustomFontFile
+    val customFontRevision = Settings.shared.iosCustomFontRevision
+    return remember(languageTag, customFontFile, customFontRevision) {
+        IosFontManager.loadFontFamily(customFontFile) ?: resolveLocaleAwareSystemFontFamily(languageTag)
     }
+}
 
 private fun resolveLocaleAwareSystemFontFamily(languageTag: String): FontFamily {
     val locale = NSLocale(languageTag)

@@ -7,7 +7,7 @@
     ExperimentalMaterial3Api::class,
     ExperimentalMaterial3ExpressiveApi::class,
 )
-@file:Suppress("ktlint:standard:no-wildcard-imports")
+@file:Suppress("FunctionName", "ktlint:standard:no-wildcard-imports")
 
 package com.metrolist.shared.ui.settings
 
@@ -1269,14 +1269,12 @@ fun rememberMetrolistSettingsRegistry(
             switch("showLiked", stringResource(Res.string.appearance_show_liked_playlist), checked = settings.showLikedPlaylist) {
                 settings.showLikedPlaylist = it
             }
-            if (host.platform != SettingsPlatform.IOS) {
-                switch(
-                    "showDownloaded",
-                    stringResource(Res.string.appearance_show_downloaded_playlist),
-                    checked = settings.showDownloadedPlaylist,
-                ) {
-                    settings.showDownloadedPlaylist = it
-                }
+            switch(
+                "showDownloaded",
+                stringResource(Res.string.appearance_show_downloaded_playlist),
+                checked = settings.showDownloadedPlaylist,
+            ) {
+                settings.showDownloadedPlaylist = it
             }
             switch("showTop", stringResource(Res.string.appearance_show_top_playlist), checked = settings.showTopPlaylist) {
                 settings.showTopPlaylist = it
@@ -1284,13 +1282,11 @@ fun rememberMetrolistSettingsRegistry(
             switch("showUploaded", stringResource(Res.string.appearance_show_uploaded_playlist), checked = settings.showUploadedPlaylist) {
                 settings.showUploadedPlaylist = it
             }
-            if (host.platform != SettingsPlatform.IOS) {
-                switch("showCached", stringResource(Res.string.appearance_show_cached_playlist), checked = settings.showCachedPlaylist) {
-                    settings.showCachedPlaylist = it
-                }
+            switch("showCached", stringResource(Res.string.appearance_show_cached_playlist), checked = settings.showCachedPlaylist) {
+                settings.showCachedPlaylist = it
             }
         }
-        if (host.platform == SettingsPlatform.ANDROID) {
+        if (host.platform != SettingsPlatform.DESKTOP) {
             group("misc", stringResource(Res.string.appearance_misc)) {
                 switch(
                     id = "haptics",
@@ -1530,14 +1526,17 @@ fun rememberMetrolistSettingsRegistry(
         tone = SettingsTone.ROSE,
     ) {
         group("audio", stringResource(Res.string.general)) {
+            choice(
+                id = "audioQuality",
+                title = stringResource(Res.string.audio_quality),
+                valueLabel = audioQualityChoices.firstOrNull { it.id == settings.audioQuality }?.label,
+                choices = audioQualityChoices,
+                selectedChoiceId = settings.audioQuality,
+            ) {
+                settings.audioQuality = it
+                host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
+            }
             if (host.platform != SettingsPlatform.IOS) {
-                choice(
-                    id = "audioQuality",
-                    title = stringResource(Res.string.audio_quality),
-                    valueLabel = audioQualityChoices.firstOrNull { it.id == settings.audioQuality }?.label,
-                    choices = audioQualityChoices,
-                    selectedChoiceId = settings.audioQuality,
-                ) { settings.audioQuality = it }
                 choice(
                     id = "musicVideoQuality",
                     title = stringResource(Res.string.music_video_quality),
@@ -1620,14 +1619,20 @@ fun rememberMetrolistSettingsRegistry(
                         range = 1f..15f,
                         steps = 13,
                         valueFormatter = { stringResource(Res.string.settings_seconds_value, it.roundToInt()) },
-                    ) { settings.crossfadeDuration = it.roundToInt().toFloat() }
+                    ) {
+                        settings.crossfadeDuration = it.roundToInt().toFloat()
+                        host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
+                    }
                 }
                 switch(
                     id = "crossfadeGapless",
                     title = stringResource(Res.string.crossfade_gapless),
                     description = stringResource(Res.string.crossfade_gapless_desc),
                     checked = settings.crossfadeGapless,
-                ) { settings.crossfadeGapless = it }
+                ) {
+                    settings.crossfadeGapless = it
+                    host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
+                }
             }
         }
         group("queue", stringResource(Res.string.queue)) {
@@ -1698,8 +1703,14 @@ fun rememberMetrolistSettingsRegistry(
             }
         } else {
             group("device", stringResource(Res.string.appearance_misc)) {
-                switch("stopOnTaskClear", stringResource(Res.string.stop_music_on_task_clear), checked = settings.stopMusicOnTaskClear) {
-                    settings.stopMusicOnTaskClear = it
+                if (host.platform == SettingsPlatform.ANDROID) {
+                    switch(
+                        "stopOnTaskClear",
+                        stringResource(Res.string.stop_music_on_task_clear),
+                        checked = settings.stopMusicOnTaskClear,
+                    ) {
+                        settings.stopMusicOnTaskClear = it
+                    }
                 }
                 switch("keepScreenOn", stringResource(Res.string.keep_screen_on_when_player_is_expanded), checked = settings.keepScreenOn) {
                     settings.keepScreenOn = it
@@ -2344,7 +2355,7 @@ fun rememberMetrolistSettingsRegistry(
             ) {
                 host.onSettingChanged(SettingsChangeEffect.SENTRY, it)
             }
-            if (host.platform == SettingsPlatform.DESKTOP) {
+            if (host.platform != SettingsPlatform.ANDROID) {
                 switch(
                     id = "diagnosticLogging",
                     title = stringResource(Res.string.settings_diagnostic_logging),

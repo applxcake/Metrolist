@@ -8,6 +8,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import io.ktor.http.Url
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeout
@@ -15,7 +16,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.milliseconds
 
 class DeezerImportManager : AutoCloseable {
@@ -26,10 +26,7 @@ class DeezerImportManager : AutoCloseable {
             isLenient = true
         }
 
-    @Volatile
     private var accessToken: String? = null
-
-    @Volatile
     private var closed = false
 
     val isAuthenticated: Boolean get() = accessToken != null
@@ -46,13 +43,12 @@ class DeezerImportManager : AutoCloseable {
 
         var nextUrl: String? = "https://api.deezer.com/user/me/playlists"
         while (nextUrl != null && playlists.size < 500) {
+            val requestUrl = deezerApiUrl(nextUrl)
             val response =
                 withTimeout(15_000.milliseconds) {
-                    httpClient.get(nextUrl) {
+                    httpClient.get(requestUrl) {
                         header("User-Agent", UA)
-                        if (nextUrl.contains("api.deezer.com")) {
-                            parameter("access_token", token)
-                        }
+                        parameter("access_token", token)
                     }
                 }
             val body = response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES) ?: break
@@ -115,13 +111,12 @@ class DeezerImportManager : AutoCloseable {
         var nextUrl: String? = "https://api.deezer.com/user/me/tracks"
 
         while (nextUrl != null && tracks.size < PlaylistImportManager.MAX_PLAYLIST_TRACKS) {
+            val requestUrl = deezerApiUrl(nextUrl)
             val response =
                 withTimeout(15_000.milliseconds) {
-                    httpClient.get(nextUrl) {
+                    httpClient.get(requestUrl) {
                         header("User-Agent", UA)
-                        if (nextUrl.contains("api.deezer.com")) {
-                            parameter("access_token", token)
-                        }
+                        parameter("access_token", token)
                     }
                 }
             val body = response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES) ?: break
@@ -160,13 +155,12 @@ class DeezerImportManager : AutoCloseable {
         var nextUrl: String? = "https://api.deezer.com/playlist/$playlistId/tracks"
 
         while (nextUrl != null && tracks.size < PlaylistImportManager.MAX_PLAYLIST_TRACKS) {
+            val requestUrl = deezerApiUrl(nextUrl)
             val response =
                 withTimeout(15_000.milliseconds) {
-                    httpClient.get(nextUrl) {
+                    httpClient.get(requestUrl) {
                         header("User-Agent", UA)
-                        if (nextUrl.contains("api.deezer.com")) {
-                            parameter("access_token", token)
-                        }
+                        parameter("access_token", token)
                     }
                 }
             val body = response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES) ?: break
@@ -222,4 +216,10 @@ class DeezerImportManager : AutoCloseable {
                 ?.takeIf { it.isNotEmpty() }
         }
     }
+}
+
+private fun deezerApiUrl(value: String): String {
+    val url = Url(if (value.startsWith('/')) "https://api.deezer.com$value" else value)
+    require(url.protocol.name == "https" && url.host == "api.deezer.com" && url.user?.isNotEmpty() != true)
+    return url.toString()
 }

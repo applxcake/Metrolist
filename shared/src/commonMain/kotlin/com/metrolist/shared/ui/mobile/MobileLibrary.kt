@@ -76,6 +76,7 @@ import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.storage.isAvailableDownload
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.SongListItem
@@ -319,25 +320,26 @@ internal fun MobileSongCollectionScreen(
                             }
 
                             "downloaded" -> {
-                                database
-                                    .dao()
-                                    .cachedAudioByKind(KIND_DOWNLOAD)
-                                    .first()
-                                    .map { entry ->
-                                        SongItem(
-                                            id = entry.songId,
-                                            title = entry.title,
-                                            thumbnail = entry.thumbnailUrl,
-                                            artists =
-                                                entry.artist.split(",").mapNotNull { name ->
-                                                    name.trim().takeIf { it.isNotBlank() && it != "Unknown" }?.let {
-                                                        ArtistTiny(id = null, name = it)
-                                                    }
-                                                },
-                                            album = null,
-                                            duration = null,
-                                        )
-                                    }
+                                database.dao().cachedAudioByKind(KIND_DOWNLOAD).collect { entries ->
+                                    loadedSongs =
+                                        entries.filter(::isAvailableDownload).map { entry ->
+                                            SongItem(
+                                                id = entry.songId,
+                                                title = entry.title,
+                                                thumbnail = entry.thumbnailUrl,
+                                                artists =
+                                                    entry.artist.split(",").mapNotNull { name ->
+                                                        name.trim().takeIf { it.isNotBlank() && it != "Unknown" }?.let {
+                                                            ArtistTiny(id = null, name = it)
+                                                        }
+                                                    },
+                                                album = null,
+                                                duration = null,
+                                            )
+                                        }
+                                    isLoading = false
+                                }
+                                return@LaunchedEffect
                             }
 
                             "top100" -> {
@@ -349,25 +351,26 @@ internal fun MobileSongCollectionScreen(
                             }
 
                             "cached" -> {
-                                database
-                                    .dao()
-                                    .cachedAudioByKind(KIND_CACHE)
-                                    .first()
-                                    .map { entry ->
-                                        SongItem(
-                                            id = entry.songId,
-                                            title = entry.title,
-                                            thumbnail = entry.thumbnailUrl,
-                                            artists =
-                                                entry.artist.split(",").mapNotNull { name ->
-                                                    name.trim().takeIf { it.isNotBlank() && it != "Unknown" }?.let {
-                                                        ArtistTiny(id = null, name = it)
-                                                    }
-                                                },
-                                            album = null,
-                                            duration = null,
-                                        )
-                                    }
+                                database.dao().cachedAudioByKind(KIND_CACHE).collect { entries ->
+                                    loadedSongs =
+                                        entries.map { entry ->
+                                            SongItem(
+                                                id = entry.songId,
+                                                title = entry.title,
+                                                thumbnail = entry.thumbnailUrl,
+                                                artists =
+                                                    entry.artist.split(",").mapNotNull { name ->
+                                                        name.trim().takeIf { it.isNotBlank() && it != "Unknown" }?.let {
+                                                            ArtistTiny(id = null, name = it)
+                                                        }
+                                                    },
+                                                album = null,
+                                                duration = null,
+                                            )
+                                        }
+                                    isLoading = false
+                                }
+                                return@LaunchedEffect
                             }
 
                             "uploaded" -> {

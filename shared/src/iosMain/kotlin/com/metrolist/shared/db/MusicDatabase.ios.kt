@@ -106,21 +106,25 @@ val MIGRATION_36_37 =
     }
 
 @OptIn(ExperimentalForeignApi::class)
-actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase> {
+internal fun iosDatabaseFilePath(): String {
     val paths = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, true)
-    val appSupportDir = requireNotNull(paths.firstOrNull() as? String)
-    val metrolistDir = "$appSupportDir/metrolist"
+    val metrolistDir = "${requireNotNull(paths.firstOrNull() as? String)}/metrolist"
     val fileManager = NSFileManager.defaultManager
     check(
         fileManager.fileExistsAtPath(metrolistDir) ||
             fileManager.createDirectoryAtPath(metrolistDir, withIntermediateDirectories = true, attributes = null, error = null),
     )
-    val dbFilePath = "$metrolistDir/metrolist.db"
+    return "$metrolistDir/metrolist.db"
+}
 
-    return Room
-        .databaseBuilder<MusicDatabase>(
-            name = dbFilePath,
-        ).setDriver(BundledSQLiteDriver())
+@OptIn(ExperimentalForeignApi::class)
+actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase> =
+    getIosDatabaseBuilder(context as? String ?: iosDatabaseFilePath())
+
+internal fun getIosDatabaseBuilder(path: String): RoomDatabase.Builder<MusicDatabase> =
+    Room
+        .databaseBuilder<MusicDatabase>(name = path)
+        .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
         .addMigrations(
             MIGRATION_36_37,
@@ -137,4 +141,3 @@ actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase
             MIGRATION_47_48,
             MIGRATION_48_49,
         )
-}

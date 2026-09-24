@@ -16,6 +16,8 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -48,6 +50,26 @@ class SongLikeStateTest {
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun refreshFromSettingsReplacesSnapshotsAndInvalidatesPendingRefresh() {
+        val previous = testSong.copy(id = "previous-account-song")
+        SongLikeState.replaceLikesLocally(listOf(previous))
+        val (pendingGeneration, pendingSnapshot) = SongLikeState.beginRemoteRefresh()
+        val restored = testSong.copy(id = "restored-account-song")
+        Settings.shared.likedSongsJson = Json.encodeToString(listOf(restored))
+        Settings.shared.dislikedSongIds = "restored-disliked-song"
+
+        SongLikeState.refreshFromSettings()
+
+        assertEquals(listOf(restored), SongLikeState.likedSongsFlow.value)
+        assertEquals(setOf("restored-disliked-song"), SongLikeState.dislikedSongIds)
+        assertFalse(SongLikeState.applyRemoteRefresh(pendingGeneration, listOf(previous), pendingSnapshot))
+        assertEquals(listOf(restored), SongLikeState.likedSongsFlow.value)
+
+        Settings.shared.dislikedSongIds = ""
+        SongLikeState.refreshFromSettings()
+    }
+
     @Test
     fun testIsLikedTogglesCorrectly() =
         runTest {

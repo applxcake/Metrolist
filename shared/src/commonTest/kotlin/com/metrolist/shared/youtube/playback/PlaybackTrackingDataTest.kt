@@ -67,6 +67,36 @@ class PlaybackTrackingDataTest {
     }
 
     @Test
+    fun restartingCancelledPlaybackUsesDistinctReportingIdentities() {
+        val original =
+            PlaybackResource(
+                videoId = "video",
+                url = "https://rr1---sn-test.googlevideo.com/videoplayback?cpn=cancelled&sig=signed",
+                headers = mapOf("Range" to "bytes=0-"),
+                loudnessDb = 4.0,
+                expiresAt = null,
+                playbackTracking =
+                    PlaybackTrackingData(
+                        clientPlaybackNonce = "cancelled",
+                        playbackUrl = "https://music.youtube.com/api/stats/playback?docid=video",
+                        watchtimeUrl = "https://music.youtube.com/api/stats/watchtime?docid=video",
+                        scheduledFlushWalltimeSeconds = null,
+                        defaultFlushIntervalSeconds = null,
+                        resolvedAtEpochMs = 1L,
+                    ),
+            )
+        val retry = original.withFreshClientPlaybackNonce()
+        val nextRetry = retry.withFreshClientPlaybackNonce()
+
+        assertEquals(3, listOf(original, retry, nextRetry).map { it.playbackTracking?.clientPlaybackNonce }.toSet().size)
+        for (resource in listOf(retry, nextRetry)) {
+            val nonce = requireNotNull(resource.playbackTracking).clientPlaybackNonce
+            assertEquals(original.withClientPlaybackNonce(nonce), resource)
+            assertTrue(resource.url.contains("cpn=$nonce&sig=signed"))
+        }
+    }
+
+    @Test
     fun generatedNonceHasWebClientShape() {
         val first = generateClientPlaybackNonce()
         val second = generateClientPlaybackNonce()

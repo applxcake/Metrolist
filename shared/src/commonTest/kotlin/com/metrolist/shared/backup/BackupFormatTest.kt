@@ -1,6 +1,7 @@
 package com.metrolist.shared.backup
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -10,6 +11,17 @@ class BackupFormatTest {
     fun currentAndOlderFormatsAreSupported() {
         BackupManifest(1, BackupPlatform.ANDROID).requireSupportedFormat()
         BackupManifest(BackupManifest.CURRENT_FORMAT_VERSION, BackupPlatform.DESKTOP).requireSupportedFormat()
+        BackupManifest(BackupManifest.CURRENT_FORMAT_VERSION, BackupPlatform.IOS).requireSupportedFormat()
+    }
+
+    @Test
+    fun backupPathNormalizationRemovesDotSegmentsAndRejectsRelativePaths() {
+        assertEquals(
+            "/Application Support/metrolist/metrolist.db",
+            normalizeAbsoluteBackupPath("/Application Support/metrolist/../metrolist/metrolist.db"),
+        )
+        assertEquals("/foo", normalizeAbsoluteBackupPath("/../../foo"))
+        assertFailsWith<IllegalArgumentException> { normalizeAbsoluteBackupPath("relative/path") }
     }
 
     @Test

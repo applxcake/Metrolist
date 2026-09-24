@@ -22,7 +22,11 @@ CREATE TABLE playlist_song (
     songId TEXT NOT NULL,
     idInPlaylist INTEGER NOT NULL
 );
+CREATE TABLE download (
+    id TEXT NOT NULL PRIMARY KEY
+);
 INSERT INTO artist VALUES (7, 'Fixture artist');
 INSERT INTO song VALUES ('fixture-song', 'Fixture song', 123, 1, 7, 1700000000000, 0);
 INSERT INTO playlist VALUES (9, 'Fixture playlist');
 INSERT INTO playlist_song VALUES (11, 9, 'fixture-song', 0);
+INSERT INTO download VALUES ('legacy-download');

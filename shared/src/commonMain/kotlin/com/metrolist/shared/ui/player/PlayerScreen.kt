@@ -168,6 +168,7 @@ import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.PlaybackUiState
 import com.metrolist.shared.ui.playback.playbackPositionReachedSeekTarget
+import com.metrolist.shared.ui.settings.IosPlayerVisibilityEffect
 import com.metrolist.shared.ui.theme.getGradientColors
 import com.metrolist.shared.ui.theme.rememberArtworkSeedColor
 import com.metrolist.shared.ui.utils.setText
@@ -248,6 +249,7 @@ fun PlayerScreen(
     var showQueue by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
     var isLyricsExpanded by remember { mutableStateOf(false) }
+    IosPlayerVisibilityEffect(expandedPlayerVisible = true, lyricsFullscreenVisible = showLyrics && isLyricsExpanded)
     var showLyricsMenu by remember { mutableStateOf(false) }
     var showLyricsOffsetEditor by remember(song.id) { mutableStateOf(false) }
     var showPlayerMenu by remember { mutableStateOf(false) }

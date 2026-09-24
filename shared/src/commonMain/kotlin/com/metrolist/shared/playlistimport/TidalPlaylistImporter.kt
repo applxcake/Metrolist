@@ -1,5 +1,9 @@
 package com.metrolist.shared.playlistimport
 
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.album
+import com.metrolist.shared.generated.resources.playlist
+import com.metrolist.shared.generated.resources.track
 import com.metrolist.shared.network.bodyAsTextLimited
 import com.metrolist.shared.network.createHttpClient
 import io.ktor.client.HttpClient
@@ -14,6 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.jetbrains.compose.resources.getString
 import kotlin.time.Duration.Companion.milliseconds
 
 object TidalPlaylistImporter {
@@ -34,6 +39,7 @@ object TidalPlaylistImporter {
 
     suspend fun loadPlaylist(
         urlOrId: String,
+        fallbackTitles: PlaylistImportFallbackTitles? = null,
         onProgress: (loaded: Int, total: Int?) -> Unit = { _, _ -> },
     ): Result<ImportedPlaylistData> {
         return try {
@@ -42,9 +48,9 @@ object TidalPlaylistImporter {
                     ?: return Result.failure(IllegalArgumentException("Invalid Tidal URL"))
 
             when (type) {
-                Type.PLAYLIST -> loadPlaylistTracks(id, onProgress)
-                Type.ALBUM -> loadAlbumTracks(id, onProgress)
-                Type.TRACK -> loadSingleTrack(id, onProgress)
+                Type.PLAYLIST -> loadPlaylistTracks(id, fallbackTitles, onProgress)
+                Type.ALBUM -> loadAlbumTracks(id, fallbackTitles, onProgress)
+                Type.TRACK -> loadSingleTrack(id, fallbackTitles, onProgress)
             }
         } catch (e: CancellationException) {
             throw e
@@ -82,6 +88,7 @@ object TidalPlaylistImporter {
 
     private suspend fun loadPlaylistTracks(
         playlistId: String,
+        fallbackTitles: PlaylistImportFallbackTitles?,
         onProgress: (loaded: Int, total: Int?) -> Unit,
     ): Result<ImportedPlaylistData> {
         val embedUrl = "https://embed.tidal.com/playlists/$playlistId"
@@ -108,7 +115,7 @@ object TidalPlaylistImporter {
                     ?.trim()
                     ?.replace(" | TIDAL", "")
                     ?.trim()
-                ?: "Tidal Playlist"
+                ?: fallbackTitles?.playlist ?: getString(Res.string.playlist)
 
         val tracks = mutableListOf<PlaylistImportManager.CsvTrack>()
 
@@ -179,6 +186,7 @@ object TidalPlaylistImporter {
 
     private suspend fun loadAlbumTracks(
         albumId: String,
+        fallbackTitles: PlaylistImportFallbackTitles?,
         onProgress: (loaded: Int, total: Int?) -> Unit,
     ): Result<ImportedPlaylistData> {
         val embedUrl = "https://embed.tidal.com/albums/$albumId"
@@ -198,7 +206,7 @@ object TidalPlaylistImporter {
                 .find(html)
                 ?.groupValues
                 ?.get(1)
-                ?: "Tidal Album"
+                ?: fallbackTitles?.album ?: getString(Res.string.album)
 
         val tracks = mutableListOf<PlaylistImportManager.CsvTrack>()
 
@@ -263,6 +271,7 @@ object TidalPlaylistImporter {
 
     private suspend fun loadSingleTrack(
         trackId: String,
+        fallbackTitles: PlaylistImportFallbackTitles?,
         onProgress: (loaded: Int, total: Int?) -> Unit,
     ): Result<ImportedPlaylistData> {
         val embedUrl = "https://embed.tidal.com/tracks/$trackId"
@@ -282,7 +291,7 @@ object TidalPlaylistImporter {
                 .find(html)
                 ?.groupValues
                 ?.get(1)
-                ?: "Tidal Track"
+                ?: fallbackTitles?.track ?: getString(Res.string.track)
 
         val artistName =
             Regex("""<meta\s+property="og:description"\s+content="([^"]+)"""", RegexOption.IGNORE_CASE)

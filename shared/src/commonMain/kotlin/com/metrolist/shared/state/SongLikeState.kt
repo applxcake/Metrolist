@@ -1,4 +1,4 @@
-/**
+/*
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
@@ -52,6 +52,13 @@ object SongLikeState {
 
     /** Creates the snapshot-backed state before UI snapshots and background services can race to access it. */
     fun initialize() = Unit
+
+    fun refreshFromSettings() =
+        synchronized(remoteSyncGate) {
+            remoteSyncGate.begin()
+            updateLikedSongs(loadLikedSongs())
+            dislikedSongIds = loadDislikedSongIds()
+        }
 
     private fun loadLikedSongs(): List<SongItem> {
         val jsonString = Settings.shared.likedSongsJson

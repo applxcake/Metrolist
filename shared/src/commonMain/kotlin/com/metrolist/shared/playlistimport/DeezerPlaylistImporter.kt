@@ -1,10 +1,14 @@
 package com.metrolist.shared.playlistimport
 
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.album
+import com.metrolist.shared.generated.resources.playlist
 import com.metrolist.shared.network.bodyAsTextLimited
 import com.metrolist.shared.network.createHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.http.Url
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeout
@@ -13,6 +17,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.jetbrains.compose.resources.getString
 import kotlin.time.Duration.Companion.milliseconds
 
 object DeezerPlaylistImporter {
@@ -33,6 +38,7 @@ object DeezerPlaylistImporter {
 
     suspend fun loadPlaylist(
         urlOrId: String,
+        fallbackTitles: PlaylistImportFallbackTitles? = null,
         onProgress: (loaded: Int, total: Int?) -> Unit = { _, _ -> },
     ): Result<ImportedPlaylistData> {
         return try {
@@ -41,8 +47,8 @@ object DeezerPlaylistImporter {
                     ?: return Result.failure(IllegalArgumentException("Invalid Deezer URL or identifier"))
 
             when (type) {
-                Type.PLAYLIST -> loadPlaylistTracks(id, onProgress)
-                Type.ALBUM -> loadAlbumTracks(id, onProgress)
+                Type.PLAYLIST -> loadPlaylistTracks(id, fallbackTitles, onProgress)
+                Type.ALBUM -> loadAlbumTracks(id, fallbackTitles, onProgress)
             }
         } catch (e: CancellationException) {
             throw e
@@ -57,16 +63,19 @@ object DeezerPlaylistImporter {
         var trimmed = input.trim()
 
         if (trimmed.contains("deezer.page.link")) {
-            runCatching {
-                val res =
-                    httpClient.get(trimmed) {
-                        header("User-Agent", UA)
-                    }
-                val redirect = res.headers["Location"]
-                if (!redirect.isNullOrBlank()) {
-                    trimmed = redirect
+            val url = runCatching { Url(trimmed) }.getOrNull() ?: return null
+            if (url.protocol.name != "https" || url.host != "deezer.page.link" || url.user?.isNotEmpty() == true) return null
+            val response =
+                httpClient.get(trimmed) {
+                    header("User-Agent", UA)
                 }
+            val redirected = response.call.request.url
+            if (redirected.protocol.name != "https" ||
+                (redirected.host != "deezer.com" && !redirected.host.endsWith(".deezer.com"))
+            ) {
+                return null
             }
+            trimmed = redirected.toString()
         }
 
         val playlistRegex = Regex("""deezer\.com(?:/[a-z]{2})?/playlist/(\d+)""", RegexOption.IGNORE_CASE)
@@ -88,6 +97,7 @@ object DeezerPlaylistImporter {
 
     private suspend fun loadPlaylistTracks(
         playlistId: String,
+        fallbackTitles: PlaylistImportFallbackTitles?,
         onProgress: (loaded: Int, total: Int?) -> Unit,
     ): Result<ImportedPlaylistData> {
         val url = "https://api.deezer.com/playlist/$playlistId"
@@ -113,7 +123,7 @@ object DeezerPlaylistImporter {
             return Result.failure(IllegalStateException(errMsg))
         }
 
-        val title = root["title"]?.jsonPrimitive?.content ?: "Deezer Playlist"
+        val title = root["title"]?.jsonPrimitive?.content ?: fallbackTitles?.playlist ?: getString(Res.string.playlist)
         val totalExpected = root["nb_tracks"]?.jsonPrimitive?.content?.toIntOrNull()
 
         val tracks = mutableListOf<PlaylistImportManager.CsvTrack>()
@@ -142,7 +152,7 @@ object DeezerPlaylistImporter {
                 ?.jsonPrimitive
                 ?.content
         while (nextUrl != null && tracks.size < PlaylistImportManager.MAX_PLAYLIST_TRACKS) {
-            val urlToFetch = nextUrl
+            val urlToFetch = deezerApiUrl(nextUrl)
             val pageResponse =
                 withTimeout(15_000.milliseconds) {
                     httpClient.get(urlToFetch) {
@@ -184,6 +194,7 @@ object DeezerPlaylistImporter {
 
     private suspend fun loadAlbumTracks(
         albumId: String,
+        fallbackTitles: PlaylistImportFallbackTitles?,
         onProgress: (loaded: Int, total: Int?) -> Unit,
     ): Result<ImportedPlaylistData> {
         val url = "https://api.deezer.com/album/$albumId"
@@ -209,7 +220,7 @@ object DeezerPlaylistImporter {
             return Result.failure(IllegalStateException(errMsg))
         }
 
-        val title = root["title"]?.jsonPrimitive?.content ?: "Deezer Album"
+        val title = root["title"]?.jsonPrimitive?.content ?: fallbackTitles?.album ?: getString(Res.string.album)
         val albumArtist =
             root["artist"]
                 ?.jsonObject
@@ -248,4 +259,10 @@ object DeezerPlaylistImporter {
             ),
         )
     }
+}
+
+private fun deezerApiUrl(value: String): String {
+    val url = Url(if (value.startsWith('/')) "https://api.deezer.com$value" else value)
+    require(url.protocol.name == "https" && url.host == "api.deezer.com" && url.user?.isNotEmpty() != true)
+    return url.toString()
 }

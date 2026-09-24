@@ -2,10 +2,12 @@ package com.metrolist.shared.settings
 
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateObserver
+import com.metrolist.shared.constants.SentryEnabledKey
 import com.russhwolf.settings.MapSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import com.russhwolf.settings.Settings as KmpSettings
 
 class SettingsTest {
@@ -53,6 +55,35 @@ class SettingsTest {
             observer.stop()
             observer.clear()
         }
+    }
+
+    @Test
+    fun importingAndRestoringBackupSettingsRefreshesCachedValues() {
+        val settings = Settings(MapSettings())
+        val disabled = PortableSettings(entries = listOf(PortableSetting("dynamicTheme", SettingType.BOOLEAN, "false")))
+        val enabled = PortableSettings(entries = listOf(PortableSetting("dynamicTheme", SettingType.BOOLEAN, "true")))
+
+        settings.importBackupSettings(disabled)
+        assertEquals(false, settings.dynamicTheme)
+        settings.restoreBackupSettingsSnapshot(enabled)
+        assertEquals(true, settings.dynamicTheme)
+    }
+
+    @Test
+    fun backupRestoreDoesNotTransferSentryConsent() {
+        val backing = MapSettings()
+        val settings = Settings(backing)
+        settings.sentryEnabled = true
+        val backup = settings.exportBackupSettings()
+
+        assertEquals(true, backing.getBooleanOrNull(SentryEnabledKey))
+        assertFalse(backup.entries.any { it.key == SentryEnabledKey })
+
+        settings.sentryEnabled = false
+        settings.importBackupSettings(
+            PortableSettings(entries = listOf(PortableSetting(SentryEnabledKey, SettingType.BOOLEAN, "true"))),
+        )
+        assertEquals(false, settings.sentryEnabled)
     }
 
     @Test
