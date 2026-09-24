@@ -61,7 +61,7 @@
     <string name="download_notification_title">Pobieranie…</string>
     <string name="download_notification_paused">Pobieranie wstrzymane</string>
     <string name="downloads_completed">Pobieranie zakończone</string>
-    <string name="downloads_finished">Zakończone pobierania</string>
+    <string name="downloads_finished">Pobieranie zakończone</string>
     <string name="completed_downloads">Pobrane</string>
     <string name="download_completion_summary">Pobrano: %1$d, nieudane: %2$d</string>
     <plurals name="download_notification_progress">
