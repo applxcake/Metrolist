@@ -1676,7 +1676,7 @@
     <string name="settings_lastfm_photo_auto_cycle_description">Alterna automáticamente entre las fotos disponibles del artista</string>
     <string name="settings_lastfm_photo_cycle_interval">Intervalo de rotación de fotos</string>
     <string name="settings_seconds_value">%1$d segundos</string>
-    <string name="settings_playback_speed_locked_listen_together">La velocidad de reproducción está fija mientras se usa Escuchar juntos</string>
+    <string name="settings_playback_speed_locked_listen_together">La velocidad de reproducción está fija mientras se usa Listen Together</string>
     <string name="settings_diagnostic_logging">Registro de diagnóstico</string>
     <string name="settings_diagnostic_logging_description">Escribe los diagnósticos de la aplicación en el archivo de registro local</string>
     <string name="settings_view_application_logs">Ver registros de la aplicación</string>
@@ -1880,7 +1880,7 @@
     <string name="hidden_library_items">Elementos ocultos de la biblioteca</string>
     <string name="delete_playlist_confirm">¿Eliminar lista de reproducción?</string>
     <string name="delete_playlist_desc">Esto elimina %1$s de YouTube Music.</string>
-    <string name="leave_room_confirm">¿Seguro que deseas salir de esta sesión de Escuchar juntos?</string>
+    <string name="leave_room_confirm">¿Seguro que deseas salir de esta sesión de Listen Together?</string>
     <string name="leave">Salir</string>
     <string name="room_code">Código de sala</string>
     <string name="room_code_hint">Los códigos de sala contienen 8 caracteres</string>
@@ -2048,7 +2048,7 @@
     <string name="backup_filename" translatable="false">metrolist-backup</string>
     <string name="create_backup_countdown">Crear copia de seguridad (%1$d)</string>
     <string name="paired_devices">Dispositivos vinculados</string>
-    <string name="listen_together_title">Escuchar juntos</string>
+    <string name="listen_together_title">Listen Together</string>
     <string name="username_to_block_hint">No hay usuarios bloqueados</string>
     <string name="blocked_user_count">%1$d bloqueados</string>
     <string name="listen_together_log_title">Registros de Listen Together</string>
@@ -2057,7 +2057,7 @@
     <string name="copy_all">Copiar todo</string>
     <string name="clear_logs">Borrar registros</string>
     <string name="listen_together_how_it_works">Cómo funciona</string>
-    <string name="listen_together_how_it_works_body">Escuchar juntos te permite escuchar música sincronizada con amigos. El anfitrión controla la reproducción y los invitados la siguen automáticamente.</string>
+    <string name="listen_together_how_it_works_body">Listen Together te permite escuchar música sincronizada con amigos. El anfitrión controla la reproducción y los invitados la siguen automáticamente.</string>
     <string name="listen_together_how_it_works_bullets">• Crea una sala para convertirte en anfitrión\n• Comparte tu código de sala con amigos\n• Los invitados pueden unirse con el código de sala\n• Solo el anfitrión puede controlar la reproducción</string>
     <string name="remove_server">Eliminar servidor</string>
     <string name="selected">Seleccionado</string>
