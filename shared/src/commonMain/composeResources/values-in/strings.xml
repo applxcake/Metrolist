@@ -1446,4 +1446,9 @@
     <string name="compact_rounded">Padat dan membulat</string>
     <string name="configured">Dikonfigurasi</string>
     <string name="device_connect_title">Device Connect</string>
+    <string name="import_notification_success">Berhasil mengimpor %1$d lagu ke “%2$s”</string>
+    <string name="tidal_login_failed">Gagal untuk masuk ke Tidal</string>
+    <string name="import_connect_amazon_music_account">Masuk dengan akun Amazon Music</string>
+    <string name="import_amazon_music_account_playlists">Pilih dari koleksi Amazon Music</string>
+    <string name="import_amazon_picker_title">Pilih dari koleksi Amazon Music</string>
 </resources>
