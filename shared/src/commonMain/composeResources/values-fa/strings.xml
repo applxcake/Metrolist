@@ -263,4 +263,32 @@
     <string name="credits_lyrics_ui_services">متن ترانه و خدمات</string>
     <string name="credits_android_designer">طراح رابط کاربری اندروید</string>
     <string name="credits_wearos_designer">طراح رابط کاربری نسخه ساعت هوشمند</string>
+    <string name="open_website">ورود به وبسایت</string>
+    <string name="open_github_profile">ورود به صفحه گیت‌هاب</string>
+    <string name="credits_collaborator">همکار</string>
+    <string name="credits_view_repo">مشاهده مخزن‌کد</string>
+    <string name="credits_license_name">مجوز</string>
+    <string name="credits_license_desc">نرم‌افزار مترولیست تحت گواهینامه GPL-3.0 مجوزدهی شده است.</string>
+    <string name="wanna_play_favorite_song">آهنگ مورد علاقه خود را پخش کنید؟</string>
+    <string name="yeah">آره!</string>
+    <string name="credits_collaborators_section">همکاران و دست‌اندرکاران</string>
+    <string name="community_and_info">انجمن و اطلاعات</string>
+    <string name="buy_mo_a_coffee">Mo رو یک قهوه مهمان کن</string>
+    <string name="devmode_already_active" translatable="true">حالت برنامه‌نویسی از قبل فعال شده است</string>
+    <plurals name="authors_contributions">
+        <item quantity="one">%1$d مشارکت</item>
+        <item quantity="other">%1$d مشارکت‌ها</item>
+    </plurals>
+    <string name="about_tab_team">تیم</string>
+    <string name="about_tab_info">اطلاعات</string>
+    <string name="discord_listen_to_metrolist">شنیدن مترولیست</string>
+    <string name="discord_login_description">اتصال به حساب دیسکورد</string>
+    <string name="discord_state">حالت</string>
+    <string name="discord_button1_text_default">گوش دادن در YouTube Music</string>
+    <string name="discord_button2_text_default">دیدار از مترولیست</string>
+    <string name="discord_status_authorizing">درحال تایید اعتبار…</string>
+    <string name="discord_status_not_initialized">انجام نشده</string>
+    <string name="discord_status_authorized">متصل شده</string>
+    <string name="discord_error_denied">دیسکورد اجازه اتصال رو ردکرد.</string>
+    <string name="discord_error_connection_failed">اتصال به دیسکورد شکست خورد. مترولیست به صورت خودکار دوباره تلاش میکند.</string>
 </resources>
