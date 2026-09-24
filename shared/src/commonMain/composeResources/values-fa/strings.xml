@@ -235,4 +235,29 @@
     <plurals name="song_count">
         <item quantity="other">%1$d ترانه</item>
     </plurals>
+    <string name="stop_music_on_task_clear">بعد از از بین بردن برنامه، موسیقی رو متوقف‌کن</string>
+    <string name="music_video_quality" tools:ignore="MissingTranslation">کیفیت موزیک‌ویدیو</string>
+    <string name="settings_clear_search_history_description">پاک کردن تاریخچه جستجوهای ذخیره‌شده از این دستگاه و یوتیوب.</string>
+    <string name="settings_clear_search_history_confirm_message">این کار تمام جستجوهای ذخیره‌شده را پاک می‌کند. این اقدام غیرقابل بازگشت است.</string>
+    <string name="settings_show_secret">نمایش راز</string>
+    <string name="settings_hide_secret">قایم کردن راز</string>
+    <string name="block_screenshots">جلوگیری از اسکرین‌شات</string>
+    <string name="block_screenshots_desc">جلوگیری از اسکرین‌شات و ضبط صفحه. محتوای برنامه در بخش برنامه‌های اخیر و نمایشگرهای غیرامن پنهان خواهد شد.</string>
+    <string name="hidden_playlists">موارد مخفی‌شده مجموعه</string>
+    <string name="hidden_playlists_desc">بازگردانی مواردی که از مجموعه مخفی کرده‌اید</string>
+    <string name="hidden_playlists_count">پنهان‌شده: %1$d</string>
+    <string name="hidden_playlists_empty">مورد پنهان‌شده‌ای در مجموعه ندارید</string>
+    <string name="hide_explicit">پنهان‌سازی محتوای 18+</string>
+    <string name="hide_explicit_desc">مخفی کردن آهنگ‌های دارای محتوای 18+ از جستجو، مرور و پخش.</string>
+    <string name="explicit_only">فقط نمایش آهنگ‌های دارای محتوای 18+</string>
+    <string name="dismiss">صرف‌نظر</string>
+    <string name="preview">پیش‌نمایش</string>
+    <string name="credits_lead_developer">برنامه‌نویس ارشد</string>
+    <string name="credits_android_lead">ارشد برنامه‌نویسی اندروید</string>
+    <string name="credits_desktop_lead">ارشد برنامه‌نویسی کامپیوتر</string>
+    <string name="credits_creator">سازنده مترولیست</string>
+    <string name="credits_android_developer">برنامه‌نویس اندروید</string>
+    <string name="credits_desktop_developer">برنامه‌نویس کامپیوتر</string>
+    <string name="credits_macos_developer">برنامه‎‌نویس مَک</string>
+    <string name="credits_windows_developer">برنامه‌نویس ویندوز</string>
 </resources>
