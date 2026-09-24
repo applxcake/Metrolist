@@ -235,7 +235,7 @@
     <string name="enable_animated_covers_desc">Zobrazovat animované obaly ze Spotify a Apple Music přes Lyprio, pokud jsou k dispozici. Spotřebovává více úložiště a mobilních dat.</string>
     <string name="pause_listen_history">Pozastavit historii poslechu</string>
     <string name="queue_youtube_history_when_offline">Přidat do fronty YouTube historii v offline režimu</string>
-    <string name="queue_youtube_history_when_offline_desc">Při zapnutí se skladby určené k synchronizaci historie zkusí znovu odeslat, jakmile budeš online. Pozastavení historie poslechu i délka poslechu stále platí.</string>
+    <string name="queue_youtube_history_when_offline_desc">Uložte si záznamy poslechu na své zařízení a zkuste se znovu připojit během toho co máte aplikací otevřenou. Historie pauzy se nezaznamenává.</string>
     <string name="search_history">Historie vyhledávání</string>
     <string name="pause_search_history">Pozastavit historii vyhledávání</string>
     <string name="clear_search_history">Vymazat historii vyhledávání</string>
@@ -1106,7 +1106,7 @@
     <string name="music_video_looking_up" tools:ignore="MissingTranslation">Vyhledávání videoklipu…</string>
     <string name="music_video_not_found">Není k dispozici žádný videoklip pro tuto skladbu.</string>
     <string name="music_video_unavailable">Videoklip nebylo možné přehrát.</string>
-    <string name="song_liked">Označil jsi tuto skladbu jako oblíbenou</string>
+    <string name="song_liked">Označil jsi tuto skladbu jako „Líbí se mi“</string>
     <string name="song_missing_youtube_playlist_identifier">Této skladbě chybí YouTube playlist identifikátor</string>
     <string name="song_radio_title">%1$s rádio</string>
     <string name="song_mix_title">%1$s mix</string>
@@ -1136,7 +1136,7 @@
     <string name="statistics_view_all">Zobrazit vše %1$s</string>
     <string name="stored_clear_cache_title">Smazat všechny skladby v mezipaměti?</string>
     <string name="stored_clear_collection">Smazat kolekci</string>
-    <string name="stored_remove_all_downloads_title">Smazat všechny stažené skladby?</string>
+    <string name="stored_remove_all_downloads_title">Odstranit všechny stažené skladby?</string>
     <string name="stored_remove_all_message">Toto odstraní všechny uložené audio soubory z tohoto zařízení.</string>
     <string name="stored_remove_selected_message">Vybrané uložené audio soubory budou smazány.</string>
     <string name="stored_search_songs">Vyhledávat v uložených skladbách</string>
@@ -1149,7 +1149,7 @@
     <string name="title">Název</string>
     <string name="token_login">Přihlásit se pomocí tokenu</string>
     <string name="top_results">Top výsledky</string>
-    <string name="total_listening">Celkově posloucháno</string>
+    <string name="total_listening">Posloucháno celkově</string>
     <string name="total_time_listening">Celková doba poslechu</string>
     <string name="track">Skladba</string>
     <string name="tracks">Skladby</string>
@@ -1328,7 +1328,7 @@
     <string name="total_views">Celkové zhlédnutí</string>
     <string name="could_not_load_info">Nepodařilo se načíst informae o umělci</string>
     <string name="lastfm_profile_hint">Můžeš pomoci přidáním informací na jejich Last.fm profil.</string>
-    <string name="no_bio_title">Biografie není k dispozici</string>
+    <string name="no_bio_title">Bio není k dispozici</string>
     <string name="no_bio_hint">Tento umělec zatím nemá biografii, ale můžeš pomoci úpravou jejich Last.fm profilu.</string>
     <string name="lastfm_link_text">Last.fm profil</string>
     <string name="link_copied">Odkaz zkopírován do schránky</string>
@@ -1343,10 +1343,10 @@
     <string name="seek_duration">Délka posunu</string>
     <string name="seek_duration_description">Počet sekund pro posunutí pomocí šipek</string>
     <string name="gradient">Gradient</string>
-    <string name="shuffle_playlist_first">Nejdříve zamíchat playlist/album</string>
-    <string name="shuffle_playlist_first_desc">Při míchání nejprve přehrát všechny skladby z původního playlistu/alba, poté podobný obsah</string>
+    <string name="shuffle_playlist_first">Nejdříve náhodně přehrát playlist/album</string>
+    <string name="shuffle_playlist_first_desc">Při náhodnému přehrávání se nejprve přehráji všechny skladby z původního playlistu/alba, poté podobný obsah</string>
     <string name="prevent_duplicate_tracks_in_queue">Zabránit duplicitním skladbám ve frotně</string>
-    <string name="prevent_duplicate_tracks_in_queue_desc">Při přidávání skladby do fronty ji odebrat z předchozí pozice, pokud je již přítomna</string>
+    <string name="prevent_duplicate_tracks_in_queue_desc">Při přidávání skladby do fronty, ji odebrat z předchozí pozice, pokud je již přítomna</string>
     <string name="skip_silence_desc">Rychle přeskočit tiché části skladeb</string>
     <string name="skip_silence_instant">Okamžitě přeskočit ticho</string>
     <string name="skip_silence_instant_desc">Přeskočit tiché části místo zrychlování přehrávání</string>
@@ -1354,8 +1354,8 @@
     <string name="token_login_show_token">Zobrazit token</string>
     <string name="token_login_hide_token">Skrýt token</string>
     <string name="token_login_sensitive_warning_title">Citlivá data</string>
-    <string name="token_login_sensitive_warning">Tento token může poskytnout přístup k tvému YouTube účtu. Udržuj ho v soukromí. Snímky obrazovky jsou zablokovány během zobrazení tokenu.</string>
-    <string name="token_adv_login_description">Používej tohle pouze pokud standardní přihlášení přes YouTube nefunguje. Vlož celý InnerTube token pro přihlášení nebo nahraď token uložený na tomto zařízení.</string>
+    <string name="token_login_sensitive_warning">Tento token může poskytnout přístup k tvému celému YouTube účtu. Udržuj ho v soukromí. Snímky obrazovky jsou zablokovány během zobrazení tokenu.</string>
+    <string name="token_adv_login_description">Používej tohle pouze pokud standardní přihlášení přes YouTube nefunguje. Vložte celý InnerTube token pro přihlášení nebo nahraď token který je uložený na tomto zařízení.</string>
     <string name="token_login_token_label">Přihlašovací token</string>
     <string name="token_login_token_placeholder">Vlož zde tvůj celý token…</string>
     <string name="token_login_error_parsed_missing_auth">Zpracovanému cookie chybí SAPISID/APISID. Zkontrolujte svůj token.</string>
@@ -1374,7 +1374,7 @@
     <string name="export_failed">Export playlistu se nepodařilo</string>
     <string name="auto_download_on_like">Automaticky stahovat při přidání do oblíbených</string>
     <string name="auto_download_on_like_desc">Automaticky stahovat skladby při přidání do oblíbených</string>
-    <string name="clear_song_cache_dialog">Opravdu chceš smazat mezipaměť všech skladeb?</string>
+    <string name="clear_song_cache_dialog">Opravdu chceš smazat všechny skladby z mezipaměti?</string>
     <string name="clear_image_cache_dialog">Opravdu chceš smazat všechny obrázky z mezipaměti?</string>
     <string name="clear_animated_cover_cache_dialog">Opravdu chceš vymazat všechny animované obaly z mezipaměti?</string>
     <string name="clear_music_video_cache_dialog" tools:ignore="MissingTranslation">Opravdu chceš vymazat všechny rozlišení videoklipů z mezipaměti?</string>
@@ -1396,9 +1396,9 @@
     </plurals>
     <string name="sleep_timer_custom">Vlastní</string>
     <string name="player_settings_category">Kategorie</string>
-    <string name="disable_load_more_when_repeat_all">Vypnout automatické načítání v režimu opakování</string>
-    <string name="disable_load_more_when_repeat_all_desc">Nenačítat automaticky další skladby nebo podobný obsah, když je povoleno opakování</string>
-    <string name="pause_music_when_media_is_muted">Pozastavit skladbu, když je médium zltumeno</string>
+    <string name="disable_load_more_when_repeat_all">Vypnout automatické načítání v režimu opakování vše</string>
+    <string name="disable_load_more_when_repeat_all_desc">Nenačítat automaticky další skladby nebo podobný obsah, když je povoleno opakování vše</string>
+    <string name="pause_music_when_media_is_muted">Pozastavit skladbu, když je zvuk je zltumený</string>
     <string name="keep_screen_on_when_player_is_expanded">Nechat obrazovku zapnutou, když je přehrávač rozbalený</string>
     <string name="beta_tag">[BETA]</string>
     <string name="crossfade">Plynulý přechod</string>
@@ -1410,8 +1410,8 @@
     <string name="offline_content">Offline obsah</string>
     <string name="settings_ai_lyrics_translation">Překlad textů skladeb pomocí AI</string>
     <string name="update_available_title">Aktualizace je dostupná</string>
-    <string name="cast">Odeslat</string>
-    <string name="cast_to_device">Odeslat na zařízení</string>
+    <string name="cast">Sdílení obrazovky</string>
+    <string name="cast_to_device">Sdílet obrazovku na zařízení</string>
     <string name="searching_for_cast_devices">Vyhledávají se zařízení…</string>
     <string name="no_cast_devices_found">Nebyla nalezena žádná FCast, Google Cast nebo DLNA zařízení</string>
     <string name="connected_to_cast_device">Připojeno k %1$s</string>
@@ -1974,7 +1974,7 @@
     <string name="import_duplicate_playlist_title">Playlist již existuje</string>
     <string name="import_duplicate_playlist_message">Playlist s názvem \"%1$s\" již existuje s %2$d skladbami. Přesto importovat?</string>
     <string name="lyrics_upstream_providers_desc">Vyber a seřaď zdroje. Automatický využívá Lyprio, potom LRCLIB a Zemer. Ostatní zdroje jsou využity pouze pokud Lyprio je nedostupný.</string>
-    <string name="device_connect_summary">Připoj zařízení na tvé síti přihlášena ke stejnému účtu. Šifrováno (ECDH + AES-GCM).</string>
+    <string name="device_connect_summary">Spárujte důvěryhodná zařízení na tvé místní síti. Připojení je šifrovaný.</string>
     <string name="device_connect_permission_needed">Pro vyhledávaní a připojení zařízení je vyžadováno oprávnění k místní síťi</string>
     <string name="lyrics_source_preference">Manuální zdroje textu písně</string>
     <string name="copy_code">Kopírovat kód</string>
