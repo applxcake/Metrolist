@@ -1573,7 +1573,14 @@ fun rememberMetrolistSettingsRegistry(
             slider(
                 id = "seekDuration",
                 title = stringResource(Res.string.seek_duration),
-                description = stringResource(Res.string.seek_duration_description),
+                description =
+                    stringResource(
+                        when (host.platform) {
+                            SettingsPlatform.DESKTOP -> Res.string.seek_duration_description
+                            SettingsPlatform.ANDROID -> Res.string.seek_duration_description_android
+                            SettingsPlatform.IOS -> Res.string.seek_duration_description_skip_controls
+                        },
+                    ),
                 valueLabel = stringResource(Res.string.settings_seconds_value, settings.seekDurationSeconds),
                 value = settings.seekDurationSeconds.toFloat(),
                 range = 5f..30f,

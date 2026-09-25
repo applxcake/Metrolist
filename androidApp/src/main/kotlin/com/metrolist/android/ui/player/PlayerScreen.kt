@@ -23,12 +23,15 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
@@ -40,6 +43,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -62,6 +66,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -106,11 +111,14 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
@@ -124,6 +132,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -143,7 +152,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -237,6 +249,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.viewmodel.koinViewModel
 import timber.log.Timber
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
@@ -266,6 +279,139 @@ private fun Modifier.artworkSwipe(
             )
         }
     }
+
+@Composable
+private fun Modifier.artworkSeekGestures(
+    seekEnabled: Boolean,
+    stepMs: Long,
+    onTap: (() -> Unit)?,
+    tapLabel: String?,
+    onSeek: (Long) -> Unit,
+): Modifier {
+    val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnSeek by rememberUpdatedState(onSeek)
+    if (!seekEnabled && onTap == null) return this
+    val tapModifier =
+        if (onTap != null) {
+            Modifier.semantics {
+                onClick(label = tapLabel.orEmpty()) {
+                    currentOnTap?.invoke()
+                    true
+                }
+            }
+        } else {
+            Modifier
+        }
+    return this.then(tapModifier).pointerInput(seekEnabled, stepMs, onTap != null) {
+        detectTapGestures(
+            onTap = if (onTap == null) null else { _ -> currentOnTap?.invoke() },
+            onDoubleTap =
+                if (seekEnabled) {
+                    { offset -> currentOnSeek(if (offset.x < size.width / 2f) -stepMs else stepMs) }
+                } else {
+                    null
+                },
+        )
+    }
+}
+
+private data class SeekFeedback(
+    val deltaMs: Long,
+    val nonce: Int,
+)
+
+@Composable
+private fun SeekFeedbackOverlay(
+    feedback: SeekFeedback?,
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
+    val spatialSpec =
+        if (reduceVisualEffects) snap<Float>() else MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val effectsSpec =
+        if (reduceVisualEffects) snap<Float>() else MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val deltaMs = feedback?.deltaMs ?: 0L
+    val forward = deltaMs >= 0L
+    val label = stringResource(R.string.seek_feedback_seconds, (abs(deltaMs) / 1000L).toInt())
+    val directionLabel = stringResource(if (forward) R.string.menu_seek_forward else R.string.menu_seek_backward)
+    val seekDescription = stringResource(R.string.seek_feedback_description, directionLabel, label)
+    val density = LocalDensity.current
+    val nudgeDistance = with(density) { 12.dp.toPx() }
+    val supportsBlur = supportsNativeBlur(reduceVisualEffects)
+    val labelShadow =
+        remember(density) {
+            Shadow(
+                color = Color.Black.copy(alpha = 0.55f),
+                offset = Offset(0f, with(density) { 1.dp.toPx() }),
+                blurRadius = with(density) { 6.dp.toPx() },
+            )
+        }
+
+    val arrowNudge = remember { Animatable(0f) }
+    LaunchedEffect(feedback?.nonce) {
+        if (feedback == null) return@LaunchedEffect
+        arrowNudge.snapTo(if (forward) nudgeDistance else -nudgeDistance)
+        arrowNudge.animateTo(0f, animationSpec = spatialSpec)
+    }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = scaleIn(initialScale = 0.7f, animationSpec = spatialSpec) + fadeIn(animationSpec = effectsSpec),
+        exit = scaleOut(targetScale = 0.9f, animationSpec = spatialSpec) + fadeOut(animationSpec = effectsSpec),
+        modifier = modifier,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier =
+                Modifier
+                    .size(96.dp)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = seekDescription
+                        liveRegion = LiveRegionMode.Polite
+                    },
+        ) {
+            Box(modifier = Modifier.size(32.dp)) {
+                if (supportsBlur) {
+                    Icon(
+                        imageVector = MetrolistIcons.Outlined.FastForward,
+                        contentDescription = null,
+                        tint = Color.Black.copy(alpha = 0.45f),
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .offset(y = 1.dp)
+                                .blur(6.dp, BlurredEdgeTreatment.Unbounded)
+                                .graphicsLayer {
+                                    if (!forward) scaleX = -1f
+                                    translationX = arrowNudge.value
+                                },
+                    )
+                }
+                Icon(
+                    imageVector = MetrolistIcons.Outlined.FastForward,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                if (!forward) scaleX = -1f
+                                translationX = arrowNudge.value
+                            },
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = label,
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, shadow = labelShadow),
+            )
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -371,6 +517,21 @@ fun PlayerScreen(
     var showLyricsMenu by remember { mutableStateOf(false) }
     var showLyricsOffsetEditor by rememberSaveable(currentSong?.id) { mutableStateOf(false) }
     val hapticManager = rememberHapticManager()
+    var seekFeedback by remember { mutableStateOf<SeekFeedback?>(null) }
+    var seekFeedbackVisible by remember { mutableStateOf(false) }
+    val artworkSeekStepMs = Settings.shared.seekDurationSeconds * 1000L
+    val onArtworkSeek: (Long) -> Unit = { deltaMs ->
+        viewModel.seekBy(deltaMs)
+        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+        seekFeedback = SeekFeedback(deltaMs = deltaMs, nonce = (seekFeedback?.nonce ?: 0) + 1)
+    }
+    LaunchedEffect(seekFeedback) {
+        if (seekFeedback != null) {
+            seekFeedbackVisible = true
+            delay(650)
+            seekFeedbackVisible = false
+        }
+    }
     val isPlayerContentVisible by remember(bottomSheetState) {
         derivedStateOf { bottomSheetState.value > bottomSheetState.collapsedBound && !bottomSheetState.isCollapsed }
     }
@@ -940,6 +1101,9 @@ fun PlayerScreen(
                             isListenTogetherGuest = isListenTogetherGuest,
                             artworkSwipeEnabled = artworkSwipeEnabled,
                             artworkSwipeSensitivity = Settings.shared.swipeSensitivity,
+                            onArtworkSeek = onArtworkSeek,
+                            seekFeedback = seekFeedback,
+                            seekFeedbackVisible = seekFeedbackVisible,
                             playerType = playerType,
                             playPauseFocusRequester = playPauseFocusRequester,
                             showVideoSurface = showVideoSurface,
@@ -983,6 +1147,9 @@ fun PlayerScreen(
                             isListenTogetherGuest = isListenTogetherGuest,
                             artworkSwipeEnabled = artworkSwipeEnabled,
                             artworkSwipeSensitivity = Settings.shared.swipeSensitivity,
+                            onArtworkSeek = onArtworkSeek,
+                            seekFeedback = seekFeedback,
+                            seekFeedbackVisible = seekFeedbackVisible,
                             playerType = playerType,
                             playPauseFocusRequester = playPauseFocusRequester,
                             showVideoSurface = showVideoSurface,
@@ -1299,19 +1466,24 @@ fun PlayerScreen(
                                                         sensitivity = Settings.shared.swipeSensitivity,
                                                         onPrevious = viewModel::previous,
                                                         onNext = viewModel::next,
-                                                    ).then(
-                                                        if (usesCanvasThumbnail && !showVideoSurface) {
-                                                            Modifier.clickable(
-                                                                onClickLabel =
-                                                                    stringResource(
-                                                                        if (canvasMinimalUi) R.string.expand else R.string.collapse,
-                                                                    ),
-                                                                indication = null,
-                                                                interactionSource = remember { MutableInteractionSource() },
-                                                            ) { canvasMinimalUi = !canvasMinimalUi }
-                                                        } else {
-                                                            Modifier
-                                                        },
+                                                    ).artworkSeekGestures(
+                                                        seekEnabled = !isListenTogetherGuest,
+                                                        stepMs = artworkSeekStepMs,
+                                                        onTap =
+                                                            if (usesCanvasThumbnail && !showVideoSurface) {
+                                                                { canvasMinimalUi = !canvasMinimalUi }
+                                                            } else {
+                                                                null
+                                                            },
+                                                        tapLabel =
+                                                            if (usesCanvasThumbnail && !showVideoSurface) {
+                                                                stringResource(
+                                                                    if (canvasMinimalUi) R.string.expand else R.string.collapse,
+                                                                )
+                                                            } else {
+                                                                null
+                                                            },
+                                                        onSeek = onArtworkSeek,
                                                     ),
                                         ) {
                                             if (showVideoSurface) {
@@ -1401,6 +1573,10 @@ fun PlayerScreen(
                                                         }
                                                 }
                                             }
+                                            SeekFeedbackOverlay(
+                                                feedback = seekFeedback,
+                                                visible = seekFeedbackVisible,
+                                            )
                                         }
 
                                         AnimatedVisibility(
@@ -2033,6 +2209,9 @@ private fun TabletPlayerContent(
     isListenTogetherGuest: Boolean,
     artworkSwipeEnabled: Boolean,
     artworkSwipeSensitivity: Float,
+    onArtworkSeek: (Long) -> Unit,
+    seekFeedback: SeekFeedback?,
+    seekFeedbackVisible: Boolean,
     playerType: PlayerType = Settings.shared.playerType,
     playPauseFocusRequester: FocusRequester? = null,
     showVideoSurface: Boolean = false,
@@ -2046,6 +2225,7 @@ private fun TabletPlayerContent(
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val playerConnection = LocalPlayerConnection.current
+    val artworkSeekStepMs = Settings.shared.seekDurationSeconds * 1000L
 
     BoxWithConstraints(
         modifier =
@@ -2163,23 +2343,38 @@ private fun TabletPlayerContent(
                                         },
                                     )
                                 } else {
-                                    CrossfadeArtwork(
-                                        currentUrl = requireNotNull(currentSong?.displayThumbnail),
-                                        nextUrl = crossfadeNextArtworkUrl,
-                                        progress = artworkCrossfadeProgress,
-                                        contentDescription = stringResource(R.string.album_art),
-                                        modifier =
-                                            Modifier
-                                                .requiredSize(artworkSize)
-                                                .clip(RoundedCornerShape(LandscapePlayerArtworkCornerRadius))
-                                                .artworkSwipe(
-                                                    enabled = artworkSwipeEnabled,
-                                                    sensitivity = artworkSwipeSensitivity,
-                                                    onPrevious = viewModel::previous,
-                                                    onNext = viewModel::next,
-                                                ),
-                                        contentScale = ContentScale.Crop,
-                                    )
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.requiredSize(artworkSize),
+                                    ) {
+                                        CrossfadeArtwork(
+                                            currentUrl = requireNotNull(currentSong?.displayThumbnail),
+                                            nextUrl = crossfadeNextArtworkUrl,
+                                            progress = artworkCrossfadeProgress,
+                                            contentDescription = stringResource(R.string.album_art),
+                                            modifier =
+                                                Modifier
+                                                    .requiredSize(artworkSize)
+                                                    .clip(RoundedCornerShape(LandscapePlayerArtworkCornerRadius))
+                                                    .artworkSwipe(
+                                                        enabled = artworkSwipeEnabled,
+                                                        sensitivity = artworkSwipeSensitivity,
+                                                        onPrevious = viewModel::previous,
+                                                        onNext = viewModel::next,
+                                                    ).artworkSeekGestures(
+                                                        seekEnabled = !isListenTogetherGuest,
+                                                        stepMs = artworkSeekStepMs,
+                                                        onTap = null,
+                                                        tapLabel = null,
+                                                        onSeek = onArtworkSeek,
+                                                    ),
+                                            contentScale = ContentScale.Crop,
+                                        )
+                                        SeekFeedbackOverlay(
+                                            feedback = seekFeedback,
+                                            visible = seekFeedbackVisible,
+                                        )
+                                    }
                                 }
                             }
 
@@ -2533,6 +2728,9 @@ private fun LandscapePlayerContent(
     isListenTogetherGuest: Boolean,
     artworkSwipeEnabled: Boolean,
     artworkSwipeSensitivity: Float,
+    onArtworkSeek: (Long) -> Unit,
+    seekFeedback: SeekFeedback?,
+    seekFeedbackVisible: Boolean,
     playerType: PlayerType = Settings.shared.playerType,
     playPauseFocusRequester: FocusRequester? = null,
     showVideoSurface: Boolean = false,
@@ -2547,6 +2745,7 @@ private fun LandscapePlayerContent(
     val activity = remember(context) { context.findActivity() }
     val controlsVisible = !uiState.isLyricsExpanded || !Settings.shared.lyricsHideStatusBarInFullscreen
     val playerConnection = LocalPlayerConnection.current
+    val artworkSeekStepMs = Settings.shared.seekDurationSeconds * 1000L
     val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
 
     BoxWithConstraints(
@@ -2665,23 +2864,38 @@ private fun LandscapePlayerContent(
                                     },
                                 )
                             } else {
-                                CrossfadeArtwork(
-                                    currentUrl = requireNotNull(currentSong?.displayThumbnail),
-                                    nextUrl = crossfadeNextArtworkUrl,
-                                    progress = artworkCrossfadeProgress,
-                                    contentDescription = stringResource(R.string.album_art),
-                                    modifier =
-                                        Modifier
-                                            .requiredSize(artworkSize)
-                                            .clip(RoundedCornerShape(LandscapePlayerArtworkCornerRadius))
-                                            .artworkSwipe(
-                                                enabled = artworkSwipeEnabled,
-                                                sensitivity = artworkSwipeSensitivity,
-                                                onPrevious = viewModel::previous,
-                                                onNext = viewModel::next,
-                                            ),
-                                    contentScale = ContentScale.Crop,
-                                )
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.requiredSize(artworkSize),
+                                ) {
+                                    CrossfadeArtwork(
+                                        currentUrl = requireNotNull(currentSong?.displayThumbnail),
+                                        nextUrl = crossfadeNextArtworkUrl,
+                                        progress = artworkCrossfadeProgress,
+                                        contentDescription = stringResource(R.string.album_art),
+                                        modifier =
+                                            Modifier
+                                                .requiredSize(artworkSize)
+                                                .clip(RoundedCornerShape(LandscapePlayerArtworkCornerRadius))
+                                                .artworkSwipe(
+                                                    enabled = artworkSwipeEnabled,
+                                                    sensitivity = artworkSwipeSensitivity,
+                                                    onPrevious = viewModel::previous,
+                                                    onNext = viewModel::next,
+                                                ).artworkSeekGestures(
+                                                    seekEnabled = !isListenTogetherGuest,
+                                                    stepMs = artworkSeekStepMs,
+                                                    onTap = null,
+                                                    tapLabel = null,
+                                                    onSeek = onArtworkSeek,
+                                                ),
+                                        contentScale = ContentScale.Crop,
+                                    )
+                                    SeekFeedbackOverlay(
+                                        feedback = seekFeedback,
+                                        visible = seekFeedbackVisible,
+                                    )
+                                }
                             }
                         }
                     }
