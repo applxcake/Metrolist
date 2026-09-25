@@ -249,7 +249,12 @@ fun PlayerScreen(
     var showQueue by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
     var isLyricsExpanded by remember { mutableStateOf(false) }
-    IosPlayerVisibilityEffect(expandedPlayerVisible = true, lyricsFullscreenVisible = showLyrics && isLyricsExpanded)
+    IosPlayerVisibilityEffect(
+        expandedPlayerVisible = true,
+        lyricsVisible = showLyrics,
+        lyricsFullscreenVisible = showLyrics && isLyricsExpanded,
+        isPlaying = state.isPlaying,
+    )
     var showLyricsMenu by remember { mutableStateOf(false) }
     var showLyricsOffsetEditor by remember(song.id) { mutableStateOf(false) }
     var showPlayerMenu by remember { mutableStateOf(false) }

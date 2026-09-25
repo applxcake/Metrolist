@@ -122,6 +122,7 @@ import com.metrolist.shared.settings.AppLayout
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItemType
 import com.metrolist.shared.settings.HiddenLibraryItems
+import com.metrolist.shared.settings.KeepScreenOnMode
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.PlayerBackgroundStyle
@@ -1712,9 +1713,27 @@ fun rememberMetrolistSettingsRegistry(
                         settings.stopMusicOnTaskClear = it
                     }
                 }
-                switch("keepScreenOn", stringResource(Res.string.keep_screen_on_when_player_is_expanded), checked = settings.keepScreenOn) {
-                    settings.keepScreenOn = it
-                }
+                val choices =
+                    listOf(
+                        SettingsChoice(KeepScreenOnMode.NEVER.name, stringResource(Res.string.none)),
+                        SettingsChoice(KeepScreenOnMode.PLAYER.name, stringResource(Res.string.appearance_player)),
+                        SettingsChoice(KeepScreenOnMode.LYRICS.name, stringResource(Res.string.lyrics)),
+                        SettingsChoice(
+                            KeepScreenOnMode.PLAYER_AND_LYRICS.name,
+                            stringResource(
+                                Res.string.keep_screen_on_both,
+                                stringResource(Res.string.lyrics),
+                                stringResource(Res.string.appearance_player),
+                            ),
+                        ),
+                    )
+                choice(
+                    id = "keepScreenOnMode",
+                    title = stringResource(Res.string.keep_screen_on),
+                    valueLabel = choices.first { it.id == settings.keepScreenOnMode.name }.label,
+                    choices = choices,
+                    selectedChoiceId = settings.keepScreenOnMode.name,
+                ) { settings.keepScreenOnMode = KeepScreenOnMode.valueOf(it) }
             }
         }
     }

@@ -12,6 +12,26 @@ enum class ThemeMode {
     PURE_BLACK, // Pure black dark mode
 }
 
+enum class KeepScreenOnMode {
+    NEVER,
+    PLAYER,
+    LYRICS,
+    PLAYER_AND_LYRICS,
+    ;
+
+    fun keepsAwake(
+        isPlaying: Boolean,
+        lyricsVisible: Boolean,
+    ): Boolean =
+        isPlaying &&
+            when (this) {
+                NEVER -> false
+                PLAYER -> !lyricsVisible
+                LYRICS -> lyricsVisible
+                PLAYER_AND_LYRICS -> true
+            }
+}
+
 enum class AppLayout {
     EXPRESS, // Clean foundation - sidebar + main content + bottom player (default)
     COMFORTABLE, // Expanded sidebar, search at top, no top bar, floating controls

@@ -35,23 +35,48 @@ class IosSettingsPolicyTest {
     }
 
     @Test
-    fun devicePreferencesRequireVisibleContentAndHonorFullscreenChoices() {
+    fun screenOnModesRequirePlaybackAndMatchTheVisiblePage() {
+        for (mode in KeepScreenOnMode.entries) {
+            assertFalse(mode.keepsAwake(isPlaying = false, lyricsVisible = false))
+            assertFalse(mode.keepsAwake(isPlaying = false, lyricsVisible = true))
+        }
+        assertFalse(KeepScreenOnMode.NEVER.keepsAwake(true, false))
+        assertFalse(KeepScreenOnMode.NEVER.keepsAwake(true, true))
+        assertTrue(KeepScreenOnMode.PLAYER.keepsAwake(true, false))
+        assertFalse(KeepScreenOnMode.PLAYER.keepsAwake(true, true))
+        assertFalse(KeepScreenOnMode.LYRICS.keepsAwake(true, false))
+        assertTrue(KeepScreenOnMode.LYRICS.keepsAwake(true, true))
+        assertTrue(KeepScreenOnMode.PLAYER_AND_LYRICS.keepsAwake(true, false))
+        assertTrue(KeepScreenOnMode.PLAYER_AND_LYRICS.keepsAwake(true, true))
+
         assertEquals(
             IosDeviceSettings(keepScreenAwake = false, hideStatusBar = false),
-            mapIosDeviceSettings(true, false, false, true, true),
+            mapIosDeviceSettings(KeepScreenOnMode.PLAYER, false, false, false, true, true, true),
         )
         assertEquals(
             IosDeviceSettings(keepScreenAwake = true, hideStatusBar = true),
-            mapIosDeviceSettings(true, true, false, true, true),
+            mapIosDeviceSettings(KeepScreenOnMode.LYRICS, true, true, true, true, true, true),
         )
         assertEquals(
             IosDeviceSettings(keepScreenAwake = false, hideStatusBar = true),
-            mapIosDeviceSettings(false, false, true, true, true),
+            mapIosDeviceSettings(KeepScreenOnMode.PLAYER, true, true, true, true, true, true),
         )
         assertEquals(
-            IosDeviceSettings(keepScreenAwake = true, hideStatusBar = false),
-            mapIosDeviceSettings(true, false, true, false, false),
+            IosDeviceSettings(keepScreenAwake = false, hideStatusBar = false),
+            mapIosDeviceSettings(KeepScreenOnMode.PLAYER_AND_LYRICS, true, false, false, false, false, false),
         )
+    }
+
+    @Test
+    fun previousScreenOnPreferenceMigratesWithoutOverwritingNewMode() {
+        val backing = MapSettings()
+        backing.putBoolean("keepScreenOn", true)
+        assertEquals(KeepScreenOnMode.PLAYER_AND_LYRICS, Settings(backing).keepScreenOnMode)
+        assertFalse(backing.hasKey("keepScreenOn"))
+        assertEquals(KeepScreenOnMode.NEVER, Settings(MapSettings()).keepScreenOnMode)
+        backing.putInt("keepScreenOnMode", KeepScreenOnMode.LYRICS.ordinal)
+        backing.putBoolean("keepScreenOn", true)
+        assertEquals(KeepScreenOnMode.LYRICS, Settings(backing).keepScreenOnMode)
     }
 
     @Test

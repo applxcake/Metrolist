@@ -8,7 +8,9 @@ actual fun IosAppearanceProvider(content: @Composable () -> Unit) = content()
 @Composable
 actual fun IosPlayerVisibilityEffect(
     expandedPlayerVisible: Boolean,
+    lyricsVisible: Boolean,
     lyricsFullscreenVisible: Boolean,
+    isPlaying: Boolean,
 ) = Unit
 
 @Suppress("UNUSED_PARAMETER")

@@ -80,6 +80,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
@@ -181,6 +182,7 @@ import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.settings.defaultOpenTabRoot
@@ -677,6 +679,16 @@ fun MetrolistApp(
 
                     // IME resizing can briefly give a collapsed sheet positive progress without opening the player.
                     val isPlayerExpanded = playerBottomSheetState.isExpanded
+                    var lyricsVisible by remember { mutableStateOf(false) }
+                    val activeImport by PlaylistImportStatusManager.activeImport.collectAsState()
+                    val hostView = LocalView.current
+                    val keepScreenOn =
+                        (isPlayerExpanded && Settings.shared.keepScreenOnMode.keepsAwake(isPlaying, lyricsVisible)) ||
+                            (currentRoute in setOf(Screen.PlaylistImport, Screen.BackupRestore) && activeImport?.isRunning == true)
+                    DisposableEffect(hostView, keepScreenOn) {
+                        hostView.keepScreenOn = keepScreenOn
+                        onDispose { hostView.keepScreenOn = false }
+                    }
                     LaunchedEffect(isPlayerExpanded) {
                         if (isPlayerExpanded) {
                             focusManager.clearFocus(force = true)
@@ -1237,6 +1249,7 @@ fun MetrolistApp(
                                 bottomSheetState = playerBottomSheetState,
                                 requestPlayPauseFocus = focusPlayPauseOnPlayerExpand,
                                 onPlayPauseFocusRequested = { focusPlayPauseOnPlayerExpand = false },
+                                onLyricsVisibleChange = { lyricsVisible = it },
                                 onClose = {
                                     playerBottomSheetState.collapseSoft()
                                     if (usesDirectionalNavigation) {

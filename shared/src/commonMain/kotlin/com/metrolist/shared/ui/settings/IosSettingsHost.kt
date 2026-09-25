@@ -8,7 +8,9 @@ expect fun IosAppearanceProvider(content: @Composable () -> Unit)
 @Composable
 expect fun IosPlayerVisibilityEffect(
     expandedPlayerVisible: Boolean,
+    lyricsVisible: Boolean,
     lyricsFullscreenVisible: Boolean,
+    isPlaying: Boolean,
 )
 
 @Composable

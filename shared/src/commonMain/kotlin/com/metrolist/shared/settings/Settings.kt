@@ -90,6 +90,10 @@ class Settings(
 
     init {
         migrateLegacySettings(settings)
+        if (!settings.hasKey("keepScreenOnMode") && settings.getBoolean("keepScreenOn", false)) {
+            settings.putInt("keepScreenOnMode", KeepScreenOnMode.PLAYER_AND_LYRICS.ordinal)
+        }
+        settings.remove("keepScreenOn")
         settings.remove("listenTogetherPairedRoomCode")
         settings.remove("listenTogetherAutoJoinPairedRoom")
         settings.remove("deviceConnectRequireApproval")
@@ -306,7 +310,7 @@ class Settings(
     var enableLogging by preference(false)
     var sentryEnabled by preference(SentryEnabledKey, false)
     var blockScreenshots by preference(false)
-    var keepScreenOn by preference(false)
+    var keepScreenOnMode by preference(KeepScreenOnMode.NEVER)
     var enableDiscordIntegration by preference(false)
     var discordRpcShowIdle by preference(true)
     var discordRpcUseDetails by preference(true)
