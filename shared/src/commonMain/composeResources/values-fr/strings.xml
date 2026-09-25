@@ -1268,7 +1268,7 @@
         <item quantity="other">%1$d playlists Spotify ne contenaient pas de titres pouvant être importés et ont été ignorées.</item>
     </plurals>
     <string name="spotify_import_imported_all">%1$d playlists Spotify importées, soit %2$d titres.</string>
-    <string name="spotify_import_imported_partial">%1$d sur %2$d playlists Spotify importées, soit %3$d titres. %4$d ont échouées.</string>
+    <string name="spotify_import_imported_partial">%1$d sur %2$d playlists Spotify importées, soit %3$d titres. %4$d échouées.</string>
     <string name="spotify_import_imported_none">Aucune des playlists Spotify sélectionnées n\'a pu être importée.</string>
     <string name="spotify_import_all_already_in_destination">Tous les titres se trouvent déjà dans la playlist de destination.</string>
     <string name="spotify_import_imported_songs">%1$d titres importés.</string>
@@ -1397,4 +1397,8 @@
     <string name="recognition">Identifier un titre</string>
     <string name="recognition_history">Historique des titres identifiés</string>
     <string name="recognition_notification_no_match">Aucune correspondance</string>
+    <string name="recognition_failed">L\'identification a échoué</string>
+    <string name="recognition_failed_with_code">L\'identification a échoué (%1$d)</string>
+    <string name="recognition_too_many_requests">Trop de tentatives d\'identification</string>
+    <string name="recognize">Identifier</string>
 </resources>
