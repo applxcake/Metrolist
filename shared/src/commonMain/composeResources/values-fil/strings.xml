@@ -2161,4 +2161,16 @@
     <string name="uploaded_songs_empty_hint">Lalabas dito ang mga kantang ia-upload mo sa YouTube Music.</string>
     <string name="upload_action">Upload</string>
     <string name="uploading_action">Nag-a-upload</string>
+    <string name="upload_failed_simple">Nabigo ang pag-upload.</string>
+    <string name="menu">Menu</string>
+    <string name="remove_from_device_desc">Tanggalin mula sa device</string>
+    <string name="podcast_actions">Aksyon sa podcast</string>
+    <string name="episode_actions_cd">Aksyon sa episode</string>
+    <string name="save_episode_action">I-save ang episode</string>
+    <string name="remove_saved_episode_action">Tanggalin ang naka-save na episode</string>
+    <string name="unable_to_load_podcast_default">Hindi ma-load ang podcast</string>
+    <string name="close_cd">Isara</string>
+    <string name="clear_search_cd">I-clear ang paghahanap</string>
+    <string name="back_to_categories_cd">Balik sa mga kategorya</string>
+    <string name="searching_for">Naghahanap: \"%1$s\"</string>
 </resources>
