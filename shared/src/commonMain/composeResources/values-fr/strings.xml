@@ -1391,4 +1391,10 @@
     <string name="queue_source_started_from">Débutée par %1$s</string>
     <string name="recognition_microphone_permission_not_granted">L\'autorisation d\'accéder au microphone n\'est pas accordée</string>
     <string name="recognition_no_match_try_clearer_section">Aucune correspondance. Réessayez avec un passage plus fort ou plus clair.</string>
+    <string name="recognition_privacy_description">Metrolist enregistre localement un court échantillon audio à partir duquel une empreinte est créée sur l\'appareil. Seule cette empreinte est ensuite envoyée pour trouver une correspondance.</string>
+    <string name="recognition_service_temporarily_unavailable">Shazam est temporairement indisponible</string>
+    <string name="song_recognition">Identifier un titre</string>
+    <string name="recognition">Identifier un titre</string>
+    <string name="recognition_history">Historique des titres identifiés</string>
+    <string name="recognition_notification_no_match">Aucune correspondance</string>
 </resources>
