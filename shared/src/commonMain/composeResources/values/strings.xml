@@ -2941,6 +2941,8 @@
     <string name="pause_music_when_media_is_muted">Pause music when media is muted</string>
     <!-- Translators: Option or section label for keep screen on when player is expanded in the settings. -->
     <string name="keep_screen_on_when_player_is_expanded">Keep screen on when player is expanded</string>
+    <string name="keep_screen_on">Keep screen on</string>
+    <string name="keep_screen_on_both">%1$s + %2$s</string>
     <!-- Translators: Option or section label for beta tag in the settings. -->
     <string name="beta_tag">[BETA]</string>
     <!-- Translators: Option or section label for crossfade in the settings. -->

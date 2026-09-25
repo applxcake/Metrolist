@@ -45,14 +45,16 @@ internal data class IosDeviceSettings(
 )
 
 internal fun mapIosDeviceSettings(
-    keepScreenOn: Boolean,
+    keepScreenOnMode: KeepScreenOnMode,
     expandedPlayerVisible: Boolean,
+    lyricsVisible: Boolean,
     lyricsFullscreenVisible: Boolean,
+    isPlaying: Boolean,
     immersivePlayer: Boolean,
     hideStatusBarInLyricsFullscreen: Boolean,
 ): IosDeviceSettings =
     IosDeviceSettings(
-        keepScreenAwake = keepScreenOn && (expandedPlayerVisible || lyricsFullscreenVisible),
+        keepScreenAwake = expandedPlayerVisible && keepScreenOnMode.keepsAwake(isPlaying, lyricsVisible),
         hideStatusBar =
             (immersivePlayer && expandedPlayerVisible) ||
                 (hideStatusBarInLyricsFullscreen && lyricsFullscreenVisible),

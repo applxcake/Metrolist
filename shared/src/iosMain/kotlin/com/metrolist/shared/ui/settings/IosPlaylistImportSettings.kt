@@ -109,6 +109,7 @@ fun IosPlaylistImportSettings(
     var destination by remember { mutableStateOf<PlaylistImportManager.Destination>(PlaylistImportManager.Destination.NewLocal) }
     var progress by remember { mutableStateOf<ImportProgressState>(ImportProgressState.Idle) }
     var operation by remember { mutableStateOf<Job?>(null) }
+    IosKeepScreenOnEffect(operation != null)
     var duplicate by remember { mutableStateOf<ImportProgressState.DuplicateDetected?>(null) }
     val defaultImportedPlaylistTitle = stringResource(Res.string.import_default_imported_playlist_title)
     val textFileSource = stringResource(Res.string.import_source_text_file)

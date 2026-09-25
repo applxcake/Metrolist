@@ -38,6 +38,7 @@ import platform.Foundation.NSNumber
 import platform.Foundation.NSOperationQueue
 import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationDidBecomeActiveNotification
+import platform.UIKit.UIApplicationState
 import platform.UIKit.UIApplicationWillEnterForegroundNotification
 import platform.UIKit.UIApplicationWillResignActiveNotification
 import platform.UIKit.UIViewController
@@ -98,50 +99,92 @@ actual fun IosAppearanceProvider(content: @Composable () -> Unit) {
 @Composable
 actual fun IosPlayerVisibilityEffect(
     expandedPlayerVisible: Boolean,
+    lyricsVisible: Boolean,
     lyricsFullscreenVisible: Boolean,
+    isPlaying: Boolean,
 ) {
     val settings = Settings.shared
     val deviceSettings =
         mapIosDeviceSettings(
-            keepScreenOn = settings.keepScreenOn,
+            keepScreenOnMode = settings.keepScreenOnMode,
             expandedPlayerVisible = expandedPlayerVisible,
+            lyricsVisible = lyricsVisible,
             lyricsFullscreenVisible = lyricsFullscreenVisible,
+            isPlaying = isPlaying,
             immersivePlayer = settings.immersivePlayer,
             hideStatusBarInLyricsFullscreen = settings.lyricsHideStatusBarInFullscreen,
         )
+    IosKeepScreenOnEffect(deviceSettings.keepScreenAwake)
     val application = UIApplication.sharedApplication
-    val originalIdleTimerDisabled = remember { application.idleTimerDisabled }
-    var appIsActive by remember { mutableStateOf(true) }
-
+    var appIsActive by remember { mutableStateOf(application.applicationState == UIApplicationState.UIApplicationStateActive) }
     DisposableEffect(application) {
         val notifications = NSNotificationCenter.defaultCenter
         val resignObserver =
-            notifications.addObserverForName(
-                UIApplicationWillResignActiveNotification,
-                `object` = null,
-                queue = NSOperationQueue.mainQueue,
-            ) {
+            notifications.addObserverForName(UIApplicationWillResignActiveNotification, null, NSOperationQueue.mainQueue) {
                 appIsActive = false
             }
         val activeObserver =
-            notifications.addObserverForName(
-                UIApplicationDidBecomeActiveNotification,
-                `object` = null,
-                queue = NSOperationQueue.mainQueue,
-            ) {
+            notifications.addObserverForName(UIApplicationDidBecomeActiveNotification, null, NSOperationQueue.mainQueue) {
                 appIsActive = true
             }
         onDispose {
             notifications.removeObserver(resignObserver)
             notifications.removeObserver(activeObserver)
-            application.idleTimerDisabled = originalIdleTimerDisabled
             setStatusBarHidden(false)
         }
     }
+    SideEffect { setStatusBarHidden(appIsActive && deviceSettings.hideStatusBar) }
+}
 
-    SideEffect {
-        application.idleTimerDisabled = originalIdleTimerDisabled || (appIsActive && deviceSettings.keepScreenAwake)
-        setStatusBarHidden(appIsActive && deviceSettings.hideStatusBar)
+private object IosScreenAwake {
+    private var holders = 0
+    private var original = false
+    private var appIsActive = false
+    private var resignObserver: Any? = null
+    private var activeObserver: Any? = null
+
+    private fun update() {
+        UIApplication.sharedApplication.idleTimerDisabled =
+            original || (holders > 0 && appIsActive)
+    }
+
+    fun acquire() {
+        if (holders++ == 0) {
+            val application = UIApplication.sharedApplication
+            original = application.idleTimerDisabled
+            appIsActive = application.applicationState == UIApplicationState.UIApplicationStateActive
+            val notifications = NSNotificationCenter.defaultCenter
+            resignObserver =
+                notifications.addObserverForName(UIApplicationWillResignActiveNotification, null, NSOperationQueue.mainQueue) {
+                    appIsActive = false
+                    update()
+                }
+            activeObserver =
+                notifications.addObserverForName(UIApplicationDidBecomeActiveNotification, null, NSOperationQueue.mainQueue) {
+                    appIsActive = true
+                    update()
+                }
+        }
+        update()
+    }
+
+    fun release() {
+        if (--holders == 0) {
+            val notifications = NSNotificationCenter.defaultCenter
+            resignObserver?.let(notifications::removeObserver)
+            activeObserver?.let(notifications::removeObserver)
+            resignObserver = null
+            activeObserver = null
+        }
+        update()
+    }
+}
+
+@Composable
+internal fun IosKeepScreenOnEffect(enabled: Boolean) {
+    DisposableEffect(enabled) {
+        if (enabled) IosScreenAwake.acquire()
+        onDispose { if (enabled) IosScreenAwake.release() }
     }
 }
 

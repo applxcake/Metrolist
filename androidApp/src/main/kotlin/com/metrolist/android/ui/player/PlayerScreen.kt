@@ -98,6 +98,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -277,6 +278,7 @@ fun PlayerScreen(
     modifier: Modifier = Modifier,
     requestPlayPauseFocus: Boolean = false,
     onPlayPauseFocusRequested: () -> Unit = {},
+    onLyricsVisibleChange: (Boolean) -> Unit = {},
     viewModel: PlayerViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -288,6 +290,7 @@ fun PlayerScreen(
     val queueItems = uiState.queueItems
     val currentQueueIndex = uiState.currentQueueIndex
     val isLiked = uiState.isLiked
+    SideEffect { onLyricsVisibleChange(uiState.isLyricsVisible) }
 
     val playerConnection = LocalPlayerConnection.current
     val isPlaybackLoading by playerConnection?.isPlaybackLoading?.collectAsState()
@@ -315,13 +318,6 @@ fun PlayerScreen(
         (isListenTogetherRoomActive && listenTogetherRole == ListenTogetherRoomRole.GUEST) ||
             (deviceConnectState.sessionId != null && deviceConnectState.roomRole == DcRoomRole.GUEST)
     val hostView = LocalView.current
-    val shouldKeepScreenOn = Settings.shared.keepScreenOn && isPlaying && bottomSheetState.isExpanded
-
-    DisposableEffect(hostView, shouldKeepScreenOn) {
-        hostView.keepScreenOn = shouldKeepScreenOn
-        onDispose { hostView.keepScreenOn = false }
-    }
-
     val context = LocalContext.current
     val castDevices by playerConnection?.castDevices?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
     val castState by playerConnection?.castState?.collectAsState() ?: remember {
