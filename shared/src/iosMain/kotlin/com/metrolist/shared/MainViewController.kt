@@ -360,7 +360,7 @@ private fun iosContentLocaleChoices(): Pair<List<SettingsChoice>, List<SettingsC
         BuildConfig.BUNDLED_LANGUAGE_TAGS
             .split(',')
             .filter(String::isNotBlank)
-            .map { code -> SettingsChoice(code, locale.displayNameForKey(NSLocaleIdentifier, code) ?: code) }
+            .map { code -> SettingsChoice(code, NSLocale(code).displayNameForKey(NSLocaleIdentifier, code) ?: code) }
             .sortedBy(SettingsChoice::label)
     val countries =
         NSLocale.availableLocaleIdentifiers

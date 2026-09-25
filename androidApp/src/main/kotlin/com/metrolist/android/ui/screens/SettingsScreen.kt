@@ -110,7 +110,8 @@ fun SettingsScreen(
                     .split(',')
                     .asSequence()
                     .map { tag ->
-                        val label = Locale.forLanguageTag(tag).getDisplayName(systemLocale).ifBlank { tag }
+                        val locale = Locale.forLanguageTag(tag)
+                        val label = locale.getDisplayName(locale).ifBlank { tag }
                         SettingsChoice(tag, label)
                     }.sortedBy(SettingsChoice::label)
                     .toList()
