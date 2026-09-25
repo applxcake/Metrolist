@@ -63,8 +63,8 @@
     <string name="completed_downloads">Suoritetut lataukset</string>
     <string name="download_completion_summary">Ladattiin %1$d, %2$d epäonnistui</string>
     <plurals name="download_notification_progress">
-        <item quantity="one">Ladattiin %1$d/%2$d laulua, %3$d epäonnistui</item>
-        <item quantity="other">Ladattiin %1$d/%2$d laulua, %3$d epäonnistui</item>
+        <item quantity="one">Ladattiin %1$d/%2$d kappale, %3$d epäonnistui</item>
+        <item quantity="other">Ladattiin %1$d/%2$d kappaletta, %3$d epäonnistui</item>
     </plurals>
     <string name="download_pause_all">Pysäytä kaikki</string>
     <string name="download_resume_all">Jatka kaikkia</string>
@@ -698,7 +698,7 @@
     <string name="device_connect_title">Laiteyhteydet</string>
     <string name="device_connect_beta">Beta</string>
     <string name="device_connect_enable">Ota käyttöön</string>
-    <string name="device_connect_open_mode">Avoin tila: et ole kirjautunut sisään, joten minkä tahansa lähellä olevan laitteen voi yhdistää</string>
+    <string name="device_connect_open_mode">Avoin tila: et ole kirjautunut sisään, joten minkä tahansa lähellä olevan laitteen voi yhdistää.</string>
     <string name="copy_logs">Kopioi lokit</string>
     <string name="device_connect_logs_copied">Lokit kopioitu leikepöydälle</string>
     <string name="device_connect_running">Käynnissä · portti %1$d · %2$s</string>
@@ -1350,7 +1350,7 @@
     <string name="import_error_file_read_failed">Soittolistatiedostoa ei voitu lukea. Valitse se uudelleen ja myönnä tiedoston käyttöoikeus.</string>
     <string name="updates_download_progress">Ladataan päivitystä: %1$d%2$s</string>
     <string name="device_connect_permission_needed">Lähellä olevien laitteiden lupa tarvitaan muiden laitteiden löytämiseksi lähiverkosta.</string>
-    <string name="device_connect_summary">Yhdistä samassa verkossa olevat samalle tilille kirjautuneet laitteesi. Yhteys on salattu (ECDH + AES-GCM).</string>
+    <string name="device_connect_summary">Yhdistä samassa verkossa olevat samalle tilille kirjautuneet laitteesi. Yhteys on salattu.</string>
     <string name="simple_style">Yksinkertainen</string>
     <string name="downloaded_episodes">Lataa jaksoja</string>
     <string name="spotify_import_song_count">%1$d kappale</string>
@@ -2264,7 +2264,7 @@
     <string name="import_paste_amazon_prompt">Liitä Amazon Music -linkki</string>
     <string name="apple_music_sign_in">Apple Music -kirjautuminen</string>
     <string name="apple_music_login_failed">Apple Musiciin kirjautuminen epäonnistui</string>
-    <string name="apple_music_login_ready">Valmiina kirjautumaan Apple Musiciin</string>
+    <string name="apple_music_login_ready">Valmiina kirjautumaan Apple Musiciin.</string>
     <string name="apple_music_login_waiting">Odotetaan Apple Music -kirjautumista…</string>
     <string name="apple_music_login_button">Avaa Apple Music -kirjautuminen</string>
     <string name="apple_music_webview_not_writable">Apple Music -kirjautumista ei voida aloittaa, sillä sen WebView-profiili ei ole kirjoitettavissa.</string>
@@ -2292,7 +2292,7 @@
     <string name="import_amazon_selected_count">%1$d valittu</string>
     <string name="amazon_music_login_failed">Amazon Music -kirjautuminen epäonnistui</string>
     <string name="import_notifier_title">Tuodaan soittolistaa</string>
-    <string name="import_status_fetching_metadata">Luetaan soittolistan metatietoja</string>
+    <string name="import_status_fetching_metadata">Luetaan soittolistan metatietoja…</string>
     <string name="import_status_fetching_tracks">Ladataan kappaleita %1$d / %2$s…</string>
     <string name="import_status_matching_tracks">Etsitään kappaletta %1$d/%2$d: %3$s…</string>
     <string name="import_status_matching_tracks_short">Etsitään kappaletta %1$d / %2$d…</string>
@@ -2364,7 +2364,7 @@
     <string name="ms_unit">ms</string>
     <string name="device_connect_sync_active">Toiston synkronointi on aktiivinen.</string>
     <string name="device_connect_sync_conflict">Poistu nykyisestä istunnosta ennen synkronointia.</string>
-    <string name="device_connect_sync_stale_queue">Jono muuttui. Yritä uudelleen</string>
+    <string name="device_connect_sync_stale_queue">Jono muuttui. Yritä uudelleen.</string>
     <string name="device_connect_sync_too_large">Jono on liian pitkä synkronoitavaksi.</string>
     <string name="device_connect_audio_outputs_title">Audio toistetaan laitteella</string>
     <string name="device_connect_this_device_label">Tämä laite</string>
@@ -2374,4 +2374,6 @@
     <string name="device_connect_unshareable_queue">Tämä jono sisältää paikallisia tiedostoja, eikä sitä voi jakaa.</string>
     <string name="device_connect_handoff_pending">Kuunnellaan yhdessä -luovuttaminen on vireillä.</string>
     <string name="device_connect_handoff_failed">Kuunneellaan yhdessä ei kyennyt jatkamaan. Toisto jatkuu paikallisesti.</string>
+    <string name="keep_screen_on">Pidä näyttö päällä</string>
+    <string name="keep_screen_on_both">%1$s + %2$s</string>
 </resources>
