@@ -2468,4 +2468,10 @@
     <string name="device_connect_unshareable_queue">Ta kolejka zawiera pliki lokalne i nie może być udostępniana.</string>
     <string name="device_connect_handoff_pending">Oczekiwanie na przekazanie sesji Słuchaj Razem.</string>
     <string name="canvas">Animowane tło</string>
+    <string name="seek_duration_description_android">Liczba sekund przewijania po dwukrotnym stuknięciu okładki lub użyciu przycisków przewijania</string>
+    <string name="seek_duration_description_skip_controls">Liczba sekund przewijania za pomocą przycisków przewijania</string>
+    <string name="seek_feedback_seconds">%1$d s</string>
+    <string name="seek_feedback_description">%1$s, %2$s</string>
+    <string name="keep_screen_on">Nie wygaszaj ekranu</string>
+    <string name="keep_screen_on_both">%1$s + %2$s</string>
 </resources>
